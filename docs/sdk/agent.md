@@ -38,8 +38,8 @@ Use `thrum run --offscreen` for a watched Mac session without a window. The
 agent can connect to the paused game from a second process using `thrum mcp`.
 Give `start` the arguments `{"target":"attach"}` in the same game folder.
 If the watcher is still starting, use `{"target":"attach","wait_ms":30000}`
-to wait for a live game link. The limit is 120000 ms. Any remaining time
-extends the usual 15-second wait for the first status. The server can
+to wait for a live game link. The limit is 120000 ms. For the first status,
+the client waits for the greater of 15 seconds or the time remaining. The server can
 be ready before the game answers. To choose a specific server, supply its
 loopback `tools_url` in place of `wait_ms`.
 Use `time` to pause or step and `picture` to see the next submission.
@@ -48,20 +48,23 @@ the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 
 A Mac window needs an active display to receive frame callbacks. If it
 stalls during display sleep, let the pending call finish when the display
-resumes. After an attach timeout, attach again to the same watcher. A slow
-native library load can take up to 90 seconds to confirm. If a reply
-reports `unconfirmed: true`, the game may have installed the save. Read
+resumes. After an attach timeout, attach again to the same watcher.
+An owned Mac window allows 45 seconds for the first status after connection.
+Native code reload waits up to 90 seconds for confirmation. On Mac or Web,
+if a reply reports `unconfirmed: true`, the game may have installed the save. Read
 status and a submitted picture. Reload the intended source or save it
 again under the watcher. Thrum checks the code even if you restored the
 last confirmed files. A confirmed rejection keeps the previous game. Use
 `offscreen` for work that only needs submitted pictures. It works while
 the display sleeps.
 
-For an MCP session that owns its game, use these steps.
-
-Start a solo game with `{"target":"offscreen"}`. Step to a useful moment and
-ask for `picture`. After each save call `reload` with `{}`, then ask for
-`picture` again. The same calls work with `mac-metal` and `chrome-webgpu`.
+For an MCP session that owns its game, start a solo game with
+`{"target":"offscreen"}` and step to a useful moment. Send `experiment`
+with `{"frames":[0]}` for a still or [give it a turn](#repeat-a-turn-from-the-same-tick).
+After each save, send `experiment` with `{}` to check the save and see
+the new submission from the same start. To manage the steps separately,
+call `reload` with `{}`, then ask for `picture`.
+The same calls work with `mac-metal` and `chrome-webgpu`.
 Set `"auto_reload":true` on `start` to check for saves before each step and
 picture. A failed save returns an error. Fix it and call `reload` again.
 Keep automatic reload off when you want to inspect the last good picture
@@ -121,8 +124,9 @@ to finish the turn. If that happens, check `status` and try again.
 Look at `reload.world` and `reload.reason`
 when the scene changes. A refused save reports the error, keeps the previous
 plan and, when available, shows the running game under `running`. Fix the
-source and repeat. The generated Web launcher optimizes the engine for
-size once so subsequent Rust saves link a smaller module. It also skips
+source and repeat. Mac and Web development builds tune compression for
+frequent pictures. The generated Web launcher optimizes several engine
+packages for size so Rust saves link a smaller module. It also skips
 generating debug data the browser bundle would discard. The first build
 can take longer. Set `THRUM_WEB_DEBUG_NAMES=1` at startup for named Wasm
 stack frames and the project's normal compiler settings.
@@ -155,6 +159,28 @@ stack frames and the project's normal compiler settings.
   and live persistent storage cannot run a rewind trial. The trial's
   speculative ticks leave the live trace when it rewinds. Use an ordinary
   step to keep a tick for `trace_input`.
+
+### Try the 400 ms turn on a Mac
+
+With a matching Thrum CLI on your path, start at the root of a Thrum
+checkout. Run this once per new folder.
+
+```sh
+repo="$PWD"
+mkdir -p tmp/berth
+cd tmp/berth
+python3 "$repo/scripts/sdk_docking.py"
+```
+
+If the CLI is outside your path, add `--thrum /path/to/thrum` to the last
+command. Open `turns/index.html`. At tick 16 the ship has to be within 75 cm
+of centre. Scrub the approach, compare the limits, then choose **Fresh
+launch** to check the kept version. The [example](../../scripts/sdk_docking.py)
+creates a playable `narrows` project and gets a replay from a live 24-tick
+`trace_input` in `turns/turn.json`. It tries a bad Rust edit, verifies the
+last picture, connects a speed limit in Rust and tunes it in
+`assets/content/channels/inlet.ron`. The two launches compare every sampled
+frame and reading from both the 400 ms hold and the usual 250 ms hold.
 
 ## Read the controls for a turn
 

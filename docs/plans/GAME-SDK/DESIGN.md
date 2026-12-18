@@ -9123,6 +9123,10 @@ action maps and up to 120 successive states in the isolated world. Keep changes
 at zero-based offsets, all verified digests and at most 256 KiB of result. No screen
 event replay, picture, new device, subscription or per-tick observer is needed.
 Refuse a missing interval, digest mismatch or oversized result as a whole.
+For complete button holds and digital steering from neutral, the CLI can
+translate changes into timed seat actions. Offer the ordinary experiment
+arguments only after checking the whole plan and the shared reply budget.
+Never perform a rewind or install a new plan as a side effect of a trace.
 
 An owned game runs the existing reload path. For a watched game, attach can wait
 for this folder's loopback health check. An experiment waits for a watcher receipt
@@ -9136,6 +9140,36 @@ receipt before its next pass. End the wait at disconnect, after three seconds
 without a poll or after 15 seconds in total. A late acknowledgement cannot
 replace a comparison with pictures from two different saves.
 
+A waiting reader can wake a scan. The watcher still requires a second
+observation of stable source after its quiet interval. Keep at most one
+outstanding HTTP poll per attached reader for 100 ms. Continue to accept
+the tools page and other readers. The native connection has one writer
+that wakes on broker commands, independent of responses and events. A
+paused offscreen host waits for readable input up to its usual idle
+interval. Only the ordinary pump consumes the bytes. The browser exchange
+and idle offscreen host can send an already retired picture without another
+frame. Each request still gets one actual submission.
+
+The current browser receives the pending validation number on its regular
+development exchange. After the switch a stale tab sees the new number
+without entering the new server link. Keep a fallback generation request
+when the exchange stalls. Never ask a stale page to validate.
+
+Finding the tools socket does not prove that the window can service the
+first request. Keep one status pending for the time left in the attach
+wait, with the usual 15-second minimum. A newly owned Mac window allows
+45 seconds after connection. An attachment failure releases that observer
+and leaves its owner alone.
+
+The native host has up to 90 seconds to confirm a new library. Chrome can
+switch editions and then lose the replacement page's confirmation. On
+either platform keep unconfirmed code separate from a known rejection.
+Return `unconfirmed`, preserve that uncertainty through another error and
+require a successful code reload even for an exact revert. A private replay
+cannot claim to use the accepted code until that confirmation. In Chrome
+use the server's generation to tell whether a switch happened. A failed
+hidden validation leaves the current page alone.
+
 The small game also paid to compile engine work on every Rust edit. In its development
 library, tree operations and sorting alone accounted for about 63 KiB of 209 KiB of
 machine code. Keep the typed dispatch at the game boundary and do the transform path
@@ -9145,8 +9179,13 @@ two-part Mac launcher checks the actual library before opening a device and
 publishing a startup receipt. This saves one probe build on every start. The
 development browser validates then loads the same module. Skip TypeScript output
 and debug names for this private bundle. On the generated web launcher only,
-optimize the engine package for size. It costs extra on the first build and
-reduces the code linked and transformed on every save. The private Web bundle
+optimize the engine, app, GPU asset and render packages for size. This
+reduces the code linked and transformed on every save. On the Mac library
+and generated Web path, optimize the resolved PNG encoder's compression and
+checksum dependencies for repeated submissions. Follow the admitted graph
+and use resolved package IDs for the extra overrides. If Cargo reports
+a package profile conflict before building, retry with the ordinary profile.
+The private Web bundle
 discards DWARF during binding. Skip generating it for the edited game library
 and strip dependency debug data at link time. Preserve the target features
 section that wasm-bindgen uses to select its calling convention. Stripping all
@@ -9155,6 +9194,14 @@ Narrows exercise. Keep the Cargo profile of the game, debug assertions, custom
 entry points and exports intact. `THRUM_WEB_DEBUG_NAMES=1` restores the usual
 compiler settings and names. Cargo still selects and builds the game and its
 dependencies. The isolated check and real startup validation still run.
+
+On a first solo launch, the isolated rules check, native game or startup
+probe and Web compilation have separate target directories. Where there
+are at least two jobs per build, divide available parallelism between
+them. Keep the usual sequential startup for a caller with
+`CARGO_BUILD_JOBS` or `CARGO_MAKEFLAGS` and for the guarded window lease
+and its prebuild. Verify the source and run the actual startup check
+before publishing a pass. A warm save keeps the usual Cargo job budget.
 
 Cargo can resolve a new game to a different `wasm-bindgen` release from an
 existing one. Keep the matching executable on `PATH` first. Otherwise, check

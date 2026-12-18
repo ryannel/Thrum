@@ -21,6 +21,21 @@ The package was unpacked and run locally. Adding the licence and source notes le
 [narrows]: ../../.orchestrate/evidence/GAME-SDK/docking-loop/example/README.md
 [narrows-runs]: ../../.orchestrate/evidence/GAME-SDK/docking-loop/report.md
 
+### A longer hold
+
+The [400 ms example](../sdk/agent.md#try-the-400-ms-turn-on-a-mac) extends that
+experiment with a speed limit and a live recording. Its [launcher](../../scripts/sdk_docking.py)
+starts from the same template, adds the [Narrows files](../../tests/fixtures/game-sdk/narrows)
+and uses the unmodified WP90 Starboard ship above. The rules, content, HUD and
+comparison page were written for Thrum. The example uses no recorded input file
+or precomputed game state. Each invocation generates its own replay and pictures.
+
+The [archive](../../.orchestrate/evidence/GAME-SDK/docking-followup/example/narrows.zip)
+contains the launcher, fixture, instructions and MIT notice. Its SHA-256 is
+`fd5c7e34e5c5cd2ce8cf1247c19a0b0b48fc1da7e88ca150cff96483d3cf4b72`.
+See the [source hashes](../../.orchestrate/evidence/GAME-SDK/docking-followup/example/SOURCES.sha256)
+and [measurements](../../.orchestrate/evidence/GAME-SDK/docking-followup/report.md) on the shared Mac.
+
 ## SDK crowd
 
 The SDK crowd is authored in this repository from the GAME-SDK design's Example E. It uses

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Narrows · Your turn at Berth 07</title>
+<style>
+:root {
+    color-scheme: light dark;
+    --ink: CanvasText;
+    --line: color-mix(in srgb, CanvasText 18%, Canvas);
+    --muted: color-mix(in srgb, CanvasText 72%, Canvas);
+    --sea: light-dark(#07675e, #78dccb);
+    --rust: light-dark(#a33a13, #ffae83);
+    font: 16px/1.45 system-ui, sans-serif;
+    background: Canvas;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+main { width: min(100% - 36px, 1240px); margin: clamp(16px,4vw,48px) auto }
+h1, p, figure { margin: 0 }
+h1 { margin: 4px 0 0; font-size: clamp(28px,4vw,44px); font-weight: 630; line-height: 1.15; letter-spacing: -.035em }
+.eyebrow { font-size: 13px; letter-spacing: .12em; font-weight: 670; color: var(--sea) }
+header, .caption, .controls, footer, figcaption, .chooser { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; justify-content: space-between }
+header { padding-bottom: 22px; align-items: end }
+.controls { border-block: 1px solid var(--line); padding-block: 12px; margin-bottom: 24px }
+#timing { min-width: 154px; text-align: end; font-size: 17px; font-weight: 600 }
+button, select { font: inherit; background: Canvas; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); padding: 6px 12px; min-height: 40px }
+button, select, input { cursor: pointer }
+:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px }
+button { min-width: 116px; background: var(--sea); border-color: var(--sea); color: Canvas; font-weight: 580 }
+label { font-weight: 550; color: var(--muted) }
+input { flex: 1 1 35%; min-width: 100px; accent-color: var(--sea); margin: 0 }
+#pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 28px }
+figure { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.chooser label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.chooser strong { color: var(--sea) }
+.chooser strong.missed { color: var(--rust) }
+figcaption { font-size: 15px; gap: 4px 18px }
+@container (max-width: 430px) {
+    figcaption span:last-child { flex-basis: 100% }
+}
+figcaption b { font-size: 17px; font-weight: 620; color: var(--ink) }
+.caption, header>p, footer, figcaption { color: var(--muted) }
+a { color: var(--sea); text-underline-offset: .22em }
+.shot, img { display: block; width: 100% }
+img { aspect-ratio: 16/9; object-fit: contain; border-radius: 4px }
+footer { justify-content: start; border-top: 1px solid var(--line); margin-top: 26px; padding-top: 14px; font-size: 14px }
+footer span { flex: 1 1 400px }
+@media(max-width: 790px) {
+    #pair { grid-template-columns: 1fr }
+    main { max-width: 620px }
+    .controls { margin-bottom: 16px }
+}
+@media(max-width: 510px) {
+    main { width: calc(100% - 24px) }
+    input { order: 4; flex-basis: 100% }
+    .controls { gap: 6px }
+    #timing { font-size: 15px; min-width: 0 }
+    figcaption { font-size: 14px }
+    figcaption b { font-size: 15px }
+}
+@media(max-width: 440px) {
+    .chooser { display:grid; grid-template-columns: 1fr auto; row-gap: 4px }
+    .chooser label { display: contents }
+    .chooser select { grid-row: 2; grid-column: 1/-1; width: 100% }
+    .chooser strong { grid-row: 1; grid-column: 2 }
+}
+@media(pointer: coarse) {button, select, input { min-height: 44px }}
+</style>
+</head>
+<body>
+<main>
+<header>
+    <div><p class="eyebrow">NARROWS &nbsp; / &nbsp; BERTH 07</p><h1>Compare the turn</h1></div>
+    <p>400 ms to port · 20 Hz</p>
+</header>
+<section class="controls" aria-label="Playback">
+    <button id="play" type="button">Play at ½×</button>
+    <input type="range" min="0" max="9" value="8" id="sample" aria-label="Sampled frame">
+    <output id="timing" for="sample"></output>
+</section>
+<section id="pair" aria-label="The same steering inputs in two trials"></section>
+<template id="figure">
+    <figure>
+        <div class="chooser"><label><span></span><select></select></label><strong></strong></div>
+        <a class="shot"><img alt=""></a>
+        <figcaption>
+            <span>Offset <b></b></span>
+            <span>Drift <b></b></span>
+            <span>Drift stops <b></b></span>
+        </figcaption>
+    </figure>
+</template>
+<footer>
+    <span>Speed limits are in cm per tick. Playback holds each frame until the next sample.</span>
+    <a href="turn.json">Replay inputs</a>
+    <a href="refused.json">Rust error E0425</a>
+    <a href="refused.png">Game after refusal</a>
+    <a href="restarted.json">Fresh launch</a>
+</footer>
+</main>
+<script id="turns" type="application/json">__TURNS__</script>
+<script>
+const byId = id => document.getElementById(id);
+const turns = JSON.parse(byId('turns').textContent);
+const names = {brake:'Brake only', cap12:'Limit 12', cap8:'Limit 8', cap10:'Limit 10', restarted:'Fresh launch'};
+const range = byId('sample');
+const play = byId('play');
+const signed = n => (n>0?'+':n<0?'−':'')+Math.abs(n);
+const ticks = turns.brake.map(s => s[0]);
+const source = (key, tick) => key+'-'+String(tick).padStart(2,'0')+'.png';
+const pair = ['brake','cap10'].map((start, i) => {
+    const figure = byId('figure').content.firstElementChild.cloneNode(true);
+    const select = figure.querySelector('select');
+    figure.querySelector('span').textContent = i ? 'Trial' : 'Reference';
+    for (const [key,label] of Object.entries(names)) select.add(new Option(label,key));
+    select.value = start;
+    select.addEventListener('change', () => { stop(); draw(); });
+    byId('pair').append(figure);
+    return {select, picture:figure.querySelector('img'), link:figure.querySelector('a'),
+        verdict:figure.querySelector('strong'), fields:figure.querySelectorAll('b')};
+});
+let timer = 0, paused = false;
+function draw() {
+    const index = Number(range.value), tick = ticks[index];
+    const label = 'Tick '+tick+' · '+tick*50+' ms';
+    byId('timing').textContent = label;
+    range.setAttribute('aria-valuetext',label);
+    for(const {select,picture,link,verdict,fields} of pair) {
+        const key = select.value;
+        const state = turns[key][index][1];
+        const end = turns[key].at(-1)[1];
+        link.href = source(key,tick);
+        picture.src = link.href;
+        picture.alt = names[key]+', '+label+', '+signed(state.offset)+' cm from centre';
+        const finish = end.distance - 20;
+        verdict.textContent = (end.phase===2 ? 'Docked' : 'Missed')+' · tick '+finish;
+        verdict.classList.toggle('missed', end.phase!==2);
+        fields[0].textContent = signed(state.offset)+' cm';
+        fields[1].textContent = signed(state.drift*20)+' cm/s';
+        fields[2].textContent = end.checked ? end.checked*50+' ms' : '—';
+    }
+}
+function stop(resume=false) {
+    clearTimeout(timer);
+    timer=0;
+    paused=resume;
+    play.textContent=resume ? 'Resume at ½×' : 'Play at ½×';
+}
+function show(index) {
+    range.value=String(index);
+    draw();
+    if(index>=ticks.length-1) { stop(); return; }
+    timer=setTimeout(()=>show(index+1),(ticks[index+1]-ticks[index])*100);
+}
+play.addEventListener('click',()=>{
+    if(timer) { stop(true); return; }
+    play.textContent='Pause';
+    show(paused ? Number(range.value) : 0);
+});
+range.addEventListener('input',()=>{ stop(); draw(); });
+draw();
+for(const key of Object.keys(names)) for(const tick of ticks) {
+    const image=new Image();
+    image.src=source(key,tick);
+}
+</script>
+</body>
+</html>
