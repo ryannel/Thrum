@@ -367,3 +367,11 @@
   `6d6fe4fb2` every list passes with every effect on: the soft shadow is a median 0.06 frames from the hard
   Traced one (Maps 0.06; 1.4 before), and the sunset dims by at most 3.1 levels a frame.
   [WP6.4 record](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md)
+- 2026-12-18 WP6 fourth round. The moved bit let every drifting balloon replace its wide penumbra with today's
+  five-ray share, a flickering ring at native size (review Must Fixes 1 and 2). The engine now sets motion classes
+  (mask bits 3–7, 1 to 16 cm per tick), and the override runs only where a disc ray meets a caster whose shadow
+  outran its edge. On `f49dffb80` the balloons stop's per-tick spike count matches the `47a8c6398` baseline (107
+  against 105; the ringed build 441), the fast caster is a median 0.14 frames behind (Maps 0.12) and every list
+  passes in one session. The opt-in record was retaken on `424cd4c563`, and its check now refuses a record older
+  than the sources it times. [WP6.3](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md),
+  [WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md)
