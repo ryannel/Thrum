@@ -471,6 +471,16 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
             let message: Value = serde_json::from_str(&line).expect("dev request");
             let id = &message["id"];
             let result = match message["request"].as_str().expect("broker message") {
+                "status" if base.join("refuse-status").is_file() => {
+                    writeln!(
+                        game.get_mut(),
+                        "{}",
+                        json!({"id":id,"error":"host unavailable"})
+                    )
+                    .expect("send status refusal");
+                    line.clear();
+                    continue;
+                }
                 "status" => {
                     let next = store
                         .read_head()
@@ -737,6 +747,14 @@ fn attach_waits_for_a_live_link_and_leaves_the_owner_running() {
         std::thread::sleep(std::time::Duration::from_millis(40));
         fs::write(marker, address).expect("publish the game address");
     });
+    // A healthy endpoint is insufficient. A refused first status must
+    // release the observer so one can attach to that same game again.
+    let refuse = owner.game.0.join("refuse-status");
+    fs::write(&refuse, "").unwrap();
+    let failed = observer.response("start", &json!({"target":"attach","wait_ms":5000}));
+    assert_eq!(failed["isError"], true, "{failed}");
+    assert!(failed.to_string().contains("host unavailable"), "{failed}");
+    fs::remove_file(refuse).unwrap();
     let attached = observer.call("start", &json!({"target":"attach","wait_ms":5000}));
     writer.join().unwrap();
     assert_eq!(attached["tools"], started["tools"]);

@@ -7,7 +7,7 @@ type Tool = (&'static str, &'static str, &'static [Field]);
 const TOOLS: &[Tool] = &[
     (
         "start",
-        "Start paused. Default target is offscreen. Other targets are mac-metal, chrome-webgpu and attach. Attach preserves pause state. It finds this folder's game (wait_ms up to 120000) or accepts a tools_url.",
+        "Start paused. Default target is offscreen. Other targets are mac-metal, chrome-webgpu and attach. Attach preserves pause state. It finds this folder's game (wait_ms up to 120000, remaining time extends the first status wait) or accepts a tools_url.",
         &[
             ("target", "string", false),
             ("scene", "string", false),

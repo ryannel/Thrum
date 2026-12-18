@@ -335,7 +335,15 @@ fn connected(bridge: &Bridge) -> Result<()> {
 }
 
 pub(super) fn request(bridge: &Bridge, query: Value) -> Result<Value> {
-    let reply = bridge.reload_request(query, Duration::from_secs(20))?;
+    // A native load may spend seconds inside dyld before the game can
+    // answer. Stay on the same request, leaving time inside the watcher's
+    // two-minute wait for the build and the receipt. Never send it twice.
+    let budget = if query["request"] == "code_reload" {
+        Duration::from_secs(90)
+    } else {
+        Duration::from_secs(20)
+    };
+    let reply = bridge.reload_request(query, budget)?;
     if reply.get("error").is_some() {
         return Err(reply.to_string().into());
     }

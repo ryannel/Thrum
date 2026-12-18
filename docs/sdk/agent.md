@@ -38,17 +38,21 @@ Use `thrum run --offscreen` for a watched Mac session without a window. The
 agent can connect to the paused game from a second process using `thrum mcp`.
 Give `start` the arguments `{"target":"attach"}` in the same game folder.
 If the watcher is still starting, use `{"target":"attach","wait_ms":30000}`
-to wait for a live game link. The limit is 120000 ms. To choose a specific
-server, supply its loopback `tools_url` in place of `wait_ms`.
+to wait for a live game link. The limit is 120000 ms. Any remaining time
+extends the usual 15-second wait for the first status. The server can
+be ready before the game answers. To choose a specific server, supply its
+loopback `tools_url` in place of `wait_ms`.
 Use `time` to pause or step and `picture` to see the next submission.
 `thrum run --mac` watches the windowed game and `thrum run --web` watches
 the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 
-A Mac window needs an active display to receive frame callbacks. If the
-window opens but the first `status` request times out while the display
-sleeps, start a new session once the display is active. Use `offscreen`
-for work that only needs submitted pictures. It works while the display
-sleeps.
+A Mac window needs an active display to receive frame callbacks. If it
+stalls during display sleep, let the pending call finish when the display
+resumes. After an attach timeout, attach again to the same watcher. A slow
+native library load can take up to 90 seconds to confirm. If it times out,
+check status and a submitted picture before trying another edit. Use
+`offscreen` for work that only needs submitted pictures. It works while
+the display sleeps.
 
 For an MCP session that owns its game, use these steps.
 

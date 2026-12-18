@@ -104,6 +104,7 @@ impl Bridge {
         static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         request["id"] = json!(id);
+        let name = request["request"].as_str().unwrap_or("reload");
         let initial = self.poll(&json!({
             "client": "reload",
             "requests": [request],
@@ -122,12 +123,20 @@ impl Bridge {
             if let Some(events) = self.poll(&json!({
                 "client": "reload",
                 "requests": [],
-            })) && let Some(reply) = events.into_iter().find(|event| event["id"] == id)
-            {
-                return Ok(reply);
+            })) {
+                for event in events {
+                    if event["id"] == id {
+                        return Ok(event);
+                    }
+                    if event["event"] == "disconnected" {
+                        return Err(
+                            format!("the game disconnected before confirming {name}").into()
+                        );
+                    }
+                }
             }
         }
-        Err("timed out waiting for reload reply from running game".into())
+        Err(format!("timed out waiting for the running game to confirm {name}. The active revision is unconfirmed. Check status and the submitted picture before continuing.").into())
     }
 
     pub(super) fn exchange(&self, input: &[u8]) -> String {

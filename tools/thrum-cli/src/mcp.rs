@@ -24,30 +24,32 @@ pub(super) mod trace;
 const PROTOCOL: &str = "2025-11-25";
 const POLL: Duration = Duration::from_millis(12);
 const DEADLINE: Duration = Duration::from_secs(15);
+const WATCH_WAIT: Duration = Duration::from_secs(120);
 const MAX_EVENTS: usize = 256;
 const MAX_REQUEST: usize = 256 * 1024;
 
-/// An agent may start the watcher and attach in immediate succession. Wait
-/// for its usual health check, including the first contact with the game.
-fn attachment(game: &Path, input: &Value) -> Result<String> {
+/// The loopback server can answer a health check before the window has
+/// serviced its first request. Keep the remaining wait for that same link.
+fn attachment(game: &Path, input: &Value) -> Result<(String, Duration)> {
     if let Some(url) = input.get("tools_url") {
         if input.get("wait_ms").is_some() {
             return Err("wait_ms is for finding this folder's game. Omit tools_url".into());
         }
-        return Ok(url.as_str().ok_or("tools_url must be a string")?.to_owned());
+        let address = url.as_str().ok_or("tools_url must be a string")?;
+        return Ok((address.to_owned(), DEADLINE));
     }
     let ms = input
         .get("wait_ms")
         .map_or(Some(0), Value::as_u64)
-        .filter(|ms| *ms <= 120_000)
+        .filter(|ms| Duration::from_millis(*ms) <= WATCH_WAIT)
         .ok_or("choose wait_ms from 0 to 120000")?;
     let until = Instant::now() + Duration::from_millis(ms);
     loop {
         let address = crate::tools_page::running_address(game);
-        if address.is_ok() || ms == 0 {
-            return address;
-        }
         let left = until.saturating_duration_since(Instant::now());
+        if address.is_ok() || ms == 0 {
+            return Ok((address?, left.max(DEADLINE)));
+        }
         if left.is_zero() {
             return Err(format!(
                 "timed out waiting for thrum run in {} to connect to its tools server",
@@ -304,7 +306,31 @@ impl<'a> Session<'a> {
 
     /// The broker accepts an ordered list. A picture completes on a later
     /// submission, so collect every reply by ID and keep subscriptions live.
-    fn batch(&mut self, mut pending: Vec<Value>) -> Result<Vec<Value>> {
+    fn batch(&mut self, pending: Vec<Value>) -> Result<Vec<Value>> {
+        let timeout = if pending.len() == 1 && pending[0]["request"] == "await_edits" {
+            WATCH_WAIT
+        } else {
+            DEADLINE
+        };
+        self.collect_replies(pending, timeout)
+    }
+
+    fn first_status(&mut self, timeout: Duration) -> Result<Value> {
+        let reply = self
+            .collect_replies(vec![json!({"request":"status"})], timeout)?
+            .pop()
+            .expect("one status");
+        if let Some(error) = reply.get("error") {
+            return Err(format!("the game refused the first status request: {error}").into());
+        }
+        Ok(reply)
+    }
+
+    fn collect_replies(
+        &mut self,
+        mut pending: Vec<Value>,
+        deadline: Duration,
+    ) -> Result<Vec<Value>> {
         let first = self.serial + 1;
         for request in &mut pending {
             self.serial += 1;
@@ -316,17 +342,16 @@ impl<'a> Session<'a> {
             .filter_map(|row| row["request"].as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        let deadline = if requests == "await_edits" {
-            Duration::from_secs(120)
-        } else {
-            DEADLINE
-        };
         let start = Instant::now();
         loop {
             let messages = self.poll(&pending)?;
             pending.clear();
             for mut message in messages {
                 message["session"] = self.generation.into();
+                if message["event"] == "disconnected" && requests == "status" {
+                    self.remember(message);
+                    return Err("the game disconnected before answering status".into());
+                }
                 if message.get("error_code").is_some() {
                     if self.errors.len() == MAX_EVENTS {
                         self.errors.pop_front();
@@ -349,6 +374,9 @@ impl<'a> Session<'a> {
             if start.elapsed() >= deadline {
                 if requests == "await_edits" {
                     return Err("timed out waiting for the thrum run watcher to finish its source scan and cooked publication".into());
+                }
+                if requests == "status" {
+                    return Err("the game did not answer status. A Mac window needs an active display to draw. For a watched window, restore the display and attach to the same thrum run again.".into());
                 }
                 return Err(format!("the game did not answer {requests}").into());
             }
@@ -420,7 +448,7 @@ impl<'a> Session<'a> {
             );
         }
         if target == "attach" {
-            let address = attachment(self.game, input)?;
+            let (address, timeout) = attachment(self.game, input)?;
             let socket: std::net::SocketAddr = address
                 .trim_end_matches('/')
                 .strip_prefix("http://")
@@ -430,7 +458,7 @@ impl<'a> Session<'a> {
             self.generation += 1;
             let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
             self.running = Some(Connection::Attached { socket, client });
-            return match self.call("status", json!({})) {
+            return match self.first_status(timeout) {
                 Ok(status) => {
                     self.inspect_live = status["result"]["recording"]["inspect"] == true;
                     self.target = if status["result"]["adapter"]["backend"] == "BrowserWebGpu" {
@@ -446,7 +474,7 @@ impl<'a> Session<'a> {
                     }))
                 }
                 Err(error) => {
-                    self.running.take();
+                    self.close_running();
                     Err(error)
                 }
             };
@@ -539,21 +567,28 @@ impl<'a> Session<'a> {
         self.generation += 1;
         let tools = game.tools.address.clone();
         self.running = Some(Connection::Owned(Box::new(game)));
+        let first = self.first_status(if mode == Mode::Mac {
+            Duration::from_secs(45)
+        } else {
+            DEADLINE
+        });
         let status = if hosting {
             let deadline = Instant::now() + Duration::from_secs(10);
+            let mut next = first;
             loop {
-                match self.call("status", json!({})) {
+                match next {
                     Ok(status) => {
                         if status["result"]["ticket"].is_string() || Instant::now() >= deadline {
                             break Ok(status);
                         }
                         thread::sleep(POLL);
+                        next = self.call("status", json!({}));
                     }
                     Err(error) => break Err(error),
                 }
             }
         } else {
-            self.call("status", json!({}))
+            first
         };
         match status {
             Ok(status) => {
