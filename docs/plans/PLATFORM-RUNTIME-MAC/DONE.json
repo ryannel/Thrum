@@ -568,7 +568,7 @@
     {
       "id": "WP18",
       "name": "A record shows whether a game window behind the owner's windows still presents and measures as a leased one does",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As plain as a calibration note on an instrument: one measurement on this Mac, the figures as taken, the rule stated before them, and one word, `behind` or `keep`, that the next work package acts on. While it is taken the owner's windows, keyboard focus, pointer and Space are left as they were, and nothing opens in front of the owner's work.",
       "items": [
         {
@@ -581,8 +581,8 @@
             "tests/fixtures/platform-runtime-mac/"
           ],
           "ask": "Do the record's sets come from one run of the measurement on one build, with every set that was taken kept in it, none repeated to change the outcome, and the outcome decided by the first set that is not void? In the covered and two arms, do the sampled occlusion state and coverage show that each game's window really was wholly covered through its interval, so the arms measure what they are named for? Does anything in the record or the code that took it show a window of the measurement in front of the owner's windows, or the owner's focus, pointer or Space changed?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18/README.md",
           "verdict": "",
           "review": ""
         }

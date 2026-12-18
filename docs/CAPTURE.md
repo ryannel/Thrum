@@ -138,7 +138,10 @@ limit is 30 minutes unless a caller names a shorter one with `--limit SECONDS` (
 and `virtual_display`); a nested call keeps its outer lease's deadline, in `THRUM_LEASE_DEADLINE`. A limit above
 30 minutes, or of zero or less, is refused before a run area is requested. The helper holds a display-sleep
 assertion for the lease, because a leased window presents nothing once the built-in panel sleeps
-(`tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json`); the 30-minute ceiling bounds that hold. When the helper ends a lease itself, the
+(`tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json`); the 30-minute ceiling bounds that hold. A game window ordered behind the owner's windows on the built-in screen does not stand in for a leased one:
+WP18's measurement outcome is `keep`, because AppKit reports such a window occluded, wgpu then acquires no
+drawable and the window presents nothing, though its display link runs at 120 Hz
+(`tests/fixtures/platform-runtime-mac/covered-window-measurement.json`). When the helper ends a lease itself, the
 launcher stops its command, prints a release receipt naming the reason (`limit` or `run_gone`) and exits 124;
 a launcher that does not finish within ten seconds is killed. If the helper dies, the launcher stops its command
 and exits nonzero. Build before a lease, never inside one: the lease should cover only the windows. The scripts

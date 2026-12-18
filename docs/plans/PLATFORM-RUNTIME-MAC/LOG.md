@@ -497,3 +497,12 @@ loss after the present call. Times are relative to the measured arm's start.
   are unchanged; for `behind` a planner writes the move and the retirement from the record. For the lead: hold
   WP13's sitting grant until WP18 is Done. Plan file shortened; WP12 and WP17 are Done.
   [The full words and what planning found](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18-request.md)
+- 2026-12-18 WP18 builder. Outcome `keep`. `check_background_windows.py covered` took one set (not void) on
+  cdfeafc38 under the `gpu` lock: the leased control presented 58.6 frames/s at 60 Hz; on the built-in screen
+  the covered, behind and both two-arm games ran their display link at ~120/s and presented nothing, every
+  acquisition reported occluded, AppKit's state not visible throughout, captures unchanged. Verified cause:
+  wgpu-hal 30's Metal surface skips `nextDrawable` while the window is not visible (gfx-rs/wgpu#8309). Owner's
+  front app, window and pointer unchanged in every arm. The profile sink now records acquisitions, occluded and
+  timed-out ones, present times and the surface; the observer gained a cover and a PNG reader. Seen, not acted
+  on: an owner's Finder window sits on Thrum Shared Display over a run area. An earlier attempt stopped on a
+  tool fault with no outcome and is kept. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18/README.md)
