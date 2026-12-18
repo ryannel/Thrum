@@ -276,7 +276,7 @@ impl Peer {
             answers: BufReader::new(child.stdout.take().expect("piped output")),
             child,
         };
-        let token = token.map(|token| format!(" {token}")).unwrap_or_default();
+        let token = token.map_or_default(|token| format!(" {token}"));
         peer.ask(&format!("join {} {rule_set}{token}", host.ticket));
         peer
     }

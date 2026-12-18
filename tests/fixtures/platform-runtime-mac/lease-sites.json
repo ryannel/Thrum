@@ -287,6 +287,38 @@
       "outcome": "keeps_lease",
       "before_lease": "the binary is passed in; no build inside",
       "in_lease": "nothing built"
+    },
+    {
+      "script": "scripts/sdk_invite_match.py",
+      "function": "three_target_relay",
+      "modes": "three-target-relay --live",
+      "asserts": "key input into the Mac window hosts and starts the match, lobby captures of the code, copied link and three seats, and the Mac's seated digests over ten minutes",
+      "owner": "GAME-SDK WP26.3 (\"hosting from a Mac window puts the invite link on the Mac clipboard\")",
+      "before_lease": "The tool install, game creation, windowless host, web build and simulator app build run in the prepare stage; lease_build.prebuild builds the Mac window's game with its thrum run --record command before the lease.",
+      "call": "native_entry",
+      "occurrence": 1,
+      "needs": [
+        "window",
+        "presentation"
+      ],
+      "outcome": "keeps_lease",
+      "in_lease": "guarded"
+    },
+    {
+      "script": "scripts/sdk_invite_match.py",
+      "function": "lobby_and_busy",
+      "modes": "lobby-and-busy --live",
+      "asserts": "key input into the Mac windows hosts and joins, and lobby captures of the code display, build mismatch, busy line and a rejoin",
+      "owner": "GAME-SDK WP26.4 (\"a Mac window joining by the same code shows the busy line\")",
+      "before_lease": "The prepare stage builds everything; lease_build.prebuild builds both Mac games (the second, with one rule changed, in its own target folder) before the lease.",
+      "call": "native_entry",
+      "occurrence": 1,
+      "needs": [
+        "window",
+        "presentation"
+      ],
+      "outcome": "keeps_lease",
+      "in_lease": "guarded"
     }
   ]
 }
