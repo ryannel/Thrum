@@ -82,6 +82,7 @@ pub use drawn::{
     draw_surface_endpoint,
 };
 pub use lease::{FontCandidate, FontScale, LeaseRequest, LentProduct, LentSet, ProductLease};
+pub mod ground;
 pub use lod::{MeshLod, MeshLodSample};
 pub use material::{
     MaterialDiagnostic, MaterialHook, MaterialOutcome, MaterialReadError, MaterialReload,
@@ -329,6 +330,9 @@ pub struct CookedConfig {
     pub meshes: Vec<MeshPlacement>,
     /// Optional seam-compatible alternative surfaces, drawn with the direct indexed path.
     pub mesh_lods: Vec<MeshLod>,
+    /// Ground page identity, neighbours and stitches of each entry of `mesh_lods`, in the same
+    /// order. Empty: each surface is page `index` with no neighbours or stitches.
+    pub ground_layout: Vec<ground::GroundLayout>,
     /// Portable drawn skins sharing this resident publication.
     pub skinned: Vec<SkinnedPlacement>,
     /// Skinning path requested for near and mid skinned placements.
@@ -385,6 +389,7 @@ impl CookedConfig {
             pinned: None,
             meshes,
             mesh_lods: Vec::new(),
+            ground_layout: Vec::new(),
             skinned: Vec::new(),
             skinning: SkinningRequest::Auto,
             isolate_skin_draw: false,
@@ -632,10 +637,20 @@ pub struct CookedStats {
     pub last_frame_history: Option<bool>,
     /// Primary draw selections from the last successful submission.
     pub mesh_lods: Vec<MeshLodSample>,
+    /// The ground selection the last successful submission drew, which ground readers pin.
+    /// A discarded frame leaves it unchanged.
+    pub ground_selection: Option<Arc<ground::GroundSelection>>,
     /// Bytes of level-specific instance history records written for the last submitted frame.
     pub mesh_lod_history_upload_bytes: u64,
     /// Logical material, instance and texture bytes in the preloaded direct-level set.
     pub mesh_lod_material_bytes: u64,
+}
+
+/// Record the ground selection a submission accepted for ground readers.
+fn publish_ground(stats: &Mutex<CookedStats>, accepted: Option<Arc<ground::GroundSelection>>) {
+    if let Ok(mut stats) = stats.lock() {
+        stats.ground_selection = accepted;
+    }
 }
 
 /// Device texture format of a KTX2 product format.
@@ -1042,18 +1057,32 @@ impl CookedAssets {
         }
         if !config.mesh_lods.is_empty() {
             let mut used = vec![false; config.meshes.len()];
-            for group in &config.mesh_lods {
+            let layout = ground::valid_layout(&config.mesh_lods, &config.ground_layout);
+            for (surface, group) in config.mesh_lods.iter().enumerate() {
                 if config.draw_path != CookedDrawPath::Direct
+                    || !layout
                     || !group.valid()
-                    || group.levels.iter().any(|&(index, _)| {
-                        config
-                            .meshes
-                            .get(index)
-                            .is_none_or(|mesh| mesh.foliage.is_some())
-                            || used
-                                .get_mut(index)
-                                .is_none_or(|used| std::mem::replace(used, true))
-                    })
+                    || group
+                        .levels
+                        .iter()
+                        .map(|&(index, _)| index)
+                        .chain(
+                            config
+                                .ground_layout
+                                .get(surface)
+                                .into_iter()
+                                .flat_map(|layout| layout.stitches.iter())
+                                .map(|stitch| stitch.placement),
+                        )
+                        .any(|index| {
+                            config
+                                .meshes
+                                .get(index)
+                                .is_none_or(|mesh| mesh.foliage.is_some())
+                                || used
+                                    .get_mut(index)
+                                    .is_none_or(|used| std::mem::replace(used, true))
+                        })
                 {
                     return Err(PlacementError {
                         index: group.levels.first().map_or(0, |&(index, _)| index),
@@ -2265,7 +2294,7 @@ impl SceneContribution for CookedAssets {
         // Whatever this frame drew is now in the scene's previous frame, unless the frame was a
         // capture, which leaves view history where it was.
         if history_advanced && let Some((_, Some(bound))) = &live.current {
-            bound.accept_history();
+            publish_ground(&self.stats, bound.accept_history());
         }
         // A material is installed only once a submitted frame recorded a resident mesh with it;
         // until then it stays held, ready, and later frame boundaries may still supersede or

@@ -14,6 +14,7 @@ use thrum_asset::{ContentHash, Head};
 use thrum_asset_gpu::MaterialReload;
 use thrum_asset_gpu::{
     CookedAssets, CookedConfig, CookedDrawPath, CookedSource, MaterialHook, MeshLod, MeshPlacement,
+    ground::GroundLayout,
 };
 use thrum_cloud_model::{Surface as MistSurface, SurfacePoint};
 use thrum_core::profile::Number;
@@ -391,6 +392,9 @@ struct RiverMeta {
 
 #[derive(Deserialize)]
 struct Tile {
+    /// Column and row of the tile in the valley grid.
+    #[serde(default)]
+    patch: Option<[i64; 2]>,
     texture: String,
     min: [f32; 3],
     max: [f32; 3],
@@ -903,6 +907,20 @@ impl ForestValley {
         .map_err(fault)
     }
 
+    /// The tiles sharing each side of `tile`, in `thrum_asset_gpu::ground::side` order.
+    fn tile_neighbours(&self, tile: &Tile) -> [Option<usize>; 4] {
+        let Some([col, row]) = tile.patch else {
+            return [None; 4];
+        };
+        let at = |dc: i64, dr: i64| {
+            self.binding
+                .tiles
+                .iter()
+                .position(|other| other.patch == Some([col + dc, row + dr]))
+        };
+        [at(-1, 0), at(1, 0), at(0, -1), at(0, 1)]
+    }
+
     /// Prepare all tile levels and bank-kit placements for the one pinned publication.
     ///
     /// # Errors
@@ -952,6 +970,12 @@ impl ForestValley {
                 min: tile.min,
                 max: tile.max,
                 pixel_error: 3.5,
+            });
+            config.ground_layout.push(GroundLayout {
+                page: u32::try_from(config.ground_layout.len()).map_err(fault)?,
+                neighbours: self.tile_neighbours(tile),
+                // Every level keeps the full fine edge chain, so no level needs a stitch.
+                stitches: Vec::new(),
             });
         }
         if let Some(kit) = &self.binding.bank_kit {

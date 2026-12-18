@@ -5,7 +5,7 @@ use thrum_render::contribution::{
     ContributionFrame, SceneShadowSurface, SceneSurface, SecondaryShadowCascade, ShadowBounds,
 };
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use crate::load::ResidentSet;
 use crate::material::{MeshPipelines, Target};
@@ -57,6 +57,16 @@ pub(crate) struct Bound {
     pub(crate) skins: Vec<crate::skin::draw::Instance>,
     meshes: Vec<BoundMesh>,
     lods: Vec<crate::MeshLod>,
+    /// Stitches of each surface in `lods`, re-addressed to bound meshes.
+    stitches: Vec<Vec<crate::ground::Stitch>>,
+    /// The configured surfaces and layout, addressed by placement, that the ground selection reads.
+    ground_lods: Vec<crate::MeshLod>,
+    ground_layout: Vec<crate::ground::GroundLayout>,
+    /// The bound mesh of each configured placement.
+    slots: Vec<Option<usize>>,
+    /// Publication and page generation of this set's ground pages.
+    ground_generation: (u64, Vec<u64>),
+    ground: RefCell<(crate::ground::GroundSelector, crate::ground::GroundHistory)>,
     foliage: Vec<foliage::Batch>,
     impostors: Vec<foliage::impostor::BoundImpostorBatch>,
     resident_atlas_bytes: u64,
@@ -109,25 +119,45 @@ impl Bound {
             .any(crate::skin::draw::Instance::needs_compute_skin)
     }
 
+    /// Select each surface's placement through the shared ground selection, which the view's
+    /// readers pin, and mark the chosen meshes drawn.
     pub(crate) fn select_lods(&self, frame: &ContributionFrame) {
-        for lod in &self.lods {
-            let (level, visible) = lod.select(frame);
-            for (candidate, &(index, _)) in lod.levels.iter().enumerate() {
+        if self.ground_lods.is_empty() {
+            return;
+        }
+        let mut ground = self.ground.borrow_mut();
+        let (selector, history) = &mut *ground;
+        let (publication, generations) = &self.ground_generation;
+        let selection = selector.select(
+            &self.ground_lods,
+            &self.ground_layout,
+            frame,
+            *publication,
+            generations,
+        );
+        for ((lod, stitches), page) in self.lods.iter().zip(&self.stitches).zip(selection.pages()) {
+            let chosen = self.slots[page.placement];
+            for (_, index) in members(lod, stitches) {
                 let mesh = &self.meshes[index];
-                mesh.selected.set(candidate == level);
-                mesh.visible.set(candidate == level && visible);
+                mesh.selected.set(Some(index) == chosen);
+                mesh.visible.set(Some(index) == chosen && page.visible);
             }
         }
+        history.record(std::sync::Arc::clone(selection));
     }
 
-    pub(crate) fn accept_history(&self) {
+    /// Accept the drawn meshes' and ground selection's history; returns the accepted selection.
+    pub(crate) fn accept_history(&self) -> Option<std::sync::Arc<crate::ground::GroundSelection>> {
         self.continued.set(true);
-        for lod in &self.lods {
-            for &(index, _) in &lod.levels {
+        for (lod, stitches) in self.lods.iter().zip(&self.stitches) {
+            for (_, index) in members(lod, stitches) {
                 let mesh = &self.meshes[index];
                 mesh.accepted.set(mesh.visible.get());
             }
         }
+        let mut ground = self.ground.borrow_mut();
+        ground.1.submitted();
+        ground.1.accepted().cloned()
     }
 
     pub(crate) fn lod_binding_bytes(&self) -> u64 {
@@ -138,8 +168,8 @@ impl Bound {
     }
 
     pub(crate) fn report_lods(&self, samples: &mut Vec<crate::MeshLodSample>) {
-        for (surface, lod) in self.lods.iter().enumerate() {
-            for (level, &(index, _)) in lod.levels.iter().enumerate() {
+        for (surface, (lod, stitches)) in self.lods.iter().zip(&self.stitches).enumerate() {
+            for (level, index) in members(lod, stitches) {
                 let mesh = &self.meshes[index];
                 if mesh.selected.get() {
                     let visible = mesh.visible.get();
@@ -341,11 +371,39 @@ fn default_texel(device: &wgpu::Device, queue: &wgpu::Queue, texel: [u8; 4]) -> 
     })
 }
 
+/// Each level and stitch placement of a surface, with its level.
+fn members<'a>(
+    lod: &'a crate::MeshLod,
+    stitches: &'a [crate::ground::Stitch],
+) -> impl Iterator<Item = (usize, usize)> + 'a {
+    lod.levels
+        .iter()
+        .enumerate()
+        .map(|(level, &(index, _))| (level, index))
+        .chain(
+            stitches
+                .iter()
+                .map(|stitch| (stitch.level, stitch.placement)),
+        )
+}
+
+/// The stitches of each surface, empty where the layout gives none.
+fn layout_stitches(config: &crate::CookedConfig) -> Vec<Vec<crate::ground::Stitch>> {
+    (0..config.mesh_lods.len())
+        .map(|surface| {
+            config
+                .ground_layout
+                .get(surface)
+                .map_or_else(Vec::new, |layout| layout.stitches.clone())
+        })
+        .collect()
+}
+
 /// The level of each placement that belongs to a selectable surface.
-fn lod_membership(lods: &[crate::MeshLod], placements: usize) -> Vec<Option<usize>> {
+fn lod_membership(config: &crate::CookedConfig, placements: usize) -> Vec<Option<usize>> {
     let mut membership = vec![None; placements];
-    for lod in lods {
-        for (level, &(index, _)) in lod.levels.iter().enumerate() {
+    for (lod, stitches) in config.mesh_lods.iter().zip(layout_stitches(config)) {
+        for (level, index) in members(lod, &stitches) {
             membership[index] = Some(level);
         }
     }
@@ -363,6 +421,19 @@ fn bound_lods(lods: &[crate::MeshLod], slots: &[Option<usize>]) -> Vec<crate::Me
             lod
         })
         .collect()
+}
+
+/// Re-address each stitch from its placement to its bound rigid mesh.
+fn bound_stitches(
+    config: &crate::CookedConfig,
+    slots: &[Option<usize>],
+) -> Vec<Vec<crate::ground::Stitch>> {
+    let mut stitches = layout_stitches(config);
+    for stitch in stitches.iter_mut().flatten() {
+        stitch.placement =
+            slots[stitch.placement].expect("validated stitches name rigid placements");
+    }
+    stitches
 }
 
 /// Model matrix and history flag of one placement.
@@ -732,7 +803,7 @@ impl Pipelines {
         let secondary_cull = self.secondary_cull.as_ref().filter(|cull| cull.admits(set));
         let mut draw_counts = (0, 0, 0);
         let mut indirect_meshlets = 0_u32;
-        let membership = lod_membership(lods, placements.len());
+        let membership = lod_membership(config, placements.len());
         // Foliage placements bind to batches, so bound mesh indices skip them.
         let mut slots = vec![None; placements.len()];
         let mut bound_meshes = 0_usize;
@@ -906,6 +977,12 @@ impl Pipelines {
             skins: self.bind_skins(set, skinned),
             meshes,
             lods: bound_lods(lods, &slots),
+            stitches: bound_stitches(config, &slots),
+            ground_lods: lods.clone(),
+            ground_layout: config.ground_layout.clone(),
+            ground_generation: (set.generation, vec![set.generation; lods.len()]),
+            slots,
+            ground: RefCell::default(),
             foliage,
             impostors,
             resident_atlas_bytes,

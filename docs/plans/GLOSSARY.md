@@ -1657,3 +1657,24 @@ the world, and what changed on screen between the preceding tick and that tick. 
 - **Source** — the field's term (input tracing / causal replay debugging, as in Talos).
 
 Proposed: the planner chose the name.
+
+### Ground selection
+
+The terrain faces one view chose on one recorded frame: for each ground page (a terrain tile's resident geometry,
+named by a stable page identity and generation) its level and stitch. The cooked draw submits it and a client pins
+the same value to read the ground the viewer sees without a device. Code: `thrum_asset_gpu::ground::GroundSelection`.
+Defined by [TERRAIN WP5](TERRAIN/DESIGN.md#the-drawn-ground-wp5).
+
+- **Source** — the field's terms (terrain LOD selection; page as in virtual texturing and terrain streaming).
+
+Proposed: the builder chose the name.
+
+### Stitch
+
+A placement drawn instead of a coarse level's plain placement where a neighbour is drawn finer, carrying that
+neighbour's edge samples so the shared edge has no crack. Changing a stitch changes the page's drawn surface
+without changing its level.
+
+- **Source** — the field's term (terrain edge stitching).
+
+Proposed: the builder chose the name.

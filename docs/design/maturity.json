@@ -28,6 +28,14 @@
     "device": "Capture-off bank and ridge tripwires pass under shared load on native Metal and hardware Chrome WebGPU with exact preload byte reconciliation. Full-display refresh stays with SHOWCASE WP17.",
     "evidence": "../../.orchestrate/evidence/TERRAIN/WP2/WP2.1.md"
   },
+  "terrain_drawn_ground": {
+    "scope": "TERRAIN WP5 drawn ground: the cooked draw's terrain selection exposed to device-free readers",
+    "implementation": "thrum_asset_gpu::ground: the cooked draw selects each tile's level and neighbour stitch through one immutable GroundSelection per recorded frame, keyed by publication, page, generation, level, stitch and displacement, and publishes the accepted one in CookedStats. GroundPages index decoded draw positions by cell over the shared cooked index lists with stable slots; GroundReader pins a selection to locate the covering face and interpolated point and to enumerate footprint faces with required and resident generations. WP1 tiles become pages with grid neighbours; their full fine edges need no stitches.",
+    "correctness": "CPU tests on a cooked four-tile fold compare the reader and the draw caller with an independent scan of decoded selected triangles at fold, raised vertex, seam, corner, outer edge and just outside, through refine, coarsen, edge-only restitching and reordered tiles; page lifecycle tests cover partial, replaced, evicted, reused-slot and returned pages and discarded submissions. Held reads allocate nothing.",
+    "visuals": "None claimed; no visual change to the WP1 draw.",
+    "device": "None claimed. VEGETATION WP18 proves actual submissions on Metal and the browser.",
+    "evidence": "../../.orchestrate/evidence/TERRAIN/WP5/README.md"
+  },
   "forest_assets_walking_crowns": {
     "scope": "FOREST-ASSETS WP4 close spruce and shoulder fir on the retained vegetation audition",
     "implementation": "Two editable procedural crowns bake to portable cutout and opaque meshes with shared rooted wood and aligned wind masks. An audition-only binding uses the existing cutout draw.",

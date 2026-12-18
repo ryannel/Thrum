@@ -473,3 +473,34 @@ fn dressed_bend_transect_mist_refresh_and_bounds() {
     assert!(margin_drain.classes.iter().all(|&c| c == GroundClass::Rock));
     assert!(margin_drain.relief_m[0] > slope_drain.relief_m[0]);
 }
+
+/// TERRAIN WP5: the WP1 tile binding becomes ground pages with their grid neighbours, which the
+/// cooked draw's ground selection accepts, while fine ground queries stay on the fine triangles.
+#[test]
+fn tiled_valley_prepares_ground_pages_with_neighbours() {
+    let heights = vec![0.0_f32; 9];
+    let ground = pack_ground(3, 3, 2.0, 0.0, 0.0, &heights);
+    let mut doc: serde_json::Value =
+        serde_json::from_str(&valley_manifest(&ground, None, &serde_json::json!({})))
+            .expect("manifest");
+    doc["tiles"] = (0..4)
+        .map(|tile| {
+            let (col, row) = (tile % 2, tile / 2);
+            serde_json::json!({
+                "patch": [col, row],
+                "texture": format!("stone-{col:02}-{row:02}"),
+                "min": [col as f32 * 2.0, 0.0, row as f32 * 2.0],
+                "max": [col as f32 * 2.0 + 2.0, 1.0, row as f32 * 2.0 + 2.0],
+                "lods": [
+                    {"mesh": format!("ground-{col:02}-{row:02}-1"), "error_m": 0.0},
+                    {"mesh": format!("ground-{col:02}-{row:02}-2"), "error_m": 0.5}
+                ]
+            })
+        })
+        .collect();
+    let valley = ForestValley::open(&doc.to_string(), &ground).expect("tiled valley");
+    valley
+        .prepare(std::path::PathBuf::from("unused-store").into())
+        .expect("ground pages and neighbours pass the cooked draw's layout check");
+    assert_eq!(valley.ground_height(1.0, 1.0).expect("query"), Some(0.0));
+}
