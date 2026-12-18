@@ -18,7 +18,10 @@
       "output": 64360,
       "turns": 1
     },
-    "at": "2026-12-15T23:12:55Z"
+    "at": "2026-12-15T23:12:55Z",
+    "items_owed": [
+      "WP4"
+    ]
   },
   "work_packages": {
     "WP2": {
@@ -104,6 +107,16 @@
         "at": "2026-12-14T05:38:21Z"
       },
       "ends_stretch": true
+    },
+    "WP4": {
+      "definitions": "aab0125a5905fcdd8fc61c246a35bd1036cc5e6937585d5fcd8e33f042c81af5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module PLATFORM-RUNTIME-WEB after WP3: write their items in its done-when file. Its plan ",
+        "at": "2026-12-18T16:32:39Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -122,11 +135,15 @@
     {
       "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for changes, with its 2 Must Fix findings.\n\nA planner limited to PLATFORM-RUNTIME-WEB stopped. The end of its report:\nMust Fix 1 is addressed locally. WP2 now requires fresh, correctly attributed profiler samples after pressure, evidence for refusals and preserved diagnostic output.\n\nMust Fix 2 requires ATMOSPHERE\u2019s design, plan and acceptance items to schedule the source repair and Chrome regression. I corrected the unreachable reproducer guidance locally. The issuing draw remains unconfirmed.\n\n`./dev check-docs` and `git diff --check` passed. No optional suggestions or new assumptions. The local revisions remain unmerged.\n\nBLOCKED: needs ATMOSPHERE's files What it wrote is kept in the latest stash, 'planner: The design review of PLATFORM-RUNTIME-WEB at .orchestrate/ev'; reuse what holds up.",
       "at": "2026-12-14T06:03:16Z"
+    },
+    {
+      "task": "Plan the next work packages of module PLATFORM-RUNTIME-WEB after WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' References: folder hold the answer; write the new items against it",
+      "at": "2026-12-18T16:32:39Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-14T06:03:16Z"
+    "host": "claude",
+    "at": "2026-12-18T16:32:39Z"
   },
   "design_history": [
     {
