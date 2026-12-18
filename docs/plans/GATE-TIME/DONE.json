@@ -1873,7 +1873,7 @@
     {
       "id": "WP47",
       "name": "A test held out of its tier names the work package that will return it, and the docs check fails a line that names none",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As accountable as a skipped test in a well-kept suite: every skip carries the ticket that will remove it, and a skip whose ticket is closed fails the build.",
       "items": [
         {
@@ -1884,8 +1884,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP47/record.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP47-review.md"
         }
       ],
       "failed_reviews": 0,
