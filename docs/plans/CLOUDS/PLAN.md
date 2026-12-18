@@ -17,8 +17,9 @@ The [broken sky](DESIGN.md#heat-under-broken-cloud) now tests a moving
 cloud shadow, the ground's heat response and the lag before the island
 emerges. Keep the full solar input control with the same visible clouds.
 The evening take includes the onset. Check the morning in real time
-and at accelerated weather speed. Improve the repeated round profiles
-over the bank and retain the independent check on clearing time.
+and at accelerated weather speed. Check the [resolved openings](DESIGN.md#resolving-the-shallow-cloud-above-the-bank)
+above the bank in motion, including repeated spacing of the larger
+thermals. Keep the independent check on clearing time.
 Keep the comparison across days of wind travel. For the mapped wind
 shift, compare the measured transit at 15, 32 and 55 m with the visible
 retreat in both views. Keep the damp inflow control. The dawn walk and

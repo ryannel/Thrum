@@ -3660,9 +3660,9 @@
       "platform_performance": "not_run",
       "ground_thermal_evidence": {
         "implementation": "A ground row accepts longwave losses and absorbed sunlight. The broken sky passage samples the live low cloud at one station, preserving heat and condensate across a shadow and an opening.",
-        "correctness": "Tests cover loss of overhead coverage, joining mid-shadow, cooling and warming at 30, 60 and 120 steps per second and rejected inputs. In a development replay the last survey with at least 1 mg/m³ moves about three minutes later than with full solar heating.",
-        "visuals": "Matched Metal and Chrome development views show the island still obscured after sunlight returns. Bright sun washes out some structure. Individual clouds above the shore look too regular.",
-        "device": "The headless station samples 24 points through low cloud every four seconds of weather and up to 64 more in daylight. Work grows with parcel count and time before joining. Fixed-clock recordings do not establish cadence."
+        "correctness": "Tests cover loss of overhead coverage, joining mid-shadow, cooling and warming at 30, 60 and 120 steps per second and rejected inputs. In a development replay the last survey with at least 1 mg/m³ moves about three minutes later than with full solar heating. A GPU probe checks that the resolved billows reproduce nine mean fractions to within 0.02.",
+        "visuals": "Matched Metal and Chrome development views show the island still obscured after sunlight returns. Bright sun washes out some structure. Resolving openings breaks up the round profiles. The spacing of the larger clouds remains regular.",
+        "device": "In a 120-frame Metal development run with moving gaps, staggering lowered the absolute frame-change error against a fourfold trace from 0.277 to 0.186 8-bit levels. The headless station samples 24 points through low cloud every four seconds of weather and up to 64 more in daylight. Work grows with parcel count and time before joining. Fixed-clock recordings do not establish cadence."
       },
       "reflected_mist_evidence": {
         "implementation": "On one surveyed water level the existing medium texture carries the solar response toward the reflected observer. The plane filter integrates nearby droplets out to reflected geometry or 128 m before it filters rough reflections. The camera segment and direct glint keep their own transport. Outside the shared field or at a different water level the mirror keeps its previous clear air.",

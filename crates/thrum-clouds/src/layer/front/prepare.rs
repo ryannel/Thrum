@@ -162,6 +162,7 @@ pub(super) fn view_source(environment: &str, overlay: bool) -> String {
         &grid::shader(),
         include_str!("../params.wgsl"),
         include_str!("shower_common.wgsl"),
+        include_str!("billow.wgsl"),
         include_str!("ray.wgsl"),
         main,
     ]

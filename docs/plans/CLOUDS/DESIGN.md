@@ -4532,6 +4532,36 @@ radiation, soil layers and a spatially varying surface heat budget.
 Direct light can change sharply as a gap crosses the bank. Heat and
 liquid water must still be continuous.
 
+#### Resolving the shallow cloud above the bank
+
+Follow the same deposited thermal through the coarse light field,
+the heat station and the view. A parcel's smooth outer cells stand
+for mixtures of cloudy and clear air. In the view and nearby light
+samples redistribute the cell's mean liquid fraction `f` between
+filaments and openings. Use the existing two samples of advected
+billows. A quintic smooth step from 0.126 to 0.806 approximates the
+cumulative distribution of their mixture. Check that fit on the
+actual device textures.
+
+For a uniform rank `U` use `saturate((U - b) / w)`. The partial mixing
+interval covers 30% of ranks at half fill. This is a closure. With
+`t = min(f, 1 - f)` the area under the clipped linear ramp gives
+
+- `s = sqrt(2 w t)` when `t < w/2` and `s = t + w/2` otherwise
+- `b = 1 - s` below half fill and `b = s - w` above it.
+
+The expected fraction is then `f`. Individual edges and finite volumes
+can depart from it. Blend back to `f` across the first two mip levels
+of the smaller billows. Keep the existing response in the deep front.
+
+Even several kilometres away, a shallow layer seen obliquely can
+resolve the vertical spacing between successive samples. Adjacent rays
+share an error if they always visit the midpoint. Retain the quarter
+and three-quarter phases until a pixel spans that projected spacing,
+blending to midpoint over the last half. This keeps the same number
+of steps, texture reads and history samples. Check against a denser
+trace through moving cloud in both wall time and weather time.
+
 #### Wind turning over water
 
 An active surface parcel tracks the difference between the displacement

@@ -62,12 +62,14 @@ const CLEAR_T=(CLEAR_LIMIT-EDGE_START)/(EDGE_END-EDGE_START);
 const_assert EDGE_START<CLEAR_LIMIT && CLEAR_LIMIT<EDGE_END;
 const_assert CLEAR_LIMIT+EDGE_GAIN*3.0*CLEAR_T*CLEAR_T*(1.0-BILLOW_BIAS)<LIQUID_EDGE;
 
-fn cloud_density(amount:f32, variation:f32, detail:f32)->f32{
-    return liquid_extinction(amount+detail*(variation-BILLOW_BIAS));
+fn liquid_edge(amount:f32,detail:f32,thermal:bool,lod:vec2<f32>)->LiquidEdge{
+    if thermal { return thermal_edge(liquid_extinction(amount),lod.y); }
+    return LiquidEdge(amount,detail,0.0,0.0);
 }
 
-fn liquid_variation(large:f32, small:vec4<f32>)->f32{
-    return 0.63*large+0.27*small.r+0.10*small.g;
+fn cloud_density(variation:f32,edge:LiquidEdge,thermal:bool)->f32{
+    if thermal { return thermal_density(variation,edge); }
+    return liquid_extinction(edge.offset+edge.response*(variation-BILLOW_BIAS));
 }
 
 fn liquid_detail(amount:f32)->f32{
@@ -77,19 +79,6 @@ fn liquid_detail(amount:f32)->f32{
 fn liquid_flow(p:vec3<f32>,thermal:bool)->vec3<f32>{
     let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
     return select(advect_billows(p,storm),eddy,thermal)/path_scale(storm);
-}
-
-struct Billow {
-    warped:vec3<f32>,
-    large:f32,
-    variation:f32,
-}
-
-fn liquid_billow(flow:vec3<f32>,lod:vec2<f32>)->Billow{
-    let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
-    let uvw=flow+vec3(470.0,290.0,470.0)*(large.agb-0.5);
-    let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
-    return Billow(uvw,large.r,liquid_variation(large.r,small));
 }
 
 // Revisit both the deposited cloud and its fine erosion. A ray pointing
@@ -105,8 +94,10 @@ fn sun_sigma(p:vec3<f32>,lod:vec2<f32>,coarse:bool)->f32{
     let amount=max(shallow,bank.x);
     var water=liquid_extinction(amount);
     if !coarse && amount>CLEAR_LIMIT {
-        let noise=liquid_billow(liquid_flow(p,shallow>bank.x),lod);
-        water=cloud_density(amount,noise.variation,liquid_detail(amount));
+        let thermal=shallow>bank.x;
+        let noise=liquid_billow(liquid_flow(p,thermal),lod);
+        let edge=liquid_edge(amount,liquid_detail(amount),thermal,lod);
+        water=cloud_density(noise.variation,edge,thermal);
     }
     let medium=mixed_extinction(p.y,water,ice_extinction(bank.y),storm.freezing.xyz,ICE_SIGMA/WATER_SIGMA);
     let rain=bank.z*(1.0-max(amount,bank.y*ICE_WEIGHT));
@@ -124,7 +115,7 @@ fn local_beam(path:f32,p:vec3<f32>,here:f32,lod:vec2<f32>,coarse:bool)->f32{
 // resolution of the view. Keep the same filtered water amount on
 // either side, changing only the unresolved part of the density.
 fn neighbor_mass(flow:vec3<f32>, noise:Billow, offset:vec3<f32>,
-                 amount:f32, detail:f32, lod:vec2<f32>)->f32{
+                 edge:LiquidEdge, thermal:bool, lod:vec2<f32>)->f32{
     // At reduced quality share the already-filtered broad billow
     // across the short segment. Retain the directional fine sample.
     var a=noise.large;
@@ -132,7 +123,7 @@ fn neighbor_mass(flow:vec3<f32>, noise:Billow, offset:vec3<f32>,
         a=textureSampleLevel(billows,periodic_filter,(flow+offset)/7600.0,lod.x).r;
     }
     let b=textureSampleLevel(billows,periodic_filter,(noise.warped+offset)/3120.0,lod.y);
-    return cloud_density(amount,liquid_variation(a,b),detail);
+    return cloud_density(liquid_variation(a,b),edge,thermal);
 }
 
 // A lifted field can extend over the horizon. Bound its filtered
@@ -227,9 +218,13 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let required=initial+slope*(distance-bounds.x);
         // Absorb any accumulated floating point error on the last tap.
         let span=select(min(max(stride,required),end-distance),end-distance,i+1u==step_limit);
-        // Resolve rings in nearby high-contrast billows. As the ray
-        // footprint widens, return continuously to the midpoint.
-        let at=distance+span*mix(offset,0.5,smoothstep(1500.0,4200.0,distance));
+        // A shallow cloud can still resolve the separation between
+        // samples several kilometres away. Keep adjacent rays staggered
+        // until a pixel spans the vertical step, then return to midpoint.
+        let projected=span*abs(ray.y);
+        let fade=smoothstep(1500.0,4200.0,distance);
+        let spacing=smoothstep(0.5,1.0,distance*width_per_metre/max(0.001,projected));
+        let at=distance+span*mix(offset,0.5,select(fade,min(fade,spacing),storm.air.w>0.0));
         let p=along_ray(origin,ray,at,bend);
         // Keep the original stepping phase across clear prefixes. The
         // dynamic bound can change abruptly when a new cell appears.
@@ -315,8 +310,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                     anvil=ice_extinction(parts.g)*2.0*trail;
                 }
             }
-            let detail=liquid_detail(liquid)*select(storm.overturn.y,1.0,thermal);
-            let water_mass=cloud_density(liquid,noise.variation,detail);
+            let edge=liquid_edge(liquid,liquid_detail(liquid)*storm.overturn.y,thermal,lod);
+            let water_mass=cloud_density(noise.variation,edge,thermal);
             let medium=mixed_extinction(p.y,water_mass,anvil,storm.freezing.xyz,ICE_SIGMA/WATER_SIGMA);
             cloud_mass=medium.x;
             let ice=medium.y;
@@ -339,12 +334,12 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 // the filtered path density and the local water sample.
                 let broad=0.5*(liquid_extinction(liquid)+water_mass);
                 if !resolve && direct>0.01 {
-                    let toward=neighbor_mass(flow,noise,storm.sun.xyz*(SUN_OFFSET+0.5*SUN_STEP),liquid,detail,lod);
+                    let toward=neighbor_mass(flow,noise,storm.sun.xyz*(SUN_OFFSET+0.5*SUN_STEP),edge,thermal,lod);
                     let delta=SUN_STEP*sigma*(toward-broad);
                     beam_path=min(1.0,direct*exp(-BEAM_RATE*delta));
                 }
-                let up=neighbor_mass(flow,noise,vec3(0.0,0.5*SKY_STEP,0.0),liquid,detail,lod);
-                let down=neighbor_mass(flow,noise,vec3(0.0,-0.5*GROUND_STEP,0.0),liquid,detail,lod);
+                let up=neighbor_mass(flow,noise,vec3(0.0,0.5*SKY_STEP,0.0),edge,thermal,lod);
+                let down=neighbor_mass(flow,noise,vec3(0.0,-0.5*GROUND_STEP,0.0),edge,thermal,lod);
                 let top=skylight*resistance(SKY_STEP*sigma*broad,WATER_G)
                                 /resistance(SKY_STEP*sigma*up,WATER_G);
                 let floor=(1.0-skylight)*resistance(GROUND_STEP*sigma*broad,WATER_G)

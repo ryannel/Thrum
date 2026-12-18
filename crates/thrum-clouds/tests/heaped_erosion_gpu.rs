@@ -5,6 +5,8 @@ use thrum_clouds::{WeatherVolume, WeatherVolumeProfile};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 use thrum_test_support::readback::Readback;
 
+mod billow;
+
 #[test]
 fn heaped_column_erodes_the_weather_volume_profile_at_the_core_overlap_and_fade() {
     let Some(thrum_test_support::Opened { device, queue, .. }) = thrum_test_support::open(
@@ -65,6 +67,7 @@ fn heaped_column_erodes_the_weather_volume_profile_at_the_core_overlap_and_fade(
     )
     .expect("volume");
     let (texture, noise) = shape_volume(&site, &queue);
+    billow::check(&site, &queue, &texture, &noise);
     let modes = [Density::Full, Density::Coarse];
     let tolerance = 0.0005;
     let mut wrong_fails = false;
