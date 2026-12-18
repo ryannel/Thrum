@@ -1894,7 +1894,7 @@
     {
       "id": "WP39",
       "name": "A check on a checkout that matches main judges only what no passing check has covered, where it ran the whole workspace",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As careful as a build cache that is trusted for correctness: an entry exists only for a clean pass, and a missing or unreadable entry costs time, never a wrong verdict.",
       "items": [
         {
