@@ -43,7 +43,7 @@ fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
     let angle = dot(ray - true_sun, ray - true_sun) * 0.25;
     let phase_index = sqrt(sqrt(clamp(angle, 0.0, 1.0))) * f32(GROUND_PHASE_ENTRIES - 1u);
     let lo = min(u32(phase_index), GROUND_PHASE_ENTRIES - 2u);
-    let angles = vec4(mapping.path_border.y, -ray.y, 0.0, 1.0);
+    let angles = vec4(ground_incidence(), -ray.y, 0.0, 1.0);
     for (var row = 0u; row < arrayLength(&ground_rows); row++) {
         let fog = ground_rows[row];
         // The visible medium needs the authored thin wisps. The Sun band and

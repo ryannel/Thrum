@@ -4,6 +4,7 @@
 
 use super::{Scene, Selection, front_contribution};
 use crate::shore::Site;
+mod mist;
 mod night;
 pub(crate) mod pass;
 mod survey;
@@ -30,6 +31,7 @@ enum Event {
     Winds,
     Closing,
     Lifting,
+    Crossing,
     Streets,
     Clear,
     Overcast,
@@ -61,6 +63,7 @@ impl FromStr for Passage {
             Some("winds") => Event::Winds,
             Some("closing") => Event::Closing,
             Some("lifting") => Event::Lifting,
+            Some("crossing") => Event::Crossing,
             Some("streets") => Event::Streets,
             Some("clear") => Event::Clear,
             Some("overcast") => Event::Overcast,
@@ -99,10 +102,17 @@ impl FromStr for Passage {
             solar,
             seed: seed.unwrap_or(33),
             start: start.unwrap_or(0),
-            rate: rate.unwrap_or(if walk { 1 } else { 60 }),
+            rate: rate.unwrap_or(if walk || matches!(event, Event::Crossing) {
+                1
+            } else {
+                60
+            }),
         };
         if !(1..=60).contains(&take.rate) || (walk && take.rate != 1) {
             return Err("rate must be 1 through 60 and walking requires 1");
+        }
+        if take.crossing() && (take.walk || take.rate != 1 || take.start != 0) {
+            return Err("a crossing follows the launch from release at real speed");
         }
         if take.start > take.duration() {
             return Err("start lies beyond this passage");
@@ -154,6 +164,7 @@ impl Passage {
             Event::Squall => 1800,
             Event::Winds => 2400,
             Event::Closing => 21600,
+            Event::Crossing => 16,
             Event::Lifting => 7200,
             Event::Ridge { .. } => 2700,
             // The moving Sun observation continues for an extra
@@ -165,7 +176,7 @@ impl Passage {
 
     fn site(self) -> Option<Site> {
         match self.event {
-            Event::Tower | Event::Lifting => Some(Site::Lake),
+            Event::Crossing | Event::Tower | Event::Lifting => Some(Site::Lake),
             Event::Squall
             | Event::Veil { .. }
             | Event::Closing
@@ -177,7 +188,11 @@ impl Passage {
     }
 
     pub(crate) fn climb(self) -> bool {
-        self.event == Event::Lifting
+        matches!(self.event, Event::Crossing | Event::Lifting)
+    }
+
+    pub(crate) fn crossing(self) -> bool {
+        matches!(self.event, Event::Crossing)
     }
 
     pub(crate) fn walking(self) -> bool {
@@ -286,6 +301,12 @@ impl Passage {
                     level: 3000.,
                     supply: 29500.,
                 });
+            }
+            Event::Crossing => {
+                forcing.parameters.coverage = 0.0;
+                forcing.parameters.wind = [-0.38, 1.05];
+                forcing.air.temperature = 7.;
+                forcing.air.dew_point = 6.;
             }
             Event::Lifting => {
                 forcing.air.temperature = 8.;
@@ -408,8 +429,15 @@ impl Passage {
         if let Some(layer) = forcing.middle {
             source = source.with_elevated_layer(layer)?;
         }
-        let state =
+        let mut state =
             State::new(forcing.parameters, 2.0, 0)?.with_steady_history(f64::from(self.start))?;
+        if self.crossing() {
+            state.set_ground(thrum_cloud_model::GroundState::new(
+                vec![0.66],
+                0.95,
+                60000.,
+            )?);
+        }
         Ok((source, state))
     }
 
@@ -434,6 +462,7 @@ impl Passage {
             Event::Closing => (55., 17., 23., 68., 9.2),
             Event::Ridge { .. } => (19., 17., 22., -18., 15.75),
             Event::Lifting => (60., 6., 11., 110., 5.75),
+            Event::Crossing => (19., -3., 16., 88., 6.5),
             Event::Streets | Event::Overcast | Event::Clear => {
                 (28., 18., 18., Self::COAST_AZIMUTH, 17.43)
             }
@@ -468,6 +497,7 @@ impl Passage {
         let fov = match self.event {
             Event::Winds => 78.0,
             Event::Tower => 55.0,
+            Event::Crossing => 54.0,
             Event::Veil { .. } | Event::Ridge { .. } => 71.0,
             _ => 59.0,
         };
@@ -489,8 +519,11 @@ impl Passage {
     /// # Panics
     /// The fixed update expects a consecutive world clock and an available mailbox.
     pub fn build(self, enabled: bool) -> Result<Scene, Box<dyn Error>> {
+        if self.crossing() {
+            return self.mist_scene(enabled);
+        }
         let (game, report) = if let Some(site) = self.site() {
-            let shore = crate::shore::weather_walk(site, self)?;
+            let shore = crate::shore::weather_walk(site, self)?.survey;
             (shore.game, shore.report)
         } else {
             (pass::game(self)?, crate::SharedReport::default())

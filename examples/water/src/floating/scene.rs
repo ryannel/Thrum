@@ -581,23 +581,7 @@ fn build_scene(
             foam.post(number, active.iter().map(foam_hull));
         }
         if let Some(interaction) = &interaction {
-            let reactions = active
-                .iter()
-                .map(|body| {
-                    let axis = body.rotation * DVec3::X;
-                    let (mass, footprint) = match body.hull {
-                        Hull::Craft => (3600.0, [1.45, 0.58]),
-                        Hull::Float => (75.0, [0.26, 0.26]),
-                    };
-                    BodyPressure {
-                        id: body.id,
-                        place: [body.position.x, body.position.z],
-                        heading: axis.z.atan2(axis.x),
-                        footprint,
-                        force: mass * body.water_reaction,
-                    }
-                })
-                .collect();
+            let reactions = active.iter().map(pressure).collect();
             let follow = (fleet.craft_present && !demo.is_some_and(|demo| demo.stone)).then_some(0);
             interaction.post_bodies(number, follow, reactions);
         }
@@ -800,6 +784,21 @@ fn foam_hull(body: &Body) -> thrum_water::foam::Hull {
     }
 }
 
+fn pressure(body: &Body) -> BodyPressure {
+    let axis = body.rotation * DVec3::X;
+    let (mass, footprint) = match body.hull {
+        Hull::Craft => (3600.0, [1.45, 0.58]),
+        Hull::Float => (75.0, [0.26, 0.26]),
+    };
+    BodyPressure {
+        id: body.id,
+        place: [body.position.x, body.position.z],
+        heading: axis.z.atan2(axis.x),
+        footprint,
+        force: mass * body.water_reaction,
+    }
+}
+
 fn camera(body: &Body, chase: bool, level: f64, demo: Option<WakeDemo>) -> Camera {
     let heading = (body.rotation * DVec3::X).with_y(0.0).normalize_or_zero();
     let across = heading.cross(DVec3::Y);
@@ -941,6 +940,8 @@ fn browser_status(
     ));
 }
 
+mod launch;
+pub(crate) use launch::Launch;
 mod river;
 pub(crate) use river::install_river_floats;
 

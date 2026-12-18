@@ -2975,6 +2975,7 @@ water-scene	clouds::passage::tests::steady_forcing_survives_pause_resume_and_see
 water-scene	clouds::passage::tests::the_bank_lifts_before_breaking_and_needs_surface_heating	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_cap_alone_arrests_development_and_the_upper_ice_outlives_the_shower	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_coast_runs_into_night_around_a_single_fixed_pole	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_downwind_lens_holds_while_air_flows_through_and_the_cap_drives_off_first	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_elevated_moist_layer_condenses_across_a_clear_gap_without_moving_the_lower_clouds	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_ice_supply_moves_with_the_mean_wind_while_crystals_fall_through_shear	cpu	workspace	examples/water/src/clouds/passage/tests.rs

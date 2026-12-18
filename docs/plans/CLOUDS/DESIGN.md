@@ -4479,6 +4479,40 @@ same 5,648 byte grid at every quality. An undisturbed one skips it. Even 38 kern
 rolling and disturbed layer separately on Metal and portable WebGPU.
 Keep air motion independent of display settings and history resets.
 
+#### Mist under a moving front
+
+Both sky routes accept `Shade::with_ground`. For a travelling front,
+request the scene medium with `SkyGame::with_sky_overlay(Some(aerosol))`.
+Publish one state with the same tick as the scene. The sky supplies the
+overhead optical depth. A local band integrates the additional path through
+the shallow layer, including the shadow of nearby terrain. Receivers use
+the same depth on the bed, at the launch and in the view volume. The band
+moves by whole cells of two metres, fading to the overhead result in its
+outer 16 metres. Its top sits at least a metre above the deepest supported
+column. The front uses full local density for this smaller band. Assume the
+upper source sits above the local layer. A deep cloud in contact with the
+bed needs a single source allocation across the overlap.
+
+Across a near view interval, take evenly spaced samples of local extinction,
+direct scattering and sky light. Use the same weights throughout. Low,
+Medium and High allow up to 2, 4 and 7 samples respectively and take up to
+4, 7 and 11 steps towards the Sun. Every path uses the same phase table,
+weather and wake. The common air integral applies extinction and in-scatter
+once up to each visible surface, including water. Always write the band
+and view coefficients, including empty cells after a bank has passed.
+When the overhead source is empty, skip the late cloud trace and the draw
+that reads it together. Retain the shared shadow and reflection updates.
+
+The `crossing` comparison starts a cabin launch underway in a prescribed
+bank of mist. At each world step the six buoyancy stations sample the
+incident waves. The resulting body supplies pressure and foam to the
+lake and a sweep at the centre of its projected topsides to the weather.
+The weather supplies the lake wind. `crossing.control` withholds just
+the sweep. Read both the band and the local coefficients in the submitted
+Metal frame. Expect a gain and loss of density in the trail, matching
+conditions at release and a change in visible pixels as the boat passes.
+The camera stands in the shallows looking along the wake.
+
 ### Condensate that meets the ground: mist, fog and low cloud
 
 Fog is cloud at the ground: the same droplets in the same field under the same light. It is not a second system.

@@ -60,6 +60,9 @@ impl Survey {
     pub fn column(&self) -> Result<super::Scene, Box<dyn Error>> {
         use thrum_app::sky::{Controls, SkyGame};
 
+        if self.passage.crossing() {
+            return Err("the crossing needs the shore and launch, use Passage::build".into());
+        }
         let sky = self.sky(0, 0.);
         // The fixed clock publishes tick zero before the first frame.
         let game = SkyGame::new(Controls::new(), sky.camera, move |_, s| *s = sky)

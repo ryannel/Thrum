@@ -26,7 +26,7 @@ pub use observation::{CloudSubmission, VolumeSubmission};
 #[cfg(test)]
 mod tests;
 
-fn frame_prepare_error(error: &Error) -> FrameError {
+pub(crate) fn frame_prepare_error(error: &Error) -> FrameError {
     match error {
         Error::DeviceLimit(_) => FrameError::ContributionDeviceLimit(error.to_string()),
         Error::Model(_) | Error::Unsupported(_) => FrameError::Scene(error.to_string()),
@@ -166,11 +166,18 @@ impl WeatherInput {
         self.0.lock().ok()?.front
     }
 
-    pub(crate) fn begin_front(&self, resources: Vec<(String, u64)>) {
+    pub(crate) fn begin_front(
+        &self,
+        resources: Vec<(String, u64)>,
+        ground: (wgpu::Texture, wgpu::Buffer),
+        mist: Option<crate::GroundProducts>,
+    ) {
         if let Ok(mut mailbox) = self.0.lock() {
             mailbox.resources = resources;
             mailbox.front = None;
             mailbox.sky = None;
+            mailbox.ground = Some(ground);
+            mailbox.condensate = mist;
         }
     }
 
@@ -180,8 +187,13 @@ impl WeatherInput {
         }
     }
 
-    pub(crate) fn front_state(&self) -> Option<Arc<State>> {
-        self.1.0.lock().ok()?.state.clone()
+    pub(crate) fn front_state(
+        &self,
+    ) -> (Option<Arc<State>>, Option<Arc<thrum_cloud_model::Surface>>) {
+        let Ok(input) = self.1.0.lock() else {
+            return (None, None);
+        };
+        (input.state.clone(), input.surface.clone())
     }
 
     fn frame_input(&self) -> Option<(PublishedWeather, crate::FieldOverlay)> {
@@ -393,17 +405,28 @@ impl Shade {
     /// Select a moving convective line for the visible sky, light and Sun path.
     /// The caller sets up the scene with this shade's provider, input and sky overlay.
     ///
+    ///
+    /// When Ground is supplied, use the scene's view volume medium.
+    /// The near layer is resolved to 300 metres and tapers away by 500
+    /// metres. Author the distant cloud base above the near mist.
+    ///
     /// # Errors
-    /// Requires a visible sky without a second source of condensate.
+    /// Requires a visible sky without a second set of cloud shapes.
     pub fn into_front(
         self,
         source: thrum_cloud_model::Front,
     ) -> Result<impl SceneContribution, Error> {
         let sky = self
             .sky
-            .filter(|_| self.ground.is_none() && self.shapes.is_none())
+            .filter(|_| self.shapes.is_none())
             .ok_or(Error::Unsupported("weather front requires a dedicated sky"))?;
-        crate::layer::front::Sky::new(source, self.config.seed, sky.extent, self.input)
+        crate::layer::front::Sky::new(
+            source,
+            self.config.seed,
+            sky.extent,
+            self.input,
+            self.ground,
+        )
     }
 
     /// Declare the shared GPU field in the scene before preparing it.

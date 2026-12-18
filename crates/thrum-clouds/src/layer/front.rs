@@ -3,6 +3,7 @@
 mod graph;
 mod grid;
 mod lighting;
+mod mist;
 mod optics;
 pub use optics::front_extinction;
 mod prepare;
@@ -49,6 +50,7 @@ pub(crate) struct Sky {
     seed: u32,
     input: WeatherInput,
     extent: [u32; 2],
+    mist: Option<crate::GroundConfig>,
     quality: QualitySettings,
     gpu: Option<Box<Gpu>>,
 }
@@ -127,6 +129,7 @@ struct Gpu {
     fill: Kernel,
     light: lighting::Lighting,
     shadow: Kernel,
+    mist: Option<Box<mist::Mist>>,
     trace: Kernel,
     faces: wgpu::BindGroup,
     reflect: Kernel,
@@ -146,7 +149,11 @@ struct Gpu {
 
 impl Sky {
     fn install(&mut self, gpu: Gpu) {
-        self.input.begin_front(gpu.resources());
+        self.input.begin_front(
+            gpu.resources(),
+            (gpu.ground.clone(), gpu.mapping.clone()),
+            gpu.mist.as_ref().map(|m| m.products()),
+        );
         self.gpu = Some(Box::new(gpu));
     }
     pub(crate) fn new(
@@ -154,6 +161,7 @@ impl Sky {
         seed: u32,
         extent: [u32; 2],
         input: WeatherInput,
+        mist: Option<crate::GroundConfig>,
     ) -> Result<Self, crate::Error> {
         let quality=QualitySettings::new(vec![QualityKnob{
             name:"cloud front quality".into(),
@@ -168,6 +176,7 @@ impl Sky {
             seed,
             extent,
             input,
+            mist,
             quality,
             gpu: None,
         })
@@ -241,16 +250,14 @@ impl SceneContribution for Sky {
 
     fn encode_upload(&mut self, _encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         let Some(gpu) = &mut self.gpu else { return };
-        let state = self
-            .input
-            .front_state()
-            .filter(|s| s.tick() == frame.time.tick);
-        gpu.upload(
-            frame,
-            &self.source,
-            state.as_deref(),
-            self.quality.knobs()[0].value,
-        );
+        let (state, surface) = self.input.front_state();
+        let state = state.filter(|s| s.tick() == frame.time.tick);
+        let quality = self.quality.knobs()[0].value;
+        let bytes = gpu.mist.as_mut().map_or(0, |m| {
+            m.upload(&gpu.queue, frame, state.as_deref(), surface, quality)
+        });
+        gpu.upload(frame, &self.source, state.as_deref(), quality);
+        gpu.report.upload_bytes += bytes;
     }
 
     fn encode_effect(
@@ -293,7 +300,7 @@ impl SceneContribution for Sky {
                     1,
                 ],
             ),
-            _ => {
+            3 => {
                 pass.set_pipeline(&gpu.reflect.pipeline);
                 pass.set_bind_group(0, gpu.environment.group(frame.exposure_side), &[]);
                 pass.set_bind_group(1, &gpu.faces, &[]);
@@ -305,10 +312,25 @@ impl SceneContribution for Sky {
                 );
                 return;
             }
+            _ => {
+                if let Some(mist) = &gpu.mist {
+                    mist.encode(index - 4, pass, &gpu.environment, frame.exposure_side);
+                }
+                return;
+            }
         };
         pass.set_pipeline(&kernel.pipeline);
         pass.set_bind_group(0, &kernel.group, &[]);
         pass.dispatch_workgroups(groups[0], groups[1], groups[2]);
+    }
+
+    fn after_opaque_runs(&self, _index: usize, _frame: &ContributionFrame) -> bool {
+        // The visibility trace and its only consumer form one unit.
+        // Ground mist has already entered the view volume. With no
+        // upper condensate there is nothing to composite or reproject.
+        self.gpu
+            .as_ref()
+            .is_some_and(|gpu| gpu.pending.is_some() || gpu.report.streaks > 0)
     }
 
     fn encode_after_opaque(
@@ -391,6 +413,9 @@ impl Gpu {
         ];
         if let Some(cells) = self.light.scratch() {
             resources.push(("storm diffusion".into(), cells.size()));
+        }
+        if let Some(mist) = &self.mist {
+            resources.extend(mist.resources());
         }
         resources
     }
@@ -597,7 +622,7 @@ impl Gpu {
             self.ground.width(),
             extensive.map(|_| ly + dy),
             profile,
-            active,
+            active || self.mist.as_ref().is_some_and(|m| m.active),
         );
         let params = Parameters {
             freezing: Self::ice_optics(sample),

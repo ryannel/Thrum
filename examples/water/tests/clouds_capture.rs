@@ -195,6 +195,7 @@ fn primed(
     extent: [u32; 2],
 ) -> (Offscreen<SkyGame>, wgpu::Device) {
     let (device, queue, caps) = super::support::device(gpu);
+    let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let mut runtime =
         Offscreen::new(game, &device, &caps, &queue, extent).expect("ordinary game scene");
     runtime.set_timing_requested(false);
@@ -214,6 +215,9 @@ fn primed(
             }
         },
     );
+    if let Some(error) = pollster::block_on(validation.pop()) {
+        panic!("invalid weather scene during warm-up {error}");
+    }
     (runtime, device)
 }
 
@@ -452,6 +456,7 @@ fn passage(
     let count = setting("THRUM_WEATHER_FRAMES");
     let step = setting("THRUM_WEATHER_TICKS");
     assert!((1..=21601).contains(&count) && (1..=3600).contains(&step));
+    let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let mut raw = std::fs::File::create(directory.join("passage.rgba")).expect("raw stream");
     let mut frames = Vec::new();
     for index in 0..count {
@@ -477,6 +482,9 @@ fn passage(
             "submission":sample.submission_order,"clouds":clouds,
             "exposure_words":image.exposure_gpu_words.expect("weather exposure readback")}));
         runtime.recycle(image);
+    }
+    if let Some(error) = pollster::block_on(validation.pop()) {
+        panic!("invalid weather recording {error}");
     }
     assert_eq!(runtime.omissions(), 0);
     json!({"frames":frames,"omissions":0,"start":take.start(),

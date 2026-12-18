@@ -87,7 +87,7 @@ pub(super) fn sampler(binding: u32, s: &wgpu::Sampler) -> Entry<'_> {
     }
 }
 
-fn kernel(
+pub(super) fn kernel(
     device: &DeviceSite,
     label: &str,
     entry: &str,
@@ -127,7 +127,11 @@ pub(super) fn compiled(
     });
     let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
-        layout: &pipeline.get_bind_group_layout(if groups.is_empty() { 0 } else { 2 }),
+        layout: &pipeline.get_bind_group_layout(if groups.is_empty() {
+            0
+        } else {
+            u32::try_from(groups.len() - 1).expect("bounded layout")
+        }),
         entries,
     });
     Kernel { pipeline, group }
@@ -319,6 +323,31 @@ fn source_buffers(
 }
 
 impl Sky {
+    fn prepare_mist(
+        &self,
+        surface: &SceneSurface<'_>,
+        environment: &layer::EnvironmentProducts,
+        filter: &wgpu::Sampler,
+        ground: &wgpu::Texture,
+        mapping: &wgpu::Buffer,
+    ) -> Result<Option<Box<super::mist::Mist>>, FrameError> {
+        self.mist
+            .as_ref()
+            .map(|config| {
+                super::mist::Mist::prepare(
+                    surface,
+                    config,
+                    self.seed,
+                    environment,
+                    filter,
+                    ground,
+                    mapping,
+                )
+            })
+            .transpose()
+            .map_err(|e| crate::shade::frame_prepare_error(&e))
+    }
+
     pub(super) fn prepare(
         &self,
         surface: &SceneSurface<'_>,
@@ -481,8 +510,10 @@ impl Sky {
         );
         let (compose, streaks, blend) =
             compose(surface, &view, &shower_light, &targets, &filter, &input);
+        let mist = self.prepare_mist(surface, &environment, &filter, &ground, &mapping)?;
         Ok((
             Gpu {
+                mist,
                 queue: surface.queue.clone(),
                 generation: surface.generation,
                 environment,

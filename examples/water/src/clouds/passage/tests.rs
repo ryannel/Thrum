@@ -34,6 +34,48 @@ fn the_passage_is_unambiguous_and_the_walk_runs_in_real_time() {
 }
 
 #[test]
+fn the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance() {
+    use crate::shore::{Site, weather_walk};
+    use thrum_cloud_model::AirMotion;
+    let [take, control] = ["crossing", "crossing.control"].map(|v| v.parse::<Passage>().unwrap());
+    assert_eq!(take.forcing(), control.forcing());
+    assert_eq!(take.forcing().parameters.time_scale, 1.);
+    for invalid in ["crossing.walk", "crossing.at2", "crossing.rate2"] {
+        assert!(invalid.parse::<Passage>().is_err(), "{invalid}");
+    }
+    let (_, mut state) = take.weather().unwrap();
+    let (_, mut undisturbed) = control.weather().unwrap();
+    let mut scene = weather_walk(Site::Lake, take).unwrap();
+    let lake = scene.survey.map.lock().unwrap();
+    let boat = scene.launch.as_mut().unwrap();
+    let dt = 1. / 60.;
+    let start = boat.step(0, dt, &lake);
+    assert_eq!(start.from, start.to);
+    assert!(start.radius > 0.9 && start.radius < 1.);
+    let mut last = start;
+    let mut first: Option<AirMotion> = None;
+    for tick in 1..=600 {
+        let swept = boat.step(tick, dt, &lake);
+        assert_eq!(last.to, swept.from);
+        assert!((swept.to[2] - swept.from[2]).abs() < 0.15);
+        assert!(swept.to[1] > 0. && swept.to[1] < 2.);
+        last = swept;
+        first.get_or_insert(swept);
+        for (case, model) in [(take, &mut state), (control, &mut undisturbed)] {
+            case.advance_mist(model, tick, dt, Some(swept));
+        }
+    }
+    assert!(last.to[2] < -15., "{last:?}");
+    assert!(state.air_wakes().len() > 0);
+    assert_eq!(state.displaced_air_wakes(), 0);
+    assert_eq!(undisturbed.air_wakes().len(), 0);
+    assert_eq!(state.ground(), undisturbed.ground());
+    assert_eq!(state.travel(), undisturbed.travel());
+    assert_eq!(start, boat.step(0, dt, &lake));
+    assert_eq!(first, Some(boat.step(1, dt, &lake)));
+}
+
+#[test]
 fn the_cap_alone_arrests_development_and_the_upper_ice_outlives_the_shower() {
     let take = |name: &str| name.parse::<Passage>().unwrap().forcing();
     let mut storm = take("tower");

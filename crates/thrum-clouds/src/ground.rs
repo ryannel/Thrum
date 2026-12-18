@@ -266,12 +266,21 @@ impl GroundField {
         Ok(true)
     }
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "weather GPU arithmetic uses f32"
-    )]
     /// Update the frame inputs from a committed weather state and display travel.
     pub fn upload(&mut self, queue: &wgpu::Queue, state: &State, travel: [f64; 2]) {
+        self.upload_frame(queue, state, travel);
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "validated GPU metres and weather seconds"
+    )]
+    pub(crate) fn upload_frame(
+        &mut self,
+        queue: &wgpu::Queue,
+        state: &State,
+        travel: [f64; 2],
+    ) -> u64 {
         self.parameters.travel = travel.map(|value| value as f32);
         self.parameters.time = self.fog.noise_time(state.time()) as f32;
         let mut disturbed = false;
@@ -299,6 +308,7 @@ impl GroundField {
             &bytemuck::bytes_of(&*self.parameters)[..size],
         );
         queue.write_buffer(&self.rows, 0, bytemuck::cast_slice(&self.table));
+        size as u64 + self.rows.size()
     }
 
     #[expect(
@@ -311,6 +321,28 @@ impl GroundField {
 
     pub(super) fn set_sun_angular_radius(&mut self, radians: f32) {
         self.parameters.sun_angular_radius = radians;
+    }
+
+    pub(crate) fn has_active_rows(&self) -> bool {
+        self.parameters.has_active_rows != 0
+    }
+
+    /// Depth above local terrain with a metre to meet the upper Sun path.
+    /// Include the deepest hollow when a row pools below the regional datum.
+    #[expect(clippy::cast_possible_truncation, reason = "validated metres")]
+    pub(crate) fn local_top(&self) -> f32 {
+        let gulf = self
+            .source
+            .nodes()
+            .map(|[ground, datum, _]| datum - ground)
+            .fold(0., f64::max);
+        let depth = self
+            .fog
+            .rows()
+            .iter()
+            .map(|r| r.depth + r.pooling * (gulf - r.depression))
+            .fold(0., f64::max);
+        (depth + 1.).max(2.) as f32
     }
 
     pub(super) fn heights(&self) -> [f32; 3] {

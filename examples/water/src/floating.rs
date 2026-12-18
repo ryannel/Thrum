@@ -5,7 +5,7 @@ pub(crate) use draw::{Clearance, Landscape};
 mod scene;
 mod stone;
 pub(crate) use scene::{
-    YardFloat, install_channel_float, install_mirror_craft, install_moored_craft,
+    Launch, YardFloat, install_channel_float, install_mirror_craft, install_moored_craft,
     install_river_floats,
 };
 

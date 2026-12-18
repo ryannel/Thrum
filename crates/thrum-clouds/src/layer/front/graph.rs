@@ -7,7 +7,7 @@ use thrum_render::{
     graph::{AccessKind as A, ResourceDescriptor as D, ResourceScope as S},
 };
 
-fn access(resource: usize, kind: A, end: u64) -> EffectAccess {
+pub(super) fn access(resource: usize, kind: A, end: u64) -> EffectAccess {
     EffectAccess {
         resource,
         kind,
@@ -16,7 +16,7 @@ fn access(resource: usize, kind: A, end: u64) -> EffectAccess {
         history: None,
     }
 }
-fn compute(name: &str, accesses: Vec<EffectAccess>) -> EffectPass {
+pub(super) fn compute(name: &str, accesses: Vec<EffectAccess>) -> EffectPass {
     EffectPass {
         name: name.into(),
         cadence: EffectCadence::EveryFrame,
@@ -141,7 +141,7 @@ impl Gpu {
             optical_depth: ground,
             mapping: mapping.resource,
         });
-        graph.opaque_reads.extend([read(ground), mapping]);
+        graph.opaque_reads.extend([read(ground), mapping.clone()]);
         graph.sky_overlays.push(cube);
         graph.passes.push(compute(
             OVERLAY,
@@ -155,7 +155,10 @@ impl Gpu {
                 access(cube, A::StorageWrite, 6),
             ],
         ));
-        graph.after_opaque.push(declaration(
+        if let Some(mist) = &self.mist {
+            mist.declare(&mut graph, self.generation, read(ground), mapping);
+        }
+        let mut trace = declaration(
             TRACE,
             AfterOpaqueKind::Compute,
             vec![
@@ -170,8 +173,8 @@ impl Gpu {
                 write(depth),
                 access(shower, A::StorageWrite, size),
             ],
-        ));
-        graph.after_opaque.push(declaration(
+        );
+        let mut compose = declaration(
             COMPOSE,
             AfterOpaqueKind::Render,
             vec![
@@ -180,7 +183,10 @@ impl Gpu {
                 read(depth),
                 access(shower, A::UniformRead, size),
             ],
-        ));
+        );
+        trace.cadence = EffectCadence::Skippable;
+        compose.cadence = EffectCadence::Skippable;
+        graph.after_opaque.extend([trace, compose]);
         graph
     }
 }

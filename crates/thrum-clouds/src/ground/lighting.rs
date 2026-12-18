@@ -37,13 +37,17 @@ impl LightTable {
         })
     }
 
+    pub(crate) fn upload(&mut self, queue: &wgpu::Queue, radius: f32) -> Result<(), Error> {
+        self.upload_frame(queue, radius).map(|_| ())
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "unit droplet moments in GPU precision"
     )]
-    pub(crate) fn upload(&mut self, queue: &wgpu::Queue, radius: f32) -> Result<(), Error> {
+    pub(crate) fn upload_frame(&mut self, queue: &wgpu::Queue, radius: f32) -> Result<u64, Error> {
         if self.radius == Some(radius) {
-            return Ok(());
+            return Ok(0);
         }
         for (row, &phase) in self.phases.iter().enumerate() {
             let start = row as u64 * PHASE_ROW_BYTES;
@@ -64,10 +68,14 @@ impl LightTable {
             );
         }
         self.radius = Some(radius);
-        Ok(())
+        Ok(self.phases.len() as u64 * (16 + u64::from(PHASE_ENTRIES) * 4))
     }
 
     pub(crate) fn source(group: u32) -> String {
+        Self::for_window(group) + "\nfn ground_incidence()->f32{return mapping.path_border.y;}\n"
+    }
+
+    pub(crate) fn for_window(group: u32) -> String {
         format!(
             "{}\nconst GROUND_PHASE_ENTRIES:u32={PHASE_ENTRIES}u;\n{}
              @group({group}) @binding(17) var ground_band_light: texture_3d<f32>;
@@ -103,14 +111,22 @@ impl LightTable {
         &'a self,
         band: &'a super::band::Band,
     ) -> [wgpu::BindGroupEntry<'a>; 3] {
+        self.bindings(&band.view, &band.mapping)
+    }
+
+    pub(crate) fn bindings<'a>(
+        &'a self,
+        view: &'a wgpu::TextureView,
+        mapping: &'a wgpu::Buffer,
+    ) -> [wgpu::BindGroupEntry<'a>; 3] {
         [
             wgpu::BindGroupEntry {
                 binding: 17,
-                resource: wgpu::BindingResource::TextureView(&band.view),
+                resource: wgpu::BindingResource::TextureView(view),
             },
             wgpu::BindGroupEntry {
                 binding: 18,
-                resource: band.mapping.as_entire_binding(),
+                resource: mapping.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
                 binding: 19,

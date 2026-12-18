@@ -94,6 +94,7 @@ pub(crate) use film::BankFilm;
 enum Traverse {
     Overlook,
     Climb,
+    Inlet,
     Along,
     Across,
     Ride { exit: bool },
@@ -167,7 +168,9 @@ struct Walk {
 impl Walk {
     fn follow(&mut self, pass: crate::clouds::passage::Passage) {
         self.play = pass.walking();
-        self.route = if pass.climb() {
+        self.route = if pass.crossing() {
+            Traverse::Inlet
+        } else if pass.climb() {
             Traverse::Climb
         } else {
             Traverse::Overlook
@@ -243,6 +246,10 @@ impl Walk {
 
     fn point(self, site: Site) -> [f64; 2] {
         let p = self.fraction(site);
+        if matches!(self.route, Traverse::Inlet) {
+            let z = 18.;
+            return [site.bank(z) + 1.4, z];
+        }
         if matches!(self.route, Traverse::Climb) {
             let t = 1.0 - (2.0 * p - 1.0).abs();
             let z = 1.2 + 4.9 * t;
@@ -532,6 +539,7 @@ fn shore(
         false,
         None,
     )
+    .map(|built| built.survey)
 }
 
 fn prepare_waves(
@@ -707,10 +715,15 @@ pub(crate) fn weather_eye(
     })
 }
 
+pub(crate) struct WeatherShore {
+    pub survey: SurveyScene,
+    pub launch: Option<crate::floating::Launch>,
+}
+
 pub(crate) fn weather_walk(
     site: Site,
     pass: crate::clouds::passage::Passage,
-) -> Result<SurveyScene, Box<dyn Error>> {
+) -> Result<WeatherShore, Box<dyn Error>> {
     let (map, rating) = bed::prepare(site, None).map_err(|e| format!("{e:?}"))?;
     from_map(
         site,
@@ -731,8 +744,14 @@ fn from_map(
     surface: valley::Surface,
     count_work: bool,
     passage: Option<crate::clouds::passage::Passage>,
-) -> Result<SurveyScene, Box<dyn Error>> {
-    let forcing = bed::forcing(site);
+) -> Result<WeatherShore, Box<dyn Error>> {
+    let mut forcing = bed::forcing(site);
+    if let Some(take) = passage.filter(|p| p.crossing()) {
+        // The same wind drives the mist, the wave spectrum and floating foam.
+        let [x, z] = take.forcing().parameters.wind;
+        forcing.wind_speed = x.hypot(z);
+        forcing.wind_direction = z.atan2(x);
+    }
     let spectrum = prepare_waves(site, &mut map, &forcing)?;
     let start_stage = rating.as_ref().map_or(0.0, |_| map.gauge(0));
     let walk = Walk {
@@ -771,9 +790,20 @@ fn from_map(
         .ok_or("missing interaction waves")?;
     let air = glam::DVec2::from_angle(forcing.wind_direction) * forcing.wind_speed;
     let foam = water.enable_foam(air.as_vec2().to_array())?;
-    let mut wader = water
-        .query_mailbox()
-        .map(|feet| stride::Wader::new(site, feet, waves, foam, field));
+    // One writer owns water contact in each take.
+    let (mut wader, launch) = if passage.is_some_and(crate::clouds::passage::Passage::crossing) {
+        (
+            None,
+            Some(crate::floating::Launch::new(&water, field, waves, foam)),
+        )
+    } else {
+        (
+            water
+                .query_mailbox()
+                .map(|feet| stride::Wader::new(site, feet, waves, foam, field)),
+            None,
+        )
+    };
     let report = water.report();
     let mut panel = Controls::new();
     let depth = site
@@ -848,18 +878,29 @@ fn from_map(
             }
         })
         .with_contribution(Box::new(landscape), || ContentStatus::Drawn(1));
+    let (game, launch) = if let Some((boat, draw)) = launch {
+        (
+            game.with_contribution(draw, || ContentStatus::Drawn(1)),
+            Some(boat),
+        )
+    } else {
+        (game, None)
+    };
     let game = if surface == valley::Surface::Off {
         game
     } else {
         game.with_sun_path(water.sun_path_provider())
             .with_contribution(Box::new(water), || ContentStatus::Drawn(1))
     };
-    Ok(SurveyScene {
-        game,
-        report,
-        map: survey_map,
-        wind,
-        fragments,
+    Ok(WeatherShore {
+        launch,
+        survey: SurveyScene {
+            game,
+            report,
+            map: survey_map,
+            wind,
+            fragments,
+        },
     })
 }
 

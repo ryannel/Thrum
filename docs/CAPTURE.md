@@ -334,7 +334,14 @@ to cross sunset and twilight. The `streets.solar`, `clear.solar` and
 lasts 150 seconds at 60×. Use `streets.solar.at8400.rate1` for a play-speed
 look at stars behind the moving clouds.
 
-The default is a fixed lookout at 60×, seed 33, with the Sun held.
+For local mist, run `crossing` and `crossing.control` for 16 seconds
+at 1×. Both start at release, looking along the wake from the shallows.
+Watch the air behind the cabin and the light reaching the water. Only
+the first feeds the sweep of the boat to the air. These takes require
+a fixed observer and start of zero, with the launch simulated throughout.
+Use the same clock, seed, quality and solar option in both.
+
+The longer passages default to a fixed lookout at 60×, seed 33, with the Sun held.
 Append `.control` for the one change in the comparison table, `.seed39`
 to change the seed, `.solar` to run the Sun, `.at1270` for elapsed weather
 seconds or `.rate8` to advance at 8× (integer rates 1 through 60).

@@ -13,8 +13,7 @@ pub(crate) struct Lighting {
     pub(crate) ambient: wgpu::Buffer,
     phases: Vec<Phase>,
     radius: Option<f32>,
-    pipeline: wgpu::ComputePipeline,
-    group: wgpu::BindGroup,
+    hemisphere: Hemisphere,
 }
 
 impl Lighting {
@@ -45,66 +44,13 @@ impl Lighting {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let ambient = surface.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("cloud hemisphere radiance"),
-            size: 16 * if ground { 3 + 32 } else { 2 },
-            usage: wgpu::BufferUsages::STORAGE
-                | wgpu::BufferUsages::UNIFORM
-                | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let layout = surface
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some(PASS),
-                entries: &[binding::storage(0, wgpu::ShaderStages::COMPUTE, false, 0)],
-            });
-        let group = surface
-            .device
-            .create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(PASS),
-                layout: &layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: ambient.as_entire_binding(),
-                }],
-            });
-        let pipeline_layout =
-            surface
-                .device
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some(PASS),
-                    bind_group_layouts: &[Some(&environment.layout), Some(&layout)],
-                    immediate_size: 0,
-                });
-        let module = surface
-            .device
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(PASS),
-                source: wgpu::ShaderSource::Wgsl(
-                    format!(
-                        "{}\n{}",
-                        environment.shader_source,
-                        include_str!("hemisphere.wgsl")
-                    )
-                    .into(),
-                ),
-            });
-        let pipeline = surface.device.compute(&wgpu::ComputePipelineDescriptor {
-            label: Some(PASS),
-            layout: Some(&pipeline_layout),
-            module: &module,
-            entry_point: Some("hemispheres"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            cache: None,
-        });
+        let (hemisphere, ambient) = Hemisphere::new(surface, environment, ground);
         Ok(Self {
             phase,
             ambient,
             phases,
             radius: None,
-            pipeline,
-            group,
+            hemisphere,
         })
     }
 
@@ -159,9 +105,94 @@ impl Lighting {
         environment: &EnvironmentProducts,
         side: usize,
     ) {
+        self.hemisphere.encode(pass, environment, side);
+    }
+}
+
+pub(crate) struct Hemisphere {
+    pipeline: wgpu::ComputePipeline,
+    group: wgpu::BindGroup,
+    groups: u32,
+}
+
+impl Hemisphere {
+    pub(crate) fn new(
+        surface: &SceneSurface<'_>,
+        environment: &EnvironmentProducts,
+        ground: bool,
+    ) -> (Self, wgpu::Buffer) {
+        let ambient = surface.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("cloud hemisphere radiance"),
+            size: 16 * if ground { 3 + 32 } else { 2 },
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::UNIFORM
+                | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let layout = surface
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some(PASS),
+                entries: &[binding::storage(0, wgpu::ShaderStages::COMPUTE, false, 0)],
+            });
+        let group = surface
+            .device
+            .create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(PASS),
+                layout: &layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: ambient.as_entire_binding(),
+                }],
+            });
+        let pipeline_layout =
+            surface
+                .device
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some(PASS),
+                    bind_group_layouts: &[Some(&environment.layout), Some(&layout)],
+                    immediate_size: 0,
+                });
+        let module = surface
+            .device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(PASS),
+                source: wgpu::ShaderSource::Wgsl(
+                    format!(
+                        "{}\n{}",
+                        environment.shader_source,
+                        include_str!("hemisphere.wgsl")
+                    )
+                    .into(),
+                ),
+            });
+        let pipeline = surface.device.compute(&wgpu::ComputePipelineDescriptor {
+            label: Some(PASS),
+            layout: Some(&pipeline_layout),
+            module: &module,
+            entry_point: Some("hemispheres"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        });
+
+        (
+            Self {
+                pipeline,
+                group,
+                groups: 2 + u32::from(ground),
+            },
+            ambient,
+        )
+    }
+    pub(crate) fn encode(
+        &self,
+        pass: &mut wgpu::ComputePass<'_>,
+        environment: &EnvironmentProducts,
+        side: usize,
+    ) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, environment.group(side), &[]);
         pass.set_bind_group(1, &self.group, &[]);
-        pass.dispatch_workgroups(2 + u32::from(self.ambient.size() > 32), 1, 1);
+        pass.dispatch_workgroups(self.groups, 1, 1);
     }
 }
