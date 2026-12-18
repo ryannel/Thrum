@@ -100,7 +100,46 @@
     },
     "WP3": {
       "definitions": "10bb8cf20ec8be38322e309ea1b3108c754506de14ecc35437bbd844803590e2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "4d43d266d1951e728032c6d3a55df23fe4830146",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Counter floor latches ahead; Chrome GPU feedback stops for about a minute",
+              "item": "WP3.3",
+              "repeat": false
+            },
+            {
+              "name": "Layer-culled contribution casters still refuse every batch",
+              "repeat": false
+            }
+          ],
+          "summary": "FAIL. The zero-caster repair works as traced, but I ran the WP3.3 check unchanged on this commit four times in a row on hardware Chrome, and it failed all four. Each run's counter floor locked about 59 s ahead within the first three submissions. Every later batch was then refused `Repeated`, so the full, partial, zero and restored cases gave the governor no GPU cost at all. Separately, a Sun layer that a layer-culling scene contribution leaves empty, as `CookedAssets` foliage and impostors do, still has every batch refused `Inverted`. That is the same loss WP3 exists to remove.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 192203,
+            "cached": 9851487,
+            "output": 60462,
+            "cost_usd": 4.716553,
+            "turns": 1
+          },
+          "at": "2026-12-18T22:51:50Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "A defect from the external valley showcase. Run it after the current PLATFORM-RUNTIME-WEB pacing plan.",
