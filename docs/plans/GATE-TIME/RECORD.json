@@ -4313,6 +4313,36 @@
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
         "at": "2026-12-13T08:42:38Z"
+      },
+      "ready_for_review": {
+        "commit": "2c8a3954dad19675a592b8fd67f89c1005379d89",
+        "checked": "2c8a3954dad19675a592b8fd67f89c1005379d89",
+        "at": "2026-12-18T08:13:26Z",
+        "reused": [
+          "WP47.1"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 52204,
+          "cached": 1103165,
+          "output": 7667,
+          "cost_usd": 0.791437,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 52204,
+          "cached": 1103165,
+          "output": 7667,
+          "cost_usd": 0.791437,
+          "turns": 1
+        }
       }
     },
     "WP48": {
