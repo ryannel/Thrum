@@ -1584,6 +1584,17 @@ names the open work package that will return it. Called a quarantined test in th
 
 Proposed: the planner chose the name.
 
+### Case cut
+
+One long device case replaced by several that together make its assertions, each short enough for one GPU
+hold. Its record in the cut list makes the device-case count treat those cases as the one they replaced, so
+reshaping a test adds no device case. Defined in
+[the gate-time design](GATE-TIME/DESIGN.md#the-cases-of-a-cut-count-as-one-device-case-wp50).
+
+- **Source** — coined for the test tiers; the field's "test splitting" and "sharding" mean dividing a suite across machines.
+
+Proposed: the planner chose the name.
+
 ### Panel sitting
 
 One bounded, recorded, attended run on the Mac's built-in panel, opened through `scripts/panel_sitting.py`. It

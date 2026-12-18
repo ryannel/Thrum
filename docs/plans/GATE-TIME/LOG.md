@@ -780,3 +780,8 @@
   that keeps what the test proves in a shorter run, and make WP41 depend on it." Added WP50 here, ahead of WP41.
   WP41.1(3) now asks for a slot for each device case, and WP41.3 is new, from the failed review's proposed item.
   [Why, and what was left out](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#planner-on-wp41s-block-18-december).
+- 2026-12-18 Planner, on WP50's block ([handoff](../../../.orchestrate/evidence/GATE-TIME/WP50-handoff.md)). The lead: "The lead leans to the second:
+  splitting a case doesn't add device work, and the ratchet exists to stop new GPU tests, not reshaped ones; but
+  keep it narrow so it can't become a loophole." The count guard now counts the cases of a recorded cut as one,
+  and `REPO-RULES`' ratchet is untouched. Added WP50.3, and WP50.2 takes times measured on the same test files.
+  [Why, and what was left out](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#planner-on-wp50s-block-18-december).

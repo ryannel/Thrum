@@ -164,13 +164,15 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP50 Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved
 
 [The design](DESIGN.md#a-long-device-case-fits-inside-one-gpu-hold-wp50) lists what the cases keep proving and
-what the work may not trade away. Nobody has measured where the mixed-mesh case's time goes: the sprite-field
-case retires the same number of frames in 125 s.
+what the work may not trade away. `build/gate-time-444af146` at `305a007a7` holds the cut into ten cases, with
+all eleven of the binary's cases measured passing and the longest hold 375 s ([the handoff](../../../.orchestrate/evidence/GATE-TIME/WP50-handoff.md)).
+Keep that commit as it is. Its measurements are WP50.2's evidence while the binary's test files stay as it has
+them, so a rebase needs no second timing run.
 
-Leave room under the ten minutes, because the reviewer times a case again under whatever load the Mac has then.
-[WP41's handoff](../../../.orchestrate/evidence/GATE-TIME/WP41-handoff.md) has a script that times each case alone under `lock gpu`. An engine cost
-you find is a proposal in the log. If nothing keeps the design's four claims inside ten minutes, end `BLOCKED`
-with where the time goes.
+What is left is WP50.3, on top of it: [the cases of a cut count as one device case](DESIGN.md#the-cases-of-a-cut-count-as-one-device-case-wp50).
+Change the count in `scripts/device_tests.py` and leave the ratchet in `scripts/shape_rules.py` alone. Record
+the cut against WP50.1, then run `python3 scripts/shape_rules.py tighten`: the `device-tests` total must not
+rise. If the count cannot be made without changing the ratchet, end `BLOCKED` with why.
 
 ## WP41 The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile
 

@@ -1976,13 +1976,21 @@
         },
         {
           "id": "WP50.2",
-          "statement": "At the claimed commit, in the build `./dev long-tests` uses for the binary (release with overflow checks on, `THRUM_REQUIRE_GPU=1`), each ignored case of `v1-game`'s `field_occlusion_gpu` binary, run alone under a shared `gpu` slot through the orchestrate script's `lock` command while other builders work, passes and holds the slot for ten minutes or less. Record, in the evidence folder: for each case its log, with libtest's line that one case passed, its row of the lock ledger (`.git/orchestrate/locks.jsonl`) and the Mac's load average during the hold; and the mixed-mesh case's time before the change, from WP41's handoff.",
-          "ask": "Match each case's log to its ledger row by time. Does every ignored case the binary lists (`-- --list --ignored`) have a row, did each hold run exactly one case, and did that case pass? Is each row's `released_s` minus `got_s` 600 or less? Run the case with the longest hold yourself, alone under `lock gpu` in the same build: does it pass with a hold of 600 s or less?",
+          "statement": "With the binary's test files (`examples/v1-game/tests/support/field_occlusion_gpu.rs`, `field_fly.rs` and `field_fly/`) as the claimed commit has them, in the build `./dev long-tests` uses for the binary (release with overflow checks on, `THRUM_REQUIRE_GPU=1`), each ignored case of `v1-game`'s `field_occlusion_gpu` binary, run alone under a shared `gpu` slot through the orchestrate script's `lock` command while other builders work, passes and holds the slot for ten minutes or less. The cases may have been measured at an earlier commit whose copies of those files are the same. Record, in the evidence folder: the measured commit; for each case its log, with libtest's line that one case passed, its row of the lock ledger (`.git/orchestrate/locks.jsonl`) and the Mac's load average during the hold; and the mixed-mesh case's time before the change, from WP41's handoff.",
+          "ask": "Is `git diff` between the measured commit and the claimed commit empty over the binary's test files? Match each case's log to its ledger row by time. Does every ignored case the binary lists (`-- --list --ignored`) have a row, did each hold run exactly one case, and did that case pass? Is each row's `released_s` minus `got_s` 600 or less? Run the case with the longest hold yourself at the claimed commit, alone under `lock gpu` in the same build: does it pass with a hold of 600 s or less?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP50.3",
+          "statement": "The `device-tests` count treats the cases of a recorded case cut as the one device case they replaced, and the ratchet in `scripts/shape_rules.py` is unchanged: the rule's low still survives a version change, and this landing raises no version for it. In scratch repositories, fixtures show: (1) with a device case replaced by three recorded long device cases, `tighten` and `check` pass and the count is what it was; (2) the same three cases with no record count two more and are refused as above the historical low; (3) a recorded cut beside one new unrecorded device case is refused as above the low; and a record is refused outright, whatever the counts, when (4) a case it lists is not a registered device case of the binary it names, (5) a case it lists is not a long test of a binary the main-tier list names, (6) it lists fewer than two cases, (7) the case it says was cut is still registered in that binary, (8) a case it lists is in another record too, or (9) the item it names is in no done-when file under the plans folder, or has no `ask`. In the tree, the cut list records `mixed_mesh_occlusion_matches_bucket_direct_through_first_cut` of `v1-game::field_occlusion_gpu` as cut into the binary's mixed-mesh cases, naming WP50.1; the inventory holds a `device` row for each of those cases; and `python3 scripts/shape_rules.py check` passes. The engineering patterns' paragraph on the `device-tests` rule says that a cut counts once and what its record needs. Guard: the fixtures, whose names contain `case_cut`, run with the shape suites in `./dev check`.",
+          "check": "python3 -m unittest discover -s scripts -p 'test_shape_r*.py' -k case_cut && awk -F'\\t' '$1 == \"v1-game::field_occlusion_gpu\" && $3 == \"device\" { n++ } END { exit !(n > 2) }' .config/device-tests.tsv && python3 scripts/shape_rules.py check --rule device-tests",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 0,
