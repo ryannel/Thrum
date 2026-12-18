@@ -1,6 +1,7 @@
 use super::{Cell, Condensate, Parcel, smooth};
 use crate::Parameters;
 mod margin;
+mod precipitation;
 mod rain;
 mod thermal;
 
@@ -16,7 +17,7 @@ pub(super) const ICE_TRAVEL: f64 = 720.0;
 pub(super) const ICE_DEPTH: f64 = 0.46;
 
 /// One feeder, two rolling lanes with scud, three thermal trains with their margins,
-/// one continuous anvil, one shower with its source, three fragments below
+/// one continuous anvil, a shower above and below cloud base, three fragments below
 /// and a bounded trail of detached outflow cloud.
 pub(super) const PER_CELL: usize = 1
     + super::roll::MAX_PARCELS
@@ -24,12 +25,14 @@ pub(super) const PER_CELL: usize = 1
     + 1
     + 2
     + 3
+    + precipitation::LAYERS
     + super::outflow::RELEASES;
 
 pub(super) const RAIN_DEPTH: f64 = 2700.0;
+const RAIN_RANGE: f64 = 2800.;
 
 pub(super) fn rain_source(depth: f64) -> f64 {
-    smooth((depth - RAIN_DEPTH) / 2800.0)
+    smooth((depth - RAIN_DEPTH) / RAIN_RANGE)
 }
 
 struct Emission<'a> {
@@ -84,6 +87,7 @@ impl Cell {
         line.margins();
         line.ice();
         line.shower();
+        line.precipitation();
         for fragment in &self.trail {
             if let Some(parcel) = fragment.sample(age, line.fuel, line.convection) {
                 line.out.push(parcel);

@@ -140,7 +140,7 @@ pub enum Condensate {
     Cloud,
     /// Spread outflow at the stable cap.
     Ice,
-    /// Falling precipitation below the cloud.
+    /// Falling precipitation above and below cloud base.
     Rain,
 }
 
@@ -152,17 +152,17 @@ pub struct Parcel {
     pub centre: [f64; 3],
     /// Local displacement in metres of hydrometeors falling from cloud
     /// base to the datum. The Y component is negative for a sloping rain
-    /// shaft. Suspended cloud and ice have zero displacement.
+    /// shaft. Drops falling inside the cloud use the incline instead.
     pub descent: [f64; 3],
-    /// Local X/Z displacement from the centre to the top of an
-    /// ascending support, metres. The bottom has the opposite shift.
-    /// Zero for falling drops, detached cloud and spreading ice.
+    /// Local X/Z displacement from the centre to the top of a rising
+    /// or falling support, metres. The bottom has the opposite shift.
+    /// Zero for the subcloud shaft, detached cloud and spreading ice.
     pub incline: [f64; 2],
     /// Horizontal spread of ice released over a continuous interval.
     pub spread: Option<IceSpread>,
     /// Positive semi-axes, in the same order.
     pub radii: [f64; 3],
-    /// Condensation floor in metres. Falling precipitation reaches the datum.
+    /// Lower cutoff in metres. Only the shaft can carry rain to the datum.
     pub floor: f64,
     /// Relative concentration before the fine-scale erosion, in [0,1].
     pub concentration: f64,
@@ -208,6 +208,8 @@ impl Front {
 
     /// Mean terminal speed of the liquid shower in metres per weather second.
     pub const RAIN_FALL_SPEED: f64 = 7.0;
+    /// Reference loading of a dense veil of airborne drops in kg/m³.
+    pub const RAIN_WATER: f64 = 0.00067 * 2. / 3.;
     /// Whether a cold pool can supply convective cells.
     pub fn has_cold_pool(&self) -> bool {
         !self.cells.is_empty()
@@ -263,6 +265,7 @@ impl Front {
             hi[2] = hi[2].max(cell.nose + 1.6 * r);
             cell.bound_moisture(self.shear, &mut lo, &mut hi);
             cell.bound_margins(self.shear, &mut lo, &mut hi);
+            cell.bound_precipitation(self.shear, &mut lo, &mut hi);
             let [fall_x, _, fall_z] = cell.descent;
             lo[0] = lo[0].min(cell.along - 1.13 * r + fall_x);
             hi[0] = hi[0].max(cell.along + 1.13 * r + fall_x);

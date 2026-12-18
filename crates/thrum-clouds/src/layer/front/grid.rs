@@ -14,10 +14,9 @@ const COUNT: usize = BANK_COUNT + (SHALLOW_TILES[0] * SHALLOW_TILES[1] * SHALLOW
 // A shallow support fits inside a diameter of two site spacings, less
 // than three horizontal tiles. The two vertical tiles cover every height.
 const PER_HEAD: usize = 4 * 4 * SHALLOW_TILES[1] as usize;
-// Five high bits give the group and the rest select its parcels in
-// original order. Even if every support fills the working volume we
-// need at most 32 words per tile.
-const GROUP: u32 = 27;
+// Six high bits identify the group. The remaining bits select its
+// parcels in original order. At most 34 groups can occupy a tile.
+const GROUP: u32 = 26;
 const GROUPS: usize = thrum_cloud_model::Front::MAX_PARCELS.div_ceil(GROUP as usize);
 const _: () = assert!(GROUPS <= 1 << (u32::BITS - GROUP));
 
@@ -413,9 +412,14 @@ impl Bins {
                     // Include the trilinear footprint just beyond the deposit.
                     let top = parcel.centre[1] + radius[1] + grid.span[1] / SIZE[1] as f32;
                     self.rain_top = self.rain_top.max(top);
-                    self.phases[0] = parcel.drift[0];
-                    self.phases[1] = parcel.drift[2];
-                    self.phases[2] = parcel.drift[3];
+                    // Only the subcloud shaft supplies the shared path
+                    // from cloud base to the ground.
+                    // At saturation the base itself is the datum.
+                    if p.descent[1] < 0. || p.floor < 0. {
+                        self.phases[0] = parcel.drift[0];
+                        self.phases[1] = parcel.drift[2];
+                        self.phases[2] = parcel.drift[3];
+                    }
                 }
             }
             if self.sources.len() < self.line_count {
@@ -959,6 +963,16 @@ mod tests {
             }
         }
         assert!(rainy, "this sounding must exercise the rain path");
+        let rain = bins.sources.iter().filter(|p| p.composition[2] > 0.);
+        assert!(
+            rain.clone().any(|p| p.drift[3] < 0.),
+            "expected inclined drops aloft"
+        );
+        let shaft = rain.clone().find(|p| p.drift[3] > 0.).unwrap();
+        assert_eq!(
+            bins.phases[..3],
+            [shaft.drift[0], shaft.drift[2], shaft.drift[3]]
+        );
         assert!(
             bins.indices.len() > COUNT + 1
                 && size_of_val(&bins.indices[..]) as u64 <= space.bytes()[1]

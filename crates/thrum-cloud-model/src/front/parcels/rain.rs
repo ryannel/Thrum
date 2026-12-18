@@ -16,10 +16,15 @@ impl Cell {
         [self.along, self.behind() - 0.33 * self.radius]
     }
 
-    // Inflow lifted by one pool depth over one feeder radius.
-    // Keep the rise within the part of the column supplying the rain.
+    // Use the time the saturated updraft takes to reach the
+    // precipitation layer. Limit the lifted air to that layer.
     fn moisture_lift(&self) -> f64 {
-        (self.inflow() * self.depth / self.radius).min(RAIN_DEPTH / RESIDENCE)
+        let path = &self.ascent;
+        let Some(top) = path.time_at(path.base + RAIN_DEPTH) else {
+            return 0.;
+        };
+        let base = path.time_at(path.base).expect("rain requires saturation");
+        RAIN_DEPTH / (top - base).max(RESIDENCE)
     }
 
     // In the moving frame the air travels with the mean wind below

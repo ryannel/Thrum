@@ -1,6 +1,5 @@
 //! Bulk water in a rising parcel and the air it mixes with.
-//! This is an optical source for cloud at the plume margin. Only
-//! the shower model supplies falling drops to the weather field.
+//! This feeds the cloudy margin and the lofted part of the shower.
 
 use super::{FREEZING_RANGE, Sounding};
 const GAS: f64 = 287.05;
@@ -27,6 +26,11 @@ fn vapour(t: f64) -> f64 {
 
 fn mixing_ratio(e: f64, p: f64) -> f64 {
     0.622 * e / (p - e)
+}
+
+/// Estimate conversion from cloud water to airborne drops in kg/m³.
+pub(super) fn converted(cloud: f64, seconds: f64) -> f64 {
+    (cloud - 0.001).max(0.) * (-(-seconds / 1000.).exp_m1())
 }
 
 pub(super) struct Supply {
@@ -73,7 +77,7 @@ impl Supply {
         self.total += (ambient - self.total) * mixed;
         let density = p / (GAS * warm);
         let cloud = (self.total - saturation).max(0.);
-        let loss = (cloud - 0.001 / density).max(0.) * (-(-dt / 1000.).exp_m1());
+        let loss = converted(cloud * density, dt) / density;
         self.total -= loss;
         // Evaporating water cools the mixture. Linearize the saturation
         // change from latent heat about the environment temperature.

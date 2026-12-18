@@ -5,7 +5,12 @@ use thrum_render::contribution::EffectTime;
 
 // Extinction per metre at full concentration for both the shaft and its
 // near-field representatives. One sample carries a projected area, not mass.
-pub(super) const EXTINCTION: f32 = 0.00067;
+// Geometric optics with a 1 mm effective radius.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "bounded coefficient for the GPU"
+)]
+pub(super) const EXTINCTION: f32 = (3.0 * Front::RAIN_WATER / (2. * 1000. * 0.001)) as f32;
 const SIDE: f64 = 16.0;
 const SHUTTER: f32 = 1.0 / 80.0;
 

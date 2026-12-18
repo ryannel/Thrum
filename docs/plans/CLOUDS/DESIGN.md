@@ -341,9 +341,10 @@ the rising cloud. At pressure *p* and vapour pressure *e*, use 0.622*e*/(*p* −
 kg per kg of dry air. Multiply excess over saturation by the parcel air
 density to get suspended water *q*. Relax the part above 1 g/m³ with a
 1000 s time constant, following the [Kessler warm rain closure](https://journals.ametsoc.org/view/journals/clim/27/4/jcli-d-13-00171.1.xml).
-Using this loss through the mixed phase is an approximation. It removes
-water from the optical source only. The shower below has its own formation
-law and supplies the only rain field.
+Using this loss through the mixed phase is an approximation. The margin
+uses the water still suspended. The same rate estimates the loading
+of drops forming inside the cloud. The shaft to the datum has a
+separate onset and remains the only source of rain at ground level.
 
 Estimate the mass *d* that one cubic metre of ambient air can evaporate
 before becoming saturated. Cooling by evaporation reduces the humidity
@@ -462,11 +463,36 @@ committed wind integral already includes the translation of the air. Both the CP
 the volume deposit use this displacement. The sea starts with a steady trade wind, including
 the travel before the chosen inspection time, and uses the ordinary sea reflection path.
 
+Resolve precipitation above cloud base separately. In a deep cell the
+source grows as a smoothstep over 2,700 to 5,500 m of effective rise.
+Truncate that interval at the reachable height. The normalised
+smoothstep derivative 6*x*(1 − *x*) has mean ½ and variance 1/20.
+Sample the interval at ½ ± ½/√5 to match its first three moments.
+Each height supplies a continuous range of falling drops. Estimate
+the loading there by applying the warm rain closure to the available
+water over the 200 s formation time. A full veil has 0.447 g/m³,
+equivalent to 0.00067 per metre of extinction for water spheres of
+1 mm effective radius in the geometric optics limit.
+
+Start the first drops at ascent arrival plus formation time. They
+inherit the updraft's displacement at release. Approximate a local
+downdraft by the inflow speed and carry the drops horizontally in
+the same relative inflow plus the wind integrated over the descent.
+Their width includes the rising core and the same lateral mixing
+over a fall from the source. Stop releases early enough for the
+last drops to leave before shower cutoff. One inclined support per
+level spans the surviving interval, limited to cloud base. Scale by
+the occupied fraction of the transit. Where supports overlap take
+the maximum, as for the other parcels. Only the shaft below supplies
+the drift for fine streaks. These are optical estimates. They do
+not track individual water through the cloud or transfer mass to
+a receiver.
+
 The visible rain needs a cloud above it as the strongest updrafts die.
 [Observed sloping front-to-rear ascent](https://www.atmos.washington.edu/MG/PDFs/AMS-Monographs18_Houze_100Years-MCS-Research.pdf#page=14)
 guides a single extra support per precipitating cell. Follow saturated air
-from cloud base over the shaft. Approximate its upward speed by the inflow
-speed times the ratio of pool depth to feeder radius. Allow at most 2,700 m
+from cloud base over the shaft. Estimate its speed from the time the
+updraft takes to rise 2,700 m from saturation. Allow at most 2,700 m
 of rise during a transit, the minimum depth that can feed the shower. The
 horizontal integral uses the mean wind over that rise, less the full speed
 of the advancing line. Its quadratic path supplies the grid bounds. One
@@ -671,27 +697,29 @@ including shear and the full fall to the datum. The 33 updrafts have at most
 162 flight levels each, including the ground and a split at cloud base.
 Each stores six doubles including 16 bytes for water and evaporation
 capacity, up to 85,536 added bytes excluding spare vector capacity.
-With up to 1,221 supports in a line with surface heating, incline costs 19,536 bytes and
-optional plume shape costs 48,840 on this Mac (152 bytes for a whole support).
+With up to 1,243 supports in a line with surface heating, incline costs 19,888 bytes and
+optional plume shape costs 49,720 on this Mac (152 bytes for a whole support).
 The 64-byte GPU record reuses the drift lanes and a spare scalar for a linear
 weight over altitude. Rain and rising air are separate constituents.
 Ice stores travel, area ratio and dilution in the same record. Each
 updraft can supply two stem sections, ten pulse supports and four
-cloudy margins. The CPU bins up to 858 storm supports and
+cloudy margins. The CPU bins up to 880 storm supports and
 363 surface-layer supports into 8³ tiles in two linear passes. An elevated
 layer replaces the surface layer and can carry up to 2,523 supports. Reserve
 the source's actual maximum at setup. A source without a line reserves
 no storm records or index masks. In each storm tile one word
-represents up to 27 consecutive parcel numbers. Five high bits give the group and the
+represents up to 26 consecutive parcel numbers. Six high bits give the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups
 in ascending order. The GPU visits the set bits from low to high. Even if every support
-spans the entire bank, a tile needs only 32 words. The small periodic layer keeps direct
+spans the entire bank, a tile needs only 34 words. The small periodic layer keeps direct
 indices because each support intersects at most 32 tiles. All offsets and the sentinel
-share one upload with the indices. Packing saves 10.59 MiB per index buffer
+share one upload with the indices. Packing saves 10.84 MiB per index buffer
 against one word per possible parcel in every tile. The 132 possible
 margins add 8,448 bytes of GPU records and 67,200 bytes of mask capacity
-over the 726-support version. At most 1,056 quadrature samples per frame
-cover the entire line on the CPU. Only populated records and masks are uploaded. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
+over the 726-support version. At most 1,056 margin quadrature samples
+per frame cover the entire line on the CPU. Sampling drops at two
+levels per cell adds up to 22 supports, 1,408 bytes of GPU records and
+26,880 bytes of mask capacity. These share the existing volume and passes. Only populated records and masks are uploaded. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
 compares the deposit pass with and without packing at the earlier 440-support limit.
 
 The portable compute path deposits into RGBA8 and builds another RGBA8

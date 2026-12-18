@@ -114,10 +114,18 @@ fn isolated_lift_keeps_the_central_feeder_and_its_wind_history() {
     let tower = point.frame(&seek);
     assert_eq!(point.frame(&continuous), tower);
     let row = line.frame(&seek);
-    let rain = |p: &&thrum_cloud_model::Parcel| p.phase == Condensate::Rain;
+    let rain = |p: &&thrum_cloud_model::Parcel| p.phase == Condensate::Rain && p.descent[1] < 0.;
     let shaft = tower.parcels().iter().filter(rain).collect::<Vec<_>>();
     assert_eq!(shaft.len(), 1);
     assert!(row.parcels().contains(shaft[0]));
+    let upper = tower
+        .parcels()
+        .iter()
+        .filter(|p| p.phase == Condensate::Rain && p.descent[1] == 0.)
+        .collect::<Vec<_>>();
+    assert_eq!(upper.len(), 1);
+    assert_eq!(upper[0].floor, -shaft[0].descent[1]);
+    assert!(row.parcels().contains(upper[0]));
     assert!(row.parcels().iter().filter(rain).count() > 1);
     assert!(point.bounds()[1][0] < line.bounds()[1][0]);
     assert!(continuous.with_steady_history(5.0).is_err());
@@ -357,22 +365,34 @@ fn upper_wind_deflects_anvil_and_keeps_surface_position() {
             .zip(right.parcels())
             .any(|(l, r)| l.phase == Condensate::Ice && r.centre[0] - l.centre[0] > 10_000.0)
     );
-    assert!(
-        left.parcels()
-            .iter()
-            .zip(right.parcels())
-            .filter(|(l, _)| l.phase == Condensate::Rain)
-            .all(|(l, r)| {
-                let [dx, dy, dz] = l.descent;
-                // The front and release point agree. Opposite winds
-                // carry the drops to opposite sides beneath cloud base.
-                let reflected = thrum_cloud_model::Parcel {
-                    descent: [-dx, dy, dz],
-                    ..*l
-                };
-                dx < 0.0 && reflected == *r
-            })
-    );
+    let mut above = false;
+    let mut below = false;
+    for (l, r) in left
+        .parcels()
+        .iter()
+        .zip(right.parcels())
+        .filter(|(l, _)| l.phase == Condensate::Rain)
+    {
+        let [dx, dy, dz] = l.descent;
+        let mut reflected = *l;
+        if dy < 0. {
+            // The release point agrees. Opposite winds carry drops
+            // to opposite sides beneath cloud base.
+            assert!(dx < 0.);
+            reflected.descent = [-dx, dy, dz];
+            below = true;
+        } else {
+            // The wind already moved the rising source. The lower
+            // tip of the falling column drifts farther still.
+            assert!(l.centre[0] < r.centre[0] && l.incline[0] > 0.);
+            assert!((l.incline[0] + r.incline[0]).abs() < 1e-8);
+            reflected.centre[0] = r.centre[0];
+            reflected.incline[0] = r.incline[0];
+            above = true;
+        }
+        assert_eq!(reflected, *r);
+    }
+    assert!(above && below);
 }
 
 #[test]
