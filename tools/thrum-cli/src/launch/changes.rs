@@ -12,6 +12,8 @@ use crate::{
 };
 use serde_json::Value;
 
+const QUIET: Duration = Duration::from_millis(60);
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Stamp {
     File {
@@ -85,6 +87,12 @@ impl Changes {
         self.pending.is_some()
     }
 
+    pub(super) fn quiet_remaining(&self) -> Option<Duration> {
+        self.pending
+            .as_ref()
+            .map(|(_, since)| QUIET.saturating_sub(since.elapsed()))
+    }
+
     pub(super) fn ready(&mut self) -> Result<bool> {
         let current = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
         if current == self.tried {
@@ -96,7 +104,7 @@ impl Changes {
         {
             // Require a second stable observation, including for atomic editor
             // renames. A short quiet period keeps multi-file saves together.
-            if since.elapsed() >= Duration::from_millis(60) {
+            if since.elapsed() >= QUIET {
                 self.pending = None;
                 self.tried = current;
                 return Ok(true);

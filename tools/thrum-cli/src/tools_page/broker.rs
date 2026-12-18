@@ -130,6 +130,10 @@ impl Broker {
         for message in messages {
             self.submit(client, message.clone());
         }
+        self.take_events(client)
+    }
+
+    pub(super) fn take_events(&mut self, client: &str) -> Option<VecDeque<Value>> {
         Some(std::mem::take(&mut self.clients.get_mut(client)?.events))
     }
 
@@ -282,6 +286,10 @@ impl Broker {
 
     pub(super) fn outgoing(&mut self) -> VecDeque<String> {
         std::mem::take(&mut self.outgoing)
+    }
+
+    pub(super) fn has_outgoing(&self) -> bool {
+        !self.outgoing.is_empty()
     }
 
     pub(super) fn expire(&mut self) {

@@ -1,6 +1,7 @@
 //! Loopback tools page and routing between browser clients and the launched game.
 
 mod broker;
+mod polls;
 pub(crate) use broker::MAX_REQUESTS;
 
 use std::{
@@ -49,6 +50,22 @@ impl Bridge {
         self.0.lock().expect("tools broker").watch = Some(std::collections::BTreeMap::new());
     }
 
+    // A reader arriving just after the scan needn't wait for another
+    // periodic wake. The watcher still observes both snapshots itself.
+    pub(crate) fn wait_for_scan(&self, period: Duration) {
+        let broker = self.0.lock().expect("tools broker");
+        drop(
+            self.1
+                .wait_timeout_while(broker, period, |broker| {
+                    broker
+                        .watch
+                        .as_ref()
+                        .is_none_or(std::collections::BTreeMap::is_empty)
+                })
+                .expect("tools broker"),
+        );
+    }
+
     pub(crate) fn waiters(&self) -> std::collections::BTreeMap<String, u64> {
         self.0
             .lock()
@@ -63,6 +80,7 @@ impl Bridge {
         for (client, id) in waiting {
             broker.receipt(&client, id, result);
         }
+        self.1.notify_all();
         // Leave the broker free for inputs, pictures and the final rewind.
         // A stopped client costs at most one lease after its last poll.
         while let Some(left) = broker.observation_remaining() {
@@ -97,7 +115,11 @@ impl Bridge {
     pub(super) fn poll(&self, input: &Value) -> Option<std::collections::VecDeque<Value>> {
         let mut broker = self.0.lock().expect("tools broker");
         broker.expire_game();
-        broker.poll(input, true)
+        let events = broker.poll(input, true);
+        if broker.has_outgoing() {
+            self.1.notify_all();
+        }
+        events
     }
 
     pub(super) fn reload_request(&self, mut request: Value, timeout: Duration) -> Result<Value> {
@@ -312,17 +334,67 @@ fn native_session(
     stop: &AtomicBool,
     browser: &Browser,
 ) -> io::Result<()> {
-    client.set_timeouts(TICK)?;
-    let mut line = Vec::new();
-    while !stop.load(Ordering::Relaxed) {
+    // A picture, step or read can arrive while we wait for unrelated
+    // traffic in the other direction. Give this connection one writer
+    // that sleeps on the broker and never holds its lock over socket I/O.
+    client.set_timeouts(Duration::from_millis(100))?;
+    let mut stream = client.request_stream()?;
+    let finished = AtomicBool::new(false);
+    thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            let result = forward(&mut stream, bridge, &finished, stop);
+            if result.is_err() {
+                let _closed = stream.shutdown(std::net::Shutdown::Both);
+            }
+            result
+        });
+        let result = read_game(client, bridge, address, stop, browser);
+        finished.store(true, Ordering::Release);
+        bridge.1.notify_all();
+        writer.join().expect("tools writer")?;
+        result
+    })
+}
+
+fn forward(
+    stream: &mut TcpStream,
+    bridge: &Bridge,
+    finished: &AtomicBool,
+    stop: &AtomicBool,
+) -> io::Result<()> {
+    let active = || !finished.load(Ordering::Acquire) && !stop.load(Ordering::Relaxed);
+    while active() {
         let outgoing = {
-            let mut broker = bridge.0.lock().expect("tools broker");
-            broker.heard();
+            let broker = bridge.0.lock().expect("tools broker");
+            let (mut broker, _) = bridge
+                .1
+                .wait_timeout_while(broker, Duration::from_millis(100), |broker| {
+                    active() && !broker.has_outgoing()
+                })
+                .expect("tools broker");
+            if !active() {
+                break;
+            }
             broker.outgoing()
         };
-        for request in outgoing {
-            client.send_line(&request)?;
+        for mut request in outgoing {
+            request.push('\n');
+            stream.write_all(request.as_bytes())?;
         }
+    }
+    Ok(())
+}
+
+fn read_game(
+    client: &mut Client,
+    bridge: &Bridge,
+    address: &str,
+    stop: &AtomicBool,
+    browser: &Browser,
+) -> io::Result<()> {
+    let mut line = Vec::new();
+    while !stop.load(Ordering::Relaxed) {
+        bridge.0.lock().expect("tools broker").heard();
         match client.read_line(&mut line) {
             Ok(Some(message)) if message["event"] == "open_tools" => {
                 if let Err(error) = open(&format!("{address}/"), browser) {
@@ -359,24 +431,31 @@ fn serve(
     bridge: &Bridge,
     stop: &AtomicBool,
 ) -> io::Result<()> {
+    let mut pending = polls::Pending::default();
     while !stop.load(Ordering::Relaxed) {
         {
             let mut broker = bridge.0.lock().expect("tools broker");
             broker.expire();
             broker.expire_game();
         }
+        pending.respond(bridge);
         match http.accept() {
             Ok((socket, _)) => {
-                drop(respond(socket, address, bridge));
+                drop(respond(socket, address, bridge, &mut pending));
             }
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => thread::sleep(TICK),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => pending.wait(bridge),
             Err(error) => return Err(error),
         }
     }
     Ok(())
 }
 
-fn respond(mut socket: TcpStream, address: SocketAddr, bridge: &Bridge) -> io::Result<()> {
+fn respond(
+    mut socket: TcpStream,
+    address: SocketAddr,
+    bridge: &Bridge,
+    pending: &mut polls::Pending,
+) -> io::Result<()> {
     socket.set_nonblocking(false)?;
     socket.set_read_timeout(Some(Duration::from_secs(1)))?;
     socket.set_write_timeout(Some(Duration::from_secs(2)))?;
@@ -422,27 +501,7 @@ fn respond(mut socket: TcpStream, address: SocketAddr, bridge: &Bridge) -> io::R
     if (&*method, &*path) == ("POST", "/poll") && local && length <= 64 * 1024 {
         let mut payload = vec![0; length];
         reader.read_exact(&mut payload)?;
-        let events = serde_json::from_slice::<Value>(&payload)
-            .ok()
-            .and_then(|request| {
-                let mut broker = bridge.0.lock().expect("tools broker");
-                let observing = broker.observing();
-                let events = broker.poll(&request, false)?;
-                if observing && !broker.observing() {
-                    bridge.1.notify_all();
-                }
-                Some(json!({"ready": broker.ready(), "events": events}).to_string())
-            });
-        return if let Some(events) = events {
-            reply(&mut socket, "200 OK", "application/json", &events)
-        } else {
-            reply(
-                &mut socket,
-                "400 Bad Request",
-                "text/plain",
-                "Invalid tools request",
-            )
-        };
+        return pending.poll(socket, bridge, &payload);
     }
     let (mime, body) = match (&*method, &*path) {
         ("GET", "/") => ("text/html; charset=utf-8", PAGE),
@@ -462,4 +521,54 @@ fn reply(socket: &mut TcpStream, status: &str, mime: &str, body: &str) -> io::Re
         "HTTP/1.1 {status}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: {mime}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; frame-ancestors 'none'\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_requests_do_not_wait_for_an_unfinished_reply() -> io::Result<()> {
+        let listener = Listener::bind()?;
+        let stream = TcpStream::connect(listener.address()?)?;
+        stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+        let mut client = listener.accept()?;
+        let bridge = Bridge::default();
+        let stop = AtomicBool::new(false);
+        assert_eq!(bridge.exchange(&[]), "");
+        thread::scope(|scope| {
+            let mut game = BufReader::new(stream);
+            let worker = scope
+                .spawn(|| native_session(&mut client, &bridge, "", &stop, &Browser::default()));
+            let poll = |requests: Value| {
+                bridge
+                    .poll(&json!({"client":"mcp", "requests":requests}))
+                    .unwrap()
+            };
+            let mut line = String::new();
+            for id in [42, 43] {
+                let _received = poll(json!([{"id":id, "request":"status"}]));
+                line.clear();
+                game.read_line(&mut line)?;
+                let request: Value = serde_json::from_str(&line)?;
+                assert_eq!(request["request"], "status");
+                if id == 42 {
+                    write!(game.get_mut(), "{{\"id\":{},", request["id"])?;
+                } else {
+                    writeln!(game.get_mut(), "\"result\":\"first\"}}")?;
+                    writeln!(
+                        game.get_mut(),
+                        "{}",
+                        json!({"id":request["id"], "result":"second"})
+                    )?;
+                }
+            }
+            drop(game);
+            worker.join().expect("native tools")?;
+            let events = poll(json!([]));
+            assert_eq!(events[0], json!({"id":42,"result":"first"}));
+            assert_eq!(events[1], json!({"id":43,"result":"second"}));
+            Ok(())
+        })
+    }
 }

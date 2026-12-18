@@ -381,6 +381,9 @@ thrum-cli	tools_page::broker::tests::expire_keeps_mcp_and_mcp_attach_watches_ali
 thrum-cli	tools_page::broker::tests::watcher_observation_cannot_outlive_the_reader_or_the_deadline	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli	tools_page::broker::tests::watcher_observation_ends_only_on_its_own_receipt	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli	tools_page::broker::tests::watcher_receipts_survive_navigation_and_cannot_issue_game_commands	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
+thrum-cli	tools_page::polls::tests::one_wait_does_not_block_another_observer_or_resubmit_a_status	cpu	workspace	tools/thrum-cli/src/tools_page/polls.rs
+thrum-cli	tools_page::polls::tests::timeout_keeps_the_receipt_and_close_drops_the_parked_socket	cpu	workspace	tools/thrum-cli/src/tools_page/polls.rs
+thrum-cli	tools_page::tests::native_requests_do_not_wait_for_an_unfinished_reply	cpu	workspace	tools/thrum-cli/src/tools_page.rs
 thrum-cli::it	change_and_see::a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::an_unconfirmed_load_cannot_make_a_revert_look_fresh	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::arbitrary_root_expansion_is_checked_for_a_second_rules_module	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs

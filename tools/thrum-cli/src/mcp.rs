@@ -344,7 +344,7 @@ impl<'a> Session<'a> {
             .join(", ");
         let start = Instant::now();
         loop {
-            let messages = self.poll(&pending)?;
+            let (messages, waited) = self.poll_link(&pending, true)?;
             pending.clear();
             for mut message in messages {
                 message["session"] = self.generation.into();
@@ -385,6 +385,7 @@ impl<'a> Session<'a> {
                     .tools
                     .bridge
                     .wait_for_reply("mcp", deadline.saturating_sub(start.elapsed())),
+                _ if waited => {}
                 // While a watched build runs, avoid opening one HTTP
                 // connection per 12 ms for minutes on a busy machine.
                 _ if requests == "await_edits" && start.elapsed() > Duration::from_millis(300) => {
@@ -617,7 +618,7 @@ impl<'a> Session<'a> {
             None => false,
             Some(Connection::Owned(_)) => true,
             Some(Connection::Attached { socket, client }) => {
-                drop(poll_attached(socket, &client, &[], true));
+                drop(poll_attached(socket, &client, &[], true, false));
                 true
             }
         }
@@ -631,6 +632,10 @@ impl<'a> Session<'a> {
     }
 
     fn poll(&mut self, pending: &[Value]) -> Result<VecDeque<Value>> {
+        self.poll_link(pending, false).map(|(events, _)| events)
+    }
+
+    fn poll_link(&mut self, pending: &[Value], wait: bool) -> Result<(VecDeque<Value>, bool)> {
         match self.running.as_mut().ok_or("start a game first")? {
             Connection::Owned(game) => {
                 if let Some(status) = game.exited()? {
@@ -640,10 +645,11 @@ impl<'a> Session<'a> {
                 let bridge: &Bridge = &game.tools.bridge;
                 bridge
                     .poll(&json!({"client": "mcp", "requests": pending}))
+                    .map(|events| (events, false))
                     .ok_or_else(|| "cannot open a dev link client".into())
             }
             Connection::Attached { socket, client } => {
-                poll_attached(*socket, client, pending, false)
+                poll_attached(*socket, client, pending, false, wait)
             }
         }
     }
@@ -660,9 +666,11 @@ fn poll_attached(
     client: &str,
     pending: &[Value],
     close: bool,
-) -> Result<VecDeque<Value>> {
+    wait: bool,
+) -> Result<(VecDeque<Value>, bool)> {
     use std::io::Read as _;
-    let body = json!({"client": client, "requests": pending, "close": close}).to_string();
+    let body =
+        json!({"client": client, "requests": pending, "close": close, "wait": wait}).to_string();
     let mut stream = std::net::TcpStream::connect_timeout(&socket, Duration::from_secs(2))?;
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
     stream.set_write_timeout(Some(Duration::from_secs(2)))?;
@@ -677,14 +685,13 @@ fn poll_attached(
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
         .ok_or("malformed tools poll response")?;
-    let parsed: Value = serde_json::from_slice(&response[split + 4..])?;
-    let events = parsed["events"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .collect();
-    Ok(events)
+    let mut parsed: Value = serde_json::from_slice(&response[split + 4..])?;
+    let events = match parsed["events"].take() {
+        Value::Array(events) => events.into(),
+        _ => VecDeque::new(),
+    };
+    // Older owners do not park the request. Keep their client-side backoff.
+    Ok((events, parsed["waited"] == true))
 }
 
 mod schemas;

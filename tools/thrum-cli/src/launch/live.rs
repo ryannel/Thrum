@@ -490,7 +490,12 @@ impl AgentGame {
                     .publish(waiting, &json!({"revision":revision,"receipt":receipt}));
                 continue;
             }
-            thread::sleep(Duration::from_millis(45));
+            let scan = Duration::from_millis(45);
+            if let Some(quiet) = live.changes.quiet_remaining() {
+                thread::sleep(scan.min(quiet));
+            } else {
+                self.tools.bridge.wait_for_scan(scan);
+            }
         }
     }
 }

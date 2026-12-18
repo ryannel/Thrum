@@ -84,8 +84,8 @@ impl Client {
             .set_write_timeout(Some(std::time::Duration::from_secs(1)))
     }
 
-    pub(super) fn send_line(&mut self, request: &str) -> io::Result<()> {
-        writeln!(self.0.get_mut(), "{request}")
+    pub(super) fn request_stream(&self) -> io::Result<TcpStream> {
+        self.0.get_ref().try_clone()
     }
 
     pub(super) fn read_line(&mut self, line: &mut Vec<u8>) -> io::Result<Option<Value>> {
