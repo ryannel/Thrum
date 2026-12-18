@@ -1961,7 +1961,7 @@
     {
       "id": "WP41",
       "name": "The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "As considerate as a well-behaved job on a shared device: it prepares off the device, takes its turn for the work that needs it, and gives the turn back.",
       "items": [
         {
@@ -1992,7 +1992,17 @@
           "name": "A long-test binary's slot outlasts the hold limit",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "CULLING shortens or splits `mixed_mesh_occlusion_matches_bucket_direct_through_first_cut` (over 30 minutes alone), or the lead raises the lock hold limit; and a planner rewords WP41.1(3) to allow one slot per device case.",
+        "work": {
+          "commit": "5cd962f4f3c15e645b87e6a04be8ce76828c4056",
+          "branch": "build/gate-time",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/GATE-TIME/WP41-handoff.md"
+      }
     },
     {
       "id": "WP42",
