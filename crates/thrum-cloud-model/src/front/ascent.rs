@@ -8,6 +8,10 @@ pub(super) fn entrainment(radius: f64) -> f64 {
     0.25 / radius
 }
 
+pub(super) fn wind_lag(mixing: f64, rise: f64) -> f64 {
+    (1.0 - 0.7) * -(-mixing * rise).exp_m1() / mixing
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Ascent {
     pub(super) base: f64,
@@ -20,6 +24,8 @@ pub(super) struct Ascent {
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Level {
+    // Condensed water and the mass a volume of ambient air can evaporate.
+    water: [f64; 2],
     speed_sq: f64,
     time: f64,
     height: f64,
@@ -40,6 +46,7 @@ impl Ascent {
         let mixing = entrainment(core);
         let cooling = 0.22 * (air.temperature - air.dew_point);
         let mut anomaly = 0.0;
+        let mut water = super::moisture::Supply::new(air);
         let mut path = vec![Level {
             speed_sq: lift * lift,
             ..Level::default()
@@ -68,6 +75,7 @@ impl Ascent {
             };
             let source = (air.lapse_rate * 0.001 - loss) / mixing;
             let mixed = -(-0.5 * dz * mixing).exp_m1();
+            let starting_anomaly = anomaly;
             let mid = anomaly + (source - anomaly) * mixed;
             anomaly = mid + (source - mid) * mixed;
             let buoyancy = 9.81 * mid / ambient;
@@ -84,14 +92,26 @@ impl Ascent {
             // In metres of the wind profile, the lag from ambient
             // solves dL/dz = 1 - pressure response - mixing * L.
             let rise = (mean - base).max(0.0);
-            let lag = (1.0 - 0.7) * -(-mixing * rise).exp_m1() / mixing;
+            let lag = wind_lag(mixing, rise);
             steering += dt * (mean - lag) / air.cap;
             if height < base && height + span >= base {
                 base_speed = next;
             }
             height += span;
             elapsed += dt;
+            let lapse = air.lapse_rate * 0.001;
+            let env = 273.15 + air.temperature - lapse * height;
+            // At a stall only a fraction of this layer was traversed.
+            let fraction = -(-mixing * span).exp_m1();
+            let exchange = (height > base).then_some(fraction);
             path.push(Level {
+                water: water.rise(
+                    env,
+                    starting_anomaly + (source - starting_anomaly) * fraction,
+                    lapse,
+                    [span, dt],
+                    exchange,
+                ),
                 speed_sq: next * next,
                 time: elapsed,
                 height,
@@ -131,11 +151,17 @@ impl Ascent {
         let start = self.path[i - 1];
         let f = (elevation - start.height) / (end.height - start.height);
         Some(Level {
+            water: std::array::from_fn(|i| start.water[i] + f * (end.water[i] - start.water[i])),
             speed_sq: start.speed_sq + f * (end.speed_sq - start.speed_sq),
             height: elevation,
             time: start.time + f * (end.time - start.time),
             steering: start.steering + f * (end.steering - start.steering),
         })
+    }
+
+    pub(super) fn margin(&self, elevation: f64) -> Option<(f64, f64, [f64; 2])> {
+        self.level(elevation)
+            .map(|p| (p.time, p.speed_sq.sqrt(), p.water))
     }
 
     pub(super) fn arrival_speed(&self) -> f64 {

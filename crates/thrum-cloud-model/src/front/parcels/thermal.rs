@@ -109,7 +109,7 @@ impl Emission<'_> {
             return;
         }
         let x = cell.along + side * r;
-        let z = self.feeder_z(phase);
+        let z = cell.feeder_z(phase);
         // The last air rises through each tier with the same travel
         // time as the first. Keep only the occupied part of the stem.
         let tail = (path.height(self.age - last) - base).max(0.) * self.convection;

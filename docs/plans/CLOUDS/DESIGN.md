@@ -273,7 +273,7 @@ Two pulses rise on opposite flanks after the main head. Give each its own narrow
 and weaker initial lift. Each solves the same equations, so one can stall below the cap
 while the other reaches it. All three share an end to organised ascent.
 Only the main core supplies the anvil and rain. These choices approximate a feeder and
-its margins. They do not predict how much water condenses.
+its margins independently of the observer.
 
 A slender updraft can drift more than its width between two heights. Approximate
 the wind path with two overlapping straight segments, each joining two points on
@@ -323,11 +323,58 @@ at the base. Where *w* exceeds *w₀* multiply the mixed radius by
 a bound during deceleration and limit both radii to the feeder radius.
 Near a stall some air leaves the rising core. This avoids a singular
 radius as *w* approaches zero. The stems thin as a larger fraction of
-their core mixes out. The only extra storage is one squared speed per
+their core mixes out. Acceleration costs one squared speed per
 flight level. Interpolate it in height when sampling a stem or head.
 The [radar observations of rising turrets](https://journals.ametsoc.org/view/journals/atsc/63/5/jas3701.1.xml)
 inform the succession and return flow. Their representation by two lobes,
 the grouping, and the lifetime after ascent are game approximations.
+
+Air that mixes out of an updraft can stay cloudy after it stops rising.
+Carry a bulk total water mixing ratio up the same flight table. Integrate
+hydrostatic pressure from 101,325 Pa at the datum, using dry air at the
+midpoint of each step. At cloud base initialise the parcel at saturation.
+Above it exchange a fraction 1 − exp(−*ε* Δ*z*) of the parcel water with
+the environment. Assume the surface relative humidity throughout the
+free air. Use the [Murphy and Koop saturation pressures](https://www.eol.ucar.edu/data-software/conventions-and-standards/water-vapor-pressure-formulations)
+over liquid and ice, with the same transition range as the phase of
+the rising cloud. At pressure *p* and vapour pressure *e*, use 0.622*e*/(*p* − *e*)
+kg per kg of dry air. Multiply excess over saturation by the parcel air
+density to get suspended water *q*. Relax the part above 1 g/m³ with a
+1000 s time constant, following the [Kessler warm rain closure](https://journals.ametsoc.org/view/journals/clim/27/4/jcli-d-13-00171.1.xml).
+Using this loss through the mixed phase is an approximation. It removes
+water from the optical source only. The shower below has its own formation
+law and supplies the only rain field.
+
+Estimate the mass *d* that one cubic metre of ambient air can evaporate
+before becoming saturated. Cooling by evaporation reduces the humidity
+deficit, so divide the deficit by 1 + (*Lᵥ*/*cₚ*) ∂*rₛ*/∂*T*, with *rₛ*
+the saturated mixing ratio at ambient pressure. Store *q* and *d* at
+each height. At the centres of four layers between the base and the
+height reachable during supply, take the lateral release rate per unit
+volume as *ε w q*. Using the entrainment rate also for lateral release is
+a [bulk exchange approximation](https://gmd.copernicus.org/articles/15/3447/2022/).
+The updraft speed comes from the original buoyancy model.
+
+For a release of age *t*, expand its cross section by *A* = (1 + *k t*)²
+with *k* half the exchange rate per metre times the speed relative to
+the environment, including vertical speed. Evaporation leaves
+max(0, *q* − (*A* − 1)*d*) per original volume. Follow a coherent eddy
+until dry or until ambient air makes up half of the mixture. The
+horizontal velocity relative to the air decays as 1/*A*. The exact
+displacement in the moving frame is the ambient velocity times *t*
+plus the initial excess velocity times *t*/(1 + *k t*).
+Carry both tips along this path at their respective heights.
+
+Keep one smooth support per layer and updraft. Integrate the release ages
+still present, with the same final inflow taper as the rising heads. Four
+Gauss points on each side of the taper integrate mass, age and expanded
+area exactly for this model and approximate the momentum terms. The
+variance of a parabolic ellipsoid on an axis is its squared radius divided
+by seven. Add seven times the variance of the transported centres to the
+mean squared radius, then dilute the original core flux by the resulting
+area. Limit the concentration at the reference water content of 0.20 g/m³.
+The active margin fades with the shower. It contributes to the same
+convective material sampled by observers, lighting and the visible layer.
 
 At the advancing edge the [lift over the cool outflow](https://www.hko.gov.hk/en/education/weather/meteorology-basics/00464-arcus-cloud.html)
 produces a [shelf cloud](https://www.weather.gov/ddc/glossary). In the moving frame each feeder
@@ -620,32 +667,31 @@ as the average air response. This quality choice leaves the cloud field,
 the sky for reflections and the weather clock alone.
 
 The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
-including shear and the full fall to the datum. The additional two ascents per cell cost
-up to 3564 stored three-scalar levels at setup, excluding spare vector capacity.
-With up to 1,089 supports in a line with surface heating, incline costs 17,424 bytes and
-optional plume shape costs 43,560 on this Mac (152 bytes for a whole support).
+including shear and the full fall to the datum. The 33 updrafts have at most
+162 flight levels each, including the ground and a split at cloud base.
+Each stores six doubles including 16 bytes for water and evaporation
+capacity, up to 85,536 added bytes excluding spare vector capacity.
+With up to 1,221 supports in a line with surface heating, incline costs 19,536 bytes and
+optional plume shape costs 48,840 on this Mac (152 bytes for a whole support).
 The 64-byte GPU record reuses the drift lanes and a spare scalar for a linear
 weight over altitude. Rain and rising air are separate constituents.
-Ice stores travel, area ratio and dilution in the same record. Each of the
-33 updrafts now has two stem sections and at most ten pulse supports. This
-adds at most 231 supports to the earlier single-head version. The CPU bins
-up to 726 storm supports and
+Ice stores travel, area ratio and dilution in the same record. Each
+updraft can supply two stem sections, ten pulse supports and four
+cloudy margins. The CPU bins up to 858 storm supports and
 363 surface-layer supports into 8³ tiles in two linear passes. An elevated
 layer replaces the surface layer and can carry up to 2,523 supports. Reserve
-the source's actual maximum at setup. Do not reserve the 726 or their
-index masks without a line. In each storm tile one word
+the source's actual maximum at setup. A source without a line reserves
+no storm records or index masks. In each storm tile one word
 represents up to 27 consecutive parcel numbers. Five high bits give the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups
 in ascending order. The GPU visits the set bits from low to high. Even if every support
-spans the entire bank, a tile needs only 27 words. The small periodic layer keeps direct
+spans the entire bank, a tile needs only 32 words. The small periodic layer keeps direct
 indices because each support intersects at most 32 tiles. All offsets and the sentinel
-share one upload with the indices. At 726 storm supports the packed representation
-saves 8.96 MiB in each index buffer against one word per possible parcel in every
-tile. Compared with the 484-support version this adds 15,488 bytes of GPU records
-and 80,640 bytes of mask capacity. The eleven rain-cloud supports account for
-704 of the added record bytes and fit in the existing 27 groups. They use
-two extra ascent queries per active shower per frame. Only populated
-records and masks are uploaded. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
+share one upload with the indices. Packing saves 10.59 MiB per index buffer
+against one word per possible parcel in every tile. The 132 possible
+margins add 8,448 bytes of GPU records and 67,200 bytes of mask capacity
+over the 726-support version. At most 1,056 quadrature samples per frame
+cover the entire line on the CPU. Only populated records and masks are uploaded. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
 compares the deposit pass with and without packing at the earlier 440-support limit.
 
 The portable compute path deposits into RGBA8 and builds another RGBA8

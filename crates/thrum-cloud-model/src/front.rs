@@ -12,6 +12,7 @@ pub use cirrus::{Cirrus, IceFeed, IcePlume};
 pub use deck::{Deck, Inversion, Marine, Overrun, Ridge, RidgeLayer};
 pub use ice::IceSpread;
 pub use mixed::{ElevatedLayer, MixedLayer};
+mod moisture;
 mod parcels;
 mod roll;
 
@@ -34,6 +35,8 @@ pub struct Sounding {
     pub shear: [f64; 2],
 }
 
+const FREEZING_RANGE: f64 = 38.;
+
 impl Sounding {
     fn valid(self) -> bool {
         (-20.0..=45.0).contains(&self.temperature)
@@ -50,7 +53,11 @@ impl Sounding {
     fn freezing(self) -> [f64; 3] {
         // Normalize the ambient temperature deficit over the range
         // from the melting point to homogeneous freezing at -38 C.
-        [-self.temperature / 38., self.lapse_rate / 38_000., self.cap]
+        [
+            -self.temperature / FREEZING_RANGE,
+            self.lapse_rate / (1000. * FREEZING_RANGE),
+            self.cap,
+        ]
     }
 
     fn frozen_cap(self) -> f64 {
@@ -195,6 +202,10 @@ impl Cell {
 }
 
 impl Front {
+    /// Suspended water in kg/m³ represented by a full liquid support.
+    /// This normalizes the unresolved cloud margin for light transport.
+    pub const CLOUD_WATER: f64 = 0.0002;
+
     /// Mean terminal speed of the liquid shower in metres per weather second.
     pub const RAIN_FALL_SPEED: f64 = 7.0;
     /// Whether a cold pool can supply convective cells.
@@ -251,6 +262,7 @@ impl Front {
             lo[2] = lo[2].min(cell.nose - 3.85 * r);
             hi[2] = hi[2].max(cell.nose + 1.6 * r);
             cell.bound_moisture(self.shear, &mut lo, &mut hi);
+            cell.bound_margins(self.shear, &mut lo, &mut hi);
             let [fall_x, _, fall_z] = cell.descent;
             lo[0] = lo[0].min(cell.along - 1.13 * r + fall_x);
             hi[0] = hi[0].max(cell.along + 1.13 * r + fall_x);

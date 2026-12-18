@@ -491,6 +491,10 @@ thrum-cloud-model	front::deck::rolls::tests::a_rising_centre_returns_its_air_on_
 thrum-cloud-model	front::deck::rolls::tests::transported_rolls_turn_around_their_own_centres	cpu	workspace	crates/thrum-cloud-model/src/front/deck/rolls.rs
 thrum-cloud-model	front::deck::tests::the_last_wet_column_spans_a_whole_slant_path	cpu	workspace	crates/thrum-cloud-model/src/front/deck.rs
 thrum-cloud-model	front::ice::tests::the_analytic_anvil_matches_a_search_over_release_age	cpu	workspace	crates/thrum-cloud-model/src/front/ice.rs
+thrum-cloud-model	front::moisture::tests::only_excess_condensate_falls_out_and_saturated_air_cannot_evaporate_more	cpu	workspace	crates/thrum-cloud-model/src/front/moisture.rs
+thrum-cloud-model	front::moisture::tests::saturation_spans_water_and_ice	cpu	workspace	crates/thrum-cloud-model/src/front/moisture.rs
+thrum-cloud-model	front::parcels::margin::tests::a_margin_follows_its_feeder_and_outlasts_the_last_launch	cpu	workspace	crates/thrum-cloud-model/src/front/parcels/margin.rs
+thrum-cloud-model	front::parcels::margin::tests::integrated_moisture_and_motion_match_individual_releases	cpu	workspace	crates/thrum-cloud-model/src/front/parcels/margin.rs
 thrum-cloud-model	front::parcels::tests::flank_thermals_follow_their_own_lift_and_steering	cpu	workspace	crates/thrum-cloud-model/src/front/parcels.rs
 thrum-cloud-model	front::parcels::tests::fresh_thermals_overtake_the_return_flow_and_reset_at_saturation	cpu	workspace	crates/thrum-cloud-model/src/front/parcels.rs
 thrum-cloud-model	front::parcels::tests::saturated_air_uses_layer_mean_shear_and_drains_with_the_shower	cpu	workspace	crates/thrum-cloud-model/src/front/parcels.rs

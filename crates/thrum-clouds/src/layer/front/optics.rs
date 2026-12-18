@@ -5,7 +5,7 @@ use thrum_cloud_model::{Error, FrontFrame};
 
 // At the dense end of the filtered cloud use 0.20 g/m³ and a 10 µm
 // radius. Geometric-optics extinction 3 L / (2 rho r_eff), per metre.
-const WATER_SIGMA: f64 = 3.0 * 0.0002 / (2.0 * 1000.0 * 10.0e-6);
+const WATER_SIGMA: f64 = 3.0 * thrum_cloud_model::Front::CLOUD_WATER / (2.0 * 1000.0 * 10.0e-6);
 // One period of the 20-cell octave that resolves the anvil strands.
 pub(super) const ICE_PERIOD: f32 = 3900.0;
 const ICE_SIGMA: f64 = 0.00405;

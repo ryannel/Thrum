@@ -1,5 +1,6 @@
 use super::{Cell, Condensate, Parcel, smooth};
 use crate::Parameters;
+mod margin;
 mod rain;
 mod thermal;
 
@@ -14,11 +15,16 @@ pub(super) const ICE_TRAVEL: f64 = 720.0;
 /// Effective depth of the outflow in units of feeder radius.
 pub(super) const ICE_DEPTH: f64 = 0.46;
 
-/// One feeder, two rolling lanes with scud, three thermal trains,
+/// One feeder, two rolling lanes with scud, three thermal trains with their margins,
 /// one continuous anvil, one shower with its source, three fragments below
 /// and a bounded trail of detached outflow cloud.
-pub(super) const PER_CELL: usize =
-    1 + super::roll::MAX_PARCELS + 3 * thermal::SUPPORTS + 1 + 2 + 3 + super::outflow::RELEASES;
+pub(super) const PER_CELL: usize = 1
+    + super::roll::MAX_PARCELS
+    + 3 * (thermal::SUPPORTS + margin::LAYERS as usize)
+    + 1
+    + 2
+    + 3
+    + super::outflow::RELEASES;
 
 pub(super) const RAIN_DEPTH: f64 = 2700.0;
 
@@ -37,6 +43,10 @@ struct Emission<'a> {
 }
 
 impl Cell {
+    fn feeder_z(&self, phase: f64) -> f64 {
+        self.offset - self.radius * (1.18 + 0.52 * phase.sin())
+    }
+
     pub(super) fn emit(
         &self,
         time: f64,
@@ -71,6 +81,7 @@ impl Cell {
                 flank.side,
             );
         }
+        line.margins();
         line.ice();
         line.shower();
         for fragment in &self.trail {
@@ -153,10 +164,6 @@ impl Emission<'_> {
         ]
     }
 
-    fn feeder_z(&self, phase: f64) -> f64 {
-        self.cell.offset - self.cell.radius * (1.18 + 0.52 * phase.sin())
-    }
-
     fn ice(&mut self) {
         let cell = self.cell;
         let Some(arrival) = cell.ascent.cap_time() else {
@@ -180,7 +187,7 @@ impl Emission<'_> {
         let cap = cell.ascent.cap;
         let [dx, dz] = self.drift(&cell.ascent, cap);
         let [u, v] = self.cap_wind;
-        let z = self.feeder_z(cell.phase);
+        let z = cell.feeder_z(cell.phase);
         // Discharge of a cylindrical updraft turned into a thin
         // horizontal layer. Equate pi a² w dt to h d(pi R²).
         // Dilution arrests the expansion at the edge of this cell.
@@ -225,7 +232,7 @@ mod tests {
     use super::Condensate;
     use crate::{ColdPool, Front, Parameters, Sounding};
 
-    fn active() -> (Front, Parameters) {
+    pub(super) fn active() -> (Front, Parameters) {
         let front = Front::new(
             73,
             Sounding {
