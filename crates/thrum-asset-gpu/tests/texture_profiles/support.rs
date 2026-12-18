@@ -19,7 +19,10 @@ use thrum_asset_gpu::{
     CookedAssets, CookedConfig, CookedDrawPath, CookedSource, CookedStats, LeaseRequest,
     MeshPlacement, ProductLease, RemoteFeed, draw_endpoint, rows::CookedRows,
 };
-use thrum_cook::{Cas, CookConfig, Cooker, Durability, Quality, demo};
+use thrum_cook::{
+    Cas, CookConfig, Cooker, Durability, Quality,
+    demo::{self, ManifestEdit},
+};
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     capabilities::{DeviceProfile, DeviceRecipe, DeviceRestriction},
@@ -93,25 +96,26 @@ impl Fixture {
     /// Publish the original manifest without the named variants (`None`: every variant of the
     /// name) as the next generation.
     pub(super) fn publish_without(&mut self, removed: &[(&str, Option<Profile>)]) -> Head {
-        let manifest = self.store.map(&self.original.manifest).expect("manifest");
-        let bytes = without_records(&manifest, self.next, removed);
-        self.publish_manifest(&bytes)
+        self.publish(|entry| {
+            if removed.iter().any(|(name, profile)| {
+                *name == entry.name && profile.is_none_or(|profile| profile == entry.profile)
+            }) {
+                ManifestEdit::Drop
+            } else {
+                ManifestEdit::Keep
+            }
+        })
     }
 
     /// Publish the original manifest with `name`'s `profile` product replaced by `bytes`.
     pub(super) fn publish_replaced(&mut self, name: &str, profile: Profile, bytes: &[u8]) -> Head {
-        let hash = self.cas.put(bytes).expect("replacement product");
-        let manifest = self.store.map(&self.original.manifest).expect("manifest");
-        let mut manifest = without_records(&manifest, self.next, &[]);
-        let index = records(&manifest)
-            .position(|(record_name, record_profile, _)| {
-                record_name == name && record_profile == profile
-            })
-            .expect("record to replace");
-        let offset = entries_offset(&manifest) + index * RECORD;
-        manifest[offset + 8..offset + 40].copy_from_slice(hash.as_bytes());
-        manifest[offset + 40..offset + 48].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
-        self.publish_manifest(&manifest)
+        self.publish(|entry| {
+            if entry.name == name && entry.profile == profile {
+                ManifestEdit::Replace(bytes.to_vec())
+            } else {
+                ManifestEdit::Keep
+            }
+        })
     }
 
     /// Publish the original products again as the next generation.
@@ -119,14 +123,9 @@ impl Fixture {
         self.publish_without(&[])
     }
 
-    fn publish_manifest(&mut self, bytes: &[u8]) -> Head {
-        let head = Head {
-            generation: self.next,
-            manifest: self.cas.put(bytes).expect("manifest"),
-            ..self.original
-        };
-        self.store.load_manifest(&head).expect("valid manifest");
-        self.cas.publish(&head).expect("publish");
+    fn publish(&mut self, edit: impl Fn(&thrum_asset::ManifestEntry<'_>) -> ManifestEdit) -> Head {
+        let head = demo::publish_edited(&self.cas, &self.original, self.next, edit)
+            .expect("edited publication");
         self.next += 1;
         head
     }
@@ -146,70 +145,6 @@ impl Fixture {
         )
         .expect("client")
     }
-}
-
-const HEADER: usize = 64;
-const SECTION: usize = 32;
-const RECORD: usize = 64;
-
-fn section(manifest: &[u8], tag: &[u8; 4]) -> (usize, usize) {
-    let count = u32::from_le_bytes(manifest[12..16].try_into().expect("count")) as usize;
-    (0..count)
-        .map(|index| &manifest[HEADER + index * SECTION..HEADER + (index + 1) * SECTION])
-        .find(|section| &section[..4] == tag)
-        .map(|section| {
-            let offset = u64::from_le_bytes(section[8..16].try_into().expect("offset"));
-            let count = u64::from_le_bytes(section[16..24].try_into().expect("count"));
-            (offset as usize, count as usize)
-        })
-        .expect("manifest section")
-}
-
-fn entries_offset(manifest: &[u8]) -> usize {
-    section(manifest, b"ENTR").0
-}
-
-/// Each record's name, profile and byte range, in manifest order.
-fn records(manifest: &[u8]) -> impl Iterator<Item = (String, Profile, usize)> + '_ {
-    let (offset, count) = section(manifest, b"ENTR");
-    let (strings, _) = section(manifest, b"STRS");
-    (0..count).map(move |index| {
-        let record = &manifest[offset + index * RECORD..offset + (index + 1) * RECORD];
-        let name_offset = u32::from_le_bytes(record[48..52].try_into().expect("name")) as usize;
-        let name_len = u16::from_le_bytes(record[52..54].try_into().expect("len")) as usize;
-        let name = String::from_utf8(
-            manifest[strings + name_offset..strings + name_offset + name_len].to_vec(),
-        )
-        .expect("name");
-        (name, Profile::from_code(record[55]).expect("profile"), offset + index * RECORD)
-    })
-}
-
-/// The manifest at `generation` with the removed records taken out of its entry section.
-fn without_records(manifest: &[u8], generation: u64, removed: &[(&str, Option<Profile>)]) -> Vec<u8> {
-    let kept: Vec<Vec<u8>> = records(manifest)
-        .filter(|(name, profile, _)| {
-            !removed
-                .iter()
-                .any(|(gone, only)| gone == name && only.is_none_or(|only| only == *profile))
-        })
-        .map(|(_, _, offset)| manifest[offset..offset + RECORD].to_vec())
-        .collect();
-    let mut out = manifest.to_vec();
-    let (offset, _) = section(manifest, b"ENTR");
-    let count_field = (0..)
-        .map(|index| HEADER + index * SECTION)
-        .find(|start| &manifest[*start..*start + 4] == b"ENTR")
-        .expect("entry section")
-        + 16;
-    out[count_field..count_field + 8].copy_from_slice(&(kept.len() as u64).to_le_bytes());
-    for (index, record) in kept.iter().enumerate() {
-        out[offset + index * RECORD..offset + (index + 1) * RECORD].copy_from_slice(record);
-    }
-    let (meta, _) = section(manifest, b"META");
-    out[meta..meta + 8].copy_from_slice(&generation.to_le_bytes());
-    out[meta + 8..meta + 12].copy_from_slice(&(kept.len() as u32).to_le_bytes());
-    out
 }
 
 /// The dev server, answering from the store's files.

@@ -286,3 +286,75 @@ fn value_noise(x: f32, y: f32, z: f32, seed: u32) -> f32 {
         fz,
     )
 }
+
+/// One manifest entry's fate in [`publish_edited`].
+pub enum ManifestEdit {
+    /// Keep the entry as published.
+    Keep,
+    /// Leave the entry out, so its name has one variant fewer.
+    Drop,
+    /// Bind the entry's name and profile to these product bytes instead.
+    Replace(Vec<u8>),
+}
+
+/// Publish `head`'s manifest again as `generation`, editing each entry, for tests that need a
+/// manifest the cooker would not write: a name without a profile's variant, a compressed-only
+/// texture or a product with corrupt bytes. Cooker metadata sections are not carried over.
+///
+/// # Errors
+/// I/O failure, an unreadable manifest or a generation that is not newer.
+pub fn publish_edited(
+    cas: &crate::Cas,
+    head: &thrum_asset::Head,
+    generation: u64,
+    edit: impl Fn(&thrum_asset::ManifestEntry<'_>) -> ManifestEdit,
+) -> std::io::Result<thrum_asset::Head> {
+    use thrum_asset::ContentHash;
+    use thrum_asset::layout::{MANIFEST_MAGIC, ManifestMeta, ManifestRecord, manifest_tag};
+    if generation <= head.generation {
+        return Err(std::io::Error::other("an edited manifest needs a newer generation"));
+    }
+    let manifest = cas
+        .store()
+        .load_manifest(head)
+        .map_err(std::io::Error::other)?;
+    let mut strings = Vec::new();
+    let mut records = Vec::new();
+    for entry in manifest.entries() {
+        let (product, byte_len) = match edit(&entry) {
+            ManifestEdit::Keep => (entry.product, entry.byte_len),
+            ManifestEdit::Drop => continue,
+            ManifestEdit::Replace(bytes) => (cas.put(&bytes)?, bytes.len() as u64),
+        };
+        let name_offset = u32::try_from(strings.len()).map_err(std::io::Error::other)?;
+        strings.extend_from_slice(entry.name.as_bytes());
+        records.push(ManifestRecord {
+            name_key: ContentHash::of(entry.name.as_bytes()).prefix_u64(),
+            product: *product.as_bytes(),
+            byte_len,
+            name_offset,
+            name_len: u16::try_from(entry.name.len()).map_err(std::io::Error::other)?,
+            kind: entry.kind.code(),
+            profile: entry.profile.code(),
+            reserved: [0; 8],
+        });
+    }
+    records.sort_by_key(|record| (record.name_key, record.profile));
+    let meta = ManifestMeta {
+        generation,
+        entry_count: u32::try_from(records.len()).map_err(std::io::Error::other)?,
+        reserved: [0; 13],
+    };
+    let bytes = crate::write::ContainerWriter::new(MANIFEST_MAGIC)
+        .section(manifest_tag::META, &[meta])
+        .section(manifest_tag::ENTRIES, &records)
+        .section(manifest_tag::STRINGS, &strings)
+        .finish();
+    let edited = thrum_asset::Head {
+        generation,
+        manifest: cas.put(&bytes)?,
+        ..*head
+    };
+    cas.publish(&edited)?;
+    Ok(edited)
+}
