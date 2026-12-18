@@ -20,6 +20,7 @@ struct GroundRow {
     affinity: vec2<u32>,
     noise_stretch: vec2<f32>,
     rolling: vec4<f32>, // layer turnovers, rolling profile, moving solids, reserved
+    mixing: vec4<f32>, // shear displacement XZ, convective energy fraction, live exchange
 }
 
 fn ground_cubic(t: f32) -> f32 {

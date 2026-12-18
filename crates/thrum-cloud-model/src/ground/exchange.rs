@@ -35,6 +35,10 @@ pub struct MistSample {
     pub liquid_water: f64,
     /// Upward sensible heat flux in W/m². Negative on cooling.
     pub sensible_flux: f64,
+    /// Horizontal offset of the upper air from the base, in world XZ metres.
+    pub shear: [f64; 2],
+    /// Fraction of mixing energy supplied by surface heating.
+    pub convective: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,6 +87,8 @@ impl Mix {
             vapour,
             liquid_water: liquid * moisture::dry_density(temperature, vapour),
             sensible_flux: 0.,
+            shear: [0.; 2],
+            convective: 0.,
         }
     }
 }
@@ -131,7 +137,8 @@ impl Cooling {
 }
 
 impl Exchange {
-    fn advance(&mut self, row: Fog, seconds: f64, wind: f64, cooling: Cooling, end: f64) {
+    fn advance(&mut self, row: Fog, seconds: f64, flow: [f64; 2], cooling: Cooling, end: f64) {
+        let wind = flow[0].hypot(flow[1]).min(200.);
         let air = self.incoming;
         let (source, deficit) = match self.surface {
             MistSurface::Water(t) => (Mix::new(t, t), 0.),
@@ -172,6 +179,19 @@ impl Exchange {
         );
         let finish = speed(sample.temperature, surface);
         self.rise = (self.rise + seconds * f64::midpoint(start, finish)).min(f64::MAX);
+        // Differential advection. Carry the shear through changes of
+        // wind, mixing it away over one local overturning time. Bound
+        // the calm limit with the same unresolved gust speed.
+        let shear = 0.14 * wind.hypot(0.3);
+        let speed = shear.hypot(finish);
+        let lifetime = row.depth / speed;
+        let mix = -(-seconds / lifetime).exp_m1();
+        let convection = (finish / speed).powi(2);
+        sample.convective = self.sample.convective + (convection - self.sample.convective) * mix;
+        sample.shear = std::array::from_fn(|i| {
+            let stable = flow[i].clamp(-200., 200.) * 0.12 * lifetime;
+            self.sample.shear[i] + (stable - self.sample.shear[i]) * mix
+        });
         self.sample = sample;
         // The envelope's thickness and peak both scale with amount.
         // Its integrated mass therefore scales with amount squared.
@@ -239,13 +259,18 @@ impl GroundState {
     }
 
     /// The evolving parcel for this row, including liquid in excess
-    /// of its authored maximum. Returns None for an unforced row.
+    /// of its authored maximum. Returns None for unforced rows or
+    /// while the radiative response is disabled. Switching back retains
+    /// the weather that evolved while prescribed amounts were shown.
     #[must_use]
     pub fn surface_air(&self, row: usize) -> Option<MistSample> {
         self.exchange(row).map(|p| p.sample)
     }
 
     pub(super) fn exchange(&self, row: usize) -> Option<&Exchange> {
+        if !self.radiative_day || self.authored_mist {
+            return None;
+        }
         self.exchanges.iter().find(|f| f.index == row)
     }
 
@@ -257,7 +282,7 @@ impl GroundState {
         &mut self,
         ground: &Ground,
         dt: f64,
-        wind: f64,
+        wind: [f64; 2],
         target: f64,
         response: f64,
     ) {
@@ -277,7 +302,7 @@ impl GroundState {
                 && (0.05..=250.).contains(&row.depth)
                 && ground.heat_flux.is_some()
             {
-                layer.advance(*row, dt, wind.min(200.), cooling, end);
+                layer.advance(*row, dt, wind, cooling, end);
             }
         }
         self.cooling = end;

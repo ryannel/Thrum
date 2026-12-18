@@ -76,6 +76,36 @@ def storm_profile(samples, step):
     return dict(columns=profiles, cues=cues)
 
 
+def mist_profile(samples, forcing, step):
+    """Report the lower atmosphere separately from the upper cloud columns."""
+    if not any('mist' in line for line in samples):
+        return None
+    if not all('mist' in line for line in samples):
+        raise ValueError('incomplete surface survey')
+    readings = []
+    markers = []
+    if change := forcing.get('change'):
+        tick = change['tick']
+        if tick <= samples[-1]['tick']:
+            markers.append([tick // step, 'Wind turns'])
+    last = None
+    for line in samples:
+        air = line['mist']
+        wet = air['liquid_g_m3'] > 0
+        stirred = air['uploaded_wakes'] > 0
+        if last is not None:
+            if wet != last[0]:
+                markers.append([line['tick'] // step, 'Mist forms' if wet else 'Evaporates'])
+            if stirred != last[1]:
+                markers.append([line['tick'] // step, 'Wake enters' if stirred else 'Wake clears'])
+        readings.append(dict(air, wind_m_s=line['wind_m_s'],
+                             through=math.exp(-air['tau_50m'])))
+        last = wet, stirred
+    return dict(data=readings, cues=sorted(markers),
+                water=max(v['liquid_g_m3'] for v in readings),
+                wakes=max(v['uploaded_wakes'] for v in readings))
+
+
 def submitted_fronts(pair):
     """Match the two submitted contributions between the sparser independent survey ticks."""
     for i, (a, b) in enumerate(zip(pair['metal']['fronts'], pair['chrome']['fronts'], strict=True)):
@@ -88,7 +118,9 @@ def submitted_fronts(pair):
                                     rel_tol=1e-5, abs_tol=1e-7)):
             raise ValueError(f'submitted mist differs at frame {i}')
     return {target: [[*f['extent'], f['quality'], f['parcels'], f['uploaded'],
-                      round(f['eye_rain'], 7), f['streaks']] for f in detail['fronts']]
+                      round(f['eye_rain'], 7), f['streaks'],
+                      *([f['ground_peak'], f['air_wakes']] if 'ground_peak' in f else [])]
+                     for f in detail['fronts']]
             for target, detail in pair.items()}
 
 
@@ -113,6 +145,7 @@ def compare(case, pair):
                 metal=case['passage'] + '/metal', chrome=case['passage'] + '/chrome',
                 commit=meta['commit'][:9], meters=readings, fronts=fronts, cues=cues,
                 storm=storm_profile(survey['samples'], meta['step']),
+                mist=mist_profile(survey['samples'], survey['forcing'], meta['step']),
                 forcing=survey['forcing'], stride=survey['stride'], rows=rows,
                 diff=round(mean(differences), 3), max=round(max(differences), 2),
                 jumps=jumps, disparity=differences.index(max(differences)))

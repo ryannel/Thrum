@@ -63,15 +63,20 @@ fn mist_condensed(at: vec3<f32>, surface: f32, depth: f32, row: GroundRow, coars
     var shift = vec3(0.0);
     if row.rolling.z > 0.0 { shift = mist_shift(at, surface); }
     let turns = row.rolling.x;
-    let uv = (at.xz-shift.xz) * row.optics.w / row.noise_stretch;
     let y = max(0.0,v - shift.y / depth);
+    let thermal = row.mixing.z;
+    let uv = (at.xz-shift.xz-row.mixing.xy*(y-0.25)) * row.optics.w / row.noise_stretch;
+    let up = y * (1.0-0.78*thermal);
     let supply = ground_noise(vec3(0.51*uv.x, 0.11*turns+12.0, 0.51*uv.y)) - 0.5;
-    let s = uv.x + 0.91 * (ground_noise(vec3(1.7*y-turns, 0.18*turns, uv.y)) - 0.5);
-    let t = uv.y + 0.84 * (ground_noise(vec3(s, 1.72*y-turns, -0.21*turns+5.0)) - 0.5);
+    let s = uv.x + 0.91 * (ground_noise(vec3(1.7*up-turns, 0.18*turns, uv.y)) - 0.5);
+    let t = uv.y + 0.84 * (ground_noise(vec3(s, 1.72*up-turns, -0.21*turns+5.0)) - 0.5);
     let h = y - 0.92 * (ground_noise(vec3(s*1.41, 0.46*turns-19.0, t*1.41)) - 0.5);
-    let u = s + 0.39 * (ground_noise(vec3(t*2.7, h*3.4-turns, 0.58*turns)) - 0.5);
-    let a = ground_noise(vec3(u*2.6, h*3.1-turns, t*2.6)) - 0.5;
-    let b = ground_noise(vec3((u+0.12*a)*6.7, h*7.1 - 2.4*turns, (t-0.18*a)*6.7)) - 0.5;
+    let lift = h*(1.0-0.7*thermal);
+    let u = s + 0.39 * (ground_noise(vec3(t*2.7, lift*3.4-turns, 0.58*turns)) - 0.5);
+    let a = ground_noise(vec3(u*2.6, lift*3.1-turns, t*2.6)) - 0.5;
+    let b = ground_noise(vec3((u+0.12*a)*6.7, lift*7.1 - 2.4*turns, (t-0.18*a)*6.7)) - 0.5;
     let excess = 0.55 * amount - h + 1.52 * supply + 0.84*a + 0.34*b;
-    return ground_cubic(0.5 + excess/0.55);
+    if row.mixing.w == 0.0 {return ground_cubic(0.5 + excess/0.55);}
+    let moisture=excess-0.19-0.36*thermal+0.84*supply+0.12*a+0.13*b;
+    return ground_cubic(0.5+moisture/0.29);
 }

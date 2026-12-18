@@ -111,6 +111,82 @@ fn the_lake_and_hollow_do_not_need_a_fog_timeline() {
 }
 
 #[test]
+fn a_change_of_wind_advects_both_trials_but_only_the_drier_air_clears_the_lake() {
+    for case in ["drift.rate2", "drift.at2", "drift.walk"] {
+        assert!(case.parse::<Passage>().is_err(), "{case}");
+    }
+    let mut trials = ["drift", "drift.control"].map(|name| {
+        let take = name.parse::<Passage>().unwrap();
+        let (_, mut weather) = take.weather().unwrap();
+        let mut view = take.survey().unwrap();
+        assert!(view.step(&mut weather, 1, 1. / 30.).is_err());
+        assert_eq!(weather.tick(), 0);
+        (view, weather)
+    });
+    let f = "drift".parse::<Passage>().unwrap().forcing();
+    let change = f.change.unwrap();
+    let step = std::time::Duration::from_nanos(16_666_667).as_secs_f64();
+    let suspended = |s: &thrum_cloud_model::State| s.ground().surface_air(0).unwrap().liquid_water;
+    for tick in 1..=2160_u64 {
+        for (trajectory, sky) in &mut trials {
+            trajectory.step(sky, tick, step).unwrap();
+        }
+        let [(_, dry), (_, damp)] = &trials;
+        let elapsed = tick.saturating_sub(change.tick) as f64 * step;
+        let remaining = (-elapsed / change.response).exp();
+        for (i, u) in dry.parameters().wind.into_iter().enumerate() {
+            let expected = f.parameters.wind[i] * remaining + change.wind[i] * (1. - remaining);
+            assert!((u - expected).abs() < 1e-12, "wind {i} on {tick}");
+        }
+        assert_eq!(dry.travel(), damp.travel());
+        if tick <= change.tick {
+            assert_eq!(dry.ground(), damp.ground());
+        }
+        assert!(suspended(damp) > 0.);
+        if tick == change.tick + 60 {
+            assert!(suspended(dry) > 0. && suspended(dry) < suspended(damp));
+        }
+        if tick >= change.tick + 900 {
+            assert_eq!(suspended(dry), 0.);
+        }
+    }
+}
+
+#[test]
+fn the_other_bank_keeps_solar_time_and_only_extra_humidity_brings_forward_condensation() {
+    for name in [
+        "hollow.damp.damp",
+        "mist.damp",
+        "drift.across",
+        "hollow.across.walk",
+    ] {
+        assert!(name.parse::<Passage>().is_err(), "{name}");
+    }
+    let [base, across, damp] = [
+        "hollow.at3000",
+        "hollow.across.at3000",
+        "hollow.damp.at3000",
+    ]
+    .map(|name| name.parse::<Passage>().unwrap());
+    assert_eq!(base.forcing(), across.forcing());
+    let [a, b] = [base, across].map(|take| take.survey().unwrap().sky(0, 0.));
+    assert_ne!(a.camera.position, b.camera.position);
+    assert_eq!(a.sun_elevation_degrees, b.sun_elevation_degrees);
+    assert_eq!(a.sun_azimuth_degrees, b.sun_azimuth_degrees);
+    let measure = |take: Passage| {
+        take.weather()
+            .unwrap()
+            .1
+            .ground()
+            .surface_air(0)
+            .unwrap()
+            .liquid_water
+    };
+    assert_eq!(measure(base), 0.);
+    assert!(measure(damp) > 0.);
+}
+
+#[test]
 fn walking_stirs_air_while_a_stationary_camera_leaves_it_alone() {
     for case in ["mist.at300", "hollow.at47000"] {
         let mut states = Vec::new();

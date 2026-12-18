@@ -117,7 +117,8 @@ main { padding:14px 14px 35px }
     <div class="row">
       <span class="kicker">Survey</span>
       <select id="sensor" aria-label="Observation point">
-        <option value="3">Observer</option><option value="4">Near</option>
+        <option value="7" id="groundPick" hidden>Surface mist</option>
+        <option value="3" selected>Observer</option><option value="4">Near</option>
         <option value="5">Shoulder</option><option value="6">Far</option>
       </select>
       <small id="source"></small>
@@ -169,6 +170,7 @@ main { padding:14px 14px 35px }
 const shots = /*CATALOGUE*/;
 const $ = id => document.getElementById(id);
 const shows = {
+ drift: ['Wind shift', 'Watch the wind swing across the lake. The control gets the same gust with the original cool, damp air.', 'Cool, damp air'],
  mist: ['Lake steam', 'Watch cool air over a warm lake. Follow the moving gaps between the surface and the far shore.', 'Unheated lake'],
  crossing: ['Launch crossing', 'Follow the air just behind the launch. The control keeps the hull and its water wake while withholding the push on the air.', 'Undisturbed air'],
  hollow: ['Cold pool', 'Follow the shore into the night and watch the slope emerge again after sunrise. The control holds the ground at air temperature.', 'No cooling'],
@@ -184,7 +186,7 @@ const shows = {
  overcast: ['Uniform overcast', 'Follow the ground and water under a closed deck with no convective cells.', 'Overcast']
 };
 const labels = {fixed:'Fixed view',solar:'Moving Sun',walk:'Walk at 1×',night:'Moonless walk',control:'Control',seed:'Second seed',
- roll:'Drifting at 1×', dusk:'Cooling at dusk', dawn:'First light', rough:'Rough ice', 'cold-dawn':'Dawn without heat', layers:'Second moist layer', shade:'Shadow at 1×', shadow:'Rain over summit'};
+ damp:'Damp evening', across:'Side light', roll:'Drifting at 1×', dusk:'Cooling at dusk', dawn:'First light', rough:'Rough ice', 'cold-dawn':'Dawn without heat', layers:'Second moist layer', shade:'Shadow at 1×', shadow:'Rain over summit'};
 const videos = [...document.querySelectorAll('video')];
 const captions = [...document.querySelectorAll('figcaption')];
 const [primary, other] = videos;
@@ -193,6 +195,8 @@ const percent = n => n == null ? '—' : (100 * n).toFixed(0) + '%';
 const height = intervals => intervals.length ? format(intervals[0][0]) + ' m' : '—';
 const label = s => {
   if (s.view === 'control') return shows[s.event][2];
+  if (s.event === 'crossing' && s.view === 'across') return 'Abeam at 1×';
+  if (s.event === 'crossing' && s.view === 'still') return 'Abeam · undisturbed';
   if (s.event === 'hollow' && s.view === 'night') return 'After dark';
   return labels[s.view];
 };
@@ -218,6 +222,9 @@ function loadEvent(event, view = 'fixed', mode = 'both') {
     button.classList.toggle('active', current);
     button.setAttribute('aria-pressed', String(current));
   }
+  $('groundPick').hidden = !available[0].mist;
+  if (available[0].mist) $('sensor').value = '7';
+  else if (atSurface()) $('sensor').value = '3';
   $('title').textContent = shows[event][0];
   $('guide').textContent = shows[event][1];
   menu('take', available.map(s => [s.passage, label(s)]),
@@ -305,10 +312,6 @@ function loadMovies(start) {
     [shot.forcing, comparison.forcing] : shot.forcing, null, 2);
   cues();
   profiles();
-  $('note').textContent = 'The buttons mark the first and last changes at the selected station. '
-    + 'The survey samples cloud transmission and local rain every '
-    + (shot.stride / 60).toFixed(2) + ' s of playback. Heights are metres above the scene datum. '
-    + 'The rain index is an airborne concentration.' + (comparison ? ' Dashed lines show the comparison.' : '');
   $('format').textContent = shot.extent.join(' × ') + ' · ' + shot.fps + ' fps capture · '
     + format(shot.frames) + ' pictures per target';
   $('stats').textContent = 'Mean absolute difference in frame brightness between Metal and Chrome is '
@@ -329,6 +332,10 @@ function loadMovies(start) {
 // Plot occupied station layers or, separately, peaks across the convective field.
 // Build the image once per selection. Only the time cursor moves during playback.
 function profiles() {
+  if (atSurface()) {
+    $('layers').hidden = true;
+    return;
+  }
   const local = !shot.storm || $('scope').value === 'station';
   $('scope').hidden = !shot.storm;
   const slot = Number($('sensor').value);
@@ -399,8 +406,30 @@ function profiles() {
     : 'Peaks across the storm at 100 m intervals. The brightest parts of each phase can be kilometres apart.';
 }
 
+const atSurface = () => $('sensor').value === '7';
+let waterScale = 1, wakeScale = 1;
+
 function cues() {
   $('transitions').replaceChildren();
+  const surface = atSurface();
+  const names = surface ? ['Liquid · g/m³', 'Through 50 m', 'Wake samples', 'Air', 'Wind']
+    : ['Direct Sun', 'Through to eye', 'Rain index', 'Liquid base', 'Ice base'];
+  ['beam','air','rain','water','ice'].forEach((id, i) => $(id).previousElementSibling.textContent = names[i]);
+  $('chart').setAttribute('aria-label', (surface ? 'Suspended water, transmission and wakes.' : 'Cloud transmission and rain.') + ' Select a time to seek the recordings.');
+  if (surface) {
+    waterScale = Math.max(shot.mist.water, comparison?.mist.water || 0, .001);
+    wakeScale = Math.max(shot.mist.wakes, comparison?.mist.wakes || 0);
+    $('note').textContent = 'Amber shows suspended water up to ' + waterScale.toFixed(3) + ' g/m³. '
+      + 'Teal shows the fraction of light passing through mist alone over 50 m along the centre of the view. '
+      + (wakeScale ? 'Blue counts active wake samples sent to the GPU, up to ' + wakeScale + '. ' : '')
+      + 'Markers follow the survey clock.' + (comparison ? ' Dashed lines show the comparison.' : '');
+    for (const [n,name] of shot.mist.cues) marker(n, name, 'transitions');
+    return;
+  }
+  $('note').textContent = 'The buttons mark the first and last changes at the selected station. '
+    + 'The survey samples cloud transmission and local rain every '
+    + (shot.stride / 60).toFixed(2) + ' s of playback. Heights are metres above the scene datum. '
+    + 'The rain index is an airborne concentration.' + (comparison ? ' Dashed lines show the comparison.' : '');
   for (const [n,name] of shot.cues[Number($('sensor').value)-3]) {
     marker(n, name, 'transitions');
   }
@@ -422,21 +451,31 @@ function render(n) {
   let index = Math.min(shot.rows.length - 1, Math.round(tick / shot.stride));
   // A 15 Hz sequence can have a shortened final survey interval.
   if (shot.rows.at(-1)[0] - tick < Math.abs(shot.rows[index][0] - tick)) index = shot.rows.length - 1;
-  const row = shot.rows[index], column = row[Number($('sensor').value)];
+  const row = shot.rows[index], column = row[atSurface() ? 3 : Number($('sensor').value)];
   $('age').textContent = clock(shot.rows[0][1] + n * shot.forcing.rate / shot.fps);
   $('elevation').textContent = row[2].toFixed(1) + '°';
-  $('beam').textContent = percent(column[0]);
-  $('air').textContent = percent(column[3]);
-  $('rain').textContent = column[1].toFixed(3);
-  $('water').textContent = height(column[4][0]);
-  $('ice').textContent = height(column[4][1]);
+  if (atSurface()) {
+    const m = shot.mist.data[index];
+    $('beam').textContent = m.liquid_g_m3.toFixed(3);
+    $('air').textContent = percent(m.through);
+    $('rain').textContent = shot.fronts[active[0].target][n][8];
+    $('water').textContent = m.temperature_c.toFixed(1) + ' °C';
+    $('ice').textContent = Math.hypot(...m.wind_m_s).toFixed(1) + ' m/s';
+  } else {
+    $('beam').textContent = percent(column[0]);
+    $('air').textContent = percent(column[3]);
+    $('rain').textContent = column[1].toFixed(3);
+    $('water').textContent = height(column[4][0]);
+    $('ice').textContent = height(column[4][1]);
+  }
   const readings = active.map(({target, take}, i) => {
     const [ev, lux] = take.meters[target][n];
     $('meter' + i).textContent = ev.toFixed(2) + ' EV · '
       + lux.toLocaleString('en-US', {maximumSignificantDigits:4}) + ' lx';
-    const [x,y,quality,parcels,uploaded,rain,streaks] = take.fronts[target][n];
+    const [x,y,quality,parcels,uploaded,rain,streaks,peak,wakes] = take.fronts[target][n];
     return {target, passage:take.passage, ev, lux, trace_extent:[x,y], quality,
-            parcels, uploaded_bytes:uploaded, eye_rain:rain, streaks};
+            parcels, uploaded_bytes:uploaded, eye_rain:rain, streaks,
+            surface:take.mist?.data[index], uploaded_peak_m_inv:peak, uploaded_wakes:wakes};
   });
   $('readout').textContent = JSON.stringify({
     camera_readings:readings, recording_frame:n, recording_tick:tick,
@@ -471,6 +510,7 @@ function draw() {
   }
   const slot = Number($('sensor').value);
   for (const [j, color] of [[3, '#8cdad1'], [1, '#75c3f1'], [0, '#ffca76']]) {
+    if (slot === 7 && j === 1 && !wakeScale) continue;
     for (const s of [shot, comparison].filter(Boolean)) {
       ctx.beginPath();
       ctx.strokeStyle = color;
@@ -478,8 +518,12 @@ function draw() {
       ctx.globalAlpha = s === shot ? 1 : .76;
       ctx.setLineDash(s === shot ? [] : [4, 3]);
       let start = true;
-      for (const sample of s.rows) {
-        const value = sample[slot][j];
+      for (const [i, sample] of s.rows.entries()) {
+        let value;
+        if (slot === 7) {
+          const m = s.mist.data[i];
+          value = j === 0 ? m.liquid_g_m3 / waterScale : j === 1 ? m.uploaded_wakes / wakeScale : m.through;
+        } else value = sample[slot][j];
         if (value == null) {
           start = true;
           continue;
@@ -595,10 +639,10 @@ window.addEventListener('keydown', e => {
 window.addEventListener('resize', () => { if (shot) { draw(); profiles(); } });
 const present = new Set(shots.map(s => s.event));
 for (const [name, [title]] of Object.entries(shows)) {
+  if (!present.has(name)) continue;
   const button = document.createElement('button');
   button.textContent = title;
   button.dataset.event = name;
-  button.disabled = !present.has(name);
   button.onclick = () => loadEvent(name);
   $('menu').append(button);
 }

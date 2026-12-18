@@ -7,7 +7,7 @@ import struct
 import unittest
 
 from weather_battery import check_ticks, meter, select
-from weather_review import compare, page, storm_profile, transitions
+from weather_review import compare, mist_profile, page, storm_profile, transitions
 
 
 class WeatherTests(unittest.TestCase):
@@ -127,6 +127,22 @@ class WeatherTests(unittest.TestCase):
                                          [30, 'Rain clears']])
         with self.assertRaisesRegex(ValueError, 'profile'):
             storm_profile([sample(0, dry, dry), sample(1, dry, [0, 1.1, 0])], 3)
+
+    def test_mist_review_keeps_the_wind_and_the_body_on_the_weather_clock(self):
+        air = dict(liquid_g_m3=0.36, uploaded_wakes=5, tau_50m=0.7)
+        data = [dict(tick=12 * i, wind_m_s=[i, 1],
+                     mist=dict(air, liquid_g_m3=liquid, uploaded_wakes=n))
+                for i, (liquid, n) in enumerate([(0, 0), (0.25, 0), (0.3, 5), (0.11, 0), (0, 0)])]
+        result = mist_profile(data, {'change': {'tick': 33}}, 3)
+        self.assertEqual(result['cues'], [[4, 'Mist forms'], [8, 'Wake enters'], [11, 'Wind turns'],
+                                          [12, 'Wake clears'], [16, 'Evaporates']])
+        self.assertEqual(result['data'][3]['wind_m_s'], [3, 1])
+        self.assertAlmostEqual(result['data'][1]['through'], 0.496585304)
+        self.assertEqual((result['water'], result['wakes']), (0.3, 5))
+        self.assertNotIn('through', data[0]['mist'])
+        del data[0]['mist']
+        with self.assertRaisesRegex(ValueError, 'incomplete surface survey'):
+            mist_profile(data, {}, 3)
 
     def test_review_uses_matching_frames_and_escapes_the_scene_record(self):
         self.take.update(commit='1256789abc', fps=20, extent=[960, 540], quality='high')

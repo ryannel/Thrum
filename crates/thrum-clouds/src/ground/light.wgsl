@@ -35,6 +35,15 @@ fn ground_sky_limit(ray: vec3<f32>, true_sun: vec3<f32>) -> vec4<f32> {
     return vec4(0.85 * sky, weight);
 }
 
+// A shallow bank can lose light through both boundaries before
+// another wide deflection. Average the collision probability over
+// each hemisphere with two Gauss-Legendre directions in mu = cos(theta).
+fn mist_collision(vertical:vec2<f32>, broad:f32)->f32{
+    let distance = broad * vertical;
+    let openings = exp(-distance * 4.7320508) + exp(-distance * 1.2679492);
+    return 1.0 - 0.25 * (openings.x + openings.y);
+}
+
 fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
                 distance: f32, transmission: f32, coarse: bool, sky_limit: vec4<f32>) -> GroundLight {
     let surface = ground_surface(point.xz);
@@ -46,8 +55,8 @@ fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
     let angles = vec4(ground_incidence(), -ray.y, 0.0, 1.0);
     for (var row = 0u; row < arrayLength(&ground_rows); row++) {
         let fog = ground_rows[row];
-        // The visible medium needs the authored thin wisps. The Sun band and
-        // field overview still use the inexpensive mean density.
+        // Keep the full signal for rolling mist, even on the Sun grid.
+        // The regional overview can use the prescribed bank's mean.
         let use_mean = coarse && fog.rolling.y == 0.0 && all(fog.noise_stretch == vec2(1.0));
         let local = ground_row(point, surface, fog, use_mean);
         if local.x == 0.0 { continue; }
@@ -58,7 +67,16 @@ fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
         let droplet = ground_phase[row].droplet;
         let first = mix(ground_phase[row].phase[lo], ground_phase[row].phase[lo+1u], phase_index-f32(lo));
         let phases = vec3(first, cloud_hg_phase(angle, droplet.w * droplet.z), 1.0);
-        let kernel = cloud_sun_term(phases, depths.x, depths.xy, 1.0, angles, distance, transmission, droplet);
+        var beam = 0.0;
+        if fog.mixing.w > 0.0 {
+            let gain = mist_collision(local.yz, droplet.y);
+            beam = exp(-droplet.y * depths.x) * (first + phases.y * gain);
+        } else {
+            beam = cloud_solar_beam(phases, depths.x, droplet.xyz);
+        }
+        let diffuse = cloud_solar_diffuse(depths.xy, angles, -log(transmission),
+            cloud_boundary_weight(distance), droplet.xyz, droplet.w);
+        let kernel = beam + diffuse;
         let ambient_depth = 0.75 * (1.0 - droplet.w) * local.yz;
         result.extinction += local.x;
         result.solar_kernel += local.x * kernel;

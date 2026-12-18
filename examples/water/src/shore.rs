@@ -3,6 +3,7 @@
 pub(crate) mod bed;
 mod reef;
 mod stride;
+pub(crate) mod turn;
 pub mod valley;
 mod wind;
 pub use reef::Reef;
@@ -94,6 +95,8 @@ pub(crate) use film::BankFilm;
 enum Traverse {
     Overlook,
     Climb,
+    Bluff,
+    Channel,
     Inlet,
     Along,
     Across,
@@ -170,8 +173,12 @@ impl Walk {
         self.play = pass.walking();
         self.route = if pass.inlet() && pass.walking() {
             Traverse::Along
+        } else if pass.crossing() && pass.across() {
+            Traverse::Channel
         } else if pass.inlet() {
             Traverse::Inlet
+        } else if pass.across() {
+            Traverse::Bluff
         } else if pass.climb() {
             Traverse::Climb
         } else {
@@ -248,9 +255,16 @@ impl Walk {
 
     fn point(self, site: Site) -> [f64; 2] {
         let p = self.fraction(site);
+        if matches!(self.route, Traverse::Channel) {
+            return [4.1, 7.6];
+        }
         if matches!(self.route, Traverse::Inlet) {
             let z = 18.;
             return [site.bank(z) + 1.4, z];
+        }
+        if matches!(self.route, Traverse::Bluff) {
+            let z = 14.;
+            return [site.bank(z) - 8., z];
         }
         if matches!(self.route, Traverse::Climb) {
             let t = 1.0 - (2.0 * p - 1.0).abs();
@@ -744,6 +758,7 @@ pub(crate) fn weather_walker(
 pub(crate) struct WeatherShore {
     pub survey: SurveyScene,
     pub launch: Option<crate::floating::Launch>,
+    pub local_wind: Option<turn::Turn>,
 }
 
 pub(crate) fn weather_walk(
@@ -798,7 +813,19 @@ fn from_map(
         landscape.weather_trail();
     }
     let map = Arc::new(Mutex::new(map));
-    let profile = water_profile(site, &spectrum);
+    let mut profile = water_profile(site, &spectrum);
+    let local_wind = passage
+        .and_then(|take| {
+            let air = take.forcing();
+            air.change
+                .map(|next| turn::Turn::prepare(&forcing, &spectrum, air.parameters.wind, next))
+        })
+        .transpose()?;
+    if local_wind.is_some() {
+        // Live ambient waves and an interaction patch are exclusive.
+        // This fixed weather station has neither feet nor a hull.
+        profile.interaction = None;
+    }
     let field = crate::floating::fallback(&spectrum, profile.waves.choppiness)?;
     let wind = field.variances();
     let survey_map = Arc::clone(&map);
@@ -811,24 +838,31 @@ fn from_map(
     } else if surface == valley::Surface::Rectangle {
         water.inspect_river(thrum_water::RiverInspection::Rectangle)?;
     }
-    let waves = water
-        .interaction_mailbox()
-        .ok_or("missing interaction waves")?;
     let air = glam::DVec2::from_angle(forcing.wind_direction) * forcing.wind_speed;
     let foam = water.enable_foam(air.as_vec2().to_array())?;
-    // One writer owns water contact in each take.
-    let (mut wader, launch) = if passage.is_some_and(crate::clouds::passage::Passage::crossing) {
-        (
-            None,
-            Some(crate::floating::Launch::new(&water, field, waves, foam)),
-        )
+
+    // The wind passage is a fixed observation with no body contact.
+    let (mut wader, launch) = if let Some(turn) = &local_wind {
+        water = water.with_live_waves(Arc::clone(&turn.field))?;
+        (None, None)
     } else {
-        (
-            water
-                .query_mailbox()
-                .map(|feet| stride::Wader::new(site, feet, waves, foam, field)),
-            None,
-        )
+        let waves = water
+            .interaction_mailbox()
+            .ok_or("missing interaction waves")?;
+        // One writer owns water contact in each take.
+        if passage.is_some_and(crate::clouds::passage::Passage::crossing) {
+            (
+                None,
+                Some(crate::floating::Launch::new(&water, field, waves, foam)),
+            )
+        } else {
+            (
+                water
+                    .query_mailbox()
+                    .map(|feet| stride::Wader::new(site, feet, waves, foam, field)),
+                None,
+            )
+        }
     };
     let report = water.report();
     let mut panel = Controls::new();
@@ -924,6 +958,7 @@ fn from_map(
     };
     Ok(WeatherShore {
         launch,
+        local_wind,
         survey: SurveyScene {
             game,
             report,

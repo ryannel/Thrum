@@ -10,11 +10,11 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 ## Mist at walking height
 
 The [lake and hollow](../../CAPTURE.md#weather-passages) compare live
-water and heat exchange with controls, two seeds over water, a moving
-observer and a launch. Match submitted extinction bounds and wake
-counts to the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies).
-Check moving detail against the low Sun and away from it. Follow the
-bank into a change of wind, moisture and overhead cloud. Judge the
+water and heat exchange with controls, wind shifts shared with the waves,
+two seeds over water, a moving observer and both views of the launch. Match
+submitted extinction bounds and wake counts to the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies).
+Check moving detail against the low Sun and away from it. Follow a
+moving cloud shadow through the bank during formation and clearing. Judge the
 shoulders behind the boat at normal speed and retain the unstirred
 control. Measure play cadence and the separate costs of ground light,
 near density, air integration, clouds and water on Metal and Chrome.

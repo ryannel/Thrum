@@ -1,12 +1,13 @@
 use super::{Event, Passage, Scene, Selection};
 use crate::shore::Site;
+use std::time::Duration;
 use std::{error::Error, sync::Arc};
 use thrum_app::sky::ContentStatus;
 use thrum_cloud_model::{
-    Affinity, AirMotion, Error as WeatherError, Fog, Ground, GroundProfile, MistSurface, State,
+    Affinity, AirMotion, Error as WeatherError, Fog, Ground, GroundProfile, State,
 };
 use thrum_clouds::{GroundConfig, Shade};
-use thrum_render::atmosphere::Aerosol;
+use thrum_render::{atmosphere::Aerosol, extract::SourceTick};
 
 const NIGHT_START: f32 = 17.5;
 const SUNRISE_BEARING: f32 = 64.;
@@ -16,6 +17,7 @@ const SUNRISE_BEARING: f32 = 64.;
 pub(super) struct Motion {
     lake: Arc<std::sync::Mutex<thrum_water_model::Map>>,
     launch: Option<crate::floating::Launch>,
+    turn: Option<crate::shore::turn::Turn>,
 }
 
 impl Motion {
@@ -23,7 +25,14 @@ impl Motion {
         Self {
             lake: Arc::clone(&shore.survey.map),
             launch: shore.launch.take(),
+            turn: shore.local_wind.take(),
         }
+    }
+
+    fn wind(&mut self, endpoint: SourceTick, step: Duration) -> Option<([f64; 2], f64)> {
+        self.turn
+            .as_mut()
+            .map(|turn| turn.at(endpoint, step, &self.lake.lock().expect("wind over lake")))
     }
 
     fn sweep(&mut self, take: Passage, tick: u64, dt: f64) -> Option<AirMotion> {
@@ -55,6 +64,14 @@ impl Local {
     pub(super) fn new(take: Passage) -> Result<Self, Box<dyn Error>> {
         let mut shore = crate::shore::weather_walk(Site::Lake, take)?;
         let mut motion = Motion::new(&mut shore);
+        motion.wind(
+            SourceTick {
+                epoch: 0,
+                timeline: 0,
+                tick: 0,
+            },
+            Duration::from_nanos(16_666_667),
+        );
         motion.sweep(take, 0, 0.);
         let config = motion.model(take)?;
         let (sky, _) = Selection::walk_quality();
@@ -73,23 +90,100 @@ impl Local {
         tick: u64,
         dt: f64,
     ) -> Result<(), WeatherError> {
+        if self.motion.turn.is_some() {
+            let step = Duration::try_from_secs_f64(dt).map_err(|_| WeatherError::Invalid)?;
+            if step != Duration::from_nanos(16_666_667) {
+                return Err(WeatherError::Invalid);
+            }
+            let wind = self.motion.wind(
+                SourceTick {
+                    epoch: 0,
+                    timeline: 0,
+                    tick,
+                },
+                step,
+            );
+            take.update_wind(state, &self.config.fog, wind)?;
+        }
         let body = self.motion.sweep(take, tick, dt);
         take.advance_mist(state, &self.config.fog, tick, dt, body)
     }
 }
 
 impl Passage {
+    pub(super) fn surface_forcing(self, forcing: &mut super::Forcing) {
+        use super::{IceFeed, Sounding, WindChange};
+        match self.event {
+            Event::Hollow => {
+                forcing.parameters.coverage = 0.;
+                forcing.parameters.wind = [-0.62, 0.27];
+                forcing.air.temperature = 8.;
+                forcing.air.dew_point = if self.damp { 7.96 } else { 7.35 };
+                let deficit = if self.control { 0. } else { 6. };
+                forcing.surface = Some((thrum_cloud_model::MistSurface::Ground(deficit), 1600.));
+            }
+            Event::Crossing | Event::Drift | Event::Mist => {
+                forcing.parameters.coverage = 0.0;
+                forcing.parameters.wind = [-0.38, 1.05];
+                forcing.air.temperature = 3.;
+                forcing.air.dew_point = 2.88;
+                let water = if self.control && self.event == Event::Mist {
+                    forcing.air.temperature
+                } else {
+                    21.
+                };
+                forcing.surface = Some((
+                    thrum_cloud_model::MistSurface::Water(water),
+                    crate::shore::bed::LAKE_FETCH,
+                ));
+                if self.event == Event::Drift {
+                    // A change across the lake. Only the arriving air
+                    // in the paired control retains the old moisture.
+                    forcing.parameters.coverage = 0.67;
+                    forcing.change = Some(WindChange {
+                        tick: 600,
+                        response: 4.,
+                        wind: [3.8, 0.26],
+                        inflow: if self.control {
+                            forcing.air
+                        } else {
+                            Sounding {
+                                temperature: 7.5,
+                                dew_point: 0.25,
+                                ..forcing.air
+                            }
+                        },
+                    });
+                    forcing.ice = Some(IceFeed {
+                        centre: [8500., -21000.],
+                        radius: 38000.,
+                        depth: 1420.,
+                        water_path: 21.,
+                        shear: [9., 4.],
+                        buoyancy: 0.,
+                    });
+                }
+            }
+            _ => unreachable!("no contact layer"),
+        }
+    }
+
     pub(crate) fn local_mist(self) -> bool {
-        matches!(self.event, Event::Crossing | Event::Mist | Event::Hollow)
+        matches!(
+            self.event,
+            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow
+        )
     }
 
     pub(crate) fn inlet(self) -> bool {
-        matches!(self.event, Event::Crossing | Event::Mist)
+        matches!(self.event, Event::Crossing | Event::Drift | Event::Mist)
     }
 
     pub(super) fn mist_view(self) -> (f32, f32, f32, f32, f32) {
         if self.inlet() {
-            (19., -3., 16., 88., 6.5)
+            (if self.across() { 66. } else { 19. }, -3., 16., 88., 6.5)
+        } else if self.across() {
+            (21., -5., 8., SUNRISE_BEARING, NIGHT_START)
         } else {
             (53., 1., 8., SUNRISE_BEARING, NIGHT_START)
         }
@@ -112,7 +206,7 @@ impl Passage {
             },
             centre: [0.; 2],
             radius: [50.; 2],
-            noise: if water { 1. } else { 0.70 },
+            noise: if water { 1. } else { 0.86 },
             noise_scale: if water { 4.1 } else { 12. },
             radiative: true,
         };
@@ -132,20 +226,9 @@ impl Passage {
 
     pub(super) fn start_air(self, state: &mut State) -> Result<(), WeatherError> {
         let ground = self.mist_ground()?;
-        let air = self.forcing().air;
-        let (source, fetch) = if self.inlet() {
-            let t = if self.control && !self.crossing() {
-                air.temperature
-            } else {
-                21.
-            };
-            (MistSurface::Water(t), crate::shore::bed::LAKE_FETCH)
-        } else {
-            (
-                MistSurface::Ground(if self.control { 0. } else { 6. }),
-                1600.,
-            )
-        };
+        let forcing = self.forcing();
+        let air = forcing.air;
+        let (source, fetch) = forcing.surface.ok_or(WeatherError::Invalid)?;
         state
             .ground_mut()
             .set_surface_air(&ground, 0, air, source, fetch)?;
@@ -171,6 +254,30 @@ impl Passage {
         } else {
             sun
         })
+    }
+
+    fn update_wind(
+        self,
+        state: &mut State,
+        ground: &Ground,
+        wind: Option<([f64; 2], f64)>,
+    ) -> Result<(), WeatherError> {
+        let Some((wind, share)) = wind else {
+            return Ok(());
+        };
+        let forcing = self.forcing();
+        let mut air = forcing.air;
+        let incoming = forcing.change.ok_or(WeatherError::Invalid)?.inflow;
+        air.temperature += (incoming.temperature - air.temperature) * share;
+        air.dew_point += (incoming.dew_point - air.dew_point) * share;
+        state.set_target(thrum_cloud_model::Parameters {
+            wind,
+            ..state.parameters()
+        })?;
+        let (source, fetch) = forcing.surface.ok_or(WeatherError::Invalid)?;
+        state
+            .ground_mut()
+            .set_surface_air(ground, 0, air, source, fetch)
     }
 
     pub(super) fn advance_mist(
@@ -205,8 +312,9 @@ impl Passage {
             ground: None,
         };
         if !enabled {
-            scene.game = scene.game.and_fixed_update(move |tick, step| {
-                mover.sweep(self, tick, step.as_secs_f64());
+            scene.game = scene.game.and_fixed_update_endpoint(move |endpoint, step| {
+                mover.wind(endpoint, step);
+                mover.sweep(self, endpoint.tick, step.as_secs_f64());
             });
             return Ok(scene);
         }
@@ -226,11 +334,15 @@ impl Passage {
             .game
             .with_sky_overlay(Some(Aerosol::default()))
             .with_sun_optical_depth(provider)
-            .and_fixed_update(move |tick, step| {
+            .and_fixed_update_endpoint(move |endpoint, step| {
+                let tick = endpoint.tick;
+                let wind = mover.wind(endpoint, step);
                 let motion = mover.sweep(self, tick, step.as_secs_f64());
                 if tick == 0 {
                     state.clone_from(&initial);
                 } else {
+                    self.update_wind(&mut state, &model, wind)
+                        .expect("incoming air");
                     self.advance_mist(&mut state, &model, tick, step.as_secs_f64(), motion)
                         .expect("local atmosphere");
                 }

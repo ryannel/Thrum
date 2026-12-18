@@ -13,7 +13,7 @@ fn describe(take: Passage) -> Value {
     let f = take.forcing();
     let a = f.air;
     let p = f.parameters;
-    json!({
+    let mut observation = json!({
         "seed":f.seed,"station_m":f.station,"age_s":take.start(),
         "wind_m_s":p.wind,"rate":p.time_scale,"coverage":p.coverage,"kind":p.kind,
         "air":{"temperature_c":a.temperature,"dew_point_c":a.dew_point,"lapse_k_km":a.lapse_rate,
@@ -35,7 +35,20 @@ fn describe(take: Passage) -> Value {
         "ridge":f.ridge.map(|s|json!({"summit_m":s.summit,"across":s.across,"foot_m":s.elevation,
             "height_m":s.height,"width_m":s.width,"length_m":s.length,"level_m":s.level,
             "supply_m":s.supply})),
-    })
+    });
+    if let Some((source, fetch)) = f.surface {
+        use thrum_cloud_model::MistSurface;
+        observation["surface"] = match source {
+            MistSurface::Water(t) => json!({"water_c":t,"fetch_m":fetch}),
+            MistSurface::Ground(d) => json!({"deficit_k":d,"fetch_m":fetch}),
+        };
+    }
+    if let Some(next) = f.change {
+        observation["change"] = json!({"tick":next.tick, "response_s":next.response,
+            "wind_m_s":next.wind,"temperature_c":next.inflow.temperature,
+            "dew_point_c":next.inflow.dew_point});
+    }
+    observation
 }
 
 struct Air<'a> {
@@ -216,6 +229,7 @@ fn mist(
     let count = state.air_wakes().len();
     json!({
         "temperature_c":air.temperature,"vapour_kg_kg":air.vapour,
+        "vertical_shear_m":air.shear,"convective_share":air.convective,
         "liquid_g_m3":1000.*air.liquid_water,"sensible_w_m2":air.sensible_flux,
         "cooling":state.ground().cooling(),"amount":amount,"turns":ground.fog.turnover(0,state),
         "peak_m_inv":amount*ground.fog.rows()[0].extinction(),
@@ -240,6 +254,7 @@ fn catalogue() -> Result<()> {
         ("crossing", 0),
         ("mist", 0),
         ("hollow", 0),
+        ("drift", 0),
     ] {
         let record = event.parse::<Passage>()?;
         let mut add = |variant: &str, selector: String, seconds: u32| -> Result<()> {
@@ -253,12 +268,14 @@ fn catalogue() -> Result<()> {
             list.push(json!({"event":event,"view":variant,"passage":selector,"seconds":seconds}));
             Ok(())
         };
-        if matches!(event, "crossing" | "mist" | "hollow") {
+        if matches!(event, "crossing" | "mist" | "hollow" | "drift") {
             let takes: &[(&str, &str, u32)] = match event {
                 "crossing" => &[
                     ("fixed", "", 16),
                     ("control", ".control", 16),
                     ("seed", ".seed39", 16),
+                    ("across", ".across", 9),
+                    ("still", ".across.control", 9),
                 ],
                 "mist" => &[
                     ("fixed", "", 22),
@@ -267,8 +284,15 @@ fn catalogue() -> Result<()> {
                     ("walk", ".at300.walk", 20),
                     ("roll", ".at300.rate1", 20),
                 ],
+                "drift" => &[
+                    ("fixed", "", 36),
+                    ("control", ".control", 36),
+                    ("seed", ".seed39", 36),
+                ],
                 "hollow" => &[
                     ("dusk", "", 90),
+                    ("damp", ".damp.at1200", 43),
+                    ("across", ".across.at44100", 115),
                     ("night", ".at7200", 100),
                     ("dawn", ".at43200", 150),
                     ("control", ".at43200.control", 150),

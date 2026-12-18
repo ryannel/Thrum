@@ -185,6 +185,43 @@ fn a_long_night_and_morning_keep_the_same_energy_and_condensate_at_different_ste
 }
 
 #[test]
+fn the_shear_keeps_its_history_when_the_wind_veers_and_the_view_changes() {
+    let ground = layer();
+    let mut steam = breeze(1.1, 0.);
+    steam
+        .ground_mut()
+        .set_surface_air(&ground, 0, inflow(3., 2.85), MistSurface::Water(22.), 71.)
+        .unwrap();
+    steam.step_day(1, 180., 18., &ground).unwrap();
+    let parcel = steam.ground().surface_air(0).unwrap();
+    assert!(parcel.shear[0] > 1. && parcel.shear[1] == 0.);
+    assert!(parcel.convective > 0.5 && parcel.convective < 1.);
+    let mut covered = steam.clone();
+    covered.ground_mut().set_radiative_day(false);
+    assert!(covered.ground().surface_air(0).is_none());
+    assert_eq!(covered.ground().amount(0, true), 0.);
+    assert!(ground.turnover(0, &covered) < ground.turnover(0, &steam));
+    for sky in [&mut steam, &mut covered] {
+        sky.set_target(Parameters {
+            wind: [0., 4.],
+            ..sky.parameters()
+        })
+        .unwrap();
+        sky.step_day(2, 0.25, 18., &ground).unwrap();
+    }
+    let turn = steam.ground().surface_air(0).unwrap();
+    assert!(turn.shear[0] > 0.9 * parcel.shear[0] && turn.shear[0] < parcel.shear[0]);
+    assert!(turn.shear[1] > 0.);
+    assert!(turn.convective < parcel.convective);
+    covered.ground_mut().set_radiative_day(true);
+    assert_eq!(covered.ground(), steam.ground());
+    steam.step_day(3, 180., 18., &ground).unwrap();
+    let swept = steam.ground().surface_air(0).unwrap();
+    assert!(swept.shear[0] < 0.01 && swept.shear[1] > 1.);
+    assert!(swept.convective < turn.convective);
+}
+
+#[test]
 fn a_rejected_exchange_preserves_the_parcel_and_the_committed_tick() {
     let mut ground = layer();
     ground.rows[0].affinity = Affinity::Water;

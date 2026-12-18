@@ -484,6 +484,7 @@ impl Ground {
                 self.noise_stretch.map(|v| v * r.noise_scale),
                 amount,
                 turns,
+                state.ground().surface_air(i),
                 fidelity,
             );
             1.0 - r.noise + r.noise * wet
@@ -665,12 +666,6 @@ impl GroundState {
         } else {
             p.warming_seconds / (0.25 + smooth(sun / 30.0))
         };
-        self.advance_surface(
-            ground,
-            dt,
-            state.wind[0].hypot(state.wind[1]),
-            target,
-            response,
-        );
+        self.advance_surface(ground, dt, state.wind, target, response);
     }
 }

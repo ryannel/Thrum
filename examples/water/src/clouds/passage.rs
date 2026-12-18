@@ -32,12 +32,20 @@ enum Event {
     Closing,
     Lifting,
     Crossing,
+    Drift,
     Mist,
     Hollow,
     Streets,
     Clear,
     Overcast,
     Ridge { layers: bool },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Observer {
+    Fixed,
+    Trail,
+    Across,
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -49,8 +57,9 @@ pub struct Passage {
     start: u32,
     rate: u8,
     control: bool,
-    walk: bool,
+    observer: Observer,
     solar: bool,
+    damp: bool,
 }
 
 impl FromStr for Passage {
@@ -66,6 +75,7 @@ impl FromStr for Passage {
             Some("closing") => Event::Closing,
             Some("lifting") => Event::Lifting,
             Some("crossing") => Event::Crossing,
+            Some("drift") => Event::Drift,
             Some("mist") => Event::Mist,
             Some("hollow") => Event::Hollow,
             Some("streets") => Event::Streets,
@@ -75,12 +85,20 @@ impl FromStr for Passage {
             _ => return Err("unknown weather passage"),
         };
         let (mut seed, mut start, mut rate) = (None, None, None);
-        let (mut control, mut walk, mut solar) = (false, false, false);
+        let (mut control, mut solar, mut damp) = (false, false, false);
+        let mut observer = Observer::Fixed;
         for part in parts {
             match part {
                 "control" if !control => control = true,
-                "walk" if !walk => walk = true,
+                "walk" if observer == Observer::Fixed => observer = Observer::Trail,
                 "solar" if !solar => solar = true,
+                "damp" if event == Event::Hollow && !damp => damp = true,
+                "across"
+                    if observer == Observer::Fixed
+                        && matches!(event, Event::Hollow | Event::Crossing) =>
+                {
+                    observer = Observer::Across;
+                }
                 "rough" if matches!(event, Event::Veil { rough: false }) => {
                     event = Event::Veil { rough: true };
                 }
@@ -102,29 +120,47 @@ impl FromStr for Passage {
         let take = Self {
             event,
             control,
-            walk,
+            observer,
+            damp,
             solar: solar || matches!(event, Event::Hollow),
             seed: seed.unwrap_or(33),
             start: start.unwrap_or(0),
-            rate: rate.unwrap_or(if walk || matches!(event, Event::Crossing) {
-                1
-            } else if event == Event::Mist {
-                8
-            } else {
-                60
-            }),
+            rate: rate.unwrap_or(
+                if observer == Observer::Trail || matches!(event, Event::Crossing | Event::Drift) {
+                    1
+                } else if event == Event::Mist {
+                    8
+                } else {
+                    60
+                },
+            ),
         };
-        if !(1..=60).contains(&take.rate) || (walk && take.rate != 1) {
+        if !(1..=60).contains(&take.rate) || (take.walking() && take.rate != 1) {
             return Err("rate must be 1 through 60 and walking requires 1");
         }
-        if take.crossing() && (take.walk || take.rate != 1 || take.start != 0) {
-            return Err("a crossing follows the launch from release at real speed");
+        if matches!(event, Event::Crossing | Event::Drift)
+            && (take.walking() || take.rate != 1 || take.start != 0)
+        {
+            return Err("follow a launch or a wind shift from release at real speed");
         }
         if take.start > take.duration() {
             return Err("start lies beyond this passage");
         }
         Ok(take)
     }
+}
+
+/// Conditions replacing the initial air at a moving boundary.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WindChange {
+    /// Arrival at the station, in fixed ticks since release.
+    pub tick: u64,
+    /// Response time in world seconds.
+    pub response: f64,
+    /// New horizontal wind at ten metres in world XZ m/s.
+    pub wind: [f64; 2],
+    /// Inflow over the warm surface after the passage.
+    pub inflow: Sounding,
 }
 
 /// Physical inputs for the selected weather, in world space. An observer
@@ -135,6 +171,11 @@ pub struct Forcing {
     pub seed: u32,
     /// Initial sounding of the incoming air.
     pub air: Sounding,
+    /// A shared change of forcing over the lake, if present.
+    pub change: Option<WindChange>,
+    /// Surface boundary condition and upwind fetch in metres, when the
+    /// local observer has a shallow contact layer.
+    pub surface: Option<(thrum_cloud_model::MistSurface, f64)>,
     /// Leading edge at time zero in absolute metres.
     pub pool: Option<ColdPool>,
     /// Bounded upper supply. The squall has ambient cirrus.
@@ -171,6 +212,7 @@ impl Passage {
             Event::Winds => 2400,
             Event::Closing => 21600,
             Event::Crossing => 16,
+            Event::Drift => 36,
             Event::Hollow => 54000,
             Event::Lifting => 7200,
             Event::Ridge { .. } => 2700,
@@ -183,9 +225,12 @@ impl Passage {
 
     fn site(self) -> Option<Site> {
         match self.event {
-            Event::Crossing | Event::Mist | Event::Hollow | Event::Tower | Event::Lifting => {
-                Some(Site::Lake)
-            }
+            Event::Crossing
+            | Event::Drift
+            | Event::Mist
+            | Event::Hollow
+            | Event::Tower
+            | Event::Lifting => Some(Site::Lake),
             Event::Squall
             | Event::Veil { .. }
             | Event::Closing
@@ -200,12 +245,16 @@ impl Passage {
         self.local_mist() || matches!(self.event, Event::Lifting)
     }
 
+    pub(crate) fn across(self) -> bool {
+        self.observer == Observer::Across
+    }
+
     pub(crate) fn crossing(self) -> bool {
         matches!(self.event, Event::Crossing)
     }
 
     pub(crate) fn walking(self) -> bool {
-        self.walk
+        self.observer == Observer::Trail
     }
 
     /// Weather seconds at the beginning of the take.
@@ -226,6 +275,8 @@ impl Passage {
                 cap: 10200.0,
                 shear: [0.0; 2],
             },
+            change: None,
+            surface: None,
             pool: None,
             station: [0.0; 2],
             trigger: 0.0,
@@ -311,17 +362,8 @@ impl Passage {
                     supply: 29500.,
                 });
             }
-            Event::Hollow => {
-                forcing.parameters.coverage = 0.;
-                forcing.parameters.wind = [-0.62, 0.27];
-                forcing.air.temperature = 8.;
-                forcing.air.dew_point = 7.35;
-            }
-            Event::Crossing | Event::Mist => {
-                forcing.parameters.coverage = 0.0;
-                forcing.parameters.wind = [-0.38, 1.05];
-                forcing.air.temperature = 3.;
-                forcing.air.dew_point = 2.88;
+            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow => {
+                self.surface_forcing(&mut forcing);
             }
             Event::Lifting => {
                 forcing.air.temperature = 8.;
@@ -444,7 +486,7 @@ impl Passage {
         if let Some(layer) = forcing.middle {
             source = source.with_elevated_layer(layer)?;
         }
-        let age = if self.crossing() {
+        let age = if matches!(self.event, Event::Crossing | Event::Drift) {
             300.
         } else {
             f64::from(self.start)
@@ -477,12 +519,12 @@ impl Passage {
             Event::Closing => (55., 17., 23., 68., 9.2),
             Event::Ridge { .. } => (19., 17., 22., -18., 15.75),
             Event::Lifting => (60., 6., 11., 110., 5.75),
-            Event::Crossing | Event::Mist | Event::Hollow => self.mist_view(),
+            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow => self.mist_view(),
             Event::Streets | Event::Overcast | Event::Clear => {
                 (28., 18., 18., Self::COAST_AZIMUTH, 17.43)
             }
         };
-        let (pan, tilt) = if self.walk {
+        let (pan, tilt) = if self.walking() {
             let ease = |at: f64, over: f64| {
                 let t = ((elapsed - at) / over).clamp(0.0, 1.0) as f32;
                 t * t * (3.0 - 2.0 * t)
@@ -518,7 +560,7 @@ impl Passage {
         let fov = match self.event {
             Event::Winds => 78.0,
             Event::Tower => 55.0,
-            Event::Crossing | Event::Mist => 54.0,
+            Event::Crossing | Event::Drift | Event::Mist => 54.0,
             Event::Veil { .. } | Event::Ridge { .. } => 71.0,
             _ => 59.0,
         };

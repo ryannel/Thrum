@@ -61,6 +61,7 @@ pub(super) fn condensed(
     scales: [f64; 2],
     amount: f64,
     turns: f64,
+    parcel: Option<super::MistSample>,
     fidelity: Density,
 ) -> f64 {
     let v = (point[1] - surface) / depth;
@@ -73,21 +74,33 @@ pub(super) fn condensed(
         let d = wake.displacement(at, surface);
         shift = std::array::from_fn(|i| shift[i] + d[i]);
     }
-    let x = (air[0] - shift[0]) / scales[0];
-    let z = (air[1] - shift[2]) / scales[1];
     let y = (v - shift[1] / depth).max(0.);
+    let (shear, thermal) = match parcel {
+        Some(local) => (local.shear, local.convective),
+        None => ([0.; 2], 0.),
+    };
+    let x = (air[0] - shift[0] - shear[0] * (y - 0.25)) / scales[0];
+    let z = (air[1] - shift[2] - shear[1] * (y - 0.25)) / scales[1];
     let n = |x, y, z| field.noise([x, y, z], 70) - 0.5;
     let supply = n(0.51 * x, 0.11 * turns + 12., 0.51 * z);
-    let s = x + 0.91 * n(1.7 * y - turns, 0.18 * turns, z);
-    let t = z + 0.84 * n(s, 1.72 * y - turns, -0.21 * turns + 5.);
+    // Warm rising columns are coherent through more of the layer.
+    // The local turnover stretches the fine filaments inside a roll.
+    let up = y * (1. - 0.78 * thermal);
+    let s = x + 0.91 * n(1.7 * up - turns, 0.18 * turns, z);
+    let t = z + 0.84 * n(s, 1.72 * up - turns, -0.21 * turns + 5.);
     let h = y - 0.92 * n(s * 1.41, 0.46 * turns - 19., t * 1.41);
-    let u = s + 0.39 * n(t * 2.7, h * 3.4 - turns, 0.58 * turns);
-    let a = n(u * 2.6, h * 3.1 - turns, t * 2.6);
+    let lift = h * (1. - 0.7 * thermal);
+    let u = s + 0.39 * n(t * 2.7, lift * 3.4 - turns, 0.58 * turns);
+    let a = n(u * 2.6, lift * 3.1 - turns, t * 2.6);
     let b = n(
         (u + 0.12 * a) * 6.7,
-        h * 7.1 - 2.4 * turns,
+        lift * 7.1 - 2.4 * turns,
         (t - 0.18 * a) * 6.7,
     );
     let excess = 0.55 * amount - h + 1.52 * supply + 0.84 * a + 0.34 * b;
-    smooth(0.5 + excess / 0.55)
+    if parcel.is_none() {
+        return smooth(0.5 + excess / 0.55);
+    }
+    let moisture = excess - 0.19 - 0.36 * thermal + 0.84 * supply + 0.12 * a + 0.13 * b;
+    smooth(0.5 + moisture / 0.29)
 }

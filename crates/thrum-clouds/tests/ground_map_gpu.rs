@@ -182,6 +182,7 @@ fn check_rolling_mist(
             liquid_water: 0.00055,
             noise_scale: 3.1,
             noise: 1.,
+            radiative: true,
             ..base.fog.rows()[1]
         }],
     )
@@ -205,6 +206,7 @@ fn check_rolling_mist(
     )
     .expect("air");
     state.set_ground(GroundState::new(vec![0.9], 0.7, 10000.).expect("moisture"));
+    state.ground_mut().set_radiative_day(false);
     let points: Vec<_> = (-14_i16..=14)
         .flat_map(|z| {
             (-14_i16..=14).map(move |x| [-60. + f32::from(x) * 0.43, 1.3, 0.21 * f32::from(z), 0.])
@@ -230,7 +232,32 @@ fn check_rolling_mist(
     assert!(state.air_wakes().len() > 64, "include the last mask word");
     let mut recovered = state.clone();
     recovered.step(181, 9.).expect("recover");
-    let [still, wake, _] = [quiet, state, recovered].map(|weather| {
+    let mut lake = recovered.clone();
+    lake.ground_mut().set_radiative_day(true);
+    lake.ground_mut()
+        .set_surface_air(
+            &config.fog,
+            0,
+            thrum_cloud_model::Sounding {
+                temperature: 3.,
+                dew_point: 2.9,
+                lapse_rate: 7.,
+                cap: 1900.,
+                shear: [1., 3.],
+            },
+            thrum_cloud_model::MistSurface::Water(22.),
+            71.,
+        )
+        .expect("warm water");
+    lake.step_day(182, 140., 18., &config.fog)
+        .expect("condense");
+    lake.set_target(Parameters {
+        wind: [1.6, 0.],
+        ..lake.parameters()
+    })
+    .expect("veer");
+    lake.step_day(183, 2., 18., &config.fog).expect("mix");
+    let [still, wake, _, live] = [quiet, state, recovered, lake].map(|weather| {
         field.upload(queue, &weather, weather.travel());
         let values = probe.read(device, queue);
         let mut worst = 0_f64;
@@ -247,6 +274,10 @@ fn check_rolling_mist(
         assert!(worst < 5e-6, "maximum rolling fog error {worst}");
         values
     });
+    assert!(
+        live.iter().filter(|v| v[3] > 0.003).count() > 12,
+        "probe the live layer"
+    );
     let changes = still
         .iter()
         .zip(&wake)

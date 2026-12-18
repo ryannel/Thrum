@@ -4460,6 +4460,44 @@ Terrain pooling, taper and local mixing modify the spatial distribution.
 A closed water budget for the lake, carried precipitation, ice fog and
 spatially varying surface temperature remain outside this approximation.
 
+#### Wind turning over water
+
+An active surface parcel tracks the difference between the displacement
+of air above and below it. The difference tends towards 12% of the wind
+times a mixing time. Mix over one row depth at the combined mechanical
+and convective speed. The ratio of convective to total kinetic energy
+sets vertical coherence. Relax both the offset and that ratio over the
+mixing time. These are closure assumptions for a shallow layer.
+Reversing the wind therefore bends columns already present. The forcing
+does not rotate the entire noise field round a distant world origin.
+Selecting prescribed ground amounts hides these controls and leaves
+the underlying parcel evolving.
+
+In the lake wind passage, prepare both spectra on one wave basis. At
+the committed boundary, water publishes a power transition. Use its
+wind vector at the same endpoint for cloud travel and air renewal, and
+its response fraction to mix the incoming temperatures and dew points.
+The local heat and water reservoirs persist. Only the received sounding
+differs in the control. The change here is uniform over this small lake.
+Wave interactions and live wind waves currently have separate water
+paths. The wind shift observes the open wind field from a stationary
+view. The crossing and wading passages exercise interactive water
+at steady wind.
+
+#### Light escaping shallow mist
+
+Keep the droplet phase, the diffuse terms and the joint view transport.
+For a surface parcel, estimate the chance of a second wide deflection
+before light leaves the local layer. For each vertical optical depth
+`v` above and below the sample and broad fraction `b`, average
+`1 - exp(-b v / μ)` over direction cosine `μ` from zero to one with
+two Gauss-Legendre nodes. Give both hemispheres equal weight. Scale
+the second phase by this probability. Attenuate the sum of first and
+second phases along the solar beam by `exp(-b τ_sun)`. This estimates
+escape from a local slab using the eroded density. Horizontal openings
+and higher scattering orders remain approximate. Prescribed banks and
+clouds aloft retain their own light model.
+
 #### How the air moves
 
 Enable `Ground::with_rolling_mist` for turbulent rows. Use the same

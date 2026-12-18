@@ -346,7 +346,16 @@ to the air. Camera aim and camera shake have no effect on the wake.
 use `hollow.at7200` for the night, and `hollow.at43200` for 150 seconds
 through sunrise. Withhold cooling with `hollow.at43200.control`.
 Use `hollow.at47000.walk` for the climb from the shore at normal speed.
-All starts integrate the previous heat exchange.
+All starts integrate the previous heat exchange. Use
+`hollow.damp.at1200` for an evening starting closer to saturation.
+The other bank at `hollow.across.at44100` gives side light at dawn.
+
+For a wind shift, run `drift` and `drift.control` for 36 seconds.
+The air turns 10 seconds into both recordings. Only the first gets
+warmer, drier inflow. In the paired player choose **Surface mist**
+to inspect suspended water, the first 50 m of the view and wake
+samples against the weather clock. The blue curve samples the
+survey and the numerical count follows each submitted frame.
 
 Run `crossing` and `crossing.control` for 16 seconds
 at 1×. Both start at release, looking along the wake from the shallows.
@@ -355,12 +364,15 @@ the first feeds the sweep of the boat to the air. These takes require
 a fixed observer and start of zero, with the launch simulated throughout.
 Use the same clock, seed, quality and solar option in both.
 
+Use `crossing.across` and `crossing.across.control` for nine seconds
+beside the launch. Both views keep the boat and its pressure waves.
+
 In these cases the battery compares the ground extinction bound
 (in 1/m) and the wake count from the upload with an independent replay.
 In `survey.json`, `mist.tau_50m` measures optical depth due to droplets
 in the first 50 m along the centre ray, ignoring terrain interception.
 The `mist` readings complement the elevated cloud and rain columns.
-The first five minutes over the lake have elapsed at launch.
+The crossing and wind shift begin after five minutes over the lake.
 
 The longer passages default to a fixed lookout at 60×, seed 33, with the Sun held.
 Append `.control` for the one change in the comparison table, `.seed39`

@@ -73,6 +73,7 @@ struct GroundRow {
     affinity: [u32; 2],
     noise_stretch: [f32; 2],
     rolling: [f32; 4],
+    mixing: [f32; 4],
 }
 
 #[expect(
@@ -101,6 +102,7 @@ impl GroundRow {
             ],
             noise_stretch: stretch.map(|value| value as f32),
             rolling: [0.; 4],
+            mixing: [0.; 4],
         }
     }
 }
@@ -289,6 +291,14 @@ impl GroundField {
             if let Some(turns) = self.fog.turnover(index, state) {
                 let active = gpu.optics[1] > 0. && row.noise > 0. && state.air_wakes().len() > 0;
                 disturbed |= active;
+                gpu.mixing = state.ground().surface_air(index).map_or([0.; 4], |sample| {
+                    [
+                        sample.shear[0] as f32,
+                        sample.shear[1] as f32,
+                        sample.convective as f32,
+                        1.,
+                    ]
+                });
                 gpu.rolling = [turns as f32, 1., f32::from(u8::from(active)), 0.];
             }
         }
@@ -586,7 +596,7 @@ mod tests {
                 ),
                 thrum_test_support::record!(Wake as "MistWake",centre_radius,drag_inverse,circulation),
                 thrum_test_support::record!(AirGrid as "MistGrid",origin_scale,masks,wakes),
-                thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch,rolling),
+                thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch,rolling,mixing),
             ],
         );
     }
