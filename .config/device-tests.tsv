@@ -366,6 +366,8 @@ thrum-audio::it	record::same_event_two_plays_are_matched_by_play_number	cpu	work
 thrum-audio::it	record::sound_table_errors_are_typed_and_leave_existing_sample_intact	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-cli	catalog::tests::catalog_lists_frames_clips_and_tiles	cpu	workspace	tools/thrum-cli/src/catalog.rs
 thrum-cli	launch::live::tests::reload_keeps_compiler_findings_addressable	cpu	workspace	tools/thrum-cli/src/launch/live.rs
+thrum-cli	launch::profile::tests::only_the_encoder_and_web_sdk_edges_are_tuned	cpu	workspace	tools/thrum-cli/src/launch/profile.rs
+thrum-cli	launch::profile::tests::respect_custom_package_profiles_without_retrying_a_rust_error	cpu	workspace	tools/thrum-cli/src/launch/profile.rs
 thrum-cli	launch::web::candidate::tests::a_tab_handoff_waits_for_the_replacement_to_attach	cpu	workspace	tools/thrum-cli/src/launch/web/candidate.rs
 thrum-cli	launch::web::dev_entry::tests::only_a_plain_forwarder_can_use_the_single_library_build	cpu	workspace	tools/thrum-cli/src/launch/web/dev_entry.rs
 thrum-cli	mcp::experiment::tests::interleave_controls_and_steps_without_shifting_the_read_or_picture	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs

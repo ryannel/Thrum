@@ -2,6 +2,7 @@ mod changes;
 pub(crate) mod ios;
 mod live;
 mod mac_reload;
+mod profile;
 pub(crate) mod web;
 
 use std::{
@@ -665,6 +666,21 @@ fn game_binary(
     compact_web: bool,
     edition: Option<&changes::Edition>,
 ) -> Result<(PathBuf, Vec<String>)> {
+    if compact_web {
+        profile::build(|compact| compile_game(cargo, digest, mode, dev, compact, edition))
+    } else {
+        compile_game(cargo, digest, mode, dev, false, edition)
+    }
+}
+
+fn compile_game(
+    cargo: &Cargo<'_>,
+    digest: &str,
+    mode: Mode,
+    dev: bool,
+    compact_web: bool,
+    edition: Option<&changes::Edition>,
+) -> Result<(PathBuf, Vec<String>)> {
     let targets: Vec<_> = cargo.game["targets"]
         .as_array()
         .into_iter()
@@ -715,6 +731,7 @@ fn game_binary(
                 "--config",
                 r#"profile.dev.package.thrum-engine.opt-level="s""#,
             ]);
+            profile::configure(cargo, &mut build, true);
         }
         build
             .args(["--lib", "--crate-type=cdylib"])

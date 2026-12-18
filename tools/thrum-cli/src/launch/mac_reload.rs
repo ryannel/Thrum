@@ -146,6 +146,16 @@ pub(super) fn build_parts(
     generation: u64,
     edition: &Edition,
 ) -> Result<MacParts> {
+    super::profile::build(|tuned| compile(cargo, session, generation, edition, tuned))
+}
+
+fn compile(
+    cargo: &Cargo<'_>,
+    session: &Session,
+    generation: u64,
+    edition: &Edition,
+    tuned: bool,
+) -> Result<MacParts> {
     let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-mac-reload");
     fs::create_dir_all(&target_dir)?;
     let wrapper = ensure_wrapper(&target_dir)?;
@@ -168,6 +178,9 @@ pub(super) fn build_parts(
     let sdk_alias = sdk_dep["rename"].as_str().unwrap_or(text(sdk_dep, "name")?);
 
     let mut build = cargo.command("build");
+    if tuned {
+        super::profile::configure(cargo, &mut build, false);
+    }
     cargo.assets.apply(&mut build);
     build
         .args([

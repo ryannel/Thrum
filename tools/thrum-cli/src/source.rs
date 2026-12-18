@@ -85,7 +85,7 @@ pub(super) fn wasm_bindgen_version<'a>(info: &'a Value, game: &Value) -> Result<
         .ok_or_else(|| "Cargo did not resolve wasm-bindgen for the SDK's web runner".into())
 }
 
-fn resolved_dependency<'a>(
+pub(super) fn resolved_dependency<'a>(
     info: &'a Value,
     parent: &Value,
     matches_package: impl Fn(&Value) -> bool,
