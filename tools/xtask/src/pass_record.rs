@@ -165,43 +165,66 @@ fn write(store: &Path, command: &str, clean: &CleanTree) -> Result<PathBuf, Stri
     Ok(path)
 }
 
-/// Runs `run`, the whole of `command`, and writes its pass entry only when it returned exit code
-/// 0 and the checkout was clean and committed, on the same commit, both before and after it. Any
-/// other result, a run that failed, was unjudged (75) or returned an error, leaves no entry, as
-/// does a run stopped by a signal, which never returns here. A failure to write is reported and
-/// changes nothing about the run's own exit code.
+/// A run of `command` under way: the checkout as it was before anything, the selection included,
+/// read it. Only [`Recording::finish`] writes an entry.
+pub(crate) struct Recording {
+    command: &'static str,
+    before: Option<CleanTree>,
+}
+
+impl Recording {
+    /// Reads the checkout before the run, or `None` for a run that keeps no entry.
+    pub(crate) fn start(dir: &Path, command: Option<&'static str>) -> Option<Self> {
+        command.map(|command| Self {
+            command,
+            before: CleanTree::read(dir),
+        })
+    }
+
+    /// Writes the pass entry only when `code` is 0 and the checkout was clean and committed, on
+    /// the same commit, both at [`start`](Self::start) and now. A failure to write is reported and
+    /// changes nothing about the run's own exit code.
+    pub(crate) fn finish(self, dir: &Path, code: u8) {
+        if code != 0 {
+            return;
+        }
+        let command = self.command;
+        let line = match self.before {
+            None => format!(
+                "pass record: no entry for `./dev {command}`, because the tree had uncommitted or untracked changes"
+            ),
+            Some(before) if CleanTree::read(dir).as_ref() != Some(&before) => format!(
+                "pass record: no entry for `./dev {command}`, because the checkout changed while it ran"
+            ),
+            Some(before) => match store(dir).and_then(|store| write(&store, command, &before)) {
+                Ok(path) => format!(
+                    "pass record: `./dev {command}` passed on {} (tree {}); entry {}",
+                    short(&before.commit),
+                    short(&before.tree),
+                    path.display()
+                ),
+                Err(error) => format!("pass record: the entry could not be written ({error})"),
+            },
+        };
+        // A report that cannot be printed changes nothing about the run's verdict.
+        drop(writeln!(std::io::stdout().lock(), "{line}"));
+    }
+}
+
+/// Runs `run`, the whole of `command`, between [`Recording::start`] and [`Recording::finish`].
+/// A run that failed, was unjudged (75) or returned an error leaves no entry, as does a run
+/// stopped by a signal, which never returns here.
+#[cfg(test)]
 pub(crate) fn record_run<E>(
     dir: &Path,
-    command: Option<&str>,
+    command: Option<&'static str>,
     run: impl FnOnce() -> Result<u8, E>,
 ) -> Result<u8, E> {
-    let Some(command) = command else {
-        return run();
-    };
-    let before = CleanTree::read(dir);
+    let recording = Recording::start(dir, command);
     let code = run()?;
-    if code != 0 {
-        return Ok(code);
+    if let Some(recording) = recording {
+        recording.finish(dir, code);
     }
-    let line = match before {
-        None => format!(
-            "pass record: no entry for `./dev {command}`, because the tree had uncommitted or untracked changes"
-        ),
-        Some(before) if CleanTree::read(dir).as_ref() != Some(&before) => format!(
-            "pass record: no entry for `./dev {command}`, because the checkout changed while it ran"
-        ),
-        Some(before) => match store(dir).and_then(|store| write(&store, command, &before)) {
-            Ok(path) => format!(
-                "pass record: `./dev {command}` passed on {} (tree {}); entry {}",
-                short(&before.commit),
-                short(&before.tree),
-                path.display()
-            ),
-            Err(error) => format!("pass record: the entry could not be written ({error})"),
-        },
-    };
-    // A report that cannot be printed changes nothing about the run's verdict.
-    drop(writeln!(std::io::stdout().lock(), "{line}"));
     Ok(code)
 }
 

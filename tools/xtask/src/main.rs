@@ -1236,8 +1236,10 @@ const DRAW_PROBE_TESTS: &str = ".config/draw-probe-tests.txt";
 /// slowest tests. With `all`, as `./dev check-all`, every test binary of the
 /// workspace runs. A known merge change runs fast CPU cases in the owning packages and declared readers.
 fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Error>> {
-    // GATE-TIME WP39: only a whole, plain `./dev check` reads or writes the pass record.
+    // GATE-TIME WP39: only a whole, plain `./dev check` reads or writes the pass record. The
+    // checkout is read before the selection, so the entry names the tree the selection judged.
     let command = pass_record::command(all, replay);
+    let recording = pass_record::Recording::start(root, command);
     let chosen = match command {
         Some(_) => match selection::CheckSelection::for_checkout(root) {
             Ok(chosen) => Some(chosen),
@@ -1252,7 +1254,11 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
         },
         None => None,
     };
-    pass_record::record_run(root, command, || run_check(root, all, replay, chosen))
+    let code = run_check(root, all, replay, chosen)?;
+    if let Some(recording) = recording {
+        recording.finish(root, code);
+    }
+    Ok(code)
 }
 
 /// The steps of `./dev check`, on `chosen` when the caller has already selected for the checkout.

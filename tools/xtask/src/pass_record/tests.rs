@@ -287,6 +287,14 @@ fn pass_record_keeps_no_entry_for_a_failed_stopped_unjudged_narrowed_or_dirty_ru
     });
     assert_eq!(committed, Ok(0));
     assert_eq!(scratch.entries(), 0);
+    // A tree that had an untracked file when the run (and its selection) started and none at the end.
+    Scratch::write(&repo, "early.rs", "e");
+    let early: Result<u8, String> = record_run(&repo, check, || {
+        std::fs::remove_file(repo.join("early.rs")).unwrap();
+        Ok(0)
+    });
+    assert_eq!(early, Ok(0));
+    assert_eq!(scratch.entries(), 0);
     // The clean committed tree, run whole, does write one.
     Scratch::pass(&repo);
     assert_eq!(scratch.entries(), 1);
