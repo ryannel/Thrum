@@ -10,6 +10,8 @@ use std::{
 };
 
 mod check_schedule;
+#[cfg(target_os = "macos")]
+mod cross_target;
 mod device_tests;
 mod harness;
 mod load_verdict;
@@ -311,6 +313,16 @@ const WEB_LINT: &[WebLint] = &[
         features: None,
     },
 ];
+
+#[cfg(target_os = "macos")]
+fn check_windows() -> TaskResult {
+    cross_target::check_windows()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn check_windows() -> TaskResult {
+    Err("the Windows type-check runs on macOS; this host compiles the workspace off Apple".into())
+}
 
 fn check_web() -> TaskResult {
     for lint in WEB_LINT {
@@ -1446,6 +1458,7 @@ fn run_check_step(
             "warnings",
         ]),
         Step::ClippyWasm => check_web(),
+        Step::CheckWindows => check_windows(),
         // Lint all test targets behind a Cargo feature.
         Step::ClippyFeatureTests => lint_feature_tests(),
         Step::WorkspaceTests => {
@@ -1609,6 +1622,8 @@ const HELP: &[&str] = &[
     "  check-docs             Links, metadata, design hashes and crate policy",
     "  build-cache [attach | report | release]  A builder's turn: attach this checkout to its module build cache (target becomes its link; ./dev also does this on start), report the module caches, or release this checkout's link; see CONTRIBUTING.md",
     "  check-web              Lint the SDK, AudioWorklet, transport, V1 game, app and starter for wasm32-unknown-unknown",
+    "  check-windows          Type-check every workspace target for x86_64-pc-windows-msvc (macOS), as check does when Rust compiles",
+    "  cross-target-env       Prepare the stable C/C++ stand-ins outside the checkout and print their variables (macOS)",
     "  check-mobile-core      Compile the portable core for ARM64 iOS, iOS simulator and Android",
     "  fmt                    Apply rustfmt",
     "  scene <folder> [--web]  Build a scene package, cook and watch its assets/ and open its window (macOS)",
@@ -1734,6 +1749,15 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
             }
         },
         "check-web" => check_web()?,
+        "check-windows" => check_windows()?,
+        #[cfg(target_os = "macos")]
+        "cross-target-env" => {
+            let (dir, vars) = cross_target::prepared()?;
+            println!("THRUM_CROSS_TARGET_SHIMS={}", dir.display());
+            for (name, value) in vars {
+                println!("{name}={value}");
+            }
+        }
         "check-mobile-core" => {
             for target in [
                 "aarch64-apple-ios",

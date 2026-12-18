@@ -32,6 +32,7 @@ const GAME_RULES_NAMES: &[&str] = &["external game rules suite"];
 const FORMAT_NAMES: &[&str] = &["rustfmt"];
 const RUST_NAMES: &[&str] = &[
     "Clippy, wasm",
+    "type-check, windows",
     "Clippy, workspace",
     "Clippy, tests behind a feature",
     "2D profile guard",
@@ -686,4 +687,13 @@ fn step_selection_dispatches_no_step_it_leaves_out_and_runs_a_guard_without_the_
             record.steps
         );
     }
+}
+
+#[test]
+fn windows_type_check_is_scheduled_with_the_cargo_metadata_writers() {
+    for lane in [RUST, AFTER_TEST_BUILD] {
+        assert_eq!(&lane[..2], [Step::ClippyWasm, Step::CheckWindows]);
+    }
+    assert_eq!(Step::CheckWindows.name(), "type-check, windows");
+    assert!(compiles(Step::CheckWindows));
 }

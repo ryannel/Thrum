@@ -23,6 +23,7 @@ pub(crate) enum Step {
     Format,
     ClippyWorkspace,
     ClippyWasm,
+    CheckWindows,
     ClippyFeatureTests,
     WorkspaceTests,
     DocTests,
@@ -43,6 +44,7 @@ impl Step {
             Self::Format => "rustfmt",
             Self::ClippyWorkspace => "Clippy, workspace",
             Self::ClippyWasm => "Clippy, wasm",
+            Self::CheckWindows => "type-check, windows",
             Self::ClippyFeatureTests => "Clippy, tests behind a feature",
             Self::WorkspaceTests => "tests, side by side",
             Self::DocTests => "doc tests",
@@ -67,10 +69,13 @@ const GAME_RULES: &[Step] = &[Step::GameRulesSuite];
 // Keep workspace Cargo writers ordered, including the profile and SDK guards. The profile
 // controls reuse their private workspaces. SDK rustdoc JSON and the Nextest JUnit store
 // both live under the workspace target, and each Nextest pass reads its report before reuse.
+// The Windows type-check (GATE-TIME WP49) follows: it refuses an Apple-only or Unix-only item
+// in un-gated code, which no host-only step compiles.
 // Wasm accounted for 17 of 20 recorded lint failures in the 16 December
 // sample. Refuse those before linking a game to check its rules declaration.
 const RUST: &[Step] = &[
     Step::ClippyWasm,
+    Step::CheckWindows,
     Step::ClippyWorkspace,
     Step::ClippyFeatureTests,
     Step::Profile2d,
@@ -86,6 +91,7 @@ const RUST: &[Step] = &[
 // Cargo subprocesses of the overlapping Nextest passes use separate output paths.
 const AFTER_TEST_BUILD: &[Step] = &[
     Step::ClippyWasm,
+    Step::CheckWindows,
     Step::ClippyWorkspace,
     Step::ClippyFeatureTests,
     Step::Profile2d,

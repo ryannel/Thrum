@@ -152,6 +152,12 @@ pub(crate) const GUARDS: &[Guard] = &[
     },
 ];
 
+/// Whether the Windows type-check runs (GATE-TIME WP49): on macOS, and only when the change
+/// compiles Rust. Linux and Windows hosts already compile the workspace off Apple.
+pub(crate) fn windows_type_check_runs(on_macos: bool, compiles: bool) -> bool {
+    on_macos && compiles
+}
+
 /// The steps a change runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Selection {
@@ -187,6 +193,9 @@ impl Selection {
             Step::GameRulesSuite => run_controls,
             Step::DocTests => run_controls && self.runs(Part::Compile),
             Step::Format => self.runs(Part::Format),
+            Step::CheckWindows => {
+                windows_type_check_runs(cfg!(target_os = "macos"), self.runs(Part::Compile))
+            }
             Step::ClippyWorkspace
             | Step::ClippyWasm
             | Step::ClippyFeatureTests

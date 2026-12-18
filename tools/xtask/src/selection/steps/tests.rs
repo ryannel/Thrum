@@ -6,7 +6,7 @@ use std::{
     sync::OnceLock,
 };
 
-use super::{Part, Selection};
+use super::{Part, Selection, windows_type_check_runs};
 use crate::{
     check_schedule::Step,
     selection::{CheckSelection, Graph, SHARED_INPUTS, suites},
@@ -41,9 +41,10 @@ fn parts(selection: &CheckSelection) -> Vec<Part> {
 }
 
 const ALWAYS: [Step; 3] = [Step::ExactBaseline, Step::RepoGuards, Step::UndeclaredReads];
-const COMPILING: [Step; 5] = [
+const COMPILING: [Step; 6] = [
     Step::ClippyWorkspace,
     Step::ClippyWasm,
+    Step::CheckWindows,
     Step::ClippyFeatureTests,
     Step::WorkspaceTests,
     Step::DocTests,
@@ -523,4 +524,35 @@ fn narrow_merge_reach_on_workspace_graph_and_proof_reuse() {
     assert_feature_scoped_guards();
     assert_config_tier_lists();
     assert_proof_reuse_narrow_reach();
+}
+
+#[test]
+fn windows_type_check_runs_on_macos_when_the_change_compiles_rust() {
+    assert!(windows_type_check_runs(true, true));
+    assert!(!windows_type_check_runs(true, false));
+    assert!(!windows_type_check_runs(false, true));
+    assert!(!windows_type_check_runs(false, false));
+    // This tool's tests run on the Mac, where a Rust change selects it and a docs-only,
+    // plans-only or script-only change does not.
+    let rust = chosen(&["crates/thrum-core/src/lib.rs"]);
+    assert_eq!(
+        rust.steps.runs_step_for(Step::CheckWindows, false),
+        cfg!(target_os = "macos")
+    );
+    for path in [
+        "docs/plans/GATE-TIME/LOG.md",
+        "docs/CAPTURE.md",
+        "scripts/display_host.py",
+    ] {
+        let selection = chosen(&[path]);
+        assert!(!selection.steps.runs(Part::Compile), "{path}");
+        assert!(
+            !selection.steps.runs_step_for(Step::CheckWindows, false),
+            "{path}"
+        );
+        assert!(
+            !selection.steps.runs_step_for(Step::CheckWindows, true),
+            "{path}"
+        );
+    }
 }

@@ -500,7 +500,8 @@ def trim(checkout, retained):
     if retained > CAP:
         ranked = sorted(test_outputs(debug, device_only_names(checkout)))
         retained = trim_tests(checkout, dict.fromkeys(path for _, _, path in ranked), retained)
-    for path in (target / "wasm32-unknown-unknown", target):
+    # Cross-target `.rmeta` trees (Wasm Clippy, the Windows type-check) go before the whole target.
+    for path in (target / "wasm32-unknown-unknown", target / "x86_64-pc-windows-msvc", target):
         if retained <= CAP:
             break
         if path.exists() or path.is_symlink():

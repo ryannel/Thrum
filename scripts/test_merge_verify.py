@@ -438,6 +438,25 @@ os.kill(os.getppid(), signal.SIGKILL)
         self.assertFalse(nested_cargo.exists())
         self.assertTrue((test_unit / "out/it-0123456789abcdef").is_file())
 
+    def test_trims_cross_target_checks_after_test_links_before_resetting_target(self):
+        self.assert_check(self.run_check(FIXTURE_PRODUCTS="full"), 0, "cold")
+        test_unit = self.target / "debug/build/common/0123456789abcdef"
+        cross = [self.target / "wasm32-unknown-unknown", self.target / "x86_64-pc-windows-msvc"]
+        for folder in cross:
+            folder.mkdir()
+            (folder / "fixture.rmeta").write_bytes(b"x" * (1024 * 1024))
+        cap = verify.retained_bytes(self.checkout) - 1536 * 1024
+
+        with patch.object(verify, "CAP", cap):
+            with patch.object(verify, "trim_tests", side_effect=lambda _c, _t, retained: (
+                    self.assertTrue(all(folder.is_dir() for folder in cross)), retained)[1]):
+                retained = verify.trim(self.checkout, verify.retained_bytes(self.checkout))
+
+        self.assertLessEqual(retained, cap)
+        self.assertFalse(any(folder.exists() for folder in cross))
+        self.assertTrue(self.target.is_dir())
+        self.assertTrue((test_unit / "out/it-0123456789abcdef").is_file())
+
     def test_verification_debug_defaults_keep_caller_overrides(self):
         self.assert_check(self.run_check(), 0, "dev=line-tables-only test=line-tables-only")
         self.assert_check(self.run_check(RUSTFLAGS="-Cdebuginfo=1", CARGO_PROFILE_TEST_DEBUG="2"),

@@ -7,7 +7,8 @@
 # Nothing is linked. The workspace's C and C++ build scripts cannot cross-compile from a Mac, so they get
 # stand-in compilers that write empty outputs, and bindgen gets the SDK's libc++ headers with Apple's
 # availability markup turned off. Warnings do not fail the check; an error for either target does.
-# Every stand-in lives in a temporary folder that is removed on exit, so a run leaves the checkout clean.
+# Every stand-in lives in one stable folder outside the checkout (./dev cross-target-env), so a run leaves
+# the checkout clean and a warm run reruns no C or C++ build script.
 #
 # TEST-SUPPORT mechanism 7a (docs/plans/TEST-SUPPORT/DESIGN.md#shipped-configurations): Clippy with
 # warnings denied, each configuration in a Cargo invocation of its own so that no other package's
@@ -63,49 +64,22 @@ for t in "${targets[@]}" "${ios_targets[@]}"; do
   fi
 done
 
-shims=$(mktemp -d "${TMPDIR:-/tmp}/thrum-cross-target.XXXXXX")
-trap 'rm -rf "$shims"' EXIT
-
-# A compiler that writes an empty file wherever it was asked for output (-o FILE, or MSVC's -Fo/Fo).
-cat >"$shims/fakecc" <<'EOF'
-#!/usr/bin/env bash
-out=""; prev=""
-for a in "$@"; do
-  if [ "$prev" = "-o" ]; then out="$a"; fi
-  case "$a" in -Fo*|/Fo*) out="${a:3}";; esac
-  prev="$a"
-done
-if [ -n "$out" ]; then : >"$out"; fi
-exit 0
-EOF
-# An archiver that writes an empty archive.
-cat >"$shims/fakear" <<'EOF'
-#!/usr/bin/env bash
-for a in "$@"; do
-  case "$a" in
-    -out:*|/OUT:*|/out:*) : >"${a#*:}"; exit 0;;
-    *.a|*.lib) : >"$a"; exit 0;;
-  esac
-done
-exit 0
-EOF
-chmod +x "$shims/fakecc" "$shims/fakear"
-for n in x86_64-linux-gnu-gcc x86_64-linux-gnu-g++ ml64.exe; do ln -s "$shims/fakecc" "$shims/$n"; done
-
-sdk=$(xcrun --show-sdk-path)
-mkdir -p "$shims/libcxx"
-sed 's/^#define _LIBCPP_HAS_VENDOR_AVAILABILITY_ANNOTATIONS 1$/#define _LIBCPP_HAS_VENDOR_AVAILABILITY_ANNOTATIONS 0/' \
-  "$sdk/usr/include/c++/v1/__config_site" >"$shims/libcxx/__config_site"
+# The stand-ins live in one stable folder outside the checkout (GATE-TIME WP49), prepared by the same
+# code as ./dev check's Windows type-check, so the cc and bindgen variables are identical across runs
+# and checkouts and a warm run executes no build script.
+env_lines=$(./dev cross-target-env) || {
+  echo "check_cross_target: ./dev cross-target-env could not prepare the stand-in toolchain" >&2
+  exit 2
+}
+while IFS='=' read -r name value; do
+  [ -n "$name" ] && export "$name=$value"
+done <<<"$env_lines"
+shims=$THRUM_CROSS_TARGET_SHIMS
 
 # Use rustup's toolchain (the one rust-toolchain.toml names), which has the two targets' standard libraries,
 # ahead of any other rustc on PATH, and no compiler cache.
 toolchain_bin=$(dirname "$(rustup which rustc)")
 export PATH="$toolchain_bin:$shims:$PATH" RUSTC_WRAPPER=
-export CC_x86_64_unknown_linux_gnu="$shims/fakecc" CXX_x86_64_unknown_linux_gnu="$shims/fakecc"
-export AR_x86_64_unknown_linux_gnu="$shims/fakear"
-export CC_x86_64_pc_windows_msvc="$shims/fakecc" CXX_x86_64_pc_windows_msvc="$shims/fakecc"
-export AR_x86_64_pc_windows_msvc="$shims/fakear"
-export BINDGEN_EXTRA_CLANG_ARGS="-isystem $shims/libcxx -isystem $sdk/usr/include/c++/v1 -isystem $sdk/usr/include -Wno-everything"
 
 status=0
 for t in "${targets[@]}"; do

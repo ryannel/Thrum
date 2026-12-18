@@ -19,6 +19,7 @@ fingerprints after revision changes; the check therefore does not reuse that que
 | `./dev selection` | What `./dev check` would select for this checkout's change, and why |
 | `./dev check-docs` | Local Markdown links/anchors, skill metadata, maturity hashes and dependency policy |
 | `./dev check-web` | Lint the SDK, AudioWorklet, transport, V1 game, app and starter for `wasm32-unknown-unknown` |
+| `./dev check-windows` | Type-check every target of every workspace package for `x86_64-pc-windows-msvc` with stable C/C++ stand-ins outside the checkout, as `./dev check` does on macOS when the change compiles Rust (macOS) |
 | `./dev check-mobile-core` | Compile the portable core for ARM64 iOS device, iOS simulator and Android, plus the starter facade for iOS simulator |
 | `./dev fmt` | Apply rustfmt |
 | `./dev starter` | Cook and watch the [starter](examples/starter/README.md)'s assets and open its window (macOS) |
@@ -30,8 +31,8 @@ To rerun the offline finite-disk shadow diagnostic from the repository root, use
 on reconstructed terrain and caster cases, plus the work spent under each case's cap.
 
 Before `./dev check`, run
-`rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-sim`
-to install the rule guard's cross-compilation targets, and `cargo install --locked cargo-nextest`:
+`rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-sim x86_64-pc-windows-msvc`
+to install the check's cross-compilation targets (the rule guard's, and on macOS the Windows type-check's), and `cargo install --locked cargo-nextest`:
 `./dev check` runs its tests side by side through cargo-nextest 0.9.150 or newer, and stops before
 any step with that command when it is missing or older.
 For actual Chrome function: build with `sh examples/v1-game/web/build.sh`, then run
@@ -145,11 +146,11 @@ is how to work with them.
 
 | Command | When it runs | What it runs | How long it takes |
 | --- | --- | --- | --- |
-| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | CPU guards, applicable lints and script suites, fast CPU tests of changed packages and declared readers | Target about five minutes for a typical Rust change, p90 below ten minutes over a day |
+| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | CPU guards, applicable lints and script suites, fast CPU tests of changed packages and declared readers. On macOS, when the change compiles Rust, `type-check, windows` type-checks every workspace target for `x86_64-pc-windows-msvc` (warnings allowed), so an Apple-only or Unix-only item in un-gated code fails before merge | Target about five minutes for a typical Rust change, p90 below ten minutes over a day |
 | `./dev check-all` | Hourly on main after merges (`workspace-tests`) | Every workspace and feature CPU case, every CPU script suite, refusal controls and doctests. A second stop under load with no other fault returns 75 (unjudged). | Check the scheduled attempts for the current load, including the first attempt |
 | `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`) | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock. A case stopped by its 60-second guard runs once more alone. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a case stopped twice on a busy Mac or an unavailable device | Measure build, setup and execution separately. A cold build can exhaust the 30-minute schedule limit. |
 | `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature-line device tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case; a case it stops runs once more alone after every line. A GPU is required. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a feature-line case stopped twice on a busy Mac or an unavailable device | The ignored binaries run one at a time. Include build time and all attempts when comparing with the 90-minute schedule limit. |
-| `bash scripts/check_cross_target.sh` | On main after merges, at most every four hours (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows (warnings allowed); and Clippy with warnings denied, each in its own Cargo invocation, for the iPhone (`thrum-app`, `thrum-engine`, `v1-game-ios` on `aarch64-apple-ios` and `aarch64-apple-ios-sim`), the game's shipped Mac feature set (`v1-game` and `thrum-app` libraries and binaries, so the renderer has neither `creation-counters` nor `test-support`) and `thrum-render` with `creation-counters` but not `pinned-metal`. `--list` names every configuration | About three and a half minutes warm and six from cold, on this Mac under builder load |
+| `bash scripts/check_cross_target.sh` | On main after merges, at most every four hours (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows (warnings allowed; Windows is already type-checked before each merge that compiles Rust on macOS, so Linux is what this adds); and Clippy with warnings denied, each in its own Cargo invocation, for the iPhone (`thrum-app`, `thrum-engine`, `v1-game-ios` on `aarch64-apple-ios` and `aarch64-apple-ios-sim`), the game's shipped Mac feature set (`v1-game` and `thrum-app` libraries and binaries, so the renderer has neither `creation-counters` nor `test-support`) and `thrum-render` with `creation-counters` but not `pinned-metal`. `--list` names every configuration | About three and a half minutes warm and six from cold, on this Mac under builder load |
 
 **What `./dev check` runs.** After selection, the guards and selected CPU script suites can run alongside the
 workspace build and lints. Each step runs when the change reaches what it reads (GATE-TIME WP38):
@@ -318,9 +319,11 @@ by binary or that have to run apart, each with its reason beside it.
 lines of [ORCHESTRATE.md](ORCHESTRATE.md#rules) say: `workspace-tests` runs `./dev check-all` (CPU workspace),
 `gpu-tests` runs `./dev gpu-tests --workspace` (displaced device tests under `lock gpu`), `long-tests` runs
 `./dev long-tests`, and `cross-target` runs `bash scripts/check_cross_target.sh`, which type-checks the workspace for
-Linux and Windows from the Mac and lints the iPhone build and the game's shipped Mac feature set with warnings
+Linux and Windows from the Mac (`./dev check` already type-checks Windows on macOS when it compiles Rust, so this adds
+Linux) and lints the iPhone build and the game's shipped Mac feature set with warnings
 denied (it needs `rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-ios
-aarch64-apple-ios-sim`, and uses rustup's toolchain ahead of any other `rustc` on the path). A code change under
+aarch64-apple-ios-sim`, and uses rustup's toolchain ahead of any other `rustc` on the path). Both share the C and C++
+stand-ins `./dev cross-target-env` keeps in one folder outside the checkout, so a warm run reruns no build script. A code change under
 `target_os = "ios"` or `cfg(not(feature = "creation-counters"))` is compiled by no merge check, so a break there
 can sit on main for about four and a half hours before this check finds it. A
 failure there is run again once, then traced to the first commit that fails, and that commit's module fixes it. A
