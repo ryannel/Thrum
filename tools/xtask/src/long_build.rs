@@ -158,6 +158,11 @@ pub(crate) fn run_lines(
 ) -> Result<LongRun, Box<dyn Error>> {
     let mut failed = Vec::new();
     steps.build(list, inventory, &mut failed)?;
+    writeln!(
+        std::io::stdout().lock(),
+        "gpu slot: every build step ended at {}",
+        crate::gpu_slot::stamp()
+    )?;
     let mut unjudged = Vec::new();
     let mut granted = true;
     for entry in &list.long {

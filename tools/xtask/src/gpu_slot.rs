@@ -298,7 +298,8 @@ impl Slot {
         }
         let left = budget.saturating_sub(*waited);
         say(&format!(
-            "gpu slot: requesting `gpu` for {what} (up to {:.0} s of the run's wait left)",
+            "gpu slot: requesting `gpu` for {what} at {} (up to {:.0} s of the run's wait left)",
+            stamp(),
             left.as_secs_f64()
         ));
         *requests += 1;
@@ -310,7 +311,8 @@ impl Slot {
             Err(why) => return Ok(Held::NotGranted(format!("{what}: {why}"))),
         };
         say(&format!(
-            "gpu slot: granted for {what} after {:.1} s",
+            "gpu slot: granted for {what} at {} after {:.1} s",
+            stamp(),
             asked.elapsed().as_secs_f64()
         ));
         let holder = std::sync::Mutex::new(holder);
@@ -328,7 +330,8 @@ impl Slot {
             .map_err(|_| "gpu slot holder poisoned")?;
         let status = holder.wait()?;
         say(&format!(
-            "gpu slot: released after {what} ({:.1} s held)",
+            "gpu slot: released after {what} at {} ({:.1} s held)",
+            stamp(),
             started.elapsed().as_secs_f64()
         ));
         if lost || !status.success() {
@@ -424,6 +427,16 @@ pub(crate) fn decided(
     }
 }
 
+/// The Unix time in seconds, to match the run's log to the script's lock ledger.
+pub(crate) fn stamp() -> String {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or_else(
+            |_| "?".to_owned(),
+            |since| format!("{:.1}", since.as_secs_f64()),
+        )
+}
+
 /// One line of the run's log.
 fn say(line: &str) {
     use std::io::Write;
@@ -439,6 +452,7 @@ pub(crate) fn build_then_device<B>(
     device: impl FnOnce(B, &Watch<'_>) -> Result<u8, Box<dyn Error>>,
 ) -> Result<u8, Box<dyn Error>> {
     let built = build()?;
+    say(&format!("gpu slot: every build step ended at {}", stamp()));
     match slot.hold(what, Need::Device, |watch| device(built, watch))? {
         Held::Ran(code) => code,
         Held::Cut(code, why) => {
