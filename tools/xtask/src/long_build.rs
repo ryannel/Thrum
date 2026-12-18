@@ -105,10 +105,12 @@ pub(crate) trait LongSteps {
         inventory: &Inventory,
         failed: &mut Vec<String>,
     ) -> TaskResult;
-    /// The ignored tests of one long-test binary: a failure's text, or `None`.
+    /// The ignored tests of one long-test binary, all of them or only `cases` (exact names): a
+    /// failure's text, or `None`.
     fn binary(
         &mut self,
         entry: &LongTestBinary,
+        cases: Option<&[String]>,
         watch: &Watch<'_>,
     ) -> Result<Option<String>, Box<dyn Error>>;
     /// One feature line's device cases: the cases its limit stopped, or its failure.
@@ -147,9 +149,76 @@ impl LongRun {
     }
 }
 
+/// Copies a libtest run's output to standard output, line by line, and returns how many cases
+/// its `test result:` lines say passed or failed.
+pub(crate) fn relay_counts(output: impl std::io::Read) -> usize {
+    use std::io::BufRead;
+    let mut ran = 0;
+    for line in std::io::BufReader::new(output).lines() {
+        let Ok(line) = line else { break };
+        drop(writeln!(std::io::stdout().lock(), "{line}"));
+        ran += result_count(&line);
+    }
+    ran
+}
+
+/// The cases a libtest `test result:` line counts as passed or failed, or 0 for any other line.
+pub(crate) fn result_count(line: &str) -> usize {
+    let Some(rest) = line.trim().strip_prefix("test result: ") else {
+        return 0;
+    };
+    rest.split(';')
+        .filter_map(|part| {
+            let mut words = part
+                .split_whitespace()
+                .skip_while(|word| word.ends_with('.'));
+            let count = words.next()?.parse::<usize>().ok()?;
+            matches!(words.next(), Some("passed" | "failed")).then_some(count)
+        })
+        .sum()
+}
+
+/// One run of a long-test binary's ignored cases under one hold, or under none.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct LongHold {
+    pub(crate) need: Need,
+    /// The exact cases to run, or `None` for every ignored case of the binary.
+    pub(crate) cases: Option<Vec<String>>,
+}
+
+/// How `./dev long-tests` splits a long-test binary into holds (GATE-TIME WP41). A binary whose
+/// `long:` inventory cases include a device case runs its CPU cases together with no slot, then
+/// each device case alone under a slot of its own, so no hold is longer than one case: a binary's
+/// cases run in parallel and together can outlast the lock's hold limit. A binary the inventory
+/// shows has no device case runs whole with no slot; one it does not cover runs whole under one.
+pub(crate) fn long_holds(entry: &LongTestBinary, inventory: &Inventory) -> Vec<LongHold> {
+    let variant = long_variant(&entry.package, &entry.binary, entry.release);
+    let need = Need::of_variant(inventory, &variant);
+    if need != Need::Device {
+        return vec![LongHold { need, cases: None }];
+    }
+    let (device, cpu): (Vec<_>, Vec<_>) = inventory
+        .cases(&variant)
+        .map(|(case, class)| (case.name.clone(), class.device))
+        .partition(|(_, device)| *device);
+    let mut holds = Vec::new();
+    if !cpu.is_empty() {
+        holds.push(LongHold {
+            need: Need::NoDevice,
+            cases: Some(cpu.into_iter().map(|(name, _)| name).collect()),
+        });
+    }
+    holds.extend(device.into_iter().map(|(name, _)| LongHold {
+        need: Need::Device,
+        cases: Some(vec![name]),
+    }));
+    holds
+}
+
 /// Builds everything, then runs each long-test binary and each feature line with a device case,
-/// each under a GPU slot of its own when `slot` takes one, released before the next. A request
-/// not granted ends the device work; a binary the inventory shows needs no device takes no slot.
+/// each under a GPU slot of its own when `slot` takes one, released before the next: a long-test
+/// binary's device cases one at a time ([`long_holds`]). A request not granted ends the device
+/// work; a binary the inventory shows needs no device takes no slot.
 pub(crate) fn run_lines(
     list: &MainTierList,
     inventory: &Inventory,
@@ -165,26 +234,32 @@ pub(crate) fn run_lines(
     )?;
     let mut unjudged = Vec::new();
     let mut granted = true;
-    for entry in &list.long {
+    'binaries: for entry in &list.long {
         let label = format!("{} {}", entry.package, entry.binary);
         if failed.contains(&format!("{label} (build)")) {
             continue;
         }
-        let need = Need::of_variant(
-            inventory,
-            &long_variant(&entry.package, &entry.binary, entry.release),
-        );
-        let what = format!("long-test binary {label}");
-        match slot.hold(&what, need, |watch| steps.binary(entry, watch))? {
-            Held::Ran(result) => failed.extend(result?),
-            Held::Cut(result, why) => {
-                failed.extend(result?);
-                unjudged.push(why);
-            }
-            Held::NotGranted(why) => {
-                unjudged.push(why);
-                granted = false;
-                break;
+        for part in long_holds(entry, inventory) {
+            let what = match &part.cases {
+                Some(cases) if part.need == Need::Device => {
+                    format!("long-test binary {label}, case {}", cases.join(" "))
+                }
+                Some(cases) => format!("long-test binary {label}, {} CPU case(s)", cases.len()),
+                None => format!("long-test binary {label}"),
+            };
+            match slot.hold(&what, part.need, |watch| {
+                steps.binary(entry, part.cases.as_deref(), watch)
+            })? {
+                Held::Ran(result) => failed.extend(result?),
+                Held::Cut(result, why) => {
+                    failed.extend(result?);
+                    unjudged.push(why);
+                }
+                Held::NotGranted(why) => {
+                    unjudged.push(why);
+                    granted = false;
+                    break 'binaries;
+                }
             }
         }
     }

@@ -692,22 +692,34 @@ impl long_build::LongSteps for CargoLongSteps<'_> {
     fn binary(
         &mut self,
         entry: &LongTestBinary,
+        cases: Option<&[String]>,
         watch: &gpu_slot::Watch<'_>,
     ) -> Result<Option<String>, Box<dyn Error>> {
+        let label = match cases {
+            Some(cases) => format!("{} {} {}", entry.package, entry.binary, cases.join(" ")),
+            None => format!("{} {}", entry.package, entry.binary),
+        };
         let mut command = main_tier_cargo();
         command.args(long_build::long_test_args(entry));
         command.args(["--", "--ignored"]);
+        if let Some(cases) = cases {
+            command.arg("--exact").args(cases);
+        }
+        command.stdout(std::process::Stdio::piped());
         let mut child = gpu_slot::spawn_group(&mut command)?;
-        Ok(match watch.wait(&mut child)? {
-            Ok(status) if status.success() => None,
-            Ok(_) => Some(format!("{} {}", entry.package, entry.binary)),
+        // The test output passes through, and its counts show that each named case ran.
+        let output = child.stdout.take().ok_or("no test output")?;
+        let counts = std::thread::spawn(move || long_build::relay_counts(output));
+        let ended = watch.wait(&mut child)?;
+        let ran = counts.join().map_err(|_| "test output reader panicked")?;
+        Ok(match ended {
+            Ok(status) if status.success() => cases.and_then(|cases| {
+                (ran != cases.len())
+                    .then(|| format!("{label} (ran {ran} of the {} named case(s))", cases.len()))
+            }),
+            Ok(_) => Some(label),
             Err(why) => {
-                writeln!(
-                    std::io::stdout().lock(),
-                    "long-tests: {} {}: {why}",
-                    entry.package,
-                    entry.binary
-                )?;
+                writeln!(std::io::stdout().lock(), "long-tests: {label}: {why}")?;
                 None
             }
         })

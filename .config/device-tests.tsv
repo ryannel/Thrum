@@ -3192,8 +3192,11 @@ xtask::bin/xtask	device_tests::tests::touched_packages_take_direct_owners_includ
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_builder_forms_of_gpu_tests_make_no_request_of_their_own	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_finds_the_newest_installed_script_when_none_is_named	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_gpu_tests_builds_first_and_holds_the_slot_for_its_device_pass_only	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
-xtask::bin/xtask	gpu_slot::tests::gpu_slot_hold_ended_by_the_hold_limit_is_unjudged_unless_the_pass_failed	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
-xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_tests_hold_one_slot_per_device_line_and_none_for_a_cpu_line	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
+xtask::bin/xtask	gpu_slot::tests::gpu_slot_hold_ended_by_the_hold_limit_stops_a_long_test_binary	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
+xtask::bin/xtask	gpu_slot::tests::gpu_slot_hold_ended_by_the_hold_limit_stops_the_gpu_tests_device_pass_within_seconds	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
+xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_case_counts_come_from_libtest_result_lines	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
+xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_holds_split_the_real_list_so_no_hold_runs_two_device_cases	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
+xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_tests_hold_one_slot_per_device_case_or_line_and_none_for_cpu_cases	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_tests_not_granted_stops_device_work_and_exits_75	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_tests_nothing_to_judge_or_no_lock_command_makes_no_request	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_tests_retry_stopped_cases_under_a_slot_of_their_own	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs

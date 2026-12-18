@@ -1200,6 +1200,7 @@ fn run_with(
                 setup,
             )
         },
+        crate::gpu_slot::stop_children_and_exit,
     )
 }
 

@@ -114,6 +114,7 @@ fn gpu_tests(scratch: &Scratch, slot: &mut Slot, device_code: u8) -> u8 {
             scratch.note("device pass");
             Ok(device_code)
         },
+        || panic!("the stand-in slot does not end under the device pass"),
     )
     .expect("gpu-tests shape")
 }
@@ -151,23 +152,55 @@ fn gpu_slot_request_not_granted_within_the_wait_exits_75_and_starts_no_device_ca
 }
 
 #[test]
-fn gpu_slot_hold_ended_by_the_hold_limit_is_unjudged_unless_the_pass_failed() {
+fn gpu_slot_hold_ended_by_the_hold_limit_stops_the_gpu_tests_device_pass_within_seconds() {
+    // The stand-in ends the holder after half a second, as the hold limit would. The device pass
+    // would run for a minute; the watchdog stops it, and the run is unjudged.
     let scratch = Scratch::new("cut", "cut");
     let mut slot = scratch.slot("30");
+    let stopped = std::sync::atomic::AtomicBool::new(false);
+    let started = Instant::now();
     let code = build_then_device(
         &mut slot,
         "the gpu-tests device pass",
         || Ok(()),
-        |(), watch| {
-            let mut child = spawn_group(Command::new("sleep").arg("30")).expect("sleep");
-            assert!(watch.wait(&mut child).expect("wait").is_err());
+        |(), _| {
+            while !stopped.load(std::sync::atomic::Ordering::Relaxed) {
+                assert!(started.elapsed() < Duration::from_secs(60), "never stopped");
+                thread::sleep(Duration::from_millis(50));
+            }
             scratch.note("device pass stopped");
             Ok(0)
+        },
+        || {
+            scratch.note("stop device cases");
+            stopped.store(true, std::sync::atomic::Ordering::Relaxed);
         },
     )
     .expect("cut run");
     assert_eq!(code, EXIT_UNJUDGED);
-    assert_eq!(scratch.log(), ["request", "release", "device pass stopped"]);
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert_eq!(
+        scratch.log(),
+        [
+            "request",
+            "release",
+            "stop device cases",
+            "device pass stopped"
+        ]
+    );
+}
+
+#[test]
+fn gpu_slot_hold_ended_by_the_hold_limit_stops_a_long_test_binary() {
+    let scratch = Scratch::new("cut-long", "cut");
+    let mut slot = scratch.slot("30");
+    let held = slot
+        .hold("a long-test case", Need::Device, |watch| {
+            let mut child = spawn_group(Command::new("sleep").arg("30")).expect("sleep");
+            watch.wait(&mut child).expect("wait")
+        })
+        .expect("hold");
+    assert!(matches!(held, Held::Cut(Err(_), _)));
 }
 
 #[test]
@@ -281,9 +314,16 @@ impl LongSteps for LoggedSteps<'_> {
     fn binary(
         &mut self,
         entry: &LongTestBinary,
+        cases: Option<&[String]>,
         _: &Watch<'_>,
     ) -> Result<Option<String>, Box<dyn Error>> {
-        self.scratch.note(&format!("binary {}", entry.binary));
+        match cases {
+            Some(cases) => {
+                self.scratch
+                    .note(&format!("binary {} {}", entry.binary, cases.join(" ")));
+            }
+            None => self.scratch.note(&format!("binary {}", entry.binary)),
+        }
         Ok(self
             .failing
             .contains(&entry.binary)
@@ -339,6 +379,7 @@ fn inventory() -> Inventory {
         "game::cpu_soak\tdrifts\tcpu\tlong:game:cpu_soak:release\tsrc/a.rs\n\
          game::gpu_soak\tsettles\tcpu\tlong:game:gpu_soak:release\tsrc/b.rs\n\
          game::gpu_soak\tdraws\tdevice\tlong:game:gpu_soak:release\tsrc/b.rs\n\
+         game::gpu_soak\tflies\tdevice\tlong:game:gpu_soak:release\tsrc/b.rs\n\
          game::it\tdraws_probe\tdevice\tfeature:game:draw\tsrc/c.rs\n\
          game::it\tparses\tcpu\tfeature:game:quiet\tsrc/c.rs\n",
     )
@@ -361,7 +402,7 @@ fn long_tests(scratch: &Scratch, slot: &mut Slot, stopped: bool) -> long_build::
 }
 
 #[test]
-fn gpu_slot_long_tests_hold_one_slot_per_device_line_and_none_for_a_cpu_line() {
+fn gpu_slot_long_tests_hold_one_slot_per_device_case_or_line_and_none_for_cpu_cases() {
     assert_eq!(
         Need::of_variant(&inventory(), "long:game:cpu_soak:release"),
         Need::NoDevice
@@ -380,8 +421,12 @@ fn gpu_slot_long_tests_hold_one_slot_per_device_line_and_none_for_a_cpu_line() {
             "build start",
             "build end",
             "binary cpu_soak",
+            "binary gpu_soak settles",
             "request",
-            "binary gpu_soak",
+            "binary gpu_soak draws",
+            "release",
+            "request",
+            "binary gpu_soak flies",
             "release",
             "request",
             "binary unlisted_soak",
@@ -424,6 +469,7 @@ fn gpu_slot_long_tests_not_granted_stops_device_work_and_exits_75() {
             "build start",
             "build end",
             "binary cpu_soak",
+            "binary gpu_soak settles",
             "request",
             "judge 0 stopped"
         ]
@@ -489,4 +535,67 @@ fn gpu_slot_finds_the_newest_installed_script_when_none_is_named() {
     assert!(found.to_string_lossy().contains("/.codex/"), "{found:?}");
     assert!(found.to_string_lossy().contains("/3.14.10/"), "{found:?}");
     assert_eq!(find_script(None, Some(Path::new("/nonexistent"))), None);
+}
+
+#[test]
+fn gpu_slot_long_holds_split_the_real_list_so_no_hold_runs_two_device_cases() {
+    let list = main_tier_list(
+        &std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/long-tests.txt"),
+        )
+        .expect("list"),
+    )
+    .expect("parsed list");
+    let inventory =
+        Inventory::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).expect("inventory");
+    let mut device_holds = 0;
+    for entry in &list.long {
+        for hold in long_build::long_holds(entry, &inventory) {
+            if hold.need.takes_slot() {
+                device_holds += 1;
+                let cases = hold.cases.expect("a covered binary names its cases");
+                assert_eq!(
+                    cases.len(),
+                    1,
+                    "{} {}: {cases:?}",
+                    entry.package,
+                    entry.binary
+                );
+            }
+        }
+    }
+    assert!(device_holds > 0);
+    // The two field flythroughs, together 1,282-2,612 s on main, take a hold each.
+    let field = list
+        .long
+        .iter()
+        .find(|entry| entry.binary == "field_occlusion_gpu")
+        .expect("field_occlusion_gpu is listed");
+    let holds = long_build::long_holds(field, &inventory);
+    assert_eq!(
+        holds
+            .iter()
+            .filter(|hold| hold.need == Need::Device)
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn gpu_slot_long_case_counts_come_from_libtest_result_lines() {
+    assert_eq!(
+        long_build::result_count(
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.0s"
+        ),
+        2
+    );
+    assert_eq!(
+        long_build::result_count("test result: FAILED. 1 passed; 1 failed; 3 ignored;"),
+        2
+    );
+    assert_eq!(
+        long_build::result_count("test result: ok. 0 passed; 0 failed;"),
+        0
+    );
+    assert_eq!(long_build::result_count("test a ... ok"), 0);
 }
