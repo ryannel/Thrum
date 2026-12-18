@@ -109,7 +109,19 @@ mod metal {
                     SyntheticMeshChoice::Cube => 0,
                     SyntheticMeshChoice::Mesh(index) => 2 + index,
                 };
-                assert_eq!((row.slot, row.mesh_row, row.mask), (slot.logical_slot(), mesh, 3));
+                // Shadow and ambient bits, plus the engine's motion classes:
+                // bit 3 + k when the slot moved at least 1 cm * 2^k this tick.
+                let step = (0..3)
+                    .map(|axis| (slot.current[3][axis] - slot.previous[3][axis]).powi(2))
+                    .sum::<f32>()
+                    .sqrt();
+                let motion = (0..5u32)
+                    .filter(|&class| step >= 0.01 * (1u32 << class) as f32)
+                    .fold(0u8, |mask, class| mask | (0b1000 << class));
+                assert_eq!(
+                    (row.slot, row.mesh_row, row.mask),
+                    (slot.logical_slot(), mesh, 3 | motion)
+                );
                 let mut model = slot.current;
                 for (position, previous) in model[3][..3].iter_mut().zip(slot.previous[3]) {
                     *position = previous + alpha * (*position - previous);

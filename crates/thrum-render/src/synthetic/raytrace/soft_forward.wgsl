@@ -2,27 +2,39 @@
 @group(1) @binding(20) var soft_values: texture_2d<f32>;
 @group(1) @binding(21) var soft_samples: texture_2d<u32>;
 
-// The engine's mask bit for an entity whose transform changed this tick.
-const RAY_MASK_MOVED: u32 = 8u;
+// The engine's motion classes: mask bit 3 + k marks an entity whose
+// translation changed by at least 1 cm * 2^k this tick.
+const RAY_MASK_MOTION: u32 = 8u;
+const MOTION_CLASSES: u32 = 5u;
+const MOTION_CLASS_METRES: f32 = 0.01;
 
-fn meets_moved(origin: vec3<f32>, direction: vec3<f32>) -> bool {
+fn meets_mover(origin: vec3<f32>, direction: vec3<f32>, mask: u32, reach: f32) -> bool {
     var query: ray_query;
     rayQueryInitialize(&query, scene_structure, RayDesc(RAY_FLAG_FORCE_OPAQUE |
-        RAY_FLAG_TERMINATE_ON_FIRST_HIT, RAY_MASK_MOVED, 0.0, 1e30, origin, direction));
+        RAY_FLAG_TERMINATE_ON_FIRST_HIT, mask, 0.0, reach, origin, direction));
     while rayQueryProceed(&query) {}
     return rayQueryGetCommittedIntersection(&query).kind != RAY_QUERY_INTERSECTION_NONE;
 }
 
-// Whether the Sun's centre or a rim ray meets an entity that moved.
-fn sun_meets_moved(origin: vec3<f32>, direction: vec3<f32>) -> bool {
-    if meets_moved(origin, direction) { return true; }
+// Whether the Sun's centre or a rim ray meets an entity whose shadow here moved
+// further this tick than the soft edge is wide. The edge at distance t is the
+// disc's width there, t * 2 tan(radius), so a caster that moved d casts an
+// outrunning shadow on this fragment when it lies nearer than d / (2 tan r).
+fn shadow_outruns_edge(origin: vec3<f32>, direction: vec3<f32>) -> bool {
     let tangent = normalize(cross(direction, select(vec3(0.0, 1.0, 0.0),
         vec3(1.0, 0.0, 0.0), abs(direction.y) > 0.9)));
     let bitangent = cross(direction, tangent);
-    let rim = array(tangent, -tangent, bitangent, -bitangent);
-    let radius = tan(soft_frame.radius);
-    for (var sample = 0u; sample < soft_frame.rim_rays; sample++) {
-        if meets_moved(origin, normalize(direction + rim[sample] * radius)) { return true; }
+    let rim = array(direction, direction + tangent * tan(soft_frame.radius),
+        direction - tangent * tan(soft_frame.radius), direction + bitangent * tan(soft_frame.radius),
+        direction - bitangent * tan(soft_frame.radius));
+    let width = 2.0 * tan(soft_frame.radius);
+    for (var motion = 0u; motion < MOTION_CLASSES; motion++) {
+        let reach = MOTION_CLASS_METRES * f32(1u << motion) / width;
+        for (var sample = 0u; sample <= soft_frame.rim_rays; sample++) {
+            if meets_mover(origin, normalize(rim[sample]), RAY_MASK_MOTION << motion, reach) {
+                return true;
+            }
+        }
     }
     return false;
 }
@@ -128,15 +140,16 @@ fn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {
         }
         // The history may still describe where a moving caster was. Where
         // today's centre and rim rays, or the oldest retained disc's, meet an
-        // entity that moved, and today's share of the Sun differs from the
-        // history by more than one and a quarter of its steps (a quarter of
-        // the disc at four rim rays), the share is the current shadow. Still
-        // geometry keeps its smooth history, under a moving Sun too, and the
-        // terminator band keeps the pass's verdicts.
+        // entity whose shadow here moved further this tick than the soft edge
+        // is wide, and today's share of the Sun differs from the history by
+        // more than one and a quarter of its steps (a quarter of the disc at
+        // four rim rays), the share is the current shadow. A slow or high
+        // caster's wide penumbra, still geometry under a moving Sun, and the
+        // terminator band keep their smooth history.
         let step = 1.0 / f32(rays + 1u);
         let fresh = (centre + f32(lit)) * step;
-        if !band && abs(soft - fresh) > 1.25 * step && (sun_meets_moved(origin, direction) ||
-            (soft_frame.oldest_sun.w >= 0.0625 && sun_meets_moved(origin, soft_frame.oldest_sun.xyz))) {
+        if !band && abs(soft - fresh) > 1.25 * step && (shadow_outruns_edge(origin, direction) ||
+            (soft_frame.oldest_sun.w >= 0.0625 && shadow_outruns_edge(origin, soft_frame.oldest_sun.xyz))) {
             return fresh;
         }
     }

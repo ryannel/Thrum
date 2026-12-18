@@ -287,10 +287,11 @@ Each is a fact about the thing, and never about a pass. Nothing opaque in the en
 or occluding today, so every active entity and every cooked placement sets both bits. A later contribution
 may clear one for geometry of its own that should not cast or should not occlude.
 
-The engine alone sets bit 3, the **moved bit**, on an entity whose transform changed since the previous tick,
-as its instance row records. Only the soft Sun's forward rays read it, to tell a stale penumbra from a still
-one ([soft Sun shadows](#soft-sun-shadows-wp4), *How long old light may persist*). Contributions never set it; cooked
-placements do not move.
+The engine alone sets bits 3 to 7, the **motion classes**, on an entity whose translation changed since the
+previous tick, as its instance row records: bit 3 + k when it moved at least 1 cm × 2^k. Only the soft Sun's
+forward rays read them, to tell a penumbra its caster has outrun from one that still describes it
+([soft Sun shadows](#soft-sun-shadows-wp4), *How long old light may persist*). Contributions never set them;
+cooked placements do not move. A rotation that does not translate sets none.
 
 Bit 0 does not follow the preparation of Sun shadow maps. The scene's `sun_shadows` switch says only whether
 the Sun casts shadows, and with the map method that its cascades are prepared. A cooked contribution's shadow
@@ -543,14 +544,17 @@ and no other exists.
   remnant of an earlier position shows once the settle length and one more frame have passed, and until then the soft
   edge is displaced by no more than the shadow moved in those frames. That bound holds for still casters. For a moving
   one, where the rim rays are on, a fragment there also counts which of its centre and rim rays reach the
-  Sun now, and asks whether those rays, or the oldest retained disc's, meet an entity that moved (the
-  [moved bit](#the-structure-wp1-wp2)). If one does and the share differs from the history by more than one
+  Sun now, and asks whether those rays, or the oldest retained disc's, meet an entity whose shadow there moved further
+  this tick than the soft edge is wide. The edge at a caster's distance t is the disc's width there,
+  t × 2 tan r, so each [motion class](#the-structure-wp1-wp2) is traced only as far as its distance over
+  that width: a hit within that reach outran its edge. If one does and the share differs from the history by more than one
   and a quarter of its steps (a quarter of the disc at four rim rays), the history describes where the
-  caster was, and the fragment shows the share instead. A caster whose whole shadow is penumbra, thin or
-  high above its receiver, then keeps its shadow under it in that frame. Still geometry, even under a
-  moving Sun, and the terminator band keep their smooth history: there the five rays are too coarse a
-  measure of the disc, since an edge through the disc's centre flips three of them together. WP6 measured
-  the lag this removes and the sunset it leaves unchanged.
+  caster was, and the fragment shows the share instead. A fast caster whose whole shadow is penumbra then
+  keeps its shadow under it in that frame. A slow or high caster's wide penumbra, still geometry even under a
+  moving Sun, and the terminator band keep their smooth history: there the five rays are too coarse a measure
+  of the disc, since an edge through the disc's centre flips three of them together, and a drifting balloon's
+  penumbra replaced by them showed a flickering stepped ring. WP6 measured the lag this removes, the balloons
+  it leaves smooth and the sunset it leaves unchanged.
 
 **What that looks like.** A wide edge moves by a small part of its width in a frame, so its one-frame
 remnant lies inside the edge it has now and reads as part of it. A narrow edge that moves further in a frame
@@ -1117,8 +1121,8 @@ it for each method, and no sentence drawn from it speaks of the whole frame's GP
   records a full extent and a half extent of rays in the valley.
 
 If the soft path's inline ray shows as a tripwire, the named candidate is to trace it only against instances
-that moved, through the moved bit. The moved bit's own rays run only on a fragment whose history holds a
-soft edge its rim rays contradict by more than the tolerance.
+that moved, through the motion classes. Their own rays, each no longer than its class's reach, run only on a
+fragment whose history holds a soft edge its rim rays contradict by more than the tolerance.
 
 - **Under the governor, from WP10.** The second tier pays no ambient ray, filter or receiver pass and half
   the rim rays. The third pays the hard Sun's centre ray and the lamps' rays and nothing else. WP10 records

@@ -24,10 +24,14 @@ pub(super) use hit_radiance::{HitRadianceState, TracedReflectionView};
 pub use normals::RayNormals;
 pub(super) use view::TracedView;
 const SHADOW_AND_AMBIENT: u8 = 0b11;
-/// Ray instance mask bit 3, set by the engine alone on an entity whose
-/// transform changed since the previous tick. The soft Sun's forward rays ask
-/// it whether a stored penumbra can still describe today's shadow.
-const RAY_MASK_MOVED: u8 = 0b1000;
+/// Ray instance mask bits 3 to 7, set by the engine alone: the motion classes.
+/// Bit `3 + k` marks an entity whose translation changed by at least
+/// `MOTION_CLASS_METRES * 2^k` since the previous tick. The soft Sun's forward
+/// rays ask them whether a caster's shadow has moved further than its soft
+/// edge is wide, where a stored penumbra can no longer describe it.
+const RAY_MASK_MOTION: u8 = 0b1000;
+const MOTION_CLASSES: u32 = 5;
+const MOTION_CLASS_METRES: f32 = 0.01;
 const MAX_IDENTITIES: u32 = 1 << 24;
 
 pub(super) async fn prepare(
@@ -389,11 +393,7 @@ impl SceneStructure {
                 let color = scene.entity_reflection_color(mesh, row.material());
                 table.push_instance(device, queue, color, mesh_structure.normals.as_ref());
             }
-            let moved = if row.current == row.previous {
-                0
-            } else {
-                RAY_MASK_MOVED
-            };
+            let moved = motion_classes(row);
             *entry = Some(wgpu::TlasInstance::new(
                 &mesh_structure.blas,
                 transform(row, alpha),
@@ -444,6 +444,15 @@ fn create_tlas(device: &wgpu::Device, capacity: u32) -> wgpu::Tlas {
         flags: wgpu::AccelerationStructureFlags::PREFER_FAST_BUILD,
         update_mode: wgpu::AccelerationStructureUpdateMode::Build,
     })
+}
+
+fn motion_classes(row: &crate::abi::InstanceRecord) -> u8 {
+    let step = glam::Vec3::from_slice(&row.current[3][..3])
+        - glam::Vec3::from_slice(&row.previous[3][..3]);
+    let distance = step.length();
+    (0..MOTION_CLASSES)
+        .filter(|&class| distance >= MOTION_CLASS_METRES * (1u32 << class) as f32)
+        .fold(0, |mask, class| mask | (RAY_MASK_MOTION << class))
 }
 
 fn transform(row: &crate::abi::InstanceRecord, alpha: f32) -> [f32; 12] {
