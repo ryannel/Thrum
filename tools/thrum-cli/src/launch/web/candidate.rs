@@ -59,6 +59,10 @@ pub(super) fn write_inputs(base: &Path, root: &Path, pass: &Value) -> Result<()>
 }
 
 impl Server {
+    pub(in crate::launch) fn serving(&self, number: u64) -> bool {
+        self.edition.lock().expect("game server edition").generation == number
+    }
+
     pub(in crate::launch) fn stopped(&self) -> bool {
         self.thread
             .as_ref()
@@ -302,8 +306,18 @@ mod tests {
         assert!(active.starts_with("HTTP/1.1 200 OK"));
         assert!(active.ends_with("\r\nX-Thrum-Generation: check-8\r\n\r\n"));
         assert!(bridge.ready());
+        assert!(server.serving(7));
+        assert!(!server.serving(8));
         server.edition.lock().expect("game server edition").pending = None;
         assert!(poll(7)?.contains("\r\nX-Thrum-Generation: 7\r\n"));
+        assert!(!server.serving(8));
+        server
+            .edition
+            .lock()
+            .expect("game server edition")
+            .generation = 8;
+        assert!(server.serving(8));
+        assert!(!server.serving(7));
         Ok(())
     }
 

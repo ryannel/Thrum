@@ -94,7 +94,7 @@ impl Live {
         let mut plan = next.since(&self.accepted);
         // A late reply can leave the host on a different program even
         // when a revert exactly matches the last confirmed source.
-        plan.code |= host.native_unconfirmed;
+        plan.code |= host.code_unconfirmed;
         let assets = if plan.code {
             let _gate = watch.admission();
             let assets = self.assets.refresh(&self.base, true)?;
@@ -148,7 +148,7 @@ impl Live {
         }
         self.drawn = generation;
         self.accepted = next;
-        host.native_unconfirmed = false;
+        host.code_unconfirmed = false;
         Ok(reply)
     }
 }
@@ -175,7 +175,11 @@ fn promote_code(
         })?;
         live.changes.verify(edition, changes::Check::Candidate)?;
         let handoff = Instant::now();
-        let reply = server.promote(&host.tools.bridge, cargo, &built.built, &built.pass)?;
+        let outcome = server.promote(&host.tools.bridge, cargo, &built.built, &built.pass);
+        // Hidden validation can refuse the bundle before a switch. Once it
+        // is served, a lost reply can leave the tab running this generation.
+        host.code_unconfirmed |= server.serving(number);
+        let reply = outcome?;
         built.accepted(cargo)?;
         return Ok(Promotion::compiled(
             &built,
@@ -206,14 +210,14 @@ fn promote_code(
             // A definite refusal leaves the previous program in place.
             return Err(refused.to_string().into());
         }
-        host.native_unconfirmed = true;
+        host.code_unconfirmed = true;
         answer?["result"].clone()
     } else {
         // A changed engine cannot be installed into this process. Validate
         // its entry before closing the current window or offscreen host.
         mac_reload::preflight(cargo, &built.built, &built.pass)?;
         built.accepted(cargo)?;
-        host.native_unconfirmed = true;
+        host.code_unconfirmed = true;
         host.native = None;
         drop(host.child.take());
         host.child = Some(Running(native_two_part(
@@ -420,12 +424,12 @@ impl AgentGame {
         let Some(mut live) = self.live.take() else {
             return refusal("this session cannot reload a solo game");
         };
-        let was_unconfirmed = self.native_unconfirmed;
+        let was_unconfirmed = self.code_unconfirmed;
         let result = live.promote(self);
         self.live = Some(live);
         result.unwrap_or_else(|error| {
             let mut item = refusal(&error.to_string());
-            if self.native_unconfirmed {
+            if self.code_unconfirmed {
                 if !was_unconfirmed {
                     item["error_code"] = "reload-unconfirmed".into();
                 }

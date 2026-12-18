@@ -34,8 +34,8 @@ impl AgentGame {
         if web != (command.mode == Mode::Web) {
             return Ok(None);
         }
-        if self.native_unconfirmed {
-            return Err("Confirm the running library with a successful reload before tracing a private replay.".into());
+        if self.code_unconfirmed {
+            return Err("Confirm the running game with a successful reload before tracing a private replay.".into());
         }
         let session = Session::new(&self.session.0)?;
         let tools = tools_page::Server::start(
@@ -80,7 +80,7 @@ impl AgentGame {
             tools,
             watch: std::sync::Arc::clone(&self.watch),
             native: None,
-            native_unconfirmed: false,
+            code_unconfirmed: false,
             session,
             live: None,
         };
