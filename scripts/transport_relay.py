@@ -103,7 +103,8 @@ async def run(args):
             forward(1, data, lambda packet: front.sendto(packet,self.address))
 
     host, port = args.host.rsplit(":", 1)
-    front, _ = await loop.create_datagram_endpoint(Front, local_addr=("127.0.0.1", 0))
+    listen_host, listen_port = args.listen.rsplit(":", 1)
+    front, _ = await loop.create_datagram_endpoint(Front, local_addr=(listen_host, int(listen_port)))
     print(json.dumps({"address": "127.0.0.1:" + str(front.get_extra_info("sockname")[1]),
                       "pid": os.getpid()}), flush=True)
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -136,4 +137,5 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=29721)
     parser.add_argument("--control")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--listen", default="127.0.0.1:0", help="the address clients reach (default: any free port)")
     asyncio.run(run(parser.parse_args()))

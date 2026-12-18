@@ -257,13 +257,13 @@ pub mod prelude {
         Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With,
         WithDisabled, Without, ids, num, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
-    pub use crate::{
-        Keep, Kept, Loaded, Restored, Save, SaveStatus, SaveType, Saves, Saving, Slot,
-    };
     #[cfg(feature = "multiplayer")]
     pub use crate::{
         Invite, Link, Lobby, Multiplayer, Pausing, Peer, Session, SessionState, StandardLobby,
         TestMatch, TestMatchSetup, TestService,
+    };
+    pub use crate::{
+        Keep, Kept, Loaded, Restored, Save, SaveStatus, SaveType, Saves, Saving, Slot,
     };
 }
 

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum run --ios --join <invite link|code|ticket>\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp";
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -167,7 +167,10 @@ pub(crate) fn parse(
                     .map_err(|why| format!("invalid port: {why}"))?;
                 game.bind = Some(std::net::SocketAddr::from(([127, 0, 0, 1], port)).to_string());
             }
-            "--join" if matches!(game.mode, Mode::Mac | Mode::Web) && game.join.is_none() => {
+            "--join"
+                if matches!(game.mode, Mode::Mac | Mode::Web | Mode::Ios)
+                    && game.join.is_none() =>
+            {
                 game.join = Some(argument(&mut input, &option)?);
             }
             "--scene" if game.mode != Mode::Check => {

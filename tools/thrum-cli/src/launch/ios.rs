@@ -402,6 +402,9 @@ fn install_and_launch(
     if let Some(scene) = &command.scene {
         launch.arg("--thrum-scene").arg(scene);
     }
+    if let Some(join) = &command.join {
+        launch.arg("--thrum-join").arg(join);
+    }
     if let Some(link) = link {
         launch
             .arg("--thrum-dev-link")

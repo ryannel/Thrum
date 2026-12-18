@@ -277,7 +277,14 @@ fn picture(
         ui.title("Lobby");
         ui.text(reason);
         if let Some(label) = session.retry_label()
-            && ui.button(label).clicked()
+            && ui
+                .button(label)
+                .pressed_by(if label == "Host again" {
+                    LobbyKeys::HOST
+                } else {
+                    LobbyKeys::JOIN
+                })
+                .clicked()
         {
             session.retry();
         }
