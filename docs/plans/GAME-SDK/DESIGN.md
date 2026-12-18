@@ -8907,8 +8907,10 @@ and no count.
 
 ## An agent's change-and-see loop (WP90, with WP30 and WP93)
 
-Today an agent driving a game through `thrum mcp`, or a maker saving files under `thrum run`, pays tens of
-seconds to minutes between an edit and a picture of what it did:
+For the current workflow and open measurements, see the
+[docking experiment handoff](#docking-experiment-handoff-for-game-sdk).
+The following list describes the starting point **before WP90**, when
+going from an edit to a picture took tens of seconds or minutes.
 
 1. `thrum mcp`'s `agent_game` session (`offscreen`, `mac-metal` and headless `chrome-webgpu`) has no file
    watcher, no `reload` tool and no persistent two-part Mac host, so an agent must `stop` and cold-start from
@@ -9259,6 +9261,47 @@ in the open tab, then fail its digest check on the next launch.
 
 On the Mac, query the compiler version and library directory alongside Cargo,
 and key the host by the resolved graph, compiler and selected engine library.
+
+### Docking experiment handoff for GAME-SDK
+
+Start with [the 400 ms turn](../../sdk/agent.md#try-the-400-ms-turn-on-a-mac).
+The generated game records a live approach, reuses the timed controls,
+rejects an invalid edit and verifies the selected rule after launching
+again. In the example, the stronger brake stops the initial drift in
+three ticks instead of five. Limiting lateral speed to 10 cm per tick
+keeps the usual approach and stops the long hold 49 cm from centre
+with no drift. All 36 tested 400 ms holds docked. Fourteen shorter late
+inputs still missed. Keep this choice in the fixture. The engine supplies
+the comparison and replay.
+
+The [maturity ledger](../../design/maturity.json) separates the results
+from the implementation. On the shared Mac, start from
+`.orchestrate/evidence/GAME-SDK/docking-followup/report.md`.
+Use `commands.md` there to repeat a measurement, `timing.html` to open
+one pair and `recovery/windows.md` for the process and window records.
+
+- **Next Mac check.** The original sleeping display left a visible leased
+  window with zero callbacks through two 120-second attaches. The controlled
+  test paused the initial display link on both releases. The old window
+  never drew. The corrected window submitted after 1.05 s of visibility.
+  A second run answered one attach and replayed all six images in that
+  run's original window. A natural wake on the corrected version still
+  needs observation. Use the watched launch in `commands.md` when the
+  display is already asleep.
+  Check the sleep flag at game start, after waiting for the GPU slot.
+  Keep the original PID and window number through visibility, first
+  submission and the replay. A status reply alone can arrive while hidden.
+  Follow [the window policy](../../CAPTURE.md#unattended-appkit-windows).
+  Leave sleep, wake, placement and lease policy with Platform runtime Mac.
+  Ask the lead before widening seam 18 again or changing seam 19.
+- **Next timing decision.** The four later window pairs include the parallel
+  prebuild. Keep these separate from the 24 original cold pairs. The
+  prebuild helped on cold starts but cost 45 ms per matched warm repeat
+  at the median. For live Rust edits compare compilation, loading and
+  submission separately. The offscreen MCP results were mixed. Reuse the same bytes,
+  turn and pin, reverse the order and retain the slow attempts. A long
+  native load can still dominate one save. Do not treat a timeout as a
+  rejection or skip confirmation on a revert.
 
 ## Tracing one input through a replay (WP91 and WP92)
 

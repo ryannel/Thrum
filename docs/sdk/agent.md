@@ -48,7 +48,9 @@ the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 
 A Mac window needs an active display to receive frame callbacks. If it
 stalls during display sleep, let the pending call finish when the display
-resumes. After an attach timeout, attach again to the same watcher.
+resumes. Check `picture` even if `status` answered. A hidden window can
+answer before its first submission. After an attach timeout, attach again
+to the same watcher.
 An owned Mac window allows 45 seconds for the first status after connection.
 Native code reload waits up to 90 seconds for confirmation. On Mac or Web,
 if a reply reports `unconfirmed: true`, the game may have installed the save. Read
