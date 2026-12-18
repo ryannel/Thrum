@@ -804,20 +804,10 @@
   with no Rust test). Not verified: runs in the script's main-branch checkout, which come after this merge. The lead
   fast-forwards the main checkout so the scheduler reads the 4h line.
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP40/record.md).
-- 2026-12-18 WP41 built. `tools/xtask/src/gpu_slot.rs`: with `THRUM_GPU_SLOT=take`, which only the two settings
-  lines set, `./dev gpu-tests --workspace` and `./dev long-tests` build everything first, then take a `gpu` slot
-  through the orchestrate script's `lock` command (`ORCHESTRATE_SCRIPT`, else the newest installed copy) by running
-  a small holder under `lock gpu`; closing its input releases the slot. `gpu-tests` holds one slot for its device
-  pass (the SDK sprite setup moved ahead of it); `long-tests` builds its long binaries with `--no-run` alongside
-  discovery, then holds one slot per long binary or feature line with a device case and one for the feature-line
-  retries, and none for a binary whose `long:` inventory cases are all CPU. A wait over `THRUM_GPU_SLOT_WAIT_SECS`
-  (900 s and 1200 s on the lines), no `lock` command, or a hold the hold limit ends makes the run 75 unless a case
-  failed. The lines name no lock; timeouts are now 45m and 2h. A revision before WP41 runs `gpu-tests` whole under
-  `lock gpu` and leaves `long-tests` unjudged. Verified: WP41.1's check (eleven `gpu_slot` fixtures with a stand-in
-  `lock`, and the schedule suite); a real settings-line run of `gpu-tests --workspace` whose ledger hold began
-  0.1 s after the last build step and lasted the 297 s device pass (that run exited 1 on
-  `ray_structure_movers_gpu every_record_matches_the_submitted_interpolated_pose`, which passes on main's hourly
-  runs; see the evidence record). Risk, for the lead: the `long:` binary `v1-game field_occlusion_gpu` ran
-  1,350–2,612 s in this week's long-tests logs, so its one-binary hold can reach the 30-minute hold limit; such a
-  run ends unjudged (75), not failed. Either its owner shortens or splits it, or the lead raises the hold limit.
+- 2026-12-18 WP41 built. `tools/xtask/src/gpu_slot.rs`: with `THRUM_GPU_SLOT=take` (set only by the two settings
+  lines, which now name no lock) `gpu-tests --workspace` and `long-tests` build first, then hold a `gpu` slot through
+  the script's `lock` command only for the device pass, or one binary or feature line at a time; 75 on no grant
+  within the line's wait, no `lock` command, or a hold the limit ends. Verified: WP41.1's fixtures and two real
+  settings-line runs whose ledger holds began after the last build step. Risk for the lead: `v1-game
+  field_occlusion_gpu` ran 1,350–2,612 s this week, so its one-binary hold can reach the 30-minute limit (unjudged).
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP41/record.md).
