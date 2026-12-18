@@ -565,7 +565,8 @@ fn gpu_slot_long_holds_split_the_real_list_so_no_hold_runs_two_device_cases() {
         }
     }
     assert!(device_holds > 0);
-    // The two field flythroughs, together 1,282-2,612 s on main, take a hold each.
+    // The field flythroughs (together 1,282-2,612 s on main before WP50 cut the mixed-mesh one into
+    // ten spans) take a hold each: the sprite flythrough and the ten spans.
     let field = list
         .long
         .iter()
@@ -577,7 +578,7 @@ fn gpu_slot_long_holds_split_the_real_list_so_no_hold_runs_two_device_cases() {
             .iter()
             .filter(|hold| hold.need == Need::Device)
             .count(),
-        2
+        11
     );
 }
 
