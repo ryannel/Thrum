@@ -160,11 +160,23 @@ impl RemoteFeed {
         Self(Arc::new(Mutex::new((0, Arc::new(generation)))))
     }
 
-    /// Replace the newest generation; the contribution stages it at its next upload.
-    pub fn publish(&self, generation: RemoteGeneration) {
-        if let Ok(mut latest) = self.0.lock() {
-            *latest = (latest.0 + 1, Arc::new(generation));
+    /// Replace the newest generation; the contribution stages it at its next upload. A
+    /// generation fetched for an older device generation than the newest one held (a late
+    /// response from before a device replacement) is refused and returns `false`.
+    pub fn publish(&self, generation: RemoteGeneration) -> bool {
+        let Ok(mut latest) = self.0.lock() else {
+            return false;
+        };
+        let device = |generation: &RemoteGeneration| {
+            generation
+                .choice()
+                .map(thrum_asset::ProfileChoice::generation)
+        };
+        if device(&generation) < device(&latest.1) {
+            return false;
         }
+        *latest = (latest.0 + 1, Arc::new(generation));
+        true
     }
 
     fn latest(&self) -> Option<(u64, Arc<RemoteGeneration>)> {
@@ -187,6 +199,8 @@ struct Remote {
     filler: Option<staging::Filler>,
     restore: Option<(Arc<RemoteGeneration>, load::RestoreAttempt)>,
     refused_restore: Option<thrum_asset::Head>,
+    /// Feed serial last refused for a different device generation or choice.
+    stale: Option<u64>,
 }
 
 impl Remote {
@@ -207,6 +221,17 @@ impl Remote {
             .as_ref()
             .map(|(generation, _)| (0, Arc::clone(generation)))
             .or_else(|| self.feed.latest());
+        // Bytes fetched for another device generation, or another choice, never publish.
+        let selected = selected.filter(|(serial, generation)| {
+            let foreign = generation
+                .choice()
+                .is_some_and(|choice| *choice != self.loader.choice);
+            if foreign && self.stale != Some(*serial) {
+                self.stale = Some(*serial);
+                self.loader.refuse_choice(generation.choice());
+            }
+            !foreign
+        });
         if let Some((serial, generation)) = selected
             && Some(generation.head()) != self.refused_restore
             && Some((
@@ -362,8 +387,9 @@ pub struct CookedConfig {
     /// How often the loader thread checks the store's `HEAD` for a newly cooked generation.
     /// Default: 20 ms.
     pub poll_interval: Duration,
-    /// Texture profiles to prefer, best first; formats the device cannot sample are skipped.
-    /// Default: `None`, the device's best ([`texture_profiles`]).
+    /// Texture profiles to prefer, best first; formats the device cannot sample are skipped,
+    /// repeats are dropped and Portable stays last. Default: `None`, the device's best.
+    /// A download client takes the same order from [`profile_choice`].
     pub texture_preference: Option<Vec<Profile>>,
 }
 
@@ -565,6 +591,14 @@ pub struct CookedStats {
     pub swaps: Vec<SwapRecord>,
     /// The newest loader failures, at most 64 (the previous set stays drawn).
     pub errors: Vec<String>,
+    /// Typed form of the newest failure that found no product for a logical name in any
+    /// profile tried; its text is also in [`Self::errors`].
+    pub unavailable: Option<thrum_asset::Unavailable>,
+    /// The profile choice of the live device generation's loader, set when it starts.
+    pub profile_choice: Option<thrum_asset::ProfileChoice>,
+    /// Device generation of each fetched generation refused because it was chosen for another
+    /// device generation or another choice (`None`: fetched with no choice). None published.
+    pub refused_choices: Vec<Option<u64>>,
     /// Loader failures recorded since the contribution started, including any no longer in
     /// [`Self::errors`]; a reader that remembers it can tell which entries are new.
     pub failures: u64,
@@ -703,6 +737,24 @@ pub fn wgpu_format(format: Ktx2Format) -> wgpu::TextureFormat {
 /// Texture profiles in preference order: ASTC on Apple GPUs, BC7 elsewhere, portable last.
 pub fn texture_profiles(features: wgpu::Features) -> Vec<Profile> {
     product_profiles(thrum_asset::ProductKind::Texture, features)
+}
+
+/// The ordered profiles device `generation` samples, from its enabled `features` and an explicit
+/// texture `preference`. This is the one calculation: give the same choice to
+/// `thrum_asset::DevClient::choose` before fetching, and the cooked loader of that device
+/// generation binds exactly the products the client fetched.
+pub fn profile_choice(
+    generation: u64,
+    features: wgpu::Features,
+    preference: Option<&[Profile]>,
+) -> thrum_asset::ProfileChoice {
+    thrum_asset::ProfileChoice::new(
+        generation,
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC),
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_BC_SLICED_3D),
+        preference,
+    )
 }
 
 /// Volume profiles: BC4 where sliced-3D BC is supported, else R8.
@@ -1178,7 +1230,7 @@ impl CookedAssets {
         surface: &SceneSurface<'_>,
         pipelines: &draw::Pipelines,
     ) -> load::Loader {
-        let mut loader = self.texture_loader(surface.device);
+        let mut loader = self.texture_loader(surface.device, surface.generation);
         loader.ray_demand = surface.ray_demand;
         loader.ray_hit_radiance_demand = surface.ray_hit_radiance_demand;
         #[cfg(all(feature = "draw-probe", target_os = "macos"))]
@@ -1192,7 +1244,7 @@ impl CookedAssets {
         loader
     }
 
-    fn texture_loader(&self, device: &wgpu::Device) -> load::Loader {
+    fn texture_loader(&self, device: &wgpu::Device, generation: u64) -> load::Loader {
         let features = device.features();
         load::Loader {
             ray_demand: false,
@@ -1210,23 +1262,15 @@ impl CookedAssets {
                 self.config.fault.clone(),
             ),
             config: self.config.clone(),
-            texture_profiles: self.config.texture_preference.clone().map_or_else(
-                || texture_profiles(features),
-                |preferred| {
-                    let supported = texture_profiles(features);
-                    preferred
-                        .into_iter()
-                        .filter(|profile| supported.contains(profile))
-                        .chain([Profile::Portable])
-                        .collect()
-                },
-            ),
-            volume_profiles: volume_profiles(features),
+            choice: profile_choice(generation, features, self.config.texture_preference.as_deref()),
             stats: Arc::clone(&self.stats),
         }
     }
 
     fn start(&self, loader: load::Loader, generation: u64, draw: Option<PreparedCooked>) -> Live {
+        if let Ok(mut stats) = self.stats.lock() {
+            stats.profile_choice = Some(loader.choice.clone());
+        }
         let (ray_queue, ray_hit_radiance, pipelines, secondary_count, current, readback) = draw
             .map_or((None, false, None, 0, None, None), |draw| {
                 (
@@ -1289,6 +1333,7 @@ impl CookedAssets {
                         Some((source.clone()?, load::RestoreAttempt::new(*head)))
                     }),
                     refused_restore: None,
+                    stale: None,
                 };
                 remote = Some(state);
                 None
@@ -1771,7 +1816,7 @@ impl SceneContribution for CookedAssets {
             return Ok(());
         }
         let device = surface.capabilities.site();
-        let loader = self.texture_loader(device);
+        let loader = self.texture_loader(device, generation);
         self.lease.clear();
         self.live = None;
         if let Ok(mut stats) = self.stats.lock() {

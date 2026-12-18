@@ -56,7 +56,15 @@ pub struct DeviceRecipe<'a> {
     pub restriction: Option<&'a DeviceRestriction>,
     /// Explicit opt-in hardware requests for this launch.
     pub hardware: &'a [HardwareRequest],
+    /// Portable requests only: also ask for the adapter's 2D ASTC and BC texture compression,
+    /// so cooked textures can use a compressed profile. Native requests always ask for them.
+    pub compressed_textures: bool,
 }
+
+/// The 2D compressed-texture families a portable request may opt into. Sliced 3D BC stays
+/// native only.
+pub const PORTABLE_TEXTURE_COMPRESSION: wgpu::Features = wgpu::Features::TEXTURE_COMPRESSION_ASTC
+    .union(wgpu::Features::TEXTURE_COMPRESSION_BC);
 
 impl Default for DeviceRecipe<'_> {
     fn default() -> Self {
@@ -65,6 +73,7 @@ impl Default for DeviceRecipe<'_> {
             generation: FIRST_DEVICE_GENERATION,
             restriction: None,
             hardware: &[],
+            compressed_textures: false,
         }
     }
 }
@@ -168,11 +177,61 @@ impl DeviceRecipe<'_> {
         wake: impl Fn(u64) + Send + 'static,
         adjust: impl Fn(&mut wgpu::DeviceDescriptor<'static>),
     ) -> Result<OpenedDevice, HardwareLaunchError> {
-        let (adapter, device, queue, capabilities) = DeviceCapabilities::open_planned_generation(
-            acquire_adapter,
+        let mut acquire_adapter = acquire_adapter;
+        let compressing = std::cell::Cell::new(false);
+        let opened = self
+            .open_planned(&mut acquire_adapter, &adjust, &compressing)
+            .await;
+        let opened = match opened {
+            // Optional compression alone may prevent opening: try once more as a clean
+            // portable request under the same restrictions, keeping the original failure.
+            Err(error @ HardwareLaunchError::Device { .. }) if compressing.get() => {
+                let clean = DeviceRecipe {
+                    compressed_textures: false,
+                    ..*self
+                };
+                clean
+                    .open_planned(&mut acquire_adapter, &adjust, &compressing)
+                    .await
+                    .map_err(|_| error)?
+            }
+            opened => opened?,
+        };
+        let (adapter, device, queue, capabilities) = opened;
+        let watch = DeviceWatch::register(&device, self.generation, wake);
+        Ok(OpenedDevice {
+            adapter,
+            device,
+            queue,
+            capabilities,
+            watch,
+        })
+    }
+
+    async fn open_planned(
+        &self,
+        acquire_adapter: &mut impl AsyncFnMut() -> Result<wgpu::Adapter, wgpu::RequestAdapterError>,
+        adjust: &impl Fn(&mut wgpu::DeviceDescriptor<'static>),
+        compressing: &std::cell::Cell<bool>,
+    ) -> Result<
+        (wgpu::Adapter, wgpu::Device, wgpu::Queue, DeviceCapabilities),
+        HardwareLaunchError,
+    > {
+        DeviceCapabilities::open_planned_generation(
+            async || acquire_adapter().await,
             self.generation,
             self.hardware,
-            |adapter| self.plan(adapter),
+            |adapter| {
+                let planned = self.plan(adapter)?;
+                compressing.set(
+                    self.optional_compression()
+                        && planned
+                            .0
+                            .required_features
+                            .intersects(PORTABLE_TEXTURE_COMPRESSION),
+                );
+                Ok(planned)
+            },
             |adapter, descriptor| {
                 let limits = descriptor.required_limits.clone();
                 let features = descriptor.required_features;
@@ -188,15 +247,11 @@ impl DeviceRecipe<'_> {
                 Ok(())
             },
         )
-        .await?;
-        let watch = DeviceWatch::register(&device, self.generation, wake);
-        Ok(OpenedDevice {
-            adapter,
-            device,
-            queue,
-            capabilities,
-            watch,
-        })
+        .await
+    }
+
+    fn optional_compression(&self) -> bool {
+        matches!(self.profile, DeviceProfile::Portable) && self.compressed_textures
     }
 
     /// Preview the base request before the registry adds named hardware.
@@ -220,13 +275,34 @@ impl DeviceRecipe<'_> {
         ),
         HardwareLaunchError,
     > {
-        let mut features = DeviceCapabilities::requested_timing_features(adapter);
-        if matches!(self.profile, DeviceProfile::Native) {
-            features |= DeviceCapabilities::requested_content_features(adapter);
+        self.plan_offer(adapter.features(), adapter.limits())
+    }
+
+    /// The request for an adapter offering `offered` features and `adapter_limits`.
+    fn plan_offer(
+        &self,
+        offered: wgpu::Features,
+        adapter_limits: wgpu::Limits,
+    ) -> Result<
+        (
+            wgpu::DeviceDescriptor<'static>,
+            (wgpu::Features, wgpu::Limits),
+        ),
+        HardwareLaunchError,
+    > {
+        let mut features = offered & DeviceCapabilities::TIMING_FEATURES;
+        match self.profile {
+            DeviceProfile::Native => features |= offered & DeviceCapabilities::CONTENT_FEATURES,
+            DeviceProfile::Portable if self.compressed_textures => {
+                features |= offered & PORTABLE_TEXTURE_COMPRESSION;
+            }
+            DeviceProfile::Portable => {}
         }
-        let profile_limits = self.profile.limits(adapter);
-        let adapter_limits = adapter.limits();
-        let adapter_features = adapter.features();
+        let profile_limits = match self.profile {
+            DeviceProfile::Native => adapter_limits.clone(),
+            DeviceProfile::Portable => wgpu::Limits::default(),
+        };
+        let adapter_features = offered;
         let (limits, hardware_offer) = if let Some(restriction) = self.restriction {
             let limits = restriction
                 .limits
@@ -448,3 +524,6 @@ pub fn configure_surface(
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

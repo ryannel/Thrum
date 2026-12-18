@@ -1,0 +1,150 @@
+//! WP24: the portable request's texture-compression opt-in, planned against fixed offers.
+
+use super::{DeviceProfile, DeviceRecipe, DeviceRestriction, PORTABLE_TEXTURE_COMPRESSION};
+use crate::capabilities::{DeviceCapabilities, HardwareLaunchError};
+use wgpu::Features as F;
+
+/// Features every offer carries: timing, sliced 3D BC, ASTC HDR and an unrelated feature.
+const ALWAYS: F = F::TIMESTAMP_QUERY
+    .union(F::MAPPABLE_PRIMARY_BUFFERS)
+    .union(F::TEXTURE_COMPRESSION_BC_SLICED_3D)
+    .union(F::TEXTURE_COMPRESSION_ASTC_HDR)
+    .union(F::SHADER_F16);
+
+fn offers() -> [(&'static str, F); 4] {
+    [
+        ("neither", ALWAYS),
+        ("ASTC only", ALWAYS | F::TEXTURE_COMPRESSION_ASTC),
+        ("BC only", ALWAYS | F::TEXTURE_COMPRESSION_BC),
+        (
+            "both",
+            ALWAYS | F::TEXTURE_COMPRESSION_ASTC | F::TEXTURE_COMPRESSION_BC,
+        ),
+    ]
+}
+
+fn adapter_limits() -> wgpu::Limits {
+    wgpu::Limits {
+        max_texture_dimension_2d: 16_384,
+        max_storage_buffers_per_shader_stage: 31,
+        ..wgpu::Limits::default()
+    }
+}
+
+fn plan(
+    recipe: &DeviceRecipe<'_>,
+    offered: F,
+) -> Result<(F, wgpu::Limits), HardwareLaunchError> {
+    recipe
+        .plan_offer(offered, adapter_limits())
+        .map(|(descriptor, _)| (descriptor.required_features, descriptor.required_limits))
+}
+
+#[test]
+fn texture_compression_request_bits_for_every_offer_and_option() {
+    let timing = DeviceCapabilities::TIMING_FEATURES;
+    for (offer, offered) in offers() {
+        for compressed_textures in [false, true] {
+            let portable = DeviceRecipe {
+                profile: DeviceProfile::Portable,
+                compressed_textures,
+                ..Default::default()
+            };
+            let (features, limits) = plan(&portable, offered).expect("portable plan");
+            let compression = if compressed_textures {
+                offered & PORTABLE_TEXTURE_COMPRESSION
+            } else {
+                F::empty()
+            };
+            assert_eq!(
+                features,
+                timing | compression,
+                "portable {offer}, option {compressed_textures}"
+            );
+            assert_eq!(limits, wgpu::Limits::default(), "portable limits unchanged");
+
+            let native = DeviceRecipe {
+                compressed_textures,
+                ..Default::default()
+            };
+            let (features, limits) = plan(&native, offered).expect("native plan");
+            assert_eq!(
+                features,
+                timing | (offered & DeviceCapabilities::CONTENT_FEATURES),
+                "native {offer} ignores the option"
+            );
+            assert_eq!(limits, adapter_limits(), "native limits unchanged");
+        }
+    }
+}
+
+#[test]
+fn texture_compression_restrictions_apply_after_the_offer() {
+    let both = offers()[3].1;
+    let timing = DeviceCapabilities::TIMING_FEATURES;
+    let opted = |restriction: &DeviceRestriction| {
+        plan(
+            &DeviceRecipe {
+                profile: DeviceProfile::Portable,
+                compressed_textures: true,
+                restriction: Some(restriction),
+                ..Default::default()
+            },
+            both,
+        )
+    };
+    // Feature removal takes one family away, whatever the adapter offers.
+    for (removed, kept) in [
+        (F::TEXTURE_COMPRESSION_ASTC, F::TEXTURE_COMPRESSION_BC),
+        (F::TEXTURE_COMPRESSION_BC, F::TEXTURE_COMPRESSION_ASTC),
+        (PORTABLE_TEXTURE_COMPRESSION, F::empty()),
+    ] {
+        let (features, limits) = opted(&DeviceRestriction {
+            remove_features: removed,
+            ..Default::default()
+        })
+        .expect("removal");
+        assert_eq!(features, timing | kept);
+        assert_eq!(limits, wgpu::Limits::default());
+    }
+    // A narrower exact feature set is enabled exactly.
+    let (features, _) = opted(&DeviceRestriction {
+        features: Some(F::TEXTURE_COMPRESSION_BC | F::TIMESTAMP_QUERY),
+        ..Default::default()
+    })
+    .expect("narrower set");
+    assert_eq!(features, F::TEXTURE_COMPRESSION_BC | F::TIMESTAMP_QUERY);
+    // Removing a family the adapter did not offer opens normally with the rest.
+    let (features, _) = plan(
+        &DeviceRecipe {
+            profile: DeviceProfile::Portable,
+            compressed_textures: true,
+            restriction: Some(&DeviceRestriction {
+                remove_features: F::TEXTURE_COMPRESSION_ASTC,
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+        offers()[2].1,
+    )
+    .expect("empty intersection");
+    assert_eq!(features, timing | F::TEXTURE_COMPRESSION_BC);
+    // Without the option a compressed family is outside the portable profile.
+    let refused = plan(
+        &DeviceRecipe {
+            profile: DeviceProfile::Portable,
+            restriction: Some(&DeviceRestriction {
+                features: Some(F::TEXTURE_COMPRESSION_ASTC),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+        both,
+    );
+    assert!(matches!(refused, Err(HardwareLaunchError::InvalidRestriction)));
+    // Sliced 3D BC and unrelated features stay native only.
+    let (features, _) = opted(&DeviceRestriction::default()).expect("plain");
+    assert!(!features.intersects(
+        F::TEXTURE_COMPRESSION_BC_SLICED_3D | F::TEXTURE_COMPRESSION_ASTC_HDR | F::SHADER_F16
+    ));
+}

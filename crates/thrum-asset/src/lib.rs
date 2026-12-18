@@ -44,7 +44,7 @@ mod sheet;
 mod store;
 
 pub use bytes::ProductBytes;
-pub use error::AssetError;
+pub use error::{AssetError, Unavailable};
 #[cfg(target_arch = "wasm32")]
 pub use error::BrowserTransportError;
 pub use font::{FontProduct, FontStrike};
@@ -53,7 +53,7 @@ pub use head::Head;
 pub use ktx2::{Ktx2, Ktx2Format, Ktx2Level};
 pub use manifest::{Manifest, ManifestEntry, nav_tile_name};
 pub use mesh::MeshProduct;
-pub use profile::{ProductKind, Profile, preferred_profiles};
+pub use profile::{ProductKind, Profile, ProfileChoice, preferred_profiles};
 #[cfg(target_arch = "wasm32")]
 pub use remote::BrowserFetch;
 pub use remote::{DevClient, Fetch, FetchReply, RemoteGeneration};

@@ -13,6 +13,7 @@ use std::future::Future;
 
 use crate::{
     AssetError, ContentHash, Head, Manifest, ManifestEntry, ProductBytes, ProductKind, Profile,
+    ProfileChoice,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -47,6 +48,7 @@ pub struct RemoteGeneration {
     head: Head,
     manifest: Manifest,
     products: HashMap<ContentHash, ProductBytes>,
+    choice: Option<ProfileChoice>,
 }
 
 impl RemoteGeneration {
@@ -64,6 +66,13 @@ impl RemoteGeneration {
     pub fn resolve(&self, name: &str, preference: &[Profile]) -> Option<ManifestEntry<'_>> {
         self.manifest
             .resolve_available(name, preference, |hash| self.products.contains_key(hash))
+    }
+
+    /// The device generation's profile choice this generation was fetched for, when the client
+    /// was given one with [`DevClient::choose`]. A loader on any other device generation, or
+    /// with a different choice, refuses it.
+    pub fn choice(&self) -> Option<&ProfileChoice> {
+        self.choice.as_ref()
     }
 
     /// Verified bytes of a product, shared rather than copied. Only products the client's
@@ -91,6 +100,10 @@ pub struct DevClient<F> {
     after: Option<u64>,
     /// Verified products of the resident generation (and its manifest), by content address.
     held: HashMap<ContentHash, ProductBytes>,
+    /// The device generation's choice that preferences come from, if the caller gave one.
+    choice: Option<ProfileChoice>,
+    /// The next poll loads the current publication even when it is already resident.
+    reresolve: bool,
 }
 
 impl<F: Fetch> DevClient<F> {
@@ -116,6 +129,8 @@ impl<F: Fetch> DevClient<F> {
             resident: None,
             after: None,
             held: HashMap::new(),
+            choice: None,
+            reresolve: false,
         })
     }
 
@@ -123,6 +138,38 @@ impl<F: Fetch> DevClient<F> {
     /// [`Manifest::resolve`]. Only the resolved product of each name is fetched.
     pub fn prefer(&mut self, kind: ProductKind, profiles: &[Profile]) {
         self.preferences.insert(kind, profiles.to_vec());
+    }
+
+    /// Fetch for a device generation's profile choice, replacing the texture, sprite-sheet,
+    /// font and volume preferences. The next poll resolves the current publication again even
+    /// when its `HEAD` is unchanged, fetching only bytes not already held and verified, and every
+    /// later generation carries this choice. A choice for an older device generation than the
+    /// current one is refused and returns `false`.
+    pub fn choose(&mut self, choice: &ProfileChoice) -> bool {
+        if self
+            .choice
+            .as_ref()
+            .is_some_and(|current| current.generation() > choice.generation())
+        {
+            return false;
+        }
+        for kind in [
+            ProductKind::Texture,
+            ProductKind::SpriteSheet,
+            ProductKind::Font,
+            ProductKind::Volume,
+        ] {
+            self.preferences.insert(kind, choice.profiles(kind).to_vec());
+        }
+        self.choice = Some(choice.clone());
+        self.reresolve = true;
+        self.after = None;
+        true
+    }
+
+    /// The device generation's choice the client fetches for.
+    pub fn choice(&self) -> Option<&ProfileChoice> {
+        self.choice.as_ref()
     }
 
     /// Also fetch the portable variant of a named colour texture on subsequent
@@ -169,7 +216,7 @@ impl<F: Fetch> DevClient<F> {
             self.after = Some(self.after.unwrap_or(0));
             return Ok(None);
         };
-        if !is_newer(self.resident, &head) {
+        if !self.reresolve && !is_newer(self.resident, &head) {
             return Ok(None);
         }
         // The server orders publications by generation alone; poll beyond this one even if its
@@ -215,10 +262,12 @@ impl<F: Fetch> DevClient<F> {
         self.held.clone_from(&products);
         self.held.insert(head.manifest, manifest_bytes);
         self.resident = Some((head.epoch, head.generation));
+        self.reresolve = false;
         Ok(RemoteGeneration {
             head,
             manifest,
             products,
+            choice: self.choice.clone(),
         })
     }
 }

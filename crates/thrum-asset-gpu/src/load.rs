@@ -337,8 +337,8 @@ pub(crate) struct Loader {
     /// This device generation's bounded staging.
     pub(crate) ring: StagingRing,
     pub(crate) config: CookedConfig,
-    pub(crate) texture_profiles: Vec<Profile>,
-    pub(crate) volume_profiles: Vec<Profile>,
+    /// The one profile choice of this device generation, shared with download clients.
+    pub(crate) choice: thrum_asset::ProfileChoice,
     pub(crate) stats: Arc<Mutex<CookedStats>>,
 }
 
@@ -595,6 +595,28 @@ impl Loader {
         }
     }
 
+    /// A typed refusal for a logical name no tried profile supplied. The loader's report keeps
+    /// it, typed, beside the failure text.
+    pub(crate) fn unavailable(&self, reader: &'static str, name: &str, attempts: &[Profile]) -> AssetError {
+        let unavailable = thrum_asset::Unavailable {
+            reader,
+            name: name.to_owned(),
+            attempts: attempts.to_vec(),
+        };
+        if let Ok(mut stats) = self.stats.lock() {
+            stats.unavailable = Some(unavailable.clone());
+        }
+        AssetError::Unavailable(unavailable)
+    }
+
+    /// Note a fetched generation refused because it was chosen for another device generation
+    /// or another profile choice. It never publishes, and is not a loader failure.
+    pub(crate) fn refuse_choice(&self, choice: Option<&thrum_asset::ProfileChoice>) {
+        if let Ok(mut stats) = self.stats.lock() {
+            stats.refused_choices.push(choice.map(thrum_asset::ProfileChoice::generation));
+        }
+    }
+
     /// Record a failure once: a repeating error (an unreadable HEAD polled every interval) is
     /// kept as one entry, and the list stays bounded.
     pub(crate) fn fail(&self, stop: &AtomicBool, reason: &str) {
@@ -763,7 +785,6 @@ impl Loader {
         scale: u32,
         confirmed: &Confirmed,
     ) -> Result<(Opened, Option<Profile>, Option<Profile>), AssetError> {
-        let missing = || AssetError::Malformed("asset unavailable in the requested profiles");
         let mut opened = Opened {
             leased: Vec::new(),
             meshes: Vec::new(),
@@ -777,11 +798,13 @@ impl Loader {
         for placement in &self.config.meshes {
             let mesh = source
                 .resolve(&placement.mesh, &[Profile::Portable])
-                .ok_or_else(missing)?
+                .ok_or_else(|| self.unavailable("mesh", &placement.mesh, &[Profile::Portable]))?
                 .product;
             let texture = source
-                .resolve(&placement.texture, &self.texture_profiles)
-                .ok_or_else(missing)?;
+                .resolve(&placement.texture, self.choice.textures())
+                .ok_or_else(|| {
+                    self.unavailable("base colour", &placement.texture, self.choice.textures())
+                })?;
             texture_profile = Some(texture.profile);
             let mesh_product =
                 if confirmed.meshes.contains_key(&mesh) || (pinned && !seen_meshes.insert(mesh)) {
@@ -800,10 +823,11 @@ impl Loader {
                 .as_deref()
                 .map(|name| {
                     self.open_detail(source, name, confirmed, &mut opened.details)
-                        .map_err(|error| {
-                            AssetError::Io(std::io::Error::other(format!(
+                        .map_err(|error| match error {
+                            AssetError::Unavailable(_) => error,
+                            error => AssetError::Io(std::io::Error::other(format!(
                                 "detail normal {name}: {error}"
-                            )))
+                            ))),
                         })
                 })
                 .transpose()?;
@@ -843,8 +867,8 @@ impl Loader {
         let mut volume_profile = None;
         if let Some(placement) = &self.config.volume {
             let entry = source
-                .resolve(&placement.name, &self.volume_profiles)
-                .ok_or_else(missing)?;
+                .resolve(&placement.name, self.choice.volumes())
+                .ok_or_else(|| self.unavailable("volume", &placement.name, self.choice.volumes()))?;
             volume_profile = Some(entry.profile);
             let product =
                 self.open_texture(source, confirmed, &entry.product, ProductKind::Volume)?;
@@ -865,16 +889,13 @@ impl Loader {
                 }
             };
             let profiles = if kind == ProductKind::Volume {
-                &self.volume_profiles
+                self.choice.volumes()
             } else {
-                &self.texture_profiles
+                self.choice.textures()
             };
-            let entry = source.resolve(&request.name, profiles).ok_or_else(|| {
-                AssetError::Io(std::io::Error::other(format!(
-                    "lease {}: unavailable in requested profiles",
-                    request.name
-                )))
-            })?;
+            let entry = source
+                .resolve(&request.name, profiles)
+                .ok_or_else(|| self.unavailable("lease", &request.name, profiles))?;
             if entry.kind != kind {
                 return Err(AssetError::Io(std::io::Error::other(format!(
                     "lease {}: expected {kind:?}, found {:?}",
@@ -893,10 +914,7 @@ impl Loader {
                 )))
             })?;
             let portable_hash = source.portable_hash(&request.name).ok_or_else(|| {
-                AssetError::Io(std::io::Error::other(format!(
-                    "lease {}: portable product unavailable",
-                    request.name
-                )))
+                self.unavailable("lease portable companion", &request.name, &[Profile::Portable])
             })?;
             opened
                 .leased
@@ -943,7 +961,10 @@ impl Loader {
             for (index, name) in rows.names.iter().enumerate() {
                 let hash = source
                     .resolve(name, &[Profile::Portable])
-                    .ok_or_else(|| format!("mesh row {name}: missing product"))?
+                    .ok_or_else(|| {
+                        self.unavailable("mesh row", name, &[Profile::Portable])
+                            .to_string()
+                    })?
                     .product;
                 let geometry = if let Some((_, geometry)) =
                     shown.get(index).filter(|(previous, _)| *previous == hash)
@@ -1043,7 +1064,10 @@ impl Loader {
                             set.texture_profile.get_or_insert(profile);
                             binding
                         })
-                        .map_err(|error| format!("row base colour {name}: {error}"))
+                        .map_err(|error| match error {
+                            AssetError::Unavailable(unavailable) => unavailable.to_string(),
+                            error => format!("row base colour {name}: {error}"),
+                        })
                     })
                     .transpose()?;
                 set.row_base_colours.push(binding);
@@ -1067,11 +1091,17 @@ impl Loader {
         let mut placements = Vec::with_capacity(self.config.skinned.len());
         let mut skins = HashMap::<SkinHashes, Arc<SkinResident>>::new();
         let hash = |name: &str, kind, profiles: &[Profile]| {
-            source
-                .resolve(name, profiles)
-                .filter(|entry| entry.kind == kind)
-                .map(|entry| entry.product)
-                .ok_or_else(|| format!("cooked skin: missing {kind:?} {name}"))
+            let entry = source.resolve(name, profiles).ok_or_else(|| {
+                self.unavailable("cooked skin", name, profiles).to_string()
+            })?;
+            if entry.kind == kind {
+                Ok(entry.product)
+            } else {
+                Err(format!(
+                    "cooked skin {name}: expected {kind:?}, found {:?}",
+                    entry.kind
+                ))
+            }
         };
         for placement in &self.config.skinned {
             let portable = &[Profile::Portable];
@@ -1120,7 +1150,7 @@ impl Loader {
             let texture_hash = hash(
                 &placement.geometry.texture,
                 ProductKind::Texture,
-                &self.texture_profiles,
+                self.choice.textures(),
             )?;
             let opened = if textures.contains_key(&texture_hash) {
                 None
@@ -1168,13 +1198,12 @@ impl Loader {
         selected: &mut HashMap<(ContentHash, ContentHash), RowBaseColour>,
         plan: &mut StagingPlan,
     ) -> Result<(RowBaseColour, Profile), AssetError> {
-        let missing = AssetError::Malformed("texture unavailable in requested profiles");
         let entry = source
-            .resolve(name, &self.texture_profiles)
-            .ok_or(missing)?;
-        let portable = source
-            .resolve(name, &[Profile::Portable])
-            .ok_or(AssetError::Malformed("portable texture unavailable"))?;
+            .resolve(name, self.choice.textures())
+            .ok_or_else(|| self.unavailable("row base colour", name, self.choice.textures()))?;
+        let portable = source.resolve(name, &[Profile::Portable]).ok_or_else(|| {
+            self.unavailable("row opacity companion", name, &[Profile::Portable])
+        })?;
         if entry.kind != ProductKind::Texture || portable.kind != ProductKind::Texture {
             return Err(AssetError::Malformed("expected a 2D colour texture"));
         }

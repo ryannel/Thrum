@@ -42,10 +42,8 @@ impl Loader {
         opened: &mut HashMap<ContentHash, Option<Ktx2>>,
     ) -> Result<(ContentHash, Profile), AssetError> {
         let entry = source
-            .resolve(name, &self.texture_profiles)
-            .ok_or(AssetError::Malformed(
-                "texture unavailable in requested profiles",
-            ))?;
+            .resolve(name, self.choice.textures())
+            .ok_or_else(|| self.unavailable("detail normal", name, self.choice.textures()))?;
         if entry.kind != ProductKind::Texture {
             return Err(AssetError::Malformed("expected a 2D texture product"));
         }

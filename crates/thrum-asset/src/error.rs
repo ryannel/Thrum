@@ -1,5 +1,32 @@
 use std::fmt;
 
+use crate::Profile;
+
+/// A logical name that no tried profile could supply. It carries the reader that asked, the name
+/// and the profiles tried, in order, so a game can report exactly what was unavailable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unavailable {
+    /// The reader that needed the product, such as `base colour` or `lease`.
+    pub reader: &'static str,
+    /// Logical name in the manifest.
+    pub name: String,
+    /// Profiles tried, best first.
+    pub attempts: Vec<Profile>,
+}
+
+impl fmt::Display for Unavailable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} {}: unavailable; tried ", self.reader, self.name)?;
+        for (index, profile) in self.attempts.iter().enumerate() {
+            if index > 0 {
+                f.write_str(", ")?;
+            }
+            f.write_str(profile.name())?;
+        }
+        Ok(())
+    }
+}
+
 /// Failure to read, map or validate a cooked product. Runtime callers keep their previous
 /// resident generation when any of these occur.
 #[derive(Debug)]
@@ -21,6 +48,8 @@ pub enum AssetError {
     /// Browser fetch or body reading rejected with an original JavaScript value.
     #[cfg(target_arch = "wasm32")]
     BrowserTransport(BrowserTransportError),
+    /// A logical name had no product in any profile tried.
+    Unavailable(Unavailable),
 }
 
 impl fmt::Display for AssetError {
@@ -37,6 +66,7 @@ impl fmt::Display for AssetError {
             Self::Transport(what) => write!(f, "dev server request failed: {what}"),
             #[cfg(target_arch = "wasm32")]
             Self::BrowserTransport(error) => write!(f, "dev server request failed: {error}"),
+            Self::Unavailable(unavailable) => unavailable.fmt(f),
         }
     }
 }

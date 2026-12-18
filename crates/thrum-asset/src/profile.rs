@@ -132,3 +132,71 @@ pub fn preferred_profiles(
     order.push(Profile::Portable);
     order
 }
+
+/// The ordered profiles one device generation samples, chosen once from its enabled features and
+/// the caller's explicit preference. A download client and the GPU loader take the same choice,
+/// so the bytes fetched for a logical name are the bytes the loader binds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProfileChoice {
+    generation: u64,
+    textures: Vec<Profile>,
+    volumes: Vec<Profile>,
+}
+
+impl ProfileChoice {
+    /// Choose for device `generation` with these enabled compression families. Without a
+    /// preference textures take ASTC, then BC, then Portable, omitting disabled formats. An
+    /// explicit preference keeps its supported profiles in its own order, once each, and always
+    /// ends with Portable. Volumes keep their existing rule.
+    pub fn new(
+        generation: u64,
+        astc: bool,
+        bc: bool,
+        sliced_bc: bool,
+        preference: Option<&[Profile]>,
+    ) -> Self {
+        let supported = preferred_profiles(ProductKind::Texture, astc, bc, sliced_bc);
+        let textures = preference.map_or_else(
+            || supported.clone(),
+            |preferred| {
+                let mut order = Vec::with_capacity(supported.len());
+                for profile in preferred.iter().chain([&Profile::Portable]) {
+                    if supported.contains(profile) && !order.contains(profile) {
+                        order.push(*profile);
+                    }
+                }
+                order
+            },
+        );
+        Self {
+            generation,
+            textures,
+            volumes: preferred_profiles(ProductKind::Volume, astc, bc, sliced_bc),
+        }
+    }
+
+    /// Device generation the choice belongs to.
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// Ordered profiles for 2D colour, detail, sprite-sheet and font products.
+    pub fn textures(&self) -> &[Profile] {
+        &self.textures
+    }
+
+    /// Ordered profiles for volume products.
+    pub fn volumes(&self) -> &[Profile] {
+        &self.volumes
+    }
+
+    /// Ordered profiles to resolve a product of `kind` with. Profile-independent kinds, such as
+    /// meshes, use [`Profile::Portable`] alone.
+    pub fn profiles(&self, kind: ProductKind) -> &[Profile] {
+        match kind {
+            ProductKind::Texture | ProductKind::SpriteSheet | ProductKind::Font => &self.textures,
+            ProductKind::Volume => &self.volumes,
+            _ => &[Profile::Portable],
+        }
+    }
+}

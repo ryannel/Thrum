@@ -448,3 +448,5 @@ fn generations_never_go_backwards_within_an_epoch() {
     assert_eq!(block_on(client.poll()).unwrap().unwrap().head().epoch, 10);
     assert_eq!(client.resident(), Some((10, 1)));
 }
+
+mod choice;

@@ -12,7 +12,8 @@ mod recipe;
 pub use apple::drawable_extent;
 pub use device::{
     DeviceProfile, DeviceRecipe, DeviceRestriction, DeviceWatch, FIRST_DEVICE_GENERATION,
-    OpenedDevice, PREFERRED_SDR_FORMAT, SurfaceConfigError, configure_surface, sdr_surface_config,
+    OpenedDevice, PORTABLE_TEXTURE_COMPRESSION, PREFERRED_SDR_FORMAT, SurfaceConfigError,
+    configure_surface, sdr_surface_config,
     sdr_surface_format,
 };
 #[cfg(not(target_arch = "wasm32"))]
@@ -240,17 +241,20 @@ impl DeviceCapabilities {
     /// device. The enabled result is captured in this record afterward.
     #[must_use]
     pub fn requested_timing_features(adapter: &wgpu::Adapter) -> wgpu::Features {
-        adapter.features()
-            & (wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS)
+        adapter.features() & Self::TIMING_FEATURES
     }
+    /// Timing features every profile requests where offered.
+    pub const TIMING_FEATURES: wgpu::Features =
+        wgpu::Features::TIMESTAMP_QUERY.union(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS);
+    /// Compressed-texture families a native request asks for where offered.
+    pub const CONTENT_FEATURES: wgpu::Features = wgpu::Features::TEXTURE_COMPRESSION_ASTC
+        .union(wgpu::Features::TEXTURE_COMPRESSION_BC)
+        .union(wgpu::Features::TEXTURE_COMPRESSION_BC_SLICED_3D);
     /// Compressed-texture families the adapter offers, so cooked content can use its native
     /// profile (ASTC on Apple GPUs, BC on desktop) instead of the uncompressed portable one.
     #[must_use]
     pub fn requested_content_features(adapter: &wgpu::Adapter) -> wgpu::Features {
-        adapter.features()
-            & (wgpu::Features::TEXTURE_COMPRESSION_ASTC
-                | wgpu::Features::TEXTURE_COMPRESSION_BC
-                | wgpu::Features::TEXTURE_COMPRESSION_BC_SLICED_3D)
+        adapter.features() & Self::CONTENT_FEATURES
     }
     /// Capture the adapter and enabled device at platform creation. This mints
     /// the generation's [`DeviceSite`]; capture each generation once.

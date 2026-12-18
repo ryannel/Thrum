@@ -331,6 +331,7 @@ impl Gpu {
             generation,
             restriction: Some(&restriction),
             hardware: requests,
+            ..Default::default()
         };
         let mut admitted = Some(self.adapter.clone());
         let thrum_render::capabilities::OpenedDevice {
