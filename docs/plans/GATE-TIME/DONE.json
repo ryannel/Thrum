@@ -1961,7 +1961,7 @@
     {
       "id": "WP50",
       "name": "Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "As careful as a test-suite reduction in a well-kept engine such as Bevy or wgpu: the run gets shorter, every assertion that was made is still made somewhere that runs, and anyone can see where.",
       "items": [
         {
