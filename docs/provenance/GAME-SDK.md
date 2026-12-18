@@ -1,5 +1,28 @@
 # Game SDK provenance
 
+## Berth 07 steering experiment
+
+The [reproduction package](../../.orchestrate/evidence/GAME-SDK/docking-loop/example/narrows.zip)
+starts from `thrum new narrows --template 2d`. Its Rust rules, HUD, harbour, channel data, shader,
+input schedule and comparison script were written for this exercise. The [package notes][narrows]
+give the command to run the four steering variants, keep the selected rules and check them in a new game. The
+[short template exercise](../sdk/agent.md#repeat-a-turn-from-the-same-tick) works independently.
+
+| Input | SHA-256 |
+|---|---|
+| [Template ship](../../tools/thrum-cli/templates/2d/assets/ship/ship.png) | `83d942337cfb620d6c2e11613d7971325df26e2ea72f150caaca5ff8b1a8f0a2` |
+| [WP90 Starboard ship](../../.orchestrate/evidence/GAME-SDK/WP90/starboard/reskinned.png) | `eedd82cc151f3d67e1b61209062688b62bd662e0e78577032d22d1c367ac30c7` |
+| `narrows.zip` | `f444d4df1a47ae1ce12e199d01caacb98a6a197e645fd762930099eef0a78034` |
+
+Both ship images use the template's 24 × 24 sheet. The package includes the Thrum MIT notice.
+The [run records][narrows-runs] keep the trial sources, tool versions, submitted images and review.
+The package was unpacked and run locally. Adding the licence and source notes left the 19 tested files unchanged. These records live on the shared Mac without a remote copy.
+
+[narrows]: ../../.orchestrate/evidence/GAME-SDK/docking-loop/example/README.md
+[narrows-runs]: ../../.orchestrate/evidence/GAME-SDK/docking-loop/report.md
+
+## SDK crowd
+
 The SDK crowd is authored in this repository from the GAME-SDK design's Example E. It uses
 the SDK's public API and includes no imported game code or assets. The hand-written
 `crowd-2d` implementation supplies the paired cost baseline and keeps its own retained traces.
