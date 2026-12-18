@@ -295,9 +295,13 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **The risk the selection accepts.** A path assembled at run time, an undeclared guard or script input,
   a downstream behaviour change or another feature combination can escape a merge. The next hourly CPU
   run covers these on main. Detection time includes admission and execution. Attribution can take longer.
-  If a failing test is outside the change's reach, inspect `python3 "$ORCHESTRATE_SCRIPT" main-check workspace-tests`.
-  A confirmed main failure belongs with the first failing commit. Follow the main-broken procedure and
-  leave the unrelated test intact.
+  From `GATE-TIME` WP39 a check on main's tip judges only what differs from its nearest passing ancestor,
+  the nearest commit with an entry in the shared pass record, and runs nothing when the tip's own tree has
+  one. So a test that fails on main outside a merge's selection no longer fails other modules' Ready for
+  Review, and the script's run on main after a failed merge no longer finds it: `workspace-tests` is where
+  such a test is found. If a failing test is outside the change's reach, inspect
+  `python3 "$ORCHESTRATE_SCRIPT" main-check workspace-tests`. A confirmed main failure belongs with the first
+  failing commit. Follow the main-broken procedure and leave the unrelated test intact.
 - <a id="what-keeps-the-merge-tier-fast"></a>**What keeps the merge tier fast.** `./dev check` runs tests side by side and ends with the time of each of
   its steps and its ten slowest tests, and from `GATE-TIME` WP12 with the summed time of its tests and of its GPU
   tests. Those are reports: nothing fails on how long a check takes, because checks run beside builders. The following

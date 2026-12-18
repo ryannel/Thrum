@@ -3895,3 +3895,12 @@ xtask::bin/xtask	cross_target::tests::windows_type_check_environment_names_only_
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_are_identical_across_preparations	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_replace_only_a_missing_or_changed_entry	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	selection::steps::tests::windows_type_check_runs_on_macos_when_the_change_compiles_rust	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_tip_with_its_own_entry_runs_nothing_and_names_the_entry	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_plans_only_change_since_the_ancestor_runs_no_rust_test	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_package_change_since_the_ancestor_selects_it_and_its_dependents	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_shared_input_since_the_ancestor_runs_the_whole_workspace	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_without_an_entry_in_the_search_runs_the_whole_workspace_and_says_why	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_keeps_no_entry_for_a_failed_stopped_unjudged_narrowed_or_dirty_run	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_entry_from_one_worktree_is_read_from_another_after_the_first_is_removed	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_entry_that_cannot_be_parsed_is_absent	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	pass_record::tests::pass_record_checkout_that_differs_from_main_takes_its_change_from_the_merge_base	cpu	workspace	tools/xtask/src/pass_record/tests.rs

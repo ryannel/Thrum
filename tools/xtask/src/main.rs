@@ -23,6 +23,7 @@ mod merge_build_overlap;
 mod merge_capacity;
 mod merge_retry;
 mod nextest;
+mod pass_record;
 mod scoped;
 mod selection;
 
@@ -1235,6 +1236,32 @@ const DRAW_PROBE_TESTS: &str = ".config/draw-probe-tests.txt";
 /// slowest tests. With `all`, as `./dev check-all`, every test binary of the
 /// workspace runs. A known merge change runs fast CPU cases in the owning packages and declared readers.
 fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Error>> {
+    // GATE-TIME WP39: only a whole, plain `./dev check` reads or writes the pass record.
+    let command = pass_record::command(all, replay);
+    let chosen = match command {
+        Some(_) => match selection::CheckSelection::for_checkout(root) {
+            Ok(chosen) => Some(chosen),
+            Err(entry) => {
+                writeln!(
+                    std::io::stdout().lock(),
+                    "{}",
+                    pass_record::Judged::passed_line(&entry)
+                )?;
+                return Ok(0);
+            }
+        },
+        None => None,
+    };
+    pass_record::record_run(root, command, || run_check(root, all, replay, chosen))
+}
+
+/// The steps of `./dev check`, on `chosen` when the caller has already selected for the checkout.
+fn run_check(
+    root: &Path,
+    all: bool,
+    replay: Option<&str>,
+    mut checkout: Option<selection::CheckSelection>,
+) -> Result<u8, Box<dyn Error>> {
     let started = std::time::Instant::now();
     require_nextest()?;
     let store = root.join(NEXTEST_STORE);
@@ -1269,8 +1296,16 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
                      cases) and every script suite, whatever changed; `./dev gpu-tests --workspace` \
                      covers the displaced device cases"
                 ))
+            } else if let Some(selection) = checkout.take() {
+                selection
             } else {
-                selection::CheckSelection::for_checkout(root)
+                selection::CheckSelection::for_checkout(root).unwrap_or_else(|entry| {
+                    selection::CheckSelection::whole(format!(
+                        "the checkout's tree has the pass entry {} but no selection was made \
+                         before the run",
+                        entry.path.display()
+                    ))
+                })
             };
             cpu_cases = match &selection.direct {
                 Some(names) => inventory.workspace_cases(false, Some(names)),
@@ -1586,7 +1621,10 @@ fn draw_probe_tests(record: &mut CheckRecord, store: &Path) -> TaskResult {
 /// `--paths`, for the paths on standard input, one to a line, against the checkout's graph.
 fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
     let lines = match flag {
-        None => selection::CheckSelection::for_checkout(root).lines,
+        None => match selection::CheckSelection::for_checkout(root) {
+            Ok(chosen) => chosen.lines,
+            Err(entry) => vec![pass_record::Judged::passed_line(&entry)],
+        },
         Some("--paths") => {
             let mut input = String::new();
             std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)?;

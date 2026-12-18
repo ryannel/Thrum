@@ -187,7 +187,7 @@ fn step_selection_runs_every_step_when_the_change_cannot_be_computed() {
     // A folder that is no Git checkout has no merge base with main.
     let dir = std::env::temp_dir().join(format!("xtask-step-selection-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let selection = CheckSelection::for_checkout(&dir);
+    let selection = CheckSelection::for_checkout(&dir).expect("no pass entry outside Git");
     std::fs::remove_dir_all(&dir).unwrap();
     assert_every_step(&selection);
 }

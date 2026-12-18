@@ -2,7 +2,8 @@
 //! binaries a change can reach, by Cargo's own graph, the path rules and the declared edges.
 //!
 //! The change is every path that differs between the checkout and its merge base with the main
-//! branch, uncommitted and untracked paths included. Compute the dependency reach used by
+//! branch, uncommitted and untracked paths included. A checkout that equals main instead takes
+//! what differs from its nearest ancestor in the pass record (`crate::pass_record`, WP39). Compute the dependency reach used by
 //! device proofs separately from the fast CPU packages in `scoped`. Both use the same path rules
 //! and declared reads. Unknown paths fall back to all packages in the tier.
 
@@ -861,7 +862,7 @@ fn select_with_feature_packages(
     Selection::Packages(chosen)
 }
 
-fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -878,17 +879,26 @@ fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     Ok(output.stdout)
 }
 
-fn nul_paths(bytes: &[u8]) -> impl Iterator<Item = String> + '_ {
+pub(crate) fn nul_paths(bytes: &[u8]) -> impl Iterator<Item = String> + '_ {
     bytes
         .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())
         .map(|path| String::from_utf8_lossy(path).into_owned())
 }
 
+/// A checkout's change against `main`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Change {
+    /// The merge base with `main`, and every path that differs between the checkout and it.
+    Differs { base: String, paths: Vec<String> },
+    /// Nothing differs from the merge base `base`, as on main itself.
+    Equal { base: String },
+}
+
 /// The change: the merge base with `main`, and every path that differs between the checkout and
 /// it, uncommitted and untracked paths included. A renamed file counts at both its paths. An
 /// error says why the change cannot be computed, and the check then runs the whole workspace.
-pub(crate) fn change(dir: &Path, main: &str) -> Result<(String, Vec<String>), String> {
+pub(crate) fn change(dir: &Path, main: &str) -> Result<Change, String> {
     let base = git(dir, &["merge-base", "HEAD", main])
         .map_err(|error| format!("this checkout has no merge base with {main} ({error})"))?;
     let base = String::from_utf8_lossy(&base).trim().to_owned();
@@ -902,11 +912,12 @@ pub(crate) fn change(dir: &Path, main: &str) -> Result<(String, Vec<String>), St
         &["ls-files", "--others", "--exclude-standard", "-z"],
     )?));
     if paths.is_empty() {
-        return Err(format!(
-            "this checkout does not differ from {main}, as on main itself"
-        ));
+        return Ok(Change::Equal { base });
     }
-    Ok((base, paths.into_iter().collect()))
+    Ok(Change::Differs {
+        base,
+        paths: paths.into_iter().collect(),
+    })
 }
 
 /// The Rust test and script-suite selections, with the lines printed by both entry points.
@@ -922,16 +933,15 @@ pub(crate) struct CheckSelection {
 const MAIN_ONLY: &str = "Hourly workspace-tests runs SDK fixtures, feature cases, doctests, refusal controls, external game rules, exact-baseline, cache, admission, merge-window and display-host drills. The reference guard still runs here.";
 
 impl CheckSelection {
-    pub(crate) fn for_checkout(dir: &Path) -> Self {
-        let (base, paths) = match change(dir, MAIN_BRANCH) {
-            Ok(change) => change,
-            Err(why) => return Self::whole(why),
-        };
-        let whence = format!(
-            "differ from the merge base {} with {MAIN_BRANCH}",
-            base.get(..12).unwrap_or(&base)
-        );
-        Self::for_paths(dir, &paths, &whence)
+    /// The selection for what a check on this checkout judges (GATE-TIME WP39), or the pass entry
+    /// it relies on when the checkout equals main and its own tree has one, so nothing runs.
+    pub(crate) fn for_checkout(dir: &Path) -> Result<Self, crate::pass_record::Entry> {
+        use crate::pass_record::{Judged, judged};
+        match judged(dir, MAIN_BRANCH, "check") {
+            Judged::Passed(entry) => Err(entry),
+            Judged::Change { whence, paths, .. } => Ok(Self::for_paths(dir, &paths, &whence)),
+            Judged::Whole(why) => Ok(Self::whole(why)),
+        }
     }
 
     pub(crate) fn for_paths(dir: &Path, paths: &[String], whence: &str) -> Self {
@@ -1085,8 +1095,8 @@ pub(crate) fn report(
 #[cfg(test)]
 mod tests {
     use super::{
-        Graph, MAIN_BRANCH, Package, Rule, Selection, TRACKED_EVIDENCE, change, declared_edges,
-        rule, select,
+        Change, Graph, MAIN_BRANCH, Package, Rule, Selection, TRACKED_EVIDENCE, change,
+        declared_edges, rule, select,
     };
     use std::path::Path;
 
@@ -1427,8 +1437,10 @@ mod tests {
         let no_base = change(&dir, MAIN_BRANCH).unwrap_err();
         assert!(no_base.contains("no merge base"), "{no_base}");
         git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
-        let same = change(&dir, MAIN_BRANCH).unwrap_err();
-        assert!(same.contains("does not differ"), "{same}");
+        assert!(matches!(
+            change(&dir, MAIN_BRANCH).unwrap(),
+            Change::Equal { .. }
+        ));
         // A commit, a rename, an uncommitted edit, a staged file and an untracked one all count.
         std::fs::write(dir.join("committed.rs"), "c").unwrap();
         git(&["add", "."]);
@@ -1438,7 +1450,9 @@ mod tests {
         git(&["add", "staged.rs"]);
         std::fs::write(dir.join("crates/a/src/lib.rs"), "changed").unwrap();
         std::fs::write(dir.join("untracked.rs"), "u").unwrap();
-        let (base, paths) = change(&dir, MAIN_BRANCH).unwrap();
+        let Change::Differs { base, paths } = change(&dir, MAIN_BRANCH).unwrap() else {
+            panic!("the checkout differs from main");
+        };
         assert_eq!(base.len(), 40);
         assert_eq!(
             paths,

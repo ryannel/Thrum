@@ -256,11 +256,23 @@ A merge-tier suite with unknown inputs runs on every merge.
 
 A shared input adds all merge guards, lints and script suites plus the runner's fast CPU tests. Shared
 inputs are the root `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`,
-`tools/xtask/` and `.config/nextest.toml`. A path with no rule, a checkout with no merge base or an empty
-difference selects every package for fast CPU tests. Run `./dev selection` to see the dependency reach,
+`tools/xtask/` and `.config/nextest.toml`. A path with no rule or a checkout with no merge base selects
+every package for fast CPU tests. Run `./dev selection` to see the dependency reach,
 selected steps and merge CPU packages. To check a proposed path, pipe one path per line to
 `./dev selection --paths`. A read assembled at run time can escape the literal guard. The hourly
 workspace run covers it, so allow one interval plus admission and runtime for detection.
+
+**The pass record.** Every `./dev check` that exits 0 on a clean committed tree, with no uncommitted or
+untracked path, writes one entry, keyed by the command and the tree, in
+`$(git rev-parse --git-common-dir)/thrum-pass-record/`. Every worktree, merge verification's own checkout and
+the main-branch checks share it. A failed, stopped or unjudged run, `--replay` and `./dev check-all` write
+none, and an entry that cannot be read counts as absent. A check on a checkout that does not differ from main
+judges only what differs from its nearest ancestor with an entry, searching 2000 commits back, and runs nothing
+when the tip's own tree has one, printing the entry it relied on. With no entry in reach it runs the whole
+workspace and says why. A checkout that differs from main still takes its change from the merge base. So a
+check on main's tip judges what differs from its nearest passing ancestor: a test failing on main outside a
+merge's selection no longer fails other modules' Ready for Review, and hourly `workspace-tests` is where such a
+test is found. Deleting the folder is safe: every command then runs whole once.
 
 **Tests run side by side.** Each test runs in a process of its own, as many at once as the machine has cores,
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with
