@@ -552,17 +552,19 @@ def three_target_relay(state, output):
         divergences = host_divergences(served["trace"])
         digests = [compare("mac", mac_rows(mac_folder), host), compare("chrome", chrome_rows(output, "tab"), host),
                    compare("ios-sim", ios_rows, host)]
-        relays = [read_json(file) for file in served["relays"].glob("relay-*.json")]
         (output / "digest-log.json").write_text(json.dumps({
             "host_ticks": len(host), "first_host_tick": min(host), "last_host_tick": max(host),
             "run_seconds": ended, "machines": digests, "divergences": divergences}, indent=2) + "\n")
-        (output / "relay-trace.json").write_text(json.dumps(relays, indent=2) + "\n")
         assert not divergences, divergences
         for row in digests:
             assert row["mismatch_count"] == 0, row
             assert row["span_seconds"] >= RUN_SECONDS * 0.9, row
-        assert relays and all(relay["one_way_ms"] == 50 and relay["loss"] == 0.02 for relay in relays), relays
-        assert sum(relay["directions"][0]["forwarded"] for relay in relays) > 0
+    # Each relay writes its record when it stops, after the service has stopped its match.
+    relays = wait_for(lambda: [read_json(file) for file in served["relays"].glob("relay-*.json")] or None,
+                      "the relays' records", timeout=30)
+    (output / "relay-trace.json").write_text(json.dumps(relays, indent=2) + "\n")
+    assert relays and all(relay["one_way_ms"] == 50 and relay["loss"] == 0.02 for relay in relays), relays
+    assert sum(relay["directions"][0]["forwarded"] for relay in relays) > 0
     shutil.copyfile(served["trace"], output / "host-trace.jsonl")
     return {"code": code, "link": link}
 
