@@ -217,7 +217,38 @@
         "task": "Plan the next work packages of module PLATFORM-RUNTIME-WEB after WP3: write their items in its done-when file. Its plan ",
         "at": "2026-12-18T16:32:39Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "9f38b58fcf30b9d3ecccd2e641d2794065c5be1a",
+        "checked": "9f38b58fcf30b9d3ecccd2e641d2794065c5be1a",
+        "at": "2026-12-19T01:08:36Z",
+        "reused": [
+          "WP4.1",
+          "WP4.2"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 211193,
+          "cached": 13343876,
+          "output": 74686,
+          "cost_usd": 5.851335,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 211193,
+          "cached": 13343876,
+          "output": 74686,
+          "cost_usd": 5.851335,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
