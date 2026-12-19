@@ -45,13 +45,14 @@ where
     W: FrameWorld<Page = Arc<PublicationPage>>,
     S: thrum_render::runtime::SceneSource<W::Page>,
 {
-    prepare_configured(
+    // Boxed so a caller that embeds the Crowd in a larger scene awaits a small future.
+    Box::pin(prepare_configured(
         gpu,
         world,
         source,
         scene::configuration(count, band),
         contribution,
-    )
+    ))
     .await
 }
 
