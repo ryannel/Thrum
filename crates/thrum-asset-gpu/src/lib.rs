@@ -1804,6 +1804,7 @@ impl SceneContribution for CookedAssets {
                 live.skin_secondary_draws
                     .set(live.skin_secondary_draws.get() + draws);
             }
+            live.draw_pipelines().end_view_pass(bound, pass, index);
         }
     }
 
@@ -2180,6 +2181,7 @@ impl SceneContribution for CookedAssets {
             );
             live.skin_main_draws
                 .set(live.skin_main_draws.get() + skin_draws);
+            live.draw_pipelines().end_scene_pass(bound, pass);
         }
     }
 
@@ -2230,6 +2232,7 @@ impl SceneContribution for CookedAssets {
             if let Some(skin) = &live.draw_pipelines().skin {
                 skin.draw_receiver(&bound.skins, pass);
             }
+            live.draw_pipelines().end_scene_pass(bound, pass);
         }
     }
 

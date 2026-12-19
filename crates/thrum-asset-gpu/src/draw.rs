@@ -17,6 +17,7 @@ pub(crate) const DRAW_ARGS_BYTES: u64 = 20;
 
 mod foliage;
 mod main_view;
+mod scene_group;
 mod secondary;
 use main_view::MainView;
 pub(crate) use main_view::RigidMainView;
@@ -51,6 +52,7 @@ pub(crate) struct Pipelines {
     material_layout: wgpu::BindGroupLayout,
     rigid_material_layout: wgpu::BindGroupLayout,
     clock: Clock,
+    scene_groups: scene_group::SceneGroups,
     cull: Option<(wgpu::ComputePipeline, wgpu::BindGroupLayout)>,
     defaults: [wgpu::TextureView; 3],
     sampler: wgpu::Sampler,
@@ -192,6 +194,15 @@ impl Bound {
         for (surface, (lod, stitches)) in self.lods.iter().zip(&self.stitches).enumerate() {
             main_view::report(&self.meshes, surface, members(lod, stitches), samples);
         }
+    }
+
+    /// Whether a draw of this set can bind a group at index 2.
+    fn binds_material(&self) -> bool {
+        !self.meshes.is_empty()
+            || !self.skins.is_empty()
+            || self.volume.is_some()
+            || !self.foliage.is_empty()
+            || !self.impostors.is_empty()
     }
 
     fn has_rigid_meshes(&self) -> bool {
@@ -730,10 +741,33 @@ impl Pipelines {
             material_layout: surface.material_layout.clone(),
             rigid_material_layout: wgpu::BindGroupLayout::clone(&target.rigid_material),
             clock: Clock::new(device),
+            scene_groups: scene_group::SceneGroups::new(surface, &defaults, &sampler),
             cull: cull.map(|(pipeline, layout)| (pipeline, layout.into_raw())),
             defaults,
             sampler,
             volume_sampler,
+        }
+    }
+
+    /// End a main forward or ambient-receiver recording with a group of the scene's material
+    /// layout at index 2, so later contributions on the scene's pipeline layout draw.
+    pub(crate) fn end_scene_pass(&self, bound: &Bound, pass: &mut wgpu::RenderPass<'_>) {
+        if bound.binds_material() {
+            pass.set_bind_group(2, self.scene_groups.main(), &[]);
+        }
+    }
+
+    /// End secondary view `index`'s recording with a group of that view's material layout.
+    pub(crate) fn end_view_pass(
+        &self,
+        bound: &Bound,
+        pass: &mut wgpu::RenderPass<'_>,
+        index: usize,
+    ) {
+        if bound.binds_material()
+            && let Some(group) = self.scene_groups.view(index)
+        {
+            pass.set_bind_group(2, group, &[]);
         }
     }
 
