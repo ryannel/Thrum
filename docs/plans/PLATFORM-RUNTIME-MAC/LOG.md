@@ -564,3 +564,8 @@ loss after the present call. Times are relative to the measured arm's start.
   code and passes now. Live, a guard started from a copy that was then deleted placed the display back from the
   right and bottom edges (0.98 s, 5.36 s). The item check passed on 7486ec623 with that same guard running. Not
   verified: Screen Sharing, an external display. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
+- 2026-12-19 WP19 builder. The script's check on main failed once on the new checkout-removed case: a race in the
+  test, which edited the faked world on the child's `place` event before the child had written it. The case and
+  part (7)'s case now wait for the guard's own record. Verified: 12 runs in a row, three runs at once, the whole
+  test file, and the item check on 8287e494e (both items pass, live arms included).
+  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
