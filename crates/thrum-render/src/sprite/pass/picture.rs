@@ -12,6 +12,8 @@ pub(super) struct PictureRows {
     rows: Vec<Option<PictureRow>>,
     slots: Vec<u32>,
     next: Vec<u32>,
+    /// Slots whose packed row changed in this picture, written in runs.
+    dirty: Vec<u32>,
     serial: u64,
 }
 
@@ -122,6 +124,7 @@ impl SpritePass {
                 self.picture.rows.resize(self.world_capacity, None);
                 self.picture.slots.reserve_exact(self.world_capacity);
                 self.picture.next.reserve_exact(self.world_capacity);
+                self.picture.dirty.reserve_exact(self.world_capacity);
             }
             let art = (!change.hidden).then(|| {
                 let mut row = base.current;
@@ -157,9 +160,10 @@ impl SpritePass {
                 }
             });
             self.picture.rows[slot] = Some(PictureRow { serial, art });
+            stats.appearance_changes = stats.appearance_changes.saturating_add(1);
             self.picture.next.push(change.slot);
             if !repack_world {
-                self.upload_picture_row(queue, scene, change.slot, base, stats);
+                self.stage_picture_row(scene, change.slot, base);
             }
         }
         for index in 0..self.picture.slots.len() {
@@ -170,21 +174,39 @@ impl SpritePass {
             }
             *saved = None;
             if !repack_world && let Some(base) = world.live_row(slot) {
-                self.upload_picture_row(queue, scene, slot, base, stats);
+                self.stage_picture_row(scene, slot, base);
             }
         }
         std::mem::swap(&mut self.picture.slots, &mut self.picture.next);
         self.picture.next.clear();
+        self.write_picture_rows(queue, stats);
     }
 
-    fn upload_picture_row(
-        &mut self,
-        queue: &wgpu::Queue,
-        scene: &SpriteScene,
-        slot: u32,
-        base: &WorldRow,
-        stats: &mut SpriteFrameStats,
-    ) {
+    /// Write the staged rows as one queue write for each run of adjacent
+    /// slots, so a picture that changes N rows costs N row copies and a few
+    /// writes, never N writes.
+    fn write_picture_rows(&mut self, queue: &wgpu::Queue, stats: &mut SpriteFrameStats) {
+        let dirty = &mut self.picture.dirty;
+        if dirty.is_empty() {
+            return;
+        }
+        dirty.sort_unstable();
+        let mut first = dirty[0] as usize;
+        let mut end = first + 1;
+        for &slot in &dirty[1..] {
+            let slot = slot as usize;
+            if slot != end {
+                stats.world_upload_bytes += write_rows(queue, &self.rows, &self.cpu_rows, first, end);
+                first = slot;
+            }
+            end = slot + 1;
+        }
+        stats.world_upload_bytes += write_rows(queue, &self.rows, &self.cpu_rows, first, end);
+        stats.world_upload_rows += u32::try_from(dirty.len()).unwrap_or(u32::MAX);
+        dirty.clear();
+    }
+
+    fn stage_picture_row(&mut self, scene: &SpriteScene, slot: u32, base: &WorldRow) {
         let Some(row) = self
             .world_art(scene, slot, base)
             .and_then(|art| art.pack(base.previous))
@@ -194,9 +216,7 @@ impl SpritePass {
         let index = slot as usize;
         if bytemuck::bytes_of(&row) != bytemuck::bytes_of(&self.cpu_rows[index]) {
             self.cpu_rows[index] = row;
-            stats.world_upload_rows += 1;
-            stats.world_upload_bytes +=
-                write_rows(queue, &self.rows, &self.cpu_rows, index, index + 1);
+            self.picture.dirty.push(slot);
         }
     }
 }

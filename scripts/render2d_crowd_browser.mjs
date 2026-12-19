@@ -37,7 +37,8 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 // Use one fixed Metal counter period for the local timing runs. Dawn's changing
 // estimated period can move absolute counters backwards between batches.
 // Realtime and correctness use default Chrome settings.
-const launchOptions = request.action === 'crowd-costs'
+const timedAction = request.action === 'crowd-costs' || request.action === 'essentials';
+const launchOptions = timedAction
   ? ['--disable-dawn-features=timestamp_quantization', '--enable-dawn-features=metal_disable_timestamp_period_estimation'] : [];
 const chrome = spawn(process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
   '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
@@ -137,13 +138,15 @@ try {
   await fs.rm(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }
 
-async function run({ action, count, extent, ticks, close, run_id }) {
+async function run({ action, count, extent, ticks, close, run_id, arm }) {
   const { default: init, BrowserCrowd } = await import('/crowd_2d_view.js');
   await init();
   const canvas = document.querySelector('canvas');
   [canvas.width, canvas.height] = extent;
   const realtime = action === 'realtime';
-  const crowd = await BrowserCrowd.open(canvas, count, close, !realtime, action === 'crowd-costs');
+  const essentials = action === 'essentials';
+  const crowd = essentials ? await BrowserCrowd.open_arm(canvas, count, arm)
+    : await BrowserCrowd.open(canvas, count, close, !realtime, action === 'crowd-costs');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter || adapter.info.isFallbackAdapter) throw new Error('hardware WebGPU is unavailable');
   const gpu = { vendor: adapter.info.vendor, architecture: adapter.info.architecture };
@@ -165,10 +168,16 @@ async function run({ action, count, extent, ticks, close, run_id }) {
         worker.close();
       }
     }
-    for (let tick = 1; tick <= ticks; tick++) {
-      const now = action === 'crowd-costs' ? await nextFrame() : performance.now();
+    // The essentials' arms draw two pictures for each tick: the first carries it.
+    const pictures = essentials ? 2 * ticks : ticks;
+    for (let picture = 0; picture < pictures; picture++) {
+      const tick = essentials ? Math.floor(picture / 2) + 1 : picture + 1;
+      const newTick = !essentials || picture % 2 === 0;
+      const now = action === 'crowd-costs' || essentials ? await nextFrame() : performance.now();
       if (!crowd.step(now)) throw new Error(`no WebGPU submission for tick ${tick}`);
-      publications.push({ ...JSON.parse(crowd.publication(action === 'crowd' || tick % 120 === 0)), run_id });
+      const digest = action === 'crowd' || (newTick && tick % 120 === 0);
+      publications.push({ ...JSON.parse(crowd.publication(digest)), run_id,
+        ...(essentials ? { new_tick: newTick } : {}) });
       const deadline = performance.now() + 10_000;
       for (;;) {
         const ready = JSON.parse(crowd.samples());

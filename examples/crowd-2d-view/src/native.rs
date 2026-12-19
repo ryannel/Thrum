@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crowd_2d_view::{CrowdView, proof};
+use crowd_2d_view::{Arm, CrowdView, proof};
 use serde_json::json;
 use thrum_app::{
     InlineWorld,
@@ -50,6 +50,11 @@ pub(super) fn proof() -> Result<(), Failure> {
     }
     if action == "band" {
         return band::record(&device, &queue, &capabilities, output);
+    }
+    if let Some(arm) = action.strip_prefix("essentials-") {
+        let arm = Arm::parse(arm).ok_or("expected essentials-plain, -dressed or -drawn")?;
+        let game = game.exact_steps().two_pictures_per_tick().with_arm(arm);
+        return essentials(game, count, &device, &capabilities, &queue, extent, output);
     }
     let costs = match action.as_str() {
         "crowd" => false,
@@ -215,4 +220,95 @@ fn drain(
         }
     }
     Ok(())
+}
+
+/// One take of an arm of the sprite essentials' cost record: 240 replay ticks,
+/// each drawn by a picture that carries the tick and one between ticks.
+fn essentials(
+    game: CrowdView,
+    count: u32,
+    device: &wgpu::Device,
+    capabilities: &thrum_render::capabilities::DeviceCapabilities,
+    queue: &wgpu::Queue,
+    extent: [u32; 2],
+    output: &Path,
+) -> Result<(), Failure> {
+    const TICKS: u64 = 240;
+    const SETTLED: usize = 20;
+    let run_id = env::var("THRUM_CROWD_RUN_ID")?;
+    let mut runtime = Offscreen::new(game, device, capabilities, queue, extent)?;
+    runtime.set_timing_requested(true);
+    let passes = proof::passes(runtime.host())?;
+    let mut publications = Vec::new();
+    let mut samples = Vec::new();
+    let mut settled = None;
+    let mut tick = 0;
+    while tick < TICKS || publications.len() % 2 == 1 {
+        let report = runtime.step()?;
+        if !report.submitted {
+            return Err(format!("missing submission at tick {}", report.tick).into());
+        }
+        let new_tick = report.tick != tick;
+        tick = report.tick;
+        let mut publication = proof::publication(runtime.host(), new_tick && tick % 120 == 0);
+        publication["run_id"] = json!(run_id);
+        publication["new_tick"] = json!(new_tick);
+        publication["submission"] = json!(runtime.last_submission());
+        publications.push(publication);
+        samples.push(retire(&mut runtime, tick, &run_id)?);
+        if publications.len() == SETTLED {
+            settled = Some(resources(&runtime, device));
+        }
+    }
+    let settled = settled.ok_or("the take ended before its first pictures settled")?;
+    let finished = resources(&runtime, device);
+    fs::write(
+        output,
+        serde_json::to_vec(&json!({
+            "workload": "retained Crowd", "target": "mac-metal", "count": count,
+            "extent": extent, "run_id": run_id, "passes": passes,
+            "adapter": format!("{:?}", capabilities.adapter()), "recipe": format!("{:?}", capabilities.recipe()),
+            "publications": publications, "samples": samples,
+            "resources": {"settled_after_pictures": SETTLED, "settled": settled, "finished": finished},
+        }))?,
+    )?;
+    Ok(())
+}
+
+fn retire(
+    runtime: &mut Offscreen<CrowdView>,
+    tick: u64,
+    run_id: &str,
+) -> Result<serde_json::Value, Failure> {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        if let Some(sample) = runtime.completed()? {
+            let mut sample = proof::sample(&sample);
+            sample["run_id"] = json!(run_id);
+            return Ok(sample);
+        }
+        if Instant::now() >= deadline {
+            return Err(format!("tick {tick} did not retire").into());
+        }
+        thread::sleep(Duration::from_micros(200));
+    }
+}
+
+/// Live GPU objects on the device, read with every submission retired, and the
+/// renderer's own count of pipelines and play-time creations.
+fn resources(runtime: &Offscreen<CrowdView>, device: &wgpu::Device) -> serde_json::Value {
+    let hal = device.get_internal_counters().hal;
+    json!({
+        "renderer": proof::creations(runtime.host()),
+        "live": {
+            "buffers": hal.buffers.read(), "textures": hal.textures.read(),
+            "texture_views": hal.texture_views.read(), "bind_groups": hal.bind_groups.read(),
+            "bind_group_layouts": hal.bind_group_layouts.read(),
+            "render_pipelines": hal.render_pipelines.read(),
+            "compute_pipelines": hal.compute_pipelines.read(),
+            "pipeline_layouts": hal.pipeline_layouts.read(), "samplers": hal.samplers.read(),
+            "shader_modules": hal.shader_modules.read(), "query_sets": hal.query_sets.read(),
+            "buffer_memory": hal.buffer_memory.read(), "texture_memory": hal.texture_memory.read(),
+        },
+    })
 }

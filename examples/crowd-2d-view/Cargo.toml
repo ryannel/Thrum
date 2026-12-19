@@ -18,6 +18,10 @@ test = false
 [lints]
 workspace = true
 
+[features]
+# Count pipelines and live GPU objects for the sprite essentials' cost record.
+creation-counters = ["thrum-render/creation-counters"]
+
 [dependencies]
 crowd-2d = { path = "../crowd-2d" }
 thrum-app = { path = "../../crates/thrum-app" }

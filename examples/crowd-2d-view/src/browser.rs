@@ -2,7 +2,7 @@ use thrum_app::web::{WebShell, create_game};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
-use crate::{CrowdScene, CrowdView, CrowdWorld, proof};
+use crate::{Arm, CrowdScene, CrowdView, CrowdWorld, proof};
 
 /// Browser adapter for the ordinary Crowd scene and its submitted-output tap.
 #[wasm_bindgen]
@@ -31,6 +31,24 @@ impl BrowserCrowd {
         if exact {
             game = game.exact_steps();
         }
+        let shell = create_game(canvas, 1, &mut game).await.map_err(js_error)?;
+        Ok(Self { game, shell })
+    }
+
+    /// Prepare one timed arm of the sprite essentials' cost record: exact
+    /// replay ticks, each drawn by a picture that carries it and one between.
+    pub async fn open_arm(
+        canvas: HtmlCanvasElement,
+        count: u32,
+        arm: String,
+    ) -> Result<BrowserCrowd, JsValue> {
+        let arm = Arm::parse(&arm).ok_or_else(|| js_error("expected plain, dressed or drawn"))?;
+        let mut game = CrowdView::new(count, false)
+            .map_err(js_error)?
+            .with_timing(true)
+            .exact_steps()
+            .two_pictures_per_tick()
+            .with_arm(arm);
         let shell = create_game(canvas, 1, &mut game).await.map_err(js_error)?;
         Ok(Self { game, shell })
     }

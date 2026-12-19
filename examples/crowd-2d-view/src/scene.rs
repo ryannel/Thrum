@@ -10,8 +10,8 @@ use thrum_render::{
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameError, SceneFrame, SceneSource},
     sprite::{
-        EmbeddedSheet, SpriteFrame, SpritePose, SpriteRect, SpriteRow, SpriteScene, SpriteSink,
-        SpriteView,
+        EmbeddedSheet, SpriteAppearanceChange, SpriteFrame, SpritePicture, SpritePose, SpriteRect,
+        SpriteRow, SpriteScene, SpriteSink, SpriteView,
     },
     synthetic::FrameLighting,
 };
@@ -56,6 +56,46 @@ fn sprite_pixel(frame: u32, x: u32, y: u32) -> [u8; 4] {
     }
 }
 
+/// What each picture of the Crowd draws, for the sprite essentials' cost record.
+/// Every arm replays the same bodies; only the plain arm is the ordinary view.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Arm {
+    /// The bodies as world rows, nothing dressed.
+    #[default]
+    Plain,
+    /// Every body's world row takes a turn, a mirror on each axis, a scale of
+    /// 1.25 by 0.8 and an alpha of 0.5 in every picture.
+    Dressed,
+    /// No world row; each body is a frame row at the pose the picture shows.
+    Drawn,
+}
+
+impl Arm {
+    /// Parse `plain`, `dressed` or `drawn`.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "plain" => Some(Self::Plain),
+            "dressed" => Some(Self::Dressed),
+            "drawn" => Some(Self::Drawn),
+            _ => None,
+        }
+    }
+}
+
+/// The turn a dressed body takes, changing with the picture so every picture
+/// uploads every dressed row.
+const DRESSED_TURN: f32 = 0.6;
+
+#[derive(Clone, Copy)]
+struct Placed {
+    slot: u32,
+    generation: u64,
+    identity: u128,
+    current: SpriteRow,
+    previous: Option<SpritePose>,
+}
+
 pub(crate) fn configuration(count: u32, band: f64) -> SpriteScene {
     let pixels: Vec<_> = (0..SIDE)
         .flat_map(|y| {
@@ -83,6 +123,14 @@ pub(crate) fn configuration(count: u32, band: f64) -> SpriteScene {
     scene
 }
 
+pub(crate) fn arm_configuration(count: u32, band: f64, arm: Arm) -> SpriteScene {
+    let mut scene = configuration(count, band);
+    if arm == Arm::Drawn {
+        scene.row_capacity = scene.world_capacity;
+    }
+    scene
+}
+
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Extraction {
     pub tick: u64,
@@ -101,6 +149,10 @@ pub struct CrowdScene {
     span: f32,
     projectiles: RefCell<BTreeMap<u32, (u64, Body)>>,
     flashes: RefCell<Vec<([f64; 2], u64)>>,
+    arm: Arm,
+    placed: RefCell<Vec<Placed>>,
+    changes: Vec<SpriteAppearanceChange>,
+    rows: Vec<SpriteRow>,
 }
 
 impl CrowdScene {
@@ -115,7 +167,28 @@ impl CrowdScene {
             span: if close { 44.0 } else { 178.0 },
             projectiles: RefCell::default(),
             flashes: RefCell::new(Vec::with_capacity(16)),
+            arm: Arm::Plain,
+            placed: RefCell::default(),
+            changes: Vec::new(),
+            rows: Vec::new(),
         }
+    }
+
+    /// Draw one of the essentials' cost arms, with storage for `count` bodies
+    /// reserved once so no picture allocates.
+    #[must_use]
+    pub fn with_arm(mut self, arm: Arm, count: u32) -> Self {
+        let capacity = count as usize + 128;
+        self.arm = arm;
+        if arm != Arm::Plain {
+            self.placed.get_mut().reserve_exact(capacity);
+        }
+        match arm {
+            Arm::Plain => {}
+            Arm::Dressed => self.changes.reserve_exact(capacity),
+            Arm::Drawn => self.rows.reserve_exact(capacity),
+        }
+        self
     }
 
     /// Set the minimum visible world span for the window or phone's shorter side.
@@ -187,6 +260,8 @@ impl SceneSource<Arc<PublicationPage>> for CrowdScene {
         };
         let mut projectiles = self.projectiles.borrow_mut();
         let mut flashes = self.flashes.borrow_mut();
+        let mut placed = self.placed.borrow_mut();
+        placed.clear();
         flashes.retain(|(_, expiry)| *expiry > tick);
         for event in page.structural_events() {
             if let StructuralChange::Despawn(handle) = *event
@@ -223,6 +298,18 @@ impl SceneSource<Arc<PublicationPage>> for CrowdScene {
                 extraction.skipped += 1;
             }
             let previous = previous.map(|body| SpritePose::from(row(body, identity.0)));
+            if self.arm != Arm::Plain {
+                placed.push(Placed {
+                    slot: handle.slot,
+                    generation: handle.generation,
+                    identity: identity.0,
+                    current,
+                    previous,
+                });
+            }
+            if self.arm == Arm::Drawn {
+                return;
+            }
             sink.push_pair(
                 handle.slot,
                 handle.generation,
@@ -230,6 +317,9 @@ impl SceneSource<Arc<PublicationPage>> for CrowdScene {
                 current,
                 previous,
             );
+            if self.arm == Arm::Dressed {
+                sink.allow_picture_transform(handle.slot);
+            }
         });
         self.extraction.set(extraction);
     }
@@ -256,6 +346,62 @@ impl SceneSource<Arc<PublicationPage>> for CrowdScene {
                 pixels_per_unit: extent[0].min(extent[1]) as f32 / self.span,
             },
             rows: &[],
+        })
+    }
+
+    fn sprite_picture(
+        &mut self,
+        source: SourceTick,
+        alpha: f32,
+        extent: [u32; 2],
+    ) -> Result<SpritePicture<'_>, FrameError> {
+        let view = self.sprites(source, alpha, extent)?.view;
+        let placed = self.placed.get_mut();
+        match self.arm {
+            Arm::Plain => {}
+            Arm::Dressed => {
+                self.changes.clear();
+                let turn = DRESSED_TURN + alpha;
+                self.changes
+                    .extend(placed.iter().map(|body| SpriteAppearanceChange {
+                        slot: body.slot,
+                        generation: body.generation,
+                        identity: body.identity,
+                        frame: None,
+                        tint: Some([1.0, 1.0, 1.0, 0.5]),
+                        flash: None,
+                        pose: None,
+                        scale_multiplier: Some([1.25, 0.8]),
+                        pivot_offset: None,
+                        turn: Some(turn),
+                        flip_x: true,
+                        flip_y: true,
+                        hidden: false,
+                    }));
+            }
+            Arm::Drawn => {
+                self.rows.clear();
+                let t = f64::from(alpha);
+                self.rows.extend(placed.iter().map(|body| {
+                    let mut row = body.current;
+                    if let Some(previous) = body.previous {
+                        for axis in 0..2 {
+                            row.position[axis] = previous.position[axis]
+                                + t * (body.current.position[axis] - previous.position[axis]);
+                            row.scale[axis] = previous.scale[axis]
+                                + alpha * (body.current.scale[axis] - previous.scale[axis]);
+                        }
+                    }
+                    row
+                }));
+            }
+        }
+        Ok(SpritePicture {
+            frame: SpriteFrame {
+                view,
+                rows: &self.rows,
+            },
+            changes: &self.changes,
         })
     }
 }

@@ -33,6 +33,11 @@ pub fn sample(frame: &FrameSample) -> Value {
         "timing_submission": timing.and_then(thrum_render::timing::SceneGpuTimings::frame).map(|t| t.submission_order),
         "presented": frame.surface_presented, "dropped": frame.dropped_presentation,
         "timing_requested": frame.timing_requested, "timing_fault": frame.timing_fault,
+        "frame_rows": stats.map(|s| s.frame_rows), "render_cpu_ns": frame.render_cpu.as_nanos(),
+        "appearance_changes": stats.map(|s| s.appearance_changes),
+        "dropped_appearance_changes": stats.map(|s| s.dropped_appearance_changes),
+        "world_upload_rows": stats.map(|s| s.world_upload_rows),
+        "world_upload_bytes": stats.map(|s| s.world_upload_bytes),
     })
 }
 
@@ -106,4 +111,22 @@ pub fn image_sample(image: &thrum_render::runtime::SubmittedImage) -> Value {
     value["world_epoch"] = json!(image.source.epoch.to_string());
     value["timeline"] = json!(image.source.timeline);
     value
+}
+
+/// Pipelines and live-object deltas the generation has counted in play, when
+/// the build counts them (`creation-counters`).
+#[must_use]
+pub fn creations(host: &FrameHost<CrowdWorld, CrowdScene>) -> Value {
+    use thrum_render::runtime::CreationPhase;
+    let report = host.creation_report();
+    let play = report.phase(CreationPhase::Play);
+    json!({
+        "instrumentation": format!("{:?}", report.instrumentation), "frames": report.frames,
+        "pipelines": report.named_pipelines, "play_pipeline_events": report.pipeline_events(CreationPhase::Play),
+        "violations": report.violations,
+        "play": {"render_pipelines": play.render_pipelines, "compute_pipelines": play.compute_pipelines,
+                 "shader_modules": play.shader_modules, "textures": play.textures,
+                 "texture_views": play.texture_views, "bind_groups": play.bind_groups,
+                 "samplers": play.samplers, "query_sets": play.query_sets},
+    })
 }

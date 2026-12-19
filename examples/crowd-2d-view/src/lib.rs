@@ -12,7 +12,7 @@ use thrum_controls::Controls;
 use thrum_core::sim::PublicationPage;
 use thrum_render::runtime::{FrameConfig, FrameHost, FrameWorld, SpriteSceneRequests};
 
-pub use scene::CrowdScene;
+pub use scene::{Arm, CrowdScene};
 pub use world::CrowdWorld;
 
 /// Prepare the ordinary Crowd renderer for any world that publishes Crowd tick pages.
@@ -45,6 +45,27 @@ where
     W: FrameWorld<Page = Arc<PublicationPage>>,
     S: thrum_render::runtime::SceneSource<W::Page>,
 {
+    prepare_configured(
+        gpu,
+        world,
+        source,
+        scene::configuration(count, band),
+        contribution,
+    )
+    .await
+}
+
+async fn prepare_configured<W, S>(
+    gpu: Gpu<'_>,
+    world: W,
+    source: S,
+    sprites: thrum_render::sprite::SpriteScene,
+    contribution: Option<Box<dyn thrum_render::contribution::SceneContribution>>,
+) -> Result<FrameHost<W, S>, GameError>
+where
+    W: FrameWorld<Page = Arc<PublicationPage>>,
+    S: thrum_render::runtime::SceneSource<W::Page>,
+{
     let config = FrameConfig {
         render_extent: gpu.surface.extent,
         surface: Some(gpu.surface),
@@ -55,7 +76,7 @@ where
         config,
         world,
         source,
-        scene::configuration(count, band),
+        sprites,
         SpriteSceneRequests::default(),
     )
     .await?;
@@ -74,6 +95,8 @@ pub struct CrowdView {
     exact_steps: bool,
     timed: bool,
     band: f64,
+    arm: Arm,
+    two_pictures: bool,
 }
 
 impl CrowdView {
@@ -94,6 +117,8 @@ impl CrowdView {
             exact_steps: false,
             timed: false,
             band: scene::ORDER_BAND,
+            arm: Arm::Plain,
+            two_pictures: false,
         })
     }
 
@@ -101,6 +126,21 @@ impl CrowdView {
     #[must_use]
     pub fn exact_steps(mut self) -> Self {
         self.exact_steps = true;
+        self
+    }
+
+    /// Draw one arm of the sprite essentials' cost record.
+    #[must_use]
+    pub fn with_arm(mut self, arm: Arm) -> Self {
+        self.arm = arm;
+        self
+    }
+
+    /// With exact steps, draw a picture that carries each new tick and one
+    /// between ticks, as a 120 Hz display shows the 60 Hz replay.
+    #[must_use]
+    pub fn two_pictures_per_tick(mut self) -> Self {
+        self.two_pictures = true;
         self
     }
 
@@ -156,8 +196,13 @@ impl Game for CrowdView {
         gpu: Gpu<'a>,
         _world_advanced: Box<dyn Fn() + Send>,
     ) -> Result<Prepared<CrowdWorld, CrowdScene>, GameError> {
-        let world = CrowdWorld::new(self.count, self.exact_steps);
-        let mut host = prepare_crowd(gpu, world, self.count, self.close, self.band).await?;
+        let mut world = CrowdWorld::new(self.count, self.exact_steps);
+        if self.two_pictures {
+            world = world.two_pictures_per_tick();
+        }
+        let source = CrowdScene::new(self.close).with_arm(self.arm, self.count);
+        let sprites = scene::arm_configuration(self.count, self.band, self.arm);
+        let mut host = prepare_configured(gpu, world, source, sprites, None).await?;
         host.set_timing_requested(self.timed);
         Ok(Prepared::inline(host))
     }

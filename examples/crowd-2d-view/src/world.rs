@@ -19,6 +19,8 @@ use web_time::Instant;
 pub struct CrowdWorld {
     simulation: Simulation,
     exact_steps: bool,
+    two_pictures: bool,
+    hold_next: bool,
     end_tick: Option<u64>,
     clock: TickClock,
     overload: Option<u64>,
@@ -34,6 +36,8 @@ impl CrowdWorld {
         Self {
             simulation: Simulation::for_presentation(count, 1),
             exact_steps,
+            two_pictures: false,
+            hold_next: false,
             end_tick: None,
             clock: TickClock::new(
                 ClockConfig {
@@ -47,6 +51,15 @@ impl CrowdWorld {
             .expect("valid Crowd clock"),
             overload: None,
         }
+    }
+
+    /// With exact steps, draw two pictures for each tick: one that carries the
+    /// new tick at alpha 0.5 and one between ticks at alpha 1, as a 120 Hz
+    /// display shows a 60 Hz simulation.
+    #[must_use]
+    pub fn two_pictures_per_tick(mut self) -> Self {
+        self.two_pictures = true;
+        self
     }
 
     /// Hold the last publication from this tick onwards.
@@ -147,8 +160,12 @@ impl FrameWorld for CrowdWorld {
             result
         };
         let (completed_ticks, queued_ticks) =
-            if self.exact_steps && self.clock.state() == ClockState::Active {
+            if self.exact_steps && self.hold_next && self.clock.state() == ClockState::Active {
+                self.hold_next = false;
+                (0, 0)
+            } else if self.exact_steps && self.clock.state() == ClockState::Active {
                 tick()?;
+                self.hold_next = self.two_pictures;
                 (1, 0)
             } else {
                 let report = self
@@ -195,7 +212,7 @@ impl FrameWorld for CrowdWorld {
 
     fn presentation_alpha_at(&self, lead: Duration) -> f32 {
         if self.exact_steps {
-            1.0
+            if self.hold_next { 0.5 } else { 1.0 }
         } else {
             self.clock.presentation_alpha_at(lead)
         }
@@ -210,7 +227,10 @@ impl FrameWorld for CrowdWorld {
     }
 
     fn is_interpolating(&self) -> bool {
-        !self.exact_steps && self.clock.presentation_sample().is_interpolating()
+        if self.exact_steps {
+            return self.two_pictures;
+        }
+        self.clock.presentation_sample().is_interpolating()
     }
 
     fn tick_due_time(&self) -> Option<Duration> {

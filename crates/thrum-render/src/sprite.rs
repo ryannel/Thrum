@@ -219,6 +219,8 @@ pub struct SpriteFrameStats {
     pub pending_sheet_rows: u32,
     /// Rows whose registered frame name is absent from the resident sheet.
     pub missing_frame_rows: u32,
+    /// Picture changes applied to marked world rows.
+    pub appearance_changes: u32,
     /// Picture changes skipped because the row address or appearance was invalid.
     pub dropped_appearance_changes: u32,
     /// Store generation used by cooked sheets in this recording.
