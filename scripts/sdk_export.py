@@ -181,10 +181,13 @@ def artifacts(output):
 
     forbidden = sorted({str(Path.home()), str(WORK), str(WORK.resolve()), str(ROOT), str(ROOT.resolve())},
                        key=len, reverse=True)
-    dev_files = [path for path in Path(env["CARGO_TARGET_DIR"]).rglob("*")
-                 if path.is_file() and path.name in ("swarm", "libswarm.dylib") and os.access(path, os.X_OK)]
-    contrast = {str(path.relative_to(WORK)): scan(path, forbidden)["dev_link"] for path in dev_files}
+    # Every build of the engine library this game's builds made: the `thrum run` build's holds the dev
+    # link's text, and no release build's does.
+    builds = Path(env["CARGO_TARGET_DIR"]).parent
+    contrast = {str(path.relative_to(builds)): scan(path, forbidden)["dev_link"]
+                for path in sorted(builds.rglob("libthrum-*.rlib"))}
     assert any(len(found) == len(DEV_LINK) for found in contrast.values()), contrast
+    assert all(not found for path, found in contrast.items() if "/release/" in path), contrast
 
     records, findings, sizes = {}, {}, {}
     for target, folder in exports.items():

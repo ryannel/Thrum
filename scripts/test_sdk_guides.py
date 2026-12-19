@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "docs" / "sdk"
 LINK = re.compile(r"!?\[[^\]\n]+\]\(([^\s)]+)\)")
 BLOCK = re.compile(r"^```(\w+)\n(.*?)^```", re.M | re.S)
-CHAPTERS = ["install.md", "new.md", "manifest.md", "sprites.md", "rules.md", "run.md", "multiplayer.md", "interface.md", "sound.md", "tools.md", "agent.md"]
+CHAPTERS = ["install.md", "new.md", "manifest.md", "sprites.md", "rules.md", "run.md", "multiplayer.md", "interface.md", "sound.md", "tools.md", "agent.md", "ship.md"]
 
 
 def internal_links(page, text):

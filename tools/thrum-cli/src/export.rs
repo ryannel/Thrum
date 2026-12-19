@@ -406,7 +406,7 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
     let contents = app.join("Contents");
     fs::create_dir_all(contents.join("MacOS"))?;
     let program = contents.join("MacOS").join(&binary);
-    let program_bytes = fs::copy(&executable, &program)?;
+    fs::copy(&executable, &program)?;
     let store_bytes = plan.native_store(&contents.join("Resources"))?;
     fs::write(
         contents.join("Info.plist"),
@@ -427,6 +427,20 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
             ("NSPrincipalClass", "NSApplication"),
         ]),
     )?;
+    // Rust's release strip leaves the linker's debug map, which names the object files the
+    // standard library and C dependencies were linked from by their paths on this Mac.
+    let stripped = std::process::Command::new("xcrun")
+        .args(["strip", "-S"])
+        .arg(&program)
+        .output()?;
+    if !stripped.status.success() {
+        return Err(format!(
+            "strip could not remove the program's debug map: {}",
+            String::from_utf8_lossy(&stripped.stderr)
+        )
+        .into());
+    }
+    let program_bytes = fs::metadata(&program)?.len();
     // An ad-hoc signature over the whole bundle, as the linker gives the program alone: the
     // bundle verifies and opens on this Mac. Signing for other Macs needs the maker's identity.
     let signed = std::process::Command::new("codesign")
