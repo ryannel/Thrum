@@ -2144,8 +2144,8 @@
           "statement": "thrum export refuses a game whose thrum check fails or whose asset catalog is stale, naming the command to fix each, and configures every export target (--mac, --web, --ios and --server) as a release build without dev so its resolved Cargo closure excludes dev-link dependencies. Built outside the merge tier for a game that thrum run builds with dev, all four release exports contain no dev-link protocol code or local source/checkout paths in their binaries or bundles, and record each artifact's byte size. Guard: merge-tier export refusal and --no-dev build-plan/closure checks. Record: four-target release artifact symbol/path scan and byte-size table.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^export_guards::/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-artifacts",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP27/wp27.1-check.log; .orchestrate/evidence/GAME-SDK/WP27/artifacts/ (pass.json, scan.json, sizes.md, refused-*.txt)",
           "verdict": "",
           "review": ""
         },
@@ -2155,8 +2155,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-mac-web",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP27/wp27.2-check.log; .orchestrate/evidence/GAME-SDK/WP27/mac-web/ (pass.json, mac-*.png, chrome-*.png, chrome-sound-tap.json)",
           "verdict": "",
           "review": ""
         },
@@ -2166,8 +2166,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-ios",
           "lock": "simulator",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP27/wp27.3-check.log; .orchestrate/evidence/GAME-SDK/WP27/ios/ (pass.json, xcodebuild.log, bundle-listing.txt, ios-arena.png, ios-steered.png)",
           "verdict": "",
           "review": ""
         },
@@ -2177,8 +2177,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-server && python3 scripts/test_sdk_guides.py --compile",
           "lock": "chrome",
           "target": "stand_in:linux-host",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP27/wp27.4-check.log; .orchestrate/evidence/GAME-SDK/WP27/server/ (pass.json, package.json, digest-log.json, clipboard-link.txt, service.log, captures)",
           "verdict": "",
           "review": ""
         }
