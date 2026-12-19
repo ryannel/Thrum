@@ -5,6 +5,8 @@ whole engine, contracts and selected initial mechanisms. [Repository layout](REP
 [asset lifecycle](ASSET-LIFECYCLE.md) apply to work here. [AI asset tools](asset-tools/README.md) is context for agents that make assets. [Message links](TRANSPORT.md) is the game maker's guide to
 `thrum-transport`.
 
+[The game maker's book](sdk/README.md) builds into a static website, its chapters as pages beside their Markdown, the SDK's rustdoc reference and Rockfall and Skylark playable in their chapters, with `python3 scripts/sdk_site.py --out <folder>`; any plain static server hosts the folder, and publishing it is the owner's step. `python3 scripts/sdk_site_proof.py site` and `playable-book` build, scan and play it in Chrome.
+
 [Rain and puddles](sdk/rain.md) covers authoring a sheltered yard, publishing its rain tick and enabling the water capabilities. [Mesh stages](MESH-STAGES.md) explains how to opt in to Metal object and mesh stages for cooked meshes on macOS.
 [Ray-traced shadows and ambient occlusion](RAY-TRACING.md) covers opting a Mac launch into ray queries, scene requests, fallback behaviour, measured costs and limits.
 
