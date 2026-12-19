@@ -512,15 +512,10 @@
   inside its ten-second limit. A Nextest setup script, `crates/thrum/tests/cook_sprite_looks.py`, now builds
   the cooker with the test profile and cooks the sheet before the case starts. The case reads the result
   through `THRUM_SPRITE_LOOKS_COOKED`, and now runs in under a second.
-- 2026-12-19 WP10: the kit game `examples/horde-sweep` draws its sweeps, motes, squash, ring and mark through
-  the SDK's public calls, with `Plain`, `Dressed` and `Drawn` cost scenes. The Mac host takes `--thrum-costs`,
-  and the web page has `window.thrum.costs`. The Mac capture now uses `--thrum-shot-size` and up to 3600
-  pictures, and writes each one as it arrives. Verified: the first Mac takes put the dressed arm at 2.36 times
-  the plain scene's tick pictures. A profile showed the cost in `ShownSprite`'s ordered-map lookups and in
-  `Looks::begin` removing and re-inserting every dressing in every picture. `Looks::dressing` is now
-  `Dressings`, one slot per dressed entity, found once per `Shown::of`. A slot left plain for a whole picture
-  is freed, and only slots with a clip or flash are checked against the world. The dressed arm dropped to
-  about 1.45 on Mac, still flagged, and about 1.23 in Chrome. The renderer's handling of 10,000 changes per
-  picture (`apply_appearance`, turned coverage and the instance upload) now dominates. Probably true, not
-  measured: the next cut is a cheaper change path in the sprite pass, not in the SDK. Notes:
-  `.orchestrate/evidence/RENDER-2D/WP10/notes.md`.
+- 2026-12-19 WP10: `examples/horde-sweep` draws the essentials through the SDK. The Mac host has
+  `--thrum-costs`, the page has `window.thrum.costs`, and Mac capture takes an extent and long realtime runs.
+  Verified: the dressed arm first cost 2.36 times the plain scene's tick pictures, spent in ordered-map
+  dressing lookups and per-picture re-insertion. Slotted `Dressings` (one slot per entity, found once per
+  `Shown::of`) bring it to about 1.45 on Mac (flagged) and 1.23 in Chrome. Probably true, not measured: the
+  rest is the sprite pass's path for 10,000 changes a picture, the next place to cut.
+  Notes: `.orchestrate/evidence/RENDER-2D/WP10/notes.md`.

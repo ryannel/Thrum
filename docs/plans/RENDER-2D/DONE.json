@@ -978,7 +978,7 @@
     {
       "id": "WP10",
       "name": "A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Effects in a crowd as Halls of Torment and Vampire Survivors show them: a weapon sweep that turns with its wielder and fades over the bodies it crosses, death effects in the thick of the horde, a ring under the hero and marks that stay on their bodies, smooth at the display's refresh. The reference is for how the effects move, layer and blend. It is not for the art, which is the builder's own and simple. Judged in words, in the running scene, never against an image. Cost is the plain scene's, measured beside it in one run as the design's cost account defines.",
       "items": [
         {
@@ -987,8 +987,8 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP10/check.py costs mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP10/costs-mac-metal-a604ef791728.json (log costs-mac-metal.log; investigation notes.md)"
         },
         {
           "id": "WP10.2",
@@ -996,16 +996,16 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP10/check.py costs chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP10/costs-chrome-webgpu-a604ef791728.json (log costs-chrome-webgpu.log; notes.md)"
         },
         {
           "id": "WP10.3",
           "statement": "In real time on the Mac the sweep scene shows the essentials as a shipped horde game shows its effects: a sweep from one picture that turns to the figure's heading and fades, a figure that squashes as it steps, motes that burst where bodies are removed, a ring under the figure and a mark over it, all drawn through the SDK's public calls, among at least 2,000 bodies.",
           "inspect": "Capture the sweep scene with T2 engine capture: in `realtime` mode at 1920\u00d71080, at least twenty seconds in which the figure walks through all eight headings and sweeps at each, from the scene's own view and from a view close on the figure, and `fixed` stills of a sweep at its first, middle and last picture. Judge consecutive frames at 1x and the stills, whole and in native-size crops of the sweep over bodies, a burst of motes, and the figure with its ring and mark. 1. Seen whole at 1x, and setting aside how the art is drawn, do the sweep, the motes, the ring and the mark read as effects in a horde game's crowd, attached to their bodies, layered right and smooth, as in the reference? 2. The sweep points along the figure's heading at every heading shown, turning about the figure, with edges as clean turned as upright. 3. Over its life the sweep grows see-through: bodies under it show through it more and more, with no step and no pop at its first or last picture. 4. The figure's squash keeps its feet where they were, and it returns to its own shape. 5. Motes appear where a body was removed, in the picture it goes, move apart smoothly in consecutive frames with no stepping at the tick rate, fade and end cleanly, and a sweep that removes many bodies at once shows a burst for each. 6. The ring stays under the figure's feet and over the ground, and the mark stays over the figure, neither trailing nor leading it in any frame as it walks. 7. Nothing flickers where dressed sprites, drawn sprites and bodies overlap.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP10/inspection.md (captures capture-mac-a604ef791728/, sheets review-mac/)",
           "verdict": "",
           "review": ""
         },
@@ -1014,8 +1014,8 @@
           "statement": "In real time in Chrome the sweep scene shows the same: the sweep turns and fades, the figure squashes, motes burst where bodies are removed, and the ring and the mark stay on the figure, among at least 2,000 bodies.",
           "inspect": "Capture the sweep scene in Chrome with T2 engine capture in `realtime` mode at 1920\u00d71080, at least twenty seconds in which the figure walks through all eight headings and sweeps at each, and `fixed` checkpoints of a sweep at its first, middle and last picture. Judge consecutive frames at 1x and the checkpoints, whole and in native-size crops of the sweep over bodies, a burst of motes, and the figure with its ring and mark. 1. Seen whole at 1x, and setting aside how the art is drawn, do the sweep, the motes, the ring and the mark read as effects in a horde game's crowd, attached to their bodies, layered right and smooth, as in the reference? 2. The sweep points along the figure's heading at every heading shown, turning about the figure, with edges as clean turned as upright. 3. Over its life the sweep grows see-through: bodies under it show through it more and more, with no step and no pop at its first or last picture. 4. The figure's squash keeps its feet where they were, and it returns to its own shape. 5. Motes appear where a body was removed, in the picture it goes, move apart smoothly in consecutive frames with no stepping at the tick rate, fade and end cleanly, and a sweep that removes many bodies at once shows a burst for each. 6. The ring stays under the figure's feet and over the ground, and the mark stays over the figure, neither trailing nor leading it in any frame as it walks. 7. Nothing flickers where dressed sprites, drawn sprites and bodies overlap.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP10/inspection.md (captures capture-chrome-a604ef791728/, sheets review-chrome/)",
           "verdict": "",
           "review": ""
         },
