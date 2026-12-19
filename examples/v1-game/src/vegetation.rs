@@ -2,6 +2,7 @@
 
 pub(crate) mod ground_kit;
 pub(crate) mod ridge;
+pub(crate) mod two_sided;
 
 use thrum_asset::Profile;
 use thrum_asset_gpu::{
@@ -36,6 +37,10 @@ pub(crate) fn prepare(
     mode: &str,
     wind: &str,
 ) -> Result<(SceneCamera, CookedAssets), String> {
+    // VEGETATION WP9: the stand's generated plants round the white two-sided card row.
+    let (mode, two_sided) = mode
+        .strip_prefix("two-sided-")
+        .map_or((mode, false), |mode| (mode, true));
     let (mode, coverage) = mode
         .strip_suffix("-coverage")
         .map_or((mode, false), |mode| (mode, true));
@@ -45,7 +50,8 @@ pub(crate) fn prepare(
         _ => return Err("vegetation wind must be still or crosswind".into()),
     };
     let cutout = match mode {
-        "cutout" | "off" => true,
+        "cutout" => true,
+        "off" if !two_sided => true,
         "geometry" => false,
         _ => return Err("vegetation path must be cutout, geometry or off".into()),
     };
@@ -63,6 +69,10 @@ pub(crate) fn prepare(
         if index >= plants.trees.len() || !crown_indices.insert(index) {
             return Err("invalid or duplicate walking crown planting".into());
         }
+    }
+    // The card row's store has no walking crowns; its specimens are the generated conifer.
+    if two_sided {
+        crown_indices.clear();
     }
     let spruce = plants.trees[close_spruce];
     let shoulder = plants.trees[shoulder_fir];
@@ -92,28 +102,33 @@ pub(crate) fn prepare(
             .at(root)
             .material(material([1., 1., 1., 1.], 0.94))
     }));
+    if two_sided {
+        draws.extend(two_sided::cards(cutout));
+    }
     if mode != "off" {
-        draws.extend(crown_draws(
-            "close-spruce",
-            &[spruce],
-            wind,
-            cutout,
-            [1.; 4],
-        ));
-        draws.extend(crown_draws(
-            "shoulder-fir",
-            &[shoulder],
-            wind,
-            cutout,
-            [1.; 4],
-        ));
-        draws.extend(crown_draws(
-            "close-spruce",
-            &companions,
-            wind,
-            cutout,
-            [0.95, 0.97, 0.91, 1.],
-        ));
+        if !two_sided {
+            draws.extend(crown_draws(
+                "close-spruce",
+                &[spruce],
+                wind,
+                cutout,
+                [1.; 4],
+            ));
+            draws.extend(crown_draws(
+                "shoulder-fir",
+                &[shoulder],
+                wind,
+                cutout,
+                [1.; 4],
+            ));
+            draws.extend(crown_draws(
+                "close-spruce",
+                &companions,
+                wind,
+                cutout,
+                [0.95, 0.97, 0.91, 1.],
+            ));
+        }
         let (tree_mesh, tree_texture, tree_mask) = if cutout {
             ("conifer-sprays", "spray", "cutout-wind")
         } else {
@@ -187,7 +202,11 @@ pub(crate) fn prepare(
     // Keep the paired mask bit-exact and make the representation comparison about geometry
     // and alpha, not about which compression family the two device recipes happened to pick.
     config.texture_preference = Some(vec![Profile::Portable]);
-    let (eye, pitch, yaw) = orbit(3.9);
+    let (eye, pitch, yaw) = if two_sided {
+        two_sided::route("white-orbit", 0.0).ok_or("missing white orbit")?
+    } else {
+        orbit(3.9)
+    };
     let forward = [
         pitch.cos() * yaw.sin(),
         pitch.sin(),

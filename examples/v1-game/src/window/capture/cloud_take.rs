@@ -30,6 +30,10 @@ pub(super) enum Take {
         metres: f32,
     },
     VegetationOrbit,
+    /// VEGETATION WP9: a named two-sided route, such as `turn-left` or `white-orbit`.
+    VegetationTwoSided {
+        route: String,
+    },
     VegetationHold,
     VegetationRidgeWalk,
     VegetationGroundWalk,
@@ -174,6 +178,9 @@ impl Take {
                 let end = 1.0 + *hold_seconds + *descent_seconds + *tail_seconds;
                 (end + 0.5, end, end)
             }
+            // VEGETATION WP9: a 13 s orbit of the card row, or a 7 s walk between holds.
+            Self::VegetationTwoSided { route } if route == "white-orbit" => (14.5, 14.0, 14.0),
+            Self::VegetationTwoSided { .. } => (9.5, 9.0, 9.0),
             _ => (8.5, 8.0, 8.0),
         }
     }
@@ -256,6 +263,16 @@ impl Take {
                 driver.host_mut().set_camera_pitch(pitch)?;
                 driver.host_mut().set_camera_yaw(yaw)?;
                 Ok(Some(json!({"eye":eye, "pitch":pitch, "yaw":yaw})))
+            }
+            Self::VegetationTwoSided { route } => {
+                let (eye, pitch, yaw) = crate::vegetation::two_sided::route(route, elapsed)
+                    .ok_or("unknown two-sided vegetation route")?;
+                crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
+                driver.host_mut().set_camera_pitch(pitch)?;
+                driver.host_mut().set_camera_yaw(yaw)?;
+                Ok(Some(
+                    json!({"eye":eye, "pitch":pitch, "yaw":yaw, "route":route}),
+                ))
             }
             Self::VegetationGroundWalk => {
                 let (eye, pitch, yaw) = crate::vegetation::ground_kit::walk(elapsed);
