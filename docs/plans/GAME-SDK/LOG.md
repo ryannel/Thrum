@@ -1913,7 +1913,7 @@
     in a frame; the page keeps scroll keys from moving the chapter while the game has the keyboard, and a
     press in the game hands it the keyboard again (Skylark cancels its mousedown, which otherwise kept
     the keys on the page).
-  - Verified at `bbc2804a4`: 813 files, 607 pages, 102,801 internal links all arriving, none outside the
+  - Verified at `bbc2804a4` and again on the merged tip `7d0d4a2c4`: 815 files, 609 pages, 103,230 internal links all arriving, none outside the
     folder; links to doc.rust-lang.org, docs.rs and github.com listed; no engine page. In headless
     Chrome 159 on the M3 Max's Metal adapter, from an isolated copy under a plain static server: 30
     navigation steps, no sideways overflow on 25 pages at 1440 and 390 px, both games start, move with
