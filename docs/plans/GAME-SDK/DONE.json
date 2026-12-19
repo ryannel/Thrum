@@ -2077,7 +2077,7 @@
     {
       "id": "WP26",
       "name": "Friends play one match found by an invite code, and a player who drops comes back to their seat",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Among Us and Jackbox room codes paired with Steam one-click invite links: the eight-character code is large enough to read aloud across a room, opening a copied invite link drops a browser friend straight into the match, reloading a tab rejoins the same seat and score within grace, and every service failure states plain next steps.",
       "depends_on": [
         "MATCH-HOSTING:WP1"
@@ -2089,7 +2089,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_invites::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/wp26.1-match_invites.log"
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/wp26.1-match_invites.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md"
         },
         {
           "id": "WP26.2",
@@ -2097,7 +2099,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^serve_contract::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/wp26.2-serve_contract.log"
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/wp26.2-serve_contract.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md"
         },
         {
           "id": "WP26.3",
@@ -2105,8 +2109,10 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP26/check.py three-target-relay",
           "lock": "simulator",
           "target": "ios-sim",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/three-target-relay/pass.json; .orchestrate/evidence/GAME-SDK/WP26/three-target-relay/digest-log.json"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md"
         },
         {
           "id": "WP26.4",
@@ -2115,14 +2121,35 @@
           "lock": "chrome",
           "inspect": "First, of the whole: would the invite-code lobby and its status feedback pass in a shipped party or co-op game such as Among Us or Jackbox? 1. Is the eight-character invite code displayed large and high-contrast enough to read aloud at a glance, alongside a clear copy action? 2. Do the finding, build-mismatch, match-full, busy (on Mac) and unreadable-answer (in cross-origin Chrome under total saturation) states each explain plainly what happened and let the player retry where retrying can succeed?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/lobby-and-busy/pass.json; .orchestrate/evidence/GAME-SDK/WP26/lobby-and-busy/inspection.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Chrome reload mid-match loses the tab",
+          "item": "WP26.3",
+          "repeat": false
+        },
+        {
+          "name": "Reload record reads the old page",
+          "item": "WP26.3",
+          "repeat": false
+        },
+        {
+          "name": "Service failures without a next step",
+          "item": "WP26.4",
+          "repeat": false
+        },
+        {
+          "name": "Mac and iOS lobby cannot reach an HTTPS match service",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP27",

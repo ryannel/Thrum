@@ -4816,7 +4816,57 @@
     },
     "WP26": {
       "definitions": "e6235bf6fd7a673841f66e5f8a9a30ca36b70473fd45bdafa7e704b470994669",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "f8d2b802a7385f51a572f65646a72f8baf1e3158",
+          "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass",
+            "WP26.3": "fail",
+            "WP26.4": "fail"
+          },
+          "findings": [
+            {
+              "name": "Chrome reload mid-match loses the tab",
+              "item": "WP26.3",
+              "repeat": false
+            },
+            {
+              "name": "Reload record reads the old page",
+              "item": "WP26.3",
+              "repeat": false
+            },
+            {
+              "name": "Service failures without a next step",
+              "item": "WP26.4",
+              "repeat": false
+            },
+            {
+              "name": "Mac and iOS lobby cannot reach an HTTPS match service",
+              "repeat": false
+            }
+          ],
+          "summary": "WP26 fails. The invite codes, the lobby lines, the kept stays and `thrum serve`'s launch contract work, and my own lobby-and-busy run passed on this commit. But in all three of my ten-minute three-target runs, reloading the Chrome tab mid-match made the tab's renderer process exit, and the tab never came back to its seat (WP26.3). The proof's recorded \"seat-recovery row\" is a row from the old page, so the check can't catch that. Two more Must Fixes: four service-failure lines give no next step, against the work package's quality bar (WP26.4), and the Mac and iOS lobby cannot reach a match service over HTTPS, which is the only way the design says the service is reached (outside the items).",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 228370,
+            "cached": 15923791,
+            "output": 64903,
+            "cost_usd": 6.30897,
+            "turns": 1
+          },
+          "at": "2026-12-19T00:14:29Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
