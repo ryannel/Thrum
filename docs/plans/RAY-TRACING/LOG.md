@@ -393,3 +393,9 @@
   WP4.3 and WP4.4 (balloon) pass by eye on native frames. Rest-frame differences of 1–8 levels are suspected, not
   measured, to be screen-space occlusion noise.
   [WP6.3](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md)
+- 2026-12-19 `ray_quality_knobs_gpu` flake on main (bind groups 79 against a baseline of 75 at "Sun penumbra" 0).
+  Established (probe, [log](../../../.orchestrate/evidence/RAY-TRACING/WP6/knobs-flake/probe3.log)): the test's
+  first use of frame slot 1 adds four bind groups, its target's ray light groups built on first render. Warm-up
+  frame 2 reached slot 1 only while slot 0's timing readback was unresolved, so a quick readback moved that first
+  use into the knob loop. The test now drives its first two warm frames back to back, asserts both slots rendered,
+  and polls until both are free before its baseline; six locked runs pass. No engine code changed.

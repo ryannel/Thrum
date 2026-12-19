@@ -141,19 +141,46 @@ fn ray_quality_knobs_declare_and_respect_invalidation_without_allocating() {
         extent,
     };
     let mut frame = 0u64;
-    let mut submit = |host: &mut FrameHost<World, Source>| {
+    // `settle` waits for the GPU and polls; without it the frame stays in flight.
+    let mut submit = |host: &mut FrameHost<World, Source>, settle: bool| {
         frame += 1;
         let report = host
             .drive(Duration::from_millis(frame * 17), Some(&output))
             .expect("drive surface frame");
         assert!(report.submitted, "frame {frame} must submit");
-        ray_test::wait(&device);
-        drop(host.poll_completed().expect("poll completed"));
+        if settle {
+            ray_test::wait(&device);
+            drop(host.poll_completed().expect("poll completed"));
+        }
     };
 
-    // Warm two frames so view, soft-Sun and ambient histories are all valid.
-    submit(&mut host);
-    submit(&mut host);
+    // Warm every frame slot before the baseline. A slot's target builds its
+    // ray light groups the first time it renders, and whether a settled frame
+    // reuses slot 0 depends on when its timing readback resolves. So the
+    // second warm frame is driven while the first is still in flight, which
+    // puts it in the other slot on every run.
+    submit(&mut host, false);
+    submit(&mut host, false);
+    assert!(
+        host.frame_slot_observations().iter().all(Option::is_some),
+        "warm-up must render in every frame slot"
+    );
+    // Timing readback can resolve a poll after the GPU finishes, so poll
+    // until both slots are free again.
+    for _ in 0..100 {
+        ray_test::wait(&device);
+        while host.poll_completed().expect("poll completed").is_some() {}
+        if host.frame_slot_observations().iter().all(Option::is_none) {
+            break;
+        }
+    }
+    assert!(
+        host.frame_slot_observations().iter().all(Option::is_none),
+        "warm-up frames must complete"
+    );
+    // Two settled frames so view, soft-Sun and ambient histories are all valid.
+    submit(&mut host, true);
+    submit(&mut host, true);
     assert_eq!(
         host.ray_history_valid_for_probe(),
         (true, true, true),
@@ -175,8 +202,8 @@ fn ray_quality_knobs_declare_and_respect_invalidation_without_allocating() {
         // Test both ends of the declared range while running.
         for target in [low, high, default] {
             // Re-establish valid steady state before changing this knob.
-            submit(&mut host);
-            submit(&mut host);
+            submit(&mut host, true);
+            submit(&mut host, true);
 
             let current = host
                 .quality_knobs()
@@ -186,7 +213,7 @@ fn ray_quality_knobs_declare_and_respect_invalidation_without_allocating() {
                 .value;
             host.set_quality_knob(name, target)
                 .unwrap_or_else(|error| panic!("set {name:?} = {target}: {error}"));
-            submit(&mut host);
+            submit(&mut host, true);
 
             let updated = host
                 .quality_knobs()
