@@ -605,7 +605,36 @@
     },
     "WP7": {
       "definitions": "0115d1ae0aeb068d53a854799db5be1a1ae2bb11ebceab37de21db3897c7e97f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "12f5f63eaec9b7b3b8235cd6263eb03dc80d9150",
+          "review": ".orchestrate/evidence/CREATOR/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass"
+          },
+          "summary": "WP7 passes. On my own builds from 12f5f63ea, the contact grove seats its boulders and roots with ambient occlusion on Mac Metal (screen-space and ray-traced) and on hardware Chrome (screen-space, plus the traced request falling back with its reason). Material occlusion deepens contact in shade and leaves sunlit stone and roots untouched, where the albedo control paints them dark. The profiler rows name the method, radius, fallback and AO pass costs on both targets, and Chrome runs zero timestamp commands while the profiler is off. The findings below are Suggestions only. The weakest point is how faint the contact darkening is on the soil side.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 205081,
+            "cached": 12923047,
+            "output": 41037,
+            "cost_usd": 5.045237,
+            "turns": 1
+          },
+          "at": "2026-12-19T09:39:34Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix fi",
@@ -638,6 +667,13 @@
           "cost_usd": 21.129064,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "12f5f63eaec9b7b3b8235cd6263eb03dc80d9150",
+        "review": ".orchestrate/evidence/CREATOR/WP7-review.md",
+        "checked": "69f7ee1888cf66997f32d29fcbb0246523c8f119",
+        "at": "2026-12-19T09:39:34Z"
       }
     }
   },
