@@ -184,15 +184,13 @@ pub struct SaveHeader {
 
 const MAGIC: &[u8; 8] = b"THRUMSV1";
 pub(crate) const HEADER_BYTES: usize = 8 + 4 + 16 + 8;
+// Read by the native slot backend and the browser's; the cfg is the union of theirs.
 #[cfg(any(
     all(
-        feature = "play",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ),
-    all(
-        feature = "multiplayer",
+        any(feature = "play", feature = "multiplayer"),
         any(target_os = "macos", target_os = "ios", target_os = "linux")
-    )
+    ),
+    all(feature = "play", target_arch = "wasm32")
 ))]
 const MAX_PAYLOAD: usize = 64 * 1024 * 1024;
 
