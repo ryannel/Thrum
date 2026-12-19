@@ -21,7 +21,13 @@
       "cost_usd": 0.654391,
       "turns": 1
     },
-    "at": "2026-12-19T21:04:32Z"
+    "at": "2026-12-19T21:04:32Z",
+    "items_owed": [
+      "WP12",
+      "WP13",
+      "WP14",
+      "WP15"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1499,6 +1505,43 @@
         "checked": "6bf29ff16e16fc43cae0ac77ba46107aa008af9e",
         "at": "2026-12-19T21:26:17Z"
       }
+    },
+    "WP12": {
+      "definitions": "35ac62599778823900bfc6808e9fe10967f0dcce34210270b56a7a50e87ad151",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
+        "at": "2026-12-19T22:20:43Z"
+      }
+    },
+    "WP13": {
+      "definitions": "eccc6b39d1643590f2c5cb641da52dfd5ecd40649553bb5ab41866b06299d32b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
+        "at": "2026-12-19T22:20:43Z"
+      }
+    },
+    "WP14": {
+      "definitions": "3624dbc055bfcb87c0ea3739b1704cfc9493994f90760841189457b91b88a57e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
+        "at": "2026-12-19T22:20:43Z"
+      }
+    },
+    "WP15": {
+      "definitions": "49da51e3944ce31fd9c6a9e8ea8a520bbe01565d1491c8d6ef789df5276d6809",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
+        "at": "2026-12-19T22:20:43Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1577,11 +1620,15 @@
     {
       "task": "Main regression. The workspace-tests main check fails on b2d76f9f1 in doc tests: the example for TestScreen::sprite_look in crates/thrum/src/game/screen.rs (line 792) panics with Refused(Diagnostic T0301) from TestGame::spawn<(Transform2d, Sprite)> at tick 0. The bisect names RENDER-2D WP9's e5aade265, and screen.rs was last changed by WP10's a604ef791. Log: .git/orchestrate/main-checks/workspace-tests/logs/20261219-175349-b2d76f9f1722-85558-938.stdout, line 1592 on. RENDER-2D is finished, so add one small fix work package that can start now, whose item is: cargo test --locked --workspace --doc passes on main, and the guides' examples of the same calls still match the working one. Why ./dev check let it through is worth one line in the plan. Leave your work uncommitted.",
       "at": "2026-12-19T21:02:55Z"
+    },
+    {
+      "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside users, to find what Thrum lacks, and said: 'be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call.' The first batch comes from the story-led 2D game, pinned at 08d8d3124. The full entries, with reproductions and workarounds, are in /Users/ryannel/Workspace/thrum-demos/story-2d/ENGINE-FEEDBACK.md (read it; don't edit it). In short: (1) a game gets only 7 cooked sprite sheets, the 8th fails at startup and thrum check doesn't report it; (2) Camera2d has no bounds, dead zone, look-ahead or shake; (3) no 2D lighting or darkness (lights, light masks, blend modes or a shader hook); (4) no screen-space overlay, fade or flash; (5) no parallax or backdrop layers tied to the camera. For each, decide engine or game by how Godot, Unity, Unreal and Bevy treat it, and write the call and its reason in the owning module's plan. Plan each engine one as work packages in the module that owns it, sized and ordered so the most blocking (lighting and darkness, then camera) can start soon, with items checked from an outside game's point of view (thrum new, public API, the SDK guides). Leave your work uncommitted.",
+      "at": "2026-12-19T22:20:43Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-19T21:02:55Z"
+    "at": "2026-12-19T22:20:43Z"
   },
   "design_history": [
     {
