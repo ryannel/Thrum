@@ -21,7 +21,10 @@
       "cost_usd": 1.435101,
       "turns": 1
     },
-    "at": "2026-11-20T13:03:27Z"
+    "at": "2026-11-20T13:03:27Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -575,6 +578,16 @@
         "checked": "30bf39522cd241c02127dbef336f3801d045ee61",
         "at": "2026-11-20T19:08:06Z"
       }
+    },
+    "WP7": {
+      "definitions": "eacb9b6740caf64b4fc14e7ae6661208cde376b17e96dec27c4dcc75617d3987",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner decided (19 Dec, in chat: 'Yes, compact it') to compact the maturity ledger, docs/design/maturity.json, to one",
+        "at": "2026-12-19T20:49:01Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -593,11 +606,15 @@
     {
       "task": "Revise the GATE-TIME and DEAD-TOOLS module plans only, to resolve the Must Fix findings in their third design reviews: .orchestrate/evidence/GATE-TIME/design-review.md (three: the cross-package run-time guard edge, tests gated by cfg(feature) inside the file escaping every tier, and the accepted-risk text leaving out the Ready for Review run) and .orchestrate/evidence/DEAD-TOOLS/design-review.md (two, both on script-caller). Apply each review's proposed fix or an equivalent that resolves the same finding, and weigh their Suggestions. Keep to the owner's rules already in the plans: no long tests in any merge check, test-tier risks written down, files a check reads are test data, not evidence. If a fix changes an interface another cleanup module (DEAD-CODE, TEST-SUPPORT) relies on, update that consumer's reference too and say so. Done when both plans resolve every Must Fix and are committed on this branch.",
       "at": "2026-11-20T12:56:45Z"
+    },
+    {
+      "task": "The owner decided (19 Dec, in chat: 'Yes, compact it') to compact the maturity ledger, docs/design/maturity.json, to one row per capability. It is about 720 KB after this morning's catch-up (206f8a995), against VISION.md's aim to 'shrink plan, ledger and evidence'. Purpose: an agent or the owner can read where each capability stands (implementation, correctness, visuals, device measurements, kept separate as AGENTS.md requires) quickly, from a file small enough to read whole. History moves to Git: entries that only describe past landings, superseded statuses and the records_reconciliation detail go, because the module records (docs/plans/<MODULE>/RECORD.json) and git log already hold them; each row keeps a pointer to the record or commit its status rests on, and the statuses that wait on a measurement or a sitting stay visible. Update MATURITY.md's rules to match and keep every check that reads the ledger working. Plan it as a work package in the module that owns the ledger, with a concrete size or shape target the reviewer can check, and say what a landing writes to the ledger from now on so it doesn't grow back. Edit maturity.json by line edits, not a full re-dump, where builders may be landing concurrently. Leave your work uncommitted.",
+      "at": "2026-12-19T20:49:01Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-11-20T12:56:45Z"
+    "at": "2026-12-19T20:49:01Z"
   },
   "design_history": [
     {
