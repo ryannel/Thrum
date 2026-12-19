@@ -883,6 +883,27 @@ impl Program {
                 .hierarchy_rows
                 .prepare(&call.candidate.entities, &call.candidate.state.tree);
         }
+        // Entities changed since the last check meet this call's queries as the
+        // world and family tree stand now, which is what the call is lent. The
+        // end of a call leaves them to the runtime's barrier when it staged a
+        // world edit, and a step can call more rules before that barrier (a
+        // control rule once per player, a deal once per asked player), so each
+        // call checks its own queries over them first.
+        if !call.candidate.changed_entities.is_empty()
+            && invocation.signature.checks_entity_overlap()
+        {
+            let tree = &call.candidate.state.tree;
+            for &entity in &call.candidate.changed_entities {
+                if let Some(handle) = world.handle(entity.stable()) {
+                    invocation
+                        .signature
+                        .validate_entity(invocation.name, entity, tree.is_disabled(entity), |key| {
+                            world.has_component(handle, key)
+                        })
+                        .map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
+                }
+            }
+        }
         if call.world.system_id().0 == 0 && invocation.signature.checks_entity_overlap() {
             let mut validation = Ok(());
             call.candidate
@@ -1067,10 +1088,18 @@ impl Program {
             context.candidate.placed = None;
             match result {
                 Ok(result) => result?,
-                Err(_) => {
+                Err(payload) => {
+                    let message = payload
+                        .downcast_ref::<&str>()
+                        .copied()
+                        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+                        .unwrap_or("non-text panic");
                     return Err(Error::invalid(
                         function.name,
-                        format!("glyph {:?} at {:?} panicked", placed.glyph, placed.cell),
+                        format!(
+                            "glyph {:?} at {:?} panicked: {message}",
+                            placed.glyph, placed.cell
+                        ),
                     ));
                 }
             }

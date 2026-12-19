@@ -74,7 +74,11 @@ fn refused_glyph_callback_panic_reports_the_panic_and_steps_again() -> Result {
     let before = game.digest();
     let error = game.step().expect_err("the callback panics once");
     let text = error.to_string();
-    for part in ["coin_after_a_panic", "glyph 'c'", "panicked"] {
+    for part in [
+        "coin_after_a_panic",
+        "glyph 'c'",
+        "panicked: the coin's glyph callback panicked on purpose",
+    ] {
         assert!(text.contains(part), "missing {part:?} in {text}");
     }
     assert_eq!(game.digest(), before);
