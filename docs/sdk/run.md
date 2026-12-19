@@ -78,15 +78,15 @@ thrum run --offscreen --scene Results
 It refuses `--replay`, `--host` and `--join`: it is always a fresh solo session. It starts paused at its
 first tick and stays there until an agent steps or resumes it with `thrum mcp`'s `time` tool, so
 `thrum trace --live` finds only the ticks it has played. It keeps the game's cooked content open while it
-runs, so stop it before `thrum shot` or another `thrum run` in the same folder, or that command is refused
-with "store is locked by another cooker".
+runs, so stop it before `thrum shot frame.png` or another `thrum run` in the same folder, or that command
+is refused with "store is locked by another cooker".
 
 ## Take a picture of the game
 
 `thrum shot frame.png` starts the game off the screen, plays three quarters of a second and saves that
 picture as `frame.png`. It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene,
 or a recording three quarters of a second in. To picture a later tick of a recording, such as one a
-test saved, use `thrum trace <recording> --tick <T> --pictures <folder>`, which
+test saved, use `thrum trace target/survival.run --tick 150 --pictures target/trace`, which
 [Look into a running game with an agent](agent.md) explains.
 
 ```sh
