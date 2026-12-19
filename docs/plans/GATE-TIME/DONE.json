@@ -2001,7 +2001,7 @@
     {
       "id": "WP41",
       "name": "The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As considerate as a well-behaved job on a shared device: it prepares off the device, takes its turn for the work that needs it, and gives the turn back.",
       "items": [
         {
