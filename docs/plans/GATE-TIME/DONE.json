@@ -2041,7 +2041,7 @@
     {
       "id": "WP42",
       "name": "Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As focused as a bisect run by hand: each step asks only whether the failure is present at this commit, and a narrowed run is never mistaken for a whole one.",
       "items": [
         {
@@ -2052,8 +2052,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP42/record.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP42-review.md"
         }
       ],
       "failed_reviews": 0,

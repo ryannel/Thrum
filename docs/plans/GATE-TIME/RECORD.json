@@ -4244,7 +4244,33 @@
     },
     "WP42": {
       "definitions": "289a0d45e60e0dd2c86769ef88a99e0e9656732e62df8615575ee88557e30d4f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "ad753b25a8ad59567910ee96f8b72cb300e12568",
+          "review": ".orchestrate/evidence/GATE-TIME/WP42-review.md",
+          "items": {
+            "WP42.1": "pass"
+          },
+          "summary": "WP42 passes. The failure record now holds what failed and whether the first run ran everything else. Later runs of `gpu-tests --workspace`, `long-tests` and `check-all` on the failing commit or an ancestor run only those items, say so first and last, and write only as the design allows. The item's check is honest and passes. A real narrowed `check-all`, run from the built binary in a separate clone, behaved as the design says on the failing commit, on an ancestor with a pass entry, for absent items and for `--whole`. The findings below are all Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 143238,
+            "cached": 4512402,
+            "output": 34816,
+            "cost_usd": 2.744368,
+            "turns": 1
+          },
+          "at": "2026-12-19T02:46:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
@@ -4276,6 +4302,13 @@
           "cost_usd": 6.742048,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ad753b25a8ad59567910ee96f8b72cb300e12568",
+        "review": ".orchestrate/evidence/GATE-TIME/WP42-review.md",
+        "checked": "e3a0bbb36a1c43def26a880354aa134ff7661cbe",
+        "at": "2026-12-19T02:46:58Z"
       }
     },
     "WP43": {
