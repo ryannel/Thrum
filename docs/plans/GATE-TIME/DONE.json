@@ -2041,7 +2041,7 @@
     {
       "id": "WP42",
       "name": "Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As focused as a bisect run by hand: each step asks only whether the failure is present at this commit, and a narrowed run is never mistaken for a whole one.",
       "items": [
         {
