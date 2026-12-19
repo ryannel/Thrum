@@ -731,6 +731,7 @@ impl Changes {
         for entity in &self.despawns {
             if let Some(handle) = world.handle(entity.stable()) {
                 candidate.retired_entities.push(*entity);
+                candidate.staged_world_edits = true;
                 edits.push(Edit::despawn(permit, handle));
             }
         }
@@ -754,6 +755,7 @@ impl Changes {
                 if let Some(edit) = edit {
                     candidate.changed_entities.push(entity);
                     candidate.changes.push(change);
+                    candidate.staged_world_edits = true;
                     edits.push(edit);
                     continue;
                 }

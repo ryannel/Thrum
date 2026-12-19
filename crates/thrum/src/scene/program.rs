@@ -963,8 +963,11 @@ impl Program {
                     .is_none()
                     && !call.candidate.glyphs.is_empty()
                 {
-                    self.place_glyphs(call, &entities, &mut scratch, &parts)
-                        .map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
+                    // A refused or panicking callback must still return the
+                    // directory, or the next tick cannot take it back.
+                    let placed = self.place_glyphs(call, &entities, &mut scratch, &parts);
+                    scratch.release_directory();
+                    placed.map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
                 }
                 if let Some(error) = call
                     .candidate
@@ -985,6 +988,7 @@ impl Program {
                         call.edits,
                     );
                 }
+                self.check_family_changes(call)?;
                 Ok(output)
             }
             Ok(Err(error)) => Err(rule_failure(invocation.name, call.tick, &error)),
@@ -1239,6 +1243,7 @@ impl Program {
                             .expect("scene can retire entities"),
                         call.edits,
                         &call.world.read(),
+                        &mut candidate.staged_world_edits,
                     );
                 }
                 candidate.state.tree = Arc::default();
@@ -2039,6 +2044,29 @@ impl Program {
             && candidate.state.phase == Some(phase)
     }
 
+    /// Checks query overlap after a rule that changed only the family tree.
+    ///
+    /// Enabling, disabling or moving an entity changes which queries match it
+    /// without staging a world edit, so the runtime's barrier, which checks
+    /// `changed_entities` only after world edits, would not run before the
+    /// next rule. When a world edit is staged the barrier follows and checks
+    /// the same entities against the edited world, so this leaves them to it.
+    fn check_family_changes(&self, call: &mut Call<'_, '_, '_>) -> Result {
+        let candidate = &mut *call.candidate;
+        if candidate.staged_world_edits || candidate.changed_entities.is_empty() {
+            return Ok(());
+        }
+        let result = self.validate_queries(
+            &call.world.read(),
+            &candidate.state,
+            &candidate.changed_entities,
+            &candidate.state.tree,
+            call.tick,
+        );
+        candidate.changed_entities.clear();
+        result
+    }
+
     pub(crate) fn validate_queries(
         &self,
         world: &WorldRead<'_>,
@@ -2165,23 +2193,25 @@ fn dispatch(
         trace.start(&step, slot, &world.read(), candidate);
         candidate.trace = Some(trace);
     }
-    let outcome = authority.program.execute(
-        authority,
-        &mut step,
-        &mut Call {
-            slot,
-            world,
-            executor,
-            tick,
-            candidate,
-            edits,
-            marked_reader: false,
-            controlling: false,
-            player: None,
-            #[cfg(feature = "dev")]
-            profile: authority.profile.as_ref().filter(|profile| profile.active),
-        },
-    );
+    let mut call = Call {
+        slot,
+        world,
+        executor,
+        tick,
+        candidate,
+        edits,
+        marked_reader: false,
+        controlling: false,
+        player: None,
+        #[cfg(feature = "dev")]
+        profile: authority.profile.as_ref().filter(|profile| profile.active),
+    };
+    // A step's admissions can change the family outside a rule's call, so the
+    // step ends with the same check before the next rule can run.
+    let outcome = authority
+        .program
+        .execute(authority, &mut step, &mut call)
+        .and_then(|()| authority.program.check_family_changes(&mut call));
     #[cfg(feature = "dev")]
     if let Some(mut trace) = candidate.trace.take() {
         if matches!(*step, Step::Manual) {

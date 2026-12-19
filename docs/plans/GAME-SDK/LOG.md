@@ -1847,3 +1847,10 @@
   - The multiplayer template binds its hero's stick to keys only, so its iPhone export cannot be steered. The proof game adds `Touch::stick()`; the template could too.
   - An exported web game's page could declare an icon, so a game under a subpath never asks the site's root for `/favicon.ico`.
   Evidence is in `.orchestrate/evidence/GAME-SDK/WP27/`.
+
+- 2026-12-19 WP47 fixed review findings GAP4-1 and G2b-2 from the SDK's side; `thrum-core` is unchanged.
+  - **Overlap after a family-only edit.** The candidate now records whether a world edit is staged at the current rule boundary (`staged_world_edits`, set wherever the SDK pushes an edit and cleared by `after_rule_edits` and `reset_candidate`). A rule's call that leaves changed entities with no world edit staged runs `validate_queries` over them at its end, and each dispatched step ends with the same check, so admissions outside a rule are covered. When a world edit is staged the runtime's barrier checks the same entities against the edited world, as before; a rule that changes nothing pays nothing. Prediction is untouched because `validate_prediction` refuses `Entities` and `Query` in a predicted rule.
+  - **Refused glyph callback.** `invoke` returns the entity directory after `place_glyphs` on every way out, so a refused tick steps again with its own error.
+  Verified: the six cases of WP47.1 and their controls, an extra case where the enabling rule ends the tick, and both WP47.2 cases pass; with the source change reverted, all nine tests fail (rule B ran with overlapping queries; `directory loans ended`). A glyph callback cannot return `Err` itself, so the error case uses a `Single` that matches nothing (`T0304`), the callback's own refusal.
+  Probably true, not tested here: a match's host and a replay take the same `dispatch`/`invoke` path, so they get the same check.
+  Evidence is in `.orchestrate/evidence/GAME-SDK/WP47/`.

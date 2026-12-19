@@ -33,6 +33,7 @@ mod test_screen;
 mod worked_examples;
 
 mod family;
+mod family_overlap;
 mod mistakes_prefabs;
 mod ownership;
 mod prefabs;
@@ -48,6 +49,7 @@ mod level_identity;
 mod level_pieces;
 mod one_way_platform;
 mod placed_glyphs;
+mod refused_glyph;
 mod tiled_geometry;
 
 fn fixture(binary: &str, args: &[&str]) -> Output {

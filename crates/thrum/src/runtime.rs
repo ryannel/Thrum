@@ -758,6 +758,10 @@ pub(crate) struct Requests {
 pub(crate) type LiveDirectory = Arc<Vec<(Entity, Handle)>>;
 
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag records an independent fact about the tick being built"
+)]
 pub(crate) struct Candidate {
     #[cfg(feature = "dev")]
     pub(crate) trace: Option<Box<crate::scene::RuleTrace>>,
@@ -792,6 +796,10 @@ pub(crate) struct Candidate {
     pub(crate) entities_valid: bool,
     pub(crate) hierarchy_rows: crate::rule::query::HierarchyRows,
     pub(crate) changed_entities: Vec<Entity>,
+    // Whether this rule boundary has a world edit staged, so the runtime's
+    // barrier (`after_rule_edits`) will check `changed_entities`. A rule that
+    // changes only the family tree stages none, and the SDK checks it itself.
+    pub(crate) staged_world_edits: bool,
     pub(crate) spawned_entities: Vec<Entity>,
     pub(crate) retired_entities: Vec<Entity>,
     pub(crate) spawns: Vec<crate::entity::Birth>,
@@ -894,6 +902,7 @@ impl TickGame for Authority {
         candidate.entities_valid = false;
         candidate.hierarchy_rows.invalidate();
         candidate.changed_entities.clear();
+        candidate.staged_world_edits = false;
         candidate.spawned_entities.clear();
         candidate.retired_entities.clear();
         candidate.player_edits.clear();
@@ -983,6 +992,7 @@ impl TickGame for Authority {
             tick,
         );
         candidate.changed_entities.clear();
+        candidate.staged_world_edits = false;
         result
     }
 
@@ -1024,11 +1034,13 @@ pub(crate) fn despawn_all(
     permit: &thrum_core::sim::StructuralPermit,
     edits: &mut EditWriter<'_, Candidate>,
     world: &WorldRead<'_>,
+    staged_world_edits: &mut bool,
 ) {
     for slot in 0..world.capacity() {
         if let Some(slot) =
             world.live_at_slot(u32::try_from(slot).expect("world capacity is checked"))
         {
+            *staged_world_edits = true;
             edits.push(Edit::despawn(permit, slot.handle()));
         }
     }
@@ -1043,6 +1055,7 @@ pub(crate) fn spawn_edit(
 ) {
     let index = candidate.spawns.len();
     candidate.spawns.push(value);
+    candidate.staged_world_edits = true;
     edits.push(Edit::spawn(
         permit,
         id,
