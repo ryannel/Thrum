@@ -185,6 +185,12 @@ if 'TEST_GATE_PAUSE' in os.environ:
         return paused
     background_launch._acquire = _pausing('acquire', background_launch._acquire)
     background_launch._transfer_grant = _pausing('transfer', background_launch._transfer_grant)
+if 'TEST_GATHER_CLOCK' in os.environ:
+    # The lease's gathering clock runs this many times faster than real time, from a base every lease shares.
+    import time as _gtime
+    _base, _scale = (float(part) for part in os.environ['TEST_GATHER_CLOCK'].split(':'))
+    background_launch._gather_now = lambda: _base + (_gtime.time() - _base) * _scale
+    background_launch._gather_sleep = lambda seconds: _gtime.sleep(seconds / _scale)
 # The budget and threshold this lease's checkout states to the host.
 if 'TEST_LEASE_BUDGET' in os.environ:
     display_host.gate_values = lambda: {'budget': int(os.environ['TEST_LEASE_BUDGET']),
@@ -3068,6 +3074,281 @@ class DisplaySleeperTests(unittest.TestCase):
             self.assertIn(phrase, capture)
         agents = " ".join((SCRIPTS_DIR.parent / "AGENTS.md").read_text().split())
         self.assertIn("display sleeper", agents)
+
+
+GATHER_SCALE = 10.0
+
+
+class WakeGateTests(unittest.TestCase):
+    """WP21.1: a lease wakes a sleeping panel itself, through the wake gate, and leases that find it asleep gather and
+    start together on one wake. The panel, its wake and cycle, Screen Sharing and the lease's gathering clock are
+    faked in a state folder of the test's own (the clock runs ten times faster), so no test wakes a real display."""
+
+    def rig(self, gather_s=60, **world):
+        base = time.time()
+        rig = Rig(self, TEST_GATHER_CLOCK=f"{base:.6f}:{GATHER_SCALE}")
+        rig.base = base
+        state = rig.state / "display-sleeper"
+        state.mkdir(parents=True)
+        # The owner is at the Mac, so the leases' own sleeper never sleeps the faked panel.
+        faked = sleeper_world(**{"panel": {"online": True, "asleep": True}, "record_reads": True, "idle_s": 0.0,
+                                 **world})
+        faked.pop("last_input")
+        display_sleeper.paths(state)["world"].write_text(json.dumps(faked))
+        display_sleeper.paths(state)["settings"].write_text(json.dumps({"gather_s": gather_s}))
+        rig.sleeper = state
+        return rig
+
+    def real(self, rig, fake):
+        """The real time at which the gathering clock read ``fake``."""
+        return rig.base + (fake - rig.base) / GATHER_SCALE
+
+    def world(self, rig):
+        return json.loads(display_sleeper.paths(rig.sleeper)["world"].read_text())
+
+    def edit(self, rig, **changes):
+        world = self.world(rig)
+        world.update(changes)
+        partial = display_sleeper.paths(rig.sleeper)["world"].with_suffix(".edit")
+        partial.write_text(json.dumps(world))
+        partial.replace(display_sleeper.paths(rig.sleeper)["world"])
+
+    def events(self, rig, kind=None):
+        path = display_sleeper.paths(rig.sleeper)["events"]
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
+        return [row for row in rows if kind is None or row["event"] == kind]
+
+    def finish(self, *runs):
+        for run in runs:
+            run.release()
+        for run in runs:
+            self.assertEqual(run.wait(), 0, run.text())
+
+    def test_wake_gate_1_a_lease_finding_the_panel_asleep_wakes_it_once_inside_the_gate_and_starts_once_lit(self):
+        rig = self.rig(gather_s=0)
+        run = rig.launch("lease")
+        ready = run.ready()
+        record = run.held()
+        wakes = self.events(rig, "wake")
+        self.assertEqual(len(wakes), 1, wakes)
+        self.assertEqual(wakes[0]["name"], "Thrum lease wake", "declared under Thrum's name")
+        self.assertEqual(wakes[0]["pid"], run.proc.pid)
+        self.assertTrue(wakes[0]["gate_held"], "the wake is made inside the gate")
+        self.assertTrue(wakes[0]["lit"])
+        self.assertLess(wakes[0]["unix"], record["t"], "the command starts only after the panel reports lit")
+        reads = [row for row in self.events(rig, "panel") if row["pid"] == run.proc.pid]
+        self.assertTrue(reads and all(row["gate_held"] for row in reads), "every reading of the panel is in the gate")
+        self.assertTrue(reads[0]["asleep"], "the first reading found it asleep")
+        self.assertTrue(ready["sleep_assertion"], "the helper's assertion is active at ready")
+        released = self.events(rig, "wake_released")
+        self.assertEqual([row["assertion"] for row in released], [wakes[0]["assertion"]])
+        self.assertLess(released[0]["unix"], record["t"])
+        self.assertEqual(self.world(rig)["wake_assertions"], [], "no declaration of the lease's remains")
+        until(lambda: not display_sleeper.gate_held(rig.sleeper), "the gate free once the helper is ready")
+        self.assertEqual((ready["panel"]["panel"], ready["panel"]["woke"], ready["panel"]["wakes"]),
+                         ("asleep", True, 1))
+        self.assertFalse(self.world(rig)["panel"]["asleep"])
+        source = (SCRIPTS_DIR / "background_launch.py").read_text()
+        lease = source[source.index("def virtual_display("):source.index("class DisplayDeferred")]
+        block = lease[lease.index("with wake_gate():"):lease.index("lease_deadline = ")]
+        self.assertLess(block.index("panel_for_start("), block.index("_acquire(binary"))
+        self.assertLess(block.index("_transfer_grant(ours"), block.index("woken.release(assertion)"))
+        self.finish(run)
+
+    def test_wake_gate_2_a_lease_finding_the_panel_lit_makes_no_wake_and_waits_for_no_gather(self):
+        rig = self.rig(panel={"online": True, "asleep": False})
+        started = time.time()
+        run = rig.launch("lease")
+        ready = run.ready()
+        record = run.held()
+        self.assertEqual(self.events(rig, "wake"), [])
+        self.assertEqual((ready["panel"]["panel"], ready["waited_s"], ready["panel"]["woke"]), ("lit", 0.0, False))
+        self.assertLess(record["t"] - started, 60 / GATHER_SCALE / 2, "no gather time passed")
+        self.assertEqual(display_sleeper.gathering(rig.sleeper), [])
+        self.finish(run)
+
+    def test_wake_gate_3_a_panel_dark_after_a_wake_is_cycled_and_woken_again_or_the_lease_ends_75(self):
+        rig = self.rig(gather_s=0, wake="lit_after_cycle")
+        run = rig.launch("cycled")
+        ready = run.ready()
+        run.held()
+        self.assertEqual([row["event"] for row in self.events(rig) if row["event"] in ("wake", "cycle")],
+                         ["wake", "cycle", "wake"])
+        self.assertEqual((ready["panel"]["wakes"], ready["panel"]["cycled"]), (2, True))
+        self.finish(run)
+
+        rig = self.rig(gather_s=0, wake="dark")
+        run = rig.launch("dark")
+        self.assertEqual(run.wait(), 75, run.text())
+        self.assertEqual([row["event"] for row in self.events(rig) if row["event"] in ("wake", "cycle")],
+                         ["wake", "cycle", "wake"])
+        deferred = run.row("deferred")
+        self.assertEqual(deferred["operation"], "wake the built-in panel")
+        self.assertIn("built-in panel", deferred["reason"])
+        self.assertIsNone(rig.record("dark"), "its command never started")
+        self.assertIsNone(run.row("ready"))
+        self.assertEqual(self.world(rig)["wake_assertions"], [], "no declaration of its own remains")
+        self.assertEqual(len(self.events(rig, "wake_released")), 2)
+        status = rig.status()
+        self.assertTrue(status is None or all(row["state"] == "free" for row in status["areas"]), status)
+        self.assertEqual(rig.host_log("granted"), [], "it asked for no area")
+        self.assertFalse(display_sleeper.gate_held(rig.sleeper))
+        self.assertEqual(display_sleeper.gathering(rig.sleeper), [])
+
+    def test_wake_gate_4_two_leases_asking_twenty_seconds_apart_start_together_sixty_seconds_after_the_first(self):
+        rig = self.rig(gather_s=60)
+        first = rig.launch("first")
+        until(lambda: display_sleeper.gathering(rig.sleeper), "the first lease waiting")
+        time.sleep(20 / GATHER_SCALE)
+        second = rig.launch("second")
+        one, two = first.ready(seconds=40), second.ready(seconds=40)
+        a, b = first.held(), second.held()
+        p1, p2 = one["panel"], two["panel"]
+        self.assertEqual(p1["anchor"], p1["asked"], "the first lease's gather counts from its own asking")
+        self.assertEqual(p2["anchor"], p1["asked"], "the second's counts from the first's")
+        self.assertTrue(15 <= p2["asked"] - p1["asked"] <= 30, (p1, p2))
+        self.assertEqual((p1["starts_by"], p2["starts_by"]), (p1["asked"] + 60, p1["asked"] + 60))
+        self.assertTrue(60 <= one["waited_s"] <= 60 + 2 * GATHER_SCALE * 0.25, one["waited_s"])
+        self.assertTrue(abs((p2["asked"] + two["waited_s"]) - (p1["asked"] + one["waited_s"])) <= GATHER_SCALE * 0.5)
+        first_start = a["t"] - self.real(rig, p1["asked"])
+        self.assertTrue(60 / GATHER_SCALE <= first_start <= 60 / GATHER_SCALE + 1.5, first_start)
+        self.assertLess(abs(a["t"] - b["t"]), 1.0, "the two commands start at the same moment")
+        wakes = self.events(rig, "wake")
+        self.assertEqual(len(wakes), 1, "one wake for the two")
+        self.assertEqual(sorted([p1["woke"], p2["woke"]]), [False, True])
+        self.finish(first, second)
+
+    def test_wake_gate_5_leases_start_as_soon_as_one_waits_for_each_run_area(self):
+        rig = self.rig(gather_s=60)
+        started = time.time()
+        runs = [rig.launch(f"area{index}") for index in range(len(display_host.AREAS))]
+        readies = [run.ready(seconds=40) for run in runs]
+        records = [run.held() for run in runs]
+        self.assertLess(max(record["t"] for record in records) - started, 60 / GATHER_SCALE * 0.75,
+                        "they started well before the gather time")
+        self.assertIn("areas", [ready["panel"]["started_by"] for ready in readies])
+        self.assertEqual(len(self.events(rig, "wake")), 1)
+        self.assertEqual(len({ready["area"] for ready in readies}), len(runs))
+        self.finish(*runs)
+
+    def test_wake_gate_6_waiting_leases_start_when_anything_else_lights_the_panel_with_no_wake_of_their_own(self):
+        rig = self.rig(gather_s=60)
+        runs = [rig.launch("one"), rig.launch("two")]
+        until(lambda: len(display_sleeper.gathering(rig.sleeper)) == 2, "two leases waiting")
+        lit_at = time.time()
+        self.edit(rig, panel={"online": True, "asleep": False})
+        readies = [run.ready() for run in runs]
+        records = [run.held() for run in runs]
+        self.assertLess(max(record["t"] for record in records) - lit_at, 60 / GATHER_SCALE / 2)
+        self.assertEqual(self.events(rig, "wake"), [])
+        self.assertEqual([ready["panel"]["started_by"] for ready in readies], ["lit", "lit"])
+        self.assertEqual([ready["panel"]["woke"] for ready in readies], [False, False])
+        self.finish(*runs)
+
+    def test_wake_gate_7_with_the_gather_time_at_0_a_lease_wakes_and_starts_at_once(self):
+        rig = self.rig(gather_s=0)
+        started = time.time()
+        run = rig.launch("lease")
+        ready = run.ready()
+        record = run.held()
+        self.assertLess(ready["waited_s"], 1.0, ready["panel"])
+        self.assertLess(record["t"] - started, 60 / GATHER_SCALE / 2)
+        self.assertEqual(len(self.events(rig, "wake")), 1)
+        self.finish(run)
+
+    def test_wake_gate_8_a_leases_limit_counts_from_its_start_and_its_receipt_says_how_long_it_waited(self):
+        rig = self.rig(gather_s=60)
+        run = rig.launch("limited", args=("--limit", "3"))
+        ready = run.ready(seconds=40)
+        record = run.held()
+        self.assertTrue(60 <= ready["waited_s"] <= 65, ready)
+        self.assertEqual(ready["panel"]["waited_s"], ready["waited_s"])
+        waited_real = record["t"] - self.real(rig, ready["panel"]["asked"])
+        self.assertGreater(waited_real, 3, "it waited longer than its limit before it started")
+        self.assertTrue(2.5 <= ready["lease_deadline"] - record["t"] <= 3.0, (ready["lease_deadline"], record["t"]))
+        self.assertEqual(run.wait(), background_launch.LEASE_ENDED_EXIT, run.text())
+        ended = time.time()
+        self.assertGreater(ended - record["t"], 2.5, "the limit ran from the start, not from the asking")
+        self.assertEqual(run.row("released")["reason"], "limit")
+
+    def test_wake_gate_9_a_waiting_lease_interrupted_or_whose_run_is_gone_leaves_and_the_others_start_on_time(self):
+        rig = self.rig(gather_s=60)
+        interrupted = rig.launch("interrupted")
+        until(lambda: display_sleeper.gathering(rig.sleeper), "the first lease waiting")
+        anchor = display_sleeper.gathering(rig.sleeper)[0]["asked"]
+        parent = ("import subprocess, sys\n"
+                  "launcher = subprocess.Popen(sys.argv[2:], stderr=open(sys.argv[1], 'w'))\n"
+                  "print(launcher.pid, flush=True)\n"
+                  "import time; time.sleep(600)\n")
+        log = rig.dir / "orphan.log"
+        proc = subprocess.Popen([sys.executable, "-c", parent, str(log), sys.executable,  # noqa: SIM115
+                                 str(rig.dir / "launcher_driver.py"), "--", sys.executable, str(rig.dir / "hold.py"),
+                                 "orphan", str(rig.dir)],
+                                env=rig.env, stdout=subprocess.PIPE, text=True, start_new_session=True)
+        rig.runs.append(Run(rig, "orphan-parent", proc, log))
+        orphan = int(proc.stdout.readline())
+        stays = rig.launch("stays")
+        until(lambda: len(display_sleeper.gathering(rig.sleeper)) == 3, "three leases waiting")
+        os.kill(interrupted.proc.pid, signal.SIGTERM)
+        proc.kill()
+        proc.wait(timeout=5)
+        self.assertEqual(interrupted.wait(), background_launch.LEASE_ENDED_EXIT, interrupted.text())
+        self.assertIn("lease ended: signal", interrupted.text())
+        until(lambda: not alive(orphan), "the orphaned lease's end")
+        self.assertIn("lease ended: run_gone", log.read_text())
+        until(lambda: len(display_sleeper.gathering(rig.sleeper)) == 1, "one lease left waiting")
+        ready = stays.ready(seconds=40)
+        record = stays.held()
+        self.assertEqual(ready["panel"]["anchor"], anchor, "the one left still counts from the first's asking")
+        self.assertEqual(ready["panel"]["starts_by"], anchor + 60)
+        start = record["t"] - self.real(rig, anchor)
+        self.assertTrue(60 / GATHER_SCALE <= start <= 60 / GATHER_SCALE + 1.5, start)
+        self.assertIsNone(rig.record("interrupted"))
+        self.assertIsNone(rig.record("orphan"))
+        self.assertEqual(len(self.events(rig, "wake")), 1)
+        self.finish(stays)
+
+    def test_wake_gate_10_a_nested_lease_and_one_under_screen_sharing_or_with_no_panel_neither_wake_nor_wait(self):
+        rig = self.rig(gather_s=60)
+        nested = rig.launch("nested", env={"THRUM_DISPLAY": "Thrum Shared Display#area=1:0,0,960,540",
+                                           "THRUM_VIRTUAL_DISPLAY_ID": str(FAKE_ID)})
+        started = time.time()
+        record = nested.held()
+        self.assertLess(record["t"] - started, 60 / GATHER_SCALE / 2)
+        self.assertIsNone(nested.row("ready"), "a nested lease asks for nothing")
+        self.finish(nested)
+        for name, world, panel in (("sharing", {"screen_sharing": True}, "screen_sharing"),
+                                   ("no-panel", {"panel": {"online": False, "asleep": None}}, "absent")):
+            rig = self.rig(gather_s=60, **world)
+            started = time.time()
+            run = rig.launch(name)
+            ready = run.ready()
+            record = run.held()
+            self.assertEqual((ready["panel"]["panel"], ready["waited_s"]), (panel, 0.0), name)
+            self.assertLess(record["t"] - started, 60 / GATHER_SCALE / 2, name)
+            self.assertEqual(self.events(rig, "wake"), [], name)
+            self.finish(run)
+
+    def test_wake_gate_11_the_status_command_prints_the_gather_time_and_the_leases_waiting(self):
+        rig = self.rig(gather_s=60)
+        runs = [rig.launch("one"), rig.launch("two")]
+        until(lambda: len(display_sleeper.gathering(rig.sleeper)) == 2, "two leases waiting")
+        shown = rig.report()["display_sleeper"]
+        self.assertEqual(shown["gather_s"], 60)
+        waiting = shown["leases_waiting"]
+        self.assertEqual(sorted(row["pid"] for row in waiting), sorted(run.proc.pid for run in runs))
+        self.assertTrue(all(row["starts_by"] == waiting[0]["anchor"] + 60 for row in waiting), waiting)
+        for run in runs:
+            run.ready(seconds=40)
+        self.assertEqual(rig.report()["display_sleeper"]["leases_waiting"], [])
+        self.finish(*runs)
+
+    def test_wake_gate_documented(self):
+        capture = " ".join((SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text().split())
+        agents = " ".join((SCRIPTS_DIR.parent / "AGENTS.md").read_text().split())
+        for text in (capture, agents):
+            for phrase in ("wakes nothing itself", "gather time", "gather_s", "leases_waiting"):
+                self.assertIn(phrase, text)
 
 
 NIGHT_BASE = datetime.datetime(2026, 12, 20, 1, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=1)))

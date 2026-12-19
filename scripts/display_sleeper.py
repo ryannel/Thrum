@@ -20,6 +20,10 @@ It puts the display to sleep when all of these have held, without a break, for t
    panel's state until its helper's assertion is active, and the sleeper holds it (alone) while it takes every
    reading again and makes the sleep call, so no lease starts into a panel that is going dark.
 
+A lease wakes the panel itself (``await_panel``): a lease that finds the built-in panel asleep declares user activity
+under Thrum's name, inside the wake gate, and starts only once the panel reports lit; leases that find it asleep
+**gather** for the gather time from the first that asked and start together on one wake.
+
 It sleeps the display with ``pmset displaysleepnow``: an action anyone can take from a shell, with no setting
 written, no root and no permission. It fails towards lit: on a pass where a reading cannot be taken it makes no
 sleep call, records the failure and goes on, and macOS's own timer is all that is left. It does not fight: after
@@ -224,6 +228,31 @@ class Live:
         return subprocess.run(["/usr/bin/pmset", "displaysleepnow"], stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode
 
+    def wake(self):
+        """Declare user activity under Thrum's name, as ``caffeinate -u`` does under its own, which lights a sleeping
+        panel. Returns the declaration's assertion, which the lease releases once its helper's assertion is active."""
+        self.iokit.IOPMAssertionDeclareUserActivity.argtypes = [ctypes.c_void_p, ctypes.c_int,
+                                                                ctypes.POINTER(ctypes.c_uint32)]
+        self.iokit.IOPMAssertionDeclareUserActivity.restype = ctypes.c_int32
+        name = self.cf.CFStringCreateWithCString(None, WAKE_NAME.encode(), 0x08000100)
+        assertion = ctypes.c_uint32()
+        try:
+            error = self.iokit.IOPMAssertionDeclareUserActivity(name, 0, ctypes.byref(assertion))  # kIOPMUserActiveLocal
+        finally:
+            self.cf.CFRelease(name)
+        if error:
+            raise RuntimeError(f"IOPMAssertionDeclareUserActivity returned {error}")
+        return assertion.value
+
+    def release(self, assertion):
+        self.iokit.IOPMAssertionRelease.argtypes = [ctypes.c_uint32]
+        self.iokit.IOPMAssertionRelease.restype = ctypes.c_int32
+        self.iokit.IOPMAssertionRelease(assertion)
+
+    def cycle(self):
+        """Put the display to sleep once, as AGENTS.md's cycle does, so that the next wake lights it."""
+        return self.sleep()
+
 
 class FileWorld:
     """A faked system read from a state folder's ``world.json``.
@@ -246,10 +275,50 @@ class FileWorld:
         if name in world.get("fail", []):
             raise RuntimeError(f"injected {name} failure")
 
+    def _write(self, world):
+        partial = self.path.with_suffix(".partial")
+        partial.write_text(json.dumps(world))
+        partial.replace(self.path)
+
+    def _event(self, event, **extra):
+        with self.events.open("a") as stream:
+            stream.write(json.dumps({"event": event, "t": self.clock(), "unix": time.time(), "pid": os.getpid(),
+                                     **extra}) + "\n")
+
     def panel(self):
         world = self._read()
         self._check(world, "panel")
+        if world.get("record_reads"):
+            self._event("panel", gate_held=gate_held(self.path.parent), **world["panel"])
         return dict(world["panel"])
+
+    def wake(self):
+        """A declared user activity. ``wake`` in the world says what it does: "lit" (the default), "dark", or
+        "lit_after_cycle" (dark until the display has been cycled)."""
+        world = self._read()
+        self._check(world, "wake")
+        mode = world.get("wake", "lit")
+        lit = mode == "lit" or (mode == "lit_after_cycle" and world.get("cycled"))
+        token = len(world.get("wake_assertions", [])) + 1
+        world["wake_assertions"] = [*world.get("wake_assertions", []), token]
+        if lit:
+            world["panel"] = {**world["panel"], "asleep": False}
+        self._write(world)
+        self._event("wake", name=WAKE_NAME, assertion=token, gate_held=gate_held(self.path.parent), lit=bool(lit))
+        return token
+
+    def release(self, token):
+        world = self._read()
+        world["wake_assertions"] = [held for held in world.get("wake_assertions", []) if held != token]
+        self._write(world)
+        self._event("wake_released", assertion=token)
+
+    def cycle(self):
+        world = self._read()
+        world.update(cycled=True, panel={**world["panel"], "asleep": True})
+        self._write(world)
+        self._event("cycle")
+        return 0
 
     def holds(self):
         world = self._read()
@@ -362,6 +431,196 @@ def gate_alone(state):
         yield True
     finally:
         os.close(fd)
+
+
+# ---- A lease's wake, and gathering. ----
+
+WAKE_NAME = "Thrum lease wake"
+# How long a lease waits for the panel to report lit after a wake, and the pause in the cycle before it wakes again.
+WAKE_LIT_WAIT_S = 5.0
+CYCLE_PAUSE_S = 3.0
+GATHER_POLL_S = 0.25
+
+
+class PanelDark(Exception):
+    """The built-in panel stayed dark after a wake, a cycle and a second wake."""
+
+    def __init__(self, row):
+        super().__init__(json.dumps(row))
+        self.row = row
+
+
+class LeftGather(BaseException):
+    """A waiting lease whose launching run is gone. A BaseException, as a lease's own end is."""
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _waiters(folder):
+    """The leases waiting now: each holds its own file locked; a file nobody holds is left over and removed."""
+    rows = []
+    for path in sorted(folder.glob("waiting-*.json")):
+        try:
+            fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except OSError:
+            continue
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                try:
+                    rows.append(json.loads(path.read_text()))
+                except (OSError, ValueError):
+                    rows.append({"pid": None})  # Held, and being written: it waits all the same.
+                continue
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        finally:
+            os.close(fd)
+    return rows
+
+
+def gathering(state=None):
+    """The leases waiting for the panel, for the status command."""
+    folder = Path(state or state_directory()) / "gather"
+    return _waiters(folder) if folder.is_dir() else []
+
+
+@contextmanager
+def _waiting(folder, row):
+    """Hold this lease's place among the waiting until it leaves, however it leaves."""
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    name = f"{os.getpid()}-{time.monotonic_ns()}.json"
+    partial, path = folder / f"joining-{name}", folder / f"waiting-{name}"
+    fd = os.open(partial, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        # Locked before it is visible, so no other lease takes it for a file left over.
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        os.write(fd, json.dumps(row).encode())
+        os.replace(partial, path)
+        yield path
+    finally:
+        for leftover in (partial, path):
+            try:
+                leftover.unlink()
+            except OSError:
+                pass
+        os.close(fd)
+
+
+def await_panel(state, system, *, areas, now=time.time, sleep=time.sleep, alive=lambda: True):
+    """Make the built-in panel lit for a lease's start. Called inside the wake gate, before the lease asks for an area.
+
+    A panel that is lit, absent or unreadable, or Screen Sharing connected: no wake and no wait. A sleeping panel:
+    wait for the gather time from the first lease that asked, or until as many leases wait as the shared display has
+    run areas, or until anything else lights it; then wake it once for every lease waiting, under the wake lock, and
+    wait for it to report lit. When one wake does not light it, cycle the display once and wake again; when it is
+    still dark, raise PanelDark. Returns (row for the ready receipt, the wake's assertion or None); the caller
+    releases the assertion once its helper's own is active. ``now`` and ``sleep`` are the lease's clock.
+    """
+    state = Path(state)
+    asked = now()
+    row = {"asked": round(asked, 3), "waited_s": 0.0, "woke": False}
+    try:
+        panel = system.panel()
+    except Exception as failure:  # noqa: BLE001 - an unreadable panel leaves the lease as it was before WP21
+        return {**row, "panel": "unreadable", "error": f"{type(failure).__name__}: {failure}"}, None
+    if not panel.get("online"):
+        return {**row, "panel": "absent"}, None
+    if not panel.get("asleep"):
+        return {**row, "panel": "lit"}, None
+    try:
+        sharing = system.screen_sharing()
+    except Exception:  # noqa: BLE001 - not knowing, the lease wakes as it would without Screen Sharing
+        sharing = False
+    if sharing:
+        return {**row, "panel": "screen_sharing"}, None
+    gather_s = float(settings(state)["gather_s"] or 0)
+    folder = state / "gather"
+    row.update(panel="asleep", gather_s=gather_s)
+    started_by = "gather_time"
+    with _waiting(folder, {"pid": os.getpid(), "asked": round(asked, 3)}) as mine:
+        others = [other for other in _waiters(folder) if other.get("pid") != os.getpid()]
+        anchor = min([asked, *[other.get("anchor", other.get("asked", asked)) for other in others]])
+        mine.write_text(json.dumps({"pid": os.getpid(), "asked": round(asked, 3), "anchor": round(anchor, 3),
+                                    "starts_by": round(anchor + gather_s, 3)}))
+        row.update(anchor=round(anchor, 3), starts_by=round(anchor + gather_s, 3))
+        while gather_s > 0:
+            if not alive():
+                raise LeftGather("run_gone")
+            if not _asleep(system, default=True):
+                started_by = "lit"
+                break
+            if len(_waiters(folder)) >= areas:
+                started_by = "areas"
+                break
+            if now() >= anchor + gather_s:
+                break
+            sleep(GATHER_POLL_S)
+        assertion = None
+        if started_by != "lit":
+            lock = os.open(folder / "wake.lock", os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                if _asleep(system, default=True):
+                    try:
+                        assertion = _wake(system, now, sleep, row)
+                    except PanelDark:
+                        raise
+                    except Exception as failure:  # noqa: BLE001 - a wake that cannot be made leaves the lease as before
+                        row["error"] = f"{type(failure).__name__}: {failure}"
+                else:
+                    started_by = "lit"
+            finally:
+                os.close(lock)
+    row.update(started_by=started_by, woke=assertion is not None, waited_s=round(now() - asked, 3))
+    return row, assertion
+
+
+def _asleep(system, default=None):
+    """Whether the panel is online and asleep. With a ``default``, a reading that fails gives it."""
+    try:
+        panel = system.panel()
+    except Exception:  # noqa: BLE001
+        if default is None:
+            raise
+        return default
+    return bool(panel.get("online") and panel.get("asleep"))
+
+
+def _lit_within(system, now, sleep, seconds):
+    end = now() + seconds
+    while True:
+        if not _asleep(system, default=True):
+            return True
+        if now() >= end:
+            return False
+        sleep(GATHER_POLL_S)
+
+
+def _wake(system, now, sleep, row):
+    """One wake; when it does not light the panel, one cycle and a second wake. Returns the assertion to release."""
+    assertion = system.wake()
+    row["wakes"] = 1
+    if _lit_within(system, now, sleep, WAKE_LIT_WAIT_S):
+        return assertion
+    system.release(assertion)
+    system.cycle()
+    sleep(CYCLE_PAUSE_S)
+    assertion = system.wake()
+    row.update(wakes=2, cycled=True)
+    if _lit_within(system, now, sleep, WAKE_LIT_WAIT_S):
+        return assertion
+    system.release(assertion)
+    raise PanelDark({"result": "deferred", "operation": "wake the built-in panel",
+                     "reason": "the built-in panel stayed dark after a wake, a cycle and a second wake",
+                     "panel": "built-in", "wakes": 2,
+                     "remedy": "A leased window presents nothing while the panel sleeps. Look at the Mac's "
+                               "display and power state; the lease started no command and holds no area."})
 
 
 # ---- The sleeper. ----
@@ -659,7 +918,8 @@ def report(state=None, started=None):
     values = settings(state)
     row = {"running": held, "pid": pid, **({"start": started} if started else {}),
            "margin_s": values["margin_s"], "gather_s": values["gather_s"],
-           "owner_away_s": values["owner_away_s"] or "macOS's display-sleep time", "log": str(paths(state)["log"])}
+           "owner_away_s": values["owner_away_s"] or "macOS's display-sleep time", "log": str(paths(state)["log"]),
+           "leases_waiting": gathering(state)}
     if recorded is not None:
         row["owner_away_s_in_force"] = recorded.get("owner_away_s")
         row.update({key: recorded.get(key) for key in ("waiting_for", "margin_since", "sleeps", "last_sleep",

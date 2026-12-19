@@ -2515,15 +2515,189 @@ def sleeper_arm(output, observer, program, stage):
             "duration_s": round(time.time() - started, 1)}
 
 
+GATHER_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/gather"
+GATHER_APART_S = 3.0
+GATHER_TOGETHER_S = 2.0
+GATHER_LATE_S = 15.0
+# The leased command of the gather arm: it records the built-in panel's state as it starts.
+PANEL_AT_START = """
+import importlib.util, json, sys, time
+spec = importlib.util.spec_from_file_location('display_sleeper', sys.argv[1])
+sleeper = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sleeper)
+t = time.time()
+row = {'t': t, **sleeper.Live().panel()}
+open(sys.argv[2], 'w').write(json.dumps(row))
+"""
+
+
+def wake_declarations(events, start, end):
+    """User-activity declarations under Thrum's lease wake name created in [start, end] of the power log."""
+    import night_report
+    return [row for row in events if row["kind"] == "assertion" and row.get("type") in night_report.USER_TYPES
+            and row.get("action") == "Created" and row.get("name") == "Thrum lease wake" and start <= row["t"] <= end]
+
+
+def turned_on(events, start, end):
+    return [row for row in events if row["kind"] == "on" and start <= row["t"] <= end]
+
+
+def power_events():
+    import night_report
+    return night_report.live_events()
+
+
+def panel_lease(output, name, limit=120):
+    """Start a lease around a command that records the panel's state as it starts. Returns (process, asked)."""
+    asked = time.time()
+    log = (output / f"{name}.log").open("w")
+    proc = subprocess.Popen([sys.executable, ROOT / "scripts/background_launch.py", "--record", output / f"{name}-lease.json",
+                             "--limit", str(limit), "--", sys.executable, "-I", "-c", PANEL_AT_START,
+                             str(ROOT / "scripts/display_sleeper.py"), str(output / f"{name}-panel.json")],
+                            cwd=ROOT, env=clean_env(), stdout=log, stderr=log)
+    return proc, asked
+
+
+def finished_lease(output, name, proc, timeout):
+    rc = proc.wait(timeout=timeout)
+    text = (output / f"{name}.log").read_text()
+    assert rc == 0, (name, rc, text[-2000:])
+    ready = ready_row(text.splitlines())
+    panel = json.loads((output / f"{name}-panel.json").read_text())
+    return {"ready": ready, "panel_at_start": panel, "exit": rc}
+
+
+def lit_lease(output, name, gather_s):
+    """Part 1: a lease that finds the panel lit starts with no wake and no wait."""
+    start = time.time()
+    proc, asked = panel_lease(output, name)
+    row = finished_lease(output, name, proc, background_launch.AREA_WAIT + 120)
+    end = time.time()
+    found = row["ready"]["panel"]
+    assert found["panel"] in ("lit", "screen_sharing"), found
+    assert row["ready"]["waited_s"] == 0.0 and found["woke"] is False, found
+    assert row["panel_at_start"]["asleep"] is False, row["panel_at_start"]
+    started = row["panel_at_start"]["t"] - asked
+    assert started < gather_s / 2, ("the lease waited", started)
+    events = power_events()
+    declared = wake_declarations(events, start - 1, end + 1)
+    assert not declared, declared
+    return {**row, "asked": asked, "ended": end, "seconds_to_start": round(started, 2), "thrum_declarations": declared}
+
+
+def wait_for_sleep(live, away):
+    """Holding no lease, wait up to ten minutes for the display sleeper to put the panel to sleep."""
+    deadline = time.time() + SLEEPER_FREE_WAIT
+    samples = 0
+    while time.time() < deadline:
+        row = sleeper_reading(live)
+        samples += 1
+        if not row["online"]:
+            return {"case": "no_panel", "samples": samples}
+        if row["owner_idle_s"] < away:
+            return {"case": "owner_here", "samples": samples, "owner_idle_s": row["owner_idle_s"]}
+        if not row["lit"]:
+            return {"case": "asleep", "asleep_seen": row["unix"], "samples": samples}
+        time.sleep(SLEEPER_SAMPLE_S)
+    return {"case": "busy", "waited_s": SLEEPER_FREE_WAIT, "samples": samples}
+
+
+def gathered_leases(output, gather_s):
+    """Part 2: two leases three seconds apart, asked while the panel sleeps, start together on one wake."""
+    first, first_asked = panel_lease(output, "first")
+    time.sleep(GATHER_APART_S)
+    second, second_asked = panel_lease(output, "second")
+    timeout = gather_s + background_launch.AREA_WAIT + 120
+    one = finished_lease(output, "first", first, timeout)
+    two = finished_lease(output, "second", second, timeout)
+    starts = [one["panel_at_start"]["t"], two["panel_at_start"]["t"]]
+    assert abs(starts[0] - starts[1]) <= GATHER_TOGETHER_S, starts
+    assert max(starts) - first_asked <= gather_s + GATHER_LATE_S, (starts, first_asked)
+    assert one["panel_at_start"]["asleep"] is False and two["panel_at_start"]["asleep"] is False, \
+        (one["panel_at_start"], two["panel_at_start"])
+    found = [one["ready"]["panel"], two["ready"]["panel"]]
+    woke = sum(bool(row.get("woke")) for row in found)
+    assert woke <= 1, found
+    events = power_events()
+    window = (first_asked - 1, min(starts) + 1)
+    on = turned_on(events, *window)
+    declared = wake_declarations(events, *window)
+    assert len(on) == 1, ("the display turned on once", on)
+    assert len(declared) == woke, ("one declaration under Thrum's name when a lease woke the panel", declared, found)
+    return {"first": one, "second": two, "asked": [first_asked, second_asked],
+            "seconds_apart_asked": round(second_asked - first_asked, 2),
+            "starts": starts, "seconds_apart_started": round(abs(starts[0] - starts[1]), 3),
+            "first_start_after_first_asked_s": round(min(starts) - first_asked, 2), "gather_s": gather_s,
+            "woken_by_a_lease": woke == 1, "display_turned_on": on, "thrum_declarations": declared}
+
+
+def gather_arm(output, observer):
+    """WP21.2: on the live Mac, a lease wakes a sleeping panel itself and leases that find it asleep start together.
+    Stops no host and no other run; makes no sleep call of its own; passes in whichever state it finds and records
+    which."""
+    started = time.time()
+    sleeper = _sleeper()
+    live = sleeper.Live()
+    host_at_start = background_launch.host_status() is not None
+    creations_before = creation_count()
+    before = front(observer)
+    at_start = sleeper_reading(live)
+    screen_sharing = live.screen_sharing() or any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME
+                                                  for row in screens(observer))
+    values = sleeper.settings(sleeper.state_directory())
+    gather_s = float(values["gather_s"] or 0)
+    away = float(values["owner_away_s"] or live.display_sleep() or 0)
+    lit_at_start = at_start["lit"]
+    result = {"at_start": at_start, "lit_at_start": lit_at_start, "screen_sharing": screen_sharing,
+              "gather_s": gather_s, "owner_away_s": away, "host_running_at_start": host_at_start}
+    part1 = lit_lease(output / "part1", "lit", gather_s) if lit_at_start or screen_sharing else None
+    front_lit = before if lit_at_start else None
+    if screen_sharing:
+        result["part2"] = {"applicable": False, "reason": "Screen Sharing connected"}
+        result["part3"] = {"applicable": True, **part1}
+        state_found = "screen_sharing"
+    elif not at_start["online"]:
+        result["part2"] = {"applicable": False, "reason": "no built-in panel online"}
+        state_found = "no_panel"
+    else:
+        waited = wait_for_sleep(live, away) if away else {"case": "owner_here", "reason": "display sleep is never"}
+        result["wait_for_sleep"] = waited
+        if waited["case"] == "asleep":
+            result["part2"] = {"applicable": True, **gathered_leases(output / "part2", gather_s)}
+            state_found = "gathered"
+            front_lit = front_lit or front(observer)
+            if part1 is None:
+                # The panel was asleep when the arm started: part 1 runs now, against the panel the leases lit.
+                part1 = {**lit_lease(output / "part1", "lit", gather_s), "when": "after part 2"}
+        else:
+            state_found = waited["case"]
+            result["part2"] = {"applicable": False, "reason": waited["case"]}
+        result["part3"] = {"applicable": False, "reason": "Screen Sharing not connected"}
+    result["part1"] = part1 or {"applicable": False, "reason": "the panel was not lit"}
+    # Part 4: the owner's front app and key window, compared while the panel is lit (loginwindow's shield is
+    # frontmost over a sleeping panel), and the boot's creation count.
+    keys = ("front", "front_app", "front_window")
+    after = front(observer)
+    panel_end = live.panel()
+    if front_lit is not None and not (after["front_app"] == SHIELD and panel_end["asleep"]):
+        assert {key: front_lit[key] for key in keys} == {key: after[key] for key in keys}, (front_lit, after)
+    creations_after = creation_count()
+    assert creations_after - creations_before <= (0 if host_at_start else 1), (creations_before, creations_after)
+    result["part4"] = {"front_before": before, "front_compared": front_lit, "front_after": after,
+                       "panel_at_end": panel_end, "creations": [creations_before, creations_after]}
+    return {"state_found": state_found, **result, "sleep_calls_by_arm": 0, "sleeper_report_after": sleeper.report(),
+            "duration_s": round(time.time() - started, 1)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable",
-                                        "bounded", "shared", "kept", "covered", "pointer", "sleeper"))
+                                        "bounded", "shared", "kept", "covered", "pointer", "sleeper", "gather"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE, "kept": KEPT_EVIDENCE,
             "covered": COVERED_EVIDENCE, "pointer": POINTER_EVIDENCE,
-            "sleeper": SLEEPER_EVIDENCE}.get(args.arm,
+            "sleeper": SLEEPER_EVIDENCE, "gather": GATHER_EVIDENCE}.get(args.arm,
                                                                                              EVIDENCE / args.arm)
     output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
@@ -2572,6 +2746,16 @@ def main():
         if args.arm == "sleeper":
             # Stops no host and no run, starts a host only through an ordinary lease and makes no sleep call.
             result = sleeper_arm(output, observer, program, stage)
+            summary = {**metadata, **result, "result": "pass", "arm": args.arm}
+            (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+            print(os.path.relpath(output, ROOT))
+            print(f"state found: {result['state_found']}")
+            return
+        if args.arm == "gather":
+            # Stops no host and no run, starts a host only through an ordinary lease and makes no sleep call.
+            for part in ("part1", "part2"):
+                (output / part).mkdir()
+            result = gather_arm(output, observer)
             summary = {**metadata, **result, "result": "pass", "arm": args.arm}
             (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print(os.path.relpath(output, ROOT))

@@ -101,8 +101,8 @@ declared (its own state from `IOPMCopyAssertionsStatus`, which covers a lease, a
 trackpad or mouse input is older than the **owner-away time**; and the **wake gate** is free. The owner-away
 time is macOS's own display-sleep time for the current power source, read on every pass, so the sleeper never
 darkens a display macOS would still keep lit for the owner; with display sleep set to never it does nothing.
-The wake gate is one per-user kernel lock: a lease holds it from before it asks for its area until its helper's
-assertion is active, and the sleeper holds it alone while it takes every reading again and makes the call, so
+The wake gate is one per-user kernel lock: a lease holds it from before it reads the panel's state until its
+helper's assertion is active, and the sleeper holds it alone while it takes every reading again and makes the call, so
 no lease starts into a panel that is going dark. It fails towards lit: a pass on which a reading cannot be
 taken makes no call and is recorded. It does not fight: after three sleeps in ten minutes each followed within
 ten seconds by a lit panel with no input from the owner and nothing holding it, it stands down until the
@@ -111,6 +111,22 @@ owner's next input. The lead changes the sleep margin, the gather time and the o
 `{"margin_s": 30, "gather_s": 60, "owner_away_s": 300}` (leave `owner_away_s` out for macOS's own time); the
 running sleeper reads them on every pass. Each sleep and each standing down is one line of
 `display-sleeper/sleeper.log`.
+
+**A lease wakes the panel itself; a run that needs a real window takes a lease and wakes nothing itself.** A
+lease that finds the built-in panel online and asleep, with Screen Sharing not connected, wakes it inside the
+wake gate by declaring user activity under Thrum's name (`Thrum lease wake` in the power log), and starts its
+command only once the panel reports lit; the declaration is released once its helper's assertion is active. If
+one wake does not light the panel, the lease cycles the display once (`pmset displaysleepnow`, three seconds) and
+wakes again; if it is still dark, the lease ends with exit 75 naming the built-in panel, before its command and
+holding no area. A lease that finds the panel lit wakes nothing and never waits. **Gathering:** a lease that
+has to wake the panel waits for the **gather time** (60 seconds, `gather_s` in `display-sleeper/settings.json`,
+which the lead changes) counted from the first lease that asked, and every lease that asks meanwhile starts with
+it on one wake; they start sooner when as many wait as the shared display has run areas, or when anything else
+lights the panel. With `gather_s` at 0 a lease wakes and starts at once. A lease's limit counts from its start,
+and its ready receipt gives `waited_s` and a `panel` row saying what it found and whether it woke the panel. A
+waiting lease that is interrupted, or whose launching run is gone, leaves without its command and without holding
+the others up. A nested lease, a lease with Screen Sharing connected and one with no built-in panel online neither
+wake nor wait. A caller's own timeout should allow the gather time on top of its run.
 
 **The night report says what lit the display.** `python3 scripts/night_report.py --from 2026-12-18T22:00 --to
 2026-12-19T06:40` reads the power log (`pmset -g log`, or `--log` a saved copy) and gives the time the display
@@ -162,7 +178,8 @@ threshold in force and where each came from.
   is), how the shared display is placed (`touch` is `corner` when it meets the owner's displays at one point), any
   recorded refusal, and how many times the guard has returned the pointer. Its `display_sleeper` part says whether a display sleeper is running
   (starting one if none is), the sleep margin, gather time and owner-away time in force, what it is waiting for,
-  and its last sleep or refusal with the reason.
+  its last sleep or refusal with the reason, and in `leases_waiting` each lease gathering for the panel with when
+  it asked and when it starts at the latest.
 - `python3 scripts/display_host.py stop` ends the host and removes the display, only when no lease is held; the
   next lease then spends one creation. A running host keeps the code it started with: a lease from a checkout
   with another protocol is refused naming this command, and nothing replaces a host automatically. No check or

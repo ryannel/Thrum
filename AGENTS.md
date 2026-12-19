@@ -37,7 +37,10 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
   tools lease their area. Games lease through this checkout's wrapper. Use foreground windows only for attended qualification.
   See [unattended AppKit windows](docs/CAPTURE.md#unattended-appkit-windows).
 - Let the Mac's display sleep; the display sleeper (`scripts/display_sleeper.py`) puts it back to sleep once nothing
-  holds it and the owner is away. Don't wake it or hold it awake by default: temporary virtual displays, offscreen
+  holds it and the owner is away. A run that needs a real window takes a lease and wakes nothing itself: a lease
+  that finds the panel asleep wakes it, after gathering with the leases that ask within the gather time (60 s,
+  `gather_s` in the sleeper's `settings.json`, which the lead changes), and `display_host.py status` shows the gather
+  time and `leases_waiting`. Don't wake it or hold it awake by default: temporary virtual displays, offscreen
   captures and headless Chrome don't need the built-in panel. Wake it only for work that shows on the built-in panel
   (attended panel sittings) or a run that has stalled because the display slept, hold it for that run only, then let
   it sleep. The Mac never locks: `CGSSessionScreenIsLocked` reads true while the display sleeps or idles. Wake it

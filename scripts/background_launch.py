@@ -295,6 +295,39 @@ def start_display_sleeper():
     return row
 
 
+# The lease's clock for gathering: wall time, so leases in different processes agree on when a gather ends.
+_gather_now = time.time
+_gather_sleep = time.sleep
+
+
+def _run_alive(chain):
+    """Whether every process of the launching run is the same live process it was when the lease began."""
+    return all(_process_info(pid) is not None and _process_info(pid)[1:] == (sec, usec) for pid, sec, usec in chain)
+
+
+def panel_for_start(chain):
+    """Inside the wake gate, before the lease asks for its area: wake a sleeping built-in panel, gathering with the
+    other leases that find it asleep. Returns (row for the ready receipt, the wake's assertion to release, the system
+    that made it). A state folder with neither the real panel nor a faked one, or a sleeper that cannot be loaded,
+    wakes nothing and waits for nothing, as before WP21."""
+    try:
+        sleeper = _sleeper_module()
+        state = sleeper_state()
+        system = sleeper.system_for(state)
+    except Exception as failure:  # noqa: BLE001 - nothing about the sleeper's module may end a lease
+        return {"panel": "unreadable", "error": f"{type(failure).__name__}: {failure}"}, None, None
+    if system is None:
+        return {"panel": "not read", "reason": "a private state folder with no faked panel"}, None, None
+    try:
+        row, assertion = sleeper.await_panel(state, system, areas=len(_host_module().AREAS), now=_gather_now,
+                                             sleep=_gather_sleep, alive=lambda: _run_alive(chain))
+    except sleeper.PanelDark as dark:
+        raise _deferred(dark.row) from None
+    except sleeper.LeftGather as left:
+        raise LeaseEnded(left.reason) from None
+    return row, assertion, system
+
+
 @contextmanager
 def wake_gate():
     """Hold the wake gate, shared with other leases, so the display sleeper makes no sleep call until this lease's
@@ -597,7 +630,8 @@ def virtual_display(base=None, *, existing=False, limit=None):
     try:
         binary = _compile_helper(directory.name)
         ours, theirs = socket.socketpair()
-        ancestors = ",".join(f"{pid}:{sec}:{usec}" for pid, sec, usec in launch_ancestors())
+        chain = launch_ancestors()
+        ancestors = ",".join(f"{pid}:{sec}:{usec}" for pid, sec, usec in chain)
         try:
             helper = subprocess.Popen([binary, "lease", str(owner), child.get("THRUM_VIRTUAL_DISPLAY_FAULT", ""),
                                        f"{limit:g}", ancestors], stdin=theirs, stdout=subprocess.PIPE, text=True,
@@ -614,13 +648,21 @@ def virtual_display(base=None, *, existing=False, limit=None):
             # A simulated fault is answered by the helper before the host is asked.
             print(line.rstrip(), file=sys.stderr, flush=True)
             raise DisplayDeferred(line.rstrip())
-        # The wake gate is held from before the lease asks for its area until the helper's assertion is active.
+        # The wake gate is held from before the lease reads the panel's state until the helper's assertion is
+        # active. A lease that finds the panel asleep wakes it, after gathering, before it asks for its area, so its
+        # limit counts from its start.
+        woken = None
         with wake_gate():
-            grant, conn = _acquire(binary, owner, helper)
-            receipt = _transfer_grant(ours, grant, conn, helper)
+            try:
+                panel, assertion, woken = panel_for_start(chain)
+                grant, conn = _acquire(binary, owner, helper)
+                receipt = _transfer_grant(ours, grant, conn, helper)
+            finally:
+                if woken is not None and assertion is not None:
+                    woken.release(assertion)
         lease_deadline = time.time() + limit
         ready = {**{key: value for key, value in grant.items() if key != "result"}, **receipt,
-                 "lease_deadline": round(lease_deadline, 3)}
+                 "lease_deadline": round(lease_deadline, 3), "waited_s": panel.get("waited_s", 0.0), "panel": panel}
         ready["selector"] = selector(grant["name"], grant["area"], grant["area_rect"])
         child.update(THRUM_DISPLAY=ready["selector"], THRUM_BACKGROUND="1",
                      **{VIRTUAL_ID: str(ready["display_id"]), DEADLINE: f"{lease_deadline:.3f}"})
