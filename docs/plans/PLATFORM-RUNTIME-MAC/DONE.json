@@ -672,7 +672,7 @@
     {
       "id": "WP19",
       "name": "The owner's pointer stays on their own screens while leased runs go on",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "As unnoticeable as the edge of a single screen: while leased runs go on, the owner's pointer stops at the edges of their own screens as if no other display were there, and in the rare case it gets past, it is back before they look for it. Leased runs measure what they measured before, nothing appears in front of the owner's work, and nothing asks the owner for a setting or a permission.",
       "items": [
         {
@@ -699,17 +699,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_access",
-        "what": "someone at the Mac must move the Finder window (PID 919) and the Problem Reporter window (PID 48195) off Thrum Shared Display (each app's Window menu, \"Move to \u2026\") or close them, then a builder reruns WP19's item checks under the `gpu` lock and marks WP19.2 passed.",
-        "work": {
-          "commit": "07fed5879dd85618d1100e9d59569c092cd7f7d3",
-          "branch": "build/platform-runtime-mac-f61bb981",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP13",
