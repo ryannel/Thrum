@@ -141,6 +141,7 @@ pub(crate) struct ResidentSkin {
     pub(crate) skin: Arc<SkinResident>,
     pub(crate) base_colour: Arc<GpuTexture>,
     pub(crate) detail: Option<ResidentDetail>,
+    pub(crate) occlusion: Option<ResidentDetail>,
 }
 
 #[derive(Clone)]
@@ -149,6 +150,7 @@ pub(crate) struct ResidentPlacement {
     pub(crate) mesh: Arc<GpuMesh>,
     pub(crate) base_colour: Arc<GpuTexture>,
     pub(crate) detail: Option<ResidentDetail>,
+    pub(crate) occlusion: Option<ResidentDetail>,
 }
 
 #[derive(Clone)]
@@ -244,8 +246,9 @@ impl ResidentSet {
                 && placed.base_colour.mapped
                 && placed
                     .detail
-                    .as_ref()
-                    .is_none_or(|detail| detail.texture.mapped)
+                    .iter()
+                    .chain(&placed.occlusion)
+                    .all(|detail| detail.texture.mapped)
         }) && self.volume.as_ref().is_none_or(|(_, volume)| volume.mapped)
             && self.leased.iter().all(|(_, _, _, texture)| texture.mapped)
             && self
@@ -283,8 +286,13 @@ impl ResidentSet {
         self.meshes
             .iter()
             .flat_map(|placed| {
-                std::iter::once(&placed.base_colour)
-                    .chain(placed.detail.as_ref().map(|detail| &detail.texture))
+                std::iter::once(&placed.base_colour).chain(
+                    placed
+                        .detail
+                        .iter()
+                        .chain(&placed.occlusion)
+                        .map(|detail| &detail.texture),
+                )
             })
             .filter(|texture| counted.insert(Arc::as_ptr(texture)))
             .map(|texture| texture.bytes)
@@ -303,11 +311,11 @@ impl ResidentSet {
         stats.resident_detail_bytes = self
             .meshes
             .iter()
-            .filter_map(|placed| placed.detail.as_ref())
+            .flat_map(|placed| placed.detail.iter().chain(&placed.occlusion))
             .chain(
                 self.skins
                     .iter()
-                    .filter_map(|placed| placed.detail.as_ref()),
+                    .flat_map(|placed| placed.detail.iter().chain(&placed.occlusion)),
             )
             .filter(|detail| counted.insert(Arc::as_ptr(&detail.texture)))
             .map(|detail| detail.texture.bytes)
@@ -694,10 +702,14 @@ impl Loader {
                 .insert(placed.products.mesh, Arc::clone(&placed.mesh));
             next.textures
                 .insert(placed.products.base_colour, Arc::clone(&placed.base_colour));
-            if let (Some((hash, _)), Some(detail)) = (placed.products.detail_normal, &placed.detail)
-            {
-                next.textures.insert(hash, Arc::clone(&detail.texture));
-                next.details.insert(hash, detail.clone());
+            for (product, detail) in [
+                (placed.products.detail_normal, &placed.detail),
+                (placed.products.occlusion_texture, &placed.occlusion),
+            ] {
+                if let (Some((hash, _)), Some(detail)) = (product, detail) {
+                    next.textures.insert(hash, Arc::clone(&detail.texture));
+                    next.details.insert(hash, detail.clone());
+                }
             }
         }
         if let Some((hash, volume)) = &set.volume {
@@ -708,10 +720,14 @@ impl Loader {
                 .insert(placed.hashes.clone(), Arc::clone(&placed.skin));
             next.textures
                 .insert(placed.products.base_colour, Arc::clone(&placed.base_colour));
-            if let (Some((hash, _)), Some(detail)) = (placed.products.detail_normal, &placed.detail)
-            {
-                next.textures.insert(hash, Arc::clone(&detail.texture));
-                next.details.insert(hash, detail.clone());
+            for (product, detail) in [
+                (placed.products.detail_normal, &placed.detail),
+                (placed.products.occlusion_texture, &placed.occlusion),
+            ] {
+                if let (Some((hash, _)), Some(detail)) = (product, detail) {
+                    next.textures.insert(hash, Arc::clone(&detail.texture));
+                    next.details.insert(hash, detail.clone());
+                }
             }
         }
         for binding in set.row_base_colours.iter().flatten() {
@@ -878,6 +894,19 @@ impl Loader {
                         })
                 })
                 .transpose()?;
+            let occlusion_texture = placement
+                .occlusion_texture
+                .as_deref()
+                .map(|name| {
+                    self.open_linear(source, "occlusion", name, confirmed, &mut opened.details)
+                        .map_err(|error| match error {
+                            AssetError::Unavailable(_) => error,
+                            error => AssetError::Io(std::io::Error::other(format!(
+                                "occlusion texture {name}: {error}"
+                            ))),
+                        })
+                })
+                .transpose()?;
             let mean_rgb = if self.ray_hit_radiance_demand {
                 if let Some(existing) = confirmed.textures.get(&texture.product) {
                     existing.mean_linear_rgb
@@ -905,6 +934,7 @@ impl Loader {
                     mesh,
                     base_colour: texture.product,
                     detail_normal,
+                    occlusion_texture,
                 },
                 mesh: mesh_product,
                 base_colour: texture_product,
@@ -1225,6 +1255,18 @@ impl Loader {
             let detail = detail_normal
                 .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
                 .transpose()?;
+            let occlusion_texture = placement
+                .geometry
+                .occlusion_texture
+                .as_deref()
+                .map(|name| {
+                    self.open_linear(source, "occlusion", name, confirmed, &mut details.opened)
+                        .map_err(|error| format!("occlusion texture {name}: {error}"))
+                })
+                .transpose()?;
+            let occlusion = occlusion_texture
+                .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
+                .transpose()?;
             skins.insert(hashes.clone(), Arc::clone(&resident));
             let mesh_hash = hashes[1];
             placements.push(ResidentSkin {
@@ -1233,10 +1275,12 @@ impl Loader {
                     mesh: mesh_hash,
                     base_colour: texture_hash,
                     detail_normal,
+                    occlusion_texture,
                 },
                 skin: resident,
                 base_colour,
                 detail,
+                occlusion,
             });
         }
         Ok(placements)

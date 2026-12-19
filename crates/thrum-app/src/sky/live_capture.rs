@@ -56,8 +56,8 @@ fn live(
         .filter(|seconds: &f64| seconds.is_finite() && *seconds > 0.0 && *seconds <= 3600.0)
         .ok_or_else(|| format!("{LIVE_VARIABLE} must be a number of seconds up to 3600"))?;
     let game = game().map_err(|error| error.to_string())?;
-    let (device, queue, capabilities) =
-        pollster::block_on(capture::headless_device()).map_err(|error| error.to_string())?;
+    let (device, queue, capabilities) = pollster::block_on(capture::headless_device_for(&game))
+        .map_err(|error| error.to_string())?;
     let extent = config.window_size;
     let params = std::env::var_os("THRUM_PARAMS").map(PathBuf::from);
     let mut live = Live {
@@ -159,8 +159,12 @@ impl Live {
         Ok(())
     }
 
-    /// Note content generations drawn or kept since the last frame.
+    /// Note content generations drawn or kept since the last frame, and completed frames'
+    /// ambient occlusion.
     fn observe(&mut self) {
+        if let Some(host) = self.host.as_mut() {
+            drop(self.game.drain_completed(host));
+        }
         // The first draw is the baseline; later generations and refusals are reported.
         if let Some(ContentStatus::Drawn(generation)) = self.game.poll_status()
             && self.drawn != Some(generation)

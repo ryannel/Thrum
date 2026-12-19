@@ -275,7 +275,7 @@ fn field_source(source: &str, group: u32, binding: u32) -> String {
 }
 
 pub(crate) fn compose(scene: String, source: Option<&str>) -> String {
-    const MATERIAL: &str = "    let surface_base = material.base.rgb*base.rgb;\n    let metalness = material.surface.z*orm.b;\n    let roughness = material.surface.y*orm.g;";
+    const MATERIAL: &str = "    let surface_base = material.base.rgb*base.rgb;\n    let metalness = material.surface.z*orm_rm.y;\n    let roughness = material.surface.y*orm_rm.x;";
     let Some(source) = source else {
         return scene;
     };
@@ -285,8 +285,8 @@ pub(crate) fn compose(scene: String, source: Option<&str>) -> String {
     let field = field_source(source, 1, BINDING);
     format!(
         "{before}    let dry_base = material.base.rgb*base.rgb;
-    let metalness = material.surface.z*orm.b;
-    let dry_roughness = material.surface.y*orm.g;
+    let metalness = material.surface.z*orm_rm.y;
+    let dry_roughness = material.surface.y*orm_rm.x;
     let wet = wet_material(input.world_position, normalize(input.normal),
         dry_base, dry_roughness, metalness);
     let surface_base = wet.rgb;

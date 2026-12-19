@@ -30,12 +30,18 @@
 //! });
 //! ```
 
+mod ambient;
+pub use ambient::{AmbientOcclusionObserver, AmbientOcclusionReport, ambient_occlusion_gpu_ns};
+pub use thrum_render::capabilities::{
+    AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
+    RayStructureSelection,
+};
 #[cfg(target_arch = "wasm32")]
 mod browser;
 #[cfg(any(test, target_os = "macos"))]
 mod capture;
 #[cfg(target_os = "macos")]
-pub use capture::{HeadlessDeviceError, headless_device};
+pub use capture::{HeadlessDeviceError, headless_device, headless_device_for};
 #[cfg(target_os = "macos")]
 mod live_capture;
 
@@ -822,9 +828,66 @@ pub struct SkyGame {
     reload_files: Vec<PathBuf>,
     #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
     cooked_stats: Option<Arc<Mutex<CookedStats>>>,
+    ambient_occlusion: AmbientOcclusionRequest,
+    ambient_observer: AmbientOcclusionObserver,
 }
 
 impl SkyGame {
+    /// Ask for ambient occlusion within `request`'s radius, by its preferred method. A
+    /// [`AmbientOcclusionMethod::Traced`] preference asks Metal for optional ray queries and
+    /// the Apple tile recipe; where either is missing (Chrome, for one) it resolves to
+    /// screen-space occlusion and the [`AmbientOcclusionSelection`] names the reason. Off
+    /// unless set.
+    /// # Errors
+    /// [`GameError::InvalidScene`] when an enabled radius is not a positive finite distance.
+    pub fn with_ambient_occlusion(
+        mut self,
+        request: AmbientOcclusionRequest,
+    ) -> Result<Self, GameError> {
+        ambient::check(request)?;
+        self.ambient_occlusion = request;
+        Ok(self)
+    }
+
+    /// The requested ambient occlusion.
+    #[must_use]
+    pub fn ambient_occlusion(&self) -> AmbientOcclusionRequest {
+        self.ambient_occlusion
+    }
+
+    /// A handle reporting the prepared and newest completed frame's ambient occlusion
+    /// selection and AO GPU duration. GPU durations appear only on timed frames, such as
+    /// while the profiler is on; observing never turns timing on.
+    #[must_use]
+    pub fn observe_ambient_occlusion(&self) -> AmbientOcclusionObserver {
+        self.ambient_observer.clone()
+    }
+
+    /// Open the headless Metal device this game's window would: see [`headless_device_for`].
+    /// # Errors
+    /// Returns the adapter or device initialization error.
+    #[cfg(target_os = "macos")]
+    pub async fn headless_device(
+        &self,
+    ) -> Result<(wgpu::Device, wgpu::Queue, DeviceCapabilities), HeadlessDeviceError> {
+        headless_device_for(self).await
+    }
+
+    /// Drain the host's completed frames into the observation, for a capture that draws
+    /// without a shell.
+    /// # Errors
+    /// Returns a device polling fault.
+    #[cfg(any(test, target_os = "macos"))]
+    fn drain_completed(
+        &self,
+        host: &mut FrameHost<StillWorld, SkyScene>,
+    ) -> Result<(), FrameError> {
+        while let Some(sample) = host.poll_completed()? {
+            self.ambient_observer.completed(&sample);
+        }
+        Ok(())
+    }
+
     /// Use the physical atmosphere's nightglow below twilight.
     #[must_use]
     pub fn with_nightglow(mut self) -> Self {
@@ -972,6 +1035,8 @@ impl SkyGame {
             reload_files: Vec::new(),
             #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
             cooked_stats: None,
+            ambient_occlusion: AmbientOcclusionRequest::Off,
+            ambient_observer: AmbientOcclusionObserver::default(),
         }
     }
 
@@ -1646,7 +1711,9 @@ impl SkyGame {
             Some(sink)
         });
         let world = self.take_world();
+        ambient::check(self.ambient_occlusion)?;
         let mut scene = ground_scene(self.ground, &self.local_lights)?;
+        scene.ambient_occlusion = self.ambient_occlusion;
         scene.star_catalogue = self.stars.as_ref().map(|stars| stars.catalogue);
         scene.sky_overlay = self.sky_overlay.is_some();
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
@@ -1685,6 +1752,8 @@ impl SkyGame {
         if let Some(contribution) = self.contribution.take() {
             host.set_scene_contribution(contribution)?;
         }
+        self.ambient_observer
+            .prepared(host.ambient_occlusion_selection());
         if governor
             && !host.enable_governor(thrum_render::governor::DisplayRecord {
                 interval: Duration::from_secs_f64(1.0 / 60.0),
@@ -1705,6 +1774,26 @@ impl Game for SkyGame {
     type Scene = SkyScene;
     type Edits = SkyEdits;
     type Readback = ();
+
+    fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest] {
+        if ambient::prefers_traced(self.ambient_occlusion) {
+            &ambient::TRACED_HARDWARE
+        } else {
+            &[]
+        }
+    }
+
+    fn prefer_apple_tile_with(&self) -> &[thrum_render::capabilities::HardwareFeature] {
+        if ambient::prefers_traced(self.ambient_occlusion) {
+            &ambient::TRACED_APPLE_TILE
+        } else {
+            &[]
+        }
+    }
+
+    fn observe_frame(&mut self, sample: &thrum_render::runtime::FrameSample) {
+        self.ambient_observer.completed(sample);
+    }
 
     async fn prepare<'a>(
         &'a mut self,

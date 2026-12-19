@@ -607,6 +607,8 @@ pub struct PlacementProducts {
     pub base_colour: ContentHash,
     /// Content address and resolved profile of the detail normal. None uses the default slot.
     pub detail_normal: Option<(ContentHash, Profile)>,
+    /// Content address and resolved profile of the occlusion texture. None uses the default slot.
+    pub occlusion_texture: Option<(ContentHash, Profile)>,
 }
 
 /// Shared observations, readable while the contribution belongs to the frame host.

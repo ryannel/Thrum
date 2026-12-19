@@ -11,7 +11,10 @@ use std::{
 
 #[cfg(target_os = "macos")]
 use thrum_render::{
-    capabilities::{DeviceCapabilities, DeviceRecipe, HardwareLaunchError, OpenedDevice},
+    capabilities::{
+        DeviceCapabilities, DeviceRecipe, HardwareFeature, HardwareLaunchError, HardwareRequest,
+        OpenedDevice, Recipe,
+    },
     runtime::FrameConfig,
 };
 
@@ -62,7 +65,7 @@ fn capture(
     let mut game = game().map_err(|error| error.to_string())?;
     apply_params(config.name, &mut game)?;
     let (device, queue, capabilities) =
-        pollster::block_on(headless_device()).map_err(|error| error.to_string())?;
+        pollster::block_on(headless_device_for(&game)).map_err(|error| error.to_string())?;
     let extent = config.window_size;
     let mut host = pollster::block_on(game.build_host(
         &capabilities,
@@ -76,6 +79,8 @@ fn capture(
     wait_drawn(&mut game, &mut host)?;
     reload(config.name, &mut game, &mut host)?;
     let pixels = host.capture_pixels().map_err(|error| error.to_string())?;
+    game.drain_completed(&mut host)
+        .map_err(|error| error.to_string())?;
     drop(device);
     write_png(path, extent, &pixels)?;
     Ok(extent)
@@ -219,22 +224,53 @@ fn reload(
 #[cfg(target_os = "macos")]
 pub async fn headless_device()
 -> Result<(wgpu::Device, wgpu::Queue, DeviceCapabilities), HeadlessDeviceError> {
+    open_headless(&[], &[]).await
+}
+
+/// Open the headless Metal device for `game`: [`headless_device`], plus the optional ray
+/// queries and Apple tile preference a traced ambient occlusion request asks for, the same
+/// device the game's window opens.
+///
+/// # Errors
+/// Returns the adapter or device initialization error.
+#[cfg(target_os = "macos")]
+pub async fn headless_device_for(
+    game: &SkyGame,
+) -> Result<(wgpu::Device, wgpu::Queue, DeviceCapabilities), HeadlessDeviceError> {
+    use crate::Game;
+    open_headless(game.hardware_requests(), game.prefer_apple_tile_with()).await
+}
+
+#[cfg(target_os = "macos")]
+async fn open_headless(
+    hardware: &[HardwareRequest],
+    prefer_apple_tile_with: &[HardwareFeature],
+) -> Result<(wgpu::Device, wgpu::Queue, DeviceCapabilities), HeadlessDeviceError> {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::METAL;
     let instance = wgpu::Instance::new(descriptor);
     let OpenedDevice {
         device,
         queue,
-        capabilities,
+        mut capabilities,
         ..
-    } = DeviceRecipe::default()
-        .open(&instance, None)
-        .await
-        .map_err(|error| match error {
-            HardwareLaunchError::Adapter(error) => HeadlessDeviceError::Adapter(error),
-            HardwareLaunchError::Device { source, .. } => HeadlessDeviceError::Device(source),
-            _ => unreachable!("the headless sky kit requests no named hardware"),
-        })?;
+    } = DeviceRecipe {
+        hardware,
+        ..DeviceRecipe::default()
+    }
+    .open(&instance, None)
+    .await
+    .map_err(|error| match error {
+        HardwareLaunchError::Adapter(error) => HeadlessDeviceError::Adapter(error),
+        HardwareLaunchError::Device { source, .. } => HeadlessDeviceError::Device(source),
+        _ => unreachable!("the headless sky kit requests only optional registered hardware"),
+    })?;
+    if prefer_apple_tile_with
+        .iter()
+        .any(|&feature| capabilities.hardware_enabled(feature))
+    {
+        capabilities = capabilities.with_preferred_recipe(Recipe::AppleTile);
+    }
     Ok((device, queue, capabilities))
 }
 

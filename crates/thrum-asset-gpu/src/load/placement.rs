@@ -41,9 +41,22 @@ impl Loader {
         confirmed: &Confirmed,
         opened: &mut HashMap<ContentHash, Option<Ktx2>>,
     ) -> Result<(ContentHash, Profile), AssetError> {
+        self.open_linear(source, "detail normal", name, confirmed, opened)
+    }
+
+    /// Open a linear RGB 2D texture with a full mip chain bound beside the base colour, such
+    /// as a detail normal or an occlusion texture.
+    pub(super) fn open_linear(
+        &self,
+        source: Source<'_>,
+        role: &'static str,
+        name: &str,
+        confirmed: &Confirmed,
+        opened: &mut HashMap<ContentHash, Option<Ktx2>>,
+    ) -> Result<(ContentHash, Profile), AssetError> {
         let entry = source
             .resolve(name, self.choice.textures())
-            .ok_or_else(|| self.unavailable("detail normal", name, self.choice.textures()))?;
+            .ok_or_else(|| self.unavailable(role, name, self.choice.textures()))?;
         if entry.kind != ProductKind::Texture {
             return Err(AssetError::Malformed("expected a 2D texture product"));
         }
@@ -155,11 +168,16 @@ impl Loader {
                     .detail_normal
                     .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
                     .transpose()?;
+                let occlusion = products
+                    .occlusion_texture
+                    .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
+                    .transpose()?;
                 Ok(ResidentPlacement {
                     products,
                     mesh,
                     base_colour,
                     detail,
+                    occlusion,
                 })
             })
             .collect()

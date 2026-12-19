@@ -202,6 +202,7 @@ fn expected(store: &AssetStore, head: Head, profile: Profile) -> (PlacementProdu
             mesh: resolve(ROCK, Profile::Portable),
             base_colour: resolve(BASE, profile),
             detail_normal: Some((hash, profile)),
+            occlusion_texture: None,
         },
         texture,
     )

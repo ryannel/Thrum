@@ -1,8 +1,13 @@
     // AO affects the ambient source only; direct Sun and local lights retain
     // their independent visibility and incident irradiance.
+    // Material occlusion (the record's strength times the ORM texture's red) attenuates
+    // ambient light alone. Flag bit 0 marks an occlusion-only texture, such as a greyscale
+    // map with R = G = B, whose green and blue must not scale roughness or metalness.
+    let surface_ao = clamp(material.surface.x*orm.r, 0.0, 1.0);
+    let orm_rm = select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u);
     let surface_base = material.base.rgb*base.rgb;
-    let metalness = material.surface.z*orm.b;
-    let roughness = material.surface.y*orm.g;
+    let metalness = material.surface.z*orm_rm.y;
+    let roughness = material.surface.y*orm_rm.x;
     var n = select(shading_normal, -shading_normal, scene_two_sided_material && !front_facing);
     var v = vec3(0.0,0.0,-1.0);
     var h = light.half_vector_fresnel.xyz;

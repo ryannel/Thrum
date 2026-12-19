@@ -47,6 +47,8 @@ use crate::web_profile_choice::ProfileState;
 
 /// Frame samples kept per device generation, the size of one report.
 pub const SAMPLES: usize = 600;
+/// Completed frames held for the game between callbacks; older ones are dropped first.
+const GAME_FRAMES: usize = 16;
 
 /// Failure while starting or driving a hosted browser game.
 #[derive(Debug)]
@@ -209,6 +211,8 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     profile_minimum: u64,
     profile_enabled: bool,
     observed_frame: Option<FrameSample>,
+    /// Completed frames drained since the game last observed, in submission order.
+    game_frames: Vec<FrameSample>,
     timing_observation: TimingObservation,
     picture: crate::next_picture::NextPicture,
     held_contribution: Option<Box<dyn SceneContribution>>,
@@ -356,6 +360,7 @@ where
         profile_minimum: 0,
         profile_enabled: false,
         observed_frame: None,
+        game_frames: Vec::new(),
         timing_observation: TimingObservation::Off,
         picture: crate::next_picture::NextPicture::default(),
         held_contribution: None,
@@ -453,7 +458,9 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         if let Some((id, image)) = picture.or_else(|| self.picture.collect(&mut self.host)) {
             game.observe_picture(id, image);
         }
-        if let Some(sample) = self.observed_frame.take() {
+        // Every completed frame reaches the game, timed or not; observing never requests timing.
+        drop(self.observed_frame.take());
+        for sample in std::mem::take(&mut self.game_frames) {
             game.observe_frame(&sample);
         }
         #[cfg(feature = "interface")]
@@ -843,6 +850,10 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             if self.timing_observation.is_observing() {
                 self.observed_frame = Some(sample.clone());
             }
+            if self.game_frames.len() == GAME_FRAMES {
+                self.game_frames.remove(0);
+            }
+            self.game_frames.push(sample.clone());
             if self.samples.len() < SAMPLES {
                 self.samples.push(sample);
             }

@@ -54,6 +54,11 @@ pub struct MeshPlacement {
     pub detail_metres_per_repeat: f32,
     /// Relative strength of the detail normal. Zero keeps geometric shading.
     pub detail_relief_strength: f32,
+    /// Material occlusion factor in 0–1, multiplying the occlusion texture: it attenuates
+    /// ambient light alone, never direct sunlight or local lights. 1 leaves ambient light whole.
+    pub occlusion: f32,
+    /// Optional manifest name of a linear 2D occlusion texture, read from its red channel.
+    pub occlusion_texture: Option<String>,
     /// Column-major object-to-world transform: rotation, one uniform positive scale and
     /// translation, in metres.
     pub transform: [[f32; 4]; 4],
@@ -83,6 +88,8 @@ impl MeshPlacement {
             detail_normal: None,
             detail_metres_per_repeat: 1.0,
             detail_relief_strength: 1.0,
+            occlusion: 1.0,
+            occlusion_texture: None,
             transform: glam::Mat4::IDENTITY.to_cols_array_2d(),
             material: CookedMaterial::default(),
             rest_on_ground: false,
@@ -110,6 +117,27 @@ impl MeshPlacement {
     pub fn detail_relief(mut self, metres_per_repeat: f32, strength: f32) -> Self {
         self.detail_metres_per_repeat = metres_per_repeat;
         self.detail_relief_strength = strength;
+        self
+    }
+
+    /// Scale ambient light reaching the surface by `factor` (0–1), such as the darkness of
+    /// crevices and ground contacts. Unlike darkening the base colour, it leaves direct sunlight
+    /// and local lights untouched, so a sunlit contact wears no painted dark ring. The
+    /// placement is checked when the cooked contribution is created.
+    #[must_use]
+    pub fn occlusion(mut self, factor: f32) -> Self {
+        self.occlusion = factor;
+        self
+    }
+
+    /// Bind a named linear 2D occlusion texture with a full mip chain, such as an ordinary
+    /// greyscale `*.linear.png` ambient occlusion map. Its red channel multiplies
+    /// [`Self::occlusion`]; its other channels are ignored, so roughness and metalness keep
+    /// their factors. If this product cannot be resolved and prepared, the entire publication
+    /// is refused.
+    #[must_use]
+    pub fn occlusion_texture(mut self, name: impl Into<String>) -> Self {
+        self.occlusion_texture = Some(name.into());
         self
     }
 
@@ -226,6 +254,9 @@ impl MeshPlacement {
                 return refuse(PlacementFault::DetailStrength(strength));
             }
         }
+        if !(0.0..=1.0).contains(&self.occlusion) {
+            return refuse(PlacementFault::Occlusion(self.occlusion));
+        }
         if let Some((axis, degrees)) = self.refused_turn {
             return refuse(PlacementFault::NoTurn(axis, degrees));
         }
@@ -297,6 +328,8 @@ pub enum PlacementFault {
     DetailRepeat(f32),
     /// Supply finite, nonnegative relief strength.
     DetailStrength(f32),
+    /// Supply a finite material occlusion factor within 0–1.
+    Occlusion(f32),
     /// Supply a finite nonzero rotation axis and finite angle.
     NoTurn([f32; 3], f32),
     /// Supply finite transform elements.
@@ -386,6 +419,12 @@ impl fmt::Display for PlacementError {
                 return write!(
                     f,
                     "has detail relief strength {value}; supply a finite, nonnegative strength"
+                );
+            }
+            PlacementFault::Occlusion(value) => {
+                return write!(
+                    f,
+                    "has material occlusion {value}; supply a finite factor within 0–1"
                 );
             }
             PlacementFault::NoTurn(axis, degrees) => {

@@ -1,7 +1,8 @@
 use super::*;
 use crate::profile::declare;
 
-fn sample(order: u64) -> FrameSample {
+/// A completed frame with no GPU timing, for tests across the crate.
+pub(crate) fn sample(order: u64) -> FrameSample {
     use thrum_render::synthetic::{CullMode, CullingReason, CullingSelection};
     FrameSample {
         output: thrum_render::runtime::FrameOutput::native([64, 64]),
@@ -40,7 +41,7 @@ fn sample(order: u64) -> FrameSample {
         timing_requested: true,
         culling_mode: CullMode::Direct,
         shadow_selection: thrum_render::synthetic::ShadowSelection::default(),
-        ambient_occlusion: thrum_render::capabilities::AmbientOcclusionSelection::default(),
+        ambient_occlusion: AmbientOcclusionSelection::default(),
         culling_selection: CullingSelection {
             requested: CullMode::Direct,
             resolved: CullMode::Direct,
@@ -195,4 +196,61 @@ fn transitions_clear_samples_and_refresh_immediately_then_at_four_hz() {
     assert_eq!(window.names, Vec::<String>::new());
     assert!(window.samples.is_empty());
     assert!(window.newest.is_none());
+}
+
+#[test]
+fn ambient_occlusion_row_follows_encode_and_names_method_radius_and_fallback() {
+    let row = |window: &ProfileWindow, now| {
+        let rows = window.rows(now, 2, 1, true);
+        let encode = rows.iter().position(|(n, _)| n == "Encode + submit").unwrap();
+        assert_eq!(rows[encode + 1].0, "Ambient occlusion");
+        assert!(rows[encode + 2].0.starts_with("GPU "));
+        assert_eq!(encode, 6, "existing row indices are preserved");
+        rows[encode + 1].1.clone()
+    };
+    let mut window = ProfileWindow::new();
+    assert_eq!(row(&window, Duration::ZERO), "profiler off");
+    window.configure(true, 1, 1);
+    assert_eq!(row(&window, Duration::ZERO), "waiting for completed frames");
+    window.push(&sample(1), Duration::ZERO);
+    assert_eq!(row(&window, Duration::ZERO), "off");
+
+    let traced = AmbientOcclusionRequest::Radius {
+        metres: 0.75,
+        preferred: AmbientOcclusionMethod::Traced,
+    };
+    let mut frame = sample(2);
+    frame.ambient_occlusion = AmbientOcclusionSelection {
+        requested: traced,
+        radius: Some(0.75),
+        method: Some(AmbientOcclusionMethod::ScreenSpace),
+        fallback: Some(RayStructureSelection::MissingRayQuery),
+    };
+    window.push(&frame, Duration::ZERO);
+    assert_eq!(
+        row(&window, Duration::ZERO),
+        "ray-traced -> screen-space, 0.75 m (no ray queries on this device)"
+    );
+    frame.submission_order = 3;
+    frame.ambient_occlusion.method = Some(AmbientOcclusionMethod::Traced);
+    frame.ambient_occlusion.fallback = None;
+    window.push(&frame, Duration::ZERO);
+    assert_eq!(row(&window, Duration::ZERO), "ray-traced, 0.75 m");
+    assert_eq!(
+        row(&window, Duration::from_secs(4)),
+        "ray-traced, 0.75 m (no recent completed frame)"
+    );
+    window.configure(false, 1, 4);
+    frame.submission_order = 4;
+    frame.ambient_occlusion.method = Some(AmbientOcclusionMethod::ScreenSpace);
+    frame.ambient_occlusion.requested = AmbientOcclusionRequest::Radius {
+        metres: 0.5,
+        preferred: AmbientOcclusionMethod::ScreenSpace,
+    };
+    frame.ambient_occlusion.radius = Some(0.5);
+    assert!(!window.push(&frame, Duration::ZERO));
+    assert_eq!(
+        row(&window, Duration::ZERO),
+        "screen-space, 0.50 m (profiler off)"
+    );
 }

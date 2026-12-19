@@ -245,3 +245,142 @@ fn placed_material_keeps_legacy_lanes_when_detail_is_neutral() {
     let muted = super::material_record(&placement.detail_normal("strata").detail_relief(4.0, 0.0));
     assert_eq!(bytemuck::bytes_of(&muted), bytemuck::bytes_of(&neutral));
 }
+
+#[test]
+fn material_occlusion_encodes_its_factor_and_occlusion_only_flag_on_every_placement_kind() {
+    use crate::{CookedMaterial, FoliageBatch, MeshPlacement, SkinnedPlacement};
+
+    // Three-field struct literals keep compiling.
+    let material = CookedMaterial {
+        base_colour: [0.4, 0.3, 0.2, 1.0],
+        roughness: 0.71,
+        metalness: 0.13,
+    };
+    let rock = MeshPlacement::new("rock", "stone").material(material);
+    assert_eq!(rock.occlusion, 1.0);
+    assert_eq!(rock.occlusion_texture, None);
+    let plain = super::material_record(&rock);
+    assert_eq!(plain.surface[0], 1.0);
+    assert_eq!(plain.flags[0] & super::OCCLUSION_ONLY, 0);
+
+    let factor = super::material_record(&rock.clone().occlusion(0.4));
+    assert_eq!(factor.surface, [0.4, 0.71, 0.13, 1.0]);
+    assert_eq!(factor.flags, [0; 4], "a factor alone binds no occlusion texture");
+
+    let mapped = rock
+        .clone()
+        .occlusion(0.8)
+        .occlusion_texture("textures/rock_ao.linear")
+        .detail_normal("strata")
+        .detail_relief(4.0, 0.6);
+    let record = super::material_record(&mapped);
+    assert_eq!(record.surface, [0.8, 0.71, 0.13, 0.6]);
+    assert_eq!(record.flags, [1, 4.0_f32.to_bits(), 0, 0], "detail lanes are kept");
+
+    let skin = SkinnedPlacement::new(
+        rock.clone().occlusion(0.5).occlusion_texture("textures/hide_ao.linear"),
+        "skeletons/deer",
+        "clips/walk",
+    );
+    let skinned = super::skin_material_record(&skin);
+    assert_eq!(skinned.surface, [0.5, 0.71, 0.13, 1.0]);
+    assert_eq!(skinned.flags[0], 1);
+    let bare_skin = super::skin_material_record(&SkinnedPlacement::new(
+        rock.clone(),
+        "skeletons/deer",
+        "clips/walk",
+    ));
+    assert_eq!(bare_skin.surface[0], 1.0);
+    assert_eq!(bare_skin.flags[0], 0);
+
+    // A foliage batch binds the record its placement builds.
+    let fern = rock
+        .occlusion(0.6)
+        .occlusion_texture("textures/fern_ao.linear")
+        .foliage(FoliageBatch {
+            wind_mask: "textures/fern_wind".into(),
+            wind: [0.0; 2],
+            cutout: false,
+            instances: Vec::new(),
+        });
+    let foliage = super::material_record(&fern);
+    assert_eq!(foliage.surface[0], 0.6);
+    assert_eq!(foliage.flags[0], 1);
+}
+
+#[test]
+fn material_occlusion_factors_outside_zero_to_one_are_refused_by_name() {
+    use crate::{MeshPlacement, PlacementFault};
+
+    for factor in [0.0, 0.25, 1.0] {
+        MeshPlacement::new("rock", "stone")
+            .occlusion(factor)
+            .check(0)
+            .expect("a factor within 0–1");
+    }
+    for factor in [-0.01, 1.01, f32::NAN, f32::INFINITY] {
+        let refused = MeshPlacement::new("rock", "stone")
+            .occlusion(factor)
+            .check(3)
+            .expect_err("a factor outside 0–1");
+        assert_eq!(refused.index, 3);
+        assert!(matches!(refused.fault, PlacementFault::Occlusion(_)));
+        assert!(refused.to_string().contains("material occlusion"), "{refused}");
+    }
+}
+
+#[test]
+fn material_occlusion_glue_compiles_legacy_and_occlusion_hooks_and_keeps_flags() {
+    const STUB: &str = "
+struct MaterialRecord {
+    base: vec4<f32>,
+    emissive_cutoff: vec4<f32>,
+    surface: vec4<f32>,
+    flags: vec4<u32>,
+    texture_layers: vec4<u32>,
+}
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) world_position: vec3<f32>,
+    @location(2) normal: vec3<f32>,
+}
+@group(0) @binding(0) var<storage, read_write> out: array<MaterialRecord>;
+@fragment fn shade(input: VertexOutput) -> @location(0) vec4<f32> {
+    let material = cooked_hooked_material(out[0], input);
+    out[1] = material;
+    return material.base;
+}
+";
+    let glue = include_str!("../material.wgsl");
+    // The glue keeps flags whole and carries occlusion through surface.x.
+    assert!(glue.contains("var result = record;"));
+    assert!(!glue.contains("result.flags"));
+    assert!(glue.contains(
+        "result.surface.x = clamp(cooked_glue_finite(hooked.occlusion, given.occlusion), 0.0, 1.0);"
+    ));
+    for hook in [
+        // A legacy hook that edits factors without naming occlusion.
+        "fn cooked_surface(surface: CookedSurface, point: CookedSurfacePoint) -> CookedSurface {
+            var out = surface;
+            out.roughness = 0.5 + 0.1 * point.uv.x;
+            out.base_colour = vec4(out.base_colour.rgb * 0.9, out.base_colour.a);
+            return out;
+        }",
+        // A hook that supplies material occlusion.
+        "fn cooked_surface(surface: CookedSurface, point: CookedSurfacePoint) -> CookedSurface {
+            var out = surface;
+            out.occlusion = surface.occlusion * mix(0.3, 1.0, saturate(point.world.y));
+            return out;
+        }",
+    ] {
+        let source = format!("{STUB}\n{glue}\n{hook}");
+        let module = wgpu::naga::front::wgsl::parse_str(&source).expect("hooked material WGSL");
+        wgpu::naga::valid::Validator::new(
+            wgpu::naga::valid::ValidationFlags::all(),
+            wgpu::naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .expect("valid hooked material");
+    }
+}

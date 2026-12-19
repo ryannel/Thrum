@@ -50,6 +50,7 @@ const NON_FINITE: &str =
     out.roughness = 1.0 / zero;
     out.metalness = zero / zero;
     out.emissive = vec3(1.0 / zero);
+    out.occlusion = zero / zero;
     return out;
 }";
 
@@ -289,6 +290,7 @@ fn burst(path: CookedDrawPath) {
 fn a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path() {
     non_finite(CookedDrawPath::Direct);
     non_finite(CookedDrawPath::Indirect);
+    super::material_occlusion::an_ordinary_greyscale_occlusion_map_dims_ambient_light_alone();
 }
 
 fn non_finite(path: CookedDrawPath) {

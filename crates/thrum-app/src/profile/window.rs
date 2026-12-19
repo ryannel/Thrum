@@ -3,6 +3,10 @@ use std::{collections::VecDeque, time::Duration};
 
 use super::TABLE;
 use thrum_controls::Controls;
+use thrum_render::capabilities::{
+    AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
+    RayStructureSelection,
+};
 use thrum_render::runtime::FrameSample;
 
 const CAPACITY: usize = 120;
@@ -23,6 +27,9 @@ pub(crate) struct ProfileWindow {
     names: Vec<String>,
     untimed: Vec<String>,
     available: bool,
+    /// The newest completed frame's ambient occlusion selection, kept while the profiler is
+    /// off or stale so the row still names the prepared method.
+    ambient: Option<AmbientOcclusionSelection>,
 }
 
 impl ProfileWindow {
@@ -44,6 +51,7 @@ impl ProfileWindow {
             names: Vec::new(),
             untimed: Vec::new(),
             available: true,
+            ambient: None,
         }
     }
 
@@ -51,6 +59,7 @@ impl ProfileWindow {
         if generation != self.generation {
             self.names.clear();
             self.untimed.clear();
+            self.ambient = None;
         }
         if enabled != self.enabled || generation != self.generation {
             self.samples.clear();
@@ -92,6 +101,7 @@ impl ProfileWindow {
 
     /// Take a completed sample into the window; false when it was not taken.
     pub(crate) fn push(&mut self, sample: &FrameSample, now: Duration) -> bool {
+        self.ambient = Some(sample.ambient_occlusion);
         if !self.enabled || !self.available || sample.submission_order < self.minimum {
             return false;
         }
@@ -235,6 +245,10 @@ impl ProfileWindow {
             );
             rows.push((label.into(), text));
         }
+        rows.push((
+            "Ambient occlusion".into(),
+            ambient_row(self.ambient, reason),
+        ));
         let latest = self.samples.back();
         let gpu_reason = reason.or_else(|| {
             latest.and_then(|s| {
@@ -282,6 +296,45 @@ impl ProfileWindow {
             ));
         }
         rows
+    }
+}
+
+/// The resolved ambient occlusion method, radius and fallback, with the window's reason
+/// appended when its timing rows are not live.
+fn ambient_row(selection: Option<AmbientOcclusionSelection>, reason: Option<&str>) -> String {
+    let Some(selection) = selection else {
+        return reason.unwrap_or("waiting for completed frames").into();
+    };
+    let method = |method| match method {
+        AmbientOcclusionMethod::ScreenSpace => "screen-space",
+        AmbientOcclusionMethod::Traced => "ray-traced",
+    };
+    let text = match (selection.requested, selection.method, selection.radius) {
+        (AmbientOcclusionRequest::Off, _, _) | (_, None, _) | (_, _, None) => "off".to_owned(),
+        (AmbientOcclusionRequest::Radius { preferred, .. }, Some(resolved), Some(radius)) => {
+            let radius = format!("{radius:.2} m");
+            match selection.fallback {
+                Some(fallback) if preferred != resolved => format!(
+                    "{} -> {}, {radius} ({})",
+                    method(preferred),
+                    method(resolved),
+                    fallback_reason(fallback)
+                ),
+                _ => format!("{}, {radius}", method(resolved)),
+            }
+        }
+    };
+    reason.map_or(text.clone(), |reason| format!("{text} ({reason})"))
+}
+
+fn fallback_reason(reason: RayStructureSelection) -> &'static str {
+    match reason {
+        RayStructureSelection::NotRequested => "ray structure not requested",
+        RayStructureSelection::Enabled => "ray structure enabled",
+        RayStructureSelection::MissingRayQuery => "no ray queries on this device",
+        RayStructureSelection::UnsupportedRecipe => "recipe has no ray effects",
+        RayStructureSelection::UnsupportedContribution => "contribution has no ray candidates",
+        RayStructureSelection::PreparationFailed => "ray structure preparation failed",
     }
 }
 
@@ -342,4 +395,4 @@ fn format_ms(value: Option<f64>, step: Option<f64>) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

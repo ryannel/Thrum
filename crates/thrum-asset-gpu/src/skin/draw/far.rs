@@ -323,6 +323,8 @@ pub(crate) fn bind(
             Arc::ptr_eq(&item.resident, &other.resident)
                 && g.texture == h.texture
                 && g.detail_normal == h.detail_normal
+                && g.occlusion_texture == h.occlusion_texture
+                && g.occlusion.to_bits() == h.occlusion.to_bits()
                 && g.material == h.material
         }) {
             group.push(i);

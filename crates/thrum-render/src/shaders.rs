@@ -146,7 +146,7 @@ macro_rules! wgsl {
     if contact == 1.0 {
         return vec4(clamp(aerial*scene_storage_scale(),vec3(0.0),vec3(MAX_FINITE_HALF)),1.0);
     }
-    let loss = ambient_indirect(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position,contact);
+    let loss = ambient_indirect(surface_base,metalness,roughness,n,v,surface_ao,input.world_position,input.position,contact);
     return ambient_output(aerial, loss, input.world_position, input.position);
 "
     };
@@ -168,7 +168,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@bytes "synthetic.wgsl"),
             $sun,
             $crate::shaders::wgsl!(@bytes "synthetic/forward/material_lighting.wgsl"),
-            "        + indirect_radiance(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position)\n",
+            "        + indirect_radiance(surface_base,metalness,roughness,n,v,surface_ao,input.world_position,input.position)\n",
             $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_store.wgsl"),
             $store,
             "}\n",

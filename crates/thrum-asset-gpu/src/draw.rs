@@ -457,15 +457,40 @@ fn bound_stitches(
 pub(crate) const INSTANCE_BYTES: u64 = size_of::<crate::records::Instance>() as u64;
 
 /// The ABI revision 2 material record (80 bytes) of one placement: its base factor times the
-/// cooked base-colour texture, its roughness and metalness, no emission, full occlusion.
+/// cooked base-colour texture, its roughness and metalness, no emission, and its material
+/// occlusion.
 fn material_record(placement: &MeshPlacement) -> crate::records::Material {
-    let mut record = neutral_material_record(&placement.material);
+    let mut record = occluded(neutral_material_record(&placement.material), placement);
     if placement.shades_detail() {
         record.surface[3] = placement.detail_relief_strength;
         // The cooked variant uses the reserved second flags lane for metres per repeat.
         record.flags[1] = placement.detail_metres_per_repeat.to_bits();
     }
     record
+}
+
+/// Flag bit 0 of `flags[0]`: the ORM slot holds an occlusion-only texture, whose green and
+/// blue channels must not scale roughness and metalness.
+pub(crate) const OCCLUSION_ONLY: u32 = 1;
+
+/// `record` with the placement's material occlusion: the factor in `surface[0]`, and the
+/// occlusion-only flag when it binds an occlusion texture. Other flags are kept.
+fn occluded(mut record: crate::records::Material, placement: &MeshPlacement) -> crate::records::Material {
+    record.surface[0] = placement.occlusion;
+    if placement.occlusion_texture.is_some() {
+        record.flags[0] |= OCCLUSION_ONLY;
+    } else {
+        record.flags[0] &= !OCCLUSION_ONLY;
+    }
+    record
+}
+
+/// A skinned placement's material record: its factors and material occlusion.
+fn skin_material_record(placement: &crate::SkinnedPlacement) -> crate::records::Material {
+    occluded(
+        neutral_material_record(&placement.geometry.material),
+        &placement.geometry,
+    )
 }
 
 fn neutral_material_record(material: &CookedMaterial) -> crate::records::Material {
@@ -752,6 +777,7 @@ impl Pipelines {
         material_buffer: &'a wgpu::Buffer,
         base: &'a wgpu::TextureView,
         normal: &'a wgpu::TextureView,
+        orm: Option<&'a wgpu::TextureView>,
     ) -> [wgpu::BindGroupEntry<'a>; 6] {
         [
             wgpu::BindGroupEntry {
@@ -768,7 +794,7 @@ impl Pipelines {
             },
             wgpu::BindGroupEntry {
                 binding: 3,
-                resource: wgpu::BindingResource::TextureView(&self.defaults[1]),
+                resource: wgpu::BindingResource::TextureView(orm.unwrap_or(&self.defaults[1])),
             },
             wgpu::BindGroupEntry {
                 binding: 4,
@@ -837,7 +863,8 @@ impl Pipelines {
                     .detail
                     .as_ref()
                     .map_or(&self.defaults[0], |detail| &detail.array_view);
-                let material = self.material_entries(&material_buffer, &base, normal);
+                let orm = placed.occlusion.as_ref().map(|occlusion| &occlusion.array_view);
+                let material = self.material_entries(&material_buffer, &base, normal, orm);
                 if let Some(lease) = self.foliage_leases[placement_index] {
                     let mask = &set.leased[lease].3.view;
                     let batch = self.foliage.as_ref().expect("foliage pipelines").bind(
@@ -1036,7 +1063,7 @@ impl Pipelines {
             self.queue
                 .write_buffer(&material_buffer, 0, bytemuck::bytes_of(&record));
             let material =
-                self.material_entries(&material_buffer, &self.defaults[1], &self.defaults[0]);
+                self.material_entries(&material_buffer, &self.defaults[1], &self.defaults[0], None);
             let bound_impostor = impostor_pipelines.bind(
                 self,
                 batch_cfg,
@@ -1068,10 +1095,12 @@ impl Pipelines {
                         .detail
                         .as_ref()
                         .map_or(&self.defaults[0], |detail| &detail.array_view);
-                    let (material, _) = self.bind_material(
+                    let orm = placed.occlusion.as_ref().map(|occlusion| &occlusion.array_view);
+                    let (material, _) = self.bind_material_record(
                         &placed.base_colour,
                         normal,
-                        &placement.geometry.material,
+                        orm,
+                        &skin_material_record(placement),
                     );
                     crate::skin::draw::Instance::new(
                         &self.device,
@@ -1087,26 +1116,18 @@ impl Pipelines {
         })
     }
 
-    fn bind_material(
-        &self,
-        texture: &crate::load::GpuTexture,
-        normal: &wgpu::TextureView,
-        factors: &CookedMaterial,
-    ) -> (wgpu::BindGroup, wgpu::Buffer) {
-        self.bind_material_record(texture, normal, &neutral_material_record(factors))
-    }
-
     fn bind_material_record(
         &self,
         texture: &crate::load::GpuTexture,
         normal: &wgpu::TextureView,
+        orm: Option<&wgpu::TextureView>,
         record: &crate::records::Material,
     ) -> (wgpu::BindGroup, wgpu::Buffer) {
         let (material_buffer, base) = self.material_resources(texture, record);
         let material = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("cooked material"),
             layout: &self.material_layout,
-            entries: &self.material_entries(&material_buffer, &base, normal),
+            entries: &self.material_entries(&material_buffer, &base, normal, orm),
         });
         (material, material_buffer)
     }
@@ -1450,7 +1471,7 @@ impl Pipelines {
             .chain(
                 set.meshes
                     .iter()
-                    .filter_map(|placed| placed.detail.as_ref())
+                    .flat_map(|placed| placed.detail.iter().chain(&placed.occlusion))
                     .map(|detail| &detail.texture.texture),
             )
             .chain(
@@ -1463,7 +1484,7 @@ impl Pipelines {
             .chain(
                 set.skins
                     .iter()
-                    .filter_map(|placed| placed.detail.as_ref())
+                    .flat_map(|placed| placed.detail.iter().chain(&placed.occlusion))
                     .map(|detail| &detail.texture.texture),
             )
             .chain(

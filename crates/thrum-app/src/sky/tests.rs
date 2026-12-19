@@ -456,6 +456,7 @@ fn render(gpu: &thrum_test_support::Gpu, mut game: SkyGame) -> Vec<u8> {
         for _ in 0..3 {
             pixels = host.capture_pixels().unwrap();
         }
+        game.drain_completed(&mut host).unwrap();
         assert_eq!(pixels.len(), 160 * 90 * 4);
         assert_eq!(watch.uncaptured_error(), None);
         pixels
@@ -498,10 +499,23 @@ fn the_sky_and_ground_render_through_every_pass() {
         mean(&bare, 0..10, 2) > mean(&bare, 0..10, 0),
         "daylit sky is bluer than red"
     );
-    let grounded = render(
-        &gpu.fresh_adapter(),
-        SkyGame::new(Controls::new(), CAMERA, sun),
+    // The grounded scene also asks for screen-space ambient occlusion, which the prepared
+    // scene resolves and the completed frames report.
+    let occluded = SkyGame::new(Controls::new(), CAMERA, sun)
+        .with_ambient_occlusion(super::AmbientOcclusionRequest::Radius {
+            metres: 0.5,
+            preferred: super::AmbientOcclusionMethod::ScreenSpace,
+        })
+        .unwrap();
+    let observer = occluded.observe_ambient_occlusion();
+    let grounded = render(&gpu.fresh_adapter(), occluded);
+    let report = observer.report();
+    assert!(report.prepared);
+    assert_eq!(
+        report.selection.method,
+        Some(super::AmbientOcclusionMethod::ScreenSpace)
     );
+    assert_eq!(report.selection.radius, Some(0.5));
     assert!(
         mean(&grounded, 0..10, 2) > 60.0,
         "the sky stays lit above the ground"
@@ -602,3 +616,138 @@ fn fixed_update_endpoint_tracks_every_committed_tick_and_preserves_the_old_hook(
         [(0, step), (1, step), (2, step), (3, step)]
     );
 }
+
+#[test]
+fn ambient_occlusion_defaults_off_and_refuses_unusable_radii() {
+    use super::{AmbientOcclusionMethod, AmbientOcclusionRequest};
+    use crate::GameError;
+    let game = SkyGame::new(Controls::new(), CAMERA, |_, _| {});
+    assert_eq!(game.ambient_occlusion(), AmbientOcclusionRequest::Off);
+    for metres in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        let request = AmbientOcclusionRequest::Radius {
+            metres,
+            preferred: AmbientOcclusionMethod::ScreenSpace,
+        };
+        let refused = SkyGame::new(Controls::new(), CAMERA, |_, _| {})
+            .with_ambient_occlusion(request)
+            .err();
+        assert!(
+            matches!(refused, Some(GameError::InvalidScene(_))),
+            "{metres} m"
+        );
+    }
+    let request = AmbientOcclusionRequest::Radius {
+        metres: 0.6,
+        preferred: AmbientOcclusionMethod::Traced,
+    };
+    let game = game.with_ambient_occlusion(request).unwrap();
+    assert_eq!(game.ambient_occlusion(), request);
+    let off = SkyGame::new(Controls::new(), CAMERA, |_, _| {})
+        .with_ambient_occlusion(AmbientOcclusionRequest::Off)
+        .unwrap();
+    assert_eq!(off.ambient_occlusion(), AmbientOcclusionRequest::Off);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn ambient_occlusion_asks_for_ray_queries_and_apple_tile_only_when_traced() {
+    use super::{AmbientOcclusionMethod, AmbientOcclusionRequest};
+    use crate::Game;
+    use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
+    let with = |request| {
+        SkyGame::new(Controls::new(), CAMERA, |_, _| {})
+            .with_ambient_occlusion(request)
+            .unwrap()
+    };
+    for request in [
+        AmbientOcclusionRequest::Off,
+        AmbientOcclusionRequest::Radius {
+            metres: 0.5,
+            preferred: AmbientOcclusionMethod::ScreenSpace,
+        },
+    ] {
+        let game = with(request);
+        assert!(game.hardware_requests().is_empty());
+        assert!(game.prefer_apple_tile_with().is_empty());
+    }
+    let traced = with(AmbientOcclusionRequest::Radius {
+        metres: 0.5,
+        preferred: AmbientOcclusionMethod::Traced,
+    });
+    assert_eq!(
+        traced.hardware_requests(),
+        &[HardwareRequest {
+            feature: HardwareFeature::RayQuery,
+            required: false,
+        }]
+    );
+    assert_eq!(traced.prefer_apple_tile_with(), &[HardwareFeature::RayQuery]);
+}
+
+#[test]
+fn ambient_occlusion_gpu_duration_sums_only_the_active_methods_passes() {
+    use super::ambient::{SCREEN_SPACE_PASSES, TRACED_PASSES, sum_passes};
+    use super::{AmbientOcclusionMethod, ambient_occlusion_gpu_ns};
+    let mut passes: Vec<(&str, f64)> = vec![("opaque forward", 900.0), ("tone", 50.0)];
+    passes.extend(SCREEN_SPACE_PASSES.iter().map(|name| (*name, 10.0)));
+    passes.extend(TRACED_PASSES.iter().map(|name| (*name, 100.0)));
+    assert_eq!(sum_passes(None, passes.iter().copied()), 0.0);
+    assert_eq!(
+        sum_passes(
+            Some(AmbientOcclusionMethod::ScreenSpace),
+            passes.iter().copied()
+        ),
+        50.0
+    );
+    // A small extent runs no second coarse mip.
+    assert_eq!(
+        sum_passes(
+            Some(AmbientOcclusionMethod::ScreenSpace),
+            passes
+                .iter()
+                .copied()
+                .filter(|(name, _)| *name != "screen-space occlusion depth mip 2")
+        ),
+        40.0
+    );
+    assert_eq!(
+        sum_passes(Some(AmbientOcclusionMethod::Traced), passes.iter().copied()),
+        300.0
+    );
+    // Untimed and faulted frames report no duration.
+    let mut sample = crate::profile::test_sample(4);
+    assert_eq!(ambient_occlusion_gpu_ns(&sample), None);
+    sample.timing_fault = true;
+    assert_eq!(ambient_occlusion_gpu_ns(&sample), None);
+}
+
+#[test]
+fn ambient_occlusion_observer_reports_prepared_then_completed_frames() {
+    use super::{
+        AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
+        RayStructureSelection,
+    };
+    let game = SkyGame::new(Controls::new(), CAMERA, |_, _| {});
+    let observer = game.observe_ambient_occlusion();
+    assert!(!observer.report().prepared);
+    let selection = AmbientOcclusionSelection {
+        requested: AmbientOcclusionRequest::Radius {
+            metres: 0.5,
+            preferred: AmbientOcclusionMethod::Traced,
+        },
+        radius: Some(0.5),
+        method: Some(AmbientOcclusionMethod::ScreenSpace),
+        fallback: Some(RayStructureSelection::MissingRayQuery),
+    };
+    game.ambient_observer.prepared(selection);
+    let report = observer.report();
+    assert!(report.prepared);
+    assert_eq!(report.selection, selection);
+    assert_eq!((report.completed, report.ao_gpu_ns, report.frames), (None, None, 0));
+    let mut sample = crate::profile::test_sample(7);
+    sample.ambient_occlusion = selection;
+    game.ambient_observer.completed(&sample);
+    let report = observer.report();
+    assert_eq!((report.completed, report.ao_gpu_ns, report.frames), (Some(7), None, 1));
+}
+

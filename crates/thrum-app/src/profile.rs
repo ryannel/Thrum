@@ -5,6 +5,8 @@ use thrum_controls::{ControlError, Controls};
 mod window;
 #[cfg(any(target_os = "macos", target_arch = "wasm32", test))]
 pub(crate) use window::ProfileWindow;
+#[cfg(test)]
+pub(crate) use window::tests::sample as test_sample;
 
 const TOGGLE: &str = "profiler.enabled";
 const TABLE: &str = "profiler.rows";
