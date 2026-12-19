@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/RENDER-2D/design-review.md",
-    "commit": "610a376567ae32194786eaae008539439f368d18",
-    "hash": "d7e632e54920df484ef36b83380d81d3a21e9087ad7ee3c09de0c59722ea5454",
+    "commit": "18b492689ef3a6d6421ac0a047aec8811c6665fd",
+    "hash": "29179c8c8600bb08d766a3adcb47704f0961a449a039ab4f6b740502ac7dfbfc",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,16 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 92450,
-      "cached": 1242356,
-      "output": 12024,
-      "cost_usd": 1.228407,
+      "input": 52147,
+      "cached": 503413,
+      "output": 6831,
+      "cost_usd": 0.654391,
       "turns": 1
     },
-    "at": "2026-12-19T06:45:51Z",
-    "items_owed": [
-      "WP11"
-    ]
+    "at": "2026-12-19T21:04:32Z"
   },
   "work_packages": {
     "WP1": {
@@ -1837,7 +1834,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/RENDER-2D/design-review.md",
+      "review": ".orchestrate/evidence/RENDER-2D/design-review-1.md",
       "commit": "54f73755df23f5cc2b6a270e71dc5a6cda462465",
       "hash": "f79536abb05e03ac415c8baf16b73bd8f3a2f56b2eeab03af632679bb393b001",
       "by": "review",
@@ -1861,6 +1858,32 @@
         "WP10",
         "WP8",
         "WP9"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/RENDER-2D/design-review-1.md",
+      "commit": "610a376567ae32194786eaae008539439f368d18",
+      "hash": "d7e632e54920df484ef36b83380d81d3a21e9087ad7ee3c09de0c59722ea5454",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 92450,
+        "cached": 1242356,
+        "output": 12024,
+        "cost_usd": 1.228407,
+        "turns": 1
+      },
+      "at": "2026-12-19T06:45:51Z",
+      "items_owed": [
+        "WP11"
       ]
     }
   ]
