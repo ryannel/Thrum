@@ -490,11 +490,14 @@ def ios_live(state, output, built):
 
 
 def button_centre(row, label):
-    """The centre, in points, of the interface's laid-out control keyed by this label."""
-    layout = (row.get("interface") or {}).get("layout") or []
-    found = [entry for entry in layout if label in entry["key"]]
-    assert found, f"no control keyed {label}: {json.dumps(layout)[:3000]}"
-    (x, y), (w, h) = found[0]["origin"], found[0]["size"]
+    """The centre, in points, of the lobby's laid-out button with this label."""
+    # Controls are keyed by hashes; the lobby lays its buttons out top to bottom in the order of their
+    # labels, which close the witness's text after the heading.
+    layout = sorted((row.get("interface") or {}).get("layout") or [], key=lambda entry: entry["origin"][::-1])
+    labels = row["ui_text"][-len(layout):] if layout else []
+    assert label in labels, f"no control labelled {label}: {row['ui_text']} {json.dumps(layout)[:3000]}"
+    entry = layout[labels.index(label)]
+    (x, y), (w, h) = entry["origin"], entry["size"]
     return x + w / 2, y + h / 2
 
 
