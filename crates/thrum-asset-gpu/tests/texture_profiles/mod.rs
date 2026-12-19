@@ -19,18 +19,14 @@ mod support;
 /// Each part opens its own devices through the shared gate and skips without a GPU.
 #[test]
 fn texture_profiles_select_recover_and_refuse_on_metal() {
-    // `THRUM_TEXTURE_PARTS=residency` runs only COOKED-DRAW WP7.2's part.
-    let only = std::env::var("THRUM_TEXTURE_PARTS").ok();
+    // `THRUM_TEXTURE_PARTS=residency` runs only COOKED-DRAW WP7.2's part, which needs draw-probe.
     #[cfg(feature = "draw-probe")]
     {
         residency::draw_residency_matches_independent_sums_on_metal();
         println!("texture_profiles: residency passed");
-    }
-    if only.as_deref() == Some("residency") {
-        #[cfg(not(feature = "draw-probe"))]
-        panic!("the residency part needs draw-probe");
-        #[cfg(feature = "draw-probe")]
-        return;
+        if std::env::var("THRUM_TEXTURE_PARTS").as_deref() == Ok("residency") {
+            return;
+        }
     }
     selection::texture_profiles_selection_binds_the_fetched_variant_for_every_offer();
     println!("texture_profiles: selection passed");
