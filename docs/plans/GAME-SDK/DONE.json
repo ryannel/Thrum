@@ -2292,7 +2292,7 @@
     {
       "id": "WP85",
       "name": "An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Chrome DevTools' performance panel and RenderDoc's per-event timings, for an agent: one submitted frame explains its own cost in numbers, each measured span is counted once, and a measurement that is missing gives its reason instead of a zero.",
       "items": [
         {
@@ -2300,8 +2300,8 @@
           "statement": "From recorded frame samples and rule profiles, the frame cost report reproduces each source number unrounded and joins it to its own submission: a report asked for by session and submission never carries another submission's numbers, shown with three submissions that complete out of order. Rule times and a named remainder sum to the tick's host time, and host steps are never added into GPU time. The report tells apart a pass that ran and was timed (zero included), a pass declared and not run, a pass run without a timer and a clear, and tells apart GPU time not requested, an adapter with no timestamp queries and a timing fault. A picture that served no tick reports no rule time. Each resident sheet page counts once however many sprites and interface nodes use it. Culling and every 3D section read inapplicable, with the reason. An unknown or expired submission is refused. With no report asked for the game does no report work, by a count of that work. Guard: CPU report tests in the SDK crate and the tool.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^frame_costs::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^frame_costs_cli::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP85/wp85.1.log (7 SDK and 2 CLI tests at 587dc065a)",
           "verdict": "",
           "review": ""
         },
@@ -2311,7 +2311,7 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP85/check.py mac-costs",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP85/README.md and check-mac.log: everything but the span identity passes at a395274ce; Metal passes overlap (2.2-2.5x the span) and pass times carry no endpoints, so the report bounds the uncovered part. Open on the thrum-render proposal in LOG.md",
           "lock": "gpu",
           "verdict": "",
           "review": ""
@@ -2321,8 +2321,8 @@
           "statement": "In hardware Chrome WebGPU through thrum mcp, the same fixture and tick give a report with the same sections and the same row and draw counts as the Mac's, and the same three known changes move the same numbers. Where Chrome grants no timestamp queries, GPU time reads unavailable with that reason and every other section is still filled. A software adapter is refused. Record: the reports and the adapter's capabilities.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP85/check.py chrome-costs",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP85/README.md and check-chrome.log (chrome-costs/run.json at a395274ce, hardware WebGPU, without_timestamps run)",
           "lock": "chrome",
           "verdict": "",
           "review": ""

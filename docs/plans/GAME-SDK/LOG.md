@@ -1928,3 +1928,32 @@
     beside the built folder.
   - Probably true, not shown: at phone width Skylark's touch Jump button and the export's own "Game
     settings" box sit close in the small frame; that is the export page's layout, not the book's.
+
+- 2026-12-19 WP85 an agent reads what one pictured frame of a 2D game cost.
+  - `picture` with `costs` (and `step`, so the captured frame serves that tick), `frame_costs` by
+    session and submission, and `thrum trace … --costs` return `thrum.frame_costs/1`: the call's rule
+    times and named remainder, host steps, GPU passes with not-run, unmeasured and cleared passes,
+    sprite rows, draws, shaded against output pixels, uploads, each cooked sheet once with its bytes,
+    and why each 3D section is empty. Reports join by the picture's T2 session and submission, bound
+    at readback and completed from samples in any order; the game keeps no clock or table until asked
+    (`status` `frame_cost_work`, `profile_work`). No other module changed.
+  - Verified at `a395274ce`: WP85.1's 9 tests; on offscreen Metal through MCP and the installed
+    tool's replay, and on headless Chrome's hardware WebGPU, a 20x rule raises that rule's time,
+    twice the sprites doubles world rows with sheet bytes unchanged, three full-screen sprites add
+    exactly three outputs of shaded pixels, a second sheet adds its bytes once, and a costs picture
+    of a held tick has the plain picture's pixels, tick and digest. Chrome without timestamp queries
+    (hidden by a page script in our own Chrome; this Chrome offers them) says so and fills the rest.
+    [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP85/README.md).
+  - Verified, and against WP85.2 as written: on Metal the pass times add to 2.2 to 2.5 times the
+    timed span in every frame (baseline 406.9 us of passes in a 180.8 us span), so passes overlap and
+    "pass times plus the uncovered part equal the span" is false there. Chrome's quantized passes
+    added to twice the span in one run and to a third to all of it in the recorded one. The report bounds the uncovered part
+    instead (`gpu.uncovered`: at least span less every pass, at most span less the longest).
+  - Proposal for `RENDER-2D`/the frame runtime (thrum-render): `SceneGpuTimings` gives each timed
+    pass its begin and end offsets in the span, as the timestamps it already resolves hold. WP85's
+    report then sweeps them (exclusive, shared and uncovered partition the span, as the frame cost
+    design's WP96 sweep says) and WP85.2's identity holds by measurement. WP85.2 waits on it.
+  - Also found and fixed in the tool: the tools broker refused `frame_costs`; shaded pixels are only
+    measured in frames that request timing, so `gpu: false` reports them as null with the reason.
+  - Probably true, not shown: Metal's overlap is tile-based pipelining of neighbouring passes;
+    Chrome's quantized 65.5 us timestamps make its per-pass numbers coarse.
