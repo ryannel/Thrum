@@ -1257,7 +1257,7 @@
         {
           "verdict": "fail",
           "commit": "520580acbb9d432f8a296cb94d9da3036540b7a9",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review-1.md",
           "items": {
             "WP19.1": "fail",
             "WP19.2": "pass"
@@ -1286,6 +1286,40 @@
             "turns": 1
           },
           "at": "2026-12-19T08:31:43Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "ae6d2362e817a204923b988d88d1a71e3dfdaa35",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md",
+          "items": {
+            "WP19.1": "fail",
+            "WP19.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "A guard whose checkout is removed can no longer place the display",
+              "item": "WP19.1",
+              "different": "The earlier defect (the guard's own view of the displays going stale after its first placement) is fixed and verified live. This is a new defect the fix introduced: each placement now re-runs the guard's script file from its checkout in a child, so once that checkout is deleted every placement fails with error -2 for the rest of the boot, and no lease or status replaces the guard because its version is current.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP19 fails, on a new defect, not the old one. The earlier Must Fix is fixed and holds live: after its own earlier placements, the guard placed the display again from all four edges and returned a pointer within 0.69\u20130.74 s. But the fix runs each placement as a child that re-executes the guard's script from the checkout it started in. Once that checkout is deleted, which happens to builder worktrees as a matter of course, every placement fails with error -2 for the rest of the boot, and nothing replaces the guard. WP19.2 passes.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 90750,
+            "cached": 1733552,
+            "output": 20532,
+            "cost_usd": 1.483158,
+            "turns": 1
+          },
+          "at": "2026-12-19T09:04:54Z"
         }
       ],
       "authorised": {

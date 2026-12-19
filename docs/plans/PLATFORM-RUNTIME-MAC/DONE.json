@@ -672,7 +672,7 @@
     {
       "id": "WP19",
       "name": "The owner's pointer stays on their own screens while leased runs go on",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "As unnoticeable as the edge of a single screen: while leased runs go on, the owner's pointer stops at the edges of their own screens as if no other display were there, and in the rare case it gets past, it is back before they look for it. Leased runs measure what they measured before, nothing appears in front of the owner's work, and nothing asks the owner for a setting or a permission.",
       "items": [
         {
@@ -681,8 +681,8 @@
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k pointer_guard",
           "target": "mac-metal",
           "ask": "Reading the guard: does it read the pointer, move it and place the display only with calls that need no Accessibility, Input Monitoring or Screen Recording grant, with no event tap, no Accessibility API, no screen capture and no call that asks for access? Does it share no process, lock or connection with the display host, hold no assertion and show no window, so that no fault in it can end the host, spend a display creation or keep the panel awake? Is there any path on which it moves a pointer that is on an owner's display, or moves an owner's display?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md"
         },
@@ -698,12 +698,13 @@
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "The guard stops seeing display changes after its own first placement",
+          "name": "A guard whose checkout is removed can no longer place the display",
           "item": "WP19.1",
+          "different": "The earlier defect (the guard's own view of the displays going stale after its first placement) is fixed and verified live. This is a new defect the fix introduced: each placement now re-runs the guard's script file from its checkout in a child, so once that checkout is deleted every placement fails with error -2 for the rest of the boot, and no lease or status replaces the guard because its version is current.",
           "repeat": false
         }
       ]
