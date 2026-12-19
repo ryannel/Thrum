@@ -640,7 +640,7 @@
     {
       "id": "WP21",
       "name": "A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As quiet as a print spooler that holds a job for a moment so the next can share its warm-up: a run that needs a window gets a lit panel without waking it itself, runs that arrive together share one wake, no run waits when the panel is already lit, and none waits longer than the gather time. Leased runs measure what they measured before.",
       "items": [
         {
@@ -648,8 +648,8 @@
           "statement": "A lease wakes a sleeping panel itself, through the wake gate, and leases that find the panel asleep start together. With the helper, the display host, the panel's state, the clock and the wake faked, in a state folder of the test's own: (1) a lease that finds the built-in panel asleep makes one wake, declared under Thrum's name, starts its command only after the panel reports lit, and holds the wake gate from before it reads the panel's state until its helper's assertion is active; (2) a lease that finds the panel lit makes no wake and waits for no gather; (3) when one wake does not light the panel the lease cycles the display once and wakes again, and when the panel is still dark it ends with exit 75 naming the panel, its command never starts, and no area or assertion of its own remains; (4) with the gather time at 60 seconds and the panel asleep, a first lease starts 60 seconds after it asked, a second that asked 20 seconds after the first starts at the same moment as the first, and one wake is made for the two; (5) leases start as soon as as many are waiting as the shared display has run areas; (6) leases that are waiting start as soon as the panel is lit by anything else, with no wake of their own; (7) with the gather time at 0 a lease wakes and starts at once; (8) a lease's limit counts from its start, not from its asking, and its ready receipt says how long it waited; (9) a waiting lease that is interrupted, or whose launching run is gone, leaves without starting its command, and the others still start when they would have; (10) a nested lease, a lease with Screen Sharing connected and a lease with no built-in panel online neither wake nor wait; (11) the status command prints the gather time in force and any leases waiting; (12) WP9's, WP10's and WP20's cases in the same file still pass. Guard: cases in `scripts/test_background_launch.py` whose names contain `wake_gate`.",
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k wake_gate && python3 -m unittest discover -s scripts -p test_background_launch.py -k display_sleeper && python3 scripts/test_background_launch.py LeaseLifetimeTests VirtualDisplayPolicyTests SharedDisplayTests",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/README.md"
         },
         {
           "id": "WP21.2",
@@ -658,8 +658,8 @@
           "target": "mac-metal",
           "lock": "gpu",
           "ask": "Does the retained record of the run taken with the owner away show the panel asleep before the first lease asked, both commands starting together with the panel lit, and one turning-on of the display for the two? Reading the lease's start: can a lease's command start while the built-in panel is online and asleep, and can a lease wait when the panel is already lit?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/README.md",
           "verdict": "",
           "review": ""
         }
