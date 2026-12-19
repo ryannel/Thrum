@@ -20,8 +20,9 @@ It puts the display to sleep when all of these have held, without a break, for t
    panel's state until its helper's assertion is active, and the sleeper holds it (alone) while it takes every
    reading again and makes the sleep call, so no lease starts into a panel that is going dark.
 
-A lease wakes the panel itself (``await_panel``): a lease that finds the built-in panel asleep declares user activity
-under Thrum's name, inside the wake gate, and starts only once the panel reports lit; leases that find it asleep
+A lease wakes the panel itself (``await_panel``, with the wake that ``scripts/background_launch.py`` declares, because
+the sleeper holds no assertion): a lease that finds the built-in panel asleep declares user activity under Thrum's
+name, inside the wake gate, and starts only once the panel reports lit; leases that find it asleep
 **gather** for the gather time from the first that asked and start together on one wake.
 
 It sleeps the display with ``pmset displaysleepnow``: an action anyone can take from a shell, with no setting
@@ -227,31 +228,6 @@ class Live:
         """Sleep the display now. Returns the exit status of ``pmset displaysleepnow``."""
         return subprocess.run(["/usr/bin/pmset", "displaysleepnow"], stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode
-
-    def wake(self):
-        """Declare user activity under Thrum's name, as ``caffeinate -u`` does under its own, which lights a sleeping
-        panel. Returns the declaration's assertion, which the lease releases once its helper's assertion is active."""
-        self.iokit.IOPMAssertionDeclareUserActivity.argtypes = [ctypes.c_void_p, ctypes.c_int,
-                                                                ctypes.POINTER(ctypes.c_uint32)]
-        self.iokit.IOPMAssertionDeclareUserActivity.restype = ctypes.c_int32
-        name = self.cf.CFStringCreateWithCString(None, WAKE_NAME.encode(), 0x08000100)
-        assertion = ctypes.c_uint32()
-        try:
-            error = self.iokit.IOPMAssertionDeclareUserActivity(name, 0, ctypes.byref(assertion))  # kIOPMUserActiveLocal
-        finally:
-            self.cf.CFRelease(name)
-        if error:
-            raise RuntimeError(f"IOPMAssertionDeclareUserActivity returned {error}")
-        return assertion.value
-
-    def release(self, assertion):
-        self.iokit.IOPMAssertionRelease.argtypes = [ctypes.c_uint32]
-        self.iokit.IOPMAssertionRelease.restype = ctypes.c_int32
-        self.iokit.IOPMAssertionRelease(assertion)
-
-    def cycle(self):
-        """Put the display to sleep once, as AGENTS.md's cycle does, so that the next wake lights it."""
-        return self.sleep()
 
 
 class FileWorld:

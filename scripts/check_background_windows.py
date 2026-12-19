@@ -2755,7 +2755,12 @@ def main():
             # Stops no host and no run, starts a host only through an ordinary lease and makes no sleep call.
             for part in ("part1", "part2"):
                 (output / part).mkdir()
-            result = gather_arm(output, observer)
+            try:
+                result = gather_arm(output, observer)
+            except BaseException:
+                import traceback
+                (output / "failure.txt").write_text(traceback.format_exc())
+                raise
             summary = {**metadata, **result, "result": "pass", "arm": args.arm}
             (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print(os.path.relpath(output, ROOT))

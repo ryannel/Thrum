@@ -305,6 +305,48 @@ def _run_alive(chain):
     return all(_process_info(pid) is not None and _process_info(pid)[1:] == (sec, usec) for pid, sec, usec in chain)
 
 
+WAKE_NAME = "Thrum lease wake"
+
+
+class LiveWake:
+    """The lease's own wake of the real built-in panel: the sleeper's readings, and a user-activity declaration under
+    Thrum's name, as ``caffeinate -u`` makes under its own, which the lease releases once its helper's assertion is
+    active. The cycle is AGENTS.md's: ``pmset displaysleepnow``, then a pause and a second wake."""
+
+    def __init__(self, live):
+        self.live = live
+        iokit, self.cf = live.iokit, live.cf
+        self.declare = iokit.IOPMAssertionDeclareUserActivity
+        self.declare.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_uint32)]
+        self.declare.restype = ctypes.c_int32
+        self.unhold = iokit.IOPMAssertionRelease
+        self.unhold.argtypes = [ctypes.c_uint32]
+        self.unhold.restype = ctypes.c_int32
+
+    def panel(self):
+        return self.live.panel()
+
+    def screen_sharing(self):
+        return self.live.screen_sharing()
+
+    def wake(self):
+        name = self.cf.CFStringCreateWithCString(None, WAKE_NAME.encode(), 0x08000100)
+        assertion = ctypes.c_uint32()
+        try:
+            error = self.declare(name, 0, ctypes.byref(assertion))  # kIOPMUserActiveLocal
+        finally:
+            self.cf.CFRelease(name)
+        if error:
+            raise RuntimeError(f"IOPMAssertionDeclareUserActivity returned {error}")
+        return assertion.value
+
+    def release(self, assertion):
+        self.unhold(assertion)
+
+    def cycle(self):
+        return self.live.sleep()
+
+
 def panel_for_start(chain):
     """Inside the wake gate, before the lease asks for its area: wake a sleeping built-in panel, gathering with the
     other leases that find it asleep. Returns (row for the ready receipt, the wake's assertion to release, the system
@@ -314,6 +356,8 @@ def panel_for_start(chain):
         sleeper = _sleeper_module()
         state = sleeper_state()
         system = sleeper.system_for(state)
+        if isinstance(system, sleeper.Live):
+            system = LiveWake(system)
     except Exception as failure:  # noqa: BLE001 - nothing about the sleeper's module may end a lease
         return {"panel": "unreadable", "error": f"{type(failure).__name__}: {failure}"}, None, None
     if system is None:
