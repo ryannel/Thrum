@@ -159,13 +159,9 @@
   culled scene is within 0–5% of the control, and below it on six. WP8.1 passes 6 of 6. Lossless walks
   show no one-frame transient. Likely: the Chrome cost hangs came from reusing a profile left by a
   killed browser. [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP8/summary.md)
-- 2026-12-19 WP7 built. `DrawResidency.sampled_textures` now also follows the foliage wind masks,
-  both crown atlases and entity row colours the draws bind, through the same resolved lease
-  indices, counting each distinct texture once; it is still computed only at a swap and a device
-  restoration. Verified: WP7.1's hand-derived RGBA8, BC and ASTC totals and the 48, 64 and 72 MiB
-  comparisons; on Metal (ASTC choice) the submitted total equals the independent sum of 10 distinct
-  products bound in 13 roles, and is unchanged by culling and a refused edit, while a replacement
-  removes the old mask's bytes once; in hardware Chrome the Portable, ASTC-placement and forced
-  Portable recovery totals match, with no total while the lost device restages. Observed, not
-  changed: in the mixed Chrome generation `SwapRecord.texture_profile` reads `portable` although the
-  placement colour is ASTC. [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP7/summary.md)
+- 2026-12-19 WP7 built. `DrawResidency.sampled_textures` also follows the wind masks, crown atlases
+  and row colours the draws bind, each distinct texture once, still only at a swap or restoration.
+  Verified: hand-derived mip totals and the 48/64/72 MiB cases; on Metal the total matches an
+  independent sum across culling, a refused edit and a replacement; in hardware Chrome the Portable,
+  ASTC-placement and forced-recovery totals match, with none current while restaging. Observed only:
+  mixed Chrome swaps report `texture_profile` portable. [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP7/summary.md)
