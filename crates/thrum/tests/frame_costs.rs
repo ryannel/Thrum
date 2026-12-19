@@ -601,7 +601,10 @@ mod span_split {
                 submission: Some(1),
             }),
         ));
-        recorder.report(1, 1).unwrap()["gpu"].clone()
+        recorder
+            .report(1, 1)
+            .expect("a bound, completed submission")["gpu"]
+            .clone()
     }
 
     fn ns(value: &Value) -> f64 {
