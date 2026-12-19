@@ -2056,21 +2056,37 @@ impl Source {
                 frame,
                 pose,
                 tint: dressing
-                    .and_then(|value| value.tint)
+                    .and_then(|value| value.shown_tint(sprite.tint))
                     .map(|color| color.0.map(crate::Num::float)),
                 flash: dressing
                     .and_then(|value| value.flash_until)
                     .filter(|&until| until > game.screen.seconds)
                     .map(|_| [1.0; 4]),
-                scale_multiplier: dressing
-                    .and_then(|value| value.scale)
-                    .map(|scale| [scale; 2]),
+                scale_multiplier: dressing.and_then(|value| value.scale),
                 pivot_offset: dressing.and_then(|value| value.offset),
-                turn: None,
+                turn: dressing.and_then(|value| value.turn),
                 flip_x: dressing.is_some_and(|value| value.flip),
-                flip_y: false,
+                flip_y: dressing.is_some_and(|value| value.flip_y),
                 hidden: dressing.is_some_and(|value| value.hidden),
             });
+        }
+        // Sprites that are no entity are frame rows of the one sprite draw.
+        for drawn in &looks.sprites {
+            let Some(frame) = self.assets.catalog.frames.get(&drawn.asset.id) else {
+                continue;
+            };
+            let position = [drawn.position.x.float(), drawn.position.y.float()].map(f64::from);
+            if let Some(mut row) = self.assets.frame(frame, position) {
+                let mirror = |flip: bool| if flip { -1.0 } else { 1.0 };
+                row.rotation = drawn.turn;
+                row.scale = [
+                    drawn.scale[0] * mirror(drawn.flip[0]),
+                    drawn.scale[1] * mirror(drawn.flip[1]),
+                ];
+                row.tint = drawn.shown_tint().0.map(crate::Num::float);
+                row.layer = drawn.layer;
+                rows.push(row);
+            }
         }
         for burst in &looks.bursts {
             let (center, size) = burst.quad();

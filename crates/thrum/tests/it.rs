@@ -28,6 +28,7 @@ mod solo_pause;
 #[cfg(feature = "sound")]
 mod sound_mix;
 mod space;
+mod sprite_looks;
 mod sweeps;
 mod test_screen;
 mod worked_examples;

@@ -232,11 +232,12 @@ impl TestGame {
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
         screen.prediction.draw(dt);
-        screen
-            .looks
-            .get_mut()
+        let looks = screen.looks.get_mut();
+        looks
             .dressing
             .retain(|entity, _| world.handle(entity.stable()).is_some());
+        // A scene can draw as many sprites in a picture as it can hold entities.
+        looks.sprite_limit = world.capacity();
         let entry = state.scene_entry;
         if self.shown_scene != Some(entry) {
             let view = self.views[state.scene];
@@ -302,6 +303,7 @@ impl TestGame {
                 &self.authority.program.prefabs,
             ),
         )?;
+        report_sprite_limit(&mut self.screen, self.hosted);
         {
             let screen = &mut self.screen;
             let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
@@ -780,6 +782,43 @@ impl TestScreen<'_> {
             .collect()
     }
 
+    /// Read how an entity's sprite looks in the last picture: what the frame functions
+    /// dressed it with for that picture, over the entity's own colour and layer. `None`
+    /// when the entity has no sprite.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// let hero = game
+    ///     .spawn((Transform2d::ORIGIN, Sprite::named("hero/idle")))
+    ///     .unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().sprite_look(hero).unwrap().alpha, 1.0);
+    /// ```
+    pub fn sprite_look(&self, entity: crate::Entity) -> Option<crate::SpriteLook> {
+        let sprite = self.0.get::<crate::Sprite>(entity).ok()?;
+        Some(self.0.screen.looks.borrow().sprite_look(entity, &sprite))
+    }
+
+    /// Read the sprites drawn with no entity that the last picture shows, in the order
+    /// they were drawn.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(game.screen().drawn_sprites().is_empty());
+    /// ```
+    pub fn drawn_sprites(&self) -> Vec<crate::DrawnSprite> {
+        self.0
+            .screen
+            .looks
+            .borrow()
+            .sprites
+            .iter()
+            .map(crate::frame::look::Drawn::reading)
+            .collect()
+    }
+
     /// Read the picture-only tint and elapsed clip time for this entity.
     ///
     /// ```
@@ -1021,5 +1060,18 @@ impl TestScreen<'_> {
             .screen
             .value()
             .unwrap_or(self.0.views[self.0.authority.state.scene].camera)
+    }
+}
+
+#[expect(
+    clippy::print_stderr,
+    reason = "publish the game-maker diagnostic in the hosted game"
+)]
+fn report_sprite_limit(screen: &mut crate::frame::ScreenState, hosted: bool) {
+    if let Some(message) = screen.looks.get_mut().limit_diagnostic() {
+        if hosted {
+            eprintln!("{message}");
+        }
+        screen.diagnostics.push(message);
     }
 }

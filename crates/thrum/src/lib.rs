@@ -48,8 +48,8 @@ pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::input::Key;
 pub use frame::look::{
-    BurstDraw, ClipAsset, Color, Draw2d, EffectAsset, Shape2d, Shown, ShownSprite, Sprite,
-    SpriteAsset, TileAsset, TilesAsset,
+    BurstDraw, ClipAsset, Color, Draw2d, DrawnSprite, EffectAsset, Shape2d, Shown, ShownSprite,
+    Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
 pub use frame::{
     Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,

@@ -37,6 +37,8 @@ pub(super) struct PictureSprite {
     pub(super) generation: u64,
     pub(super) entity: Entity,
     pub(super) clip: Option<ClipAsset>,
+    /// The world's colour, which a picture's alpha multiplies when it sets no tint.
+    pub(super) tint: crate::Color,
 }
 
 impl Retained {
@@ -197,6 +199,7 @@ impl Retained {
                 generation: handle.generation,
                 entity,
                 clip: sprite.clip,
+                tint: sprite.tint,
             })
         });
         if picture.is_none() {

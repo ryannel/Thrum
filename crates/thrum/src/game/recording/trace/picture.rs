@@ -164,7 +164,9 @@ impl Screen {
                     continue;
                 }
                 let mut pose = pose;
-                pose.scale *= dressing.and_then(|d| d.scale).unwrap_or(1.0);
+                // The trace's pose has one scale: give it the width's.
+                pose.scale *= dressing.and_then(|d| d.scale).map_or(1.0, |[x, _]| x);
+                pose.turn += dressing.and_then(|d| d.turn).unwrap_or(0.0);
                 if let Some([dx, dy]) = dressing.and_then(|d| d.offset) {
                     pose.position[0] += dx;
                     pose.position[1] += dy;

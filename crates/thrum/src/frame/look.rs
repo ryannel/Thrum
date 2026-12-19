@@ -146,6 +146,36 @@ impl Color {
     pub const fn rgb(r: f32, g: f32, b: f32) -> Self {
         Self([crate::num(r), crate::num(g), crate::num(b), Num::ONE])
     }
+
+    /// Make a colour with an opacity from 0 (clear) to 1 (opaque), as most 2D engines'
+    /// tints take one. An opacity outside that range is clamped to it. On an entity's
+    /// [`Sprite`] the opacity is world state, like the colour: every screen shows it.
+    ///
+    /// ```
+    /// let half_seen = thrum::Color::rgba(1.0, 1.0, 1.0, 0.5);
+    /// assert_eq!(thrum::Color::rgba(1.0, 1.0, 1.0, 1.5), thrum::Color::WHITE);
+    /// let _ghost = thrum::Sprite::named("hero/idle").tint(half_seen);
+    /// ```
+    pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self {
+        Self([crate::num(r), crate::num(g), crate::num(b), crate::num(opacity(a))])
+    }
+
+    pub(crate) fn alpha(self) -> f32 {
+        self.0[3].float()
+    }
+}
+
+/// Clamp an opacity to 0..=1, reading a value that is not a number as opaque.
+pub(crate) const fn opacity(alpha: f32) -> f32 {
+    if alpha.is_nan() {
+        1.0
+    } else if alpha > 1.0 {
+        1.0
+    } else if alpha < 0.0 {
+        0.0
+    } else {
+        alpha
+    }
 }
 
 /// An entity's authored sprite frame or tick-timed animation.
@@ -302,11 +332,54 @@ pub(crate) struct Playing {
 pub(crate) struct Dressing {
     pub(crate) playing: Option<Playing>,
     pub(crate) flash_until: Option<f32>,
-    pub(crate) scale: Option<f32>,
+    pub(crate) scale: Option<[f32; 2]>,
     pub(crate) offset: Option<[f32; 2]>,
     pub(crate) tint: Option<Color>,
+    pub(crate) turn: Option<f32>,
+    pub(crate) alpha: Option<f32>,
     pub(crate) flip: bool,
+    pub(crate) flip_y: bool,
     pub(crate) hidden: bool,
+}
+
+impl Dressing {
+    /// The picture's colour for a sprite whose world colour is `own`: the picture's
+    /// tint where it set one, its opacity multiplied by the picture's alpha.
+    pub(crate) fn shown_tint(&self, own: Color) -> Option<Color> {
+        if self.tint.is_none() && self.alpha.is_none() {
+            return None;
+        }
+        let mut tint = self.tint.unwrap_or(own);
+        if let Some(alpha) = self.alpha {
+            tint.0[3] = crate::num(tint.alpha() * alpha);
+        }
+        Some(tint)
+    }
+}
+
+/// A sprite a frame function drew that is no entity.
+#[derive(Clone, Copy)]
+pub(crate) struct Drawn {
+    pub(crate) asset: SpriteAsset,
+    pub(crate) position: Vec2,
+    pub(crate) turn: f32,
+    pub(crate) scale: [f32; 2],
+    pub(crate) flip: [bool; 2],
+    pub(crate) tint: Color,
+    pub(crate) alpha: f32,
+    pub(crate) layer: i32,
+    /// `None` lasts the picture it was drawn for.
+    duration: Option<f32>,
+    visible_since: Option<f32>,
+}
+
+impl Drawn {
+    /// The tint with the drawn alpha folded into its opacity.
+    pub(crate) fn shown_tint(&self) -> Color {
+        let mut tint = self.tint;
+        tint.0[3] = crate::num(tint.alpha() * self.alpha);
+        tint
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -342,12 +415,23 @@ impl Burst {
 pub(crate) struct Looks {
     pub(crate) dressing: BTreeMap<Entity, Dressing>,
     pub(crate) bursts: Vec<Burst>,
+    /// Sprites drawn with no entity, in the order they were drawn.
+    pub(crate) sprites: Vec<Drawn>,
+    /// The most sprites a picture may draw: the scene's entity capacity.
+    pub(crate) sprite_limit: usize,
+    /// Draws refused by the limit in the current picture.
+    pub(crate) dropped_sprites: u32,
+    /// The limit is already named in the diagnostics for this run of refusals.
+    pub(crate) limit_reported: bool,
 }
 
 impl Looks {
     pub(crate) fn submitted(&mut self, now: f32) {
         for burst in &mut self.bursts {
             burst.visible_since.get_or_insert(now);
+        }
+        for sprite in &mut self.sprites {
+            sprite.visible_since.get_or_insert(now);
         }
     }
 
@@ -357,15 +441,156 @@ impl Looks {
                 .visible_since
                 .is_none_or(|since| since + burst.duration > time)
         });
+        self.sprites.retain(|sprite| {
+            sprite.duration.is_some_and(|duration| {
+                sprite
+                    .visible_since
+                    .is_none_or(|since| since + duration > time)
+            })
+        });
+        self.dropped_sprites = 0;
         self.dressing.retain(|_, dressing| {
             dressing.flash_until = dressing.flash_until.filter(|&until| until > time);
             dressing.scale = None;
             dressing.offset = None;
             dressing.tint = None;
+            dressing.turn = None;
+            dressing.alpha = None;
             dressing.flip = false;
+            dressing.flip_y = false;
             dressing.hidden = false;
             dressing.playing.is_some() || dressing.flash_until.is_some()
         });
+    }
+
+    /// The diagnostic to publish when this picture refused draws for the first
+    /// time since a picture that refused none.
+    pub(crate) fn limit_diagnostic(&mut self) -> Option<String> {
+        if self.dropped_sprites == 0 {
+            self.limit_reported = false;
+            return None;
+        }
+        if std::mem::replace(&mut self.limit_reported, true) {
+            return None;
+        }
+        Some(format!(
+            "Draw2d::sprite: {} sprites past the scene's limit of {} were not drawn in this picture. Draw fewer sprites, give them shorter lasting times, or increase Game::max_entities(..).",
+            self.dropped_sprites, self.sprite_limit
+        ))
+    }
+}
+
+/// How a sprite looks in a picture, as the test screen reports it.
+///
+/// ```
+/// fn faded(look: &thrum::SpriteLook) -> bool { look.alpha < 1.0 }
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpriteLook {
+    /// The frame it shows when no clip plays.
+    ///
+    /// ```
+    /// fn frame(look: &thrum::SpriteLook) -> thrum::SpriteAsset { look.asset }
+    /// ```
+    pub asset: SpriteAsset,
+    /// Counterclockwise turn in radians added by the picture, or a drawn sprite's own turn.
+    ///
+    /// ```
+    /// fn turned(look: &thrum::SpriteLook) -> bool { look.turn != 0.0 }
+    /// ```
+    pub turn: f32,
+    /// Width and height multipliers about the pivot.
+    ///
+    /// ```
+    /// fn squashed(look: &thrum::SpriteLook) -> bool { look.scale[0] != look.scale[1] }
+    /// ```
+    pub scale: [f32; 2],
+    /// Mirrored left to right.
+    ///
+    /// ```
+    /// fn left(look: &thrum::SpriteLook) -> bool { look.flip_x }
+    /// ```
+    pub flip_x: bool,
+    /// Mirrored top to bottom.
+    ///
+    /// ```
+    /// fn under(look: &thrum::SpriteLook) -> bool { look.flip_y }
+    /// ```
+    pub flip_y: bool,
+    /// The colour multiplier: the picture's tint, or else the sprite's own, as given.
+    ///
+    /// ```
+    /// fn plain(look: &thrum::SpriteLook) -> bool { look.tint == thrum::Color::WHITE }
+    /// ```
+    pub tint: Color,
+    /// The opacity drawn: the tint's opacity times the alpha the picture set.
+    ///
+    /// ```
+    /// fn hidden(look: &thrum::SpriteLook) -> bool { look.alpha == 0.0 }
+    /// ```
+    pub alpha: f32,
+    /// The sprite layer.
+    ///
+    /// ```
+    /// fn above(look: &thrum::SpriteLook) -> bool { look.layer > 0 }
+    /// ```
+    pub layer: i32,
+}
+
+/// A sprite drawn with no entity in a picture, as the test screen reports it.
+///
+/// ```
+/// fn place(sprite: &thrum::DrawnSprite) -> thrum::Vec2 { sprite.at }
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnSprite {
+    /// The world place of its pivot.
+    ///
+    /// ```
+    /// fn place(sprite: &thrum::DrawnSprite) -> thrum::Vec2 { sprite.at }
+    /// ```
+    pub at: Vec2,
+    /// How it looks.
+    ///
+    /// ```
+    /// fn layer(sprite: &thrum::DrawnSprite) -> i32 { sprite.look.layer }
+    /// ```
+    pub look: SpriteLook,
+}
+
+impl Drawn {
+    pub(crate) fn reading(&self) -> DrawnSprite {
+        DrawnSprite {
+            at: self.position,
+            look: SpriteLook {
+                asset: self.asset,
+                turn: self.turn,
+                scale: self.scale,
+                flip_x: self.flip[0],
+                flip_y: self.flip[1],
+                tint: self.tint,
+                alpha: self.tint.alpha() * self.alpha,
+                layer: self.layer,
+            },
+        }
+    }
+}
+
+impl Looks {
+    /// The look of an entity's world sprite in the last picture.
+    pub(crate) fn sprite_look(&self, entity: Entity, sprite: &Sprite) -> SpriteLook {
+        let dressing = self.dressing.get(&entity);
+        let tint = dressing.and_then(|value| value.tint).unwrap_or(sprite.tint);
+        SpriteLook {
+            asset: sprite.asset,
+            turn: dressing.and_then(|value| value.turn).unwrap_or(0.0),
+            scale: dressing.and_then(|value| value.scale).unwrap_or([1.0; 2]),
+            flip_x: dressing.is_some_and(|value| value.flip),
+            flip_y: dressing.is_some_and(|value| value.flip_y),
+            tint,
+            alpha: tint.alpha() * dressing.and_then(|value| value.alpha).unwrap_or(1.0),
+            layer: sprite.layer,
+        }
     }
 }
 
@@ -491,7 +716,7 @@ impl ShownSprite<'_> {
             .dressing
             .entry(self.entity)
             .or_default()
-            .scale = Some(multiplier);
+            .scale = Some([multiplier; 2]);
     }
 
     /// Displace the sprite's pivot along the world axes for this picture.
@@ -522,6 +747,68 @@ impl ShownSprite<'_> {
             .flip = flip;
     }
 
+    /// Turn (rotate) the sprite counterclockwise by an angle in radians for this picture,
+    /// on top of the entity's own turn, about its pivot. The entity's pose still glides
+    /// between ticks.
+    ///
+    /// ```
+    /// fn tumble(sprite: &mut thrum::ShownSprite, frame: thrum::Frame) {
+    ///     sprite.turn(frame.seconds() * std::f32::consts::TAU);
+    /// }
+    /// ```
+    pub fn turn(&mut self, radians: f32) {
+        self.looks
+            .borrow_mut()
+            .dressing
+            .entry(self.entity)
+            .or_default()
+            .turn = Some(radians);
+    }
+
+    /// Scale (squash or stretch) the sprite's width and height separately about its pivot,
+    /// in the sprite's own axes, for this picture. `scale(s)` is `scale_xy(s, s)`.
+    ///
+    /// ```
+    /// fn land(sprite: &mut thrum::ShownSprite) { sprite.scale_xy(1.2, 0.8); }
+    /// ```
+    pub fn scale_xy(&mut self, x: f32, y: f32) {
+        self.looks
+            .borrow_mut()
+            .dressing
+            .entry(self.entity)
+            .or_default()
+            .scale = Some([x, y]);
+    }
+
+    /// Mirror the sprite top to bottom about its pivot for this picture.
+    ///
+    /// ```
+    /// fn upside_down(sprite: &mut thrum::ShownSprite) { sprite.flip_y(true); }
+    /// ```
+    pub fn flip_y(&mut self, flip: bool) {
+        self.looks
+            .borrow_mut()
+            .dressing
+            .entry(self.entity)
+            .or_default()
+            .flip_y = flip;
+    }
+
+    /// Multiply the sprite's opacity by `alpha`, from 0 (clear) to 1 (unchanged), for this
+    /// picture, whatever its tint. A value outside that range is clamped to it.
+    ///
+    /// ```
+    /// fn fade(sprite: &mut thrum::ShownSprite) { sprite.alpha(0.5); }
+    /// ```
+    pub fn alpha(&mut self, alpha: f32) {
+        self.looks
+            .borrow_mut()
+            .dressing
+            .entry(self.entity)
+            .or_default()
+            .alpha = Some(opacity(alpha));
+    }
+
     /// Hide the sprite for this picture.
     ///
     /// ```
@@ -547,6 +834,48 @@ pub struct Draw2d<'a> {
 }
 
 impl Draw2d<'_> {
+    /// Draw a frame of the game's catalog that is no entity, with its pivot at a world
+    /// place, for this picture. It is drawn in the one sprite draw among the world's
+    /// sprites, on [`Sprite`]'s default layer unless [`SpriteDraw::layer`] says otherwise.
+    /// To follow an entity, draw it at the entity's [`Pose2d`](crate::Pose2d) in every
+    /// picture. A draw past the scene's limit, its entity capacity, is dropped and named in
+    /// the screen's diagnostics.
+    ///
+    /// ```
+    /// fn ring(mut draw: thrum::Draw2d) {
+    ///     draw.sprite(thrum::SpriteAsset::new("fx/ring"), thrum::vec2(0, 1))
+    ///         .layer(-1)
+    ///         .alpha(0.5);
+    /// }
+    /// ```
+    pub fn sprite(&mut self, asset: SpriteAsset, at: Vec2) -> SpriteDraw<'_> {
+        let mut looks = self.looks.borrow_mut();
+        if looks.sprites.len() >= looks.sprite_limit {
+            looks.dropped_sprites = looks.dropped_sprites.saturating_add(1);
+            return SpriteDraw {
+                looks: self.looks,
+                index: None,
+            };
+        }
+        let index = looks.sprites.len();
+        looks.sprites.push(Drawn {
+            asset,
+            position: at,
+            turn: 0.0,
+            scale: [1.0; 2],
+            flip: [false; 2],
+            tint: Color::WHITE,
+            alpha: 1.0,
+            layer: 0,
+            duration: None,
+            visible_since: None,
+        });
+        SpriteDraw {
+            looks: self.looks,
+            index: Some(index),
+        }
+    }
+
     /// Begin an effect at the supplied world position.
     ///
     /// ```
@@ -603,6 +932,129 @@ impl BurstDraw<'_> {
     /// ```
     pub fn lasting(self, duration: Seconds) {
         self.looks.borrow_mut().bursts[self.index].duration = duration.num().float();
+    }
+}
+
+/// Settings for a sprite drawn in the current picture. Each call sets one value of the
+/// one drawn sprite, and they chain.
+///
+/// ```
+/// fn mark(mut draw: thrum::Draw2d) {
+///     draw.sprite(thrum::SpriteAsset::new("fx/mark"), thrum::Vec2::ZERO)
+///         .turn(0.5)
+///         .scale_xy(2.0, 0.5)
+///         .flip_x(true)
+///         .tint(thrum::Color::rgb(1.0, 0.8, 0.4))
+///         .layer(2)
+///         .lasting(thrum::seconds(0.4));
+/// }
+/// ```
+pub struct SpriteDraw<'a> {
+    looks: &'a RefCell<Looks>,
+    /// `None` when the draw was past the scene's limit.
+    index: Option<usize>,
+}
+
+impl SpriteDraw<'_> {
+    fn set(self, change: impl FnOnce(&mut Drawn)) -> Self {
+        if let Some(index) = self.index {
+            change(&mut self.looks.borrow_mut().sprites[index]);
+        }
+        self
+    }
+
+    /// Turn (rotate) the sprite counterclockwise by an angle in radians about its pivot.
+    ///
+    /// ```
+    /// fn spin(draw: thrum::SpriteDraw<'_>) { draw.turn(std::f32::consts::FRAC_PI_2); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn turn(self, radians: f32) -> Self {
+        self.set(|sprite| sprite.turn = radians)
+    }
+
+    /// Scale both axes about the pivot.
+    ///
+    /// ```
+    /// fn grow(draw: thrum::SpriteDraw<'_>) { let _ = draw.scale(2.0); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn scale(self, multiplier: f32) -> Self {
+        self.set(|sprite| sprite.scale = [multiplier; 2])
+    }
+
+    /// Scale (squash or stretch) width and height separately about the pivot, in the
+    /// sprite's own axes.
+    ///
+    /// ```
+    /// fn squash(draw: thrum::SpriteDraw<'_>) { let _ = draw.scale_xy(1.2, 0.8); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn scale_xy(self, x: f32, y: f32) -> Self {
+        self.set(|sprite| sprite.scale = [x, y])
+    }
+
+    /// Mirror the art left to right about the pivot.
+    ///
+    /// ```
+    /// fn left(draw: thrum::SpriteDraw<'_>) { let _ = draw.flip_x(true); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn flip_x(self, flip: bool) -> Self {
+        self.set(|sprite| sprite.flip[0] = flip)
+    }
+
+    /// Mirror the art top to bottom about the pivot.
+    ///
+    /// ```
+    /// fn under(draw: thrum::SpriteDraw<'_>) { let _ = draw.flip_y(true); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn flip_y(self, flip: bool) -> Self {
+        self.set(|sprite| sprite.flip[1] = flip)
+    }
+
+    /// Multiply the frame's colour, with the colour's opacity.
+    ///
+    /// ```
+    /// fn warm(draw: thrum::SpriteDraw<'_>) { let _ = draw.tint(thrum::Color::rgb(1.0, 0.8, 0.4)); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn tint(self, tint: Color) -> Self {
+        self.set(|sprite| sprite.tint = tint)
+    }
+
+    /// Multiply the opacity by `alpha`, from 0 (clear) to 1 (unchanged), whatever the tint.
+    /// A value outside that range is clamped to it.
+    ///
+    /// ```
+    /// fn faint(draw: thrum::SpriteDraw<'_>) { let _ = draw.alpha(0.25); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn alpha(self, alpha: f32) -> Self {
+        self.set(|sprite| sprite.alpha = opacity(alpha))
+    }
+
+    /// Sort the sprite on a layer, as [`Sprite::layer`] does. Within a layer it sorts by its
+    /// place among the world's sprites, and sprites drawn at one place keep their order.
+    ///
+    /// ```
+    /// fn over(draw: thrum::SpriteDraw<'_>) { let _ = draw.layer(1); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn layer(self, layer: i32) -> Self {
+        self.set(|sprite| sprite.layer = layer)
+    }
+
+    /// Keep the sprite on the screen, as drawn, for a duration on the screen's clock, from
+    /// the first picture that shows it. It runs through a pause.
+    ///
+    /// ```
+    /// fn linger(draw: thrum::SpriteDraw<'_>) { draw.lasting(thrum::seconds(0.4)); }
+    /// ```
+    pub fn lasting(self, duration: Seconds) {
+        let duration = duration.num().float().max(0.0);
+        let _ = self.set(|sprite| sprite.duration = Some(duration));
     }
 }
 
