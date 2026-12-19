@@ -196,7 +196,8 @@ impl SpritePass {
         for &slot in &dirty[1..] {
             let slot = slot as usize;
             if slot != end {
-                stats.world_upload_bytes += write_rows(queue, &self.rows, &self.cpu_rows, first, end);
+                stats.world_upload_bytes +=
+                    write_rows(queue, &self.rows, &self.cpu_rows, first, end);
                 first = slot;
             }
             end = slot + 1;

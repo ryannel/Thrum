@@ -87,16 +87,26 @@ where
     Ok(host)
 }
 
+/// How the replay's ticks meet its pictures.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Steps {
+    /// The fixed clock decides.
+    Clock,
+    /// One whole tick for each picture.
+    Exact,
+    /// One whole tick for every second picture.
+    TwoPicturesPerTick,
+}
+
 /// Replay renderer using the same rule package on every target.
 pub struct CrowdView {
     controls: Controls,
     count: u32,
     close: bool,
-    exact_steps: bool,
+    steps: Steps,
     timed: bool,
     band: f64,
     arm: Arm,
-    two_pictures: bool,
 }
 
 impl CrowdView {
@@ -114,18 +124,19 @@ impl CrowdView {
             controls: Controls::new(),
             count,
             close,
-            exact_steps: false,
+            steps: Steps::Clock,
             timed: false,
             band: scene::ORDER_BAND,
             arm: Arm::Plain,
-            two_pictures: false,
         })
     }
 
     /// Drive a whole committed tick per callback for endpoint and cost records.
     #[must_use]
     pub fn exact_steps(mut self) -> Self {
-        self.exact_steps = true;
+        if self.steps == Steps::Clock {
+            self.steps = Steps::Exact;
+        }
         self
     }
 
@@ -136,11 +147,11 @@ impl CrowdView {
         self
     }
 
-    /// With exact steps, draw a picture that carries each new tick and one
-    /// between ticks, as a 120 Hz display shows the 60 Hz replay.
+    /// Drive whole ticks as `exact_steps` does, drawing a picture that carries
+    /// each new tick and one between ticks, as a 120 Hz display shows the 60 Hz replay.
     #[must_use]
     pub fn two_pictures_per_tick(mut self) -> Self {
-        self.two_pictures = true;
+        self.steps = Steps::TwoPicturesPerTick;
         self
     }
 
@@ -196,8 +207,8 @@ impl Game for CrowdView {
         gpu: Gpu<'a>,
         _world_advanced: Box<dyn Fn() + Send>,
     ) -> Result<Prepared<CrowdWorld, CrowdScene>, GameError> {
-        let mut world = CrowdWorld::new(self.count, self.exact_steps);
-        if self.two_pictures {
+        let mut world = CrowdWorld::new(self.count, self.steps != Steps::Clock);
+        if self.steps == Steps::TwoPicturesPerTick {
             world = world.two_pictures_per_tick();
         }
         let source = CrowdScene::new(self.close).with_arm(self.arm, self.count);

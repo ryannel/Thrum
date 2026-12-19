@@ -112,21 +112,3 @@ pub fn image_sample(image: &thrum_render::runtime::SubmittedImage) -> Value {
     value["timeline"] = json!(image.source.timeline);
     value
 }
-
-/// Pipelines and live-object deltas the generation has counted in play, when
-/// the build counts them (`creation-counters`).
-#[must_use]
-pub fn creations(host: &FrameHost<CrowdWorld, CrowdScene>) -> Value {
-    use thrum_render::runtime::CreationPhase;
-    let report = host.creation_report();
-    let play = report.phase(CreationPhase::Play);
-    json!({
-        "instrumentation": format!("{:?}", report.instrumentation), "frames": report.frames,
-        "pipelines": report.named_pipelines, "play_pipeline_events": report.pipeline_events(CreationPhase::Play),
-        "violations": report.violations,
-        "play": {"render_pipelines": play.render_pipelines, "compute_pipelines": play.compute_pipelines,
-                 "shader_modules": play.shader_modules, "textures": play.textures,
-                 "texture_views": play.texture_views, "bind_groups": play.bind_groups,
-                 "samplers": play.samplers, "query_sets": play.query_sets},
-    })
-}

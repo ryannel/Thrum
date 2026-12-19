@@ -87,11 +87,21 @@ device replacement. Implement `SceneSource::sprite_picture` to return the view, 
 list of `SpriteAppearanceChange` values. The host calls it once per encoded picture, including a picture
 it later discards, with the publication and alpha used to draw. Each change identifies its row by physical
 slot, generation and stable identity. To select cooked art, pass the sheet slot and the stable handle from
-`CookedSpriteSheet::frame`. You can also replace the tint or flash, mirror the art about its pivot or hide
-the row. Call `SpriteSink::allow_picture_transform` in place of the art-only mark when a frame function can
-multiply scale about the interpolated pivot or offset that pivot in world axes.
-The GPU still interpolates both world poses. The next picture starts from the extracted appearance, so
-supply a change again for as long as it should apply.
+`CookedSpriteSheet::frame`. You can also replace the tint or flash, hide the row, rotate it and mirror it.
+`turn` rotates the sprite counterclockwise by an angle in radians about the picture pivot, on top of the
+rotation the GPU interpolates between ticks, so a turned sprite still glides. `flip_x` and `flip_y` mirror
+the art left to right or top to bottom about its pivot, before the turn; both together are a half turn. A
+tint's alpha sets opacity: at 0.5 the sprite blends with what is under it in linear light, and at 0 it draws
+nothing while keeping its place in the order. The art-only mark allows all of these. A turn that is not
+finite drops the change and counts it. Call `SpriteSink::allow_picture_transform` in place of the art-only
+mark when a frame function can scale (squash or stretch) each axis about the interpolated pivot or offset
+that pivot in world axes. None of these adds a draw or a buffer: a picture that changes N rows uploads N
+rows. The next picture starts from the extracted appearance, so supply a change again for as long as it
+should apply.
+
+A frame row draws the same way with no entity: give it a rotation, a negative scale on either axis to
+mirror it, and a tint alpha. A frame row that names a cooked frame is placed by that frame's pivot. Declare
+`row_capacity` for the most frame rows a picture can carry; rows beyond it are dropped and counted.
 
 To put a mark in the copied game's scene, edit `examples/my-crowd/src/scene.rs`. Change the final argument to
 `SpriteScene::new` from `0` to `1`. Add this constant using the existing glow frame and replace

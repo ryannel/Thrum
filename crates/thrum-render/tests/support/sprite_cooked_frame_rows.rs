@@ -30,7 +30,7 @@ const YELLOW: [u8; 4] = [255, 255, 0, 255];
 /// The marked frame's source image, its opaque rectangle and its pivot.
 const MARK_SOURCE: [u32; 2] = [10, 8];
 const MARK_CONTENT: ([u32; 2], [u32; 2]) = ([2, 3], [6, 4]);
-const MARK_PIVOT: [f64; 2] = [3.0, 5.0];
+const MARK_PIVOT: [u32; 2] = [3, 5];
 /// The world row's place, under the alpha and order cases.
 const PLACE: [f64; 2] = [20.0, 0.0];
 
@@ -39,7 +39,7 @@ struct Lent(Arc<SpriteSheetPublication>);
 
 impl SpriteSheetSource for Lent {
     fn sheet_publication(&self) -> Option<Arc<SpriteSheetPublication>> {
-        Some(self.0.clone())
+        Some(Arc::clone(&self.0))
     }
 }
 
@@ -153,8 +153,8 @@ fn cook(scratch: &Scratch) -> SheetProduct {
         .find(|(name, _)| *name == "mark")
         .expect("cooked mark");
     assert_eq!(
-        (mark.trim, mark.size, mark.pivot),
-        (MARK_CONTENT.0, MARK_CONTENT.1, MARK_PIVOT.map(|v| v as f32)),
+        (mark.trim, mark.size, mark.pivot.map(f64::from)),
+        (MARK_CONTENT.0, MARK_CONTENT.1, MARK_PIVOT.map(f64::from)),
         "the cooked frame is trimmed with an off-centre pivot"
     );
     product
@@ -168,7 +168,11 @@ fn lend(
     device_generation: u64,
 ) -> Lent {
     let pages = product.texture();
-    assert_eq!(pages.format(), Ktx2Format::Rgba8Srgb, "pixel sheets keep texels");
+    assert_eq!(
+        pages.format(),
+        Ktx2Format::Rgba8Srgb,
+        "pixel sheets keep texels"
+    );
     let base = pages.levels()[0];
     let layers = pages.array_layers().max(1);
     let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -272,7 +276,8 @@ fn assert_mark(
             position[1] + x * sin + y * cos,
         ]
     };
-    let local = |x: f64, y: f64| [x - MARK_PIVOT[0], MARK_PIVOT[1] - y];
+    let pivot = MARK_PIVOT.map(f64::from);
+    let local = |x: f64, y: f64| [x - pivot[0], pivot[1] - y];
     let mut corners = Vec::new();
     for y in 0..MARK_SOURCE[1] {
         for x in 0..MARK_SOURCE[0] {
@@ -281,7 +286,11 @@ fn assert_mark(
                 continue;
             }
             let at = place(local(f64::from(x) + 0.5, f64::from(y) + 0.5));
-            assert_eq!(pixel_at(image, at), colour(texel), "{case}: texel ({x}, {y})");
+            assert_eq!(
+                pixel_at(image, at),
+                colour(texel),
+                "{case}: texel ({x}, {y})"
+            );
             if texel != GREEN {
                 corners.push(at);
             }
@@ -306,12 +315,20 @@ fn assert_mark(
         }
     }
     // The pivot is the row's position: the source texel there sits at it.
-    let pivot_texel = mark_texel(MARK_PIVOT[0] as u32, MARK_PIVOT[1] as u32);
-    let at_pivot = place(local(MARK_PIVOT[0] + 0.5, MARK_PIVOT[1] + 0.5));
-    assert_eq!(pixel_at(image, at_pivot), colour(pivot_texel), "{case}: pivot");
+    let pivot_texel = mark_texel(MARK_PIVOT[0], MARK_PIVOT[1]);
+    let at_pivot = place(local(pivot[0] + 0.5, pivot[1] + 0.5));
+    assert_eq!(
+        pixel_at(image, at_pivot),
+        colour(pivot_texel),
+        "{case}: pivot"
+    );
 }
 
-fn submit(host: &mut FrameHost<fixture::World, Scene>, device: &wgpu::Device, tick: u64) -> SubmittedImage {
+fn submit(
+    host: &mut FrameHost<fixture::World, Scene>,
+    device: &wgpu::Device,
+    tick: u64,
+) -> SubmittedImage {
     host.world_mut().tick = tick;
     fixture::capture(host, device, EXTENT, CaptureSource::Sdr)
 }
@@ -398,94 +415,141 @@ pub(crate) fn check() {
             "{recipe}: a trimmed cooked frame with an off-centre pivot is placed by its pivot at 0 and 90 degrees, mirrored on X, on Y, and turned and mirrored together"
         );
 
-        // Alpha 0.5 over an opaque world row blends in linear light.
-        host.continuous_source_mut().rows = vec![SpriteRow {
-            layer: 2,
-            tint: [1.0, 1.0, 1.0, 0.5],
-            ..frame_row(mark, PLACE, 90.0, [-1.0, 1.0])
-        }];
-        let faded = submit(&mut host, &device, 0);
-        let blend = |texel: [u8; 4]| {
-            let expected =
-                [0, 1, 2].map(|c| encode(0.5 * decode(texel[c]) + 0.5 * decode(PURE_BLUE[c])));
-            expected.map(|value| value.round() as u8).into_iter().chain([255]).collect::<Vec<_>>()
-        };
-        let (sin, cos) = (1.0_f64, 0.0_f64);
-        for y in 0..MARK_SOURCE[1] {
-            for x in 0..MARK_SOURCE[0] {
-                let texel = mark_texel(x, y);
-                if texel[3] == 0 {
-                    continue;
-                }
-                let local = [-(f64::from(x) + 0.5 - MARK_PIVOT[0]), MARK_PIVOT[1] - f64::from(y) - 0.5];
-                let at = [
-                    PLACE[0] + local[0] * cos - local[1] * sin,
-                    PLACE[1] + local[0] * sin + local[1] * cos,
-                ];
-                let measured = pixel_at(&faded, at);
-                let expected = blend(texel);
-                for channel in 0..3 {
-                    assert!(
-                        i16::from(measured[channel]).abs_diff(i16::from(expected[channel])) <= 1,
-                        "alpha 0.5 over the world row at texel ({x}, {y}): {measured:?} against {expected:?}"
-                    );
-                }
+        check_alpha_order_capacity(&mut host, &device, recipe, &frame_row, [mark, solid]);
+    }
+}
+
+#[expect(clippy::print_stdout, reason = "report the submitted proof by recipe")]
+fn check_alpha_order_capacity(
+    host: &mut FrameHost<fixture::World, Scene>,
+    device: &wgpu::Device,
+    recipe: &str,
+    frame_row: &impl Fn(u32, [f64; 2], f32, [f32; 2]) -> SpriteRow,
+    [mark, solid]: [u32; 2],
+) {
+    // Alpha 0.5 over an opaque world row blends in linear light.
+    host.continuous_source_mut().rows = vec![SpriteRow {
+        layer: 2,
+        tint: [1.0, 1.0, 1.0, 0.5],
+        ..frame_row(mark, PLACE, 90.0, [-1.0, 1.0])
+    }];
+    let faded = submit(host, device, 0);
+    let blend = |texel: [u8; 4]| {
+        [0, 1, 2].map(|c| encode(0.5 * decode(texel[c]) + 0.5 * decode(PURE_BLUE[c])))
+    };
+    let (sin, cos) = (1.0_f64, 0.0_f64);
+    for y in 0..MARK_SOURCE[1] {
+        for x in 0..MARK_SOURCE[0] {
+            let texel = mark_texel(x, y);
+            if texel[3] == 0 {
+                continue;
+            }
+            let local = [
+                f64::from(MARK_PIVOT[0]) - f64::from(x) - 0.5,
+                f64::from(MARK_PIVOT[1]) - f64::from(y) - 0.5,
+            ];
+            let at = [
+                PLACE[0] + local[0] * cos - local[1] * sin,
+                PLACE[1] + local[0] * sin + local[1] * cos,
+            ];
+            let measured = pixel_at(&faded, at);
+            let expected = blend(texel);
+            for channel in 0..3 {
+                assert!(
+                    (f64::from(measured[channel]) - expected[channel]).abs() <= 1.0,
+                    "alpha 0.5 over the world row at texel ({x}, {y}): {measured:?} against {expected:?}"
+                );
             }
         }
-        assert_eq!(pixel_at(&faded, [PLACE[0] + 7.5, PLACE[1] + 7.5]), PURE_BLUE);
-        println!("{recipe}: a turned, mirrored frame row at alpha 0.5 over an opaque world row is the linear-light blend within one code");
-
-        // Three frame rows at the world row's place: below, on and above its layer.
-        let tinted = |layer, sort, tint| SpriteRow {
-            layer,
-            sort,
-            tint,
-            ..frame_row(solid, PLACE, 0.0, [1.0; 2])
-        };
-        let below = tinted(0, None, [1.0, 0.0, 0.0, 1.0]);
-        let above = tinted(2, None, [1.0, 1.0, 0.0, 1.0]);
-        let on_after = tinted(1, Some(0.0), [0.0, 1.0, 0.0, 1.0]);
-        let on_before = tinted(1, Some(-0.5), [0.0, 1.0, 0.0, 1.0]);
-        let centre = [PLACE[0] + 0.5, PLACE[1] + 0.5];
-        for (rows, expected, case) in [
-            (vec![below, on_after, above], YELLOW, "the frame row above covers all"),
-            (vec![below, on_after], PURE_GREEN, "an equal sort value draws after the world row"),
-            (vec![below, on_before], PURE_BLUE, "a lower sort value draws before the world row"),
-            (vec![below], PURE_BLUE, "the world row covers the frame row below"),
-            (vec![above, on_before, below], YELLOW, "list order does not move layers"),
-        ] {
-            host.continuous_source_mut().rows = rows;
-            let image = submit(&mut host, &device, 0);
-            assert_eq!(pixel_at(&image, centre), expected, "{case}");
-            assert_eq!(image.sample.sprites.expect("stats").draws, 1);
-        }
-        let solo = {
-            host.continuous_source_mut().world = None;
-            host.continuous_source_mut().rows = vec![below];
-            submit(&mut host, &device, 1)
-        };
-        assert_eq!(pixel_at(&solo, centre), PURE_RED, "the frame row below is drawn");
-        println!("{recipe}: frame rows below, on and above a world row's layer at one place draw in mechanism 4's order");
-
-        // A row beyond the declared capacity of four is dropped and counted.
-        let places: Vec<_> = (0..5).map(|i| [-40.0 + 6.0 * f64::from(i), -20.0]).collect();
-        host.continuous_source_mut().rows = places
-            .iter()
-            .map(|&place| tinted(0, None, [1.0, 1.0, 0.0, 1.0]).with_position(place))
-            .collect();
-        let crowded = submit(&mut host, &device, 1);
-        let stats = crowded.sample.sprites.expect("sprite stats");
-        assert_eq!(stats.frame_rows, 4);
-        assert_eq!(crowded.sample.dropped_presentation, 1);
-        for (index, place) in places.iter().enumerate() {
-            assert_eq!(
-                pixel_at(&crowded, [place[0] + 0.5, place[1] + 0.5]),
-                if index < 4 { YELLOW } else { CLEAR },
-                "frame row {index}"
-            );
-        }
-        println!("{recipe}: the fifth frame row beyond a capacity of four is dropped and counted while four draw");
     }
+    assert_eq!(
+        pixel_at(&faded, [PLACE[0] + 7.5, PLACE[1] + 7.5]),
+        PURE_BLUE
+    );
+    println!(
+        "{recipe}: a turned, mirrored frame row at alpha 0.5 over an opaque world row is the linear-light blend within one code"
+    );
+
+    // Three frame rows at the world row's place: below, on and above its layer.
+    let tinted = |layer, sort, tint| SpriteRow {
+        layer,
+        sort,
+        tint,
+        ..frame_row(solid, PLACE, 0.0, [1.0; 2])
+    };
+    let below = tinted(0, None, [1.0, 0.0, 0.0, 1.0]);
+    let above = tinted(2, None, [1.0, 1.0, 0.0, 1.0]);
+    let on_after = tinted(1, Some(0.0), [0.0, 1.0, 0.0, 1.0]);
+    let on_before = tinted(1, Some(-0.5), [0.0, 1.0, 0.0, 1.0]);
+    let centre = [PLACE[0] + 0.5, PLACE[1] + 0.5];
+    for (rows, expected, case) in [
+        (
+            vec![below, on_after, above],
+            YELLOW,
+            "the frame row above covers all",
+        ),
+        (
+            vec![below, on_after],
+            PURE_GREEN,
+            "an equal sort value draws after the world row",
+        ),
+        (
+            vec![below, on_before],
+            PURE_BLUE,
+            "a lower sort value draws before the world row",
+        ),
+        (
+            vec![below],
+            PURE_BLUE,
+            "the world row covers the frame row below",
+        ),
+        (
+            vec![above, on_before, below],
+            YELLOW,
+            "list order does not move layers",
+        ),
+    ] {
+        host.continuous_source_mut().rows = rows;
+        let image = submit(host, device, 0);
+        assert_eq!(pixel_at(&image, centre), expected, "{case}");
+        assert_eq!(image.sample.sprites.expect("stats").draws, 1);
+    }
+    let solo = {
+        host.continuous_source_mut().world = None;
+        host.continuous_source_mut().rows = vec![below];
+        submit(host, device, 1)
+    };
+    assert_eq!(
+        pixel_at(&solo, centre),
+        PURE_RED,
+        "the frame row below is drawn"
+    );
+    println!(
+        "{recipe}: frame rows below, on and above a world row's layer at one place draw in mechanism 4's order"
+    );
+
+    // A row beyond the declared capacity of four is dropped and counted.
+    let places: Vec<_> = (0..5)
+        .map(|i| [-40.0 + 6.0 * f64::from(i), -20.0])
+        .collect();
+    host.continuous_source_mut().rows = places
+        .iter()
+        .map(|&place| tinted(0, None, [1.0, 1.0, 0.0, 1.0]).with_position(place))
+        .collect();
+    let crowded = submit(host, device, 1);
+    let stats = crowded.sample.sprites.expect("sprite stats");
+    assert_eq!(stats.frame_rows, 4);
+    assert_eq!(crowded.sample.dropped_presentation, 1);
+    for (index, place) in places.iter().enumerate() {
+        assert_eq!(
+            pixel_at(&crowded, [place[0] + 0.5, place[1] + 0.5]),
+            if index < 4 { YELLOW } else { CLEAR },
+            "frame row {index}"
+        );
+    }
+    println!(
+        "{recipe}: the fifth frame row beyond a capacity of four is dropped and counted while four draw"
+    );
 }
 
 trait WithPosition {

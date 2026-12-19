@@ -13,8 +13,8 @@ use thrum_render::{
         FrameError, FrameHost, SceneFrame, SceneSource, SpriteSceneRequests, SubmittedImage,
     },
     sprite::{
-        NamedSheet, SpriteAppearanceChange, SpriteFrame, SpritePicture,
-        SpritePose, SpriteRect, SpriteRow, SpriteScene, SpriteSink, SpriteView,
+        NamedSheet, SpriteAppearanceChange, SpriteFrame, SpritePicture, SpritePose, SpriteRect,
+        SpriteRow, SpriteScene, SpriteSink, SpriteView,
     },
     synthetic::{CaptureSource, FrameLighting},
 };
@@ -393,8 +393,17 @@ pub(crate) fn check() {
         let midpoint = [-20.0, 8.0];
         scene_turn(&mut host, -FRAC_PI_2 / 2.0);
         let turned = submit(&mut host, &device, 1, 0.5);
-        assert_ne!(gliding.rgba, turned.rgba, "the unturned row is drawn at 45 degrees");
-        assert_marked(&turned, midpoint, IDENTITY, CLEAR, "gliding row turned back");
+        assert_ne!(
+            gliding.rgba, turned.rgba,
+            "the unturned row is drawn at 45 degrees"
+        );
+        assert_marked(
+            &turned,
+            midpoint,
+            IDENTITY,
+            CLEAR,
+            "gliding row turned back",
+        );
         assert_eq!(stats(&turned).dropped_appearance_changes, 0);
         assert_eq!(turned.sample.moving, 1, "the row still interpolates");
         println!(
@@ -423,7 +432,10 @@ pub(crate) fn check() {
         scene.changes.clear();
         let unscaled = submit(&mut host, &device, 3, 1.0);
         assert_solid(&unscaled, pivot, [4.0, 4.0], "unscaled 8×8");
-        assert_eq!(pixel_at(&unscaled, [pivot[0] + 3.5, pivot[1] - 3.5]), PURE_GREEN);
+        assert_eq!(
+            pixel_at(&unscaled, [pivot[0] + 3.5, pivot[1] - 3.5]),
+            PURE_GREEN
+        );
         assert_eq!(pixel_at(&unscaled, [pivot[0] + 4.5, pivot[1] - 3.5]), CLEAR);
         host.continuous_source_mut().changes = vec![SpriteAppearanceChange {
             scale_multiplier: Some([2.0, 0.5]),
@@ -455,7 +467,11 @@ fn scene_turn(host: &mut Host, turn: f32) {
 fn assert_solid(image: &SubmittedImage, pivot: [f64; 2], half: [f64; 2], case: &str) {
     let coverage = |point: [f64; 2]| {
         let at = pixel_at(image, [pivot[0] + point[0], pivot[1] + point[1]]);
-        assert_eq!([at[0], at[2], at[3]], [0, 0, 255], "{case}: green over black at {point:?}");
+        assert_eq!(
+            [at[0], at[2], at[3]],
+            [0, 0, 255],
+            "{case}: green over black at {point:?}"
+        );
         decode(at[1])
     };
     let line = |along_x: bool, offset: f64| {
@@ -496,10 +512,7 @@ fn check_alpha(host: &mut Host, device: &wgpu::Device, recipe: &str, pivot: [f64
         None,
         false,
     );
-    scene.neighbour = Some(SpriteRow::new(
-        NEIGHBOUR_FRAME,
-        [pivot[0] + 2.0, pivot[1]],
-    ));
+    scene.neighbour = Some(SpriteRow::new(NEIGHBOUR_FRAME, [pivot[0] + 2.0, pivot[1]]));
     scene.changes.clear();
     let opaque = submit(host, device, 4, 1.0);
     let order = host.sprite_world_order().expect("retained order").to_vec();
@@ -517,7 +530,11 @@ fn check_alpha(host: &mut Host, device: &wgpu::Device, recipe: &str, pivot: [f64
     }];
     let half = submit(host, device, 4, 1.0);
     assert_eq!(stats(&half).dropped_appearance_changes, 0);
-    assert_within_one(pixel_at(&half, over_black), [188.0; 3], "white at 0.5 over black");
+    assert_within_one(
+        pixel_at(&half, over_black),
+        [188.0; 3],
+        "white at 0.5 over black",
+    );
     let blend = [0, 1, 2].map(|channel| encode(0.5 + 0.5 * decode(BLUE[channel])));
     assert_within_one(
         pixel_at(&half, over_blue),

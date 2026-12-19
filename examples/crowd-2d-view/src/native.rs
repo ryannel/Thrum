@@ -299,7 +299,7 @@ fn retire(
 fn resources(runtime: &Offscreen<CrowdView>, device: &wgpu::Device) -> serde_json::Value {
     let hal = device.get_internal_counters().hal;
     json!({
-        "renderer": proof::creations(runtime.host()),
+        "renderer": creations(runtime.host()),
         "live": {
             "buffers": hal.buffers.read(), "textures": hal.textures.read(),
             "texture_views": hal.texture_views.read(), "bind_groups": hal.bind_groups.read(),
@@ -310,5 +310,24 @@ fn resources(runtime: &Offscreen<CrowdView>, device: &wgpu::Device) -> serde_jso
             "shader_modules": hal.shader_modules.read(), "query_sets": hal.query_sets.read(),
             "buffer_memory": hal.buffer_memory.read(), "texture_memory": hal.texture_memory.read(),
         },
+    })
+}
+
+/// Pipelines and live-object deltas the generation has counted in play, when
+/// the build counts them (`creation-counters`).
+fn creations(
+    host: &thrum_render::runtime::FrameHost<crowd_2d_view::CrowdWorld, crowd_2d_view::CrowdScene>,
+) -> serde_json::Value {
+    use thrum_render::runtime::CreationPhase;
+    let report = host.creation_report();
+    let play = report.phase(CreationPhase::Play);
+    json!({
+        "instrumentation": format!("{:?}", report.instrumentation), "frames": report.frames,
+        "pipelines": report.named_pipelines, "play_pipeline_events": report.pipeline_events(CreationPhase::Play),
+        "violations": report.violations,
+        "play": {"render_pipelines": play.render_pipelines, "compute_pipelines": play.compute_pipelines,
+                 "shader_modules": play.shader_modules, "textures": play.textures,
+                 "texture_views": play.texture_views, "bind_groups": play.bind_groups,
+                 "samplers": play.samplers, "query_sets": play.query_sets},
     })
 }
