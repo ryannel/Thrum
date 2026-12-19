@@ -1290,7 +1290,7 @@
         {
           "verdict": "fail",
           "commit": "ae6d2362e817a204923b988d88d1a71e3dfdaa35",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review-2.md",
           "items": {
             "WP19.1": "fail",
             "WP19.2": "pass"
@@ -1320,6 +1320,32 @@
             "turns": 1
           },
           "at": "2026-12-19T09:04:54Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "1d734017671869178380920734e410572a11db94",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md",
+          "items": {
+            "WP19.1": "pass",
+            "WP19.2": "pass"
+          },
+          "summary": "WP19 passes. The last review's Must Fix is resolved. The placement child now runs the source the guard loaded at start, from `/`, so a guard whose checkout has been removed still places the display. I verified this live: the owner's running guard (PID 30002, version 3) was started from `/private/tmp/wp19-live-checkout`, which no longer exists. It placed the display again from all four edges in 1.2\u20134.2 s with error 0, and returned the pointer in 0.16\u20130.21 s. The faked cases pass, and so does the last reviewer's deleted-checkout repro. WP19.2's script run at 7b7ede26f passed against that same guard.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 78507,
+            "cached": 1577713,
+            "output": 13222,
+            "cost_usd": 1.207839,
+            "turns": 1
+          },
+          "at": "2026-12-19T10:01:57Z"
         }
       ],
       "authorised": {
@@ -1353,6 +1379,13 @@
           "cost_usd": 4.300984,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "1d734017671869178380920734e410572a11db94",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md",
+        "checked": "7b7ede26f3ec8091f3df5fc1ef80156e400426e9",
+        "at": "2026-12-19T10:01:57Z"
       }
     },
     "WP20": {
