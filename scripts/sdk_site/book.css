@@ -1,0 +1,132 @@
+/* The Thrum book's pages. One column of prose beside the chapter list; the list folds into a
+   menu below 960 px. */
+:root {
+  --ink: #1d2330;
+  --muted: #5b6475;
+  --paper: #ffffff;
+  --rule: #e3e6ec;
+  --side: #f6f7f9;
+  --accent: #2456c7;
+  --code-bg: #f4f5f8;
+  --top: 3.25rem;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--top) + 1rem); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--ink); background: var(--paper);
+  font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--accent); }
+a:hover { text-decoration-thickness: 2px; }
+
+.top {
+  position: sticky; top: 0; z-index: 10; height: var(--top);
+  display: flex; align-items: center; gap: 1rem; padding: 0 1.25rem;
+  background: #14213d; color: #fff;
+}
+.top a { color: #fff; text-decoration: none; }
+.brand { font-weight: 700; font-size: 1.15rem; letter-spacing: .02em; }
+.subtitle { color: #b9c3d8; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reference-link { margin-left: auto; font-size: .95rem; white-space: nowrap; }
+.menu {
+  display: none; font: inherit; font-size: .9rem; color: #fff; background: transparent;
+  border: 1px solid #5d6b8a; border-radius: 6px; padding: .2rem .7rem; cursor: pointer;
+}
+
+.layout { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); }
+.contents {
+  position: sticky; top: var(--top); align-self: start; height: calc(100vh - var(--top));
+  overflow-y: auto; padding: 1.25rem 1rem 2rem; background: var(--side); border-right: 1px solid var(--rule);
+  font-size: .92rem; line-height: 1.4;
+}
+.contents ol, .contents ul { list-style: none; margin: .5rem 0 0; padding: 0; }
+.contents li a { display: block; padding: .32rem .5rem; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.contents li a:hover { background: #e9ecf2; }
+.contents a[aria-current="page"] { background: #dfe7fb; color: #173b8f; font-weight: 600; }
+.contents .number { color: var(--muted); display: inline-block; min-width: 1.6em; }
+.contents .home { display: block; padding: .32rem .5rem; font-weight: 700; color: var(--ink); text-decoration: none; border-radius: 6px; }
+.contents .aside { border-top: 1px solid var(--rule); margin-top: 1rem; padding-top: .75rem; }
+.contents .aside a { display: inline; padding: 0; color: var(--accent); }
+.contents .aside li { padding: .3rem .5rem; }
+
+main { min-width: 0; padding: 2rem 2.5rem 4rem; }
+article { max-width: 46rem; margin: 0 auto; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: .5rem 0 1.25rem; }
+h2 { font-size: 1.45rem; line-height: 1.3; margin: 2.4rem 0 .8rem; padding-top: .4rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.15rem; margin: 1.8rem 0 .6rem; }
+h2 .anchor, h3 .anchor { margin-left: .4rem; color: var(--muted); text-decoration: none; opacity: 0; }
+h2:hover .anchor, h3:hover .anchor, .anchor:focus { opacity: 1; }
+p, ul, ol { margin: 0 0 1rem; }
+li { margin: .25rem 0; }
+code {
+  font: .88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: var(--code-bg); border-radius: 4px; padding: .08em .3em; overflow-wrap: anywhere;
+}
+pre {
+  margin: 0 0 1.2rem; padding: .9rem 1rem; overflow-x: auto; background: #0f1626; color: #e4e8f1;
+  border-radius: 8px; line-height: 1.5; tab-size: 4;
+}
+pre code { background: none; padding: 0; color: inherit; font-size: .85rem; overflow-wrap: normal; white-space: pre; }
+pre .keyword { color: #c792ea; }
+pre .string { color: #c3e88d; }
+pre .comment { color: #7f8aa3; font-style: italic; }
+pre .number { color: #f78c6c; }
+pre .meta { color: #82aaff; }
+.table { overflow-x: auto; margin: 0 0 1.2rem; }
+table { border-collapse: collapse; font-size: .93rem; min-width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem; border-bottom: 1px solid var(--rule); }
+th { background: var(--side); }
+
+figure.game { margin: 1.5rem 0 2rem; }
+figure.game .frame {
+  position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #22304f, #080c16 70%); border-radius: 10px;
+}
+figure.game iframe { display: block; width: 100%; height: 100%; border: 0; }
+figure.game .play {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: flex; align-items: center;
+  justify-content: center; gap: .7rem; border: 0; background: transparent; color: #fff;
+  font: 600 1.2rem system-ui, sans-serif; cursor: pointer;
+}
+figure.game .play:hover .triangle, figure.game .play:focus-visible .triangle { transform: scale(1.08); }
+figure.game .triangle {
+  width: 3.2rem; height: 3.2rem; border-radius: 50%; background: var(--accent);
+  clip-path: none; position: relative; transition: transform .15s;
+}
+figure.game .triangle::after {
+  content: ""; position: absolute; left: 1.25rem; top: .95rem;
+  border-style: solid; border-width: .65rem 0 .65rem 1.05rem; border-color: transparent transparent transparent #fff;
+}
+figcaption { color: var(--muted); font-size: .9rem; margin-top: .5rem; }
+
+.pager { display: flex; gap: 1rem; max-width: 46rem; margin: 3rem auto 0; }
+.pager a {
+  flex: 1; display: block; padding: .75rem 1rem; border: 1px solid var(--rule); border-radius: 8px;
+  text-decoration: none; color: var(--ink); min-width: 0;
+}
+.pager a:hover { border-color: var(--accent); }
+.pager span { display: block; font-size: .8rem; color: var(--muted); }
+.pager .next { text-align: right; margin-left: auto; }
+
+@media (max-width: 960px) {
+  .menu { display: inline-block; }
+  .layout { display: block; }
+  .contents {
+    display: none; position: fixed; top: var(--top); left: 0; right: 0; bottom: 0; height: auto; z-index: 9;
+    border-right: 0;
+  }
+  body.contents-open .contents { display: block; }
+  body.contents-open { overflow: hidden; }
+  main { padding: 1.25rem 1rem 3rem; }
+}
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .subtitle { display: none; }
+  .top { gap: .75rem; padding: 0 .75rem; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.3rem; }
+  .pager { flex-direction: column; }
+  figure.game .frame { aspect-ratio: 4 / 3; }
+  .pager .next { text-align: left; }
+}
