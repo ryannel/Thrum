@@ -539,6 +539,33 @@
         "by": "plan",
         "task": "Plan the next work packages of module MATCH-HOSTING, up to WP3: write their items in its done-when file. Its plan names ",
         "at": "2026-12-08T22:23:54Z"
+      },
+      "ready_for_review": {
+        "commit": "f177f0370788ca99b8d2ae43749524b62e8c936b",
+        "checked": "f177f0370788ca99b8d2ae43749524b62e8c936b",
+        "at": "2026-12-19T07:25:58Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 259791,
+          "cached": 23972591,
+          "output": 90174,
+          "cost_usd": 8.67527,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 259791,
+          "cached": 23972591,
+          "output": 90174,
+          "cost_usd": 8.67527,
+          "turns": 1
+        }
       }
     },
     "WP8": {

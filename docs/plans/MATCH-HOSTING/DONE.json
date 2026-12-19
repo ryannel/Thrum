@@ -327,7 +327,7 @@
     {
       "id": "WP3",
       "name": "A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "GAME-SDK:WP26",
         "GAME-SDK:WP27"
