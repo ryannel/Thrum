@@ -692,8 +692,8 @@
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k pointer_guard && python3 scripts/check_background_windows.py pointer && python3 scripts/check_background_windows.py native && python3 scripts/check_background_windows.py match",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md",
           "verdict": "",
           "review": ""
         }

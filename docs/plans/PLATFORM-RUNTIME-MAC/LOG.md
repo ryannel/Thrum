@@ -543,3 +543,9 @@ loss after the present call. Times are relative to the measured arm's start.
   whole test file, and the live `gather` arm with the owner away on dc204c157 (two leases asked 3 s apart and started
   5 ms apart, 61.1 s after the first asked, on one wake). Not audited: other modules' callers whose own timeout is
   shorter than the 60 s gather plus their run. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/README.md)
+- 2026-12-19 WP19 builder, after the lead cleared the owner's Finder and Problem Reporter windows from Thrum Shared
+  Display. Verified: WP19.1 and WP19.2's full check (`pointer`, `native`, `match`) pass via the script's items-only
+  check on clean 822915fe4. The pointer was back on the built-in screen 0.228 s after the move, the guard used
+  0.03 s CPU a minute, front app unchanged, no new display creation. The arm now compares the put-back pointer
+  within one point, because a warp lands on whole points, and retakes the front app when the panel slept at the
+  start. Not verified: a live Screen Sharing session. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
