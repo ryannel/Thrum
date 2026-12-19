@@ -327,7 +327,7 @@
     {
       "id": "WP3",
       "name": "A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GAME-SDK:WP26",
         "GAME-SDK:WP27"
@@ -343,8 +343,8 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP3/exported-game/ (verification.md beside it)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP3-review.md"
         },
         {
           "id": "WP3.2",
@@ -352,7 +352,9 @@
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP3/check.py saves-apart",
           "target": "stand_in:linux-host",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP3/saves-apart/ (verification.md beside it)"
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP3/saves-apart/ (verification.md beside it)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP3-review.md"
         }
       ],
       "failed_reviews": 0,

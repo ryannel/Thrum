@@ -534,7 +534,34 @@
     },
     "WP3": {
       "definitions": "3255cc9ed99482c49ea8432afa29718bb68f5445c94eb35ed6626a0240367c7a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "ac92296ebf9e02b852b71137a550603d08473876",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass"
+          },
+          "summary": "WP3 passes. I re-ran the builder's whole proof on the reviewed commit, `ac92296eb`, with fresh exports, a fresh operator's package and fresh live runs, writing to my own folder. Both items held: two matches of the exported host ran at once in the container, one joined from Chrome by the copied link and one by Mac apps, with no digest mismatch; saves stayed apart across a reused port; and `docker diff` was empty. There are no Must Fixes. The Suggestions concern how sharp the checks are and one GAME-SDK observation.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 129037,
+            "cached": 4989709,
+            "output": 29367,
+            "cost_usd": 2.617162,
+            "turns": 1
+          },
+          "at": "2026-12-19T07:40:10Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module MATCH-HOSTING, up to WP3: write their items in its done-when file. Its plan names ",
@@ -566,6 +593,13 @@
           "cost_usd": 8.67527,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ac92296ebf9e02b852b71137a550603d08473876",
+        "review": ".orchestrate/evidence/MATCH-HOSTING/WP3-review.md",
+        "checked": "f177f0370788ca99b8d2ae43749524b62e8c936b",
+        "at": "2026-12-19T07:40:10Z"
       }
     },
     "WP8": {
