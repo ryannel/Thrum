@@ -593,7 +593,7 @@
     {
       "id": "WP20",
       "name": "The display goes back to sleep as soon as no run needs it and the owner is away",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As unnoticeable as macOS's own display sleep: an owner at the Mac never sees the screen go dark sooner than macOS itself would darken it, and an owner who comes back in the morning finds a power log in which the display was lit only while something held it, plus the margin. Leased runs measure what they measured before, no system setting is written, and a fault in the sleeper leaves the display to macOS's own timer.",
       "items": [
         {
