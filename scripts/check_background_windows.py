@@ -2623,8 +2623,10 @@ def gathered_leases(output, gather_s):
     on = turned_on(events, *window)
     declared = wake_declarations(events, *window)
     assert len(on) == 1, ("the display turned on once", on)
-    assert len(declared) == woke, ("one declaration under Thrum's name when a lease woke the panel", declared, found)
-    return {"first": one, "second": two, "asked": [first_asked, second_asked],
+    # When neither lease woke the panel, another run lit it first: at most that run's own declaration shows.
+    assert len(declared) == woke if woke else len(declared) <= 1, \
+        ("one declaration under Thrum's name when a lease woke the panel", declared, found)
+    return {"lit_by_another_run": not woke, "first": one, "second": two, "asked": [first_asked, second_asked],
             "seconds_apart_asked": round(second_asked - first_asked, 2),
             "starts": starts, "seconds_apart_started": round(abs(starts[0] - starts[1]), 3),
             "first_start_after_first_asked_s": round(min(starts) - first_asked, 2), "gather_s": gather_s,
