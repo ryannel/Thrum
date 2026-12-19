@@ -104,7 +104,9 @@ def scan(site):
                 external.setdefault(f"{parts.scheme}://{parts.netloc}" if parts.netloc else link, set()).add(name)
                 urls.add(link)
                 continue
-            if parts.scheme == "javascript":
+            # Inline URLs carry their content and point at no file: rustdoc's javascript:void(0)
+            # buttons and the pages' empty data: icon.
+            if parts.scheme in ("javascript", "data"):
                 scripted += 1
                 continue
             if parts.scheme or link.startswith(("/", "\\")) or checkout in link:
@@ -133,7 +135,7 @@ def scan(site):
     return {
         "pages": len(pages),
         "internal_links": internal,
-        "script_links": scripted,
+        "inline_urls": scripted,
         "external": {site_: sorted(where)[:5] + ([f"... {len(where) - 5} more"] if len(where) > 5 else [])
                      for site_, where in sorted(external.items())},
         "external_urls": sorted(urls),
