@@ -233,3 +233,14 @@
   the tree a fill that covers the whole output, safe-area margins and camera bars included, painted before
   or after every other node, if the tree as built cannot do it. It takes no event. No item or design text of
   this module changed.
+- 2026-12-20 Second batch of the demo games' requests, from all three games (story 6, systems 6, swarm E2), on
+  the owner's words of 19 December: "be careful to assess each feature request and test to see if it belongs in
+  the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines
+  as your reference for how to decide and lean on a planner to help you make the call." Judged by Godot,
+  Unity, Unreal and Bevy: a style on interface text, images, a game's own fonts and text in the world are
+  engine work, planned as WP7 to WP9 under [seam ruling 6](../ARCHITECTURE.md#seam-rulings-for-game-ui). The
+  tree, the runs and the font product already hold all of it; the SDK's `Ui` reached two looks. A fade and a
+  credit roll over time are the game's. No item or design text of WP1 to WP6 changed.
+- 2026-12-20 References chosen for WP8's titles: Hollow Knight's area titles, for lettering that stands over
+  the scene with no box, and Celeste's chapter cards and credits, for type crisp at every size. Hades' boon
+  cards were set aside: they are the bar for a choice (U6), not for a title.

@@ -553,6 +553,13 @@
   more blend modes and a whole-screen shader are engine work that waits for a game to ask. What light means
   in play is the game's. Entry 1's seven-sheet limit is answered by `GAME-SDK` WP100's packing, so the eight
   slots stay. No item of a Done work package changed.
+- 2026-12-20 Second batch of the demo games' requests, on the owner's words above. Drawn shapes (story 15,
+  systems 7) and particle effects (story 16, systems 7) are engine work by Godot, Unity, Unreal and Bevy:
+  WP16 and WP17 after WP15 (mechanisms 12 and 13, cues C13 and C14, seam ruling 7). Particles in a 3D scene
+  stay `PARTICLES`'. No item of WP12 to WP15 changed.
+- 2026-12-20 Chosen for particles: born once and worked out by a closed form for each picture, as frame rows
+  on the CPU; a vertex-stage path only by a measured win. References for C14: the rain of Hollow Knight's
+  City of Tears and the dust of Celeste's dash. Vampire Survivors was set aside: its effects are sprite clips.
 - 2026-12-19 Planning check for mechanism 10's dither, with the standard library: every 8-bit code survives the
   half-float target and a dither of plus or minus 0.45 of a code (the half-float's own error is 0.037 of a
   code), and on a dark ramp from code 1.6 to 12.9 the error of a 64-pixel average falls from 0.42 of a code

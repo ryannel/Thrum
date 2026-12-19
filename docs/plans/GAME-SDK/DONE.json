@@ -2333,10 +2333,145 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP99",
-      "name": "A 2D camera stays inside its level, lets the player move in a dead zone, leads the way they run and shakes on a hit",
+      "id": "WP103",
+      "name": "A camera that follows shows what it follows in every picture: in a test, a shot, an MCP picture and a trace",
       "status": "not_started",
-      "quality_bar": "Celeste's room cameras for a view that never shows outside its level, and Hollow Knight's for a view that leads the run and shakes on a hit. Godot's Camera2D limits and drag margins and Cinemachine's confiner, dead zone, lookahead and impulse say what a game maker expects to write: one word on the camera's line for each. The story game's ENGINE-FEEDBACK entry 2 says what one looked for. Motion is judged in the running template; how the camera feels in the hand is the owner's in WP19.",
+      "quality_bar": "Godot's Camera2D and Unity's Cinemachine: a following camera is on its target in the first frame, and a script that reads its position reads where this frame looks. The story game's ENGINE-FEEDBACK entry 2 (its addendum), the systems game's entry 3 and the swarm game's E12 say what three makers met.",
+      "items": [
+        {
+          "id": "WP103.1",
+          "statement": "With no window, in games written against thrum's public API whose followed entity starts 300 units from where the scene's camera starts. (1) With .following(entity) and with .following_my_character(), the first picture of the scene is centred on the followed entity's pose in that picture, whatever the damping. (2) With no damping, while the entity moves 30 units, each picture's centre is the entity's pose in that picture, at fractions 0.25 and 0.75 between two ticks; with a damping of 0.15 seconds, advance(seconds(1.0)) brings the centre within 0.01 units of it. (3) A frame function that draws a sprite at Screen<Camera2d>::centre() draws it, in every picture of (2), at the centre the test screen's camera2d() reports for that picture, and drawn_sprites() reports it there. (4) After at.teleport(point), and after the player's character is replaced by another, the next picture is centred on the new place with no ease. (5) A frame function that calls centered_on(point), or rig().follow(other), changes the picture that made the call. (6) A recording the test writes, traced with no device at a tick 200 ticks in, reports the camera centred on the followed entity before and after that tick. (7) After 120 ticks the world's digest equals that of the same game with a camera that follows nothing. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^camera_follow::/)' --no-tests=fail",
+          "ask": "Read where a picture's camera is settled in crates/thrum. 1. Do the test screen's picture, the window's draw and the trace's draw settle the rig through one function, with no second copy of the follow? Answer no if there are two. 2. Does the rig settle before the scene's frame functions run, so that centre() read in one is this picture's? 3. Does any rule, or the world's digest, read a camera? The answer must be no.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP103.2",
+          "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new --template platformer in an empty folder, changed only so that its figure starts 300 units from the origin and its camera follows it with a damping of 0.3 seconds: the picture thrum shot writes, a picture taken through thrum mcp after 200 paused steps, and both pictures thrum trace --pictures writes for tick 200 of a recording the game's own test wrote each show the figure's sprite pivot within two output pixels of the centre of the world's picture. Record: the outside game, its commands and the four pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP103/outside_game.py follow mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP104",
+      "name": "A recording of a whole game replays and traces at any tick: past its scene changes, however long the replay takes, and when a test changed the world before it",
+      "status": "not_started",
+      "quality_bar": "Unreal's replays and Unity's Recorder: a recorded run is scrubbed to any moment. Where a tool cannot go on it says how far it got, as the Rust compiler names an error. The story game's ENGINE-FEEDBACK entry 17, the systems game's entry 11 and the swarm game's E12 say what three makers met.",
+      "items": [
+        {
+          "id": "WP104.1",
+          "statement": "With no window, in a game written against thrum's public API with three scenes. (1) A test that plays through both scene changes in 600 ticks writes a recording; play_recording of it gives the digest the run had at every committed tick; and a trace with no device at tick 50, at the tick after each scene change and at tick 590 commits that tick with the digest the run had. (2) A test that calls go_to(scene) before its first step, and one that calls set_resource and then go_to at tick 200 and steps 300 ticks more, each write a recording that play_recording replays to the run's digest at every tick it holds; the second's first tick is 200; so does one for each of go_to_phase, spawn, despawn, set, restore and a run(rule) that changed the world. (3) A trace of tick 100 of the second recording is refused with a message that gives the recording's first tick. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^whole_game_recordings::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP104.2",
+          "statement": "In the tool's own tests, with the tool's silence deadline set short by the test. (1) A trace whose replay takes four times that deadline to reach its tick, committing ticks all the while, succeeds. (2) A replay that stops committing ticks fails once the deadline has passed with no tick, with a message that gives the tick reached and the tick asked for. (3) Two traces of one game started together both succeed, and the one that waited for the cook store prints one line saying so. (4) A store whose lock names a process that is gone is taken, not waited for. (5) A trace of a recording made under rules of another rule-set identity is refused with a message that names both identities and says to record again, or to replay its inputs under the new rules with play_recording in a test. Guard: tests of the tool that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^whole_game_trace_cli::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP104.3",
+          "statement": "From outside the checkout, on offscreen Metal. A game the installed tool makes with thrum new --template platformer, given three scenes and a test whose scripted player plays 12,000 ticks through both scene changes and writes a recording: thrum trace --pictures at ticks 300, 6,000 and 11,900 each succeed, with the figure in each picture; two of them started together both succeed; and the wall time of each trace is recorded beside the time the test took to play the run and the replay's ticks a second. The book's guard passes with the testing chapter saying what a recording holds, what a test's own change does to it and what a rules edit does. Record: the outside game, its commands, pictures and times.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP104/outside_game.py trace mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP105",
+      "name": "Three traps are gone: a test's controls work after it uses the screen, a track with no loop point plays once, and thrum shot writes where it is told",
+      "status": "not_started",
+      "quality_bar": "Each does what the book says, or says why not in one message. The story game's ENGINE-FEEDBACK entries 13 and 14 and the swarm game's E10 say what was met.",
+      "items": [
+        {
+          "id": "WP105.1",
+          "statement": "With no device. (1) In a headless test of a game with a title scene and a play scene, after game.screen().click on a button and a key pressed and released on the screen, game.hold, game.press and game.steer move the player's character exactly as in a test that never used the screen; a key held on the screen and a steer from the test at once give what a keyboard and a pad bound to that action give together; and a key on the screen bound to the same action still acts. (2) A Music record with no loop_from cooks with no loop point, and the test speaker reports its track playing until its length has passed and silent after; one with loop_from: 0.0 is still playing after three times its length; one with loop_from: 8.0 returns to second 8. Every Music record of the tool's templates and the kit games that is meant to loop says loop_from, and each still loops. Guard: CPU tests of the SDK and the cook.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^demo_traps::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cook -E 'test(/music_plays_once/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP105.2",
+          "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new, with no target folder of its own and CARGO_TARGET_DIR set elsewhere: thrum shot target/shots/a.png writes the picture at that path under the folder the command was run from, making both folders; and thrum shot to a path under a file fails with a message that gives the absolute path and the system's reason. The book's guard passes with the testing chapter saying how a test's controls and its screen's keys combine and the sound chapter saying what a track with no loop_from does. Record: the outside game and its commands.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP105/outside_game.py shot mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP106",
+      "name": "A frame function draws with a rule's numbers, and a colour is written as an art tool gives it",
+      "status": "not_started",
+      "quality_bar": "Godot and Unity, where a script draws with the number its logic holds, and Bevy's Color::srgb and Srgba::hex. One call, with no arithmetic in the game. The story game's ENGINE-FEEDBACK entry 12, the systems game's entries 2, 5 and 9 and the swarm game's E1 say what was met.",
+      "items": [
+        {
+          "id": "WP106.1",
+          "statement": "With no device, in a game written against thrum's public API. (1) In a frame function Num::f32() of 0.1, -2.5, 16,777,216 and the largest and the smallest Num is the f32 that Num holds, bit for bit; Vec2::f32() and Vec3::f32() give each component so; and a drawn sprite scaled by a component's Num through .f32() is reported by the test screen at that scale. (2) Vec2 and Vec3 take -=, *= and /= by a Num, a float literal and an integer, with the results of -, * and /. (3) Num::powi(n), for n from -8 to 16 on five bases, equals the product written out in the same order, bit for bit, and powi(0) is 1. (4) Color::hex(0xefe6d2) and Color::srgb(0.937, 0.902, 0.824) are one colour within one 8-bit code, Color::rgb gives what it gave, and all three are const. (5) thrum check refuses a rule that calls .f32(), with the line and a message that a rule keeps a Num. Guard: tests of the SDK's own test target and of the tool.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^screen_numbers::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^rules_refusal::screen_float/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP106.2",
+          "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new: with scene.background(Color::hex(0x808080)) the picture thrum shot writes reads code 128 within one code on each channel of a background pixel, and with Color::rgb(0.5, 0.5, 0.5) code 188 within one. The book's guard passes with the numbers chapter teaching .f32() where a frame function reads a rule's number, and the first colour the book shows written with hex beside a line saying that rgb takes linear values. Record: the outside game and its two pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP106/outside_game.py colour mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP99",
+      "name": "A 2D camera stays inside its level, lets the player move in a dead zone, leads the way they run, shakes on a hit, zooms and takes an offset",
+      "status": "not_started",
+      "quality_bar": "Celeste's room cameras for a view that never shows outside its level, and Hollow Knight's for a view that leads the run and shakes on a hit. Godot's Camera2D limits and drag margins and Cinemachine's confiner, dead zone, lookahead and impulse say what a game maker expects to write: one word on the camera's line for each. The story game's ENGINE-FEEDBACK entry 2 says what one looked for, and the systems game's entry 3 and the swarm game's E3 ask for the zoom and the offset, which Godot's Camera2D gives as zoom and offset. Motion is judged in the running template; how the camera feels in the hand is the owner's in WP19.",
       "items": [
         {
           "id": "WP99.1",
@@ -2362,6 +2497,16 @@
           "id": "WP99.3",
           "statement": "In real time on the Mac, the platformer template's view moves as a shipped side-on platformer's does: it leads the run, holds still through a jump in place, stops at the level's edges and shakes briefly on a landing.",
           "inspect": "Capture a game made from the platformer template with T2 engine capture in `realtime` mode at 1920\u00d71080, from a scripted run of at least twenty seconds: the figure runs right across the level, stops, runs left to the level's left edge, jumps in place inside the dead zone, and lands three times with a shake. Judge consecutive frames at 1x. 1. Seen whole, does the view move as a shipped side-on platformer's does, as in the reference: steady, leading the run, and never showing outside the level? 2. While the figure runs, the view settles ahead of it, and after it turns the lead crosses to the other side smoothly, with no jump between two frames. 3. While the figure jumps in place the view stays still. 4. At the level's edge the view slows to a stop with no snap, and no frame shows anything outside the level. 5. Tiles do not jitter against the figure in any pair of consecutive frames while the view follows. 6. Each shake is brief and irregular, moves the level and not the status display, and leaves the view exactly where it was.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP99.4",
+          "statement": "With no window, in games written against thrum's public API, the test screen's view of each picture shows: (1) with .zoom(2.0), on fit, fit_height and exactly cameras in a wide, a square and a tall window, a view half as wide and half as high as the same camera's at zoom 1, about the same centre, and with .zoom(0.5) one twice as wide and high. (2) A frame function that sets rig().zoom changes the view in the picture that set it, with no ease; a zoom of 0, of -1, of 1,000 and one that is not finite give the view of the nearer of 0.01 and 100. (3) With .inside(rect) and a zoom at which the view is wider than the rectangle, the view is centred on the rectangle on that axis and inside it on the other, for a followed entity anywhere in the rectangle. (4) With .offset(0.0, 3.0) the view settles 3 units above where the same rig with no offset settles; with bounds it stays inside them; and a shake still moves it by at most its amount from there. (5) A frame function that sets rig().offset changes it from that picture. (6) After 120 ticks the world's digest equals that of the same game with a plain camera. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^camera_zoom::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2406,6 +2551,38 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP100/outside_game.py sheets chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP56",
+      "name": "A level shows every tile it has and costs a picture only the tiles in view, and a level over its scene's limit is refused",
+      "status": "not_started",
+      "quality_bar": "Godot's TileMapLayer and Unity's Tilemap Renderer: a level draws whole or says why not, never with holes, and a map many screens wide costs a picture what one screen of it shows. The swarm game's ENGINE-FEEDBACK E9 says what one met.",
+      "items": [
+        {
+          "id": "WP56.1",
+          "statement": "A level's tiles are given to each picture by the cells in view, and a level over its scene's tile limit is refused. (1) At the default limit a level of one layer with 2,304 drawn cells and one with 16,384, and in a scene that says `level_tiles(120_000)` a level of one layer with 100,000 drawn cells and one of three layers with 40,000 each: in a picture whose view covers the whole level every drawn cell has a row, the rows number the drawn cells, and none is dropped or counted as dropped. (2) In a picture whose view covers 40 by 23 cells of each, the tile rows are the drawn cells that view covers grown by one cell on each side and no others, the same number for the 2,304-cell level and the 100,000-cell level filled alike; as the view crosses 300 cells in steps of 0.37 of a cell, no picture lacks a row for a drawn cell any part of which is in view; and at zoom 0.5 and 2 the rows are those of the new view. (3) A level of 1,000 drawn cells replaced by one of 50,000 while the game runs, then by one of 100, then by the 50,000 again, has every drawn cell in view in the first picture after each. (4) A tile takes no entity and no row of the world's capacity: a scene with `max_entities(100)` and a 13,000-cell level shows every cell in view; the frame-row capacity the host declares to the sprite pass is its sprite capacity plus the largest tile limit among the game's scenes; and a game with no tiles declares no tile rows. (5) On a layer that holds only tiles, the rows of a picture have the frames, tints, places and order that one world row for each drawn cell gave before this work package, for the cells in view. (6) A `load`, and an `add_tiles`, that would bring the level to 16,385 drawn cells at the default limit is refused with an error that names the scene, the drawn cells, the limit and `level_tiles`, and the level is what it was before. (7) A world image whose level draws more than the limit is refused. (8) Two games that differ only in a scene's tile limit have different rule-set identities. (9) The renderer's `SpriteRowStorageLimit` at start-up is reported as an error that names the scene with the largest tile limit, that limit and `level_tiles`. (10) With no screen, 600 ticks of a game with a 100,000-cell level build no tile row. Every case is a test of `thrum-engine` with `level_tiles` in its name, run without a GPU device. Guard: those tests.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/level_tiles/)' --no-tests=fail",
+          "ask": "Read how a picture gets its tile rows and how a level is changed, in crates/thrum. 1. Do the limit that `load` and `add_tiles` refuse above, the tile share of the frame-row capacity given to the sprite pass and the start-up error all come from the scene's one tile limit, with no second constant? 2. Can a picture ask for more tile rows than that share, where the sprite pass would count and drop one? The answer must be no. 3. Is there work done for each picture, or each tick, that grows with the level's drawn cells and not with the cells in view? Name it if so; the answer must be no. 4. Is there a way a level's recipe is set, other than `load`, `add_tiles`, a world image and the return to a state already accepted, that does not count its drawn cells? The answer must be no. 5. Did any file of thrum-render change? The answer must be no.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP56.2",
+          "statement": "From outside the checkout, on offscreen Metal. A game the installed tool makes with thrum new, with a tile level of 282 by 46 cells written as the book's levels chapter describes one, max_entities(3000) and 300 moving sprites, passes thrum check; the pictures thrum shot writes at three places along the level show a ground tile at every cell of the view, with no pixel of the background colour inside the ground and none along a join between two cells. The game's own headless test of 3,000 ticks with a picture each tick is timed with that level and with one of 40 by 23 cells, and both times are recorded. The book's guard passes with the levels chapter saying that tiles are not counted against max_entities, what level_tiles limits and what a level over it is told. Record: the outside game, its pictures and the two times.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP56/outside_game.py tiles mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -2640,6 +2817,171 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP107",
+      "name": "A frame function reads the phase, takes a bundle of parameters and knows which player its screen is",
+      "status": "not_started",
+      "quality_bar": "Bevy, where any system reads State and takes a derived SystemParam, and Unity Netcode's local client. What the SDK's reference already lists compiles. The story game's ENGINE-FEEDBACK entry 7, the systems game's entry 9 and the swarm game's E5, E7 and E11 say what was met.",
+      "items": [
+        {
+          "id": "WP107.1",
+          "statement": "With no window, in games written against thrum's public API. (1) A frame function that takes Phase<Stage> reads Stage::Travel in every picture of that phase and Stage::Dawn in the first picture after the tick that changed it, and its phase.time() is what a rule read at the newer tick. (2) A #[derive(Params)] struct that holds a Query, a Res, a Phase, a Frame, a Screen<T>, a Ui and a Draw2d is one parameter of a frame function; a function takes six such bundles; a bundle holds another; and a function that takes them describes, in each picture, the drawn sprites and the interface that the same function written with those parameters directly describes. A bundle that holds a ResMut or Entities is a compile error in a frame function, and the error names the field's type. (3) Me::player() and Me::character() are the screen's player and that player's character: for a player alone; for each of the two screens of a TestMatch, which differ; None while the player has no character; and the new character after a respawn. (4) A frame function of seven parameters, and a rule of seven, each fail to compile with an error that says the function takes at most six parameters and names Params. (5) After 120 ticks the world's digest equals that of the same game with those frame functions removed. The book's guard passes with the chapter on frame functions teaching each of the three with an example that compiles. Guard: tests of the SDK's own test target, its compile-error fixtures and the book's guard.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^frame_parameters::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP108",
+      "name": "A game keeps shared code and its art names where rules can use them, and the tool says what is wrong before the game starts",
+      "status": "not_started",
+      "quality_bar": "The Rust compiler's errors: one finding with the place, the reason and what to write, before anything runs. Godot's --import, which cooks without starting the game. The story game's ENGINE-FEEDBACK entries 8 and 10, the systems game's entry 4 and the swarm game's E14 say what was met.",
+      "items": [
+        {
+          "id": "WP108.1",
+          "statement": "In the tool's own tests, with no device. (1) A game whose src/rules.rs declares mod sky and mod gfx, in src/rules/sky.rs and src/rules/gfx.rs, with a rule that calls a function of sky, a frame function that calls the same function as crate::rules::sky, and a rule that spawns Sprite::new(crate::art::fx::DISC), passes thrum check and its own headless test. (2) The same game with sky moved to src/sky.rs and imported by the rule as crate::sky fails thrum check, in each of its message formats, with one finding that has a code, the file and line of the import and the words to move the module under src/rules; and thrum shot stops on the same finding before it cooks or launches anything. (3) A sheet whose frame and clip are both named fall fails thrum check with one finding that names the sheet's file, the name and both uses and says to rename one. (4) After an image is added to a sheet, thrum check fails with T0612 and names thrum cook; thrum cook writes src/art.rs with the new constant and starts no game; thrum check then passes; and thrum cook run again changes no file. The book's guard passes with the rules chapter saying where shared code goes and why, the sprites chapter the rule for names, and the tools chapter thrum cook. Guard: tests of the tool and the book's guard.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^shared_code_cli::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP109",
+      "name": "One replay of a recording gives pictures at many ticks",
+      "status": "not_started",
+      "quality_bar": "Unity's Recorder and Godot's Movie Maker mode: frames of a whole run from one playback. The story game's ENGINE-FEEDBACK entry 17 and the systems game's entry 11 say what was met: a dozen pictures cost a dozen replays.",
+      "items": [
+        {
+          "id": "WP109.1",
+          "statement": "In the tool's own tests, with no device: thrum trace with --ticks 3000,600,1800 takes the ticks in rising order; --every 600 names every 600th tick to the recording's end; --ticks beside --tick, --every 0, an empty list and a tick that is not a number are each refused with a message that names the option; and for a tick past the recording's end the result names that tick and the recording's last, and lists the pictures written before it. Guard: tests of the tool that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^trace_ticks_cli::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP109.2",
+          "statement": "From outside the checkout, on offscreen Metal, with the 12,000-tick recording of WP104.3's game. thrum trace --pictures out --ticks 300,3000,6000,9000,11900 replays once and writes five pictures and an index of tick, scene, file and submission; each picture differs from the second picture thrum trace --tick writes for that tick by at most one 8-bit code at any pixel; --every 2000 writes six; thrum mcp's trace_pictures returns the same five; and the wall time of the one run is recorded beside the sum of the five single traces. The book's guard passes with the testing chapter teaching it. Record: the outside game, its commands, pictures and times.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP109/outside_game.py ticks mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP109.3",
+          "statement": "In hardware Chrome WebGPU, thrum trace --web --pictures out --ticks 300,6000,11900 on the same recording writes three pictures from one replay, each with the figure where the Mac's picture of that tick has it within two output pixels. Record: the submitted pictures, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP109/outside_game.py ticks chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP110",
+      "name": "A game binds Shift, the digits and punctuation, and a frame function knows where the pointer is in the world",
+      "status": "not_started",
+      "quality_bar": "Godot's physical keys and get_global_mouse_position, and Unity's Key and Camera.ScreenToWorldPoint: every key of a keyboard by its place, and the cursor's world place in one call. The story game's ENGINE-FEEDBACK entry 11 and the systems game's entry 8 say what was looked for.",
+      "items": [
+        {
+          "id": "WP110.1",
+          "statement": "With no window, in games written against thrum's public API. (1) Each of Shift, Control, Alt, Digit0 to Digit9, Minus, Equal, BracketLeft, BracketRight, Backslash, Semicolon, Quote, Comma, Period, Slash, Backquote, Backspace, Delete, Insert, Home, End, PageUp, PageDown and CapsLock binds with #[bind], drives its Button in a test that presses it on the test screen, shows a label in ui.prompt, is given to another action by Bindings::rebind and is kept by a stored remap. The WIRE_SCHEMA of an action map bound only to keys the SDK had is unchanged. (2) On fit, fit_height and exactly cameras in a wide, a square and a tall window, at zoom 1 and 2, with the view centred at (300, 40): camera.world_point of the pointer at the centre of the world's picture is the view's centre; at each corner of the world's picture it is that corner of the view; in the bars of an exactly camera it is the point outside the view that the same scale gives; and camera.screen_point(camera.world_point(p)) is p within 0.001 of an output pixel. (3) A frame function that sets a #[sent] Heading from its character's pose to the pointer's world point has a rule read a heading that points at it within the wire's step, and a click whose frame function sends a command holding the point has a rule receive that point. (4) After 120 ticks with the pointer moving and nothing sent, the world's digest equals that of the same game with no pointer. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^keys_and_pointer::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP110.2",
+          "statement": "From outside the checkout, in a Mac window leased through the background window wrapper. In a game the installed tool makes with thrum new, with actions bound to Shift, Digit1 and Slash as the book prints them: each key, given to the game's window as the platform's own event for it, drives its action, read through thrum mcp; and a pointer event at a known output pixel gives, through a frame function, the world point the test computes from the camera. The book's guard passes with the input chapter listing the keys, saying a key is a place on the keyboard and which system and browser shortcuts to avoid, and teaching aim at the cursor and click to move. Record: the outside game and its commands.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP110/outside_game.py keys mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP110.3",
+          "statement": "In hardware Chrome WebGPU, the same outside game: a real key event for Shift, Digit1 and Slash each drives its action, and a real pointer move gives the world point the test computes. Record: the page's key and pointer events and what the game read.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP110/outside_game.py keys chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP111",
+      "name": "A content record holds a game's own enum",
+      "status": "not_started",
+      "quality_bar": "Godot's exported enums and Unity's serialised ones: a designer writes the variant's name in the file, and a wrong name is refused with the nearest right one. The story game's ENGINE-FEEDBACK entry 9 says what was met.",
+      "items": [
+        {
+          "id": "WP111.1",
+          "statement": "With no device, in a game written against thrum's public API. (1) A #[derive(Data)] enum of unit variants is a field of a Content record, written in the record's file as the variant's name; so are an enum whose variants hold permitted fields, an Option of an enum and a list of one; and a rule reads the value the file names. (2) A misspelt variant fails the content check with the file, the line, the field and the nearest variant, and starts no game. (3) Two games that differ only in the name of one variant have different rule-set identities. (4) A test's with_content record holds the enum as a value. The book's guard passes with the content chapter showing an enum field in a record and its file. Guard: tests of the SDK's own test target and the book's guard.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^content_enums::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP112",
+      "name": "Two small games try the proposed calls for several players on one machine",
+      "status": "not_started",
+      "quality_bar": "Unity's PlayerInputManager, where a second pad joins by a button press, and the couch play of Vampire Survivors and Overcooked: one screen, each player on a device of their own. This work package proves call shape only. The swarm game's ENGINE-FEEDBACK E13 says what was asked.",
+      "items": [
+        {
+          "id": "WP112.1",
+          "statement": "Two small programs compile against a signature sketch of the proposed calls under thrum's one import, with no engine change: a co-op game for up to four on one screen, where a pad joins by a button press, each player moves their own character, a status display shows every local player, each answers an offer of their own and the camera holds them all; and a game for two with one on the keyboard and one on a pad, where a pad that is pulled leaves its seat away and a press of join takes it back. Record: the two programs, the sketch and the friction each met, in the module's log for a planner, who gives WP113 its items from it.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP112/trial.py",
+          "ask": "Can both programs say who is on which device, read each local player's actions and answer each player's offer without naming a device index, a platform type or an engine crate? Does a game for one player write anything new? The second answer must be no.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP98",
       "name": "A watched game started while the Mac's display is asleep draws in its first window, and a record says so",
       "status": "not_started",
@@ -2779,7 +3121,7 @@
       "items": [
         {
           "id": "WP52.1",
-          "statement": "Every binding in `#[bind(..)]` is compiled as a value typed against its field. Each of these fails to compile, with an error whose span is inside the attribute: (1) `#[bind(Key::Spcae)]` on a `Button`; (2) `#[bind(Key::Shift)]`, a key the SDK does not have; (3) `#[bind(Keys::WASD)]` on a `Button`; (4) `#[bind(Key::Space)]` on a `Stick`; (5) `#[bind(Pad::SUOTH)]` on a `Button`; (6) `#[bind(Touch::stik())]` on a `Stick`. Each of these compiles and drives its action in a test that presses the source: (7) every binding spelling used in `tools/thrum-cli/templates`, `examples` and the worked examples of this design, unchanged; (8) `#[bind(thrum::Key::Space)]`; (9) a binding that names a game's own `const` of a key. A prompt for (8) shows the same label as `Key::Space` does. A stored remap that names a source the build does not have is skipped with one printed line and the action keeps its default. Every case is a test with `checked_binding` in its name. An action map's `WIRE_SCHEMA` is unchanged by this work package.",
+          "statement": "Every binding in `#[bind(..)]` is compiled as a value typed against its field. Each of these fails to compile, with an error whose span is inside the attribute: (1) `#[bind(Key::Spcae)]` on a `Button`; (2) `#[bind(Key::Hyper)]`, a key the SDK does not have; (3) `#[bind(Keys::WASD)]` on a `Button`; (4) `#[bind(Key::Space)]` on a `Stick`; (5) `#[bind(Pad::SUOTH)]` on a `Button`; (6) `#[bind(Touch::stik())]` on a `Stick`. Each of these compiles and drives its action in a test that presses the source: (7) every binding spelling used in `tools/thrum-cli/templates`, `examples` and the worked examples of this design, unchanged; (8) `#[bind(thrum::Key::Space)]`; (9) a binding that names a game's own `const` of a key. A prompt for (8) shows the same label as `Key::Space` does. A stored remap that names a source the build does not have is skipped with one printed line and the action keeps its default. Every case is a test with `checked_binding` in its name. An action map's `WIRE_SCHEMA` is unchanged by this work package.",
           "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/checked_binding/)' --no-tests=fail",
           "ask": "1. Does the input sampler read binding values the derive emitted, so that no lookup of a binding by its source text remains between `#[bind]` and a sampled action? 2. Is there a binding expression that compiles and yet cannot fire? Try a `const` defined in the game, a path through a re-export and a binding built by a function call with options. 3. Do the templates and kit examples compile with no edit to their `#[bind]` lines?",
           "target": "mac-metal",
@@ -2858,27 +3200,6 @@
           "statement": "A sweep, a ray and a move take candidates from the layer's index. With bodies laid out on a wide field and one query that crosses a small part of it, the number of exact tests the query makes, read through a harness count like `space_index_builds`, is the same with 100 bodies and with 10,000 where the added bodies are all far from the path, for each of: (1) `motion_of(..).sweep().first_hit()`; (2) `sweep_circle(..).hits()`; (3) `ray(..)`; (4) `move_shape(..)` resolved against a layer; each run on a layer of circles, a layer that also holds boxes, and a layer whose bodies have followed paths that bent this tick. For every one of those queries, and for 1,000 seeded random queries over a seeded random layer of circles and boxes, the hits are equal in order and in every field to those of a scan of every body. Every case is a test of `thrum-engine` with `indexed_sweep` in its name. The space, sweep and movement tests of `thrum-engine` (`space::`, `sweeps::`, `followed_moves::`, `level_contacts::`, `one_way_platform::`, `carried_rider::`) and the retained trace of `crowd-sdk` pass with no recorded value changed. Record: the reference crowd's tick time at 10,000 bodies before and after.",
           "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/indexed_sweep/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^space::|^sweeps::|^followed_moves::|^level_contacts::|^one_way_platform::|^carried_rider::/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk -E 'test(/retained/)' --no-tests=fail",
           "ask": "1. Does `Space2d::contacts` take its bodies from the layer's index for every caller, with no path left that runs the exact test over all of a layer's bodies? 2. Is the comparison in the seeded cases made against a scan kept in the test, so that it would catch a candidate the index missed? 3. Does this work package's diff change any recorded digest, trace or expected hit in `crates/thrum/tests`, `examples/crowd-sdk/retained` or a kit example? It should change none.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP56",
-      "name": "A level within its scene's tile limit shows every tile, and a larger one is refused",
-      "status": "not_started",
-      "quality_bar": "As any shipped tile-map engine, Godot's TileMap or LDtk's runtimes: a level draws whole or says why not; it never draws with holes.",
-      "items": [
-        {
-          "id": "WP56.1",
-          "statement": "A level within its scene's tile limit has a sprite row for every drawn cell, and a level over it is refused. (1) At the default limit, a level of one layer with 2,304 drawn cells and one with 16,384, and (2) in a scene that says `level_tiles(120_000)`, a level of one layer with 100,000 drawn cells and one of three layers with 40,000 each: the tile pool holds exactly one row for each drawn cell, each with its own slot, and every slot is below the world capacity the host declares to the sprite pass. (3) A level of 1,000 drawn cells replaced by one of 50,000 while the game runs, then by one of 100, then by the 50,000 again, holds every cell each time. (4) The world capacity the host declares is the entity capacity plus the sprite capacity plus the largest tile limit among the game's scenes, the tile pool's size is that tile limit, and a game with no tiles declares no tile rows. (5) A `load`, and an `add_tiles`, that would bring the level to 16,385 drawn cells at the default limit is refused with an error that names the scene, the drawn cells, the limit and `level_tiles`, and the level is what it was before. (6) A world image whose level draws more than the limit is refused. (7) Two games that differ only in a scene's tile limit have different rule-set identities. (8) The renderer's `SpriteRowStorageLimit` at start-up is reported as an error that names the scene with the largest tile limit, that limit and `level_tiles`. Every case is a test of `thrum-engine` with `tile_pool` in its name, run without a GPU device.",
-          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/tile_pool/)' --no-tests=fail",
-          "ask": "Read the host's scene preparation and the tile pool in `crates/thrum/src/game/play/hosted.rs` and `hosted/extraction.rs`, and the level's edits in `crates/thrum/src/level.rs`. 1. Do the tile pool's size, the tile share of the `world_capacity` given to the sprite pass and the limit `load` and `add_tiles` refuse above all come from the scene's one tile limit, with no second constant? 2. Can any slot the tile pool hands out be at or above that `world_capacity`, where `SpriteSink::push` would count and drop it? The answer must be no. 3. Is there a way a level's recipe is set, other than `load`, `add_tiles`, a world image and the return to a state already accepted, that does not count its drawn cells? The answer must be no.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

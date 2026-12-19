@@ -27,11 +27,11 @@ still consume WP10. Their own schedules are unchanged.
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close the original slice, WP41 before surveyed registration and WP49 for River Bend, WATERS WP51, ATMOSPHERE WP24 after WP27–28 and CLOUDS WP51 for WP19, after [round one](ARCHITECTURE.md#river-bend-priority) |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close |
-| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay |
+| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; rigid bodies that fall, collide and rest are planned and parked for the owner | NPC WP13 for WP8’s bank replay |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser | |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, and a dark 2D scene lit by its lamps | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 |
-| 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 |
+| 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, text in a game's own style and font, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6; GAME-SDK WP100 for WP8 and RENDER-2D WP13 for WP9 |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors |
 | 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test |
@@ -2211,7 +2211,7 @@ built.
 
 <a id="seam-rulings-for-render-2d"></a>
 
-**Seam rulings for `RENDER-2D`.** `RENDER-2D` needs six changes inside state other modules own, which no
+**Seam rulings for `RENDER-2D`.** `RENDER-2D` needs seven changes inside state other modules own, which no
 interface offered. Each is built by the `RENDER-2D` builder of the work package named, on what the owning modules
 have landed by then, with the behaviour [RENDER-2D](RENDER-2D/DESIGN.md#mechanisms) defines. No item of
 the owning module changes, its exact comparisons are not loosened, and a scene that asks for none of it compiles
@@ -2288,6 +2288,16 @@ work package there, and ruling 2 replaces that for the sheet product.
    `RENDER-2D`'s. The catalog's typed constants, `Screen<ShaderInputs>`, the check and the reload that keeps
    values are `GAME-SDK`'s once built. A shader that declares no values is composed, checked and reloaded as
    before.
+7. **The SDK's shapes and particle effects, in `RENDER-2D:WP16` and `WP17`** (`GAME-SDK`; `crates/thrum`'s
+   `Draw2d`, its screen state, play host and test screen, the effect file in the SDK's cook and the catalog
+   `tools/thrum-cli` writes, `docs/sdk/effects.md`, and one scene among the SDK's kit games). Added on 20
+   December 2026 for [the demo games' second batch](#the-second-batch-from-all-three-games). A frame
+   function draws a rectangle, a line, a polyline, a disc and a ring, and plays a particle effect as a burst
+   or a stream, as [RENDER-2D's mechanisms 12 and 13](RENDER-2D/DESIGN.md#12-drawn-shapes) define. All of it
+   is this screen's state and reaches the renderer as frame rows through the picture callback. The names
+   are those `GAME-SDK`'s reference gives, and the calls belong to `GAME-SDK` once built. No item, test
+   assertion or retained reference of `GAME-SDK` changes, and a game that draws no shape and plays no effect
+   submits the same bytes.
 
 <a id="seam-rulings-for-session"></a>
 
@@ -2320,7 +2330,7 @@ tests passing.
 
 <a id="seam-rulings-for-game-ui"></a>
 
-**Seam rulings for `GAME-UI`.** `GAME-UI` needs five changes inside state other modules own, which no interface
+**Seam rulings for `GAME-UI`.** `GAME-UI` needs six changes inside state other modules own, which no interface
 offered. Each is built by the `GAME-UI` builder of the work package named, after `RENDER-2D`'s last work package and,
 for ruling 1, `APPLE-PRESENTATION:WP6`, on what the owning modules have landed by then, with the behaviour
 [GAME-UI](GAME-UI/DESIGN.md#mechanisms) defines. No item of the owning module changes and its exact comparisons are not loosened. A host prepared with
@@ -2362,6 +2372,15 @@ it. Once built, each belongs to its owner: later work there keeps its tests pass
    `examples/v1-game-ios` becomes its first user and passes every simulator check those modules left,
    unchanged; the crowd view with a status display is its second, and runs from the window and the page too.
    Neither keeps a copy of that policy.
+6. **The SDK's words for text and images, in `GAME-UI:WP7` to `WP9`** (`GAME-SDK`; `crates/thrum`'s `Ui`, its
+   adapter over the interface tree, its `Draw2d`, play host and test screen, the font folder in the SDK's
+   cook and the catalog `tools/thrum-cli` writes, and `docs/sdk/interface.md` and `effects.md`). Added on 20
+   December 2026 for [the demo games' second batch](#the-second-batch-from-all-three-games), and built now,
+   not after `RENDER-2D`'s last work package. A text takes a style, the interface shows an image and uses a
+   game's own font, and a frame function draws text in the world, as
+   [GAME-UI](GAME-UI/DESIGN.md#what-the-three-demo-games-asked-for-wp7-to-wp9) defines. The names are those
+   `GAME-SDK`'s reference gives, and the calls belong to `GAME-SDK` once built. No item, test assertion or
+   retained reference of `GAME-SDK` changes, and a game that styles nothing describes and paints what it did.
 
 <a id="interfaces-track-3"></a>
 
@@ -4639,9 +4658,7 @@ Each owning design gives the call beside what Godot, Unity, Unreal and Bevy do. 
 | 4 | A fade and a flash over the whole screen | **Engine** for the fill, which all four give a game. **Game** for its timing, which a frame function sets from a clock | `GAME-SDK` WP101, over `GAME-UI`'s fill under [ruling 21](#seam-rulings-for-track-8) |
 | 5 | Backdrop layers with parallax | **Engine**, narrowly: only Godot ships it. A layer must be placed from the view its picture is drawn with, which the rig settles after a game's frame functions have run. The layers and their art stay the game's | `GAME-SDK` WP102 |
 
-Entries 6 to 12 (interface text styles and images, frame-function parameters, sibling modules in the rules
-module, enums in content records, a name shared by a frame and a clip, more keys, and `Num` to `f32`) were not
-in the task. They are `GAME-SDK`'s to weigh when the lead sends them.
+Entries 6 to 17 came with [the second batch](#the-second-batch-from-all-three-games).
 
 ### Order, and what the game can use
 
@@ -4669,6 +4686,62 @@ work package's items changed.
 
 The camera rig, the packed sheets and the backdrop layers are inside `GAME-SDK`, over the 2D view, the sheet
 product and the frame rows `RENDER-2D` already provides, and change none of them.
+
+### The second batch, from all three games
+
+Added 20 December 2026, on the same words of the owner. All three demo games are pinned at `08d8d3124`: the
+story-led platformer (S), the systems game "Waterbearer" (W) and the swarm game "Emberline" (E). This batch
+is S2's addendum and S6 to S17, W1 to W11, and E1 to E14. Each owning design gives the call beside what
+Godot, Unity, Unreal and Bevy do. No module is new. E15 to E17 of the swarm game's file were not in the
+task and are not weighed.
+
+| Entries | The request | The call | Answered by |
+|---|---|---|---|
+| S2 addendum, W3, E12 | A following camera that is where it looks, in a test, a shot and a trace | **A bug** | `GAME-SDK` WP103 |
+| S17, W11, E12 | A trace of a long recording, past scene changes; a recording a test started with `go_to` | **A bug** | `GAME-SDK` WP104 |
+| S13, E10, S14 | A test's controls after it uses the screen; a track that should play once; `thrum shot`'s path | **Bugs** | `GAME-SDK` WP105 |
+| S12, W2, W5, W9, E1 | A rule's numbers as floats on the screen; a colour as an art tool gives it | **Engine.** Every engine draws with the number its logic holds | `GAME-SDK` WP106 |
+| W3, E3 | Zoom and an offset on the 2D camera | **Engine.** All four | `GAME-SDK` WP99, as its item 4 |
+| E9 | Tiles drawn by the cells in view, outside the sprite budget | **Engine.** Every tile renderer in use | `GAME-SDK` WP56, rewritten and moved up |
+| S6, W6, E2 | A style on interface text, images, a game's own fonts, text in the world | **Engine.** All four. **Game** for a fade or a roll over time | `GAME-UI` WP7 to WP9, under [ruling 6](#seam-rulings-for-game-ui) |
+| S15, S16, W7 | Rectangles, lines, discs and rings; particle effects | **Engine.** All four draw shapes; three ship particles. **Game** for what an effect looks like | `RENDER-2D` WP16 and WP17, under [ruling 7](#seam-rulings-for-render-2d) |
+| W1 | 2D rigid bodies with contact events | **Engine**, and the owner's scope (O4) keeps rigid bodies out of the first release | `SIM-2D` WP10 to WP13, **parked** for the owner |
+| S7, W9, E5, E7, E11 | `Phase`, a bundle of parameters and `Me` in a frame function | **Engine.** The SDK's reference already lists all three | `GAME-SDK` WP107 |
+| S8, W4, S10, E14 | Helper modules for rules; a clash of names; a catalog written without a launch | **A docs fix and clearer refusals**, and `thrum cook`. Shared code goes under `src/rules/`, held to the rules check | `GAME-SDK` WP108 |
+| S17, W11 | Pictures at many ticks from one replay | **Engine** | `GAME-SDK` WP109 |
+| S11, W8 | Shift, digits and punctuation; the pointer's place in the world | **Engine.** **Game** for what carries an aim to the rules | `GAME-SDK` WP110 |
+| S9 | An enum in a content record | **Engine** | `GAME-SDK` WP111 |
+| E13 | Several players on one machine and one screen | **Engine.** All four | `GAME-SDK` WP112, a trial, then WP113 |
+| W9, E12, E8, W11 | `exp` on `Num`; recordings with checkpoints; frames of mixed sizes in a sheet; a replay under `thrum run` | **Not planned**, each with its reason in [`GAME-SDK`'s design](GAME-SDK/DESIGN.md#engine-or-game) | |
+
+**Order.** Bugs first: `GAME-SDK` WP103 to WP105 stand straight after WP85, with WP106 behind them, ahead
+of the first batch's WP99 and WP100. WP56 follows WP100. `GAME-UI` and `SIM-2D` have no other open work
+package and `RENDER-2D`'s new two follow its WP15, so text starts as soon as its design is reviewed and is
+built beside `GAME-SDK`'s queue. `GAME-SDK` WP107 to WP113 follow WP102. `RENDER-2D` WP12 and `VEGETATION`
+WP9, which were being built, are unchanged.
+
+**Seam rulings.** Each is built by the builder of the work package named, in files another module owns,
+with the behaviour the owning design defines. No item, test assertion or retained reference of the owning
+module changes, and a game that uses none of it builds and submits what it did.
+
+1. **The SDK's words for text and images**: [ruling 6 for `GAME-UI`](#seam-rulings-for-game-ui).
+2. **The SDK's words for shapes and particle effects**: [ruling 7 for `RENDER-2D`](#seam-rulings-for-render-2d).
+3. **A game's music record, in `GAME-SDK` WP105** (`AUDIO`; the cook of a game's `Music` file in
+   `thrum-cook`). A record with no `loop_from` cooks with no loop point, as
+   [the SDK's sound chapter](../sdk/sound.md) says. The product's format and the player are unchanged: both
+   already hold a track with no loop point.
+4. **The cook store's wait, in `GAME-SDK` WP104** (`CONTENT-LOOP`; the store's lock in `thrum-cook`). A
+   tool that finds the store locked by a live process waits for it, and takes the lock of a process that is
+   gone. An addition: what a holder of the lock may do is unchanged.
+5. **The SDK's 2D bodies, in `SIM-2D` WP13** (`GAME-SDK`; `crates/thrum`, a chapter under `docs/sdk`). Parked
+   with WP10 to WP12. The names are those `GAME-SDK`'s reference gives after WP10's trial.
+
+| Interface | Provider → consumers | Defined in |
+|---|---|---|
+| **Tile rows by view**: a level's tiles reach the sprite pass as frame rows for the cells a picture's view covers | `GAME-SDK`, over `RENDER-2D`'s frame rows, which do not change | [GAME-SDK](GAME-SDK/DESIGN.md#a-level-draws-every-tile-it-has-within-a-limit-the-scene-sets-wp56) |
+| **Styled text, images and fonts in `Ui`; text in the world** | `GAME-UI` → `GAME-SDK`'s `Ui` and `Draw2d` | [GAME-UI](GAME-UI/DESIGN.md#what-the-three-demo-games-asked-for-wp7-to-wp9) |
+| **Drawn shapes and particle effects**, as frame rows of the one draw | `RENDER-2D` → `GAME-SDK`'s `Draw2d` | [RENDER-2D](RENDER-2D/DESIGN.md#12-drawn-shapes) |
+| **Rigid bodies in 2D** (parked): a step over the profile number, contacts as world state, contact events | `SIM-2D` → `GAME-SDK` | [SIM-2D](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) |
 
 ## Owner decisions
 
@@ -5657,3 +5730,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-19 `GAME-SDK` WP85 stopped on its item that pass times and the uncovered part sum to the timed span: on Metal the passes overlap, and the frame timing feed gave durations with no endpoints. [Ruling 20 of track 8](#seam-rulings-for-track-8) lets WP85 add each timed pass's begin and end to the feed, which the timing collection already holds, and [the feed's row](#interfaces) names them. WP85's items now ask for the span split into time one pass covers, time several share and time none covers ([the design](GAME-SDK/DESIGN.md#what-a-frame-cost-wp85)). No item, test assertion or reference of another module changed.
 - 2026-12-19 `DEAD-TOOLS` gained WP7, the maturity ledger compacted to one row for each capability, from the owner's answer to the lead that day, "Yes, compact it." [Ruling 19 of track 6](#seam-rulings-for-track-6) and one row of [its interfaces](#interfaces-track-6) say what every module's landing writes to the ledger from then on. No other module's design or item changed: the ten open items that ask something of the ledger are read as the ruling says.
 - 2026-12-19 Added [track 13](#track-13-what-the-story-led-2d-game-asked-for) from the lead's task on the story-led 2D game's first five engine requests, with the owner's words: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." All five are engine work, each with a part left to the game. `RENDER-2D` gains WP12 to WP15 (2D light, and values for a game's shader) with rulings 5 and 6; `GAME-SDK` gains WP99 and WP100 after WP85 (the camera rig, packed sheets) and WP101 and WP102 after WP47 (a whole-screen fill, backdrop layers), with ruling 21 of track 8 for `GAME-UI`'s fill. No module is new, and no item of a running or Done work package changed.
+- 2026-12-20 Added [the second batch](#the-second-batch-from-all-three-games) to track 13 from the lead's task on what the three demo games asked, with the owner's words: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." `GAME-SDK` gains three bug fixes ahead of everything else it has not started (WP103 to WP105), WP106 to WP112 and a heading for WP113, an item on WP99 for zoom and an offset, and WP56 rewritten to draw a level by the cells in view. `GAME-UI` gains WP7 to WP9 (styled text, images and fonts, text in the world) under its ruling 6, `RENDER-2D` WP16 and WP17 (shapes, particle effects) under its ruling 7, and `SIM-2D` WP10 to WP13 (2D rigid bodies), parked because the owner's O4 keeps rigid bodies out of the first release. No module is new, and no item of a running or Done work package changed.

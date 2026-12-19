@@ -762,6 +762,149 @@
       "diagnoses": 0,
       "status": "done",
       "quality_bar": "An app runner as indifferent to which game it runs as Bevy's or Godot's: a second game gets a window, a page and an iPhone app by naming itself, with the lifecycle, touch, rotation and recovery it would otherwise copy. On the phone the picture sits clear of the Dynamic Island and the home indicator, as a native game's does."
+    },
+    {
+      "id": "WP7",
+      "name": "A game gives its interface text a colour, an opacity, an alignment and no panel, so a story line fades in over the scene",
+      "status": "not_started",
+      "quality_bar": "Godot's Label with LabelSettings and modulate, and Unity's TextMeshPro: a line of text takes a colour, an opacity and an alignment in the call that shows it. Text as crisp as the system draws at the same size. The story game's ENGINE-FEEDBACK entry 6, the systems game's entry 6 and the swarm game's E2 say what three makers looked for.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "With no window, in a game written against thrum's public API with a status display, a button and a modal. For each picture the test screen reports each text and title with its colour, opacity, alignment, size, whether its digits are tabular and its panel, for: a text with a Style of each of those; a title with one; and three texts inside ui.styled. A text given no style reports what it reported before this work package, and the button's label, the bar and the modal report theirs unchanged. A style is in the picture that described it and not in the next, which did not. A frame function that sets a text's alpha from a timer's fraction reports 0, 0.5 and 1 at the timer's start, middle and end, and at 0 the text adds nothing to the picture's paint. A text described after the status display is painted after it. A line with a middle dot reports no missing glyph. After 120 ticks the world's digest equals that of the same game with no styles. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^ui_style::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new, with a styled title and story line added as the book's interface chapter prints them, the picture thrum shot writes reads, each within one 8-bit code: inside a stem of the title in gold at alpha 1, that gold; inside a stem of a white line at alpha 0.5 over a black background, code 188; beside a line with Panel::None, the scene's own pixel; and under a line with Panel::Color, that colour blended at its alpha. A centred line's ink lies within one output pixel of the centre of its place, and a right-aligned one ends within one pixel of its place's edge, in a wide and a tall window at densities 1 and 2. A caption described after the status display covers the display's panel where they overlap. The book's guard passes: every public name this work package adds is taught or listed with its reason, the chapter teaches a line that fades with a clock, and its examples compile. Record: the outside game, its commands and its pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-UI/WP7/outside_game.py style mac-metal && python3 scripts/test_sdk_guides.py",
+          "ask": "Trace a style from crates/thrum to the paint list. 1. Does a style reach the screen through GAME-UI's tree and its setters, with no second text path and no change to how thrum-ui lays out or paints an unstyled tree? 2. Is a style kept as this screen's, for one picture, with no component, resource or tick page written? 3. Does a game that styles nothing describe and paint the tree it did before? 4. Does any thrum-ui or thrum-render type appear in what a game writes? The answer must be no.",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "In hardware Chrome WebGPU, the same outside game submits the four colour readings of WP7.2 and the centred line's place at fixed checkpoints. Record: the submitted pictures, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/GAME-UI/WP7/outside_game.py style chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP8",
+      "name": "A game shows images in its interface and sets its text in its own font, so its title card, chapter cards and credits look like its own",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP100"
+      ],
+      "quality_bar": "For the look: Hollow Knight's area titles, lettering in the game's own serif that stands over the scene with no box and fades in and out, and Celeste's chapter cards and credits, crisp at every size. For what a game maker writes: Godot's FontFile and TextureRect and Unity's font assets, where a font is a file in the project. Text as crisp as the system draws at the same size. The systems game's ENGINE-FEEDBACK entry 6 names the bar: a title page, chapter cards and credits that look like part of a short film.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "With no device, in a game written against thrum's public API with two font folders of its own, an outline font whose description names 16, 32 and 64 points and a pixel font, and a sheet with an interface image. (1) The catalog names each font as a FontAsset and the image by its sheet; thrum check passes and reports each font's resident bytes at scales 1, 2 and 3 and how many of the interface's eight sheet slots the game fills. (2) The test screen reports a text with Style::font(..).size(64) in that font at 64 points, and an image with its frame, its size in points, its tint and its opacity. (3) A text asked for at 48 points is reported at 64, one asked for at 20 at 16, the count of such texts is 2, and the tool prints one line for each that names the font, the size asked for and the sizes cooked. (4) A font file that cannot be read, a description that names no size and one that names a character the font lacks each fail thrum check with the file and the reason. (5) A character the description left out is reported as a missing glyph and counted. (6) A game whose interface would need a ninth sheet fails thrum check with one message that names each sheet product and font the interface uses and the count. Guard: tests of the SDK's own test target and of the tool that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^ui_fonts::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^game_fonts_cli::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new, given a font folder and an interface image as the book prints them: the picture thrum shot writes shows a 64-point line in the game's font whose ink is as wide as the font's cooked advances make it at density 1, and twice that at density 2; two pictures with the line moved by 0.4 of a point are the same picture or the same shifted by one whole output pixel; the image shows its source texels at a whole-number scale; and under thrum mcp a saved change to the description that adds a size is used by the first picture after the reload, with no picture between that mixes the old font with the new. The book's guard passes with a fonts section in the interface chapter that says how sizes are named, what an uncooked size does, what a font costs and how fast a roll must move to read as smooth. Record: the outside game, its commands and its pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-UI/WP8/outside_game.py fonts mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "In hardware Chrome WebGPU, the same outside game submits the 64-point line with the same ink width in output pixels as the Mac's at density 1, and the image's texels, at fixed checkpoints. Record: the submitted pictures, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/GAME-UI/WP8/outside_game.py fonts chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "In real time on the Mac, an outside game's title sequence reads as a shipped 2D game's: a title card in the game's own serif, a chapter card, story lines that fade in and out, and credits that roll.",
+          "inspect": "Capture the outside game of WP8.2 with T2 engine capture in `realtime` mode at 1920\u00d71080, in one take of at least thirty seconds over a moving scene: a title card at 64 points or larger fades in, holds and fades out with no panel; a chapter card with a crest image and two lines; three story lines that each fade in and out over two seconds at the bottom of the view; a status readout in a corner; and credits of twenty lines that roll at 60 points a second or faster. Take stills of the title at full opacity at densities 1 and 2. Judge consecutive frames at 1x, and the stills. 1. Seen whole, as a player sees it, would the sequence pass as the titles and credits of a shipped 2D game, as Hollow Knight's area titles and Celeste's chapter cards do: lettering that belongs to the game, standing over the scene with no box? 2. In the stills every glyph edge is crisp, with no blur, fringe or stair, the letters are evenly spaced, and pairs such as A and V sit as closely as the font sets them. 3. Each fade is smooth: no step between two consecutive frames, and the lettering keeps its hue as it fades, with no dark or light rim against the scene. 4. Every line is centred where it is asked to be and stays inside the safe area in a wide and a tall window. 5. The credits rise at a steady speed, and no glyph shimmers, shivers or changes shape between two consecutive frames. 6. The crest image is as sharp as its source, and the corner readout sits with the art, with no default dark panel behind it. 7. Nothing of the interface moves when the scene behind it does.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP9",
+      "name": "A game draws text in the world: a number over a hit, a name over a door, lettering that scrolls with the level",
+      "status": "not_started",
+      "depends_on": [
+        "RENDER-2D:WP13"
+      ],
+      "quality_bar": "Godot's Label in a scene and Unity's world-space TextMeshPro, and the damage numbers of Vampire Survivors and Halls of Torment: dozens at once, readable over a crowd, at no cost to the interface. The systems game's ENGINE-FEEDBACK entry 6 asks for it.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "With no window, in a game written against thrum's public API. The test screen reports each draw.text with its text, its world place, its font, size, colour, opacity and alignment, its world height and its layer. One drawn in a picture is in that picture and not in the next; one drawn with .lasting(seconds(0.6)).rising(1.5) is reported for 0.6 seconds of the screen's clock, 0.75 units higher at 0.5 seconds than where it began, and not after. Sixty texts drawn in one picture are rows of the scene's draw, a glyph a row, and the interface tree has the nodes it had with none. thrum check counts the font's sheet among the scene's eight sheet slots in its report. A text whose place or height is not finite is dropped and counted. A picture that draws no text gives the renderer the rows it gave before this work package, and after 120 ticks the world's digest equals that of the same game with no text. Guard: tests of the SDK's own test target and of the tool that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^world_text::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^world_text_cli::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new --template platformer, with a number drawn over its figure as the book prints it: in the picture thrum shot writes, at a whole-number scale on the pixel grid, each digit's ink is the texels its glyph has in the interface at that size; a sprite on a higher layer covers the number and one on a lower layer is covered by it; the number's left edge is within one output pixel of where the camera puts its world place, at zoom 1 and 2; and in a lit scene with a dark ambient colour the number reads its colour under the ambient colour, and its own colour with .unlit(). The book's guard passes with the effects chapter teaching a number that rises and fades. Record: the outside game, its commands and its pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-UI/WP9/outside_game.py text mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.3",
+          "statement": "In hardware Chrome WebGPU, the same outside game submits the number with the same ink and the same layer order at fixed checkpoints. Record: the submitted pictures, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/GAME-UI/WP9/outside_game.py text chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

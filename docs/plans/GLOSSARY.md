@@ -1945,3 +1945,47 @@ flash, are a frame function setting the opacity from a clock. Defined in
 - **Source** — the field's term (Unreal's camera fade); the game SDK's design named the call on 27 November 2026.
 
 Proposed: the planner wrote the entry for the design's existing word.
+
+### Particle effect
+
+In a 2D scene: a file of the game's that says what one small sprite is and how many are born, where, how fast
+and for how long, with a size and a colour that change over each one's life. A frame function plays it as a
+burst, all at once, or as a stream, which goes on for as long as it is asked for. Its particles are for show
+and belong to the screen. Not a [particle kind](#particle-kind), which is `PARTICLES`' data for a 3D scene.
+Defined in [RENDER-2D's design](RENDER-2D/DESIGN.md#13-particle-effects).
+
+- **Source** — the field's term (Unity's Particle System, Godot's `GPUParticles2D`, Unreal's Niagara effect).
+
+Proposed: the planner chose "particle effect", and "stream" over "emitter", which the glossary gives to a
+looping sound.
+
+### Text style
+
+The font, size, colour, opacity, alignment and panel of a piece of interface text or of text drawn in the
+world, as one value a game passes with the text. It lasts for the picture that describes it. Defined in
+[GAME-UI's design](GAME-UI/DESIGN.md#styled-text-wp7).
+
+- **Source** — the field's terms (Godot's `LabelSettings`, Unity's text styles).
+
+Proposed: the planner chose the name; the game SDK's design used `Style` on 27 November 2026.
+
+### Rigid body
+
+In 2D: a thing with a shape, a mass and velocities that the engine moves, so that it falls, meets other bodies
+and the level, bounces, slides, spins and comes to rest. It is static, kinematic or dynamic. Planned and
+parked. Defined in [SIM-2D's design](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13). `SIM-2D`'s older use
+of "body" for a circle in its index stands: say "rigid body" for this.
+
+- **Source** — the field's term (Box2D, Godot's `RigidBody2D`, Unity's `Rigidbody2D`).
+
+Proposed: the planner chose the name.
+
+### Local seat
+
+A seat of a game held by a player on this machine, with a device of its own: the keyboard and pointer, or one
+gamepad. Several local seats share one screen. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#several-players-on-one-machine-wp112-and-wp113).
+
+- **Source** — the field's terms (Unreal's local player; Unity's player input by device).
+
+Proposed: the planner chose "local seat" over "local player", since a `Player` already names one stay in a seat.

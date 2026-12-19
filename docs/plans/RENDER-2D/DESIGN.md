@@ -105,6 +105,29 @@ Unity, Unreal and Bevy do.
 | A shader or a colour grade over the whole screen (the title of entry 4) | A full-screen `ColorRect` with a shader | Renderer features and volumes | Post-process materials | A post-process node, written by hand | **Engine, and not planned now.** Lights, [the fade](../GAME-SDK/DESIGN.md#a-fill-over-the-whole-screen-wp101) and shader values cover what the game reported. A stage over the whole picture is designed here when a game shows what it cannot reach without one |
 | More than seven sheets (entry 1) | No count | Sprite Atlas packs sprites into shared pages | No count | No count | **Engine.** [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) packs a game's sheets into shared products, so the eight slots of [mechanism 5](#5-one-pass-one-draw) stay and no longer count a game's images |
 
+<a id="what-the-three-demo-games-asked-for-wp16-and-wp17"></a>
+
+**Shapes and particle effects (20 December 2026).** Three games were built on the SDK from outside the
+engine, pinned at `08d8d3124`: the story-led platformer (S), the systems game "Waterbearer" (W) and the swarm
+game "Emberline" (E). [The module list](../ARCHITECTURE.md#the-second-batch-from-all-three-games) says which
+module answers each of their later entries, under the same words of the owner. Two are this module's. S15:
+"each dark cell is a sprite", about 1,100 a frame, where "a `Draw2d::rect(rect, colour)` or a gradient quad
+would replace hundreds of sprites". S16 and W7: "every burst draws as the same small mark", with "no emitter,
+no velocity, gravity, lifetime curve or texture per particle", so each game kept "the game's own particle
+list ... drawn as individual `Draw2d::sprite` calls each picture (hundreds per picture)", and drew its
+dotted path and its rings the same way.
+
+| Asked | Godot 4 | Unity | Unreal | Bevy | The call |
+|---|---|---|---|---|---|
+| A filled rectangle, a line, a line through many points, a circle and a ring, drawn for one picture | `draw_rect`, `draw_line`, `draw_polyline`, `draw_circle`, `draw_arc`; `Line2D` | `LineRenderer`; `GL` and mesh draws | Canvas and debug draws | `Mesh2d` with a `ColorMaterial`; gizmos for debugging | **Engine.** All four draw a shape with one call. `GAME-SDK`'s reference named `line` and `shape` on 27 November and nothing built them. [Mechanism 12](#12-drawn-shapes), WP16 |
+| A particle effect: many small sprites born at a place with a speed, a spread, gravity, and a size and colour that change over a life | `GPUParticles2D`, `CPUParticles2D` | The Particle System; VFX Graph | Niagara | Not shipped; games take `bevy_hanabi` | **Engine.** Three of the four ship it and the fourth's users reach for one crate. Three games each wrote one. [Mechanism 13](#13-particle-effects), WP17 |
+| What an effect looks like, and when it plays | A scene's data, a script | An asset, a script | An asset, a blueprint | The game | **Game.** An effect is a file of the game's, and a frame function plays it |
+| Particles that collide with the level, trails, particles that give birth to others, forces that pull them | Collision, trails and sub-emitters | The same | The same | In the crate | **Engine, and not planned now.** No game asked. Each is designed here when one does |
+| A gradient across a rectangle (S15) | A gradient texture | A gradient texture | A material | A mesh's vertex colours | **Not planned.** The game wanted it for darkness with holes of light, which [mechanism 10](#10-light-and-darkness) now draws |
+
+Particles in a 3D scene, lit by the sky, are [`PARTICLES`'](../PARTICLES/DESIGN.md). A 2D scene prepares
+nothing of that module's, and these are sprite rows.
+
 ## Purpose and scope
 
 A game declares a 2D scene, hands over sheets of sprites and maps its simulated entities to sprite rows. The
@@ -129,17 +152,24 @@ output is dithered.
 [values a game gives its shader](#11-values-a-game-gives-its-shader), mechanisms 10 and 11, proved by an SDK
 game on `mac-metal` and `chrome-webgpu`.
 
+**Commissioned on 20 December 2026.** [Drawn shapes](#12-drawn-shapes) and
+[particle effects](#13-particle-effects), mechanisms 12 and 13, proved by an SDK game on `mac-metal` and
+`chrome-webgpu`.
+
 **Not built.** Shadows cast in 2D, sprites lit by a normal map, and a light that reaches only named layers
-([why not now](#what-the-story-led-game-asked-for)). Tile-map tools. Skeletal 2D animation. A particle system. Sprites inside a
+([why not now](#what-the-story-led-game-asked-for)). Tile-map tools. Skeletal 2D animation. Particles that collide, leave trails or give birth to others. Sprites inside a
 3D scene, or one run that switches between a 2D and a 3D scene. A view that rotates. Culling of rows that are off
 screen: every row is ordered and submitted, and the GPU clips. Snapping of positions to a pixel grid. Blend modes
 other than alpha and additive. Multisampling. Nine-slice panels, text layout and the interface stage, which are
-`GAME-UI`'s. For the sprite essentials: emitters and particles that move themselves, which are
-`PARTICLES`' or a game's own frame function; a clip that plays on a drawn sprite; the scene's sprite shader on drawn sprites (additive drawn sprites
+`GAME-UI`'s. For the sprite essentials: a clip that plays on a drawn sprite; the scene's sprite shader on drawn sprites (additive drawn sprites
 came with [WP13's `glow`](#10-light-and-darkness)); and what else the swarm game asked of sprites (R19, R23, R29, R31,
 R34 within one layer, R36), which is `GAME-SDK`'s to plan. An iOS app for a second game, which is
 [`GAME-UI` WP6](../ARCHITECTURE.md#seam-rulings-for-game-ui), and a one-command 2D starter, which nobody plans.
 Any change to the 3D scene's output.
+
+Off-screen rows are still the GPU's to clip, but a level's tiles no longer arrive as rows of the whole
+level: from [`GAME-SDK` WP56](../GAME-SDK/DESIGN.md#a-level-draws-every-tile-it-has-within-a-limit-the-scene-sets-wp56)
+the SDK gives each picture frame rows for the cells in view.
 
 **Words used here.** A **scene kind** is 2D or 3D. A **sheet** is a set of sprite images cooked together: its
 **pages** are the layers of one array texture, and a **frame** is one named rectangle on a page. A **sprite row**
@@ -167,13 +197,17 @@ reaching each place in view for one picture. An **unlit** sprite is drawn at its
 
 | **C11 A dark scene lit by its lamps.** A night is dark everywhere, the sky and the empty ground between sprites included. Each lamp, and the ember the player carries, lights what is round it: brightest at the source and fading smoothly into the dark, with no edge and no bands. A lamp a rule lights comes on for every player. A light glides with whatever carries it. The flame and its halo stay bright in the dark | Ambient light from black to white; 1, 16 and 256 lights in one picture; a radius from one tile to wider than the view; lights that overlap, and that enter and leave the view; a light on a sprite gliding between ticks; light colours above white; pixel and smooth sheets; a cone as well as a round light; both display modes on the Mac, and Chrome; a resize and a replaced device | The game's own workaround: dark sprites laid in a grid over the view, blocky and hundreds of rows. A dark tint that leaves the background or the gaps between sprites bright. A vignette fixed to the screen. A light that steps at the tick rate or trails its lamp. Bands along a falloff in the 8-bit mode. Rejected by pixels read on the background and between sprites, at pictures between ticks and along a falloff, by the pass list of a scene that is not lit, and by the scene in motion |
 | **C12 A shader that follows the game.** A game's sprite shader changes with the time and with numbers the game sets: a pulse that quickens as health falls, a tint that follows the chapter | A time that runs through a pause and one that stands in it; values set in one picture and kept until set again; scalars and vectors; a shader file saved while the game runs; Mac and Chrome | A shader recompiled for each value. A value that arrives a picture late. Rejected by pixels read in the picture that set the value, with the pipeline creations counted |
+| **C13 Shapes drawn for a picture.** A rectangle, a line, a dotted path, a disc and a ring appear where a frame function draws them, with clean edges, among the sprites of their layer | One output pixel wide to the whole view; any angle; half alpha; 1 to 2,000 shapes in a picture; a lit scene; zoom 0.5 to 2 | A sprite stretched until its edge blurs, or one row for each cell of a filled area. Rejected by an edge read within one output pixel at 400 pixels across, and by the row count of a rectangle over the whole view |
+| **C14 Particle effects.** Rain that slants with a gust, sparks thrown from a hit, a tail behind a fast mover: each a file of the game's, played with one call | 1 to 4,096 live particles; bursts and streams; a stream on a mover at 60 units a second; pictures at 120, 60 and 15 a second and a dropped frame; glow and a lit scene | Particles stepped each picture, whose paths change with the frame rate, or a tail born in clumps. Rejected by equal particles at one moment from two picture rates, and by the spacing of births along a mover's path |
 
 The bar is crowd legibility as in Vampire Survivors and Halls of Torment, and pixel stability as in Celeste. For
 C11 it is the lamplit dark of Hollow Knight (the lumafly lamps of the Forgotten Crossroads, and Deepnest by
 lantern) for how light falls and glows: darkness that reads as night and not as a grey filter, pools of light
 with soft edges and no cast shadows, and sources that glow. For pixel art under light it is the dark rooms of
-Celeste's Mirror Temple, where the art stays crisp inside the light. It is judged in words, in the running
-scenes.
+Celeste's Mirror Temple, where the art stays crisp inside the light. For C14 it is the rain of Hollow
+Knight's City of Tears, which fills the view evenly and never shows where it starts, and the dust and sparks
+of Celeste's dash and landing, which spread, slow and are gone in a moment. It is judged in words, in the
+running scenes.
 
 ## Research and selection
 
@@ -885,6 +919,83 @@ the eight sheet slots are, and unlike them it is reported before the game runs.
 time are this module's, in the pass; the catalog's constants, `Screen<ShaderInputs>`, the check, the reload
 and the chapter are `GAME-SDK`'s, in its crate and tool, built by this module's builder.
 
+### 12. Drawn shapes
+
+`Draw2d` gains the shapes a frame function draws for one picture. They are words of the SDK
+([ruling 7](../ARCHITECTURE.md#seam-rulings-for-render-2d)) over what this module has: every shape is frame
+rows of the one draw, from frames of the SDK's own sheet, so the pass, its pipeline and its slots do not
+change.
+
+| A game writes | What is drawn | Rows |
+|---|---|---|
+| `draw.rect(rect)` | The rectangle, filled | One, whatever its size |
+| `draw.line(a, b)` | A straight line with square ends | One |
+| `draw.polyline(&points)` | A line through the points, with no gap at a corner | One for each segment |
+| `draw.circle(at, radius)` | A filled disc | One |
+| `draw.ring(at, radius)` | A circle's outline | Its segments: enough that no edge is more than half an output pixel from the true circle, and at most 128 |
+| `draw.shape(shape, at)` | A `Shape2d`, as the look draws it on an entity | As that look |
+
+- **Each takes** `.color(c)`, whose alpha blends as [mechanism 7](#7-colour) says; `.layer(n)` and
+  `.sort(v)`, ordered as any frame row is; `.unlit()` and `.glow(a)`, as a drawn sprite takes them; and
+  `.lasting(seconds)`. A line, a polyline and a ring take `.width(w)` in world units, and without it are one
+  output pixel wide at any zoom. A line and a polyline take `.dashed(on, off)` in world units, which draws
+  one row for each dash in view.
+- **Edges.** A rectangle and a line whose edges fall on output pixels cover exactly those pixels. Any other
+  edge, and a disc's, is blended over at most one output pixel on each side of the true edge, at any size:
+  the disc's frame is sampled so that its edge stays that sharp from 4 output pixels across to the whole
+  view.
+- **They are this screen's and last one picture,** unless they say `.lasting`. They count against the
+  scene's frame-row capacity as drawn sprites do, and a shape past it is dropped and counted, never drawn
+  in part.
+- **A scene that draws no shape** submits the bytes it did.
+
+A rectangle over the whole view is one row. That is what S15 asked for.
+
+### 13. Particle effects
+
+A **particle effect** is a file of the game's, `assets/effects/<name>.effect.ron`, cooked with its art and
+named in the catalog as an `EffectAsset`. It says what one particle is and how particles are born.
+
+| The file says | Meaning |
+|---|---|
+| `sprite` | A frame, a list of frames to pick among, or a clip, of one of the game's sheets. Without it, the SDK's soft dot |
+| `count`, `rate` | How many a burst throws at once, and how many a second a stream gives |
+| `from` | Where they are born about the place given: a point, a circle, a rectangle or a line |
+| `life`, `speed`, `direction`, `spread`, `spin` | Each a range a particle draws its own value from |
+| `gravity`, `drag` | An acceleration, and how fast a particle slows |
+| `size`, `color` | Keys over a particle's life, the colour's alpha included, eased between |
+| `glow`, `unlit`, `layer` | As a drawn sprite takes them |
+| `follows` | Whether particles stay where they were born or move with the place they were born from |
+
+A frame function plays one two ways. `draw.burst(effect, at)` throws its `count` once, as today's call
+does for its one mark. `draw.emit(effect, at)` is a stream: asked again in each picture it should go on, it
+gives its `rate`, and when it is no longer asked its particles live out their lives. Each takes `.color(c)`,
+`.scale(s)`, `.direction(angle)` and `.rate(scale)`, and a stream takes `.key(k)` where one call site plays
+several.
+
+- **A particle is born once and never stepped.** Its place, turn, size and colour at any moment are worked
+  out from its birth (place, velocity, time and a seed) by a closed form of the file's gravity, drag and
+  keys. So a picture at a given moment shows the same particles wherever the pictures before it fell, a
+  dropped frame bends no path, and a replayed capture shows what the first run showed. The seed comes from
+  the stream and the particle's number in it, and the clock is the screen's, as a burst's is today.
+- **A stream's births are spread along its path.** A stream keeps the place it was last asked at and the
+  fraction of a particle it has not yet given, so its births in a picture are spaced in time and along the
+  line from that place to this, at any picture rate. A fast mover's tail has no clumps and no gaps.
+- **Particles are this screen's and for show.** No rule reads one, and the world's digest does not depend
+  on one.
+- **Each live particle is a frame row of the one draw,** worked out on the CPU for each picture. That is
+  the portable path, and it is the only one built. Working the closed form out in the vertex stage from one
+  record for each stream is the accelerated path, added only if WP17's record shows the CPU path costing a
+  picture more than it should ([the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)).
+- **A scene holds a fixed number of live particles,** 4,096 unless `scene.max_particles(n)` says otherwise,
+  added to its frame-row capacity. Past it a birth is skipped and counted; no live particle is removed.
+- **A person can ask for fewer.** The particle amount is a local setting from 0.25 to 1 that scales every
+  count and rate on this screen. A game reads nothing of it.
+- **A scene that plays no effect** allocates nothing for particles and submits the bytes it did.
+
+A looping effect that is a look on an entity, as a sprite is, is not built: a frame function that asks for a
+stream at an entity's pose does the same, and the first game that wants the look gets it designed here.
+
 ### Check that it can work
 
 - **A second producer for the output half.** The tone stage already consumes "one explicitly bound scene-linear
@@ -1280,6 +1391,14 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
 - **Shader values (WP15).** The hook's composition and its naga check are `sprite/hook.rs`. The catalog the
   tool writes is `tools/thrum-cli/src/catalog.rs`, the shader's reload is the dev link's `reload_shader`,
   and the effects chapter (`docs/sdk/effects.md`) teaches the shader today.
+- **Shapes and particle effects (WP16 and WP17).** `Draw2d` is in `crates/thrum/src/frame/look.rs`, where
+  `burst` draws its one mark today and `Shape2d` is the look whose frames a drawn shape reuses. The effect's
+  file is cooked by the SDK's cook and named by the catalog (`tools/thrum-cli/src/catalog.rs`), and the
+  effects chapter (`docs/sdk/effects.md`) teaches a burst. Both work packages are built in `GAME-SDK`'s crate
+  under [ruling 7](../ARCHITECTURE.md#seam-rulings-for-render-2d); `thrum-render` should need no change, and
+  if one is needed it is this module's own. WP17's effects scene is one scene of a kit game written on
+  `thrum`'s public API: rain over the whole view whose slant a frame function changes, a burst of sparks on
+  a hit, and a stream on a thing that crosses the view at 60 units a second.
 - **Capture.** Inspected items use T2 engine capture and name their mode. Motion is judged from `realtime`
   captures at 1920×1080 as consecutive frames at 1x; the display's full 3456×2234 is captured as `fixed` stills
   and timed in the cost records, because twenty seconds of it would not fit capture's output bound.

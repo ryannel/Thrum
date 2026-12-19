@@ -48,7 +48,8 @@ cannot be compared between a Mac and a browser. There are no spatial queries.
 **Commissioned.** The six mechanisms below, proved by a reference crowd on `mac-metal`, `chrome-webgpu` and
 `ios-sim`.
 
-**Not built.** Rigid-body physics (stacking, joints, rotation, friction); shapes other than circles as bodies;
+**Not built.** Rigid-body physics (stacking, joints, rotation, friction), which is
+[designed and parked](#rigid-bodies-in-2d-wp10-to-wp13); shapes other than circles as bodies;
 navigation or path-finding; trigonometry in the profile; a baseline or join image (that is `SESSION`'s); any
 change to the V1 game's rules, which stay outside the profile; drawing.
 
@@ -609,3 +610,108 @@ a session, so the change is staged, and main passes its checks after each stage:
 digest. [The interfaces](#interfaces) already say a draw is equal across devices for one build and may change
 between builds; a match's simulation identity folds in `thrum-core`'s build, so two builds on either side of
 this change cannot join one match.
+
+## Rigid bodies in 2D (WP10 to WP13)
+
+20 December 2026. **Parked.** The owner's scope keeps rigid bodies out of the first release
+([`GAME-SDK`'s O4 and O8](../GAME-SDK/DESIGN.md#physics-animation-and-audio): "2D and 3D queries in, rigid
+bodies out"). This section is the design and the work packages for when the owner lifts that for 2D. Nothing
+here is built until then.
+
+**The request.** The owner asked on 19 December for three demo games built on the SDK from outside the
+engine, to find what Thrum lacks, and said: "be careful to assess each feature request and test to see if it
+belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading
+game engines as your reference for how to decide and lean on a planner to help you make the call." The
+systems game, "Waterbearer", pinned at `08d8d3124`, put this first and called it high: it needed "hundreds of
+circles with velocity and mass that fall under gravity, bounce off each other with restitution, and report
+contacts with their impulse (to shatter rocks and price damage)", found that "nothing pushes the character
+and it pushes nothing", and wrote "about 250 lines" of its own, with "no sleeping, no stacking stability, no
+rotation/angular velocity, no polygons and no joints".
+
+| Asked | Godot 4 | Unity | Unreal | Bevy | The call |
+|---|---|---|---|---|---|
+| Bodies with mass that fall, collide, bounce, rest, stack and spin | `RigidBody2D` over its physics server | `Rigidbody2D`, over Box2D | Chaos, held to a plane for 2D | Not shipped; games take `avian2d` or `bevy_rapier2d` | **Engine.** Three of the four ship it, and the fourth's games all take one of two crates. A solver a game writes cannot be held to [the profile](#1-the-profile-number-f32-held-to-exactly-rounded-operations) by anyone but its author, and the profile is what lets a recording, a rewind and a match give one result on every device |
+| Contacts reported with their impulse | `body_entered`, `get_contact_impulse` | `OnCollisionEnter2D`, with the impulse | Hit events | Collision events | **Engine**, with the solver |
+| What breaks at what impulse, what a hit costs, wells that pull | A script | A script | A blueprint | The game | **Game.** A rule reads the contact and applies its own forces before the step |
+| Joints, shapes of several parts, bodies that pass through one-way platforms, liquids, soft bodies | Joints and more | Joints and more | Constraints | In the crates | **Engine, and not planned now.** The game named joints as out of its reach and did not need them. The solver below takes them as more rows of one kind |
+
+### What a consumer must be able to do
+
+Give an entity a body and a shape and have it move under gravity and the forces a rule applies; meet other
+bodies and the level, bounce, slide, roll, come to rest and stay there; be told of each contact with how hard
+it was; get the same world tick for tick on the Mac, in Chrome and on the iPhone simulator, after a rewind and
+in a peer that joined late; and know what a pile costs.
+
+### How bodies work
+
+**7a. Bodies and shapes.** A body is static, kinematic or dynamic. A static body never moves. A kinematic
+body is moved by a rule and pushes without being pushed. A dynamic body has a mass and an inertia, worked out
+from its shape and a density, a linear and an angular velocity, a bounce (restitution), a friction, a
+damping of each velocity and a share of gravity. A body's shape is a circle, a box, a capsule or a convex
+polygon of up to eight points: the shapes [the queries](#5-the-index-and-its-queries) already ask about, and
+the polygon. One body has one shape. A level's fixed collision is static shapes.
+
+**7b. The step is one function over the profile number.** It is a rule's call, placed by the game in its
+written order, so forces applied before it act in the same tick and contacts are read after it. It rebuilds
+[the index](#5-the-index-and-its-queries), finds touching pairs from it, and works through them in one fixed
+order: by the two bodies' stable identities. It is serial. Every operation is the profile's: add, subtract,
+multiply, divide and square root, each rounded once. A body's turn is kept as a unit pair (a cosine and a
+sine), advanced by multiplication and renormalised with a square root, so the step calls no sine or cosine
+and "trigonometry in the profile" stays unbuilt.
+
+**7c. The solver is a soft-constraint solver with sub-steps,** as Box2D 3 publishes it ("soft step"). A tick
+is four sub-steps unless the game says otherwise, and the number is part of the rule-set identity. Each
+sub-step advances velocities, starts from the impulses the pair held last time, solves each contact once as
+a soft constraint, advances positions and relaxes, and bounce is applied at the end of the tick.
+
+- *Why this one.* Box2D 3 is [the evidence this module's number rests on](#1-the-profile-number-f32-held-to-exactly-rounded-operations):
+  it holds cross-platform determinism with floats, and its solver stands a tall stack at four sub-steps.
+  The game's own solver, impulses with a position push, is the older form and is what jitters in a pile.
+- *Not taken: a crate.* `rapier2d` has a cross-platform mode. Its bodies and contacts live in its own sets,
+  outside the world's undo journal and digest, so a rewind would copy every set each tick; its arithmetic
+  is not held by [the profile's check](#6-the-check-that-enforces-the-profile); and it brings a second index
+  and second shapes beside this module's.
+- *What would change the decision.* If WP12's stacks cannot be made to stand in its session, the builder
+  stops and a planner weighs `rapier2d` behind the same step, bodies and contact events. Nothing a game
+  writes would change.
+
+**7d. A touching pair's contact is world state.** Each pair keeps up to two contact points with the
+impulses the solver left on them, matched from tick to tick by which features of the two shapes touch, and
+kept in the pairs' fixed order. It is in [the digest](#4-the-world-digest), the undo journal and a baseline,
+because the next tick's result depends on it. The index stays derived.
+
+**7e. A fast body is stopped by what is ahead of it.** A pair that will meet within the tick gets a contact
+with the gap between them, so a body does not pass through a static shape at any speed its position can
+hold. Two small dynamic bodies that cross within one tick may pass through each other. That limit is stated
+to game makers.
+
+**7f. Bodies at rest sleep.** Bodies joined by contacts form an island. An island whose every body has
+stayed under a small speed for half a second sleeps: the step skips it until a body, a force or a change to
+one of its bodies wakes it. Sleep is world state. So a settled pile costs a tick nothing, and it does not
+creep.
+
+**7g. Contact events.** For each pair, in the fixed order: one event when the pair begins to touch, with the
+two entities, a point, the normal and the speed of approach; one for each tick its normal impulse is above a
+threshold the game sets, with that impulse; and one when it ends. They are the tick's events, as any rule's
+are.
+
+**7h. Forces.** A rule sets a body's velocities and applies an impulse or a force, at the centre or at a
+point, before the step. Gravity is a resource a rule may change, and a body has its own share of it. A well
+that pulls toward a planet is the game's rule applying a force.
+
+**In a match** bodies are confirmed state, as a crowd is, and are not run ahead. The kinematic character move
+of the SDK is unchanged: a game that wants its character among bodies gives it a body.
+
+**The names a game writes** are `GAME-SDK`'s. Its design proposed `Body2d::dynamic().mass(4.0)`,
+`physics::step` and `Events<Contact2d>` on 27 November; WP10 tries them in two small games before WP13
+builds them.
+
+### Range and proof
+
+A ball dropped with a bounce of 0, 0.5 and 1; a box on a slope steeper and shallower than its friction
+holds; a ball that rolls without slipping; a stack of 10 boxes and a pyramid 10 wide that stand for ten
+seconds; 2,000 circles poured into a box, which settle and sleep; a body at 500 units a second against a
+wall 0.1 thick; one body of each shape against each. Each recorded trace gives equal digests at every tick
+on `mac-metal`, `chrome-webgpu` and `ios-sim`, after a rewind of eight ticks, and in a world started from a
+baseline. Costs are recorded at 500, 2,000 and 5,000 awake circles and for the settled pile, as baselines
+and tripwires: no budget is set.

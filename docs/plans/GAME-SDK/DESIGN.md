@@ -2799,8 +2799,11 @@ Shown<L>:     how this screen dresses a look.  shown.of(entity)  .play(clip)  .p
 Ui:           the interface for this frame (R5)
 Draw2d, Draw3d:  things drawn among the world's.  sprite(asset, at) .tint(c) .scale(s) .unlit() .glow(a);
               light(Light2d, at), on a Draw2d;  shape(shape, at);
-              line(a, b) .width(w) .color(c);  marker(at);  label(at, text);  burst(effect, at);
-              each takes .lasting(seconds) and a place of either kind of number
+              line(a, b) .width(w) .color(c);  marker(at);  text(at, text) .style(s);  burst(effect, at);
+              each takes .lasting(seconds) and a place of either kind of number.
+              On a Draw2d also:  rect(rect),  polyline(points),  circle(at, r),  ring(at, r), each with
+              .color(c) .layer(n) .unlit() .glow(a), and .width(w) and .dashed(on, off) where it has a line;
+              emit(effect, at) .key(k) .rate(scale), asked again in each picture it should go on
 MyInput<A>:   this player's map as sampled this frame, read as its fields;  `&mut` to set a #[sent] field.
               An Actions or a LocalActions map
 Pointer:      position() -> Vec2f,  captured() -> bool,  ray(&camera);
@@ -2817,6 +2820,7 @@ Saves:        save::<T>(slot),  can_save::<T>() -> bool,  peek::<T>(slot) -> Loa
 Loaded<T>:    Loading | Missing | Ready(T) | Newer { version } | Failed(reason)
 SaveStatus:   Idle | Writing | Written { at } | Failed(reason)
 Me:           player() -> Player,  character() -> Option<Entity>: which player this screen is
+Params:       a #[derive(Params)] struct of frame parameters is one parameter; a function takes six
 Session:      state() -> Alone | Hosting { ticket, players } | Joining { progress } | Playing | Closed { reason };
               host(),  join(ticket),  leave(),  can_host(),  dropped_ticket()
 ```
@@ -2840,30 +2844,34 @@ Sky, Ground, Backdrop:  Sky::clear();  Ground::flat();  Backdrop::new(art::SKYLI
 ShaderInputs: through Screen<ShaderInputs>: inputs.set(art::dusk::PULSE, 0.4), a field of the shader's `Inputs`
 SunAngle:     where the Sun stands, for this screen, in f32.  SunAngle::degrees(elevation, azimuth).  Through
               Screen<Sky> a frame function sets it: `sky.sun = SunAngle::degrees(25.0, 150.0)`
-Color:        Color::rgb(r, g, b), and named ones such as Color::GOLD, GREY, RED, NIGHT
+Color:        Color::rgb(r, g, b), in linear values;  Color::srgb(r, g, b) and Color::hex(0xefe6d2), as an art
+              tool shows them;  named ones such as Color::GOLD, GREY, RED, NIGHT
+Style:        Style::new() .font(art::fonts::SERIF) .size(64) .color(c) .alpha(a) .align(Align::Center)
+              .tabular() .panel(Panel::None).  On a text or a title: ui.text(line).style(s)
 
 Camera2d:     Camera2d::fit(24.0, 18.0): at least this rectangle is in view, whatever the window;
               ::exactly(40.0, 22.5): this rectangle and no more, with bars filling the rest;
               ::fit_height(14.0): this height, and as much width as the window gives;
               .centered_on(point) | .following_my_character() | .following(entity)
               .damping(seconds(0.15))  .inside_level() | .inside(rect)
-              .dead_zone(width, height)  .look_ahead(seconds(0.3))
+              .dead_zone(width, height)  .look_ahead(seconds(0.3))  .zoom(2.0)  .offset(0.0, 3.0)
 Camera3d:     Camera3d::looking_at(eye, target).fov(35.0);
               ::following_my_character().offset(0.0, 1.5, 4.0).damping(seconds(0.2));
               ::orbiting_my_character().yaw(Walk::LOOK).distance(6.5).height(1.5)
 // Through Screen<Camera2d> or Screen<Camera3d>:
 camera.rig()                // the rig's numbers, to change: distance, height, offset, damping, fov, follow(entity);
-                            // on a Camera2d also bounds, dead_zone, look_ahead, shake_time
+                            // on a Camera2d also bounds, dead_zone, look_ahead, shake_time, zoom, offset
 camera.ease_to(other, seconds(1.2))   // asked again for the same view it carries on, and does not start again
 camera.cut();  camera.shake(amount);  // a shake plays out on top of the rig, inside its bounds
 camera.view() -> Rectf;  camera.screen_point(world) -> Option<Vec2f>      // None behind the camera
+camera.world_point(&pointer)        // on a Camera2d: the world place under the pointer in this picture
 
 // src/art.rs, the asset catalog: written by `cargo play`, never by hand. The kind is in the type.
 pub mod enemies { pub const BAT: SpriteAsset = SpriteAsset::new("enemies/bat"); }
 pub mod hero    { pub const RUN: ClipAsset = ClipAsset::new("hero/run"); }
 pub mod meshes  { pub const ROCK: MeshAsset = MeshAsset::new("meshes/rock"); }
-// The kinds: SpriteAsset, ClipAsset, TilesAsset (a tile sheet), TileAsset, ImageAsset, EffectAsset, MeshAsset,
-// MaterialAsset. How an image becomes the first four: the entry "Sprites, clips and tiles from source images".
+// The kinds: SpriteAsset, ClipAsset, TilesAsset (a tile sheet), TileAsset, ImageAsset, EffectAsset, FontAsset,
+// MeshAsset, MaterialAsset. How an image becomes the first four: the entry "Sprites, clips and tiles from source images".
 ```
 
 | `Ui` | |
@@ -4359,7 +4367,7 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | Entry | When | Point | The game code it allows | What must hold |
 |---|---|---|---|---|
 | **A host with no window** | **In the first release** (O8, question 7), built in WP5 | 8 | `cargo play --host --port 7777`, which prints the ticket to join by | No line of the game changes. It is `thrum` with its default features off. What a host's screen may do (a scene request, a shared setting, the lobby's panel, *Start* and *Continue*) falls to the lowest seat. [Its save is read by its own process before the first tick and held in the world](#11-multiplayer-an-opt-in-over-input-only-networking), so *Continue* needs no file on any player's machine |
-| **Text in the world** | After the first release | 2 | `draw.text(hit.at, hit.damage).color(Color::GOLD).rising(1.5).lasting(seconds(0.6))` | Drawn as sprites in one batch, so sixty damage numbers are not sixty interface nodes. Played out by the SDK, as a burst is |
+| **Text in the world** | Planned on 20 December 2026 as [`GAME-UI` WP9](../GAME-UI/DESIGN.md#text-in-the-world-wp9) | 2 | `draw.text(hit.at, hit.damage).color(Color::GOLD).rising(1.5).lasting(seconds(0.6))` | Drawn as sprites in one batch, so sixty damage numbers are not sixty interface nodes. Played out by the SDK, as a burst is |
 | **Two views of one component in one rule** | After the first release | 1 | `fn revive(mut wardens: Views<(Query<&Vitals>, Query<&mut Vitals>)>)`, then `wardens.first()` and `wardens.second()` | It lends one at a time, so the access check has nothing to refuse. `Query::pair_mut` gives two entities of one query already. Until then anything more is two passes over one query with a local `List` between them |
 | **A tile with a shape smaller than its cell** | After the first release | 5 | `Tileset::new(art::TILES).solid('^', SPIKES).shaped(TileShape::rect(1.0, 0.4).at_bottom()).solid('/', TERRAIN).shaped(TileShape::slope(Side::Right))` | The shape is said on the glyph's own line of the scene's `Tileset`, after `.solid` or `.one_way`, beside its layer: it is what the glyph means, so it is part of the rule-set identity and never the sheet's, and `.drawn_with` changes no collision. It is built into the level's fixed collision from the recipe with every other tile. So `Level2d::move_shape`, `ray`, `touching` and `solid_at`, and a space's rays, sweeps and moves, meet the shape with no new call, and a match runs it ahead. A glyph with no `.shaped` fills its cell, as today |
 | **A mode beside a scene's phase** | In the core already, with no new name | — | `scene.rules(get_up.when(fallen))`, with the mode an enum in a resource, or in a component where each character has its own, beside its `Timer` | A scene keeps one phase machine ([section 4](#4-scenes-phases-time-and-pause)), so the tick's one transition and `Tick::in_phase()` keep one meaning. A second machine in a scene is not offered: it would need a rule for which request stands that the core does not have |
@@ -4369,7 +4377,7 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **Events from inside `par_each`** | After the first release | 1 | `foes.par_each_emit(&mut tells, \|(foe, at), out\| if foe.winds_up() { out.send(WoundUp { at: at.position }) })` | Each worker keeps its own events and they are joined in the query's order, so the result is the serial loop's. Until then the loop writes a component and a later rule sends the event |
 | **A timeline inside a phase** | After the first release | 5 | `scene.phase(Stage::Night).at(seconds(90), ring_of_shades).at(seconds(300), call_the_bell)` | Each runs once, in the block's place in the written order, and a phase resumed past one does not run it again. A timeline from a content file stays a rule with a cursor |
 | **Space queries from a frame function** | After the first release | 2 | `fn prompt(me: Me, space: Space3d, mut ui: Ui)` | It answers from the newer published tick and costs each screen an index. Until then a rule writes what a screen needs, such as a `Focus` component |
-| **Rigid bodies** | Out by the owner's scope (O4). Needs a deterministic solver | 1 | `scene.rules((apply_thrust, physics::step, crates_break))`, `Body2d::dynamic().mass(4.0)` and `Events<Contact2d>` | The step is a rule the game places in its written order. Colliders stay detect-only on an entity with no body. In a match bodies are confirmed state, as a crowd is |
+| **Rigid bodies** | Out by the owner's scope (O4). Planned and parked for 2D on 20 December 2026 as [`SIM-2D` WP10 to WP13](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) | 1 | `scene.rules((apply_thrust, physics::step, crates_break))`, `Body2d::dynamic().mass(4.0)` and `Events<Contact2d>` | The step is a rule the game places in its written order. Colliders stay detect-only on an entity with no body. In a match bodies are confirmed state, as a crowd is |
 | **Data packs** | The year-one commitment (D4) | 5, 7 | `Game::new("Swarm").packs("packs")`, and in a rule `entities.spawn(kind.base.with(Health(kind.health)).at_point(p))` | A pack adds records without a recompile, and declares no prefab name: every name is still made in a `prefabs!` block. A new kind of enemy is a record that names a declared prefab as its base with the values that differ, which the game's rule applies as it spawns. The IDs and prefabs a pack names are checked as it is loaded, and the packs are part of the rule-set identity. New mechanics stay Rust |
 | **Water, clouds and weather** | When `WATERS` and `CLOUDS` are built | 5, 1 | `scene.water(Water::sea())`, and in a rule `level.water_height(x, z, tick)` | What one screen shows of it is `Screen<T>`. Where play depends on it, a rule asks the level |
 | **Host migration** | After the first release. Needs `SESSION` | 5 | `Multiplayer::players(1..=4).host_migration(true)` | Every machine already holds the whole world and steps it from input, so another takes over as host at a tick. No rule changes |
@@ -6836,7 +6844,7 @@ measurement or a collapse:
 
 ## The work packages
 
-The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. [The plan](PLAN.md) names each in build order, last changed on 19 December 2026 as set out below, and [the done-when file](DONE.json) holds
+The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. [The plan](PLAN.md) names each in build order, last changed on 20 December 2026 as set out below, and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -6853,6 +6861,14 @@ WP97 builds the site. WP79, WP80 and WP85 were cut to the 2D scene an SDK game c
 held for the valley walk moved, items unchanged, to WP94, WP95 and WP96, which stay parked where the old
 three stood, on deliveries [named with what has landed](#what-the-3d-observations-wait-for-wp94-to-wp96).
 The rest of the order is as set on 18 December.
+
+**Added on 20 December 2026, for the three demo games.** WP103 to WP113 are
+[what the three demo games asked for](#what-the-three-demo-games-asked-for-wp103-to-wp113), on the same words
+of the owner. Three bug fixes, WP103 to WP105, and the number and colour conversions, WP106, stand straight
+after WP85, ahead of WP99. WP99 gains one item, WP99.4, for zoom and an offset. WP56 moves from the end of
+the review fixes to stand after WP100, rewritten so that a level costs a picture the cells in view; it was
+not started. WP107 to WP113 stand after WP102, ahead of WP98. WP52's example of a key the SDK lacks changed
+from `Key::Shift` to `Key::Hyper`, since WP110 adds Shift. No other item, bar or `depends_on` changed.
 
 **Added on 19 December 2026, for the story-led 2D game.** WP99 to WP102 are
 [what the second outside game asked for](#what-the-story-led-2d-game-asked-for-wp99-to-wp102), on the owner's
@@ -8884,12 +8900,13 @@ because it changes what is sent.
 ### A binding is a value the compiler checks (WP52)
 
 Finding G2a-1 with S3a-2. `#[bind(Key::Space)]` is kept as text and looked up by name when the game runs. A
-misspelt key, a key the SDK does not have (`Key::Shift`), or a source of the wrong kind for the field
+misspelt key, a key the SDK does not have (`Key::Hyper`), or a source of the wrong kind for the field
 compiles, never fires, and nothing says so; the prompt shows the misspelling.
 
 - **Each binding is an expression of a public binding type, and the derive emits it as code** typed against
   its field: a `Button` takes a button source, an `Axis` an axis source, a `Stick` a stick source. So
-  `Key::Spcae`, `Key::Shift` and a key pair on a `Button` are compile errors that point at the attribute.
+  `Key::Spcae`, `Key::Hyper` and a key pair on a `Button` are compile errors that point at the attribute.
+  (`Key::Shift` was the example until [WP110](#more-keys-and-the-pointer-in-the-world-wp110) planned that key.)
 - **The value is what the game samples.** The input sampler reads the values the derive emitted. So whatever
   compiles works, including a path-qualified name (`thrum::Key::Space`) and a game's own `const`. The name
   shown in a prompt and stored in a remap is derived from the value.
@@ -8956,20 +8973,34 @@ swept against a crowd of 10,000, as the reference crowd does, cost about 120,000
 
 ### A level draws every tile it has, within a limit the scene sets (WP56)
 
-Finding G1a-1. A drawn tile takes a slot from a pool of the entity capacity plus 2,048. A level with more
-drawn cells than that (2,304 at the default capacity, counted across its layers) shows holes, with no error
-and no count.
+Finding G1a-1, and the swarm game's E9. A drawn tile takes a slot from a pool of the entity capacity plus
+2,048. A level with more drawn cells than that (2,304 at the default capacity, counted across its layers)
+shows holes, with no error and no count. The swarm game's 13,000-cell valley drew no ground at all until it
+raised `max_entities` to 16,000, and its headless test then took eight times as long.
 
-- **The limit is one declared number, and the sprite pass is prepared for it.** A scene's level draws at most
-  its tile limit of cells, counted across its layers: 16,384 unless `scene.level_tiles(n)` says otherwise,
-  beside `scene.level_shapes(n)`. The sprite pass's world capacity is declared when the scene is prepared and
-  does not change afterwards
-  ([RENDER-2D's sprite rows](../RENDER-2D/DESIGN.md#3-sprite-rows), "Both capacities are declared when the scene
-  is prepared"), and it counts and drops a row above it. So the host declares the entity capacity, the sprite
-  capacity and the largest tile limit of the game's scenes as that world capacity, and gives the tile pool
-  exactly the tile limit's share of it. Every slot the pool can hand out is one the sprite world holds. The
-  pool, the declared capacity and the refusal below read the one number; the `+ 2,048` goes. A game with no
-  tiles declares no tile rows, as now.
+Rewritten on 20 December 2026, before any of it was built. The first plan gave every drawn cell a row of
+the sprite world, so a picture's work grew with the level. Godot's `TileMapLayer`, Unity's Tilemap Renderer
+and `bevy_ecs_tilemap` all draw a map by the part in view, and so does this.
+
+- **A picture is given the cells its view shows, and no others.** A level's drawn cells are no longer world
+  rows. For each picture the SDK finds, on each tile layer, the cells the picture's view covers, grown by
+  one cell on each side, and gives the renderer a row for each as
+  [frame rows of the one draw](../RENDER-2D/DESIGN.md#3-sprite-rows), which that pass already takes at a
+  crowd's count. So a map many screens wide costs a picture what one screen of it costs, a game with no
+  screen builds no tile row at all, and a tile takes no entity and nothing of `max_entities`. No file of
+  `thrum-render` changes.
+- **What a picture shows is what it showed.** A cell's row has the frame, tint, place, layer and sort value
+  its world row had, and joins its neighbours with no seam, since a tile frame's join is the frame's own.
+  On a layer that holds only tiles the picture is the same. On a layer tiles share with sprites, a cell is
+  ordered among them as any frame row is, exactly and with no band. A lit scene lights it, the scene's
+  shader shades it, and [frame inspection](#the-layers-of-a-2d-frame-wp79) still names its level and cell.
+- **The limit is one declared number, and the sprite pass is prepared for it.** A scene's level holds at
+  most its tile limit of drawn cells, counted across its layers: 16,384 unless `scene.level_tiles(n)` says
+  otherwise, beside `scene.level_shapes(n)`. The most a view can show is the whole level, so the host
+  declares the sprite capacity plus the largest tile limit of the game's scenes as the pass's frame-row
+  capacity, and no tile row can be dropped. That capacity is storage and not work. The refusal below and
+  the declared capacity read the one number; the pool and its `+ 2,048` go. A game with no tiles declares
+  no tile rows, as now.
 - **A level over the limit is refused where it is made, so one never reaches the screen.** The level changes
   only by a rule's `load` and `add_tiles`, and by a world image (a join or a save). `load` and `add_tiles`
   count the drawn cells the level would have and refuse a level over the limit as they refuse a piece over
@@ -8980,18 +9011,16 @@ and no count.
   limit is part of the rule-set identity, as `level_shapes` is; that changes each game's identity once, in
   the release that carries WP51's change.
 - **A limit the device cannot hold is refused at start-up.** The renderer's own check of the row storage
-  against the device's storage binding size (`row_storage` in `thrum-render`'s `sprite/pass.rs`,
-  `RenderError::SpriteRowStorageLimit`) is the only limit above the declared one. The SDK does not compute a
-  second: it reports that refusal as the game's start-up error, naming the scene with the largest tile limit,
-  that limit and `level_tiles`.
-- **Why not storage that grows with the level.** It would change the sprite pass's fixed capacity, which is
-  `RENDER-2D`'s contract and `thrum-render`'s code, for a number a game maker can state. `max_entities` and
-  `level_shapes` are declared the same way. No file of `thrum-render` changes in WP56.
+  against the device's storage binding size (`RenderError::SpriteRowStorageLimit`) is the only limit above
+  the declared one. The SDK does not compute a second: it reports that refusal as the game's start-up
+  error, naming the scene with the largest tile limit, that limit and `level_tiles`.
 - **The range:** at the default limit, a level of 2,304 drawn cells and of 16,384; at a declared limit of
-  120,000, a level of one layer of 100,000 drawn cells (a 1,000 by 100 map filled) and of three layers of
-  40,000; a level swapped for a larger one while the game runs, and back; one cell over the limit.
-- A measurement, not a pass condition: the frame time of a tile game at the default limit with a 2,304-cell
-  level, before and after, since the prepared world capacity rises from 2,816 rows to 16,896.
+  120,000, a level of one layer of 100,000 drawn cells and of three layers of 40,000; a view of 40 by 23
+  cells and a view of the whole level; a view that crosses 300 cells, and one that zooms; a level swapped
+  for a larger one while the game runs, and back; one cell over the limit.
+- Records, not pass conditions: the time of a picture and of a headless test with a 282 by 46 level beside
+  the same with a 40 by 23 level. If the cells in view are ever what costs, the SDK keeps a view's rows
+  until the view crosses a cell, which changes nothing above.
 
 ## An agent's change-and-see loop (WP90, with WP30 and WP93)
 
@@ -9738,7 +9767,8 @@ the owner's test: engine or game, by what Godot, Unity, Unreal and Bevy do.
 | 4 | A fade between chapters and a flash, over the whole screen | A `ColorRect` on a `CanvasLayer` | A UI `Image` | `StartCameraFade`, or a UMG image | A full-screen UI node | **Engine**, for the fill: all four give a game a rectangle over everything. **Game**, for the fade's timing: three of the four leave it to a tween or a script, and a frame function already reads every clock. This design named `ui.fade(colour, amount)` and no work package built it. WP101 |
 | 5 | Backdrop layers that move more slowly than the level | `Parallax2D` | By script | By hand | By hand | **Engine**, by a narrow margin: one of four ships it. It is taken for two reasons. A layer has to be placed from the view the picture is drawn with, after the rig's follow, its bounds and its shake, and a frame function runs before the rig settles (at `83f8e47fb` the play host runs a picture's frame functions and then `camera_for_picture`), so the game's own layers, drawn from the camera's centre, trail the level by a picture. And this design named `scene.backdrop(Backdrop::new(..).parallax(0.3))` on 27 November. Which layers a level has, and their art, are the game's. WP102 |
 
-Entries 6 to 12 of the game's file were not in the task and are not planned here.
+Entries 6 to 17 of the game's file are weighed in
+[what the three demo games asked for](#what-the-three-demo-games-asked-for-wp103-to-wp113).
 
 **The order** is by how much each blocked the game, and by the lead's task: the camera first, then the sheets,
 both of which the game called moderate blocks, straight after WP85. The fill and the backdrops, which the
@@ -9759,7 +9789,6 @@ words, each settled in the section named:
 - A fade lies under the interface unless it says `.over_interface()`
   ([the fill](#a-fill-over-the-whole-screen-wp101)).
 - Backdrop layers sit behind the level only ([backdrops](#backdrop-layers-wp102)).
-- The game's entries 6 to 12 are not planned yet.
 
 **Where a builder starts.** WP99: the rig is `crates/thrum/src/frame/camera.rs`. WP100: the SDK's sheet cook
 is `crates/thrum-cook/src/sheet/sdk.rs` and the catalog is `tools/thrum-cli/src/catalog.rs`; `RENDER-2D`'s
@@ -9780,9 +9809,9 @@ camera's line in the scene, and a number a frame function changes through `Scree
 | `camera.shake(amount)` | The view is displaced by up to `amount` world units on each axis, differently in each picture, dying away over the rig's `shake_time`, 0.4 seconds unless the game sets it. A shake asked for while one plays takes the larger of the two and starts its time again; shakes do not add |
 
 - **One order, in every picture.** The followed point as this picture shows it, between ticks and predicted;
-  the lead; the dead zone; the damping; an ease, if one is playing; the bounds; then the shake, held inside
-  the bounds. So bounds are never broken by a lead or a shake, and at a level's corner a shake moves only the
-  way it can.
+  the lead; the dead zone; the damping; an ease, if one is playing; [the offset and the zoom](#zoom-and-an-offset-on-the-2d-rig-wp994);
+  the bounds; then the shake, held inside the bounds. So bounds are never broken by a lead, a zoom or a
+  shake, and at a level's corner a shake moves only the way it can.
 - **A shake is on top of the rig and never changes it.** When it ends, the view is where it would have been
   with no shake. It plays on this screen's clock, in a pattern that depends only on that clock, so a replayed
   capture shakes the same way. It moves the world's picture and not the interface.
@@ -9791,8 +9820,10 @@ camera's line in the scene, and a number a frame function changes through `Scree
 - **Everything is this screen's.** Two players of one match have two rigs. A rule still cannot read a camera,
   the world's digest does not depend on one, and `Camera2d::exactly` still shows its rectangle and no more.
 - **Reading it back.** `camera.view()` is the rectangle the last picture showed, which the reference already
-  named and a backdrop or a culling frame function needs. The test screen answers it.
-- `rig().bounds`, `rig().dead_zone`, `rig().look_ahead` and `rig().shake_time` are the rig's numbers, changed
+  named and a backdrop or a culling frame function needs. The test screen answers it. Read inside a frame
+  function it is this picture's rectangle before any shake, since
+  [the rig settles before frame functions run](#a-camera-that-follows-in-every-picture-wp103).
+- `rig().bounds`, `rig().dead_zone`, `rig().look_ahead`, `rig().shake_time`, `rig().zoom` and `rig().offset` are the rig's numbers, changed
   as `rig().damping` is: a new room sets new bounds and the rig goes on working.
 
 The amounts are world units and seconds, as `Camera2d::fit(24.0, 18.0)` and `.damping(seconds(0.15))` are,
@@ -9885,3 +9916,236 @@ it once for each layer, from the farthest to the nearest.
 
 Layers in front of the level, a layer that scrolls by itself, and a change of scale with depth are not
 built: the game asked for "a far sky, a headland and the village moving more slowly than the playfield".
+
+## What the three demo games asked for (WP103 to WP113)
+
+20 December 2026. Three games were built on the SDK from outside the engine, all pinned at `08d8d3124`: the
+story-led platformer "Last Light at Gull Point" (S below), the systems game "Waterbearer" (W) and the swarm
+game "Emberline" (E). [The first batch](#what-the-story-led-2d-game-asked-for-wp99-to-wp102) answered S1 to
+S5. This is the rest, under the same words of the owner: decide engine or game by what Godot, Unity, Unreal
+and Bevy do. S, W and E numbers are the entries of each game's `ENGINE-FEEDBACK.md`: S2's addendum and S6 to
+S17, W1 to W11, and E1 to E14. E15 to E17 of the swarm game's file were not in the task and
+are not weighed here.
+
+### Bugs: the engine does not do what this design says
+
+No engine-or-game question arises. Each is fixed first.
+
+| Entries | What happens | Fixed in |
+|---|---|---|
+| S2 addendum, W3, E12 | A camera that follows does not follow in every kind of picture. The headless test screen never settles the rig, so `centre()` and `drawn_sprites` stay where the scene started. A trace's picture skips the follow, so the camera sits at the origin. A frame function reads the last picture's centre | WP103 |
+| S17, W11, E12 | `thrum trace` gives up on a recording's later ticks with `T0902 the game did not answer trace_prepare`: the tool waits a fixed 15 seconds for a replay whose length grows with the tick. A recording a test wrote after `go_to` does not replay (`T0401 digest mismatch at committed tick 1`). Two traces at once fail on the cook store's lock | WP104 |
+| S13 | Once a test has used `game.screen()`, `steer`, `hold` and `press` do nothing, with no error | WP105 |
+| E10 | A `Music` record with no `loop_from` loops, where [the book](../../sdk/sound.md) says it plays once | WP105 |
+| S14 | `thrum shot target/shot.png` fails where the folder is missing, and its error names no path | WP105 |
+
+### Engine or game
+
+| Entries | Asked | Godot 4 | Unity | Unreal | Bevy | The call |
+|---|---|---|---|---|---|---|
+| S12, W2, E1 | A rule's `Num` and `Vec2` as floats in a frame function | One float type | One float type | One float type | One float type; fixed-point crates give `to_num` | **Engine.** [Section 8](#8-numbers) named `.f32()` on 27 November and nothing built it, so all three games wrote `(n * 4096).to_i32() as f32 / 4096.0`. WP106 |
+| W9 | `-=` and `*=` on vectors, `powi` | Yes | Yes | Yes | Yes | **Engine.** WP106. `exp` and `powf` are **not planned**: the profile has no exactly rounded form of them, and one falloff curve is a table or a polynomial in the game |
+| W5 | A colour written as an art tool gives it | `Color("#efe6d2")`, `Color8` | `Color32`, `ColorUtility` | `FColor::FromHex` | `Color::srgb`, `Srgba::hex` | **Engine.** `Color::rgb` takes linear values and said only "straight RGBA components". WP106 |
+| W3, E3 | Zoom and an offset on a following camera | `zoom`, `offset` | Orthographic size, tracked object offset | `OrthoWidth`, socket offset | The projection's `scale` | **Engine.** All four. Added to WP99 as WP99.4. E3's shake and W3's lead are WP99 already |
+| E9 | A tile level that costs what the view shows, with a budget of its own | `TileMapLayer`, drawn by quadrant | Tilemap Renderer, chunk mode | Paper2D tile maps | Not shipped; `bevy_ecs_tilemap` draws chunks | **Engine.** Every tile renderer in use costs a picture its visible cells. [WP56](#a-level-draws-every-tile-it-has-within-a-limit-the-scene-sets-wp56) is rewritten to that and moved up |
+| S7, W9, E7 | `Phase` in a frame function | Any script reads any state | The same | The same | `State<S>` in any system | **Engine.** [R4](#r4-what-a-frame-function-may-take) lists `Phase<P>` and it does not compile. WP107 |
+| S7, E11 | More than six parameters, in a bundle | — | — | — | `#[derive(SystemParam)]` | **Engine.** [Section 9](#9-frame-functions-looks-and-the-interface) says a struct of frame parameters is one. WP107, with an error that names the limit |
+| E5 | Which player this screen is | `multiplayer.get_unique_id()` | `NetworkManager.LocalClient` | `GetFirstLocalPlayerController` | A marker component, by hand | **Engine.** R4 names `Me`, and only the test harness has it. WP107 |
+| S8, W4 | Helper modules for rules, and the art catalog in a rule | Any script preloads another | Any assembly | Any module | Any module | **A docs fix and a clearer refusal, not new engine work.** [Section 1](#1-a-game-one-crate-one-package-one-value) already makes the rules module `src/rules.rs` or `src/rules/` and everything under it, checked beside the catalog. The book says only `src/rules.rs`, so both games put helpers outside it. Code outside the module stays out of a rule's reach: the check holds what a rule calls to the profile, which is what makes one recording give one result on every device, and no leading engine promises that. WP108 |
+| S10 | A frame and a clip of one name in a sheet | Separate namespaces | Separate | Separate | — | **The refusal stays**: a sheet's catalog module has one constant for a name, with the kind in its type. The message must say what to rename, and `thrum check` must say it first. WP108 |
+| E14 | Write the asset catalog without starting the game | `--import` | A batch-mode reimport | The cook commandlet | — | **Engine.** `thrum cook`. `thrum check` stays read-only. WP108 |
+| S17, W11 | Pictures at many ticks from one replay | Movie Maker mode writes every frame | Recorder, at an interval | Movie Render Queue; replays scrub | — | **Engine.** WP109 |
+| E12 | Seek a recording from a kept snapshot | — | — | Replays hold checkpoints | — | **Not planned.** A recording stays its inputs, so it stays small and portable (D1). With WP104 a replay runs as a test's does, and WP109 takes every picture from one replay. If WP104's record shows a replay much slower than the test that made it, a planner returns to this |
+| W11 | A recording that a rules edit makes unreadable | — | — | Replays are tied to a build | — | **By design.** A replay reproduces digests only under the rules it was made with. `play_recording` in a test applies the inputs under new rules where they still fit ([section 13](#13-tests-without-a-window-recordings-and-pictures)). WP104 makes the error and the book say so |
+| W11 | `thrum run --offscreen --replay` | | | | | **Not built.** `thrum trace` is the one way to a recording's pictures, and WP109 gives it many |
+| W10 | A ninth sheet found only by a replay | | | | | Answered by [WP100](#a-games-sheets-are-packed-wp100): the count is reported by `thrum check` |
+| E8 | A sheet whose frames differ in size | `AtlasTexture` regions | The Sprite Editor's free slices | Extracted sprites | Atlas layouts from rectangles | **Engine, and not planned now.** The game wanted it to save sheet slots. With WP100 a sheet for each size costs no slot. It waits for a game that still asks |
+| W8 | The pointer's place in the world, for aiming | `get_global_mouse_position()` | `Camera.ScreenToWorldPoint` | `DeprojectScreenPositionToWorld` | `Camera::viewport_to_world_2d` | **Engine** for the conversion on the screen, which R4 names as `camera.world_point(&pointer)`. **Game** for what carries it to a rule: a `Heading`, a `Stick` or a command, which the wire already has. No new kind of action. WP110 |
+| S11 | Shift, digits and punctuation as keys | Every key | Every key | Every key | `KeyCode` | **Engine.** WP110 |
+| S9 | An enum in a content record | Exported enums | Serialised enums | `UENUM` in data assets | Reflected enums | **Engine.** WP111 |
+| E13 | Several players on one machine and one screen | Input by device, by hand | `PlayerInputManager` | Local players | Gamepads as entities | **Engine.** All four give each device to a player. WP112 tries the calls and WP113 builds them. [`SPLIT-SCREEN`](../SPLIT-SCREEN/DESIGN.md#local-input-and-sound-wp2-and-wp3) WP2 plans the same binding of a pad to a player for two views, behind the showcase; the planner who gives WP113 its items settles the two as one |
+| W1 | 2D rigid bodies with contact events | `RigidBody2D` | `Rigidbody2D` | Chaos, held to a plane | Not shipped; `avian2d`, `bevy_rapier2d` | **Engine**, and the owner's O4 keeps rigid bodies out of the first release, so [`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) plans it parked |
+| S6, W6, E2 | Interface text with a style, images and the game's fonts; text in the world | `Label`, themes, `FontFile`, `TextureRect` | TextMeshPro, UI Toolkit | UMG | `Text`, `TextFont`, `ImageNode`, `Text2d` | **Engine.** [`GAME-UI`](../GAME-UI/DESIGN.md#what-the-three-demo-games-asked-for-wp7-to-wp9) WP7 to WP9 |
+| S15, S16, W7 | Rectangles, lines and circles; particle effects | `draw_rect`, `Line2D`, `GPUParticles2D` | `LineRenderer`, Particle System | Canvas draws, Niagara | `Mesh2d`; not shipped, `bevy_hanabi` | **Engine.** [`RENDER-2D`](../RENDER-2D/DESIGN.md#what-the-three-demo-games-asked-for-wp16-and-wp17) WP16 and WP17 |
+
+E4's lights and additive sprites are [`RENDER-2D`](../RENDER-2D/DESIGN.md#10-light-and-darkness) WP12 and
+WP13, and E8's sheet count is WP100.
+
+### The order
+
+Bugs first, then what every game met on its first day, then the high ones. In this module: WP103, WP104 and
+WP105 (bugs), WP106 (numbers and colours, which all three games worked round in every frame function), then
+WP99 and WP100 as the first batch placed them, then WP56 (tiles, which the swarm game called high). WP107 to
+WP111 follow WP102, and WP112 and WP113 follow them. Text, shapes, particles and bodies are built in their
+own modules at the same time, under [seam rulings](../ARCHITECTURE.md#the-second-batch-from-all-three-games),
+so this module's queue does not hold them back. The plan file carries the order as an assumption.
+
+Each is proved as an outside game meets it: a game made with `thrum new` outside the checkout, the public
+API alone, and the book.
+
+### What the owner can overturn in the second batch
+
+The plan file carries the order as its assumption. These are the planner's other readings:
+
+- A game's helper modules go under `src/rules/` and stay held to the rules check
+  ([shared code](#shared-code-and-a-tool-that-says-what-is-wrong-wp108)).
+- `exp` and `powf` on `Num`, recordings with checkpoints, sheets with frames of mixed sizes, a replay under
+  `thrum run` and a world-point action are not planned ([the calls](#engine-or-game)).
+- A machine seats up to four local players on one screen, outside an online match, and WP113 gets its
+  items after WP112's trial ([local seats](#several-players-on-one-machine-wp112-and-wp113)).
+- WP56 refuses a level over its scene's declared tile limit, and tile storage does not grow
+  ([tiles](#a-level-draws-every-tile-it-has-within-a-limit-the-scene-sets-wp56)).
+
+**Where a builder starts.** WP103 to WP105 are bugs. WP103: the follow is `camera_for_picture` in
+`crates/thrum/src/game/play/hosted/camera.rs`. WP104: the tool's wait is `DEADLINE` in
+`tools/thrum-cli/src/mcp.rs`. WP56: no file of `thrum-render` changes. WP109 uses WP104.3's outside game and
+its recording. WP112 proves call shape only and writes its friction in the log, for a planner.
+
+### A camera that follows, in every picture (WP103)
+
+At `bfb98d0f3` the follow is settled by `camera_for_picture`, which the window's draw and the trace's draw
+call and the headless test screen never does. A trace's picture is frozen and skips it. And the play host runs
+a picture's frame functions before it.
+
+- **One settle, for every kind of picture.** The test screen's picture, a window's, `thrum shot`'s, an MCP
+  picture and both pictures of a trace settle the rig by the same step, from the world as that picture
+  shows it.
+- **The rig settles before the scene's frame functions run.** So `centre()`, and [`view()`](#the-2d-camera-rig-wp99)
+  once WP99 builds it, read in a frame function are this picture's, before any shake. A frame function that
+  moves the camera itself (`centered_on`, `ease_to`, `rig().follow`, a rig number) changes the picture that
+  made the call, as now. Read by a test after a picture, both are what that picture showed.
+- **The first picture is on its target.** The first picture of a scene, the first after the followed thing
+  changes, and a picture with no picture before it in its run (a shot, an MCP picture after paused steps, a
+  trace's) are at the followed point with no ease from where the scene's camera started.
+- Nothing of the world changes: a rule still cannot read a camera and the digest does not depend on one.
+- [Backdrop layers](#backdrop-layers-wp102) are still placed by the engine. A frame function now reads
+  this picture's view, but before its shake, and a layer must be placed after it.
+
+### A whole game's recording replays and traces (WP104)
+
+- **The tool waits on progress, never on a fixed time.** While it replays to the tick asked for, the game
+  reports the tick it has reached. The tool gives up only when no tick has been committed for its silence
+  deadline, and then says the tick reached and the tick asked for. A long recording is not a failure.
+- **The replay before the tick encodes no picture.** It runs the recorded screen events, which screen state
+  needs, and submits nothing until the pictures asked for. WP104 records its ticks a second beside
+  `play_recording`'s on the same file. That is a record and not a pass condition.
+- **A recording a test writes always replays.** A change a test makes between ticks (`go_to`,
+  `go_to_phase`, `spawn`, `despawn`, `set`, `set_resource`, `restore`, and a `run` that changed the world)
+  starts the recording again from the world as the change left it, as it already starts the history `rewind`
+  reaches. The recording then holds that world's image in place of its seed and first scene, which is how
+  [a recording begun at a code reload](#13-tests-without-a-window-recordings-and-pictures) starts, and its
+  first tick is the tick of the change. A trace of an earlier tick is refused with the recording's first
+  tick. So a test may `go_to` a late scene and record from there, which is the `--scene` W11 asked of
+  `thrum trace`.
+- **A second trace waits for the cook store.** A tool that finds the store locked by a live process waits
+  for it and says so on one line. It takes the lock from a process that is gone.
+- **A recording made under other rules says so**: the refusal names both rule-set identities and says to
+  record again, or to replay the inputs under the new rules with `play_recording` in a test.
+
+### Three traps (WP105)
+
+- **A test's controls and its screen's keys are two devices of one player.** `hold`, `press` and `steer` on
+  a `TestGame` act whether or not the test has used `game.screen()`, and combine with keys pressed on the
+  screen by the rule the sampler already has for a keyboard and a pad bound to one action.
+- **A track with no `loop_from` plays once**, as the book says, and is then silent. `loop_from: 0.0` loops
+  the whole track. The cooker's record for a game's music is `thrum-cook`'s, in
+  [`AUDIO`'s](../AUDIO/DESIGN.md) files: WP105 changes that one default under
+  [the track's ruling](../ARCHITECTURE.md#the-second-batch-from-all-three-games), and gives `loop_from` to
+  every template and kit track that is meant to loop.
+- **`thrum shot <path>` writes at that path under the folder the command was run from**, making the folders
+  it needs. A path it cannot write fails with the absolute path and the system's reason.
+
+### Numbers and colours on the screen (WP106)
+
+- `Num::f32()` is the float the `Num` holds. `Vec2::f32()` is `[f32; 2]` and `Vec3::f32()` is `[f32; 3]`,
+  the forms the frame calls take and `centre()` returns. `Vec2f` stays a name nothing builds yet.
+- **They are the screen's.** [The rules check](#8-numbers) refuses `.f32()` in a rule by line, as it refuses
+  any float there.
+- `Vec2` and `Vec3` take `-=`, `*=` and `/=`. `Num::powi(n)` is repeated multiplication in one fixed order,
+  each product rounded once, so it gives the same bits on every device.
+- `Color::rgb` takes linear values, and its documentation says so. `Color::srgb(r, g, b)` and
+  `Color::hex(0xefe6d2)` take what an art tool shows. All three are `const`. The book's first colour is
+  written with `hex`.
+
+### Zoom and an offset on the 2D rig (WP99.4)
+
+Two more words on [the rig](#the-2d-camera-rig-wp99), each a number a frame function changes through
+`rig()`.
+
+| A game writes | The rig does |
+|---|---|
+| `.zoom(z)` | Shows the camera's rectangle divided by `z` on each axis about the same centre: at 2 everything is drawn twice as large. It is taken as set, with no ease, so a game that zooms with speed smooths the number itself. A value outside 0.01 to 100, or not finite, takes the nearest end |
+| `.offset(x, y)` | Centres the view that far, in world units, from where the follow, the lead, the dead zone and the damping put it |
+
+In the rig's one order the offset and the zoom come after the ease and before the bounds, so a zoomed or
+offset view still lies inside its bounds, and the shake is still last.
+
+### A frame function's parameters (WP107)
+
+- `Phase<P>` is read in a frame function as a rule reads it, as of the newer tick of the pair.
+- A `#[derive(Params)]` struct of frame parameters is one parameter. A function takes six, each of which
+  may be a bundle, and a bundle may hold another. A bundle that holds a rule's parameter (`ResMut`,
+  `Entities`) is a compile error in a frame function that names the field's type.
+- `Me` gives `player()` and `character()`: the player this screen is, on a machine alone, in a match and
+  in `screen_of(player)`.
+- A function of seven parameters fails with an error that says a frame function, or a rule, takes at most
+  six and names `Params`. Until now it read as a wrong parameter type.
+
+### Shared code, and a tool that says what is wrong (WP108)
+
+- **Shared code goes under `src/rules/`.** A module there (`src/rules/sky.rs`, declared in `src/rules.rs`)
+  is rule code, held to the profile, and a frame function uses it as `crate::rules::sky`. A rule names art
+  by the catalog, `crate::art::fx::DISC`. The book's rules chapter says both and why.
+- **`thrum check` reports a rule's import from outside the rules module** as one finding with a code, the
+  file and line and "move it under `src/rules/`", and `thrum run` and `thrum shot` stop on the same finding
+  before they cook or launch. It was a compiler error that showed first in `thrum shot`.
+- **A frame and a clip of one name**: one finding from `thrum check` that names the sheet's file, the name
+  and both uses, and says to rename one.
+- **`thrum cook`** cooks a game's assets and writes `src/art.rs`, and starts nothing. `T0612` names it.
+  Run twice, the second changes no file.
+
+### One replay, many pictures (WP109)
+
+`thrum trace <recording> --pictures <dir> --ticks 600,1800,3000`, or `--every 600`, replays once and writes
+one picture for each tick named, at that tick with nothing between ticks, and an index of tick, scene, file
+and submission. It gives no report of an input: that is `--tick`, which stays as it is and is refused beside
+`--ticks`. A tick past the recording's end is named, and the pictures before it are still written.
+`thrum mcp` has the same as `trace_pictures`. Each picture is the one `--tick` gives for that tick.
+
+### More keys, and the pointer in the world (WP110)
+
+- **Keys.** `Key` gains `Shift`, `Control` and `Alt` (either side), `Digit0` to `Digit9`, `Minus`, `Equal`,
+  `BracketLeft`, `BracketRight`, `Backslash`, `Semicolon`, `Quote`, `Comma`, `Period`, `Slash`, `Backquote`,
+  `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown` and `CapsLock`. A key is a place on
+  the keyboard, as Godot's physical keys and the web's `code` are, so WASD is the same four keys on every
+  layout. A browser's and the system's own shortcuts still act, and the book says which to avoid.
+  `Key::Shift` was [WP52](#a-binding-is-a-value-the-compiler-checks-wp52)'s example of a key the SDK lacks.
+  Its example is now `Key::Hyper`.
+- **The pointer in the world.** `camera.world_point(&pointer)` on `Screen<Camera2d>` is the world place
+  under the pointer in this picture's view, and `camera.screen_point(world)` is its inverse. A frame
+  function carries it to the rules as a `#[sent]` `Heading` or `Stick`, or in a command. The book shows aim
+  at the cursor and click to move.
+
+### Enums in content (WP111)
+
+A `#[derive(Data)]` enum is a permitted field of a content record: unit variants written by name, and
+variants that hold permitted fields. A misspelt variant fails the content check with the file, the line,
+the field and the nearest variant. A variant's name is part of the rule-set identity.
+
+### Several players on one machine (WP112 and WP113)
+
+What is proposed, for WP112 to try in two small programs before anything is built:
+
+- **A machine may seat several players.** A game says how many (`.local_players(1..=4)`). A device that
+  holds no seat takes the lowest free one when its player presses its join button: the keyboard and
+  pointer are one device, and each pad is one. The world sees `PlayerJoined`, as for any join.
+- **Each seat samples its own device**, at the tick boundary, into that player's own action maps. A pad
+  that goes is its seat away for the grace, and the seat is taken back by a press of join.
+- **One screen.** `Me` is the screen's first local player, who owns its pause and menus. `LocalPlayers`
+  lists the seats on this machine, and a frame function reads another seat's map and answers another
+  seat's offer by naming the player. How the camera frames them is the game's: it sets the centre and the
+  zoom.
+- A view for each player is [`SPLIT-SCREEN`'s](../SPLIT-SCREEN/DESIGN.md). Several seats of one machine
+  inside an online match are not built.
+
+WP113 gets its items from a planner once WP112's friction is in the log.

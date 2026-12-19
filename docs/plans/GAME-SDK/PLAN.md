@@ -8,15 +8,14 @@
 - Assumption: One to four repeating layers per surface plus independent wetness covers the first valley.
 - Assumption: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting stay the owner's, and the checkout keeps `cargo play` until WP10.
 - Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain draws and collides from one source, solid-shape edits apply on restart and appearance edits live, and pads run on Mac and Chrome, touch on phones.
-- Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links need a configured game page (typed codes wait for text fields), [code reload](DESIGN.md#code-that-reloads) keeps or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP8.
+- Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links need a configured game page (typed codes wait for text fields), [code reload](DESIGN.md#code-that-reloads) keeps or re-enters solo worlds by compatibility, Mac exports are unsigned and `--ios` exports target the simulator.
 - Assumption: a game's rules may use no atomics, locks, lazy statics, thread-locals or unsafe code, as `SIM-2D` WP4 refuses them for engine rule packages.
 - Assumption: WP51 changes every save, recording and join-image identity once; none made before it loads.
-- Assumption: WP56 refuses a level over its scene's declared tile limit; tile storage does not grow.
 - Assumption: rules can read the solved water sample. A plant’s unsigned variation seed selects an entry in the family’s declared order by remainder.
 - Assumption: local ground starts with disjoint rectangular patches at twice or four times base resolution, feathered to base heights at the perimeter.
-- Assumption: dev `.ron` edits keep the world unless solid level geometry changed; foreground Mac reload focus moves to WP93.
+- Assumption: dev `.ron` edits keep the world unless solid level geometry changed.
 - Assumption: frame inspection ships for today's 2D scene first; the tool prints its book offline.
-- Assumption: the story-led game's WP99 and WP100 go ahead of WP79, and WP101 and WP102 after WP47; [its other choices](DESIGN.md#choices-the-owner-can-overturn) stand.
+- Assumption: demo-game work is ordered as below, bugs first; [batch one's](DESIGN.md#choices-the-owner-can-overturn) and [batch two's](DESIGN.md#what-the-owner-can-overturn-in-the-second-batch) other choices stand.
 
 ## WP1 Scenes, phases and rules in Rust: done
 
@@ -155,14 +154,24 @@
 
 [Design](DESIGN.md#what-a-frame-cost-wp85)
 
-Built but for the GPU split ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP85-handoff.md),
-[seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8)). CPU cases go under `frame_costs::span_split`.
+## WP103 Follow camera in every picture
+
+[Design](DESIGN.md#what-the-three-demo-games-asked-for-wp103-to-wp113) for WP103–WP113;
+[WP99–WP102](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102).
+
+## WP104 Whole-game recordings trace
+
+## WP105 Three traps fixed
+
+## WP106 Screen numbers and colours
 
 ## WP99 A 2D camera keeps to its level
 
-[Design](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102) for WP99–WP102.
-
 ## WP100 Any number of sprite sheets
+
+## WP56 Tiles cost by view
+
+[Design](DESIGN.md#a-level-draws-every-tile-it-has-within-a-limit-the-scene-sets-wp56)
 
 ## WP79 An agent sees what drew each pixel of a 2D frame
 
@@ -170,15 +179,31 @@ Built but for the GPU split ([handoff](../../../.orchestrate/evidence/GAME-SDK/W
 
 ## WP47 Structural edits cannot alias components in the next rule
 
-WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56).
+[Design](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56) for WP47–WP55.
 
 ## WP101 A fade over the whole screen
 
 ## WP102 Backdrop layers behind the level
 
+## WP107 Frame parameters
+
+## WP108 Shared rules code; `thrum cook`
+
+## WP109 Many-tick trace pictures
+
+## WP110 Keys; pointer in world
+
+## WP111 Content enums
+
+## WP112 Local seats trial
+
+## WP113 Local seats
+
+Items follow WP112.
+
 ## WP98 A watched game started with the display asleep still draws
 
-[How to take it](DESIGN.md#docking-experiment-handoff-for-game-sdk).
+[Handoff](DESIGN.md#docking-experiment-handoff-for-game-sdk)
 
 ## WP48 Unreadable saves survive startup and players see a warning
 
@@ -195,8 +220,6 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 ## WP54 Failed hosting preserves solo play and reconnects restore seats
 
 ## WP55 Swept shots test only nearby bodies
-
-## WP56 Levels draw every tile within the limit and reject overflow
 
 ## WP86 Two outside projects try painting and sampling ground
 
@@ -270,7 +293,7 @@ Reuse WP73’s walk and profiles.
 
 ## WP96 A maker sees which valley systems cost time and memory
 
-Parked with WP94 and WP95: [what they wait for](DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96).
+[Why WP94–WP96 wait](DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96)
 
 ## WP78 A maker previews a change by ID, family or region
 
@@ -298,7 +321,7 @@ Repeat [the crossing](DESIGN.md#grounded-instances-on-return) on real WP84 admis
 
 ## WP35 Three games demonstrate navigation, herd movement and foot planting
 
-[What WP35 to WP41 and WP44 need](DESIGN.md#the-work-packages).
+[Design](DESIGN.md#the-work-packages) for WP35–WP41, WP44.
 
 ## WP36 Three games demonstrate decisions, memory, turn-taking and distant sleep
 

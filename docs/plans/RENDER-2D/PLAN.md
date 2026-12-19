@@ -50,6 +50,13 @@ Before building, read the [module interfaces](DESIGN.md#interfaces),
   `draw.light` and `Screen<ShaderInputs>`, in `GAME-SDK`'s reference.
 - Assumption: The look of a lit 2D scene is judged against Hollow Knight's lamplit dark and the dark rooms
   of Celeste's Mirror Temple.
+- Assumption: Of what the three demo games asked, drawn shapes and particle effects are this module's
+  (WP16 and WP17). Particles that collide, leave trails or give birth to others, a gradient rectangle and
+  a looping effect as a look on an entity wait for a game to ask.
+- Assumption: A particle is born once and worked out from its birth for each picture, on the CPU. A scene
+  holds 4,096 live particles unless it says otherwise, and a local setting lets a person ask for fewer.
+- Assumption: Particle effects are judged against the rain of Hollow Knight's City of Tears and the dust of
+  Celeste's dash and landing.
 
 ## WP1 A game selects a 2D scene, and sprites reach the screen through the game's own frame with no sky, shadow or light work, on the Mac and in Chrome: done
 
@@ -91,18 +98,9 @@ Before building, read the [module interfaces](DESIGN.md#interfaces),
 
 [Review](../../../.orchestrate/evidence/RENDER-2D/WP10-review.md)
 
-## WP11 Every documentation example in the engine passes when run, and the sprites guide's test example works as printed
+## WP11 Every documentation example in the engine passes when run, and the sprites guide's test example works as printed: done
 
-Main's `workspace-tests` failed at `b2d76f9f1`: the example on `TestScreen::sprite_look`, which WP9 added,
-spawns a `Sprite` in a test game where no rule or frame function names `Sprite` and nothing registers it, so
-the spawn is refused with T0301. `./dev check` let it through because it runs no documentation example: it
-compiles the guides' Rust blocks and runs the changed packages' fast tests, doc tests run only in
-`workspace-tests` on main every four hours, and WP9.4 asked only that the examples compile. The refusal is the
-SDK's documented rule, which `GAME-SDK` owns, so it and the public names stay as they are and the example is
-what changes. The planner ran every package's doc tests at `21b621539` without stopping at the first failure:
-this example is the only one that fails, and it passes once the game registers `Sprite`. The sprites guide's
-own test example has only ever been compiled in this repository, which is why WP11.2 asks for it to be run.
-[WP11 items](DONE.json) · [handoff](DESIGN.md#proof-and-builder-handoff)
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP11-review.md)
 
 ## WP12 A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew
 
@@ -128,3 +126,13 @@ maturity ledger. [WP14 items](DONE.json)
 
 [Mechanism 11](DESIGN.md#11-values-a-game-gives-its-shader), on the hook `GAME-SDK` WP90 built, under
 [seam ruling 6](../ARCHITECTURE.md#seam-rulings-for-render-2d). [WP15 items](DONE.json)
+
+## WP16 A frame function draws a rectangle, a line, a dotted path, a disc and a ring with one call each
+
+WP16 and WP17 answer [the three demo games](DESIGN.md#what-the-three-demo-games-asked-for-wp16-and-wp17), in
+`GAME-SDK`'s crate under [seam ruling 7](../ARCHITECTURE.md#seam-rulings-for-render-2d).
+[Mechanism 12](DESIGN.md#12-drawn-shapes) · [WP16 items](DONE.json) · [handoff](DESIGN.md#proof-and-builder-handoff)
+
+## WP17 A game plays particle effects from files of its own, the same at any frame rate
+
+[Mechanism 13](DESIGN.md#13-particle-effects) · [WP17 items](DONE.json) · [handoff](DESIGN.md#proof-and-builder-handoff)

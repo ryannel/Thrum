@@ -15,6 +15,8 @@ its code was thrown away on purpose, so build from the design.
 - Assumption: "thousands" is proved at 2,000, 5,000 and 10,000 bodies, and 10,000 is the largest crowd claimed.
 - Assumption: the devices are the Mac, Chrome and the iPhone simulator. The simulator shares the Mac's processor, so it proves only that the rules build and run there. A physical iPhone, an x86 PC, Android and other browsers are designed for and not run.
 - Assumption: bodies are circles. Boxes and capsules are shapes a game can ask about, and no rigid-body physics (stacking, joints, spinning) is built.
+- Assumption: the owner's scope still keeps rigid bodies out of the first release (`GAME-SDK`'s O4 and O8), so the 2D rigid bodies the systems demo game asked for are planned and parked (WP10 to WP13). The lead reopens them when the owner says they are wanted now.
+- Assumption: when built, the solver is this module's own, on the profile number, after Box2D 3's published soft step with four sub-steps; a pair's contacts are world state; bodies at rest sleep; joints, shapes of several parts and stopping two fast small bodies from passing through each other are not built.
 - Assumption: a world is finite. Positions keep millimetre resolution within 16 km of the origin at one unit per metre, queries are refused beyond 16,777,216 units, and an endless map is not built.
 - Assumption: devices agree for one build of one rule set. A recording made on one engine version is not promised to replay on a later one.
 - Assumption: rules may not use atomics, locks, lazily initialised statics, thread-locals or unsafe code at all, not only in statics, because the lint that refuses them sees types. A rule package's tests are held to this too, as they are to the older refusals. No rule code uses one today; one test in `thrum-npc` counts with an atomic, and WP4 changes its counter.
@@ -112,3 +114,23 @@ Criteria: WP9.1–WP9.2 in the done-when file.
 `crates/thrum-nav/tests/filter_search.rs`. No recorded trek drew a point when this was planned; if one does
 now, `scripts/nav_conformance.py` retains it. Then delete the two `folded_` functions and say so in
 `docs/SIM2D-RULES.md` if it names them.
+
+## WP10 Two small games try the proposed 2D body calls
+
+Parked with WP11 to WP13: [the design, and why parked](DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13). Call shape
+only. Write the friction in the log, for a planner.
+
+## WP11 Circles and boxes fall, bounce, slide, roll and come to rest, and report how hard they met, the same on the Mac, in Chrome and on the iPhone simulator
+
+Criteria: WP11.1–WP11.4 in the done-when file. The step is new code in `crates/thrum-sim2d`. The package the
+conformance run steps is a new registered rule package, `bodies-2d`, with its retained trace.
+
+## WP12 Stacks stand and piles sleep, capsules and polygons collide, and a fast body does not pass through a wall
+
+Criteria: WP12.1–WP12.6 in the done-when file. If the stacks cannot be made to stand, stop and write what
+was tried in the log: [a planner weighs a crate](DESIGN.md#how-bodies-work) behind the same step.
+
+## WP13 A game gives a thing a body, pushes it and reads how hard two things met
+
+Items follow WP10. Built in `GAME-SDK`'s crate under
+[the track's ruling](../ARCHITECTURE.md#the-second-batch-from-all-three-games).

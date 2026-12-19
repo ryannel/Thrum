@@ -749,3 +749,95 @@ Each has its reason beside it.
 | Can text over a scrim be read over an EDR highlight? | Evaluated in the game that chooses the scrim and text |
 | Is small text clear at a scale of 1? | WP2.11 and WP2.12 |
 | Does the owner want fonts under the Open Font License? | The plan's assumption, for the owner |
+
+## What the three demo games asked for (WP7 to WP9)
+
+20 December 2026. Three games built on the SDK from outside the engine, pinned at `08d8d3124`, each asked for
+the same thing of the interface, under the owner's words of 19 December: decide engine or game by what Godot,
+Unity, Unreal and Bevy do. The story-led game (entry 6): "`Ui` has text, title, bar, button, card, prompt and
+modal, in anchored regions, with no font, size, colour or alpha control and no image widget", so "every line
+of story appears and vanishes abruptly in the default style". The systems game (entry 6): each word "draws in
+the default font on a dark panel", so its titles, chapter cards and credits are "world sprites from an
+engraved capital alphabet the game generates", and there is "no text in the world". The swarm game (E2):
+"every display line is a pre-rendered image ... That cannot be localised or resized, and it sits under the
+HUD's panels", and "text also lacks the `·` glyph".
+
+| Asked | Godot 4 | Unity | Unreal | Bevy | The call |
+|---|---|---|---|---|---|
+| A colour, an opacity, an alignment and a size on a line of interface text, and no panel behind it | `Label` with `LabelSettings`, theme overrides and `modulate` | TextMeshPro; UI Toolkit's USS | UMG text blocks | `TextFont`, `TextColor`, `TextLayout` | **Engine.** All four. This module's tree has had a colour, a size, an alignment and a tint on every text since WP2 and WP3, and the SDK's `Ui` reached two fixed looks. WP7 |
+| An image in the interface | `TextureRect` | UI `Image` | UMG `Image` | `ImageNode` | **Engine.** All four, and the tree has an image node. WP8 |
+| The game's own font | `FontFile`, themes | Font assets | Font assets | `Handle<Font>` | **Engine.** All four. [The font product](#4-fonts) has cooked a game's font folder since WP2, and the SDK embedded one font and offered no way to name another. WP8 |
+| Text in the world | `Label` in a scene; `Label3D` | TextMeshPro in the world | Text render components | `Text2d` | **Engine.** All four. [Mechanism 5](#5-text-runs) already lets a run sit among a 2D scene's frame rows. WP9 |
+| A fade in and out of a line; a credit roll | A tween on `modulate` and a position | A script or a timeline | A UMG animation | A system | **Game**, over the engine's opacity and place: a frame function sets them from a clock it already reads, as it times [a fade](../GAME-SDK/DESIGN.md#a-fill-over-the-whole-screen-wp101). No animation system is added, as this design's scope says |
+| A size that changes continuously; text along a path; rich text with mixed styles in one run | Dynamic and MSDF fonts; `RichTextLabel` | SDF fonts; rich text tags | The same | A font at any size | **Engine, and not planned now.** A font is cooked at the sizes its file names, which is what keeps every glyph crisp ([mechanism 4](#4-fonts)). No game asked for the others |
+
+The words are the SDK's, in [its reference](../GAME-SDK/DESIGN.md#r5-looks-cameras-the-interface-and-assets).
+They are built here, in `GAME-SDK`'s crate, under
+[ruling 6](../ARCHITECTURE.md#seam-rulings-for-game-ui), because what they reach is this module's tree, text
+runs and font product. Each kind of state keeps its owner: a style, an image and a drawn text are what a
+frame function describes for one picture, kept by the SDK as this screen's; the tree, the runs and the paint
+list are this module's; a font is content.
+
+### Styled text (WP7)
+
+- **A style is a value.** `Style::new()` takes `.color(c)`, `.alpha(a)`, `.align(Align::Left | Center |
+  Right)`, `.size(Size::Text | Title)` for the SDK's own font's two sizes, `.tabular()` for digits that keep
+  their width, and `.panel(Panel::None | Color(c))` in place of the default dark panel. A text and a title
+  take `.style(s)`, and `ui.styled(s, |ui| ..)` gives a style to everything described inside it. What takes
+  no style is drawn as before.
+- **It lasts one picture.** A line that fades is a frame function that sets its alpha from a clock:
+  `ui.text(line).style(story.alpha(frame.fraction(&shown)))`. A text at alpha 0 paints nothing.
+- **Colour and opacity blend as the interface does,** in linear light ([mechanism 2](#2-colour-and-blending)):
+  white at half alpha over black is code 188, and a fading line keeps its hue, with no dark fringe.
+- **What is described later is drawn over what is described earlier,** in one tree, so a caption described
+  after the status display is over its panels. E2's caption sat under them because it was a world sprite.
+- **The SDK's own font covers this module's default set** ([mechanism 4](#4-fonts)), which holds the middle
+  dot of the Latin-1 Supplement. A character outside it draws the missing-glyph box and is counted, as now.
+- A control's label, a bar and a modal keep their looks. Themes for controls are not built: no game asked.
+
+### Images and a game's own fonts (WP8)
+
+- **An image.** `ui.image(art::ui::CREST)` shows one frame of a game's sheet as an element, at the frame's
+  own size in points or at `.size(w, h)`, with `.tint(c)` and `.alpha(a)`. A pixel-kind frame at a
+  whole-number scale shows its texels.
+- **A font is a folder of the game's.** `assets/fonts/<name>/` holds the font file and a description that
+  names its sizes in points, and optionally its characters and an outline: [the font source](#4-fonts) as
+  this module defined it, an outline font or a pixel font. The SDK's cook makes the font product and the
+  catalog names it, `art::fonts::SERIF`, as a `FontAsset`. `Style::font(art::fonts::SERIF).size(64)` draws
+  with it.
+- **A size the font was not cooked at is never resampled and never silent.** The text is drawn at the
+  nearest cooked size, the larger of two equally near, and the tool prints one line for each font and size
+  with the sizes that were cooked. A test reads the count. `thrum check` refuses a font it cannot cook, by
+  file.
+- **A saved font or description is in the running game in one frame,** by
+  [mechanism 11](#11-a-list-and-its-sheets-change-together), under `thrum run`.
+- **Slots.** The interface's pass binds eight sheets, as a scene's does. The SDK's own sheet and font take
+  two, and each of the game's sheet products and fonts the interface uses takes one. From
+  [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) a game's sheets are packed into
+  a product or two, and `thrum check` reports the interface's count beside the scene's and names what to
+  drop when it is over. That is why WP8 waits for WP100.
+- **What it costs is reported.** `thrum check` gives each font's resident bytes at each scale, since a
+  display size is large: [probe 1](../../../.orchestrate/evidence/GAME-UI/planning-probe.md#1-how-large-is-a-cooked-font)
+  measured one face at four small sizes at 1.6 to 11.4 MiB.
+- **A roll moves by whole output pixels,** since [a run's origin snaps to one](#5-text-runs). Credits that
+  rise at 60 points a second or faster move every picture and read as smooth. A slower roll steps, and the
+  book says so.
+- The engine's own test fonts stay public domain, CC0 or Apache-2.0. A game's font is the game's to license.
+
+### Text in the world (WP9)
+
+`draw.text(at, text)` on `Draw2d` draws a run at a world place: a damage number over a hit, a name over a
+door, title lettering that scrolls with the level. The reference's older word for it, `label`, goes.
+
+- **It is frame rows of the scene's one draw,** a glyph a row, from the font's sheet, so sixty numbers are
+  not sixty interface nodes and cost nothing of the tree. It takes `.style(s)` for its font, size, colour,
+  opacity and alignment about the place; `.height(units)`, the world height of a line, without which one
+  point is one output pixel at zoom 1; `.layer(n)`; `.unlit()` and `.glow(a)`; `.lasting(seconds)`; and
+  `.rising(units)` a second, for a number that floats up while it lasts.
+- **It is sampled as any pixel sheet is,** so it is exact at a whole-number scale on the pixel grid and
+  filtered elsewhere, and it moves with the camera at any fraction of a pixel, as sprites do.
+- **The font's sheet takes one of the scene's eight slots,** counted in `thrum check`'s report. In a lit
+  scene the text is lit unless it says `.unlit()`.
+- It is this screen's and lasts one picture unless it says `.lasting`. No rule reads it.
+
+Text on a 3D scene's models is not built.
