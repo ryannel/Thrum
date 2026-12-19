@@ -18,7 +18,7 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "The Chrome baseline accounts for every callback and distinguishes outstanding render work and browser delivery from host collection, readback and draw reporting using the design\u2019s controls.",
+          "statement": "The Chrome baseline accounts for every callback and distinguishes outstanding render work and browser delivery from host collection, readback and draw reporting using the design’s controls.",
           "ask": "Do the matched traces isolate the cause of the occupied callbacks by changing one source of work at a time and separating GPU measurements from queue and CPU time?",
           "target": "chrome-webgpu",
           "builder_result": "pass",
@@ -71,7 +71,7 @@
         {
           "id": "WP3.1",
           "statement": "The engine reproducer identifies where GPU feedback first disappears with zero casters and demonstrates why the repair restores it. Record: matched Chrome traces before and after.",
-          "ask": "Do the traces and production path explain the first lost sample by submission, distinguish an omitted pass from an empty draw and preserve WP2\u2019s bounded slot reuse without forcing shadow work?",
+          "ask": "Do the traces and production path explain the first lost sample by submission, distinguish an omitted pass from an empty draw and preserve WP2’s bounded slot reuse without forcing shadow work?",
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/WP3.1-analysis.md: matched Chrome 159 headless traces (apple metal-3, timestamps on, governor on, profiler off) at c7ff834b4, before = recorder hunk reverted (.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/repro/before.patch), in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/matched/{before,after}.json, summarised in matched/analysis.json. Before: first lost sample is submission 261 (first zero-caster submission), refused Inverted on 'synthetic Sun shadow near' with its raw pair; all 90 zero-caster submissions refused, 0 governor observations. After: 629/629 measured, 0 refusals, zero case 0 timed + 20 cleared Sun passes. Omitted-pass host measured in both runs (no Sun pass in graph or cleared list). WP2 slots and <=3 stored reports unchanged; no draws or queries added. Rebased onto main: c7ff834b4 is 619c52ddc and 52d4f0384 is b888079ed, with WP3's code unchanged (main's intervening render changes are atmosphere and ray-tracing only).",
@@ -106,7 +106,7 @@
     {
       "id": "WP4",
       "name": "A Chrome game on the engine's shell opts into compressed textures and learns its profile choice at start and after every restore",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "CONTENT-LOOP:WP24"
       ],
@@ -117,8 +117,8 @@
           "statement": "The shell's choice state reports the opened device's generation and enabled texture families from first open, nothing from an observed loss until a replacement publishes, and exactly one notice for each published generation, including one whose families equal the last. A replacement that fails or is abandoned before it publishes gives no notice, and the notice after a retry names the generation that published. Guard: native CPU test in thrum-app.",
           "check": "sh -c 'cargo test --locked -p thrum-app --lib web_profile_choice -- --list | grep \"web_profile_choice.*: test\" && cargo test --locked -p thrum-app --lib web_profile_choice'",
           "target": "stand_in:chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4.1-native-test.log (7 web_profile_choice tests pass on 0e4628666); summary .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp41"
         },
         {
           "id": "WP4.2",
@@ -126,16 +126,16 @@
           "check": "python3 scripts/check_web_profile_choice.py",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4.2-browser.json and WP4.2-chrome.log (Chrome 159, Apple M3 Max hardware WebGPU, all seven arms pass on 0e4628666); per-arm table in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp42"
         },
         {
           "id": "WP4.3",
           "statement": "The opt-in reaches every device open from one stored value, and the device's enabled features are the only source of what the shell tells a game about profiles.",
           "ask": "Reading the shell's first open, replacement and retry paths: does each take the opt-in from the one value stored at creation, does everything a game is told about profiles come from the opened device's enabled features and generation rather than from the request, and does a caller that does not opt in send the same device request as before this work package?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp43 (code reading of first open, replacement and retry; request features recorded in WP4.2-browser.json)"
         }
       ],
       "failed_reviews": 0,

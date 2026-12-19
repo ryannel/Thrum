@@ -110,3 +110,14 @@
 - 2026-12-19 WP3: a contribution that culls casters for each Sun layer (cooked foliage, impostors) left reserved pairs
   unwritten. `SceneContribution::main_shadow_drew` (new, defaulting to bounds) reports the actual draws, and the recorder
   voids the pair, which is then listed as cleared. `thrum-asset-gpu` implements it. GAME-SDK and CONTENT-LOOP owners: note this.
+
+- 2026-12-19 WP4 built. Verified on 0e4628666 in Chrome 159 (Apple M3 Max hardware WebGPU), seven arms of
+  `scripts/check_web_profile_choice.py`: `DeviceOptions` stores the compressed-texture opt-in once and every open sends it;
+  `WebShell::device_profiles` reports the opened device's generation and families, none from loss to publication;
+  each publication gives one [profile notice](../GLOSSARY.md#profile-notice) (`take_profile_notice`,
+  `PageGame::on_profile_notice`), equal families and retries included. Content refusals and 404s never set
+  `recovery_error`. The proving-ground client is `examples/v1-game/src/browser/texture_choice_client.rs`. Detail:
+  [evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md).
+- 2026-12-19 WP4 finding for GAME-SDK, not verified beyond this client: `Game` has no hook for a notice, so a game
+  needs `PageGame::on_profile_notice` and state shared with its game (an `Rc<RefCell<_>>`) to refetch. `DevClient`'s
+  `poll` is async, so the client keeps the fetch in a spawned task and queues a choice that arrives mid-fetch.
