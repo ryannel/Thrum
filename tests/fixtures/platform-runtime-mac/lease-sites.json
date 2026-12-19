@@ -351,6 +351,22 @@
       "outcome": "keeps_lease",
       "before_lease": "The artifacts mode builds all four release exports before any lease; the live mode copies the sealed app and starts its program directly, so nothing compiles while the lease is held. The operator package is built and started under Docker in the server mode's prepare stage. mac_app runs the app under lease_build.guard.",
       "in_lease": "guarded"
+    },
+    {
+      "script": "scripts/match_hosting_exported_game.py",
+      "function": "play_two_matches",
+      "call": "native_entry",
+      "occurrence": 1,
+      "modes": "exported-game --live",
+      "asserts": "key input into three copies of the exported Mac app hosts two matches on the Linux-hosted service, copies the first's invite link to the Mac clipboard and joins the second by code, with each app's confirmed digests compared against its own host's and the stopped line captured",
+      "owner": "MATCH-HOSTING WP3.1 (\"the first is hosted from the exported Mac app\")",
+      "needs": [
+        "window",
+        "presentation"
+      ],
+      "outcome": "keeps_lease",
+      "before_lease": "The prepare mode builds the exports and the operator package before any lease; the live mode copies the sealed app and starts its program directly, so nothing compiles while the lease is held. The container is brought up before the lease. mac_app runs the app under lease_build.guard.",
+      "in_lease": "guarded"
     }
   ]
 }

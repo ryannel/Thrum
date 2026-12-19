@@ -396,6 +396,11 @@ def isolated(name):
     return folder
 
 
+def players_log(folder):
+    """Where the lease's build guard records, beside the players' windows (mac_app's own place)."""
+    return folder / "players" / "lease-builds.jsonl"
+
+
 class Player:
     """One copy of the exported Mac app in a window of its own."""
 
@@ -474,7 +479,8 @@ def play_two_matches(state, output, recipe, identity):
         site_log = output / "static-server.log"
         stack.enter_context(static_site(state, site, site_log))
         stack.enter_context(background_launch.native_entry())
-        env = background_launch.with_lease(state["env"])
+        # The exported apps compile nothing: the guard refuses any build inside the lease (as mac_app's does).
+        env = lease_build.guard(background_launch.with_lease(state["env"]), players_log(folder))
         wake_display(output / "window.log")
         players = folder / "players"
         players.mkdir()
