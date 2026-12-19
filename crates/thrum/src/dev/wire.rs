@@ -60,8 +60,9 @@ pub(crate) enum Request {
     FrameCosts {
         #[serde(default)]
         operation: CostOperation,
-        #[serde(default = "gpu_timing")]
-        gpu: bool,
+        /// GPU timing for armed frames; absent means on.
+        #[serde(default)]
+        gpu: Option<bool>,
         #[serde(default)]
         session: Option<u64>,
         #[serde(default)]
@@ -209,10 +210,6 @@ pub(crate) enum CostOperation {
     Stop,
     #[default]
     Read,
-}
-
-const fn gpu_timing() -> bool {
-    true
 }
 
 #[derive(Clone, Debug)]

@@ -684,7 +684,7 @@ impl TestGame {
                 session,
                 submission,
             } => self
-                .dev_frame_costs(operation, gpu, session, submission)
+                .dev_frame_costs(operation, gpu.unwrap_or(true), session, submission)
                 .map(Reply::Now),
             #[cfg(all(
                 feature = "play",
