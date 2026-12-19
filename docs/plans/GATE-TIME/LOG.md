@@ -798,15 +798,13 @@
   903, `shape_rules.py check` passes, nine `case_cut` fixtures pass; the test files equal the measured commit's,
   and after a clippy fix (`advance_to_span`) all eleven cases were timed again at `655f5b282`: spans 139–220 s, sprite 366 s. Proposed glossary entry *Case cut* kept as the
   planner wrote it. [Evidence](../../../.orchestrate/evidence/GATE-TIME/WP50/wp50.1-comparison.md).
-- 2026-12-19 WP41 rebuilt after WP50. The unmerged per-case holds landed (`32b1677f7`): `./dev long-tests` runs a
-  listed binary's CPU cases together with no slot and each device case alone, in its own process, under its own
-  `gpu` slot; a run by named cases fails when libtest counts fewer cases run than were named. This also ends main's
-  `field_occlusion_gpu` failure at `d8cde4022` ("ran out of timestamp query sets"), which came from running WP50's
-  eleven cases in one process. The `long-tests` line now waits up to 3,600 s in all for its slots and times out at
-  210m: under load each per-case request queues again, and a run with the old 1,200 s wait ended unjudged at its
-  twelfth request. Verified: WP41.1's fixtures; a settings-line `gpu-tests --workspace` run (exit 0, one 586 s
-  hold after the build); a settings-line `long-tests` run on the real list (exit 0, 32 holds after the build:
-  each of the 26 long device cases and 6 device feature lines, longest 625 s, 1,021 s of queue waits) in the [evidence record](../../../.orchestrate/evidence/GATE-TIME/WP41/record.md).
+- 2026-12-19 WP41 rebuilt after WP50. The per-case holds landed (`32b1677f7`): `./dev long-tests` runs a listed
+  binary's CPU cases together with no slot and each device case alone, in its own process, under its own `gpu`
+  slot, and a run by named cases fails when fewer cases ran than were named. This ends main's `field_occlusion_gpu`
+  failure at `d8cde4022`. The `long-tests` line now waits up to 3,600 s for its slots and times out at 210m.
+  Verified by WP41.1's fixtures and by settings-line `gpu-tests --workspace` and `long-tests` runs, both exit 0:
+  [evidence record](../../../.orchestrate/evidence/GATE-TIME/WP41/record.md),
+  [the entry in full](../../../.orchestrate/evidence/GATE-TIME/WP41/log-entry-2026-12-19.md).
   The lead fast-forwards the main checkout for the new `long-tests` line.
 - 2026-12-19 WP42 built. `tools/xtask/src/retrace.rs`: a failing run of `gpu-tests --workspace`, `long-tests` or
   `check-all` records what failed (device cases; long binaries, their cases and feature lines; steps, the tests
@@ -816,3 +814,5 @@
   record naming nothing keeps WP40's whole run; `--whole` runs everything. Verified: twelve `retrace` scratch
   tests covering WP42.1 (1)–(8) for all three commands through the real narrowing code. Not verified: a real
   narrowed run on main (the script's next failure will be the first). [Evidence](../../../.orchestrate/evidence/GATE-TIME/WP42/record.md).
+- 2026-12-19 Owner via the lead, in the lead's words: "The owner wants the maturity ledger, docs/design/maturity.json, brought up to date with what has shipped ... Compare the ledger with the records of Done work packages and the code on main ... claim nothing that a record does not prove. Where a capability's status can only be settled by a measurement or a sitting, plan that as a work package in the owning module instead of guessing."
+  - The ledger held nothing of this module. Its 49 Done work packages are now under `work_package_records`; WP5, parked, is listed with the statuses that wait on a measurement. No work package or item of this module changed.

@@ -59,6 +59,24 @@ retain durable selected results according to repository storage rules. No missin
 - Qualification is configuration-specific. A Mac run does not qualify Android; a spatial-AA run does not qualify a
   temporal provider; a CPU-only correctness check does not qualify GPU simulation or perceptual quality.
 
+## The ledger and the plan's records
+
+A work package is Done only when its module's record file says so (`docs/plans/<MODULE>/RECORD.json`). That file
+is in Git, and it is the record a ledger claim about a work package rests on. Review files and other proof live in
+the working folder, which is cleared over time, so an evidence pointer may name a file that is gone.
+
+- An entry written by a landing describes that landing. Its list of what remains open was true when it was written.
+- `work_package_records` holds the Done work packages no entry described, one entry for each module, derived from
+  the done-when and record files alone. A landing that moves a capability still writes its own entry; a work package
+  whose landing wrote none is added here from its record.
+- `reconciled_record` on an entry names the record a later correction to that entry rests on.
+- `status_record` on a module row names the planning modules and work packages its states rest on. A row's
+  `experienced_quality` and `platform_performance` describe the whole responsibility, so one work package's review
+  does not move them.
+- `current_tree_status` and `i2a_tree_status` mark entries whose code has left main, with the commit that removed it.
+- `records_reconciliation` records the comparison of 19 December 2026: its method, what it changed, each entry's
+  work packages with their Done lines, and the statuses that wait on a measurement or a sitting.
+
 ## Historical review sequence (C4 disposition below)
 
 The [scenario walkthroughs](SCENARIO-WALKTHROUGHS.md) record paper task traces and a simplified recommended developer

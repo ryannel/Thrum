@@ -162,6 +162,10 @@
 
 WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56).
 
+## WP98 A watched game started with the display asleep still draws
+
+[How to take it](DESIGN.md#docking-experiment-handoff-for-game-sdk).
+
 ## WP48 Unreadable saves survive startup and players see a warning
 
 ## WP49 Games tolerate broken settings and iPhone keeps bindings

@@ -375,3 +375,5 @@
   the same publication for this choice, or yields once the client has moved on. Recovery runs on a placement, a
   row and a skin, with an edit landing during loss; with the fix disabled the row and skin stall
   ([repair](../../../.orchestrate/evidence/CONTENT-LOOP/WP24/repair/summary.md)).
+- 2026-12-19 Owner via the lead, in the lead's words: "The owner wants the maturity ledger, docs/design/maturity.json, brought up to date with what has shipped ... Compare the ledger with the records of Done work packages and the code on main ... claim nothing that a record does not prove. Where a capability's status can only be settled by a measurement or a sitting, plan that as a work package in the owning module instead of guessing."
+  - WP1, WP2, WP4 to WP8, WP12 and WP24 (the texture choice) had no entry and are now under `work_package_records`. Row F4 reads partial with a `status_record`, and its `i2a_*` entries are marked as history: their crates left main on 5 November. No work package or item of this module changed.

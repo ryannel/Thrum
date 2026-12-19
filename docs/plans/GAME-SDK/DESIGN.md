@@ -6843,6 +6843,10 @@ held for the valley walk moved, items unchanged, to WP94, WP95 and WP96, which s
 three stood, on deliveries [named with what has landed](#what-the-3d-observations-wait-for-wp94-to-wp96).
 The rest of the order is as set on 18 December.
 
+**Added on 19 December 2026.** WP98 stands after WP47 and changes nothing before or after it. It takes the one
+measurement the maturity ledger still called unmeasured for the SDK, the natural wake of a watched Mac window,
+and starts once `PLATFORM-RUNTIME-MAC` WP21 is Done.
+
 **Reordered on 18 December 2026, so that work which can start is not queued behind work that waits.** The
 owner: "Let's get everything moving that we can, like the export." A module builds its work packages in order,
 and the head of the queue, WP86, was waiting on `WATERS:WP41`. The open work packages now run in four groups,
@@ -6955,6 +6959,7 @@ each capture by its own two ticks and fraction.
 | WP91 | [Tracing one input through a replay](#tracing-one-input-through-a-replay-wp91-and-wp92), in `crates/thrum` and `crates/thrum-ui`: optional backward-compatible `screen_events` in `Recording` plus hypothetical input probes at tick `T`, uninstrumented replay to `T - 1`, single-tick Stage 1 UI/handler/action routing, Stage 2 rule execution and `dev_read` world diffs (`LevelMut2d`), and Stage 3 CPU 2D/UI semantic presentation diffs (`Camera2d`, sprites, 2D shapes, tiles, UI, audio/rumble; 3D `Camera3d`/`Model` and `LevelMut3d` wire in WP4 and WP16) with zero idle cost and bit-identical tick digests | Its own WP13 and WP28 (both Done) |
 | WP92 | [Tracing one input from the CLI and MCP](#tracing-one-input-through-a-replay-wp91-and-wp92): `thrum trace` and `thrum mcp`'s `trace_input` over saved recordings and a live `dev` session's retained recording buffer, paired `T - 1` and `T` T2 submitted frames and pixel-diff bounding boxes on Mac offscreen Metal and Chrome WebGPU, and the book and `AGENTS.md` updates | Its own WP91 and WP32 (WP32 Done) |
 | WP93 | Foreground Mac OS-window and controls-panel focus sitting across a live code reload (`THRUM_BACKGROUND=0`), split from WP30 so unattended reload and input tracing land without waiting on a panel sitting | Its own WP30 |
+| WP98 | One [watched launch begun while the display is asleep](#docking-experiment-handoff-for-game-sdk), kept as a tracked record of whether the game drew in its first window, with the maturity ledger stating the result | `PLATFORM-RUNTIME-MAC` WP21 |
 | WP8 | The book judged whole: every chapter against what is built, the content reference, [the guard](#1-a-game-one-crate-one-package-one-value), and three fresh agents | Its own WP1 to WP7, WP15 to WP18 and WP23 to WP32 |
 | WP19 | The owner's sitting: the owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong | Its own WP15, WP17 and WP18 |
 | WP9 | The showcase on the SDK, in the games repository | `GAME-SPLIT:WP4`, which follows the V1 exit |
@@ -9345,10 +9350,19 @@ one pair and `recovery/windows.md` for the process and window records.
   test paused the initial display link on both releases. The old window
   never drew. The corrected window submitted after 1.05 s of visibility.
   A second run answered one attach and replayed all six images in that
-  run's original window. A natural wake on the corrected version still
-  needs observation. Use the watched launch in `commands.md` when the
-  display is already asleep.
-  Check the sleep flag at game start, after waiting for the GPU slot.
+  run's original window. A natural wake on the corrected version is
+  WP98's to observe: one watched launch from `commands.md`, begun while
+  the display is asleep, kept as a tracked record whose result the
+  [maturity ledger](../../design/maturity.json) then states. It waits for
+  `PLATFORM-RUNTIME-MAC` WP21, after which a lease wakes a sleeping panel
+  itself before its command starts.
+  Take it when the display has gone to sleep by itself or by the display
+  sleeper: never put it to sleep or wake it to arrange the take, and wait
+  if the owner is at the Mac. If the window stalls, the repair is WP98's
+  where it lies in the watched launch or the shell's display link; where
+  it lies in the lease's wake, WP98's builder writes the proposal in the log.
+  Check the sleep flag as the launch begins and at game start, after
+  waiting for the GPU slot.
   Keep the original PID and window number through visibility, first
   submission and the replay. A status reply alone can arrive while hidden.
   Follow [the window policy](../../CAPTURE.md#unattended-appkit-windows).

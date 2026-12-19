@@ -327,31 +327,21 @@
   preserving accepted GPU query answers, and added a `float1` probe ray to `ray_instances_gpu`; both passed on Metal.
   [WP9 evidence](../../../.orchestrate/evidence/RAY-TRACING/WP9/README.md#review-fix)
 - 2026-12-17 WP6 on the final build `e8ed2a3145`, Apple M3 Max Metal. Verified: the cross-target fix for
-  `ray_lamp_shadow_gpu` (lead's task, landed `6157e1ddb`); WP6.2's six window launches all pass, after
-  `resolve_ray_structure` was changed to name `MissingRayQuery` before the recipe (a Mac that cannot trace
-  had reported `UnsupportedRecipe`, against `docs/RAY-TRACING.md`); WP6.1's record was retaken and passes
-  `ray_tracing_cost.py check`; WP6.3 and WP6.4 were recaptured in one session; WP6.6 passes. Found and fixed:
-  traced occlusion at the half extent lit contact pixels with no same-surface history tap as bright speckles
-  (also present in the `e2df3ab888` captures). Fixed captures now wait for a settled history, after one
-  still was taken before the terrain was installed. Probably true, not proven: every paired difference trips
-  the tripwire, the penumbra carries it, and its span grew from the `e2df3ab888` record while `Maps` stayed
-  level; the cause needs a Metal system trace. WP6.5 still needs the awake built-in display.
-  [WP6.1 record](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md) ·
-  [WP6.2](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.2-launch.json) ·
-  [WP6.3 & WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md) ·
+  `ray_lamp_shadow_gpu` (`6157e1ddb`); WP6.2's six window launches, after `resolve_ray_structure` was changed to
+  name `MissingRayQuery` before the recipe; WP6.1's retaken record; WP6.3 and WP6.4 recaptured in one session;
+  WP6.6. Found and fixed: bright speckles at contact pixels under traced occlusion at the half extent. Probably
+  true, not proven: the penumbra carries every paired difference, and its span grew from the `e2df3ab888` record;
+  the cause needs a Metal system trace. WP6.5 still needed the awake built-in display.
+  [The entry in full, with its links](../../../.orchestrate/evidence/RAY-TRACING/WP6-log-entries.md) ·
   [handoff](../../../.orchestrate/evidence/RAY-TRACING/WP6-handoff.md)
-- **2026-12-18 — WP6 exact image and the panel sitting.** `e8ed2a314`'s silhouette search shared the
-  forward ambient upsample with screen-space occlusion and broke main's `apple_tile_m1` `portable-sdr-approach`
-  exact image. The portable view should not change, so `986db5f72` scopes the search to traced occlusion
-  (`AMBIENT_TRACED`) and `8a00212cd` updates the shared-source test. Both native exact matrices pass, and the
-  WP6.3/WP6.4 stills retaken on `8a00212cd` still pass inspection. WP6.5 ran in a lead-granted sitting on the
-  built-in panel through `scripts/panel_sitting.py`, with OS-reported presented times from the cadence
-  witness on the exit route. Neither the opt-in (28 Hz mean) nor every effect (31 Hz mean) holds 120 Hz at
-  1920×1080 with the governor off. Every miss is listed and about 85% wait for a frame slot (GPU-bound). A
-  Metal system trace puts the penumbra's cost in the forward opaque pass (about 8 ms per frame) and shows
-  Chrome's GPU process busier than the game. Probably true, not proven: part of the span's growth since
-  `e2df3ab888` is shared-GPU contention.
-  [WP6.5 sitting](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.5-sitting/README.md)
+- **2026-12-18 — WP6 exact image and the panel sitting.** `e8ed2a314`'s silhouette search broke main's
+  `apple_tile_m1` `portable-sdr-approach` exact image; `986db5f72` scopes the search to traced occlusion and
+  `8a00212cd` updates the shared-source test. Both native exact matrices pass, and the retaken WP6.3/WP6.4 stills
+  pass inspection. WP6.5 ran in a lead-granted sitting on the built-in panel: neither the opt-in (28 Hz mean) nor
+  every effect (31 Hz mean) holds 120 Hz at 1920×1080 with the governor off, and about 85% of misses wait for a
+  frame slot. A Metal system trace puts the penumbra's cost in the forward opaque pass (about 8 ms per frame).
+  Probably true, not proven: part of the span's growth since `e2df3ab888` is shared-GPU contention.
+  [The entry in full, with its links](../../../.orchestrate/evidence/RAY-TRACING/WP6-log-entries.md)
 - 2026-12-18 WP6.4 second round. Every list WP6.4 names was captured with every effect on, on `3361f36d0`. That
   build stands the ambient proof block 0.9 m tall, so its darkening shows while it is out of view. WP3.2, WP3.5,
   WP4.2, WP4.3, WP4.5, WP4.6, WP5.3, WP5.4 and WP5.5 pass. WP5.4 is measured by an exact rotation map. WP5.5 uses
@@ -375,18 +365,14 @@
   passes in one session. The opt-in record was retaken on `424cd4c563`, and its check now refuses a record older
   than the sources it times. [WP6.3](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md),
   [WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md)
-- 2026-12-19 WP6 fifth round. At the opt-in's real rate (about 30 Hz in a 1080p window, two ticks a frame) the
-  fast caster's soft shadow faded to 0.62 of the hard one (review Must Fix 1). Established cause: with several
-  ticks between frames, the mover test under-reached, because classes measured one tick's step against an older
-  history and each class's reach used its lower bound. A build without the mover test restored the paced takes. The
-  engine now classes each instance by the larger of its tick step and its step since the previous recorded frame,
-  and the forward pass judges each class at its upper reach. One nearest-mover query per sample keeps the forward
-  pass's cost. On `cf5ec57d0` captures paced to 30 and 20 Hz read 0.88 and 0.89 of hard (Maps 0.89 and 0.88), and
-  the balloons keep their spike baseline at both rates. Every list passes in one session, and the opt-in record was
-  retaken on `29c7ff095`. Proposal for the planner: the [design](DESIGN.md)'s motion classes still read "since the
-  previous tick"; they now take the larger of that and the step since the previous recorded frame, and are reached
-  at their upper bound. [WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md),
-  [WP6.1](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md)
+- 2026-12-19 WP6 fifth round. At the opt-in's real rate (about 30 Hz, two ticks a frame) the fast caster's soft
+  shadow faded to 0.62 of the hard one (review Must Fix 1), because with several ticks between frames the mover
+  test under-reached. The engine now classes each instance by the larger of its tick step and its step since the
+  previous recorded frame, and the forward pass judges each class at its upper reach. On `cf5ec57d0` captures
+  paced to 30 and 20 Hz read 0.88 and 0.89 of hard (Maps 0.89 and 0.88). Every list passes in one session, and the
+  opt-in record was retaken on `29c7ff095`. Proposal for the planner: the [design](DESIGN.md)'s motion classes
+  still read "since the previous tick" and should say the larger step, reached at its upper bound.
+  [The entry in full, with its links](../../../.orchestrate/evidence/RAY-TRACING/WP6-log-entries.md)
 - 2026-12-19 WP6 fifth round, WP6.3 record. The review found WP6.3's record missing for the `cf5ec57d0` session.
   Written from that session's frames and reports with no code change or recapture: every report reads Apple tile,
   `Traced` with the penumbra, lamps off and screen-space occlusion from the launch line alone, and WP3.2, WP4.2,
@@ -399,3 +385,5 @@
   frame 2 reached slot 1 only while slot 0's timing readback was unresolved, so a quick readback moved that first
   use into the knob loop. The test now drives its first two warm frames back to back, asserts both slots rendered,
   and polls until both are free before its baseline; six locked runs pass. No engine code changed.
+- 2026-12-19 Owner via the lead, in the lead's words: "The owner wants the maturity ledger, docs/design/maturity.json, brought up to date with what has shipped ... Compare the ledger with the records of Done work packages and the code on main ... claim nothing that a record does not prove. Where a capability's status can only be settled by a measurement or a sitting, plan that as a work package in the owning module instead of guessing."
+  - WP7 and WP9 had no entry and are now under `work_package_records`. `RAY_TRACING_WP4` no longer says the exact-image gate awaits integration: WP4 passed review on 25 November. WP1 to WP6, WP8 and WP10 were already described by their landings and are unchanged. No work package or item of this module changed.

@@ -2453,6 +2453,33 @@
       ]
     },
     {
+      "id": "WP98",
+      "name": "A watched game started while the Mac's display is asleep draws in its first window, and a record says so",
+      "status": "not_started",
+      "depends_on": [
+        "PLATFORM-RUNTIME-MAC:WP21"
+      ],
+      "quality_bar": "As plain as a calibration note on an instrument: one launch on this Mac as it happened, with the sleep flag, the process and the window written down at each point, and one word, `drew` or `stalled`, that the maturity ledger then states. Nothing is put to sleep or woken under the owner's hands to take it.",
+      "items": [
+        {
+          "id": "WP98.1",
+          "statement": "A tracked record under `tests/fixtures/game-sdk/` holds one watched launch of the generated docking game on this Mac: `thrum run` under the background window lease with an MCP attachment, as the docking handoff's commands give it, on a named main revision that contains the display-link reconnect. The launch began while the built-in display was asleep, having gone to sleep by the Mac's own idle sleep or the display sleeper, and nothing in it paused or delayed the display link. The record gives: the display's sleep flag as the launch began and again at game start, after the wait for the GPU slot; whether the lease woke the panel; the process ID and window number at visibility, at the first submission and at the end of the replay; the seconds from visibility to the first submission; and, for each of the six replay pictures, whether it matched its reference. Its verdict is `drew` when the flag read asleep as the launch began, a first submission is recorded, the process ID and window number are the same at all three points and all six pictures match, and `stalled` otherwise. The check passes only on `drew`. It refuses a record whose flag read awake as the launch began, whose launch names an injected pause, or whose revision the checkout does not contain. The `game_sdk_experiments` entry of `docs/design/maturity.json` states the result from this record and no longer calls the natural wake unmeasured.",
+          "check": "python3 scripts/sdk_window_wake.py check",
+          "ask": "1. Do the launcher, MCP and window journal lines kept beside the record show the sleep flags, the process ID, the window number and the times the record gives? 2. Does the launch command in the record run the corrected build with no injected pause of the display link, and did the test itself issue no sleep and no wake before the game started? 3. Does `game_sdk_experiments` in `docs/design/maturity.json` state this result and name the record?",
+          "target": "mac-metal",
+          "reads": [
+            "tests/fixtures/game-sdk/",
+            "scripts/sdk_window_wake.py",
+            "docs/design/maturity.json"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP48",
       "name": "A save the game could not read at startup is kept, and the player is told, where it used to be replaced by a blank one",
       "status": "not_started",

@@ -133,3 +133,5 @@
   `examples/water`'s landscape contribution culls casters for each Sun layer without implementing
   `main_shadow_drew` (WATERS), and the WP4 review notes that unread profile notices accumulate one entry per
   replacement when a host never takes them (for GAME-SDK's API work package over WP4).
+- 2026-12-19 Owner via the lead, in the lead's words: "The owner wants the maturity ledger, docs/design/maturity.json, brought up to date with what has shipped ... Compare the ledger with the records of Done work packages and the code on main ... claim nothing that a record does not prove. Where a capability's status can only be settled by a measurement or a sitting, plan that as a work package in the owning module instead of guessing."
+  - The ledger held nothing of this module. WP2, WP3 and WP4 are now under `work_package_records`, and row F1's `status_record` names the module. No work package or item of this module changed.
