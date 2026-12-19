@@ -387,3 +387,9 @@
   previous tick"; they now take the larger of that and the step since the previous recorded frame, and are reached
   at their upper bound. [WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md),
   [WP6.1](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md)
+- 2026-12-19 WP6 fifth round, WP6.3 record. The review found WP6.3's record missing for the `cf5ec57d0` session.
+  Written from that session's frames and reports with no code change or recapture: every report reads Apple tile,
+  `Traced` with the penumbra, lamps off and screen-space occlusion from the launch line alone, and WP3.2, WP4.2,
+  WP4.3 and WP4.4 (balloon) pass by eye on native frames. Rest-frame differences of 1–8 levels are suspected, not
+  measured, to be screen-space occlusion noise.
+  [WP6.3](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md)

@@ -779,8 +779,8 @@
           "statement": "Launched as the record's launch line gives it, with the opt-in selection and nothing else, the valley on the final build shows the Sun's shadows as WP3 and WP4 passed them. At the noon and low-Sun stops no lit surface shows acne, no shadow gaps or leaks where a prop meets the ground, and an edge is sharp at a prop's base and wider under a balloon, by the lists of WP3.2 and WP4.2. At rest no penumbra shows grain, by WP4.3's list. Along the route a balloon's shadow stays under it and its soft edge leaves no trail, by WP4.4's list for the balloon. The record states the result for each list under the settings the capture's report gives, and says that in this configuration lamps cast no shadow and ambient occlusion is the screen-space method's, not traced.",
           "inspect": "From the same capture session as WP6.4, frames captured with the opt-in selection as the record's launch line gives it: no recipe named and no other ray selection. The capture's own report is beside them and reads the Apple tile recipe, `ray-query` enabled, `Traced` with the penumbra, lamp shadows off and ambient occlusion by the screen-space method; frames under any other report are not judged. `fixed` stills at the route's noon and low-Sun stops, whole and as native-size crops of a contact point, a grazing slope, a prop's base and a balloon's shadow edge. Consecutive `realtime` frames at rest at one stop, as native-size crops of the widest penumbra. The numbered `realtime` frames WP4.4 asks for around a moving balloon's shadow.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/captures/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md"
         },
