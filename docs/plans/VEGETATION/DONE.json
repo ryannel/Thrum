@@ -157,7 +157,7 @@
     {
       "id": "WP9",
       "name": "Leaves stay lit as the viewer turns past either side",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -177,16 +177,16 @@
           "id": "WP9.1",
           "statement": "On the generated orbit both foliage modes cover both faces and their smooth slopes remain lit. Compare interior RGB and adjacent changes against the corresponding rigid controls through each zero crossing, with no black interior pixels. Guard: small CPU cases in ./dev check reject empty, black and jumping traces. Extend the existing cooked-view device suite for actual Metal interpolation, face selection and lighting. Record: verify the named CPU and Metal results against this revision, including old-guard and sign-flip failures, warm duration and matched cost tripwires on both targets. Fail missing cases, skips or a performance collapse.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP9/record/record.json; .orchestrate/evidence/VEGETATION/WP9/cost.json; .orchestrate/evidence/VEGETATION/WP9/verify.py",
           "check": "python3 .orchestrate/evidence/VEGETATION/WP9/verify.py"
         },
         {
           "id": "WP9.2",
           "statement": "Leaves stay lit as the viewer turns past either side on mac-metal.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP9/mac-metal/; .orchestrate/evidence/VEGETATION/WP9/review/; .orchestrate/evidence/VEGETATION/WP9/inspection.md",
           "inspect": "On mac-metal, watch the realtime walking turn in both directions and the upward pass under the moving branch, then step through both faces of the white orbit and compare rigid and flat controls. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. In cutout and opaque draws do smooth gradients survive on both faces without black bands, flashes or a sudden reversal as the view turns? 3. Do tips keep moving with the wind through the turn while roots hold and cutout holes stay open?",
           "verdict": "",
           "review": ""
@@ -195,8 +195,8 @@
           "id": "WP9.3",
           "statement": "Leaves stay lit as the viewer turns past either side on chrome-webgpu.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP9/chrome-webgpu/; .orchestrate/evidence/VEGETATION/WP9/review/; .orchestrate/evidence/VEGETATION/WP9/inspection.md",
           "inspect": "On chrome-webgpu, watch the realtime walking turn in both directions and the upward pass under the moving branch, then step through both faces of the white orbit and compare rigid and flat controls. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. In cutout and opaque draws do smooth gradients survive on both faces without black bands, flashes or a sudden reversal as the view turns? 3. Do tips keep moving with the wind through the turn while roots hold and cutout holes stay open?",
           "verdict": "",
           "review": ""

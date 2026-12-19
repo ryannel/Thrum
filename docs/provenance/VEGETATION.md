@@ -20,3 +20,10 @@ hold the complete cooked publication and both representations' product identitie
 The texture name `spray.cutout.png` opts into coverage-preserving half-alpha mips. The separate `.linear.png` masks
 are sampled at the padded cooked UV0 address at mip zero. This proving ground pins the portable texture profile
 on both devices. The distant impostor family is not part of this fixture.
+
+WP9's white two-sided card row is generated, not authored art: the
+[card generator](../../examples/v1-game/assets/two-sided-card/make_card.py) writes the smooth, reversed and
+flat-normal cards and their plain textures with Python's standard library. The
+[two-sided proof tool](../../scripts/prove_vegetation_two_sided.py) stages those cards beside the WP1 stand,
+cooks them, records the Metal orbit with its old-guard and sign-flip mutations, and captures the Mac and
+Chrome walking routes and capture-off costs.
