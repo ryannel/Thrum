@@ -6084,7 +6084,34 @@
     },
     "WP97": {
       "definitions": "43e59af5a594321362dbe3c1648a1e33d86e5c4e27e69f3a77572b951c9858fc",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "01ba2603374f594a159ce0b8ce1aa1bbf252cde4",
+          "review": ".orchestrate/evidence/GAME-SDK/WP97-review.md",
+          "items": {
+            "WP97.1": "pass",
+            "WP97.2": "pass"
+          },
+          "summary": "PASS. I rebuilt the site from 01ba2603374f myself: 815 files, 609 pages and 103,230 internal links. Every link arrives and none leaves the folder. llms.txt, llms-full.txt and all 22 chapter Markdown files are byte-equal to the tracked files, and the water and rain pages are absent. I served an isolated copy with a plain static server and drove it in Chrome 159 on the M3 Max's Metal adapter. All 30 navigation steps pass. Rockfall and Skylark each ran a full minute at 60 ticks/s at both 1440 and 390 px, answered the keys, never scrolled the page, and kept working after I scrolled away and back. No Must Fix. Suggestions follow, the most visible being Skylark's touch Jump button half hidden under the export's \"Game settings\" box at phone width.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 150873,
+            "cached": 4717903,
+            "output": 31709,
+            "cost_usd": 2.784393,
+            "turns": 1
+          },
+          "at": "2026-12-19T12:10:14Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
@@ -6116,6 +6143,13 @@
           "cost_usd": 6.896583,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "01ba2603374f594a159ce0b8ce1aa1bbf252cde4",
+        "review": ".orchestrate/evidence/GAME-SDK/WP97-review.md",
+        "checked": "6188346f694a2743cb9d430dc40afa9abc21eda1",
+        "at": "2026-12-19T12:10:14Z"
       }
     },
     "WP96": {

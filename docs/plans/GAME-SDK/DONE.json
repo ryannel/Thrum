@@ -2260,7 +2260,7 @@
     {
       "id": "WP97",
       "name": "The book is a website with Rockfall and Skylark playable in their chapters",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The Rust Programming Language book and MDN's interactive pages: one static site folder that any plain server hosts, readable at desktop and phone widths, with Rockfall and Skylark playable right inside their chapters.",
       "items": [
         {
@@ -2269,7 +2269,9 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP97/check.py site",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP97/site/pass.json (manifest.json, links.json, leaks.json beside it; rebuilt on the merged tip 7d0d4a2c4)"
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP97/site/pass.json (manifest.json, links.json, leaks.json beside it; rebuilt on the merged tip 7d0d4a2c4)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP97-review.md"
         },
         {
           "id": "WP97.2",
@@ -2280,8 +2282,8 @@
           "evidence": ".orchestrate/evidence/GAME-SDK/WP97/playable-book/pass.json (browser.json, page-* and t2-* captures beside it; Chrome 159, rerun on the merged tip 7d0d4a2c4)",
           "lock": "chrome",
           "inspect": "Open the served site in Chrome at 1440 px and at 390 px wide, on the contents page, the Rockfall and Skylark chapters, one long chapter and one reference page, and play each game for a minute. First, of the whole: would this site pass beside The Rust Programming Language book and MDN's interactive guides as a place to learn an engine? 1. Do the contents, prose, code blocks and reference links read cleanly at both widths, with no clipped code and no overlapping navigation? 2. Does every link you follow stay in the site and arrive? 3. Do Rockfall and Skylark start inside their pages, draw, and answer the keys without the page scrolling under them? 4. Can you scroll past a running game and come back with the page still usable?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP97-review.md"
         }
       ],
       "failed_reviews": 0,
