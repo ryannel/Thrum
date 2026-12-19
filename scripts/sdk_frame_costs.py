@@ -69,8 +69,7 @@ def with_rocks(game):
     rules = game / "src" / "rules.rs"
     rules.write_text((FIXTURE / "rules.rs.in").read_text() + "\n" + (FIXTURE / "rocks.rs.in").read_text())
     lib = (FIXTURE / "lib.rs.in").read_text()
-    lib = lib.replace("rules::prefabs(", "rules::rocks(rules::prefabs(").replace(
-        ".resource(rules::Work::default()),\n    )", ".resource(rules::Work::default()),\n    ))")
+    lib = lib.replace("rules::prefabs(game)", "rules::rocks(rules::prefabs(game))")
     lib = lib.replace("scene.on_enter(rules::crowd);", "scene.on_enter((rules::crowd, rules::rubble));")
     (game / "src" / "lib.rs").write_text(lib)
 

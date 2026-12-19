@@ -6,12 +6,11 @@ mod rules;
 use thrum::prelude::*;
 
 pub fn game() -> Game {
-    rules::prefabs(
-        Game::new("Costs")
-            .add(rules_module!(crate::rules))
-            .resource(rules::Work::default()),
-    )
-    .scene(play)
+    let game = Game::new("Costs")
+        .add(rules_module!(crate::rules))
+        .resource(rules::Work::default())
+        .scene(play);
+    rules::prefabs(game)
 }
 
 fn play(scene: &mut Scene) {
