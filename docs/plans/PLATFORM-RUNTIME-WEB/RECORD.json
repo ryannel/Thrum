@@ -211,7 +211,35 @@
     },
     "WP4": {
       "definitions": "aab0125a5905fcdd8fc61c246a35bd1036cc5e6937585d5fcd8e33f042c81af5",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "9ee08a3121dcd7d68bd977b8f0b682b4c8d8089c",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass"
+          },
+          "summary": "WP4 passes. I re-ran both checks myself on hardware Chrome 159 (ANGLE Metal, Apple M3 Max): all seven `web_profile_choice` native tests pass, and all seven Chrome arms pass with the same notices, generations, fetched hashes and drawn formats the builder recorded. Reading the shell confirms the opt-in is stored once and sent on every open, and that what a game is told comes only from the opened device's `device.features()` and generation. A game that doesn't opt in sends the same request as before. I found no Must Fix; there are three small Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 107837,
+            "cached": 2913580,
+            "output": 16075,
+            "cost_usd": 1.76664,
+            "turns": 1
+          },
+          "at": "2026-12-19T01:13:53Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module PLATFORM-RUNTIME-WEB after WP3: write their items in its done-when file. Its plan ",
@@ -248,6 +276,13 @@
           "cost_usd": 5.851335,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9ee08a3121dcd7d68bd977b8f0b682b4c8d8089c",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4-review.md",
+        "checked": "9f38b58fcf30b9d3ecccd2e641d2794065c5be1a",
+        "at": "2026-12-19T01:13:53Z"
       }
     }
   },

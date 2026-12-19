@@ -106,7 +106,7 @@
     {
       "id": "WP4",
       "name": "A Chrome game on the engine's shell opts into compressed textures and learns its profile choice at start and after every restore",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CONTENT-LOOP:WP24"
       ],
@@ -118,7 +118,9 @@
           "check": "sh -c 'cargo test --locked -p thrum-app --lib web_profile_choice -- --list | grep \"web_profile_choice.*: test\" && cargo test --locked -p thrum-app --lib web_profile_choice'",
           "target": "stand_in:chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4.1-native-test.log (7 web_profile_choice tests pass on 0e4628666); summary .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp41"
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4.1-native-test.log (7 web_profile_choice tests pass on 0e4628666); summary .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp41",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4-review.md"
         },
         {
           "id": "WP4.2",
@@ -127,7 +129,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4.2-browser.json and WP4.2-chrome.log (Chrome 159, Apple M3 Max hardware WebGPU, all seven arms pass on 0e4628666); per-arm table in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp42"
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4.2-browser.json and WP4.2-chrome.log (Chrome 159, Apple M3 Max hardware WebGPU, all seven arms pass on 0e4628666); per-arm table in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp42",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4-review.md"
         },
         {
           "id": "WP4.3",
@@ -135,7 +139,9 @@
           "ask": "Reading the shell's first open, replacement and retry paths: does each take the opt-in from the one value stored at creation, does everything a game is told about profiles come from the opened device's enabled features and generation rather than from the request, and does a caller that does not opt in send the same device request as before this work package?",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp43 (code reading of first open, replacement and retry; request features recorded in WP4.2-browser.json)"
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4/WP4-evidence.md#wp43 (code reading of first open, replacement and retry; request features recorded in WP4.2-browser.json)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4-review.md"
         }
       ],
       "failed_reviews": 0,
