@@ -165,3 +165,10 @@
   independent sum across culling, a refused edit and a replacement; in hardware Chrome the Portable,
   ASTC-placement and forced-recovery totals match, with none current while restaging. Observed only:
   mixed Chrome swaps report `texture_profile` portable. [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP7/summary.md)
+- 2026-12-19 WP5 built, proven on 67e1bcb73 (Metal, Chrome). Rigid hook materials may call
+  `cooked_simulation_seconds()`: committed tick × tick duration, no alpha, phase or epoch, from a private
+  uniform at `@group(2) @binding(12)`. Set the clock with `SkyGame::with_tick_duration`; pause holds it.
+  Verified on Metal and hardware Chrome, both draw paths, main and reflected views: exact seconds bits,
+  the band at ¼ and ½ of the card at ticks 100 and 200, identical images across paused draws and replay,
+  no creations or copies, cost tripwire passed. Likely, not measured: f32 seconds make fast scrolls step
+  after hours. [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP5/summary.md)

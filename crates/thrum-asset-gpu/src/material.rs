@@ -16,6 +16,31 @@
 //! else of the material record, the bindings or the cull and shadow pipelines changes. Without a
 //! hook the cooked mesh pipeline compiles exactly the source it always has.
 //!
+//! A hook reads world time through `fn cooked_simulation_seconds() -> f32`: the submitted
+//! world's committed source tick times its tick duration, rounded once to `f32`. It is zero at
+//! tick zero and while the world is still, holds through a pause, jumps straight to the next
+//! sampled tick after a skipped frame and to the chosen endpoint on a replay or rewind, and never
+//! interpolates between ticks. Its fractional precision falls on long runs (values are about
+//! 1 ms apart from 8192 s and 4 ms apart from 32768 s). With V increasing down a card, this marks
+//! a band an eighth of the card tall from V = 0.25 × seconds, moving a quarter of the card down
+//! each second (V ¼ to ⅜ at one second, ½ to ⅝ at two):
+//!
+//! ```wgsl
+//! fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {
+//!     var out = surface;
+//!     if fract(at.uv.y - 0.25 * cooked_simulation_seconds()) < 0.125 {
+//!         out.base_colour = vec4(1.0, 0.9, 0.2, 1.0);
+//!         out.emissive = vec3(2.0, 1.8, 0.4);
+//!     }
+//!     return out;
+//! }
+//! ```
+//!
+//! In a `thrum_app` game the clock advances with the world's fixed step:
+//! `SkyGame::with_tick_duration(Duration::from_millis(10))` then
+//! `with_meshes_and_material(meshes, Some(("scroll.wgsl", SOURCE)))`. The default still world
+//! stays at tick zero, so the band does not move, and `StillWorld::pause` holds the source tick.
+//!
 //! [`MaterialReload::request`] prepares a replacement mesh pipeline outside frame recording. Natively
 //! one compile thread runs at a time per handle, and only the newest request waits behind it. In
 //! the browser, which has no threads, the request creates the module and pipeline in the caller's
@@ -248,6 +273,26 @@ pub(crate) struct Target {
     pub(crate) receiver: Option<MeshSurface>,
     pub(crate) secondary: Vec<MeshSurface>,
     pub(crate) stages: Option<crate::mesh_stages::Layout>,
+    /// Scene group 2 extended with the cooked clock: every rigid mesh pipeline, hooked or not,
+    /// binds its material through this one layout, so a promoted hook keeps the bound groups.
+    pub(crate) rigid_material: thrum_render::runtime::PipelineInput<wgpu::BindGroupLayout>,
+}
+
+/// The binding of the cooked clock in the rigid material group, after the scene's six entries,
+/// foliage's sample and mask (6, 7), the volume's (8 to 10) and foliage coverage (11).
+pub(crate) const CLOCK_BINDING: u32 = 12;
+/// One `vec4<f32>` uniform; x holds the committed simulation seconds.
+pub(crate) const CLOCK_BYTES: u64 = 16;
+
+/// Scene material entries plus the cooked clock, read only by hooked fragments.
+pub(crate) fn rigid_material_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
+    let mut entries = Vec::from(thrum_render::binding::scene_material_entries());
+    entries.push(thrum_render::binding::uniform(
+        CLOCK_BINDING,
+        wgpu::ShaderStages::FRAGMENT,
+        CLOCK_BYTES,
+    ));
+    entries
 }
 
 #[derive(Clone)]
@@ -328,6 +373,25 @@ fn cooked_scene(source: &str, detail: bool, secondary: bool) -> Arc<str> {
 
 impl Target {
     pub(crate) fn new(surface: &SceneSurface<'_>, epoch: u64, detail: bool) -> Self {
+        let rigid_material =
+            surface
+                .device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("cooked rigid material"),
+                    entries: &rigid_material_entries(),
+                });
+        // The cooked entries read no scene instance group, so the rigid layout stops at group 2.
+        let main_layout = surface
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("cooked mesh"),
+                bind_group_layouts: &[
+                    Some(surface.view_layout),
+                    Some(surface.light_layout),
+                    Some(&rigid_material),
+                ],
+                immediate_size: 0,
+            });
         Self {
             generation: surface.generation,
             epoch,
@@ -342,14 +406,14 @@ impl Target {
                 .first()
                 .map(|view| cooked_scene(view.shader_source, detail, true)),
             main: MeshSurface::new(
-                surface.pipeline_layout.clone(),
+                main_layout.clone(),
                 fragment_entry(surface.fragment_entry, detail),
                 &surface.color_formats,
                 surface.depth_format,
             ),
             receiver: surface.ambient_receiver.map(|receiver| {
                 let mut target = MeshSurface::new(
-                    surface.pipeline_layout.clone(),
+                    main_layout.clone(),
                     receiver.fragment_entry,
                     &[receiver.color_format],
                     receiver.depth_format,
@@ -369,7 +433,7 @@ impl Target {
                                 bind_group_layouts: &[
                                     Some(view.view_layout),
                                     Some(view.light_layout),
-                                    Some(view.material_layout),
+                                    Some(&rigid_material),
                                 ],
                                 immediate_size: 0,
                             });
@@ -381,6 +445,7 @@ impl Target {
                     )
                 })
                 .collect(),
+            rigid_material,
         }
     }
 
@@ -1260,6 +1325,8 @@ impl MaterialReload {
     }
 }
 
+#[cfg(test)]
+mod clock_tests;
 #[cfg(test)]
 mod tests {
     use std::sync::{Arc, Mutex};

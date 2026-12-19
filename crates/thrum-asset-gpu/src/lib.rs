@@ -706,6 +706,10 @@ pub struct CookedStats {
     /// Candidate recorded by the latest encoding, including an encoding that was discarded.
     #[cfg(feature = "draw-probe")]
     pub recorded_material: Option<u64>,
+    /// Bits of the `cooked_simulation_seconds()` value the latest submitted frame's material
+    /// hooks read.
+    #[cfg(feature = "draw-probe")]
+    pub submitted_clock_bits: u32,
     /// Slot index and resolved cooked draw path for each view with meshes in the
     /// most recent submitted frame. A slot can use Direct while the main uses Indirect.
     pub secondary_draw_paths: Vec<(usize, CookedDrawPath)>,
@@ -1924,6 +1928,10 @@ impl SceneContribution for CookedAssets {
         // A frame boundary: the newest validated material replacement is drawn from this frame.
         self.material
             .frame_boundary(&mut live.material, (live.generation, self.epoch));
+        // Material hooks read this frame's committed endpoint, whichever set it draws.
+        if let Some(pipelines) = &live.pipelines {
+            pipelines.write_clock(&frame.time);
+        }
         // Newest publication wins; a superseded pending set is dropped with its staging.
         if !live.pending.as_ref().is_some_and(|pending| pending.ready)
             && let Some(set) = live.mailbox.take()
@@ -2313,6 +2321,10 @@ impl SceneContribution for CookedAssets {
             stats
                 .sun_caster_draws
                 .clone_from(live.sun_caster_draws.get_mut());
+            #[cfg(feature = "draw-probe")]
+            {
+                stats.submitted_clock_bits = live.draw_pipelines().clock_bits();
+            }
             stats.secondary_draw_paths.clear();
             if let Some(path) = view_path {
                 stats

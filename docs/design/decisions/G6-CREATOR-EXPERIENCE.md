@@ -137,14 +137,16 @@ WGSL material hook in the cooked mesh pipeline. `thrum-asset-gpu` owns it.
 **The hook changes surface factors only.** A game writes one function:
 `fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface`.
 - **Inputs:** `surface` holds the base colour, roughness, metalness and emission that the placement set. `at` holds
-  the fragment's `uv`, `world` position and `normal`.
+  the fragment's `uv`, `world` position and `normal`. On rigid placements the hook may also call
+  `cooked_simulation_seconds()`, the committed world time (tick × tick duration), for motion such as a scroll; the
+  [cooked draw design](../../plans/COOKED-DRAW/DESIGN.md) owns its contract.
 - **Glue:** clamps the result to valid factors and keeps the flags, texture layers and alpha cutoff. A factor the
   hook made infinite or NaN falls back to the placement's value, and emission is capped at the largest half-float,
   the scene target's format.
 - **Where it applies:** only in the cooked mesh pipeline's copy of the scene shader, where the one read of the
   material record (`materials[input.material]`) goes through the glue. The scene's fragment shading then reads the
   returned factors, so lighting keeps one authority.
-- **What does not change:** the material ABI, the bindings, the cull and shadow pipelines, the frame graph and asset
+- **What does not change:** the material ABI, the bindings (apart from the rigid pipelines' private clock uniform), the cull and shadow pipelines, the frame graph and asset
   publication.
 - **Without a hook** the pipeline compiles exactly the source it always has. v1-game's `THRUM_CAPTURE_SCENE`
   captures before and after the change are byte-identical.

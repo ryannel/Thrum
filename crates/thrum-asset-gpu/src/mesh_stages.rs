@@ -29,7 +29,7 @@ pub(crate) fn prepare(
         wgpu::ErrorFilter::Validation,
     ]
     .map(|filter| surface.device.push_error_scope(filter));
-    let layout = Layout::new(surface, config);
+    let layout = Layout::new(surface, &target.rigid_material, config);
     #[cfg(feature = "draw-probe")]
     let entry = if config.fail_mesh_pipeline {
         "missing_mesh_entry"
@@ -144,7 +144,11 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
-    fn new(surface: &SceneSurface<'_>, config: &crate::CookedConfig) -> Self {
+    fn new(
+        surface: &SceneSurface<'_>,
+        material: &wgpu::BindGroupLayout,
+        config: &crate::CookedConfig,
+    ) -> Self {
         let stream_entries: [_; 7] = std::array::from_fn(|i| {
             let binding = u32::try_from(i).expect("mesh group binding fits u32");
             match i {
@@ -188,7 +192,7 @@ impl Layout {
                 bind_group_layouts: &[
                     Some(surface.view_layout),
                     Some(surface.light_layout),
-                    Some(surface.material_layout),
+                    Some(material),
                     None,
                     Some(&group),
                 ],

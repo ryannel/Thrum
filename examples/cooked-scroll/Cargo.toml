@@ -1,0 +1,32 @@
+[package]
+name = "cooked-scroll"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A band scrolling down a cooked card with world time, above a mirror pool"
+
+[lints]
+workspace = true
+
+[features]
+# Clock bits, creation counts and draw records for the Mac proof (`scripts/cooked_material_time.py`).
+probe = ["thrum-asset-gpu/draw-probe"]
+
+[dependencies]
+mirror-scene = { path = "../mirror" }
+thrum-app = { path = "../../crates/thrum-app" }
+thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "=0.3.106", features = ["Window", "Location"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+pollster = "=1.0.1"
+thrum-render = { path = "../../crates/thrum-render" }
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
+
+[[bin]]
+name = "cooked-scroll"
+path = "src/main.rs"
+test = false

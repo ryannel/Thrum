@@ -177,6 +177,12 @@ thrum-asset	remote::tests::urls_are_built_from_a_checked_origin	cpu	workspace	cr
 thrum-asset	remote::tests::choice::profile_choice_fetched_hashes_agree_with_resolution_on_a_mixed_manifest	cpu	workspace	crates/thrum-asset/src/remote/tests/choice.rs
 thrum-asset	remote::tests::choice::profile_choice_orders_enabled_formats_and_explicit_preferences	cpu	workspace	crates/thrum-asset/src/remote/tests/choice.rs
 thrum-asset	remote::tests::choice::profile_choice_replacement_re_resolves_at_unchanged_head	cpu	workspace	crates/thrum-asset/src/remote/tests/choice.rs
+thrum-asset-gpu	draw::clock_tests::a_discarded_recording_cannot_advance_the_submitted_clock	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/clock_tests.rs
+thrum-asset-gpu	draw::clock_tests::a_repeated_tick_with_new_alpha_display_phase_or_capture_keeps_the_bits_and_uploads_nothing	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/clock_tests.rs
+thrum-asset-gpu	draw::clock_tests::a_skipped_frame_jumps_straight_to_the_next_sampled_tick	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/clock_tests.rs
+thrum-asset-gpu	draw::clock_tests::rewind_and_a_replacement_timeline_use_the_selected_endpoint_at_once	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/clock_tests.rs
+thrum-asset-gpu	draw::clock_tests::tick_zero_is_zero_and_the_fresh_buffer_needs_no_upload	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/clock_tests.rs
+thrum-asset-gpu	draw::clock_tests::two_tick_rates_at_equal_elapsed_time_share_the_bits	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/clock_tests.rs
 thrum-asset-gpu	draw::foliage::impostor::tests::impostor_uniform_layout_matches_wgsl	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/foliage/impostor.rs
 thrum-asset-gpu	draw::foliage::tests::caster_runs_keep_only_instances_reaching_the_cascade	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
 thrum-asset-gpu	draw::foliage::tests::independently_seeded_roots_retain_distinct_phases	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
@@ -206,6 +212,8 @@ thrum-asset-gpu	ground::tests::a_held_selection_is_reused_without_allocating_a_n
 thrum-asset-gpu	ground::tests::closed_faces_cover_their_edges_and_footprints_test_both_axes	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/ground/tests.rs
 thrum-asset-gpu	ground::tests::layouts_with_bad_neighbours_or_repeated_pages_are_refused	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/ground/tests.rs
 thrum-asset-gpu	lod::tests::level_tracks_projected_error_and_visibility_is_independent	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/lod.rs
+thrum-asset-gpu	material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/material/clock_tests.rs
+thrum-asset-gpu	material::clock_tests::the_unhooked_source_never_declares_or_reads_the_clock	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/material/clock_tests.rs
 thrum-asset-gpu	material::tests::a_burst_during_a_compile_supersedes_waiting_requests_before_they_compile	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/material.rs
 thrum-asset-gpu	material::tests::a_failed_compile_spawn_settles_the_jobs_queued_behind_it	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/material.rs
 thrum-asset-gpu	material::tests::a_ready_request_stops_being_ready_once_it_has_an_outcome	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/material.rs

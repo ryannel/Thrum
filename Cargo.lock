@@ -498,6 +498,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cooked-scroll"
+version = "0.1.0"
+dependencies = [
+ "mirror-scene",
+ "pollster",
+ "thrum-app",
+ "thrum-asset-gpu",
+ "thrum-render",
+ "web-sys",
+ "wgpu",
+]
+
+[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

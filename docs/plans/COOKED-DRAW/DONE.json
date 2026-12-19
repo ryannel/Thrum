@@ -330,7 +330,7 @@
     {
       "id": "WP5",
       "name": "Rigid material hooks scroll with world time",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -351,8 +351,8 @@
           "statement": "The documented cooked_simulation_seconds() example and legacy constructor compile in hooked variants. Check zero, two tick rates at equal elapsed time, repeated tick with changed alpha and display phase, skipped and discarded frames, rewind and timeline replacement against committed seconds. Unhooked source stays unchanged.",
           "check": "python3 scripts/cooked_material_time.py cpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "mac-metal, commit 67e1bcb73: `python3 scripts/cooked_material_time.py cpu` passed 8/8 (.orchestrate/evidence/COOKED-DRAW/WP5/cpu.log); ask answered in .orchestrate/evidence/COOKED-DRAW/WP5/summary.md",
           "verdict": "",
           "review": "",
           "ask": "Does the public example use only supported inputs, with one C02 endpoint shared across hooked views and placements through C06-safe storage, independent of wind, atmosphere and reload state?"
@@ -362,8 +362,8 @@
           "statement": "Rigid Direct and indirect draws in main and reflected views show the expected quarter-to-half UV scroll at ticks 100 and 200 in locked T2 fixed submissions. Check fresh paused draws at 100, resume and different-cadence replay for identical seconds bits and covered band masks at matched ticks, with stationary control and coverage unchanged. Require zero asset publications, hook requests, shader and pipeline creations during the warmed sequence and a passing capture-off timing tripwire.",
           "check": "python3 scripts/cooked_material_time.py rigid mac",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "mac-metal (M3 Max, T2), commit 67e1bcb73: `rigid mac` passed on Indirect and Direct, tripwire GPU 4.769 vs 4.619 ms (.orchestrate/evidence/COOKED-DRAW/WP5/mac/summary.json, .orchestrate/evidence/COOKED-DRAW/WP5/summary.md)",
           "verdict": "",
           "review": "",
           "lock": "gpu"
@@ -373,8 +373,8 @@
           "statement": "Rigid Direct and indirect draws in main and reflected views show the expected quarter-to-half UV scroll at ticks 100 and 200 in locked T2 fixed submissions. Check fresh paused draws at 100, resume and different-cadence replay for identical seconds bits and covered band masks at matched ticks, with stationary control and coverage unchanged. Require zero asset publications, hook requests, shader and pipeline creations during the warmed sequence and a passing capture-off timing tripwire.",
           "check": "python3 scripts/cooked_material_time.py rigid web",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "chrome-webgpu (hardware Chrome, M3 Max), commit 67e1bcb73: `rigid web` passed on Indirect and Direct, tripwire queue 3.9 vs 3.9 ms (.orchestrate/evidence/COOKED-DRAW/WP5/web/summary.json, .orchestrate/evidence/COOKED-DRAW/WP5/summary.md)",
           "verdict": "",
           "review": "",
           "lock": "chrome"

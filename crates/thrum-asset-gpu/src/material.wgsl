@@ -22,6 +22,19 @@ struct CookedSurfacePoint {
     normal: vec3<f32>,
 }
 
+// The submitted world's committed simulation time in seconds, x only. The cooked renderer writes
+// it once per frame from the frame's source tick and tick duration; nothing else reads it.
+@group(2) @binding(12) var<uniform> cooked_clock: vec4<f32>;
+
+// Seconds of world simulation at the submitted tick: tick count times tick duration, rounded once
+// to f32. It is zero at tick zero, holds while the world is paused, never interpolates between
+// ticks and jumps straight to a replayed or rewound endpoint. Its fractional precision falls as a
+// run grows: representable values are about 1 ms apart from 8192 s (2.3 hours) and 4 ms apart
+// from 32768 s (9.1 hours), so fast scrolls step visibly on very long runs.
+fn cooked_simulation_seconds() -> f32 {
+    return cooked_clock.x;
+}
+
 // Exponent bits all set means infinity or NaN. Testing bits rather than comparing floats keeps
 // the check under fast-math compilers, which may assume NaN never occurs.
 const COOKED_GLUE_EXPONENT: u32 = 0x7f800000u;
