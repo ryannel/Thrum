@@ -8470,12 +8470,14 @@ Measure retained bytes, observation cost and report lag with the same trace on a
   inapplicable. A missing readback has a reason. Neither state is a measured zero.
 
 **Provider requests before WP96 can start.** These identify missing evidence for the lead to plan
-across modules. They make no change here to the shared frame timing feed or provider interfaces.
+across modules. They make no change here to the shared frame timing feed or provider interfaces. The one
+change to the feed is WP85's, each pass's begin and end, under
+[seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8).
 [What has landed of each](#what-the-3d-observations-wait-for-wp94-to-wp96) was checked on 19 December 2026.
 
 | Owner | What the existing observations lack |
 |---|---|
-| Frame runtime (APPLE-TILE timing feed) and CREATOR | PassTiming publishes durations. Preserve validated relative endpoints and system ownership through completion, including fused work and coverage. Expose measured host scopes and pending depth where available. CREATOR projects exclusive, shared and missing costs into the existing profiler rows. |
+| Frame runtime (APPLE-TILE timing feed) and CREATOR | PassTiming publishes durations, and each pass's begin and end once WP85 has built [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8). Preserve system ownership through completion, including fused work and coverage. Expose measured host scopes and pending depth where available. CREATOR projects exclusive, shared and missing costs into the existing profiler rows. |
 | CONTENT-LOOP and COOKED-DRAW | Extend committed mesh and detail accounting to distinct allocations across generations, promoting needed draw-probe texture and instance totals to supported observations. Associate delayed meshlet counts with the actual submission. |
 | TERRAIN and VEGETATION | Identify terrain allocations and tile decisions, and plant cell and instance decisions per view alongside existing foliage and transition totals. |
 | CULLING | Reuse FrameSample camera counts for active and drawn. Supply missing per-kind attribution and distinguish bypass from failed collection. |
@@ -9549,7 +9551,8 @@ What a game written on `thrum` can draw today is a 2D scene: sprite rows for ent
 bursts, and the interface over them. The 3D games that exist, the valley among them, are written on the
 engine's own kit (`thrum_app`), which the tool and its dev link do not reach until WP4 and WP57–WP73. Every row of such a frame is built by the SDK's own extraction, drawn by `RENDER-2D`'s
 sprite pass and read back by `T2-CAPTURE`'s submitted-image tap, all as built. So the three observations ship
-now for that scene and ask nothing of another module. An agent making a 2D game gets them at once. The 3D
+now for that scene and ask one thing of another module, the pass endpoints that WP85 adds to the frame
+timing feed itself ([what holds for all three](#what-holds-for-all-three)). An agent making a 2D game gets them at once. The 3D
 scope keeps its design and its items as WP94, WP95 and WP96, and the report shapes below are the ones those
 extend, so nothing built now is thrown away.
 
@@ -9567,9 +9570,11 @@ extend, so nothing built now is thrown away.
   copy and reads no timer, held by a count of that work, as WP28.4 holds idle profiling.
 - **Solo.** Layers and picks need a held game: a paused solo session, or a replay stopped at a tick. A match
   is refused. Frame costs need no hold.
-- **Nothing of another module changes.** `SpritePass`, the T2 tap and the frame runtime stay as built,
-  because no [seam ruling](../ARCHITECTURE.md#seam-rulings-for-track-8) allows a change there for this. A
-  builder who finds one is needed stops and writes the proposal in the log.
+- **One thing of another module changes.** Under
+  [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8), WP85 adds each timed pass's begin and end
+  to the frame timing feed in `thrum-render`'s timing files. `SpritePass`, the T2 tap and the rest of the
+  frame runtime stay as built, because no ruling allows another change there for this. A builder who finds
+  one is needed stops and writes the proposal in the log.
 
 ### What a frame cost (WP85)
 
@@ -9582,11 +9587,33 @@ with no reasons, and the rule times apart from them. The report carries the numb
   cover as a named remainder; then extract, upload, and encode with submit; and the wall time of the call.
   A rule's time belongs to the ticks that call committed, so a picture that served no tick has no rule
   time, which is not a zero. Host time and GPU time are different clocks and are never added.
-- **GPU time.** Each pass that ran, with its name, its category and its nanoseconds; the passes the graph
-  declared and did not run; the passes that ran without a timer; the clears; and the timed span with the
-  part of it no pass covers. When there is no GPU time the report says which of three things happened:
-  timing was not asked for, the adapter has no timestamp queries, or the timing readback failed. A report
-  asked for before its submission's times arrive says pending.
+- **GPU time.** Each pass that ran, with its name, its category, its begin and end as offsets from the
+  start of the timed span, and its nanoseconds, which are its end less its begin; the passes the graph
+  declared and did not run; the passes that ran without a timer; the clears; and the timed span, which is
+  what the frame's passes took on the GPU. When there is no GPU time the report says which of three things
+  happened: timing was not asked for, the adapter has no timestamp queries, or the timing readback failed.
+  A report asked for before its submission's times arrive says pending.
+  - **Pass times overlap, so the report splits the span.** A pass's time runs from the start of its vertex
+    work to the end of its fragment work. A tile GPU starts the next pass's vertex work while this one's
+    fragments are still shading, so the times of neighbouring passes overlap and do not add: on the M3 Max
+    the three passes of a 2D frame add to 2.2 to 2.5 times the span. That is the true shape of the frame
+    and the report shows it. An agent that summed the pass times would count the shared time twice or more,
+    so the report also gives the span split three ways: the time each pass covers alone, the time several
+    passes share, with those passes named, and the time no pass covers. The three sum to the span. Shared
+    time is charged to no pass. The time a pass covers alone is what one frame can rank passes by, and
+    where most of the span is shared the split shows that one frame cannot rank them.
+  - **The split is a sweep of measured endpoints.** It is
+    [the sweep WP96 extends to systems](#inspect-replay-and-change-an-external-scene), taken here by pass,
+    because a 2D frame's passes have no system owners: half-open intervals between the sorted endpoints,
+    cut to the span. The endpoints are the frame timing feed's, under
+    [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8), from the counters each duration is
+    taken from. The report never places a pass from a duration or a sum. The feed keeps the span it has,
+    from the first timed pass's begin to the output's end, so a pass may begin before it or end after it:
+    that part of the pass is given beside the pass and is in none of the three. A frame with no timed span
+    keeps its passes' endpoints and gives the reason it has no split.
+  - **Chrome's report is the same.** It has the same fields from the same feed. Chrome rounds its
+    timestamps to a coarse step (65.5 µs in the Chrome WP85 ran), so its endpoints move in that step and
+    the split still sums to the span.
 - **Sprite work.** World rows and frame rows accepted, draws, shaded pixels with the output's pixel count
   beside them so overdraw reads directly, rows waiting on a sheet, rows naming a frame the sheet lacks, and
   rows the interface dropped. Uploads for the frame in rows and bytes.
@@ -9658,7 +9685,7 @@ replay, WP73 and WP77, and on the 3D scene they draw.
 
 | Observation | Landed | Still needed, and from whom | Planned |
 |---|---|---|---|
-| Frame costs on the walk (WP96) | Pass durations by name and category with not-run, unmeasured and cleared passes and the timed span; host time for tick, extract, upload and encode; three ordered delayed timing reports (`APPLE-PRESENTATION` WP21); camera culling counts with their mode and the reason it was selected; the drawn content's generation and manifest hash (`CONTENT-LOOP` WP6) | Begin and end times and a system owner for each pass, fused work included, from the frame timing feed, and `CREATOR`'s rows for exclusive, shared and missing cost. Distinct allocations by owner for meshes, terrain and instances (`CONTENT-LOOP`, `COOKED-DRAW`, `TERRAIN`). Tile and plant decisions for each view (`TERRAIN`, `VEGETATION`). Culled counts by kind (`CULLING`) | `COOKED-DRAW` WP7, the sampled texture total, which WP96 names in `depends_on`. Nothing else |
+| Frame costs on the walk (WP96) | Pass durations by name and category with not-run, unmeasured and cleared passes and the timed span; host time for tick, extract, upload and encode; three ordered delayed timing reports (`APPLE-PRESENTATION` WP21); camera culling counts with their mode and the reason it was selected; the drawn content's generation and manifest hash (`CONTENT-LOOP` WP6) | A system owner for each pass, fused work included, from the frame timing feed, and `CREATOR`'s rows for exclusive, shared and missing cost. Distinct allocations by owner for meshes, terrain and instances (`CONTENT-LOOP`, `COOKED-DRAW`, `TERRAIN`). Tile and plant decisions for each view (`TERRAIN`, `VEGETATION`). Culled counts by kind (`CULLING`) | Each pass's begin and end, which this module's WP85 adds to the feed under [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8). `COOKED-DRAW` WP7, the sampled texture total, which WP96 names in `depends_on`. Nothing else |
 | Layers of a 3D frame (WP94) | Submitted colour stages with session, submission and device generation (`T2-CAPTURE`); render extent, output scale and jitter phase on every frame sample; the ground selection reader (`TERRAIN` WP5); Sun cascade coverage and texel size for the main and mirror views (`SCENE-VIEWS` WP5) | Depth and identity readbacks tied to the submitted frame through discard, resize and device loss (`T2-CAPTURE`). Visible identity, surface and normal outputs (`COOKED-DRAW`, `TERRAIN`, `VEGETATION`). Wet coverage and reflection contributions (`WATERS`, `SCENE-VIEWS`). Motion validity (`APPLE-PRESENTATION`) | Nothing |
 | A valley pixel and the close join (WP95) | What WP94 has | WP94 itself. Submitted primitive, detail and wind records for one instance, with pinned selection (`VEGETATION`). Sun depth, caster identity and coverage tied to the main submission (`T2-CAPTURE`, `ATMOSPHERE`) | Nothing |
 

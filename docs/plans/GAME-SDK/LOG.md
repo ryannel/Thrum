@@ -1844,116 +1844,43 @@
   (`crates/thrum/src/game/play/scene_entry.rs`). WP3 steered and pressed its game's own keys from Chrome
   instead. Not investigated further: whether a real key held in the Mac app steers in a match.
 
-- 2026-12-19 WP25 built the book: `docs/sdk/` holds 22 chapters in making order, generated `llms.txt` and `llms-full.txt` (chapters plus the rustdoc reference), and `thrum docs [<chapter>|--full]` prints them from text compiled into the tool. `scripts/test_sdk_guides.py` guards that every public name, command, flag, MCP argument, template and feature is taught or reference-only, that every Rust block compiles, every command line parses and every MCP call validates, and that the book stands alone. Template AGENTS.md opens with the book.
-  - Verified on the merged tip `03d373f15cb9`: WP25.1 to WP25.3, each with its planted controls. `llms.txt` is 3066 bytes and 28 lines; `llms-full.txt` is 492599 bytes and 19820 lines.
-  - Fixed on the way: `thrum serve --record` was accepted and then refused by the windowless host, so `serve` no longer lists it. agent.md's checkout-only 400 ms walkthrough left the book, and its links here and in provenance now point at `scripts/sdk_docking.py`.
-  - Probably true, read in the code and not run, so proposals for the SDK:
-    - `#[sent]` has no setter.
-    - `Place`, `Pose` and `SpawnEdits` are hidden but appear in signatures.
-    - `Found::count()` returns `usize`.
-    - A query takes one filter.
-    - `EffectAsset` is not cooked.
-    - `--ios` ignores `--record` and `--replay`.
-    - `--offscreen --record` is not refused.
-    - A test cannot read an invite code.
-    - A component cannot hold a `List`.
-    - `Pausing::Host` cannot pause under `thrum serve`.
-  - WP25.4 waits for the lead to commission a fresh agent ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP25-handoff.md)). [The full entry](../../../.orchestrate/evidence/GAME-SDK/WP25/build-log.md).
+- 2026-12-19 WP25 built the book: `docs/sdk/` holds 22 chapters in making order, generated `llms.txt` and `llms-full.txt`, and `thrum docs [<chapter>|--full]` prints them from text compiled into the tool. `scripts/test_sdk_guides.py` guards that the book teaches every public name, compiles and stands alone.
+  - Verified on the merged tip `03d373f15cb9`: WP25.1 to WP25.3, each with its planted controls. Fixed on the way: `thrum serve` no longer lists `--record`, which the windowless host refused.
+  - Ten proposals for the SDK, read in the code and not run, are in [the full entry](../../../.orchestrate/evidence/GAME-SDK/log-detail-2026-12-19.md#wp25-built-the-book).
+  - WP25.4 waits for the lead to commission a fresh agent ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP25-handoff.md)). [The build log](../../../.orchestrate/evidence/GAME-SDK/WP25/build-log.md).
 
 - 2026-12-19 WP25.4 judged from the lead's fresh-agent run (Opus 5.5 medium, tool installed at `0eea265`):
   the agent made Drift Arena with `thrum new --template top-down`, then added the requested shot.
-  - Timings: first passing `thrum check` at 2 min 43 s (step 33), first picture at 4 min 31 s (step 40),
-    finished change at 8 min 37 s.
-  - It read no engine source. Its reads were only `thrum docs --full` output and the game's files.
-  - Four errors came from the book as written. Each is fixed in `57798378a`:
-    - T0301: prefabs.md spawned an unregistered marker, and now registers it and says why.
-    - `steer(…, Stick::RIGHT)`: the API now has `Steering<Stick>` and `Steering<Heading>`, with a doctest.
-    - The store lock on `thrum shot` during `thrum run --offscreen`: run.md now says to stop the run first.
-    - The eight-rule tuple: rules.md now names the seven-rule limit and shows nesting.
-  - Both `thrum trace --live` refusals were the agent's own mistakes. Still, run.md now says the offscreen
-    run starts paused, and that `thrum shot --replay` shoots 0.75 s in.
-  - Verified:
-    - The builder reran both stages: `thrum check` passed, `cargo test` passed 3 and 4 tests, and the shot
-      and trace pictures were taken.
-    - The agent's original `Stick::RIGHT` test passes against the fixed engine.
-  - Probably true and not shown: a fresh run on the fixed tool would hit none of the four. The recorded run
-    predates the fixes.
-  - [The record](../../../.orchestrate/evidence/GAME-SDK/WP25/wp25.4-record.md).
+  - First passing `thrum check` at 2 min 43 s, first picture at 4 min 31 s, finished change at 8 min 37 s. It read no engine source.
+  - Four errors came from the book as written, each fixed in `57798378a`. Verified: the builder reran both stages, and the agent's original test passes against the fixed engine.
+  - [The record](../../../.orchestrate/evidence/GAME-SDK/WP25/wp25.4-record.md), [the full entry](../../../.orchestrate/evidence/GAME-SDK/log-detail-2026-12-19.md#wp254-first-fresh-agent-run).
 
 - 2026-12-19 WP25 rework after the review.
-  - WP25.1: the coverage guard counted `thrum::Filter` as taught because agent.md begins a sentence with
-    the verb "Filter". Now a public name counts only where a chapter writes it as code, in a fenced
-    block or an inline code span.
-  - Verified: with that change alone the guard failed on exactly `Filter` (1 of 214 names, as the review
-    measured). rules.md now teaches `Filter` with a compiled generic helper, a new planted control
-    refuses a name that appears in prose only, and Coverage and `--compile` pass.
+  - WP25.1: the coverage guard counted `thrum::Filter` as taught from the verb "Filter" in prose. A public name now counts only where a chapter writes it as code, rules.md teaches `Filter`, and a planted control refuses a prose-only name.
   - WP25.4 stays open. It needs a lead-commissioned fresh run on a tool built at or after this merge
-    ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP25-handoff.md)).
+    ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP25-handoff.md)). [The full entry](../../../.orchestrate/evidence/GAME-SDK/log-detail-2026-12-19.md#wp25-rework-after-the-review).
 
 - 2026-12-19 WP25.4 from the second fresh-agent run (Flapper, then a shield power-up, tool at `8fabeca33`).
-  - Verified from the transcripts and file-access log: no read of engine source; every path in every
-    input is in the work folder or the session's own scratch. rustc quoted four engine lines in diagnostics.
-  - Verified: no refusal or compile error came from the book as written. Each of the six compile errors
-    used a form no chapter gives (`seconds()` in a const, `sin` on `Num`, `.add(prefabs)` before the first
-    scene, `Phase` in a frame function, `TestGame` without its import, `Num::to_f32`).
+  - Verified from the transcripts and file-access log: no read of engine source, and no refusal or compile error came from the book as written. The retained game reruns at both stages.
   - Book gap fixed: testing.md now shows `use thrum::TestGame` in a shared test helper.
-  - Proposal: a public `Num::to_f32` for frame functions, taught in numbers.md. numbers.md says frames
-    draw with `f32` and `Ui::bar` takes one, but no public conversion from `Num` exists; the agent used
-    `to_i32` arithmetic. Left out of WP25 because the item's ask treats a changed name the record used as
-    could_not_judge.
-  - Verified: the retained game reruns at both stages (check, build, test, shot, trace).
-  - [The record](../../../.orchestrate/evidence/GAME-SDK/WP25/wp25.4-record-2.md).
+  - Proposal: a public `Num::to_f32` for frame functions, taught in numbers.md. Left out of WP25.
+  - [The record](../../../.orchestrate/evidence/GAME-SDK/WP25/wp25.4-record-2.md), [the full entry](../../../.orchestrate/evidence/GAME-SDK/log-detail-2026-12-19.md#wp254-second-fresh-agent-run).
 
 - 2026-12-19 WP97 the book's website, with Rockfall and Skylark playable in their chapters.
-  - `scripts/sdk_site.py --out <folder>` builds one static folder: the contents as `index.html`, each
-    chapter as a page beside its Markdown, `llms.txt` and `llms-full.txt` copied as tracked, the SDK's
-    rustdoc under `reference/` (built in a target of its own so no other crate's docs become links out of
-    the folder) and both kit games' web exports under `games/`. Rockfall plays in "Write your first rule",
-    whose ship it is; Skylark plays in "Levels and character moves in 2D". A Play button loads the game
-    in a frame; the page keeps scroll keys from moving the chapter while the game has the keyboard, and a
-    press in the game hands it the keyboard again (Skylark cancels its mousedown, which otherwise kept
-    the keys on the page).
-  - Verified at `bbc2804a4` and again on the merged tip `7d0d4a2c4`: 815 files, 609 pages, 103,230 internal links all arriving, none outside the
-    folder; links to doc.rust-lang.org, docs.rs and github.com listed; no engine page. In headless
-    Chrome 159 on the M3 Max's Metal adapter, from an isolated copy under a plain static server: 30
-    navigation steps, no sideways overflow on 25 pages at 1440 and 390 px, both games start, move with
-    D and A, Skylark jumps, the page does not scroll under the keys, and after scrolling away both still
-    tick and play. [Site](../../../.orchestrate/evidence/GAME-SDK/WP97/site/pass.json),
-    [playable book](../../../.orchestrate/evidence/GAME-SDK/WP97/playable-book/pass.json).
-  - The exports come from the checkout's entry to the tool (`cargo play export --web`), the same
-    `export::run` the installed `thrum export --web` calls; an installed tool refuses an in-workspace
-    game's path source.
-  - The site drops 186 dependency intra-doc links rustdoc renders unresolved on blanket impls (tracing's
-    `Span`, `Subscriber`) and 7 implementor scripts for traits nothing implements; the list is written
-    beside the built folder.
-  - Probably true, not shown: at phone width Skylark's touch Jump button and the export's own "Game
-    settings" box sit close in the small frame; that is the export page's layout, not the book's.
+  - `scripts/sdk_site.py --out <folder>` builds one static folder: the contents, each chapter as a page, `llms.txt` and `llms-full.txt`, the SDK's rustdoc under `reference/` and both kit games' web exports under `games/`.
+  - Verified at `bbc2804a4` and on the merged tip `7d0d4a2c4`: 815 files, 609 pages, 103,230 internal links all arriving, and both games play in headless Chrome 159 at 1440 and 390 px.
+    [Site](../../../.orchestrate/evidence/GAME-SDK/WP97/site/pass.json),
+    [playable book](../../../.orchestrate/evidence/GAME-SDK/WP97/playable-book/pass.json), [the full entry](../../../.orchestrate/evidence/GAME-SDK/log-detail-2026-12-19.md#wp97-the-books-website).
 
+- 2026-12-19 (a planning run after the WP85 entry below, entered above it so that both merge) WP85 unblocked: the proposal below is taken as [seam ruling 20 of track 8](../ARCHITECTURE.md#seam-rulings-for-track-8).
+  - Checked in `thrum-render`'s timing collection: it reads each pass's begin and end counters and the span's first begin when a batch is collected and keeps only their difference, so the endpoints cost two numbers a pass and no GPU work. APPLE-TILE and CREATOR have no open work package, and APPLE-PRESENTATION's three (WP17, U2, U3) are not started.
+  - WP85.2's sum is restated on the true shape: each pass's begin and end, and the span split into time one pass covers, time several share and time none covers. WP85.1 gains six CPU cases of the split and WP85.3 the same sums in Chrome. WP85.2 gains a reviewer question on the ruling's limits, so a reviewer reads WP85.
+  - Not taken: the bounded uncovered part the report gives today. It holds on overlapping passes but tells an agent only that passes overlap, not which or for how long.
+  - WP96 no longer waits on begin and end times, only on a system owner for each pass.
 - 2026-12-19 WP85 an agent reads what one pictured frame of a 2D game cost.
-  - `picture` with `costs` (and `step`, so the captured frame serves that tick), `frame_costs` by
-    session and submission, and `thrum trace … --costs` return `thrum.frame_costs/1`: the call's rule
-    times and named remainder, host steps, GPU passes with not-run, unmeasured and cleared passes,
-    sprite rows, draws, shaded against output pixels, uploads, each cooked sheet once with its bytes,
-    and why each 3D section is empty. Reports join by the picture's T2 session and submission, bound
-    at readback and completed from samples in any order; the game keeps no clock or table until asked
-    (`status` `frame_cost_work`, `profile_work`). No other module changed.
-  - Verified at `a395274ce`: WP85.1's 9 tests; on offscreen Metal through MCP and the installed
-    tool's replay, and on headless Chrome's hardware WebGPU, a 20x rule raises that rule's time,
-    twice the sprites doubles world rows with sheet bytes unchanged, three full-screen sprites add
-    exactly three outputs of shaded pixels, a second sheet adds its bytes once, and a costs picture
-    of a held tick has the plain picture's pixels, tick and digest. Chrome without timestamp queries
-    (hidden by a page script in our own Chrome; this Chrome offers them) says so and fills the rest.
-    [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP85/README.md).
-  - Verified, and against WP85.2 as written: on Metal the pass times add to 2.2 to 2.5 times the
-    timed span in every frame (baseline 406.9 us of passes in a 180.8 us span), so passes overlap and
-    "pass times plus the uncovered part equal the span" is false there. Chrome's quantized passes
-    added to twice the span in one run and to a third to all of it in the recorded one. The report bounds the uncovered part
-    instead (`gpu.uncovered`: at least span less every pass, at most span less the longest).
-  - Proposal for `RENDER-2D`/the frame runtime (thrum-render): `SceneGpuTimings` gives each timed
-    pass its begin and end offsets in the span, as the timestamps it already resolves hold. WP85's
-    report then sweeps them (exclusive, shared and uncovered partition the span, as the frame cost
-    design's WP96 sweep says) and WP85.2's identity holds by measurement. WP85.2 waits on it.
-  - Also found and fixed in the tool: the tools broker refused `frame_costs`; shaded pixels are only
-    measured in frames that request timing, so `gpu: false` reports them as null with the reason.
+  - `picture` with `costs`, `frame_costs` by session and submission, and `thrum trace … --costs` return `thrum.frame_costs/1`, joined by the picture's T2 session and submission. No other module changed.
+  - Verified at `a395274ce` on offscreen Metal and hardware Chrome: WP85.1's 9 tests and every known change of WP85.2 and WP85.3. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP85/README.md).
+  - Against WP85.2 as written: Metal's pass times add to 2.2 to 2.5 times the timed span, so the report bounds the uncovered part. Proposal for the frame runtime: `SceneGpuTimings` gives each timed pass its begin and end offsets in the span. WP85.2 waits on it.
+  - [The full entry](../../../.orchestrate/evidence/GAME-SDK/log-detail-2026-12-19.md#wp85-what-one-2d-frame-cost).
   - Probably true, not shown: Metal's overlap is tile-based pipelining of neighbouring passes;
     Chrome's quantized 65.5 us timestamps make its per-pass numbers coarse.

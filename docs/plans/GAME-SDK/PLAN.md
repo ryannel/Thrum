@@ -144,15 +144,18 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP27/check.py)
 
-## WP25 Guides match today's SDK, with llms.txt from the tool
+## WP25 Guides match today's SDK, with llms.txt from the tool: done
 
-[The book](DESIGN.md#the-book). Leave `docs/sdk/water.md` and `rain.md` alone. Ask the lead to commission WP25.4's fresh agent.
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP25-review.md)
 
 ## WP97 The book's website plays Rockfall and Skylark
 
 ## WP85 An agent reads what one 2D frame cost
 
-[Design](DESIGN.md#frame-inspection-for-todays-games-wp85-wp79-and-wp80)
+[Design](DESIGN.md#what-a-frame-cost-wp85)
+
+Built but for the GPU split ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP85-handoff.md),
+[seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8)). CPU cases go under `frame_costs::span_split`.
 
 ## WP79 An agent sees what drew each pixel of a 2D frame
 
