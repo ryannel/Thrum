@@ -304,7 +304,35 @@
     },
     "WP5": {
       "definitions": "bfd50686316ed6935b23076c5f08c18d4615a2eb85547dee7411aeeeeb0bd5e9",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "06f68475a510c6fd355090fb3684bc3321c601e8",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass"
+          },
+          "summary": "PASS. Rigid cooked material hooks now read `cooked_simulation_seconds()`: the committed tick times the tick duration, rounded once to f32, in one private uniform that every rigid placement and view shares. I re-ran all three item checks from 06f68475a (CPU 8/8, `rigid mac` and `rigid web` on both draw paths) and looked at the submitted images myself. The band sits at V \u00bc\u2013\u215c at tick 100 and V \u00bd\u2013\u215d at tick 200 in the main and reflected views, and it is bit-identical across paused draws and a different-cadence replay. I found no Must Fix.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 155962,
+            "cached": 7061540,
+            "output": 31474,
+            "cost_usd": 3.288972,
+            "turns": 1
+          },
+          "at": "2026-12-19T09:38:11Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).",
@@ -338,6 +366,13 @@
           "turns": 3,
           "cost_usd": 16.064814
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "06f68475a510c6fd355090fb3684bc3321c601e8",
+        "review": ".orchestrate/evidence/COOKED-DRAW/WP5-review.md",
+        "checked": "866d9617e69b0cf10f22c4b6ecd2672b9889fcb6",
+        "at": "2026-12-19T09:38:11Z"
       }
     },
     "WP6": {

@@ -330,7 +330,7 @@
     {
       "id": "WP5",
       "name": "Rigid material hooks scroll with world time",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -353,8 +353,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "mac-metal, commit 67e1bcb73: `python3 scripts/cooked_material_time.py cpu` passed 8/8 (.orchestrate/evidence/COOKED-DRAW/WP5/cpu.log); ask answered in .orchestrate/evidence/COOKED-DRAW/WP5/summary.md",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP5-review.md",
           "ask": "Does the public example use only supported inputs, with one C02 endpoint shared across hooked views and placements through C06-safe storage, independent of wind, atmosphere and reload state?"
         },
         {
@@ -364,8 +364,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "mac-metal (M3 Max, T2), commit 67e1bcb73: `rigid mac` passed on Indirect and Direct, tripwire GPU 4.769 vs 4.619 ms (.orchestrate/evidence/COOKED-DRAW/WP5/mac/summary.json, .orchestrate/evidence/COOKED-DRAW/WP5/summary.md)",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP5-review.md",
           "lock": "gpu"
         },
         {
@@ -375,8 +375,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": "chrome-webgpu (hardware Chrome, M3 Max), commit 67e1bcb73: `rigid web` passed on Indirect and Direct, tripwire queue 3.9 vs 3.9 ms (.orchestrate/evidence/COOKED-DRAW/WP5/web/summary.json, .orchestrate/evidence/COOKED-DRAW/WP5/summary.md)",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP5-review.md",
           "lock": "chrome"
         }
       ],
