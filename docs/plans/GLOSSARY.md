@@ -1662,6 +1662,44 @@ to the owner's screen. Any **virtual-display lease** starts it while the display
 
 Proposed: the planner chose the name.
 
+### Display sleeper
+
+The one per-user process that puts the Mac's display back to sleep when nothing holds it and the owner is
+away, instead of leaving it lit until macOS's own timer runs out again after each run's wake or release. It
+waits the **sleep margin** (30 seconds with nothing holding the display) and acts only once the owner's last
+input is older than the **owner-away time**, which is macOS's own display-sleep time unless a per-user setting
+names another. It writes no system setting. Separate from the **display host**, the **pointer guard** and the
+**panel watch**. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#the-display-goes-back-to-sleep-when-no-run-needs-it-wp20-to-wp22).
+
+- **Source** — the planner's name; macOS calls the event display sleep.
+- **Avoid** — "sleep-back", "display daemon".
+
+Proposed: the planner chose the name, with "sleep margin" and "owner-away time".
+
+### Wake gate
+
+The one per-user lock that every wake of the Mac's built-in panel by a **virtual-display lease** and every
+sleep by the **display sleeper** passes through, so no run starts into a panel that is going dark. Leases that
+find the panel asleep wait at it for the **gather time** (60 seconds from the first that asked) and start
+together on one wake, which is **gathering**. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#the-display-goes-back-to-sleep-when-no-run-needs-it-wp20-to-wp22).
+
+- **Source** — the planner's name. Not a wake lock, which on the web and on Android is a hold that keeps a
+  display awake; Chrome's "Video Wake Lock" appears in this Mac's power log under that name.
+
+Proposed: the planner chose the name, with "gathering" and "gather time".
+
+### Lit with no cause
+
+Time in which the Mac's display is on while the system reports display sleep not prevented and no user
+activity declared. The night report measures it from the power log, and a night holds when its longest such
+stretch is at most the **sleep margin** plus 30 seconds.
+
+- **Source** — the planner's name.
+
+Proposed: the planner chose the name.
+
 ### Keyed draw
 
 The deterministic rules profile's random number for a rule: `random_u64(seed, tick, entity, stream)` and the

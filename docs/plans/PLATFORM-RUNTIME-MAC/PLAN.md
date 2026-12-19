@@ -3,41 +3,38 @@
 Qualifies the Mac frame runtime on the M3 Max and its built-in 120 Hz display (gate G3b). [Design](DESIGN.md), under
 [the shared platform runtime](../../design/modules/PLATFORM-RUNTIME.md#g3b-world-and-presentation-lifecycle--selected-partial-implementation)
 and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) · [done-when file](DONE.json) ·
-[log](LOG.md) · [module list](../ARCHITECTURE.md) · siblings [iOS](../PLATFORM-RUNTIME-IOS/PLAN.md) and
-[web](../PLATFORM-RUNTIME-WEB/PLAN.md)
+[log](LOG.md) · [module list](../ARCHITECTURE.md)
 
 ## Open for the owner
-- Assumption: the OS-reported presented time of each game drawable is an acceptable witness for built-in
-  ProMotion cadence, in place of the Instruments display-swap table, which is empty on this Mac.
-- Assumption: a virtual-display lease lasts 30 minutes unless its caller names a limit, at most two hours and
-  only while the lease holds no display-sleep assertion. The owner gave no number.
+- Assumption: a lease or a panel sitting lasts 30 minutes unless its caller names a limit, and a lease, a
+  sitting or a grant lasts two hours at most; a lease only while it holds no display-sleep assertion.
 - Assumption: "the launching run is gone" means any ancestor of the launcher at lease start has exited.
-- Assumption: once a run has needed a window, the shared display stays in the display arrangement until logout
-  or restart, because a boot may create it only a few times. On 18 December the owner lost their pointer on it
-  and asked whether it is needed: it stays only if WP18's record says `keep`, with WP19 keeping the pointer off it.
-- Assumption: the display creation budget is five a boot. The owner gave no number.
+- Assumption: once a run has needed a window, the shared display stays arranged until logout or restart,
+  because a boot may create it only five times. WP18's record says `keep`; WP19 keeps the pointer off it.
 - Assumption: a checkout from before WP10 is stopped by an audit the lead runs, not by the tools refusing it,
   and display records made before WP10 stay, because both would need root. The load gate is the backstop.
 - Assumption: four runs hold the shared display at once, and a fifth waits up to five minutes before it is
-  deferred. The owner gave no number.
-- Assumption: the V1 showcase game's next gate run, not WP10, is its first live window on the shared display.
+  deferred.
 - Assumption: a lease keeps its own bounded display-sleep hold and wakes a sleeping panel once as it starts,
   because a leased window presents nothing once the panel sleeps (WP9). "Unattended work never holds the panel
   awake" is read as "never outside a lease, and never past its limit".
 - Assumption: "when the lead or owner really means it" means a session the orchestrate script did not start. A
   builder or reviewer uses the panel only inside a sitting grant, and otherwise ends `BLOCKED needs_access`.
-- Assumption: a sitting lasts 30 minutes unless its opener names a limit, and a sitting or a grant lasts two
-  hours at most. The owner gave no number.
 - Assumption: the panel watch only reports until the lead turns ending on, and then stops the one process
   that owns the hold or the window, nothing else of that run.
 - Assumption: WP14 does not rerun the attended commands whose hold it removes; a reviewer reads each change,
   and the command's first run is its module's next sitting.
-- Assumption: "full cadence" and "still right" for a covered window mean at least 90% of the built-in screen's
-  refresh rate and of a leased window's pacing, the bound WP9's measurement used. The owner gave no number.
-- Assumption: WP18 measures a window covered or ordered behind on the Space the owner is on. Another Space,
-  native full screen and Mission Control are not measured: producing them would take over the owner's screen.
+- Assumption: WP18 judged a covered window by 90% of the built-in screen's refresh rate and of a leased
+  window's pacing, and only on the Space the owner is on.
 - Assumption: a pointer that reaches the shared display is back on the owner's screen within one second, and
-  WP19's live proof may move the owner's pointer once, for about a second, and put it back.
+  WP19's live proof may move the owner's pointer once, for about a second.
+- Assumption: the owner is "idle" once their last input is older than the Mac's own display-sleep time, ten
+  minutes today, not "a few minutes", so a reading owner's screen never darkens sooner than macOS would
+  darken it. A per-user setting can shorten it.
+- Assumption: the display sleeps 30 seconds after the last hold ends, a lease that has to wake the panel
+  waits up to 60 seconds for others to join, and with Screen Sharing connected the sleeper does nothing.
+- Assumption: "off except while a run needs it" means no stretch over a minute lit with nothing holding the
+  display. A leased run's own time counts as needed.
 
 ## WP0 The Mac qualification plan passes independent review: done
 [record and review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP0-M1-records.md#m0-reviewed-mac-qualification-plan-done)
@@ -58,10 +55,10 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 [design](DESIGN.md#numbered-admission-in-the-ordinary-mac-window-wp5)
 
 ## WP7 Unattended Mac window launches and checks succeed while Screen Sharing is connected: done
-[design](DESIGN.md#virtual-display-leases-under-screen-sharing-wp7), whose slot lock WP10 replaces
+[design](DESIGN.md#virtual-display-leases-under-screen-sharing-wp7)
 
 ## WP6 Builders can run Thrum on a chosen display while the owner works: done
-[design](DESIGN.md#background-windows-for-automated-runs-wp6), whose display per run WP10 replaces
+[design](DESIGN.md#background-windows-for-automated-runs-wp6)
 
 ## WP10 Every background window shares one virtual display, however many runs use it at once: done
 [review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md)
@@ -78,24 +75,27 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 ## WP17 Mac power and process checks still find the right records when another app emits invalid UTF-8: done
 [design](DESIGN.md#reading-mac-system-reports-wp17)
 
-## WP18 A record shows whether a game window behind the owner's windows still presents and measures as a leased one does
+## WP18 A record shows whether a game window behind the owner's windows still presents and measures as a leased one does: done
+[review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18-review.md)
 
-Build [the measurement](DESIGN.md#whether-the-shared-display-is-needed-and-the-owners-pointer-wp18-and-wp19) as
-an arm of `scripts/check_background_windows.py` and take it once, under the `gpu` lock. WP6's focus check has
-the cover window and the observer, and WP9's measurement the counters and the capture. Take it before WP13 merges, because WP13's decision refuses
-the built-in arms' windows; if it has merged, end `BLOCKED` saying so. Either outcome finishes this work
-package. End your report with the outcome on its own line.
+## WP20 The display goes back to sleep as soon as no run needs it and the owner is away
+
+Build [the display sleeper, the wake gate's lock and the night report](DESIGN.md#the-display-goes-back-to-sleep-when-no-run-needs-it-wp20-to-wp22),
+and leave alone the files that section lists as held.
+[What planning measured](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-request.md) has the night's
+power log. Measure early, inside a lease, whether a wake of the sleeping panel moves the reading used for the
+owner's input. Take WP20.3's retained run when the owner is away, and never sleep the display to make the case.
+
+## WP21 A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake
+
+Build the lease's wake and gathering on WP20's gate; the same files are held. If a caller's own timeout is
+shorter than the gather time plus its run, note it in the log for that module's planner.
 
 ## WP19 The owner's pointer stays on their own screens while leased runs go on
 
-Read WP18's record first. These items are written for `keep`. When the record says `behind`, build nothing and
-end `BLOCKED: WP18's outcome is behind; a planner replaces WP19 with the move behind the owner's windows and
-the retirement of the shared display`.
-
-For `keep`, build [the pointer guard](DESIGN.md#whether-the-shared-display-is-needed-and-the-owners-pointer-wp18-and-wp19)
-as a script of its own; `scripts/display_host.py` stays as it is. The running host is an older checkout's and
-holds other builders' leases, so stop nothing. Measure early whether macOS keeps a corner-only arrangement, and
-log what it did.
+[The pointer guard](DESIGN.md#whether-the-shared-display-is-needed-and-the-owners-pointer-wp18-and-wp19) is a
+script of its own; `scripts/display_host.py` stays as it is. The running host is an older checkout's and holds
+other builders' leases, so stop nothing.
 
 ## WP13 A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting
 
@@ -119,9 +119,11 @@ would need new words. The games repository's scripts are in scope: the record li
 them. Add the display hold only if the sweep finds a place that needs it; the faked cases of WP14.1 stand
 either way.
 
-Run each leased, no-hold and display-hold place's command once after changing it. Do not run an attended
-place's command, open a sitting or ask for a grant: change only its wake and hold, and record the call by which
-it reaches the panel. WP14 never ends `BLOCKED needs_access`.
+The lease's own wake and the wake gate came with WP21; WP14.1 builds the display hold on them.
+
+Run each leased, no-hold and display-hold place's command once after changing it. For an attended place,
+change only its wake and hold and record the call by which it reaches the panel: open no sitting and ask for
+no grant.
 
 ## WP15 A hold or a window that gets past the rules is found within half a minute, and ended once the lead turns that on
 
@@ -134,3 +136,8 @@ lead turns it on.
 One measurement, in one sitting the lead grants: [the design](DESIGN.md#the-built-in-panel-is-for-panel-sittings-only-wp13-to-wp16)
 gives the routes and the rule. Prepare the build, the route and the three launch commands first, then end
 `BLOCKED needs_access` asking for a thirty-minute grant. Take each run once.
+
+## WP22 A night of ordinary building leaves the display dark except while a run needs it
+
+Run the night report over the first whole night after WP14's merge that meets WP22.1's conditions. If it does
+not hold, fix what this module owns and take the next night; the rest goes in the log for its planner.

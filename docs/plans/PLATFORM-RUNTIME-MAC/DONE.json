@@ -591,6 +591,81 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP20",
+      "name": "The display goes back to sleep as soon as no run needs it and the owner is away",
+      "status": "not_started",
+      "quality_bar": "As unnoticeable as macOS's own display sleep: an owner at the Mac never sees the screen go dark sooner than macOS itself would darken it, and an owner who comes back in the morning finds a power log in which the display was lit only while something held it, plus the margin. Leased runs measure what they measured before, no system setting is written, and a fault in the sleeper leaves the display to macOS's own timer.",
+      "items": [
+        {
+          "id": "WP20.1",
+          "statement": "The display sleeper puts the display to sleep only when nothing holds it and the owner is away. With the panel's state, the system's assertion state, the owner's last input, the system's display-sleep time, the clock and the sleep call faked, in a state folder of the test's own, so no test wakes or sleeps a real display: (1) with the built-in panel lit, display sleep not prevented, no user activity declared and the owner's last input older than the owner-away time, the sleeper makes one sleep call once all of that has held for the sleep margin, and none before; (2) it makes no sleep call, however long it runs, in each of: the owner's last input newer than the owner-away time; display sleep prevented by a lease's assertion, by a `caffeinate` and by another app; user activity declared; the wake gate held; Screen Sharing connected; the panel already asleep; no built-in panel online; (3) any condition of 2 arising during the margin starts the margin again; (4) an assertion that is listed while the system reports display sleep not prevented does not stop the sleep; (5) the owner-away time is the system's display-sleep time: at ten minutes, input nine minutes old stops the sleep and input eleven minutes old allows it; at two minutes, input three minutes old allows it; with display sleep set to never there is no sleep call; and a per-user setting, when present, takes the system value's place; (6) on a pass where the panel's state, the assertion state, the owner's input or the system's time cannot be read, there is no sleep call, the failure is recorded and the next pass goes on; (7) after three sleeps in ten minutes that were each followed within ten seconds by a lit panel with no input from the owner and nothing holding the display, there is no further sleep call until the owner's next input, and the record says so; (8) the sleeper holds the wake gate while it takes its last readings and makes the sleep call, and a lease holds the same gate from before it reads the panel's state until its helper's assertion is active, so a lease that starts during the margin meets no sleep call; (9) three starts together leave one sleeper, a lease and the status command each start one when none is running, a lease whose sleeper cannot start goes on and says so, and after the stop command the next lease starts another; (10) killing the sleeper leaves the display host, its display, the pointer guard and every held lease as they were; (11) the status command says whether a sleeper is running, the sleep margin and owner-away time in force, and its last sleep or refusal with the reason, and each sleep and each standing down is one line in the per-user log; (12) the checkout audit names a checkout whose leases start no display sleeper; (13) WP9's and WP10's cases in the same file still pass. Guard: cases in `scripts/test_background_launch.py` whose names contain `display_sleeper`.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k display_sleeper && python3 scripts/test_background_launch.py LeaseLifetimeTests VirtualDisplayPolicyTests SharedDisplayTests",
+          "target": "mac-metal",
+          "ask": "Reading the sleeper: is there any path on which it makes the sleep call while the system reports display sleep prevented or user activity declared, while the owner's last input is newer than the owner-away time, while the wake gate is held, or on a pass where a reading failed? Does it write any system setting, or call anything that needs root or asks for a permission? Does it share no process, connection or lock with the display host or the pointer guard, hold no assertion and show no window, so that no fault in it can end the host, spend a display creation or keep the panel awake?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.2",
+          "statement": "The night report reads the power log between two times and says what lit the display. For that window it gives: the time the display was on; how much of that something held the display (display sleep prevented, or user activity declared), split into Thrum's leases, sittings and display holds by name, other tools such as `caffeinate`, the owner's input, and other apps; the number of times the display turned on; and the time lit with no cause (on, display sleep not prevented, no user activity declared) as a total and as its longest stretch with the time it began. It says the window holds when the longest stretch lit with no cause is at most the sleep margin plus 30 seconds, and otherwise that it does not. Cases named `night_report`, on made-up logs: (1) a display lit only while a lease's assertion is active, and asleep 30 seconds after it ends, holds; (2) a display left on for ten minutes after a lease's assertion is released does not hold, and the report names that stretch; (3) the same after a `caffeinate -u` wake does not hold; (4) time lit under the owner's input is counted as the owner's and is not lit with no cause; (5) an assertion that is listed while the log's system state shows display sleep not prevented is not a cause; (6) a display already on at the window's start, and one still on at its end, are counted from and to the window's edges. A tracked extract of this Mac's power log for 18 December 2026 22:00 to 19 December 06:40 is test data under `tests/fixtures/platform-runtime-mac/`: it keeps each event's time, the system state after it and the class of its owner (Thrum's lease, another tool, the owner's input, another app) and no other app's name. On it the report says the night does not hold, with more than one hour lit with no cause and a longest stretch of more than four minutes.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k night_report",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP20.3",
+          "statement": "On the live Mac the `sleeper` arm of `scripts/check_background_windows.py`, which stops no host and no other run, starts a host only through an ordinary lease, makes no sleep call of its own and passes in each state it finds, recording which: (1) after its first lease a display sleeper is running, the status command shows it, and `pmset -g assertions` lists nothing it owns; (2) while the arm's lease is live, for at least twice the sleep margin, the panel does not go to sleep and the sleeper's log has no sleep; (3) with the owner away (their last input older than the owner-away time), the built-in panel online and Screen Sharing not connected, the arm wakes the panel once inside its lease if it is asleep, and after the lease ends, the first time nothing holds the display for the sleep margin, the panel is asleep within 15 seconds of the margin's end and the sleeper's log has that sleep. The arm waits up to ten minutes for such a time, holding no lease while it waits, and records `busy` when none comes; (4) with the owner at the Mac, the panel stays lit for twice the sleep margin after the lease ends and the sleeper's log has no sleep; (5) with Screen Sharing connected, parts 3 and 4 are recorded as not applicable and the rest still holds; (6) over one minute of the arm's lease the sleeper's processor time is under 0.6 seconds; (7) `pmset -g custom` reads the same after the arm as before it, the frontmost application and key window are the same, and the boot's creation count rose by at most one, and not at all when a display host was running at the start. A retained record of one run of the arm, taken with the owner away, shows part 3 with the sleep and not `busy`. It also records whether a wake of the sleeping panel moved the reading the sleeper uses for the owner's input, and which reading the sleeper uses. `docs/CAPTURE.md` describes the display sleeper, its rule, the sleep margin and owner-away time and how the lead changes them, the night report, and where the status command shows the sleeper; AGENTS.md's display paragraph names it in a clause.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k display_sleeper && python3 scripts/check_background_windows.py sleeper",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "ask": "Does the retained record of the run taken with the owner away show the owner's last input older than the owner-away time throughout, the panel lit while the arm's lease was live, and the panel asleep within 15 seconds of the first full margin in which nothing held the display, by the sleeper's call and not the arm's? Does it show the reading used for the owner's input unmoved by the arm's wake, or the other reading in use?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP21",
+      "name": "A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake",
+      "status": "not_started",
+      "quality_bar": "As quiet as a print spooler that holds a job for a moment so the next can share its warm-up: a run that needs a window gets a lit panel without waking it itself, runs that arrive together share one wake, no run waits when the panel is already lit, and none waits longer than the gather time. Leased runs measure what they measured before.",
+      "items": [
+        {
+          "id": "WP21.1",
+          "statement": "A lease wakes a sleeping panel itself, through the wake gate, and leases that find the panel asleep start together. With the helper, the display host, the panel's state, the clock and the wake faked, in a state folder of the test's own: (1) a lease that finds the built-in panel asleep makes one wake, declared under Thrum's name, starts its command only after the panel reports lit, and holds the wake gate from before it reads the panel's state until its helper's assertion is active; (2) a lease that finds the panel lit makes no wake and waits for no gather; (3) when one wake does not light the panel the lease cycles the display once and wakes again, and when the panel is still dark it ends with exit 75 naming the panel, its command never starts, and no area or assertion of its own remains; (4) with the gather time at 60 seconds and the panel asleep, a first lease starts 60 seconds after it asked, a second that asked 20 seconds after the first starts at the same moment as the first, and one wake is made for the two; (5) leases start as soon as as many are waiting as the shared display has run areas; (6) leases that are waiting start as soon as the panel is lit by anything else, with no wake of their own; (7) with the gather time at 0 a lease wakes and starts at once; (8) a lease's limit counts from its start, not from its asking, and its ready receipt says how long it waited; (9) a waiting lease that is interrupted, or whose launching run is gone, leaves without starting its command, and the others still start when they would have; (10) a nested lease, a lease with Screen Sharing connected and a lease with no built-in panel online neither wake nor wait; (11) the status command prints the gather time in force and any leases waiting; (12) WP9's, WP10's and WP20's cases in the same file still pass. Guard: cases in `scripts/test_background_launch.py` whose names contain `wake_gate`.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k wake_gate && python3 -m unittest discover -s scripts -p test_background_launch.py -k display_sleeper && python3 scripts/test_background_launch.py LeaseLifetimeTests VirtualDisplayPolicyTests SharedDisplayTests",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP21.2",
+          "statement": "On the live Mac the `gather` arm of `scripts/check_background_windows.py`, which stops no host and no other run, makes no sleep call of its own and passes in each state it finds, recording which: (1) with the panel lit when the arm starts, a lease around a short command starts with no wake and no wait, shown by its ready receipt and by the power log holding no user-activity declaration under Thrum's name in the arm's interval; (2) with the owner away, the built-in panel online and Screen Sharing not connected, the arm waits up to ten minutes, holding no lease, for the display sleeper to put the panel to sleep, and records `busy` when it does not. It then asks for two leases three seconds apart, each around a short command that records the panel's state as it starts. Both commands start within two seconds of each other and within the gather time plus 15 seconds of the first asking; the panel is lit as each starts; and between the first asking and the first start the power log shows the display turning on once and, when no other run lit it first, one user-activity declaration under Thrum's name; (3) with Screen Sharing connected, part 2 is recorded as not applicable and a lease starts with no wake and no wait; (4) the frontmost application and key window are the same after the arm as before it, and the boot's creation count rose by at most one, and not at all when a display host was running at the start. A retained record of one run of the arm, taken with the owner away, shows part 2 and not `busy`. `docs/CAPTURE.md` and AGENTS.md say that a run that needs a real window takes a lease and wakes nothing itself, and describe gathering, the gather time, how the lead changes it and where the status command shows it.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k wake_gate && python3 scripts/check_background_windows.py gather",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "ask": "Does the retained record of the run taken with the owner away show the panel asleep before the first lease asked, both commands starting together with the panel lit, and one turning-on of the display for the two? Reading the lease's start: can a lease's command start while the built-in panel is online and asleep, and can a lease wait when the panel is already lit?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP19",
       "name": "The owner's pointer stays on their own screens while leased runs go on",
       "status": "blocked",
@@ -709,7 +784,7 @@
       "items": [
         {
           "id": "WP14.1",
-          "statement": "With the helper, the panel state and the clock faked: (1) a lease that starts while the built-in panel is asleep wakes it once before its command starts, and one that starts with the panel awake wakes nothing; (2) a display hold taken through `scripts/background_launch.py` carries the lease's default limit, refuses a limit above the lease's maximum or of zero or less, and ends, releasing its assertion, when its command exits, when its limit passes and when the run that asked for it is gone; (3) a display hold asks the display host for nothing and starts no host; (4) a display hold or a lease asked for inside a lease takes no second assertion and cannot extend the outer deadline. Guard: cases in `scripts/test_background_launch.py` whose names contain `display_hold`.",
+          "statement": "A display hold is a lease with no run area. With the helper, the panel's state, the wake gate and the clock faked: (1) a display hold taken through `scripts/background_launch.py` carries the lease's default limit, refuses a limit above the lease's maximum or of zero or less, and ends, releasing its assertion, when its command exits, when its limit passes and when the run that asked for it is gone; (2) it asks the display host for nothing and starts no host; (3) it starts as a lease does since WP21: it holds the wake gate until its assertion is active, wakes a sleeping panel once, gathers with any leases that are waiting, and wakes nothing when the panel is lit; (4) its assertion carries Thrum's name, so the night report counts it with the leases; (5) a display hold or a lease asked for inside a lease takes no second assertion, makes no wake and cannot extend the outer deadline. Guard: cases in `scripts/test_background_launch.py` whose names contain `display_hold`.",
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k display_hold",
           "target": "mac-metal",
           "builder_result": "open",
@@ -797,6 +872,31 @@
             "type": "access",
             "what": "The lead gives a sitting grant of thirty minutes for this measurement with scripts/panel_sitting.py, with the built-in panel online and Screen Sharing disconnected. The sitting takes the quiet window itself. Nobody needs to be at the Mac."
           },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP22",
+      "name": "A night of ordinary building leaves the display dark except while a run needs it",
+      "status": "not_started",
+      "quality_bar": "As plain as a calibration note on an instrument: one night's figures as the power log gives them, the rule stated before them, and one word, holds or not, that the owner can read in the morning.",
+      "items": [
+        {
+          "id": "WP22.1",
+          "statement": "A tracked record under `tests/fixtures/platform-runtime-mac/` holds the night report's output for one whole night on this Mac, 22:00 to 06:00, that began after WP14 merged, in which at least twenty leases began and the owner gave no input for at least six hours. It gives the report's figures: the time the display was on; the time something held it, split into Thrum's leases, sittings and display holds, other tools, the owner's input and other apps; the number of times the display turned on; and the time lit with no cause as a total and as its longest stretch. It gives the sleep margin, gather time and owner-away time in force, lists each hold or wake of the night by a tool other than a lease, a sitting or a display hold with its time and length, and states the rule and the outcome: the night holds when its longest stretch lit with no cause is at most the sleep margin plus 30 seconds. The record's last night holds. A night that did not hold is kept in the record before it, with what was changed afterwards. A case named `night_record` fails when the record lacks a figure above, or when a stated outcome disagrees with its figures under the rule. `docs/CAPTURE.md` gives the night's figures in a sentence and names the record.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k night_record",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/test_background_launch.py",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "ask": "Do the record's figures for each night come from one run of the night report over that whole night, with every night taken kept in order and none passed over to improve the outcome? Does the last night show the display lit only while something held it, plus the margin?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

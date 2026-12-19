@@ -497,18 +497,29 @@ loss after the present call. Times are relative to the measured arm's start.
   are unchanged; for `behind` a planner writes the move and the retirement from the record. For the lead: hold
   WP13's sitting grant until WP18 is Done. Plan file shortened; WP12 and WP17 are Done.
   [The full words and what planning found](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18-request.md)
-- 2026-12-18 WP18 builder. Outcome `keep`. `check_background_windows.py covered` took one set (not void) on
-  cdfeafc38 under the `gpu` lock: the leased control presented 58.6 frames/s at 60 Hz; on the built-in screen
-  the covered, behind and both two-arm games ran their display link at ~120/s and presented nothing, every
-  acquisition reported occluded, AppKit's state not visible throughout, captures unchanged. Verified cause:
-  wgpu-hal 30's Metal surface skips `nextDrawable` while the window is not visible (gfx-rs/wgpu#8309). Owner's
-  front app, window and pointer unchanged in every arm. The profile sink now records acquisitions, occluded and
-  timed-out ones, present times and the surface; the observer gained a cover and a PNG reader. Seen, not acted
-  on: an owner's Finder window sits on Thrum Shared Display over a run area. An earlier attempt stopped on a
-  tool fault with no outcome and is kept. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18/README.md)
+- 2026-12-18 WP18 builder. Outcome `keep`: one set, not void, on cdfeafc38. The leased control presented
+  58.6 frames/s at 60 Hz; on the built-in screen the covered, behind and both two-arm games ran their display
+  link at ~120/s and presented nothing, every acquisition reported occluded. Cause: wgpu-hal 30's Metal surface
+  skips `nextDrawable` while the window is not visible (gfx-rs/wgpu#8309). Owner's front app, window and
+  pointer unchanged. Seen, not acted on: an owner's Finder window on Thrum Shared Display over a run area.
+  [Full entry](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/log-entries.md#entry-2) ·
+  [evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18/README.md)
 - 2026-12-19 WP19 builder. Built `scripts/pointer_guard.py` (corner placement and pointer return), started by
   leases and `display_host.py status` and named by the audit; the host's serving code is unchanged. Verified:
   macOS keeps a corner-only arrangement; WP19.1's faked cases and the live `pointer` arm pass (return 0.074 s,
   0.03 s CPU a minute). WP19.2 stays open: `native` and `match` fail because an owner's Finder window and a
   Problem Reporter window sit on Thrum Shared Display over run areas, covering leased windows there.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
+- 2026-12-19 From the lead, for the owner: "The owner approved a work package, placed so it builds soon, that
+  brings the display back to sleep." "Done means a night's pmset log shows the display off except while a run
+  needs it, plus a short margin". Planned WP20 (the display sleeper and the night report) and WP21 (a lease
+  wakes the panel itself, and leases gather) before WP19, and WP22 (one night's record) last. WP14.1 lost its
+  lease-wake case to WP21; no other item changed. The night's log: 4.9 hours lit, 1.6 with nothing holding the
+  display, 2.7 under leases and scripts' own holds, which this work does not shorten.
+  [The full words, what planning measured and the notes for the lead](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-request.md)
+- 2026-12-19 Planner: the plan file was shortened. Two assumptions about finished work left it and stand as
+  written here: the OS-reported presented time of each game drawable is an acceptable witness for built-in
+  ProMotion cadence, in place of the Instruments display-swap table, which is empty on this Mac (WP2, WP3);
+  and the V1 showcase game's next gate run, not WP10, was its first live window on the shared display. The
+  files WP20 and WP21 leave alone are listed in the design. WP19's note lost its branch for `behind`. The owner
+  gave none of the numbers the plan file's assumptions carry.

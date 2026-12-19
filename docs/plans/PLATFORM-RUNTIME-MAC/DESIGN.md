@@ -717,6 +717,149 @@ back.
 clock faked, so no test moves a real display or the real pointer. One live arm runs on whatever host is
 running, stops none, and moves the owner's pointer once, for about a second, then puts it back.
 
+### The display goes back to sleep when no run needs it (WP20 to WP22)
+
+Owner, through the lead, 19 December 2026. The built-in display was lit for most of the night of 18 December.
+The power log for 22:00 to 06:40 shows it on for 4.9 hours: 3.3 with something holding it (leases and scripts'
+own `caffeinate -d` for 2.7 of them) and 1.6 with nothing holding it, because macOS restarts its ten-minute
+display-sleep timer after every wake and every released hold, and the holds came a median of 16 seconds apart.
+The owner's rule is unchanged: let the display sleep, and hold it only for work that needs it and only for
+that run. What was asked for: the display goes back to sleep at once when nothing needs it and the owner is
+away; a wake happens only for a run that needs a drawing window; overnight runs are grouped so the display
+wakes less often; runs measure what they measured; the display is never put to sleep under an owner who is
+using the Mac, or under a lease or a sitting; and no system setting changes.
+
+WP18's outcome is `keep`, so a leased window still presents nothing while the panel sleeps, and a lease keeps
+its hold. This section does not shorten any hold. It removes the lit time between and after holds, and makes
+the wakes fewer.
+
+**The display sleeper (WP20).** One small per-user process puts the display to sleep when all of these have
+held, without a break, for the **sleep margin** (30 seconds):
+
+1. The built-in panel is online and lit, and Screen Sharing is not connected.
+2. Nothing holds the display: the system reports that no process prevents display idle sleep and that no user
+   activity is declared. That one reading covers a lease's assertion, a sitting's hold, a display hold, a
+   script's own `caffeinate`, a lease from an older checkout, and the owner's own film, call or presentation,
+   with no list of names. It is the system's own state, not the presence of a row in the assertion list:
+   on 18 December `coreaudiod` had kept display-sleep rows for six days while the display slept every night.
+3. The owner is away: the last input from the owner's keyboard, trackpad or mouse is older than the
+   **owner-away time**, which is macOS's own display-sleep time for the current power source (ten minutes
+   today), read from the system on every pass and never written. With display sleep set to never, the sleeper
+   never acts. A per-user setting may name another time.
+4. The wake gate, below, is free.
+
+Under rule 3 the sleeper never darkens a display that macOS itself would still keep lit for the owner. All it
+removes is the restart of macOS's timer that a run's wake or release causes. The lead's words were "idle for a
+few minutes"; a time shorter than the system's would darken the screen under an owner who is reading without
+touching the Mac whenever builders are running, so the shorter time is the setting, not the default. It sleeps the display with the
+call a person can make from a shell (`pmset displaysleepnow`): an action, with no setting written, no root and
+no permission. It sleeps the display only; what keeps the Mac itself awake overnight is unchanged.
+
+The reading for rule 3 must not move when a run wakes the panel, or every wake would look like the owner.
+Measured while planning, with the display on: across a one-second declared user-activity wake, IOHIDSystem's
+`HIDIdleTime` and CGEventSource's seconds since the last event both went on counting, in four of four samples.
+Not measured: the same with the panel asleep. The builder measures that inside its first leased run and
+records it; if a wake does move the reading there, the sleeper reads the owner's input from WindowServer's
+input assertion, which names the owner's device, and the record says so.
+
+The sleeper is built as the pointer guard is, and for the same reasons. It is a script of its own. Any lease
+and the status command start it when none is running; one kernel lock admits one; it lasts until logout or its
+stop command, whether or not the shared display is online. It holds no assertion, shows no window, and never
+connects to or signals the display host or the pointer guard. A lease never waits on it or fails because of
+it. Three more rules keep it harmless:
+
+- It fails towards lit. On a pass where any reading cannot be taken, it does nothing, records the failure and
+  goes on; macOS's own timer is then all that is left, as today.
+- It does not fight. If the display is lit again within ten seconds of a sleep, with no input from the owner
+  and nothing holding it, three times in ten minutes, the sleeper leaves the display alone until the owner's
+  next input and records that.
+- It costs about nothing: under 1% of a processor while the panel is lit and the owner away, and less otherwise.
+
+The margin, the gather time below and the owner-away setting live in the sleeper's per-user state, beside the
+display host's, for the lead to change; the running sleeper reads them on each pass. The status command prints
+whether a sleeper is running, the numbers in force, and its last sleep or refusal with the reason. Each sleep
+and each time it stands down is one line in a per-user log.
+
+**The wake gate (WP20 and WP21).** One per-user kernel lock orders every wake and every sleep, so that no lease
+starts into a panel that is going dark. A lease holds the gate from before it reads the panel's state until
+its helper's assertion is active. The sleeper takes the gate, takes every reading of rules 1 to 3 again, makes
+the sleep call and lets go. A sitting needs no gate: it declares user activity as it wakes the panel, which
+restarts the margin, and its hold follows at once; `scripts/panel_sitting.py` is not changed for this.
+
+**A lease wakes the panel itself, and leases that find it asleep start together (WP21).** Today a lease wakes
+nothing, so each check script wakes the panel with its own `caffeinate -u -t 3` (174 times that night), before
+its lease and outside any gate. From WP21:
+
+- A lease that finds the built-in panel asleep wakes it once, inside the gate, with the short wake AGENTS.md
+  gives, and starts its command only once the panel reports lit. If one wake does not light it, the lease
+  cycles the display once as AGENTS.md describes and wakes again; if the panel is still dark, the lease ends
+  before its command with exit 75 naming the panel, because a leased window would present nothing. A lease
+  that finds the panel lit wakes nothing. This replaces WP10's "the tools never wake the display" for a
+  lease's start and nowhere else.
+- The wake is declared under Thrum's name by the lease's own tools, so the power log, WP14's `hold_sites` case
+  and the panel watch tell it from a script's `caffeinate`. It belongs to the lease as the helper's assertion
+  does.
+- **Gathering.** With sleep coming at once, every run that arrives alone would wake the display: replaying the
+  night of 18 December gives about 200 wakes with no margin and no gathering, against the 17 that happened
+  while the display rarely slept. The margin already joins runs that follow each other closely (about 46
+  wakes). Gathering joins the rest: a lease that has to wake the panel waits for the **gather time** (60
+  seconds) counted from the first lease that asked, and every lease that asks meanwhile starts with it, on one
+  wake. They start sooner when as many are waiting as the shared display has run areas, or when anything else
+  lights the panel. A lease that finds the panel lit never waits. A lease's limit counts from its start, not
+  from its asking, and a waiting lease that is interrupted, or whose launching run is gone, leaves without
+  holding the others up. With the gather time set to 0 a lease wakes and starts at once.
+- A nested lease, and a lease with Screen Sharing connected or no built-in panel online, neither wakes nor
+  gathers.
+
+The margin and the gather time trade lit time and wakes against waiting, and the owner gave no number. On the
+replayed night, 30 and 60 seconds give about 35 wakes; a five-minute gather gives about 23 and holds each
+first-waiting run for up to five minutes. They are settings so the lead can move them without a builder.
+
+**The night report (WP20) and the night's record (WP22).** A report command reads the power log between two
+times and gives: the time the display was on; how much of it something held the display, split into Thrum's
+leases, sittings and display holds (by name), other tools such as `caffeinate`, the owner's input and other
+apps; how many times the display turned on; and the time it was **lit with no cause** (on, with display sleep
+not prevented and no user activity declared), as a total and as its longest stretch. A window **holds** when
+its longest stretch lit with no cause is at most the sleep margin plus 30 seconds. On the night of 18 December
+the report must say the opposite: 1.6 hours lit with no cause, the longest stretch over five minutes. A
+tracked extract of that night is the report's test data; it keeps times, states and the class of each owner,
+and no other app's name. WP22 runs the report over one whole night of ordinary building after WP14 has merged,
+when every hold by a tracked script is a lease, a sitting or a display hold, and keeps the result as a record.
+
+**What this does not reach.** The hours a leased run itself lights the display stay: 2.7 that night. Fewer or
+shorter real-window runs at night, or a longer gather, are the only things that lower them. Until WP14's
+sweep, a script's own wake comes before its lease, so that run is not gathered, and a script's own
+`caffeinate -d` around a run that needed no window still lights the display for that run; the sleeper ends
+both tails. A checkout from before WP20 takes no gate, so its lease can start in the instant of a sleep; the
+margin covers the seconds between its script's wake and its lease, and the checkout audit names it. No sleeper
+runs between a boot and its first lease or status command. With Screen Sharing connected the sleeper does
+nothing.
+
+**The lead's part.** The morning after WP20 has merged and the checkout audit names no checkout without a
+sleeper, the lead runs the night report over that night, and again after WP21, and moves the margin and the
+gather time if the figures call for it. The owner's done-when is that report saying the night holds; WP22
+keeps one such night as a record once WP14 has merged.
+
+**Files other work holds while WP20 and WP21 build.** Leave these as they are:
+
+- `scripts/panel_sitting.py`, `scripts/panel_access.py`, the `attended` and `physical_panel` functions and the
+  placement decision in `scripts/background_launch.py`, `scripts/background_launch.mjs`, `crates/thrum-app` and
+  `tools/thrum-cli`: WP13's work is on an unmerged branch (`2042311a8`) and rewrites them.
+- `scripts/pointer_guard.py` and its cases: WP19.2 is still open.
+- `scripts/display_host.py`'s serving code: the running host is an older checkout's. Stop no host, and add
+  only to the status command.
+- Other modules' check scripts and their own `caffeinate` calls: WP14 sweeps them.
+
+The sleeper is a script of its own, its cases are classes of their own, and `scripts/background_launch.py`
+changes only where a lease starts and ends.
+
+**Proving it.** Every case of the sleeper, the gate and the report is proved with the panel's state, the
+system's assertion state, the owner's input, the clock, the wake and the sleep call faked, in a state folder
+of the test's own, so no test wakes or sleeps a real display. The live arms pass in whichever state they find
+the Mac and record which: with the owner at the Mac they show that nothing is put to sleep, and they never
+sleep the display themselves; with the owner away they show the sleep and the gathered wake. One retained run
+of each, taken with the owner away, is what a reviewer reads.
+
 ### The built-in panel is for panel sittings only (WP13 to WP16)
 
 Owner's rule, restated by the lead on 13 December 2026: "unattended work never uses the built-in panel or holds
@@ -791,11 +934,12 @@ sleeps (WP9's measurement), so a lease keeps its bounded display-sleep assertion
 unattended run has. Today more than thirty places in `scripts/` and in the games repository's `v1-game/scripts/` take
 their own, most by wrapping a command in `caffeinate -d`, some through `awake_display()`. From WP14:
 
-- A lease wakes a sleeping panel once as it starts, with the short wake AGENTS.md gives, so no caller does. This
-  replaces WP10's "the tools never wake the display" for a lease's start and nowhere else.
+- A lease wakes a sleeping panel itself as it starts, since
+  [WP21](#the-display-goes-back-to-sleep-when-no-run-needs-it-wp20-to-wp22), so no caller does.
 - A run that needs the display awake but opens no window, if the sweep below finds one, takes a **display hold**
   through `background_launch.py`: the lease's limit, watchdog and ends, with no run area and no use of the
-  display host.
+  display host. It starts as a lease does, through the wake gate, waking a sleeping panel and gathering, and
+  its assertion carries Thrum's name.
 - Each of those places is classified in a tracked record under `tests/fixtures/platform-runtime-mac/`, as WP9
   classified the lease sites: it runs inside a lease and its own hold goes; it is attended and runs in a
   sitting, whose hold replaces its own; or it is neither, and its hold goes after its command has passed once
@@ -827,7 +971,8 @@ a display creation. Any lease, sitting or status command starts it when none is 
 and lasts until logout or its stop command. About every fifteen seconds it reads two things macOS reports
 without any permission: which processes hold a display-sleep or user-activity assertion, and which processes
 have a window on a display other than the shared one. A **finding** is either of those owned by a role run and
-not by a live lease's helper or a live sitting.
+not by a live lease's helper, a lease's own wake or a live sitting. The display sleeper (WP20) reads the same
+assertion state; whether the watch shares its process is for WP15's builder to propose.
 
 - Attribution. On this Mac another process's environment can be read unless it is a platform binary: `python3`
   shows its variables, `/usr/bin/caffeinate` and `/bin/sleep` show none (measured 13 December). So the watch
