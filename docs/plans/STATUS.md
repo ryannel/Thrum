@@ -540,7 +540,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The display goes back to sleep as soon as no run needs it and the owner is away (PLATFORM-RUNTIME-MAC WP20): Ready for Review · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
+- A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake (PLATFORM-RUNTIME-MAC WP21): Not Started · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - A game can read one sampled texture total across cooked draws (COOKED-DRAW WP7): Not Started · [plan](COOKED-DRAW/PLAN.md)
 - SkyGame scenes request ambient occlusion, inspect its method and cost, and ground cooked surfaces with material occlusion on Mac and Chrome (CREATOR WP7): Not Started · [plan](CREATOR/PLAN.md)
 - A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost (RENDER-2D WP8): Not Started · [plan](RENDER-2D/PLAN.md)
@@ -551,6 +551,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The display goes back to sleep as soon as no run needs it and the owner is away (PLATFORM-RUNTIME-MAC WP20), 19 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-review.md)
 - Static meshes outside the camera cost no main-view work while keeping shadows and reflections (COOKED-DRAW WP8), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP8-review.md)
 - A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps (RAY-TRACING WP6), 19 Dec · [review](../../.orchestrate/evidence/RAY-TRACING/WP6-review.md)
 - A game is exported as a Mac app, a website folder, an Xcode project and a Linux host (GAME-SDK WP27), 19 Dec
@@ -649,7 +650,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP20 of 22 · Ready for Review |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP21 of 22 · Not Started |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, skip main-view work for off-camera static meshes, and light rock relief and cooked surface occlusion on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2, WP24 for WP7 and WP23 for WP4; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP8 and WP5; VEGETATION WP12 for WP6 | WP7 of 8 · Not Started |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
