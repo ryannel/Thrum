@@ -99,6 +99,8 @@ const LAUNCHER_SOURCE: &str = ".host-launcher.rs";
 fn launcher_flags(folder: &str) -> Vec<String> {
     [
         "--edition=2024",
+        "--crate-name=host",
+        "--crate-type=bin",
         "-Copt-level=s",
         "-Cstrip=symbols",
         "-Cpanic=abort",
