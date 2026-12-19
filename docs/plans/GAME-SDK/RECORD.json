@@ -21,7 +21,10 @@
       "cost_usd": 1.993505,
       "turns": 1
     },
-    "at": "2026-12-19T07:09:19Z"
+    "at": "2026-12-19T07:09:19Z",
+    "items_owed": [
+      "WP98"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -6014,6 +6017,15 @@
         "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
         "at": "2026-12-19T06:59:27Z"
       }
+    },
+    "WP98": {
+      "definitions": "edf2545a4039104ff81943efb396e02804bb07a64ec36c3996459ad98f9a678e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants the maturity ledger, docs/design/maturity.json, brought up to date with what has shipped. Builders updat",
+        "at": "2026-12-19T07:41:45Z"
+      }
     }
   },
   "tasks": [
@@ -6313,11 +6325,15 @@
     {
       "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for AI developers: bring WP25 (one standalone SDK book, the kit games playable in it, and llms.txt) forward so it builds next. Make sure it lets an agent with no Thrum history build a game faster: llms.txt, SDK guides that match the public API as it is today, and a check that keeps docs and API from drifting. (2) Frame inspection for agents: WP79 (layers of a submitted frame), WP80 (a pixel back to its authored instance) and WP85 (which systems took time, held memory and culled work in a frame) are parked waiting on deliveries from other modules. Find which of those deliveries have already landed, link the work packages to the real remaining dependencies and unpark them, or cut them to what can ship now, so they build as soon as their inputs exist. Keep their release scope honest; don't promise inspection of producers that don't exist yet.\n\nYour last turn on this finished, but its files couldn't merge: couldn't merge the plan: it changes the same lines as work that landed meanwhile, in docs/plans/GAME-SDK/LOG.md. rebase onto origin/main failed: \nhint: \"git add/rm <conflicted_files>\", then run \"git rebase --continue\".\nhint: You can instead skip this commit: run \"git rebase --skip\".\nhint: To abort and get back to the state before \"git rebase\", run \"git rebase --abort\".\nhint: Disable this message w. They are kept in the latest stash, 'planner: The owner wants two things in GAME-SDK moving now, placed st'; start from the main branch's tip and reuse what holds up.\n\nTwo earlier planner turns on this task wrote the plan; neither merged. The latest full plan is commit 397ffb6c3 (order after WP27: WP25, WP97, WP85, WP79, WP80, then WP47 onward; WP94-WP96 new and parked; LOG.md entries for WP26 and WP27 shortened). Bring its file contents into your checkout on the current tip (for example git checkout 397ffb6c3 -- <files>, or git diff and apply), fix anything that main has changed since, and leave every change uncommitted: the script merges only uncommitted work and rejects a turn that commits.",
       "at": "2026-12-19T06:59:27Z"
+    },
+    {
+      "task": "The owner wants the maturity ledger, docs/design/maturity.json, brought up to date with what has shipped. Builders update it when a landing moves a capability, but many modules finished in December, among them Ray tracing, Platform runtime web, Content loop's texture choice, Game SDK's invite codes and export, and Gate time, and the ledger may not show what they delivered, or may still claim things that were later cut. Compare the ledger with the records of Done work packages and the code on main. Record implementation, correctness, visuals and device measurements separately, as the ledger's rules require, and claim nothing that a record does not prove. Where a capability's status can only be settled by a measurement or a sitting, plan that as a work package in the owning module instead of guessing. Done means every capability in the ledger matches the records, and every ledger change cites the record it rests on.\n\nYour last turn on this finished, but its files couldn't merge: the turn can't be checked, so nothing merged: git fetch origin main failed: error: cannot lock ref 'refs/remotes/origin/main': is at d48f11c901ee1216ca7dda70c933ec112dfbcf1a but expected ff637761e9566b6a6a81845b26ce47460cc1bd7b. They are kept in the latest stash, 'planner: The owner wants the maturity ledger, docs/design/maturity.js'; start from the main branch's tip and reuse what holds up.\n\nAn earlier planner turn on this task finished the plan (the ledger reconciled at f31991b8c, GAME-SDK WP98 added, long LOG.md entries shortened) but it did not merge because of a git fetch lock race. Its files are in stash commit c4535b3a229a9447735d7986fe7e7698f1363ee0: bring them into your checkout with git checkout c4535b3a229a9447735d7986fe7e7698f1363ee0 -- <files>, never stash pop, since the stash stack is shared. Re-check them against the current tip, fix what main has changed, and leave everything uncommitted: the script merges only uncommitted work.",
+      "at": "2026-12-19T07:41:45Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-19T06:59:27Z"
+    "at": "2026-12-19T07:41:45Z"
   },
   "design_history": [
     {
