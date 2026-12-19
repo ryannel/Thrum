@@ -537,13 +537,15 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Frame cost report (the planner chose the name)
 - A name in the glossary waits for your agreement: Identity picture (the planner chose "identity picture" over "ID buffer", because it is a submitted picture and no extra render target)
 - A name in the glossary waits for your agreement: Reference-only list (the planner chose the name)
+- A name in the glossary waits for your agreement: Book (the builder of `GAME-SDK` WP25 wrote the entry for the design's existing word)
+- A name in the glossary waits for your agreement: Engine page (the builder of `GAME-SDK` WP25 chose the name)
 
 ### Now and next
 
 - The owner's pointer stays on their own screens while leased runs go on (PLATFORM-RUNTIME-MAC WP19): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - Rigid material hooks scroll with world time (COOKED-DRAW WP5): Not Started · [plan](COOKED-DRAW/PLAN.md)
 - SkyGame scenes request ambient occlusion, inspect its method and cost, and ground cooked surfaces with material occlusion on Mac and Chrome (CREATOR WP7): Not Started · [plan](CREATOR/PLAN.md)
-- A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost (RENDER-2D WP8): Not Started · [plan](RENDER-2D/PLAN.md)
+- A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost (RENDER-2D WP8): Ready for Review · [plan](RENDER-2D/PLAN.md)
 - GAME-SDK's design: Design Ready for Review · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - VEGETATION's design: Design Ready for Review · [design](VEGETATION/DESIGN.md) · [plan](VEGETATION/PLAN.md)
@@ -671,7 +673,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay | Done 16 Dec |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP8 of 10 · Not Started |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP8 of 10 · Ready for Review |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
