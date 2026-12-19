@@ -548,7 +548,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- Every documentation example in the engine passes when run, and the sprites guide's test example works as printed (RENDER-2D WP11): Not Started · [plan](RENDER-2D/PLAN.md)
+- Every documentation example in the engine passes when run, and the sprites guide's test example works as printed (RENDER-2D WP11): Ready for Review · [plan](RENDER-2D/PLAN.md)
 - DEAD-TOOLS's design: Design Changes Requested · [design](DEAD-TOOLS/DESIGN.md) · [plan](DEAD-TOOLS/PLAN.md)
 - An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory (GAME-SDK WP85): Not Started · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
@@ -687,7 +687,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay | Done 16 Dec |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP11 of 11 · Not Started |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP11 of 11 · Ready for Review |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
