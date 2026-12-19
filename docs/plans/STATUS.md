@@ -8,7 +8,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ### Needs you now
 
-- Nothing.
+- PLATFORM-RUNTIME-MAC WP13 A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting: Blocked: Needs Access, WP13.4: A sitting the lead granted still does attended work. Inside one sitting grant of ten minutes, the `granted-sitting` arm of `scripts/check_background_windows.py`, run by the builder, opens a sitting without the quiet window around the release proving-ground game with the built-in panel required. Its retained record shows: an observer outside the run saw the game's window on the built-in panel and on no other display; the game submitted for at least five seconds and exited 0; `pmset -g assertions` listed the sitting's own display-sleep hold while it ran; after it ended no display-sleep or user-activity assertion owned by any process of the run remained; and the sitting log names the grant, the sitting, its command and its end. The arm exits 75 and opens nothing when no grant is open. (The lead gives a sitting grant of ten minutes for this item with scripts/panel_sitting.py, with the built-in panel online. Nobody needs to be at the Mac.). You approve it at the machine, in a visible run the lead starts
 
 ### Choices made for you
 
@@ -543,7 +543,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The owner's pointer stays on their own screens while leased runs go on (PLATFORM-RUNTIME-MAC WP19): Ready for Review · [plan](PLATFORM-RUNTIME-MAC/PLAN.md) · [latest review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md)
 - A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome (RENDER-2D WP9): Not Started · [plan](RENDER-2D/PLAN.md)
 - An agent with no Thrum history builds a 2D game from one book that matches today's SDK, read through llms.txt from the installed tool (GAME-SDK WP25): Ready for Review · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
@@ -551,6 +550,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The owner's pointer stays on their own screens while leased runs go on (PLATFORM-RUNTIME-MAC WP19), 19 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md)
 - SkyGame scenes request ambient occlusion, inspect its method and cost, and ground cooked surfaces with material occlusion on Mac and Chrome (CREATOR WP7), 19 Dec · [review](../../.orchestrate/evidence/CREATOR/WP7-review.md)
 - Rigid material hooks scroll with world time (COOKED-DRAW WP5), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP5-review.md)
 - A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost (RENDER-2D WP8), 19 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP8-review.md)
@@ -655,7 +655,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP19 of 22 · Ready for Review |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP13 of 22 · Blocked: Needs Access |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, skip main-view work for off-camera static meshes, and light rock relief and cooked surface occlusion on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2, WP24 for WP7 and WP23 for WP4; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP8 and WP5; VEGETATION WP12 for WP6 | Waiting: On Dependency, VEGETATION:WP12 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
