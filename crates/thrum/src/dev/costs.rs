@@ -127,7 +127,7 @@ pub struct Completed {
     /// Pixel extent of the drawn scene.
     pub extent: [u32; 2],
     /// Committed updates the frame host counted in this call.
-    pub completed_ticks: u32,
+    pub host_counted_ticks: u32,
     /// CPU time inside the world's advance callback, rules included.
     pub tick_ns: u64,
     /// CPU time for extraction.
@@ -437,7 +437,7 @@ fn host(bound: &Bound, completed: &Completed) -> Value {
     json!({
         "clock": "host CPU",
         "tick": tick,
-        "host_counted_ticks": completed.completed_ticks,
+        "host_counted_ticks": completed.host_counted_ticks,
         "extract_ns": completed.extract_ns,
         "upload_ns": completed.upload_ns,
         "encode_submit_ns": completed.encode_ns,

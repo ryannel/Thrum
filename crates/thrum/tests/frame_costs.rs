@@ -68,7 +68,7 @@ fn completed(submission: u64, gpu: Option<Gpu>) -> Completed {
         submission: n,
         fraction: 1.0,
         extent: [960, 540],
-        completed_ticks: 1,
+        host_counted_ticks: 1,
         tick_ns: 1_000_003 + n,
         extract_ns: 20_011 + n,
         upload_ns: 30_013 + n,

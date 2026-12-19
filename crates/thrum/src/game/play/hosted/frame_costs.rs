@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use thrum_asset_gpu::ProductLease;
 use thrum_render::{
     runtime::{FrameHost, FrameSample},
-    sprite::SpriteSheetSource as _,
+    sprite::SpriteSheetSource,
     timing::PassExecution,
 };
 
@@ -91,7 +91,7 @@ impl Mail {
         let Some(publication) = self
             .lease
             .as_ref()
-            .and_then(|lease| lease.sheet_publication())
+            .and_then(SpriteSheetSource::sheet_publication)
         else {
             return (Vec::new(), None);
         };
@@ -127,14 +127,15 @@ impl Mail {
 
 /// The graph's declared passes with their timing categories, as the capture variant runs it.
 pub(super) fn declared(host: &Host) -> Vec<(String, String)> {
-    host.scene_graph_variant(true)
-        .map(|graph| {
+    host.scene_graph_variant(true).map_or_else(
+        |_| Vec::new(),
+        |graph| {
             graph
                 .pass_timings()
                 .map(|(name, category)| (name.to_owned(), format!("{category:?}")))
                 .collect()
-        })
-        .unwrap_or_default()
+        },
+    )
 }
 
 /// The sprite rows' storage, as the host reports it.
@@ -221,7 +222,7 @@ fn completed(sample: &FrameSample, declared: &[(String, String)]) -> Completed {
         submission: sample.submission_order,
         fraction: sample.presentation_alpha,
         extent: sample.render_extent,
-        completed_ticks: sample.completed_ticks,
+        host_counted_ticks: sample.completed_ticks,
         tick_ns: nanos(sample.tick_cpu),
         extract_ns: nanos(sample.extract_cpu),
         upload_ns: nanos(sample.upload_cpu),
