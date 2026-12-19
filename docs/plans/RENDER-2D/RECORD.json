@@ -1511,6 +1511,33 @@
         "by": "plan",
         "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
         "at": "2026-12-19T22:20:43Z"
+      },
+      "ready_for_review": {
+        "commit": "3b3d62c7d00b0011ffbe873aa25626fd4f9f0f33",
+        "checked": "3b3d62c7d00b0011ffbe873aa25626fd4f9f0f33",
+        "at": "2026-12-19T23:52:13Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 440951,
+          "cached": 25811375,
+          "output": 155957,
+          "cost_usd": 12.046243,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 440951,
+          "cached": 25811375,
+          "output": 155957,
+          "cost_usd": 12.046243,
+          "turns": 1
+        }
       }
     },
     "WP13": {

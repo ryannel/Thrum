@@ -1070,7 +1070,7 @@
     {
       "id": "WP12",
       "name": "A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Submitted pixels match CPU references built from the scene's own colours and the rules of the design's mechanism 10, within one 8-bit code, as the sprite_rows and blend fixtures do. No look is judged here: WP14 judges the lit scene in motion.",
       "items": [
         {
