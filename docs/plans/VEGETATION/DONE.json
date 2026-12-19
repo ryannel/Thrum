@@ -157,7 +157,7 @@
     {
       "id": "WP9",
       "name": "Leaves stay lit as the viewer turns past either side",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",

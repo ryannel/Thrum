@@ -371,6 +371,33 @@
         "by": "plan",
         "task": "A rendering defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
         "at": "2026-12-13T21:37:57Z"
+      },
+      "ready_for_review": {
+        "commit": "5c845140a88ed281d12282b94f566575b6f2a920",
+        "checked": "5c845140a88ed281d12282b94f566575b6f2a920",
+        "at": "2026-12-19T23:09:48Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 11753,
+          "cached": 1864161,
+          "output": 3662,
+          "cost_usd": 14.209122,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 11753,
+          "cached": 1864161,
+          "output": 3662,
+          "cost_usd": 14.209122,
+          "turns": 2
+        }
       }
     },
     "WP10": {
