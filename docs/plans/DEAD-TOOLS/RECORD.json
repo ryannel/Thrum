@@ -584,7 +584,40 @@
         "task": "The design review of DEAD-TOOLS at .orchestrate/evidence/DEAD-TOOLS/design-review.md asked for changes, with its 1 Must ",
         "at": "2026-12-19T21:28:32Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "59392c890f4833e9d3b9e4a5e39773754efaaf96",
+        "checked": "59392c890f4833e9d3b9e4a5e39773754efaaf96",
+        "at": "2026-12-19T22:20:08Z",
+        "reused": [
+          "WP7.1",
+          "WP7.2",
+          "WP7.3",
+          "WP7.5"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 1938,
+          "cached": 1159314,
+          "output": 1847,
+          "cost_usd": 7.704217,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 1938,
+          "cached": 1159314,
+          "output": 1847,
+          "cost_usd": 7.704217,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [

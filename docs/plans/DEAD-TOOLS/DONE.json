@@ -276,7 +276,7 @@
     {
       "id": "WP7",
       "name": "The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As quick to read as the platform support page of the rustc book: a reader finds the row, knows in a word where the capability stands on each target, and follows one pointer to the proof. Nothing in it tells how the status was reached.",
       "items": [
         {
