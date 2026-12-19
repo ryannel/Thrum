@@ -109,6 +109,7 @@ const TOOLS: &[Tool] = &[
             ("recording", "string", false),
             ("input", "string", false),
             ("pictures", "boolean", false),
+            ("costs", "boolean", false),
             ("width", "integer", false),
             ("height", "integer", false),
             ("target", "string", false),
@@ -116,8 +117,23 @@ const TOOLS: &[Tool] = &[
     ),
     (
         "picture",
-        "Capture the next submitted image with its two committed ticks and fraction.",
-        &[],
+        "Capture the next submitted image with its capture session, submission, two committed ticks and fraction. step (0 to 120) steps a paused solo game in the frame the picture captures, so the picture serves those ticks. costs adds that submission's frame cost report (frame_costs), and gpu false leaves GPU timing off.",
+        &[
+            ("step", "integer", false),
+            ("costs", "boolean", false),
+            ("gpu", "boolean", false),
+        ],
+    ),
+    (
+        "frame_costs",
+        "What one pictured 2D frame cost: rule and host times, GPU passes, sprite work and sheet memory. operation start keeps costs for later pictures (gpu false leaves GPU timing off), stop ends it, and read (the default) returns the report for a picture's session and submission, waiting up to wait_ms (default 2000) while it is pending.",
+        &[
+            ("operation", "string", false),
+            ("session", "integer", false),
+            ("submission", "integer", false),
+            ("gpu", "boolean", false),
+            ("wait_ms", "integer", false),
+        ],
     ),
     (
         "profile",

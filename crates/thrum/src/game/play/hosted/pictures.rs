@@ -76,6 +76,7 @@ pub(super) fn receive(
             };
             let png = submitted_png(&image.rgba, image.extent)?;
             Ok(json!({
+                "session": image.session,
                 "submission": image.sample.submission_order,
                 "device_generation": image.device_generation,
                 "world_epoch": image.source.epoch.to_string(),

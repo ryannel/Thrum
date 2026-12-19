@@ -4234,9 +4234,10 @@ They are not part of an exported game.
 | `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with the session, submission, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
-| `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. |
+| `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `costs` adds the replayed picture's cost report. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
 | `log` | Drain coded dev-link errors since the last log read. |
@@ -4508,6 +4509,56 @@ newer one, unless the game deliberately cuts the object's presentation
 history. A setting or edit acknowledged before a picture request is in
 the newer commit named by that picture or an earlier commit.
 
+## Read what a frame cost
+
+A frame cost report explains one submitted picture of a 2D game in numbers.
+It names the picture's capture `session` and `submission`, and every number
+in it comes from that submission alone, even when several frames finish out
+of order. Ask for a picture with `costs`:
+
+```json
+{"name": "picture", "arguments": {"costs": true, "step": 1}}
+```
+
+`step` steps one tick in the same frame the picture captures, so the report
+holds the rules that tick ran. A picture of a held tick serves no tick, so its
+report has no rule time and says so: that is not a zero. The reply is the
+picture with a `costs` object beside its `result`. Read the same report again
+later, while the game keeps it (its last eight pictured submissions):
+
+```json
+{"name": "frame_costs", "arguments": {"session": 41, "submission": 212}}
+```
+
+An unknown or expired session is refused. `frame_costs` with `operation` of
+`start` keeps costs for every later picture, `gpu: false` leaves GPU timing
+off, and `stop` ends it. Until you ask, the game reads no clock and keeps no
+table for it: `status` reports `frame_cost_work` and `profile_work`, and both
+stay at zero.
+
+A report has `schema` `thrum.frame_costs/1`, `state` of `ready` or `pending`
+(the frame has not finished on the GPU yet; read again), the drawn `tick`,
+`fraction`, `extent`, `view` and the world `digest`, and these sections:
+
+| Section | What it holds |
+|---|---|
+| `host` | Host CPU time in nanoseconds. `tick.ns` is the world's advance: its `rules` in the order your scenes write them, each with `ns` and `runs`, and `outside_rules`, the named remainder (input, the dev link and tick scheduling). Rules and remainder add up to `tick.ns` exactly. Then `extract_ns`, `upload_ns`, `encode_submit_ns`, `render_ns` and the call's `wall_ns`. |
+| `gpu` | GPU timestamps, a different clock that is never added to host time. With `state` of `timed`, each pass has its `name`, `category` and `state`: `timed` with `ns` (zero is a real measurement), `not_run`, `unmeasured` (ran without a timer) or `cleared`. `timed_span_ns` runs from the first timed pass to the output, and `uncovered_ns` is the part of it no pass covers. Otherwise `state` says why there is no GPU time: `not_requested`, `no_timestamp_queries` (the adapter has none) or `timing_fault`, with a `reason`. |
+| `sprites` | `world_rows` and `frame_rows` accepted, `draws`, `shaded_pixels` beside `output_pixels` (their ratio is the overdraw; `null` with `shaded_pixels_reason` when costs started with `gpu: false`, because the sprite pass measures coverage only in timed frames), rows waiting on a sheet, rows naming a missing frame, rows the interface dropped, and `uploads` in rows and bytes. |
+| `memory` | Each cooked sheet the frame bound, once, by name, with `pages`, `extent`, `format` and logical `bytes`; `sheet_bytes`, their total; and `row_storage_bytes`, the sprite rows' storage at its capacity. These are your game's own 2D content, not a driver or process total. |
+| `inapplicable` | `culling` and each 3D section, with the reason a 2D frame has none. |
+
+To find what made a frame slow, compare two reports that differ by one change.
+A rule given more work raises that rule's `ns`. Twice the sprites doubles
+`world_rows`. A stack of full-screen sprites raises `shaded_pixels` by the
+stack's area. A second sheet adds its bytes to `sheet_bytes` once, and another
+sprite on a sheet already drawn adds nothing.
+
+From a saved recording, `thrum trace run.thrum-rec --tick 40 --costs
+--message-format json` replays to the tick and adds `costs` for the picture
+of it, and `trace_input` takes `costs: true` for the same report. A replay's
+picture serves no tick of its own, so its rules read as above.
+
 ## Dev link messages
 
 The dev link is separate from MCP. The tool and the game exchange UTF-8
@@ -4519,8 +4570,9 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `paused`, `game_tick`, `profile_work` |
-| `picture` | — | `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `status` | — | `version`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
 | `trace_inspect` | `tick`, `input?`, `viewport` | Replay retained input on an independent world with the loaded game code. Available when status reports `recording.inspect`. |

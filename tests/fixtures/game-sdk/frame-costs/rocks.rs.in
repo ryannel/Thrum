@@ -1,0 +1,14 @@
+// A second sheet: two rocks drawn from it.
+
+prefabs! {
+    pub(crate) const ROCK: Prefab = "rock";
+}
+
+pub(crate) fn rocks(game: Game) -> Game {
+    game.prefab(ROCK, (Transform2d::at(0, -5), Sprite::new(art::rocks::ROCK)))
+}
+
+pub(crate) fn rubble(mut entities: Entities<'_>) {
+    entities.spawn(ROCK.at(-4, -5));
+    entities.spawn(ROCK.at(4, -5));
+}

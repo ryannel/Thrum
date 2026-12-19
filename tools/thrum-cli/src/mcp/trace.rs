@@ -80,7 +80,7 @@ impl Session<'_> {
                 "Choose 1 to 120 consecutive ticks inside the retained recording.",
             ));
         };
-        if ["input", "recording", "width", "height", "target"]
+        if ["input", "recording", "width", "height", "target", "costs"]
             .iter()
             .any(|field| query.get(field).is_some())
             || query.get("pictures").is_some_and(|v| v != false)
@@ -139,6 +139,9 @@ impl Session<'_> {
         if query.get("pictures").is_some_and(|v| !v.is_boolean()) {
             return Ok(refusal("T0903", "pictures must be a boolean."));
         }
+        if query.get("costs").is_some_and(|v| !v.is_boolean()) {
+            return Ok(refusal("T0903", "costs must be a boolean."));
+        }
         if query["live"] == true && self.running.is_none() {
             let attached = self.start(&json!({"target":"attach"}))?;
             if attached["status"].get("error").is_some() {
@@ -158,6 +161,7 @@ impl Session<'_> {
         if self.running.is_some()
             && self.inspect_live
             && query["pictures"] != true
+            && query["costs"] != true
             && query.get("recording").is_none()
             && (target == "chrome-webgpu") == (self.target == Mode::Web)
         {
@@ -212,8 +216,19 @@ impl Session<'_> {
         if result.get("error").is_some() {
             return Ok(result);
         }
-        if let Some(before) = before {
-            let after = replay.picture_at(tick)?;
+        let after = if query["costs"] == true {
+            let picture = replay.picture(&json!({"costs": true}))?;
+            if let Some(message) = picture["error"].as_str() {
+                return Err(message.to_owned().into());
+            }
+            result["result"]["costs"] = picture["costs"].clone();
+            Some(checked_picture(picture, tick)?)
+        } else if before.is_some() {
+            Some(replay.picture_at(tick)?)
+        } else {
+            None
+        };
+        if let (Some(before), Some(after)) = (before, after) {
             result["result"]["screen"]["pixels"] = pixels::pair(before, after)?;
         }
         result["session"] = self.generation.into();
@@ -225,20 +240,24 @@ impl Session<'_> {
     }
 
     fn picture_at(&mut self, tick: u64) -> Result<Value> {
-        let mut reply = self.wire("picture", json!({}))?;
+        let reply = self.wire("picture", json!({}))?;
         if let Some(message) = reply["error"].as_str() {
             return Err(message.to_owned().into());
         }
-        let image = reply["result"].take();
-        if image["newer_tick"] != tick || image["fraction"].as_f64() != Some(1.0) {
-            return Err(format!(
-                "T2 submitted tick {} at fraction {}, expected {tick} at 1.0",
-                image["newer_tick"], image["fraction"]
-            )
-            .into());
-        }
-        Ok(image)
+        checked_picture(reply, tick)
     }
+}
+
+fn checked_picture(mut reply: Value, tick: u64) -> Result<Value> {
+    let image = reply["result"].take();
+    if image["newer_tick"] != tick || image["fraction"].as_f64() != Some(1.0) {
+        return Err(format!(
+            "T2 submitted tick {} at fraction {}, expected {tick} at 1.0",
+            image["newer_tick"], image["fraction"]
+        )
+        .into());
+    }
+    Ok(image)
 }
 
 fn valid_shape(s: &str, extent: [u32; 2]) -> bool {
@@ -270,6 +289,7 @@ fn options(args: &[String]) -> std::result::Result<(Value, Option<PathBuf>), Val
                     return Err(refusal("T0903", "Use --message-format json or text."));
                 }
             }
+            "--costs" => query["costs"] = json!(true),
             "--pictures" | "--tick" | "--input" | "--width" | "--height" => {
                 let code = if arg == "--tick" { "T0901" } else { "T0903" };
                 let Some(value) = args.next().filter(|s| !s.starts_with("--")) else {
@@ -430,6 +450,18 @@ fn explain(out: &mut impl io::Write, report: &Value) -> io::Result<()> {
             out,
             "  Changed {}",
             change["path"].as_str().unwrap_or_default()
+        )?;
+    }
+    if let Some(costs) = report.get("costs") {
+        writeln!(
+            out,
+            "  Frame costs  session {} submission {}  {}  host tick {} ns  GPU {}  {} world rows",
+            costs["session"],
+            costs["submission"],
+            costs["state"].as_str().unwrap_or_default(),
+            costs["host"]["tick"]["ns"],
+            costs["gpu"]["state"].as_str().unwrap_or_default(),
+            costs["sprites"]["world_rows"],
         )?;
     }
     if let Some(pixels) = report["screen"].get("pixels") {

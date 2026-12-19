@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum run --ios --join <invite link|code|ticket>\n       thrum check [--message-format text|json]\n       thrum export --mac|--web|--ios|--server [--out <folder>]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp\n       thrum docs [<chapter>|--full]";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum run --ios --join <invite link|code|ticket>\n       thrum check [--message-format text|json]\n       thrum export --mac|--web|--ios|--server [--out <folder>]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--costs] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp\n       thrum docs [<chapter>|--full]";
 
 /// Flags the proof and capture harnesses pass to `run`, `serve` and `shot`.
 const PROOF_FLAGS: [&str; 9] = [
@@ -53,6 +53,7 @@ pub(crate) const COMMANDS: &[(&str, &[&str])] = &[
             "--tick",
             "--input",
             "--pictures",
+            "--costs",
             "--web",
             "--width",
             "--height",

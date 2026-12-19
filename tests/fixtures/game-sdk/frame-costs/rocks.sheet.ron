@@ -1,0 +1,6 @@
+Sheet(
+    grid: (32, 32),
+    unit: 16.0,
+    origin: Center,
+    frames: ["rock"],
+)

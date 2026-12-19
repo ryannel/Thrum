@@ -1389,6 +1389,34 @@ impl Program {
         rows.into_iter().map(|(_, row)| row).collect()
     }
 
+    /// The rules timed since the host last took them, in the order the scenes write them.
+    #[cfg(feature = "dev")]
+    pub(crate) fn call_costs(&self, profile: &crate::dev::Profile) -> crate::dev::costs::Call {
+        let (ticks, timed) = profile.take_call();
+        let mut rows: Vec<_> = timed
+            .into_iter()
+            .filter_map(|(index, nanos, runs)| {
+                let step = self.slots[index].step.lock().expect("rule slot");
+                let (at, phase, rule) = step.profile_rule()?;
+                Some((
+                    (at, rule.written_order),
+                    crate::dev::costs::RuleCost {
+                        scene: self.scenes[at].label.to_owned(),
+                        phase: self.profile_phase(at, phase, rule),
+                        rule: rule.invoke.name.to_owned(),
+                        nanos,
+                        runs,
+                    },
+                ))
+            })
+            .collect();
+        rows.sort_unstable_by_key(|row| row.0);
+        crate::dev::costs::Call {
+            ticks,
+            rules: rows.into_iter().map(|(_, row)| row).collect(),
+        }
+    }
+
     #[cfg(feature = "dev")]
     fn profile_phase(
         &self,

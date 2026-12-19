@@ -51,7 +51,22 @@ pub(crate) enum Group {
 #[serde(tag = "request", rename_all = "snake_case")]
 pub(crate) enum Request {
     Status,
-    Picture,
+    Picture {
+        /// Ticks to step in the host call whose submission the picture captures, so the
+        /// picture serves them.
+        #[serde(default)]
+        step: u32,
+    },
+    FrameCosts {
+        #[serde(default)]
+        operation: CostOperation,
+        #[serde(default = "gpu_timing")]
+        gpu: bool,
+        #[serde(default)]
+        session: Option<u64>,
+        #[serde(default)]
+        submission: Option<u64>,
+    },
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     ReloadContent,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -187,6 +202,19 @@ pub(crate) enum Request {
     },
 }
 
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CostOperation {
+    Start,
+    Stop,
+    #[default]
+    Read,
+}
+
+const fn gpu_timing() -> bool {
+    true
+}
+
 #[derive(Clone, Debug)]
 #[cfg_attr(
     target_arch = "wasm32",
@@ -212,6 +240,10 @@ pub(crate) struct Connection {
     input: Vec<u8>,
     output: VecDeque<u8>,
     pub(crate) picture: Option<u64>,
+    /// Ticks to step once the outstanding picture's capture is armed.
+    pub(crate) picture_steps: u32,
+    /// Frame costs of pictured submissions, while an agent asks for them.
+    pub(crate) costs: super::costs::Recorder,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) pending_content: Option<u64>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -246,6 +278,8 @@ impl Connection {
             input: Vec::new(),
             output: VecDeque::new(),
             picture: None,
+            picture_steps: 0,
+            costs: super::costs::Recorder::default(),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_content: None,
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]

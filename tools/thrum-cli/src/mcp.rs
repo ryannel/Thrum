@@ -245,6 +245,14 @@ impl<'a> Session<'a> {
             }
         }
         match name {
+            "frame_costs" => return self.frame_costs(&input),
+            "picture"
+                if input.get("costs").is_some_and(|v| v != false)
+                    || input.get("step").is_some_and(|v| v != 0)
+                    || input.get("gpu").is_some() =>
+            {
+                return self.picture(&input);
+            }
             "start" => return self.start(&input),
             "experiment" => return Ok(self.experiment(&input)),
             "trace_input" => return Ok(self.query_trace(&input)),
@@ -298,6 +306,77 @@ impl<'a> Session<'a> {
             _ => return Err(format!("unknown operation for {name}").into()),
         };
         self.wire(request, input)
+    }
+
+    /// Start, stop or read frame costs.
+    fn frame_costs(&mut self, input: &Value) -> Result<Value> {
+        let wait = input["wait_ms"].as_u64().unwrap_or(2000).min(10_000);
+        match input["operation"].as_str().unwrap_or("read") {
+            operation @ ("start" | "stop") => {
+                let gpu = input["gpu"].as_bool().unwrap_or(true);
+                let request = json!({"request":"frame_costs","operation":operation,"gpu":gpu});
+                Ok(self.batch(vec![request])?.pop().expect("one reply"))
+            }
+            "read" => {
+                let (Some(session), Some(submission)) =
+                    (input["session"].as_u64(), input["submission"].as_u64())
+                else {
+                    return Err("read names a picture's session and submission".into());
+                };
+                self.read_costs(session, submission, Duration::from_millis(wait))
+            }
+            _ => Err("operation must be start, stop or read".into()),
+        }
+    }
+
+    /// Read a report, waiting while its frame sample has not completed.
+    fn read_costs(&mut self, session: u64, submission: u64, wait: Duration) -> Result<Value> {
+        let start = Instant::now();
+        loop {
+            let request = json!({"request":"frame_costs","operation":"read",
+                "session":session,"submission":submission});
+            let reply = self.batch(vec![request])?.pop().expect("one reply");
+            if reply["result"]["state"] != "pending" || start.elapsed() >= wait {
+                return Ok(reply);
+            }
+            thread::sleep(POLL);
+        }
+    }
+
+    /// A picture that may step the ticks it serves and carry its frame cost report.
+    fn picture(&mut self, input: &Value) -> Result<Value> {
+        let Some(step) = input
+            .get("step")
+            .map_or(Some(0), Value::as_u64)
+            .filter(|step| *step <= 120)
+        else {
+            return Err("step must be an integer from 0 to 120".into());
+        };
+        let costs = input["costs"] == true;
+        let mut pending = Vec::new();
+        if costs {
+            let gpu = input["gpu"].as_bool().unwrap_or(true);
+            pending.push(json!({"request":"frame_costs","operation":"start","gpu":gpu}));
+        }
+        pending.push(json!({"request":"picture","step":step}));
+        let mut replies = self.batch(pending)?;
+        let mut picture = replies.pop().expect("a picture reply");
+        if let Some(started) = replies.pop()
+            && started.get("error").is_some()
+        {
+            return Ok(started);
+        }
+        if costs && picture.get("error").is_none() {
+            let frame = &picture["result"];
+            let (Some(session), Some(submission)) =
+                (frame["session"].as_u64(), frame["submission"].as_u64())
+            else {
+                return Err("the picture named no session and submission".into());
+            };
+            let report = self.read_costs(session, submission, Duration::from_secs(2))?;
+            picture["costs"] = report.get("result").cloned().unwrap_or(report);
+        }
+        Ok(picture)
     }
 
     fn wire(&mut self, request: &str, mut input: Value) -> Result<Value> {

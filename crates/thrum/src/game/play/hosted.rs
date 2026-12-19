@@ -82,6 +82,8 @@ pub(super) mod content;
 mod extraction;
 #[cfg(feature = "ui")]
 pub(in crate::game) mod interface;
+#[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+mod frame_costs;
 #[cfg(feature = "dev")]
 mod pictures;
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -97,6 +99,8 @@ struct DevFrames {
     active: std::sync::atomic::AtomicBool,
     latest: Mutex<Option<thrum_render::runtime::FrameSample>>,
     pictures: Mutex<pictures::Pictures>,
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    costs: Mutex<frame_costs::Mail>,
 }
 
 #[cfg(feature = "dev")]
@@ -505,6 +509,11 @@ impl Hosted {
             link.cooked = contribution
                 .as_ref()
                 .map(thrum_asset_gpu::CookedAssets::stats);
+            if let Some(frames) = &self.dev_frames {
+                frames.costs.lock().expect("frame costs").lease = contribution
+                    .as_ref()
+                    .map(thrum_asset_gpu::CookedAssets::lease);
+            }
         }
         let source = Source {
             game,
@@ -758,7 +767,11 @@ impl Game for Hosted {
         if self.costs.is_some() {
             return Some(true);
         }
-        #[cfg(feature = "dev")]
+        #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+        return self.dev_frames.as_deref().map(|frames| {
+            frames.active() || frames.costs.lock().expect("frame costs").gpu
+        });
+        #[cfg(all(feature = "dev", target_os = "ios"))]
         return self.dev_frames.as_deref().map(DevFrames::active);
         #[cfg(not(feature = "dev"))]
         None
@@ -771,22 +784,21 @@ impl Game for Hosted {
             rows.push(super::costs::row(sample));
         }
         #[cfg(feature = "dev")]
-        if let Some(frames) = &self.dev_frames
-            && frames.active()
-            && sample.timing_requested
-        {
-            *frames.latest.lock().expect("frame timing") = Some(sample.clone());
+        if let Some(frames) = &self.dev_frames {
+            if frames.active() && sample.timing_requested {
+                *frames.latest.lock().expect("frame timing") = Some(sample.clone());
+            }
+            #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+            frames.costs.lock().expect("frame costs").observe(sample);
         }
     }
 
     #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
     fn picture_request(&self) -> Option<u64> {
-        self.dev_frames
-            .as_ref()?
-            .pictures
-            .lock()
-            .expect("dev pictures")
-            .request
+        let frames = self.dev_frames.as_ref()?;
+        let request = frames.pictures.lock().expect("dev pictures").request;
+        frames.costs.lock().expect("frame costs").armed_picture = request;
+        request
     }
 
     #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -970,6 +982,27 @@ impl Game for Hosted {
         let source = host.source();
         let reload_generation = source.reload_generation;
         let mut game = source.game.borrow_mut();
+        #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+        if let Some(frames) = &host.world().dev_frames {
+            let mut mail = frames.costs.lock().expect("frame costs");
+            if let Some((session, submission)) = mail.captured(latest)
+                && game.dev_link.is_some()
+            {
+                let bound = frame_costs::bound(
+                    session,
+                    submission,
+                    game.digest(),
+                    mail.call.take(),
+                    frame_costs::declared(host),
+                    mail.sheets(),
+                    frame_costs::row_storage(host),
+                    source.picture.as_ref().map(|picture| picture.view),
+                );
+                let link = game.dev_link.as_mut().expect("attached tool");
+                link.costs.bind(bound);
+                mail.join(&mut link.costs);
+            }
+        }
         #[cfg_attr(
             not(target_os = "macos"),
             expect(unused_variables, reason = "only the Mac window records submissions")
@@ -1135,6 +1168,16 @@ impl World {
             reason = "only the macOS shell writes proof witnesses; the frame loop calls this everywhere"
         )
     )]
+    /// Keep the rules of this advance's committed ticks for the frame it submits.
+    #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+    fn keep_cost_call(&self, game: &TestGame) {
+        if let Some(frames) = &self.dev_frames
+            && let Some(call) = game.__dev_cost_call()
+        {
+            frames.costs.lock().expect("frame costs").call = Some(call);
+        }
+    }
+
     fn write_witness(&self, tick: u64) {
         #[cfg(not(target_os = "macos"))]
         let _ = tick;
@@ -1546,6 +1589,22 @@ impl FrameWorld for World {
                     pictures.endpoints.clear();
                 }
             }
+            #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+            {
+                let mut mail = frames.costs.lock().expect("frame costs");
+                if let Some(link) = &mut game.dev_link {
+                    let (armed, gpu) = (link.costs.armed(), link.costs.wants_gpu());
+                    if mail.armed && !armed {
+                        mail.disarm();
+                    }
+                    (mail.armed, mail.gpu) = (armed, gpu);
+                    mail.join(&mut link.costs);
+                }
+                let armed = mail.armed_picture;
+                drop(mail);
+                game.run_picture_steps(armed)
+                    .map_err(|error| FrameError::World(error.to_string()))?;
+            }
             let active = game
                 .dev_link
                 .as_ref()
@@ -1575,6 +1634,8 @@ impl FrameWorld for World {
             }
             let recovered_publication =
                 !running.runtime.has_current_publication() && running.publish_screen_page();
+            #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+            self.keep_cost_call(&running);
             let tick = running.runtime.tick();
             drop(running);
             self.write_witness(tick);
@@ -1647,6 +1708,8 @@ impl FrameWorld for World {
         }
         let recovered_publication =
             !game.runtime.has_current_publication() && game.publish_screen_page();
+        #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+        self.keep_cost_call(game);
         let tick = game.runtime.tick();
         drop(running);
         self.write_witness(tick);

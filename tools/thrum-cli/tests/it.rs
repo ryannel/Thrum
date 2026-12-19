@@ -10,6 +10,7 @@ mod dev_fixture;
 mod dev_messages;
 mod dev_reads;
 mod export_guards;
+mod frame_costs_cli;
 mod input_trace_cli;
 mod match_dev_authority;
 mod match_dev_network;

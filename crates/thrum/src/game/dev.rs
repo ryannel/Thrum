@@ -127,12 +127,21 @@ impl TestGame {
             return false;
         };
         for Envelope { id, request } in link.receive() {
-            if matches!(request, Request::Picture)
+            if let Request::Picture { step } = request
                 && self.hosted
-                && let Some(link) = &mut self.dev_link
-                && link.picture.is_none()
+                && self.dev_link.as_ref().is_some_and(|link| link.picture.is_none())
             {
+                if let Err(error) = self.check_picture_steps(step) {
+                    let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
+                    self.dev_link
+                        .as_mut()
+                        .expect("attached tool")
+                        .send(&response);
+                    continue;
+                }
+                let link = self.dev_link.as_mut().expect("attached tool");
                 link.picture = Some(id);
+                link.picture_steps = step;
                 continue;
             }
             if let Request::CodeReload { library, pass } = request {
@@ -191,6 +200,109 @@ impl TestGame {
         true
     }
 
+    fn check_picture_steps(&self, step: u32) -> Result {
+        if step == 0 {
+            return Ok(());
+        }
+        #[cfg(feature = "multiplayer")]
+        if !matches!(self.dev_access, Access::Solo) {
+            return Err(Error::invalid(
+                "dev picture",
+                "a picture can step ticks only in a solo game",
+            ));
+        }
+        if step > 120 {
+            return Err(Error::invalid(
+                "dev picture",
+                "a picture steps at most 120 ticks",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Run the ticks an outstanding picture asked for, once its capture is armed, so the
+    /// captured submission is the one whose host call committed them.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(super) fn run_picture_steps(&mut self, armed: Option<u64>) -> Result {
+        let Some(link) = &mut self.dev_link else {
+            return Ok(());
+        };
+        if link.picture_steps == 0 || link.picture.is_none() || link.picture != armed {
+            return Ok(());
+        }
+        let steps = std::mem::take(&mut link.picture_steps);
+        self.dev_step(steps)
+    }
+
+    /// Take the rule times of the ticks committed since the last take, when an agent asked
+    /// for frame costs. The host takes them once per frame for the picture that frame serves.
+    ///
+    /// ```
+    /// # use thrum::{Game, Scene};
+    /// let game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(game.__dev_cost_call().is_none());
+    /// ```
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __dev_cost_call(&self) -> Option<dev::costs::Call> {
+        let link = self.dev_link.as_ref()?;
+        if !link.costs.armed() {
+            return None;
+        }
+        let profile = self.authority.profile.as_ref()?;
+        Some(self.authority.program.call_costs(profile))
+    }
+
+    fn sync_profile_activity(&mut self) {
+        let wanted = self
+            .dev_link
+            .as_ref()
+            .is_some_and(|link| !link.profiles.is_empty() || link.costs.armed());
+        if wanted {
+            self.authority
+                .profile
+                .get_or_insert_with(|| dev::Profile::new(self.authority.program.profile_slots()))
+                .active = true;
+        } else if let Some(profile) = &mut self.authority.profile {
+            profile.active = false;
+        }
+    }
+
+    fn dev_frame_costs(
+        &mut self,
+        operation: dev::CostOperation,
+        gpu: bool,
+        session: Option<u64>,
+        submission: Option<u64>,
+    ) -> Result<Value> {
+        let link = self.dev_link.as_mut().expect("attached tool");
+        match operation {
+            dev::CostOperation::Start => {
+                link.costs.arm(gpu);
+                if let Some(profile) = &self.authority.profile {
+                    // Rule time before this request belongs to no picture taken with costs.
+                    drop(self.authority.program.call_costs(profile));
+                }
+                self.sync_profile_activity();
+                Ok(json!({"armed": true, "gpu": gpu, "retained": dev::costs::RETAINED}))
+            }
+            dev::CostOperation::Stop => {
+                link.costs.disarm();
+                self.sync_profile_activity();
+                Ok(json!({"armed": false}))
+            }
+            dev::CostOperation::Read => {
+                let (Some(session), Some(submission)) = (session, submission) else {
+                    return Err(Error::invalid(
+                        "frame costs",
+                        "name the session and submission of a picture taken after starting frame costs",
+                    ));
+                };
+                link.costs.report(session, submission)
+            }
+        }
+    }
+
     #[cfg(all(
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -200,6 +312,22 @@ impl TestGame {
             && link.picture == Some(id)
         {
             link.picture = None;
+            if let Ok(result) = &result
+                && let (Some(submission), Some(device_generation), Some(tick)) = (
+                    result["submission"].as_u64(),
+                    result["device_generation"].as_u64(),
+                    result["newer_tick"].as_u64(),
+                )
+            {
+                link.costs.pictured(
+                    id,
+                    submission,
+                    dev::costs::Pictured {
+                        device_generation,
+                        tick,
+                    },
+                );
+            }
             let response = match result {
                 Ok(result) => json!({"id": id, "tick": result["newer_tick"], "result": result}),
                 Err(error) => json!({"id": id, "tick": self.runtime.tick(),
@@ -543,10 +671,18 @@ impl TestGame {
             Request::ReloadContent => self.dev_reload_content(id),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             Request::ReloadShader { shaders } => self.dev_reload_shader(id, shaders),
-            Request::Picture => Err(Error::invalid(
+            Request::Picture { .. } => Err(Error::invalid(
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
             )),
+            Request::FrameCosts {
+                operation,
+                gpu,
+                session,
+                submission,
+            } => self
+                .dev_frame_costs(operation, gpu, session, submission)
+                .map(Reply::Now),
             #[cfg(all(
                 feature = "play",
                 feature = "ui",
@@ -666,21 +802,14 @@ impl TestGame {
                     .expect("attached tool")
                     .profiles
                     .insert(id);
-                self.authority
-                    .profile
-                    .get_or_insert_with(|| {
-                        dev::Profile::new(self.authority.program.profile_slots())
-                    })
-                    .active = true;
+                self.sync_profile_activity();
                 Ok(Reply::Now(Value::Null))
             }
             Request::Stop { subscription } => {
                 let link = self.dev_link.as_mut().expect("attached tool");
                 link.watches.remove(&subscription);
                 link.profiles.remove(&subscription);
-                if let Some(profile) = &mut self.authority.profile {
-                    profile.active = !link.profiles.is_empty();
-                }
+                self.sync_profile_activity();
                 Ok(Reply::Now(Value::Null))
             }
             Request::SetComponent {
@@ -837,6 +966,12 @@ impl TestGame {
             "paused": self.authority.state.paused(),
             "game_tick": self.authority.state.tick_number(self.runtime.tick()),
             "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
+            "frame_cost_work": self.dev_link.as_ref().map_or(0, |link| link.costs.work()),
+            "frame_costs": self.dev_link.as_ref().map(|link| json!({
+                "armed": link.costs.armed(),
+                "gpu": link.costs.wants_gpu(),
+                "retained": link.costs.retained(),
+            })),
             "in_match": in_match,
             "role": role,
             "windowed_host": windowed_host,

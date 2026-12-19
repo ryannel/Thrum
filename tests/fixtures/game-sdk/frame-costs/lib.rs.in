@@ -1,0 +1,22 @@
+//! A small 2D game for frame costs: one busy rule, a few dots and a full-screen veil prefab.
+
+mod art;
+mod rules;
+
+use thrum::prelude::*;
+
+pub fn game() -> Game {
+    rules::prefabs(
+        Game::new("Costs")
+            .add(rules_module!(crate::rules))
+            .resource(rules::Work::default()),
+    )
+    .scene(play)
+}
+
+fn play(scene: &mut Scene) {
+    scene.background(Color::NIGHT);
+    scene.camera(Camera2d::exactly(24.0, 18.0));
+    scene.on_enter(rules::crowd);
+    scene.rules(rules::busy);
+}

@@ -32,6 +32,10 @@ pub use game::__verify_cooked_music;
 pub use game::{__dev_deliver_game, __dev_run_mac_host};
 #[doc(hidden)]
 pub use library::__library_load_scope;
+/// What one submitted 2D frame cost, for the dev link's `frame_costs` request.
+#[cfg(feature = "dev")]
+#[doc(hidden)]
+pub use dev::costs as __frame_costs;
 #[cfg(feature = "sound")]
 #[doc(hidden)]
 pub use sound::output::Heard as __Heard;

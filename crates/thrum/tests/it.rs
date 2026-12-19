@@ -5,6 +5,8 @@ use std::process::{Command, Output};
 mod arrivals;
 mod feature_closure;
 mod frame_events;
+#[cfg(feature = "dev")]
+mod frame_costs;
 mod frame_state;
 mod held_answers;
 mod input;

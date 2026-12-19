@@ -90,11 +90,14 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 
 pub(crate) struct Profile {
     pub(crate) active: bool,
     rows: Box<[AtomicU64]>,
+    /// Each rule's time and runs over the ticks since the host last took them, for frame costs.
+    call: Box<[(AtomicU64, AtomicU32)]>,
+    call_ticks: AtomicU32,
     starting_scene: AtomicUsize,
     work: AtomicU64,
 }
@@ -105,8 +108,27 @@ impl Profile {
             active: true,
             starting_scene: AtomicUsize::default(),
             rows: (0..slots).map(|_| AtomicU64::default()).collect(),
+            call: (0..slots)
+                .map(|_| (AtomicU64::default(), AtomicU32::default()))
+                .collect(),
+            call_ticks: AtomicU32::default(),
             work: AtomicU64::default(),
         }
+    }
+
+    /// Take each rule's time and runs over the ticks since the last take, and those ticks.
+    pub(crate) fn take_call(&self) -> (u32, Vec<(usize, u64, u32)>) {
+        let rules = self
+            .call
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (nanos, runs))| {
+                let runs = runs.swap(0, Relaxed);
+                let nanos = nanos.swap(0, Relaxed);
+                (runs > 0).then_some((index, nanos, runs))
+            })
+            .collect();
+        (self.call_ticks.swap(0, Relaxed), rules)
     }
 
     pub(crate) fn clock(&self) -> Instant {
@@ -116,10 +138,15 @@ impl Profile {
 
     pub(crate) fn record(&self, index: usize, start: Instant) {
         let nanos = self.clock().saturating_duration_since(start).as_nanos();
-        self.rows[index].fetch_add(u64::try_from(nanos).unwrap_or(u64::MAX), Relaxed);
+        let nanos = u64::try_from(nanos).unwrap_or(u64::MAX);
+        self.rows[index].fetch_add(nanos, Relaxed);
+        let (call, runs) = &self.call[index];
+        call.fetch_add(nanos, Relaxed);
+        runs.fetch_add(1, Relaxed);
     }
 
     pub(crate) fn begin_tick(&self, scene: usize) {
+        self.call_ticks.fetch_add(1, Relaxed);
         self.starting_scene.store(scene, Relaxed);
         for row in &self.rows {
             row.store(0, Relaxed);
@@ -227,9 +254,10 @@ impl LinkedAction {
     }
 }
 
+pub mod costs;
 mod wire;
 pub(crate) use wire::VERSION;
 
 pub(crate) use wire::{
-    Address, Connection, EntityWatch, Envelope, Group, PendingCodeReload, Request,
+    Address, Connection, CostOperation, EntityWatch, Envelope, Group, PendingCodeReload, Request,
 };
