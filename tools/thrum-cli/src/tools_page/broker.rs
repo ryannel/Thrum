@@ -180,7 +180,7 @@ impl Broker {
                     | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
                     | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording"
                     | "input" | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource"
-                    | "spawn" | "despawn" | "network" | "set_network",
+                    | "spawn" | "despawn" | "network" | "set_network" | "frame_costs",
                 ) => false,
                 Some(
                     "take_reload_handoff" | "code_reload" | "reload_shader" | "reload_content",
