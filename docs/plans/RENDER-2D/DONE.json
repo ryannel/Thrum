@@ -944,7 +944,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP9/metal/readings.txt and sprite-looks-0..3.png at 0fbb674fd (metal/commit.txt): quarter turn and top-to-bottom mirror corners exact, 2x0.5 covers 64x16 px about the pivot, half alpha 188 and the linear blend [203,218,243] exact for frame and own alpha, the mover 2 and 6 units along at fractions 0.25/0.75, the followed sprite 0 px from the entity, layers under and over."
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP9/metal/readings.txt, run.log and sprite-looks-0..3.png at 4f45aaedb (metal/commit.txt), the sheet cooked by the Nextest setup script before the timed case: quarter turn and top-to-bottom mirror corners exact, 2x0.5 covers 64x16 px about the pivot, half alpha 188 and the linear blend [203,218,243] exact for frame and own alpha, the mover 2 and 6 units along at fractions 0.25/0.75, the followed sprite 0 px from the entity, layers under and over."
         },
         {
           "id": "WP9.3",
