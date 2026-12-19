@@ -1889,3 +1889,17 @@
     refuses a name that appears in prose only, and Coverage and `--compile` pass.
   - WP25.4 stays open. It needs a lead-commissioned fresh run on a tool built at or after this merge
     ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP25-handoff.md)).
+
+- 2026-12-19 WP25.4 from the second fresh-agent run (Flapper, then a shield power-up, tool at `8fabeca33`).
+  - Verified from the transcripts and file-access log: no read of engine source; every path in every
+    input is in the work folder or the session's own scratch. rustc quoted four engine lines in diagnostics.
+  - Verified: no refusal or compile error came from the book as written. Each of the six compile errors
+    used a form no chapter gives (`seconds()` in a const, `sin` on `Num`, `.add(prefabs)` before the first
+    scene, `Phase` in a frame function, `TestGame` without its import, `Num::to_f32`).
+  - Book gap fixed: testing.md now shows `use thrum::TestGame` in a shared test helper.
+  - Proposal: a public `Num::to_f32` for frame functions, taught in numbers.md. numbers.md says frames
+    draw with `f32` and `Ui::bar` takes one, but no public conversion from `Num` exists; the agent used
+    `to_i32` arithmetic. Left out of WP25 because the item's ask treats a changed name the record used as
+    could_not_judge.
+  - Verified: the retained game reruns at both stages (check, build, test, shot, trace).
+  - [The record](../../../.orchestrate/evidence/GAME-SDK/WP25/wp25.4-record-2.md).

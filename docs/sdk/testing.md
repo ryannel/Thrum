@@ -72,6 +72,41 @@ fn a_second_is_thirty_ticks() -> Result {
 Notice that the test returns `Result`, the SDK's `Result<(), Error>`, so `?` ends it with the
 refusal's message. A rule runs once for each tick, so the count follows the tick rate the game set.
 
+`TestGame` isn't in the prelude. A helper that several tests share names it with `use thrum::TestGame`:
+
+```rust
+use thrum::prelude::*;
+use thrum::TestGame;
+
+#[derive(Resource, Default)]
+pub struct Clock {
+    pub ticks: u32,
+}
+
+fn count(mut clock: ResMut<'_, Clock>) {
+    clock.ticks += 1;
+}
+
+fn game() -> Game {
+    Game::new("Clock").resource(Clock::default()).scene(|scene: &mut Scene| {
+        scene.rules(count);
+    })
+}
+
+fn play_a_second(game: &mut TestGame) -> Result<u32> {
+    game.step_for(seconds(1))?;
+    Ok(game.resource::<Clock>()?.ticks)
+}
+
+#[test]
+fn each_second_counts_sixty() -> Result {
+    let mut game = game().test()?;
+    assert_eq!(play_a_second(&mut game)?, 60);
+    assert_eq!(play_a_second(&mut game)?, 120);
+    Ok(())
+}
+```
+
 ## Press the player's controls
 
 A test plays the first player's controls on the next tick. `press` taps a button for one tick,
