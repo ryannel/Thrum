@@ -1,6 +1,6 @@
 # Web shell: the engine carries the browser platform runtime (G3b)
 
-8 November 2026. Moved from the web shell plan on 11 November 2026, when the plans took the orchestrate 1.7.0 shape. The web shell was designed, built and reviewed before the loop, so this module has no done-when file; [the record](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP1-record.md) holds what was accepted and [the log](LOG.md) the reviews. The sections below are unchanged.
+8 November 2026. Moved from the web shell plan on 11 November 2026, when the plans took the orchestrate 1.7.0 shape. The web shell was designed, built and reviewed before the loop, so [the done-when file](DONE.json) has no entry for it and starts at WP2; [the record](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP1-record.md) holds what was accepted and [the log](LOG.md) the reviews. The sections below are unchanged.
 
 Family design: [PLATFORM-RUNTIME.md](../../design/modules/PLATFORM-RUNTIME.md#g3b-world-and-presentation-lifecycle--selected-partial-implementation),
 contracts [C02](../../design/CONTRACTS.md#c02-time-and-committed-state--f1-coordinator-w1-world),
@@ -302,8 +302,14 @@ revision and retain regression coverage.
 
 **Timing rule.** Derive expected timed work from the selected graph and its execution decisions
 for that submission. Retain the expectation with the pending report across slot reuse. An omitted
-pass owes no query pair. A timed pass that runs still owes its pair, even when it only clears.
-Reject missing required data, duplicates and stale generations. Preserve the existing cost and
+pass owes no query pair. A Sun shadow pass that encodes no caster draw owes none either: it
+reserves no queries, is recorded as cleared, and validation accepts a cleared name only in place
+of a Sun layer the layout expects. A pass that only clears writes no valid timestamp pair in
+Chrome on Apple Metal, so asking it for one refused every zero-caster submission (WP3, measured
+18 December). A pass that encodes a draw owes its pair, including an indirect draw the GPU culls
+to zero instances. A scene contribution that culls casters for each Sun layer reports whether it
+drew through `SceneContribution::main_shadow_drew`, which defaults to its bounds, and a layer it
+left empty is recorded as cleared. Reject missing required data, duplicates and stale generations. Preserve the existing cost and
 overlap calculation for remaining work and the fallback when timestamps are unavailable.
 Keep WP2's bounded asynchronous collection. Reuse existing per-slot metadata and query capacity,
 with at most one walk of the timed passes for validation and no new waits, maps, dummy draws

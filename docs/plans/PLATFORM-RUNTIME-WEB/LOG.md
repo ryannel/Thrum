@@ -121,3 +121,15 @@
 - 2026-12-19 WP4 finding for GAME-SDK, not verified beyond this client: `Game` has no hook for a notice, so a game
   needs `PageGame::on_profile_notice` and state shared with its game (an `Rc<RefCell<_>>`) to refetch. `DevClient`'s
   `poll` is async, so the client keeps the fetch in a spawned task and queues a choice that arrives mid-fetch.
+
+- 2026-12-19 Planner: asked to write items "up to WP1", which is Done. The shell was accepted on 8 November, before
+  the loop, so the done-when file never held WP1, and the script read `PLAN.md`'s `## WP1 …: done` heading (written
+  by the 3.0 migration) as a work package waiting for items. The same heading started the 18 December planning run.
+  The heading is now a paragraph that links the acceptance record. No work package was added: nothing in the vision
+  and scope document, the module list or another module's `depends_on` asks this module for more, and the design's
+  two follow-ups still wait for a commission. Also taken: the design's timing rule now says what WP3 built (a Sun
+  pass with no caster draw owes no pair and is recorded as cleared), as the WP3 builder and reviewer asked.
+- 2026-12-19 Planner, for the lead, not planned here because the files are other modules': the WP3 review suspects
+  `examples/water`'s landscape contribution culls casters for each Sun layer without implementing
+  `main_shadow_drew` (WATERS), and the WP4 review notes that unread profile notices accumulate one entry per
+  replacement when a host never takes them (for GAME-SDK's API work package over WP4).
