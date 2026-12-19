@@ -393,7 +393,11 @@ def mac_web(state, output):
         assert sound["peak"] > 0.05 and abs(sound["hertz"] - 440) < 20, sound
         result["chrome"] = {"url": url, "pose_before": before, "pose_after": after, "sound": sound,
                             "lobby_witness_text": lobby["witness"]["ui_text"]}
-    requests = served_requests(site_log)
+    # Chrome asks every origin for /favicon.ico on its own; the page's own addresses are what must stay
+    # under its path.
+    served = served_requests(site_log)
+    result["browser_requests"] = [row for row in served if row[0] == "/favicon.ico"]
+    requests = [row for row in served if row[0] != "/favicon.ico"]
     result["requests"] = requests
     assert requests and all(path.startswith(PAGE_PATH) and status in (200, 304) for path, status in requests), requests
     for needed in ("game_bg.wasm", "sound/mix.wasm", "store/head"):
