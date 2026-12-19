@@ -614,13 +614,22 @@ fn development(cargo: &Cargo<'_>, command: &GameCommand) -> bool {
 }
 
 /// The sound mix's module and its page scripts, built from the `thrum-audio` the game resolved.
-pub(super) struct SoundModule {
-    pub(super) mix: PathBuf,
-    pub(super) scripts: PathBuf,
+pub(crate) struct SoundModule {
+    pub(crate) mix: PathBuf,
+    pub(crate) scripts: PathBuf,
 }
 
 /// Build the mix module a Chrome page loads, when the game's catalog has sound.
-pub(super) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
+pub(crate) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
+    sound_mix(cargo, None)
+}
+
+/// The sound mix's module, built with `rustflags` for an export, which rewrite the build's own
+/// paths, in a build folder of its own so an export never rebuilds the mix `thrum run` serves.
+pub(crate) fn sound_mix(
+    cargo: &Cargo<'_>,
+    rustflags: Option<&[String]>,
+) -> Result<Option<SoundModule>> {
     if !cargo.assets.has_sound() {
         return Ok(None);
     }
@@ -637,8 +646,18 @@ pub(super) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
         .join("web");
     // Cargo takes features only for the workspace's own packages, so the mix is built from AUDIO's
     // manifest, into the game's target folder.
-    let target = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-sound");
+    let target =
+        Path::new(text(cargo.metadata, "target_directory")?).join(if rustflags.is_some() {
+            "thrum-sound-export"
+        } else {
+            "thrum-sound"
+        });
     let mut build = cargo.command("rustc");
+    if let Some(flags) = rustflags {
+        build
+            .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"))
+            .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo");
+    }
     build.arg("--manifest-path").arg(manifest);
     build.arg("--target-dir").arg(&target);
     build.args([

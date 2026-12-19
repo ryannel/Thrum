@@ -2,7 +2,7 @@
 
 #[cfg(feature = "play")]
 use std::collections::VecDeque;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use std::io::Write as _;
 use std::{
     ops::{Deref, DerefMut},
@@ -13,7 +13,7 @@ use thrum_core::sim::RuleSetIdentity;
 #[cfg(feature = "play")]
 use thrum_network::session::Playout;
 use thrum_network::session::Settings;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use thrum_network::session::{Host, World};
 use thrum_transport::Profile;
 #[cfg(feature = "play")]
@@ -23,16 +23,16 @@ use super::{
     Game, Result, drive,
     world::{MatchWorld, Role},
 };
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::input::frame::session::Wire;
 use crate::{Error, TestGame};
 
 #[cfg(feature = "play")]
 use crate::input::frame::session::Sample;
 
-#[cfg(all(target_os = "macos", not(feature = "play")))]
+#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
 mod contract;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod peer;
 #[cfg(feature = "play")]
 mod screen;
@@ -64,7 +64,7 @@ impl MatchTicket {
 pub(in crate::game) enum RunningGame {
     #[cfg(feature = "play")]
     Solo(Box<TestGame>),
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     Listen(Box<Listen>),
     #[cfg(feature = "play")]
     Guest(Box<Guest>),
@@ -72,7 +72,7 @@ pub(in crate::game) enum RunningGame {
     Switching,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(in crate::game) struct Listen {
     session: Host<MatchWorld, Wire>,
     carrier: thrum_transport::native::Host,
@@ -105,7 +105,7 @@ impl Deref for RunningGame {
         match self {
             #[cfg(feature = "play")]
             Self::Solo(game) => game,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             Self::Listen(host) => &host.session.world().game,
             #[cfg(feature = "play")]
             Self::Guest(peer) => &peer.session().world().game,
@@ -120,7 +120,7 @@ impl DerefMut for RunningGame {
         match self {
             #[cfg(feature = "play")]
             Self::Solo(game) => game,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             Self::Listen(host) => &mut host.session.world_mut().game,
             #[cfg(feature = "play")]
             Self::Guest(peer) => &mut peer.session_mut().world_mut().game,
@@ -131,7 +131,7 @@ impl DerefMut for RunningGame {
 }
 
 impl RunningGame {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(in crate::game) fn listen(
         mut game: TestGame,
         identity: RuleSetIdentity,
@@ -244,7 +244,7 @@ impl RunningGame {
         match self {
             #[cfg(feature = "play")]
             Self::Solo(_) => return Ok(None),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             Self::Listen(host) => host.advance(now)?,
             #[cfg(feature = "play")]
             Self::Guest(peer) => peer.advance(now)?,
@@ -266,7 +266,7 @@ impl RunningGame {
         let now = micros(now);
         match self {
             Self::Solo(_) => None,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             Self::Listen(host) => Some(host.session.playout(now)),
             Self::Guest(peer) => peer.session().playout(now),
             Self::Switching => unreachable!("match role is being replaced"),
@@ -439,7 +439,7 @@ impl Guest {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 impl Listen {
     fn advance(&mut self, now: u64) -> Result {
         if self.carrier.failed() {
@@ -573,7 +573,7 @@ impl Listen {
 }
 
 impl Game {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(in crate::game) fn start_live_match(
         self,
         local: bool,
@@ -601,23 +601,27 @@ fn micros(now: Duration) -> u64 {
     u64::try_from(now.as_micros()).unwrap_or(u64::MAX)
 }
 
-#[cfg(all(target_os = "macos", not(feature = "play")))]
+#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
 fn native_saves(package: &str, folder: Option<std::path::PathBuf>) -> crate::save::Backend {
-    let folder = folder.or_else(|| {
-        std::env::home_dir()
-            .map(|home| home.join("Library/Application Support/Thrum").join(package))
-    });
+    // The platform's place for an application's data: Application Support on the Mac, and on
+    // Linux the XDG data folder.
+    let data = if cfg!(target_os = "macos") {
+        "Library/Application Support/Thrum"
+    } else {
+        ".local/share/thrum"
+    };
+    let folder = folder.or_else(|| std::env::home_dir().map(|home| home.join(data).join(package)));
     folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native)
 }
 
-#[cfg(all(target_os = "macos", not(feature = "play")))]
+#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
 impl Game {
     /// Run this game's windowless match. A match ticket is printed once the carrier opens.
     /// Enable the `multiplayer` feature and disable the game's renderer feature for this binary.
     ///
     /// Started by a match service with `THRUM_HOST_BIND`, `THRUM_HOST_EMPTY_SECONDS` and
-    /// `THRUM_HOST_LONGEST_SECONDS`, which `thrum serve` passes on as launch options, it keeps the
-    /// launch contract instead: it binds that address,
+    /// `THRUM_HOST_LONGEST_SECONDS`, which `thrum serve` passes on as launch options and an exported
+    /// host reads from its environment, it keeps the launch contract instead: it binds that address,
     /// reports its ticket and rule-set identity as its first line of JSON, keeps its saves in
     /// memory, and ends itself when its input closes, after the empty time and at the longest time.
     ///
@@ -637,7 +641,14 @@ impl Game {
             .ok_or_else(|| Error::invalid("match host", "the game has no checked rules module"))?
             .package();
         let options = ServeOptions::from_args(std::env::args_os().skip(1))?;
-        let contract = contract::LaunchContract::read(|name| options.contract.get(name).cloned())?;
+        // `thrum serve` passes the contract on as launch options. An exported host started by the
+        // match service directly, with no arguments, reads the same three values from its
+        // environment, as the service gives them.
+        let contract = if options.contract.is_empty() {
+            contract::LaunchContract::read(|name| std::env::var_os(contract::environment(name)))?
+        } else {
+            contract::LaunchContract::read(|name| options.contract.get(name).cloned())?
+        };
         // A contract host reads no slot and writes none: its saves end with its process.
         self.description.save_setup.backend = if contract.is_some() {
             crate::save::Backend::Memory
@@ -699,7 +710,7 @@ impl Game {
     }
 }
 
-#[cfg(all(target_os = "macos", not(feature = "play")))]
+#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
 struct ServeOptions {
     address: std::net::SocketAddr,
     slots: Option<std::path::PathBuf>,
@@ -708,7 +719,7 @@ struct ServeOptions {
     contract: std::collections::HashMap<&'static str, std::ffi::OsString>,
 }
 
-#[cfg(all(target_os = "macos", not(feature = "play")))]
+#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
 impl ServeOptions {
     fn from_args(mut args: impl Iterator<Item = std::ffi::OsString>) -> Result<Self> {
         let mut options = Self {

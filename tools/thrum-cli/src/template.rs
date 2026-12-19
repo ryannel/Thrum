@@ -142,7 +142,7 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
         put(folder, "Cargo.toml", manifest.as_bytes())?;
         put(folder, "src/main.rs", entry.as_bytes())?;
         put(folder, "tests/game.rs", test.as_bytes())?;
-        put(folder, ".gitignore", b"/target/\n")?;
+        put(folder, ".gitignore", b"/target/\n/export/\n")?;
         put(
             folder,
             "AGENTS.md",

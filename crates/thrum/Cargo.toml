@@ -56,6 +56,9 @@ image = { version = "0.25.10", default-features = false, features = ["png"], opt
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 pollster = { version = "1.0.1", optional = true }
+
+# The native carrier: the Mac and iPhone shells, and the windowless match host on the Mac and Linux.
+[target.'cfg(any(target_os = "macos", target_os = "ios", target_os = "linux"))'.dependencies]
 thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false, features = ["native"], optional = true }
 
 # The lobby's requests to an `https` match service, checked against the system's trusted certificates.

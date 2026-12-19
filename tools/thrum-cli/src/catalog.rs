@@ -82,6 +82,20 @@ impl Assets {
         Ok(assets)
     }
 
+    /// A catalog with nothing in it, for resolving a game's dependencies without cooking.
+    pub(crate) fn empty(directory: &Path) -> Self {
+        Self {
+            root: directory.join("assets"),
+            output: directory.join("target"),
+            cook_at_start: false,
+            legacy_store: None,
+            inventory: "[]".into(),
+            sheets: Vec::new(),
+            tracks: Vec::new(),
+            sound: false,
+        }
+    }
+
     pub(crate) fn refresh(&self, directory: &Path, json_mode: bool) -> crate::Result<Self> {
         // The live watcher still owns cooking and publishing this store.
         Self::describe(
@@ -219,6 +233,22 @@ impl Assets {
         if self.inventory != "[]" {
             command.env("THRUM_SDK_CATALOG_JSON", &self.inventory);
         }
+    }
+
+    /// The catalog an exported build compiles in, with no path to this machine's cooked store: an
+    /// export carries its store inside itself.
+    pub(crate) fn apply_export(&self, command: &mut std::process::Command) {
+        command.env_remove("THRUM_SDK_STORE");
+        if self.inventory == "[]" {
+            command.env_remove("THRUM_SDK_CATALOG_JSON");
+        } else {
+            command.env("THRUM_SDK_CATALOG_JSON", &self.inventory);
+        }
+    }
+
+    /// The cooked store, when the game has products to cook.
+    pub(crate) fn cooked_store(&self) -> Option<&Path> {
+        self.legacy_store.as_deref()
     }
 
     pub(crate) fn has_sheets(&self) -> bool {

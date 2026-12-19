@@ -10,6 +10,7 @@ mod harness;
 pub(super) mod identity;
 #[cfg(any(
     target_os = "macos",
+    target_os = "linux",
     all(feature = "play", any(target_arch = "wasm32", target_os = "ios"))
 ))]
 pub(super) mod live;
@@ -310,6 +311,7 @@ impl super::TestGame {
 
     #[cfg(any(
         target_os = "macos",
+        target_os = "linux",
         all(feature = "play", any(target_arch = "wasm32", target_os = "ios"))
     ))]
     pub(super) fn match_witness(&self) -> Option<serde_json::Value> {

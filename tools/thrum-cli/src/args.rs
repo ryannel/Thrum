@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum run --ios --join <invite link|code|ticket>\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum run --ios --join <invite link|code|ticket>\n       thrum check [--message-format text|json]\n       thrum export --mac|--web|--ios|--server [--out <folder>]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp";
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -11,6 +11,60 @@ pub(crate) enum Action {
     Trace(Vec<String>),
     New { folder: PathBuf, template: String },
     Game(GameCommand),
+    Export(ExportCommand),
+}
+
+/// What `thrum export` makes, and where.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExportTarget {
+    /// An app bundle for the Mac.
+    Mac,
+    /// A folder any static host serves.
+    Web,
+    /// An Xcode project for the iPhone.
+    Ios,
+    /// The windowless match host for Linux, as the `host/` folder of an operator's package.
+    Server,
+}
+
+impl ExportTarget {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Mac => "mac",
+            Self::Web => "web",
+            Self::Ios => "ios",
+            Self::Server => "server",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ExportCommand {
+    pub(crate) target: ExportTarget,
+    pub(crate) out: Option<PathBuf>,
+}
+
+fn export(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
+    let (mut target, mut out) = (None, None);
+    while let Some(option) = input.next() {
+        let chosen = match option.as_str() {
+            "--help" | "-h" => return Ok(Action::Help),
+            "--mac" => ExportTarget::Mac,
+            "--web" => ExportTarget::Web,
+            "--ios" => ExportTarget::Ios,
+            "--server" => ExportTarget::Server,
+            "--out" if out.is_none() => {
+                out = Some(argument(&mut input, &option)?.into());
+                continue;
+            }
+            _ => return Err(format!("unexpected argument {option}")),
+        };
+        if target.replace(chosen).is_some() {
+            return Err("export one target at a time: --mac, --web, --ios or --server".into());
+        }
+    }
+    let target = target.ok_or("name what to export: --mac, --web, --ios or --server")?;
+    Ok(Action::Export(ExportCommand { target, out }))
 }
 
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
@@ -51,9 +105,13 @@ pub(crate) fn parse(
     input: impl IntoIterator<Item = String>,
     legacy: bool,
 ) -> Result<Action, String> {
-    let mut input = input.into_iter();
+    let mut input = input.into_iter().peekable();
     let mut game = GameCommand::default();
     let mut target_set = false;
+    // The checkout's entry point exports too, so its tests link this worktree offline.
+    if legacy && input.next_if(|first| first == "export").is_some() {
+        return export(input);
+    }
     if !legacy {
         match input.next().as_deref() {
             None | Some("--help" | "-h" | "help") => return Ok(Action::Help),
@@ -93,6 +151,7 @@ pub(crate) fn parse(
                     Some(other) => Err(format!("unexpected argument {other}")),
                 };
             }
+            Some("export") => return export(input),
             Some("run") => (),
             Some("serve") => game.mode = Mode::Serve,
             Some("check") => game.mode = Mode::Check,

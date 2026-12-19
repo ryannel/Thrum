@@ -206,6 +206,18 @@ pub(super) fn launch(game: Game) -> Result {
                 let feed = RemoteFeed::new(first);
                 poll_assets(&window, client, feed.clone())?;
                 Some(CookedSource::Remote(feed))
+            } else if let Some(base) =
+                Reflect::get(&window, &JsValue::from_str("thrumExportedStore"))?.as_string()
+            {
+                // An exported page: its cooked store is a folder beside it, read once.
+                let mut client =
+                    DevClient::new(ExportedStore { base }, ExportedStore::ORIGIN).map_err(js)?;
+                let first = client
+                    .poll()
+                    .await
+                    .map_err(js)?
+                    .ok_or_else(|| js("the exported page's cooked store has no publication"))?;
+                Some(CookedSource::Remote(RemoteFeed::new(first)))
             } else {
                 None
             };
@@ -252,6 +264,29 @@ pub(super) fn launch(game: Game) -> Result {
         }
     });
     Ok(())
+}
+
+/// The cooked store of an exported web game: `store/head` and `store/cas/<hash>`, static files in
+/// the folder beside the page, at whatever address the folder is served from.
+struct ExportedStore {
+    /// The store folder's whole address, resolved by the page against its own.
+    base: String,
+}
+
+impl ExportedStore {
+    /// The origin the store client is given; each request it makes is moved under `base`.
+    const ORIGIN: &str = "http://exported.store";
+}
+
+impl thrum_asset::Fetch for ExportedStore {
+    fn get(
+        &self,
+        url: &str,
+    ) -> impl Future<Output = std::result::Result<thrum_asset::FetchReply, thrum_asset::AssetError>>
+    + use<> {
+        let path = url.strip_prefix(Self::ORIGIN).unwrap_or(url);
+        BrowserFetch.get(&format!("{}{path}", self.base.trim_end_matches('/')))
+    }
 }
 
 fn js(error: impl std::fmt::Display) -> JsValue {

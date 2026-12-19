@@ -7,7 +7,7 @@ pub use params::{Restored, Saves, Saving};
 
 #[cfg(all(
     any(feature = "play", feature = "multiplayer"),
-    any(target_os = "macos", target_os = "ios")
+    any(target_os = "macos", target_os = "ios", target_os = "linux")
 ))]
 use std::io::Read;
 
@@ -189,7 +189,10 @@ pub(crate) const HEADER_BYTES: usize = 8 + 4 + 16 + 8;
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ),
-    all(feature = "multiplayer", any(target_os = "macos", target_os = "ios"))
+    all(
+        feature = "multiplayer",
+        any(target_os = "macos", target_os = "ios", target_os = "linux")
+    )
 ))]
 const MAX_PAYLOAD: usize = 64 * 1024 * 1024;
 
@@ -428,7 +431,7 @@ pub(crate) enum Backend {
     Replay,
     #[cfg(all(
         any(feature = "play", feature = "multiplayer"),
-        any(target_os = "macos", target_os = "ios")
+        any(target_os = "macos", target_os = "ios", target_os = "linux")
     ))]
     Native(std::path::PathBuf),
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
@@ -451,7 +454,7 @@ impl Backend {
             Self::Browser(browser) => Ok(browser.read(slot)),
             #[cfg(all(
                 any(feature = "play", feature = "multiplayer"),
-                any(target_os = "macos", target_os = "ios")
+                any(target_os = "macos", target_os = "ios", target_os = "linux")
             ))]
             Self::Native(dir) => {
                 let path = dir.join(format!("{}.save", slot.name()));
@@ -497,7 +500,7 @@ impl Backend {
             }
             #[cfg(all(
                 any(feature = "play", feature = "multiplayer"),
-                any(target_os = "macos", target_os = "ios")
+                any(target_os = "macos", target_os = "ios", target_os = "linux")
             ))]
             Self::Native(dir) => {
                 use std::io::Write;

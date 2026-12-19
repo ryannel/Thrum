@@ -72,20 +72,67 @@ pub(super) fn build_app(
     let lib_name = text(target, "name")?.replace('-', "_");
     let pkg_name = text(cargo.game, "name")?;
 
-    let (rlib, links) = build_ios_rlib(cargo, pkg_name, digest, dev)?;
+    let (rlib, links) = build_ios_rlib(cargo, pkg_name, digest, dev, &IosBuild::RUN)?;
     fs::create_dir_all(work)?;
-    let staticlib = link_ios_staticlib(cargo, &lib_name, &rlib, &links, work)?;
+    let staticlib = link_ios_staticlib(cargo, &lib_name, &rlib, &links, work, &IosBuild::RUN)?;
     package_ios_app(pkg_name, &staticlib, work)
 }
+
+/// One iPhone build of the game's library: the simulator's for `thrum run --ios`, and each slice of
+/// an export, built as a release with no path to this machine's store.
+pub(crate) struct IosBuild<'a> {
+    pub(crate) target: &'a str,
+    pub(crate) export: Option<&'a [String]>,
+}
+
+impl IosBuild<'_> {
+    const RUN: IosBuild<'static> = IosBuild {
+        target: "aarch64-apple-ios-sim",
+        export: None,
+    };
+}
+
+/// The game's library linked with its start function, as a static library for one iPhone target.
+pub(crate) fn export_staticlib(
+    cargo: &Cargo<'_>,
+    digest: &str,
+    work: &Path,
+    build: &IosBuild<'_>,
+) -> Result<PathBuf> {
+    let target = cargo.game["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|target| has_kind(target, "lib") || has_kind(target, "rlib"))
+        .ok_or("the game must declare a library target (src/lib.rs with pub fn game() -> Game) to export for the iPhone")?;
+    let lib_name = text(target, "name")?.replace('-', "_");
+    let (rlib, links) = build_ios_rlib(cargo, text(cargo.game, "name")?, digest, false, build)?;
+    fs::create_dir_all(work)?;
+    link_ios_staticlib(cargo, &lib_name, &rlib, &links, work, build)
+}
+
+/// The iPhone shell's Swift entry point, which an exported Xcode project compiles.
+pub(crate) const MAIN_SWIFT: &str = IOS_MAIN_SWIFT;
+/// The oldest iOS a game runs on.
+pub(crate) const MINIMUM_IOS: &str = MIN_IOS;
 
 fn build_ios_rlib(
     cargo: &Cargo<'_>,
     pkg_name: &str,
     digest: &str,
     dev: bool,
+    variant: &IosBuild<'_>,
 ) -> Result<(PathBuf, std::collections::BTreeSet<String>)> {
     let mut build = cargo.command("build");
-    cargo.assets.apply(&mut build);
+    if let Some(remaps) = variant.export {
+        cargo.assets.apply_export(&mut build);
+        build
+            .arg("--release")
+            .env("CARGO_ENCODED_RUSTFLAGS", remaps.join("\x1f"))
+            .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo");
+    } else {
+        cargo.assets.apply(&mut build);
+    }
     build
         .args([
             "--locked",
@@ -93,7 +140,7 @@ fn build_ios_rlib(
             pkg_name,
             "--lib",
             "--target",
-            "aarch64-apple-ios-sim",
+            variant.target,
             "--message-format=json",
         ])
         .env("IPHONEOS_DEPLOYMENT_TARGET", MIN_IOS)
@@ -169,6 +216,7 @@ fn link_ios_staticlib(
     rlib: &Path,
     links: &std::collections::BTreeSet<String>,
     work: &Path,
+    variant: &IosBuild<'_>,
 ) -> Result<PathBuf> {
     let shim_rs = work.join("ios_shim.rs");
     fs::write(
@@ -188,10 +236,14 @@ fn link_ios_staticlib(
             "--edition",
             "2024",
             "--target",
-            "aarch64-apple-ios-sim",
+            variant.target,
             "--extern",
         ])
         .arg(format!("{lib_name}={}", rlib.display()));
+    if let Some(remaps) = variant.export {
+        rustc.args(["-C", "opt-level=3", "-C", "strip=debuginfo"]);
+        rustc.args(remaps);
+    }
     for link in links {
         rustc.args(["-L", link]);
     }

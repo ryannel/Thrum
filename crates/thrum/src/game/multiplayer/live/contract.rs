@@ -2,7 +2,7 @@
 //! (MATCH-HOSTING, "The launch contract"; GAME-SDK, "Hosted play and invite codes").
 //!
 //! Started with the contract's three values, which `thrum serve` passes on from its environment
-//! as launch options, the host binds what it was
+//! as launch options and an exported host reads from its own, the host binds what it was
 //! given, reports its ticket and rule-set identity as its first line, keeps its saves in its own
 //! memory, and ends itself on closed input, the empty time or the longest time. Run by hand
 //! without them it watches nothing here.
@@ -25,6 +25,16 @@ use crate::{Error, Result};
 pub(super) const BIND: &str = "--thrum-host-bind";
 pub(super) const EMPTY: &str = "--thrum-host-empty-seconds";
 pub(super) const LONGEST: &str = "--thrum-host-longest-seconds";
+
+/// The environment variable a match service sets for each launch option, when it starts a host
+/// directly rather than through `thrum serve`.
+pub(super) fn environment(option: &str) -> &'static str {
+    match option {
+        BIND => "THRUM_HOST_BIND",
+        EMPTY => "THRUM_HOST_EMPTY_SECONDS",
+        _ => "THRUM_HOST_LONGEST_SECONDS",
+    }
+}
 
 /// The contract allows five seconds from a stop to exit. A connected player normally closes on
 /// the stopped reason long before this, which ends the wait at once.

@@ -9,6 +9,7 @@ use std::{
 mod args;
 mod catalog;
 pub mod dev_link;
+mod export;
 mod launch;
 mod mcp;
 mod metadata;
@@ -18,7 +19,7 @@ mod template;
 mod tools_page;
 mod web_tool;
 
-use args::{Action, GameCommand, Mode};
+use args::{Action, ExportTarget, GameCommand, Mode};
 #[doc(hidden)]
 pub use catalog::asset_catalog;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -161,6 +162,9 @@ pub fn entry(
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| mcp::serve(&directory, environment)),
+        Action::Export(export) => std::env::current_dir()
+            .map_err(Into::into)
+            .and_then(|directory| export::run(&directory, &export, legacy, environment)),
         Action::Game(mut game) => {
             game.web_debug_names = environment.web_debug_names;
             std::env::current_dir()
@@ -305,13 +309,56 @@ fn prepared_game<T>(
     ready(&cargo, &output, backend)
 }
 
+/// The SDK's features as `thrum export` resolves them for the game in `directory` on `target`
+/// (`mac`, `web`, `ios` or `server`), with `extra` Cargo options such as the `--features` that
+/// `thrum run` adds. The checkout's tests resolve a game that names this checkout's SDK by path.
+#[doc(hidden)]
+pub fn export_features(
+    directory: &Path,
+    checkout: &Path,
+    target: &str,
+    extra: &[String],
+) -> std::result::Result<Vec<String>, String> {
+    let target = match target {
+        "mac" => ExportTarget::Mac,
+        "web" => ExportTarget::Web,
+        "ios" => ExportTarget::Ios,
+        "server" => ExportTarget::Server,
+        other => return Err(format!("unknown export target {other}")),
+    };
+    let (metadata, _) =
+        metadata::matched(directory, Some(checkout), Mode::Check).map_err(|e| e.to_string())?;
+    let game = metadata::package(&metadata, directory).map_err(|e| e.to_string())?;
+    let assets = catalog::Assets::empty(directory);
+    let compiler = rules::compiler(None);
+    let path = prepared_path(&compiler, None);
+    let cargo = rules::Cargo {
+        directory,
+        game,
+        metadata: &metadata,
+        assets: &assets,
+        legacy: Some(checkout),
+        structured_findings: false,
+        launch_jobs: None,
+        web: None,
+        compiler,
+        path,
+    };
+    let resolved = export::resolved_features(&cargo, target, extra).map_err(|e| e.to_string())?;
+    resolved
+        .into_iter()
+        .find(|(package, _)| package.as_str() == env!("THRUM_SDK_PACKAGE"))
+        .map(|(_, features)| features)
+        .ok_or_else(|| "Cargo did not resolve the SDK".to_owned())
+}
+
 /// Test the installed tool's syntax without running a command.
 #[doc(hidden)]
 pub fn accepts_command(input: impl IntoIterator<Item = String>) -> bool {
     args::parse(input, false).is_ok()
 }
 
-fn prepared_path(
+pub(crate) fn prepared_path(
     compiler: &std::ffi::OsStr,
     path: Option<&std::ffi::OsString>,
 ) -> Option<std::ffi::OsString> {

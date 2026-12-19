@@ -430,10 +430,13 @@ fn build_folder(package: &str, store: Option<&str>) -> Option<PathBuf> {
             .parent()
             .map(std::path::Path::to_path_buf);
     }
+    // Beside a built game, the build folder's `sdk/<package>`. In an exported game it is inside the
+    // bundle: an iPhone app's own folder, or a Mac app's `Contents/Resources`.
     let executable = std::env::current_exe().ok()?;
     executable
         .ancestors()
-        .map(|directory| directory.join("sdk").join(package))
+        .flat_map(|directory| [directory.join("sdk"), directory.join("Resources/sdk")])
+        .map(|directory| directory.join(package))
         .find(|directory| directory.join("catalog.json").is_file())
 }
 

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>__THRUM_TITLE__</title>
+<style>
+:root {
+  --thrum-safe-top: env(safe-area-inset-top, 0px);
+  --thrum-safe-right: env(safe-area-inset-right, 0px);
+  --thrum-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --thrum-safe-left: env(safe-area-inset-left, 0px);
+}
+html, body { margin: 0; width: 100%; height: 100%; background: #080c16; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+#safe-area-probe {
+  position: fixed; inset: 0; pointer-events: none; visibility: hidden;
+  padding: var(--thrum-safe-top) var(--thrum-safe-right) var(--thrum-safe-bottom) var(--thrum-safe-left);
+}
+output { color: white; position: absolute; top: 1rem; left: 1rem; }
+#game-settings { position: absolute; right: .6rem; bottom: .6rem; padding: .3rem .6rem; background: #101417e8; color: #e9eee9; font: 13px system-ui; max-height: 65vh; overflow: auto; }
+#game-settings output { position: static; color: inherit; }
+#game-settings summary { cursor: pointer; }
+</style>
+<div id="safe-area-probe" aria-hidden="true"></div>
+<canvas id="game" aria-label="Game"></canvas><output id="error"></output>
+<details id="game-settings" hidden><summary>Game settings</summary><div id="game-controls"></div></details>
+<script type="module">
+import init from "./game.js";
+window.thrumStore = null;
+// The cooked store is the static folder beside this page, wherever the folder is served.
+if (__THRUM_EXPORTED_STORE__) window.thrumExportedStore = new URL("./store", document.baseURI).href;
+window.thrumToolsUrl = null;
+window.thrumRestartRecord = null;
+window.thrumReloadHandoff = null;
+window.thrumReplay = null;
+const canvas = document.querySelector("#game");
+const safeAreaProbe = document.querySelector("#safe-area-probe");
+window.thrumTouchDevice = () =>
+    (navigator.maxTouchPoints ?? 0) > 0 || (window.matchMedia?.("(pointer: coarse)")?.matches ?? false);
+window.thrumSafeArea = () => {
+    if (Array.isArray(window.thrumSafeAreaOverride) && window.thrumSafeAreaOverride.length === 4) {
+        return window.thrumSafeAreaOverride.map((v) => Math.max(0, Number(v) || 0));
+    }
+    const style = safeAreaProbe ? getComputedStyle(safeAreaProbe) : null;
+    if (!style) return [0, 0, 0, 0];
+    return [
+        parseFloat(style.paddingLeft) || 0,
+        parseFloat(style.paddingTop) || 0,
+        parseFloat(style.paddingRight) || 0,
+        parseFloat(style.paddingBottom) || 0,
+    ];
+};
+const joinTicket = new URLSearchParams(location.search).get("join");
+if (joinTicket !== null && !canvas.hasAttribute("data-join")) canvas.dataset.join = joinTicket;
+const fail = (error) => { document.querySelector("#error").textContent = String(error); };
+const size = () => {
+    const width = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio));
+    const height = Math.max(1, Math.round(canvas.clientHeight * devicePixelRatio));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+};
+size();
+// A game with sound: AUDIO's handle is made before the game starts, and its output opens at the
+// player's first key or click. `?sound-tap=<seconds>` opens it silenced, keeping that much as a tap.
+window.thrumSound = __THRUM_SOUND__;
+if (window.thrumSound) {
+    try {
+        const { AudioHandle } = await import("./sound/audio.mjs");
+        const mix = await fetch("./sound/mix.wasm");
+        window.thrumAudio = await AudioHandle.create(await mix.arrayBuffer());
+        window.thrumSoundTap = Number(new URLSearchParams(location.search).get("sound-tap") || 0);
+        let opening;
+        const openSound = () => {
+            opening ??= window.thrumAudio.open(window.thrumSoundTap > 0
+                ? {mode: "silenced", tapFrames: Math.round(window.thrumSoundTap * 48000), followVisibility: true}
+                : {followVisibility: true})
+                .then((output) => { window.thrumAudioOutput = output; })
+                .catch((error) => { opening = undefined; window.thrumSoundError = String(error); });
+        };
+        for (const name of ["keydown", "pointerdown"]) addEventListener(name, openSound, {capture: true});
+    } catch (error) { window.thrumSoundError = String(error); }
+}
+try {
+    const wasm = await init();
+    window.thrumExports = Object.keys(wasm);
+} catch (error) { fail(error); }
+let panel, mounting = false;
+async function mountPanel(game) {
+    if (mounting) return;
+    mounting = true;
+    if (!JSON.parse(game.controls_json()).controls.length) return;
+    const script = URL.createObjectURL(new Blob([game.controlsView], {type: "text/javascript"}));
+    try {
+        const { bindControls } = await import(script);
+        panel = bindControls(document.querySelector("#game-controls"), game, {onError: fail});
+        document.querySelector("#game-settings").hidden = false;
+    } finally { URL.revokeObjectURL(script); }
+}
+function frame(now) {
+    try {
+        size();
+        if (window.thrumError) throw window.thrumError;
+        if (!window.thrumManual) window.thrum?.frame(now);
+        if (!panel && window.thrum) mountPanel(window.thrum).catch(fail);
+        panel?.refresh();
+        if (document.pointerLockElement === canvas && !window.thrum?.wantsPointer()) {
+            document.exitPointerLock();
+        }
+        requestAnimationFrame(frame);
+    } catch (error) { fail(error); }
+}
+requestAnimationFrame(frame);
+for (const [name, down] of [["keydown", true], ["keyup", false]]) {
+    addEventListener(name, (event) => {
+        if (down && event.repeat && window.thrum?.isToolsKey?.(event.code)) {
+            event.preventDefault();
+            return;
+        }
+        const now = window.thrumManual ? (window.thrumManualTime ?? 0) : event.timeStamp;
+        if (window.thrum?.key(event.code, down, now)) event.preventDefault();
+    });
+}
+let acquiringButton;
+function mousePosition(event) {
+    const box = canvas.getBoundingClientRect();
+    window.thrum?.pointer(0,
+        (event.clientX - box.left) * devicePixelRatio,
+        (event.clientY - box.top) * devicePixelRatio);
+}
+function releaseInput() {
+    acquiringButton = undefined;
+    window.thrum?.focusLost();
+}
+addEventListener("blur", releaseInput);
+addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text/plain");
+    if (text && window.thrum?.pasteTicket?.(text)) event.preventDefault();
+});
+canvas.addEventListener("mousedown", (event) => {
+    if (window.thrum?.toolsPointer?.(event.button, true)) {
+        event.preventDefault();
+        return;
+    }
+    if (window.thrum?.wantsPointer() && document.pointerLockElement !== canvas) {
+        acquiringButton = event.button;
+        canvas.requestPointerLock()?.catch(fail);
+        event.preventDefault();
+        return;
+    }
+    mousePosition(event);
+    window.thrum?.pointer(3, event.button, 1);
+});
+addEventListener("mouseup", (event) => {
+    if (window.thrum?.toolsPointer?.(event.button, false)) {
+        event.preventDefault();
+        return;
+    }
+    if (event.button === acquiringButton) {
+        acquiringButton = undefined;
+        event.preventDefault();
+        return;
+    }
+    mousePosition(event);
+    window.thrum?.pointer(3, event.button, 0);
+});
+for (const [type, phase] of [["pointerdown", 0], ["pointermove", 1], ["pointerup", 2], ["pointercancel", 3]]) {
+    canvas.addEventListener(type, (event) => {
+        if (event.pointerType !== "touch" || !window.thrum?.touch) return;
+        event.preventDefault();
+        if (phase === 0) {
+            try { canvas.setPointerCapture(event.pointerId); } catch {}
+        }
+        const box = canvas.getBoundingClientRect();
+        window.thrum.touch(phase, event.pointerId,
+            (event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio);
+    });
+}
+document.addEventListener("pointerlockchange", () =>
+    window.thrum?.pointer(2, document.pointerLockElement === canvas ? 1 : 0, 0));
+canvas.addEventListener("mouseleave", (event) => {
+    if (event.buttons && document.pointerLockElement !== canvas) window.thrum?.pointer(0, -1, -1);
+});
+addEventListener("mousemove", (event) => {
+    mousePosition(event);
+    if (document.pointerLockElement === canvas) window.thrum?.pointer(1, event.movementX, event.movementY);
+});
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseInput();
+    if (!window.thrumManual) window.thrum?.visible(!document.hidden, performance.now());
+});
+</script>
+</html>
