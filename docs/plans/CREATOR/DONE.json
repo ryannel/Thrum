@@ -379,7 +379,7 @@
     {
       "id": "WP8",
       "name": "The iPhone build lints clean again with SkyGame's ambient occlusion in the tree",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The cross-target main check passes as it did before WP7's commit 9cefe8412, and what WP7 proved on Mac and Chrome is untouched.",
       "items": [
         {
@@ -388,7 +388,9 @@
           "check": "bash scripts/check_cross_target.sh",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CREATOR/WP8/README.md#wp81"
+          "evidence": ".orchestrate/evidence/CREATOR/WP8/README.md#wp81",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CREATOR/WP8-review.md"
         },
         {
           "id": "WP8.2",
@@ -398,8 +400,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CREATOR/WP8/README.md#wp82",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CREATOR/WP8-review.md"
         }
       ],
       "failed_reviews": 0,
