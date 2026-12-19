@@ -1,7 +1,7 @@
 //! Platform-owned, detached graphics preparation. The mailbox contains no world
 //! or game reference; dropping the game also abandons late preparation results.
 
-use super::WebHostError;
+use super::{DeviceOptions, WebHostError};
 use std::{cell::RefCell, rc::Rc};
 
 use wasm_bindgen::{JsCast, JsValue, prelude::wasm_bindgen};
@@ -44,8 +44,12 @@ pub(super) async fn open_canvas_device(
     surface: &wgpu::Surface<'static>,
     extent: [u32; 2],
     generation: u64,
-    remove_features: wgpu::Features,
+    options: DeviceOptions,
 ) -> Result<GraphicsDevice, WebHostError> {
+    let DeviceOptions {
+        compressed_textures,
+        remove_features,
+    } = options;
     let restriction = DeviceRestriction {
         remove_features,
         ..Default::default()
@@ -60,6 +64,7 @@ pub(super) async fn open_canvas_device(
         profile: DeviceProfile::Portable,
         generation,
         restriction: (!remove_features.is_empty()).then_some(&restriction),
+        compressed_textures,
         ..Default::default()
     }
     .open(instance, Some(surface))
@@ -96,9 +101,9 @@ impl Replacement {
         inputs: DevicePrepareInputs,
         extent: [u32; 2],
         generation: u64,
-        remove_features: wgpu::Features,
+        options: DeviceOptions,
     ) -> Result<Box<Self>, String> {
-        let gpu = open_canvas_device(instance, surface, extent, generation, remove_features)
+        let gpu = open_canvas_device(instance, surface, extent, generation, options)
             .await
             .map_err(|error| error.to_string())?;
         let prepared = inputs
@@ -194,6 +199,8 @@ pub(super) struct Recovery {
     instance: wgpu::Instance,
     surface: Rc<wgpu::Surface<'static>>,
     pending: Option<Mailbox>,
+    /// The game's opt-in, stored once at creation; every open sends it.
+    compressed_textures: bool,
     remove_features: wgpu::Features,
     pub(super) error: Option<String>,
     last_attempted: u64,
@@ -208,13 +215,14 @@ impl Recovery {
         instance: wgpu::Instance,
         surface: Rc<wgpu::Surface<'static>>,
         generation: u64,
-        remove_features: wgpu::Features,
+        options: DeviceOptions,
     ) -> Self {
         Self {
             instance,
             surface,
             pending: None,
-            remove_features,
+            compressed_textures: options.compressed_textures,
+            remove_features: options.remove_features,
             error: None,
             last_attempted: generation,
             generation,
@@ -222,6 +230,19 @@ impl Recovery {
             recovered: 0,
             awaiting_first_present: false,
         }
+    }
+
+    /// The device request for the next open: the stored opt-in and the current restriction.
+    pub(super) fn options(&self) -> DeviceOptions {
+        DeviceOptions {
+            compressed_textures: self.compressed_textures,
+            remove_features: self.remove_features,
+        }
+    }
+
+    /// Features later replacements remove; the opt-in is unchanged.
+    pub(super) fn restrict_replacements(&mut self, remove_features: wgpu::Features) {
+        self.remove_features = remove_features;
     }
 
     pub(super) fn is_pending(&self) -> bool {
@@ -249,17 +270,11 @@ impl Recovery {
         self.attempts += 1;
         self.error = None;
         self.pending = Some(pending);
-        let remove_features = self.remove_features;
+        let options = self.options();
         wasm_bindgen_futures::spawn_local(async move {
-            let result = Replacement::prepare(
-                &instance,
-                &surface,
-                inputs,
-                extent,
-                generation,
-                remove_features,
-            )
-            .await;
+            let result =
+                Replacement::prepare(&instance, &surface, inputs, extent, generation, options)
+                    .await;
             if let Some(destination) = destination.upgrade() {
                 *destination.borrow_mut() = Some(result);
             }

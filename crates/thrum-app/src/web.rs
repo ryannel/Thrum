@@ -42,6 +42,8 @@ mod page;
 mod page_exports;
 pub use page::{ControlTiming, Page, PageGame, PageRuntime, create_page, parameter_json};
 mod recovery;
+pub use crate::web_profile_choice::DeviceProfiles;
+use crate::web_profile_choice::ProfileState;
 
 /// Frame samples kept per device generation, the size of one report.
 pub const SAMPLES: usize = 600;
@@ -105,6 +107,29 @@ impl Error for WebHostError {
             Self::Prepare(error) | Self::Edit(error) | Self::Lifecycle(error) => Some(error),
             Self::Frame(error) => Some(error),
             _ => None,
+        }
+    }
+}
+
+/// What a hosted game asks of every device the shell opens: the first, each replacement and
+/// each retry. The default is today's portable request with nothing removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DeviceOptions {
+    /// Also ask for the adapter's ASTC and BC texture compression, so cooked textures can use
+    /// a compressed profile. The recipe retries once without it if it alone stops the open.
+    pub compressed_textures: bool,
+    /// Features removed from the recipe, for qualification.
+    pub remove_features: wgpu::Features,
+}
+
+impl DeviceOptions {
+    /// Opt into compressed textures, or not.
+    #[must_use]
+    pub const fn compressed_textures(compressed_textures: bool) -> Self {
+        Self {
+            compressed_textures,
+            remove_features: wgpu::Features::empty(),
         }
     }
 }
@@ -188,6 +213,7 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     picture: crate::next_picture::NextPicture,
     held_contribution: Option<Box<dyn SceneContribution>>,
     attach_error: Option<String>,
+    profiles: ProfileState,
     governor: Option<BrowserCadence>,
     frame_cost: Option<WebFrameCost>,
     profile_intake: Option<Vec<ProfileIntake>>,
@@ -229,7 +255,7 @@ pub async fn create_game<G: Game>(
 where
     G::World: InlineWorld,
 {
-    create_game_with_feature_mask(canvas, generation, game, wgpu::Features::empty()).await
+    create_game_with_options(canvas, generation, game, DeviceOptions::default()).await
 }
 
 /// Create a browser host with selected features removed from its device recipe.
@@ -245,6 +271,34 @@ pub async fn create_game_with_feature_mask<G: Game>(
 where
     G::World: InlineWorld,
 {
+    create_game_with_options(
+        canvas,
+        generation,
+        game,
+        DeviceOptions {
+            remove_features,
+            ..DeviceOptions::default()
+        },
+    )
+    .await
+}
+
+/// Create a browser host whose every device open sends `options`, such as the opt-in to
+/// compressed textures. The game learns what the device enabled from the [`Gpu`] its `prepare`
+/// receives ([`DeviceProfiles::of`]), then from [`WebShell::device_profiles`] and
+/// [`WebShell::take_profile_notice`].
+///
+/// # Errors
+/// Returns a device, surface or game preparation failure.
+pub async fn create_game_with_options<G: Game>(
+    canvas: HtmlCanvasElement,
+    generation: u64,
+    game: &mut G,
+    options: DeviceOptions,
+) -> Result<WebShell<G::World, G::Scene>, WebHostError>
+where
+    G::World: InlineWorld,
+{
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::BROWSER_WEBGPU;
     let instance = wgpu::Instance::new(descriptor);
@@ -253,14 +307,17 @@ where
             .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
             .map_err(WebHostError::Surface)?,
     );
+    let recovery =
+        recovery::Recovery::new(instance.clone(), Rc::clone(&surface), generation, options);
     let gpu = recovery::open_canvas_device(
         &instance,
         &surface,
         [canvas.width().max(1), canvas.height().max(1)],
         generation,
-        remove_features,
+        recovery.options(),
     )
     .await?;
+    let profiles = ProfileState::opened(DeviceProfiles::of(&gpu.capabilities));
     configure_surface(&surface, &gpu.device, &gpu.config).map_err(WebHostError::Configure)?;
     let prepared = game
         .prepare(
@@ -277,8 +334,6 @@ where
         )
         .await
         .map_err(WebHostError::Prepare)?;
-    let recovery =
-        recovery::Recovery::new(instance, Rc::clone(&surface), generation, remove_features);
     Ok(WebShell {
         canvas,
         adapter_name: gpu.adapter_name,
@@ -305,6 +360,7 @@ where
         picture: crate::next_picture::NextPicture::default(),
         held_contribution: None,
         attach_error: None,
+        profiles,
         governor: None,
         frame_cost: None,
         profile_intake: None,
@@ -491,9 +547,14 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         );
         self.profile.callback(now);
         let extent = [self.canvas.width(), self.canvas.height()];
+        if self.graphics.is_lost() {
+            self.profiles.observe_loss();
+        }
         let replacement = self.recovery.poll(&self.canvas, &mut self.host, extent);
         let replaced = replacement.is_some();
         if let Some((gpu, reconfigure)) = replacement {
+            self.profiles
+                .published(DeviceProfiles::of(&gpu.capabilities));
             self.adapter_name = gpu.adapter_name;
             self.config = gpu.config;
             self.device = gpu.device;
@@ -933,6 +994,28 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         }
         self.held_contribution = None;
         self.host.set_scene_contribution(contribution)
+    }
+
+    /// What the live device enabled for cooked content, from its enabled features and
+    /// generation. `None` from an observed loss until a replacement publishes.
+    pub fn device_profiles(&self) -> Option<DeviceProfiles> {
+        if self.graphics.is_lost() {
+            return None;
+        }
+        self.profiles.current()
+    }
+
+    /// The next published replacement's profiles, once each, oldest first. Every publication
+    /// gives one, even with the same families as before: fetch again for its generation.
+    pub fn take_profile_notice(&mut self) -> Option<DeviceProfiles> {
+        self.profiles.take_notice()
+    }
+
+    /// Qualification seam: remove `features` from every later replacement's request. The
+    /// compressed-texture opt-in stays as stored at creation.
+    #[doc(hidden)]
+    pub fn restrict_replacements(&mut self, features: wgpu::Features) {
+        self.recovery.restrict_replacements(features);
     }
 
     /// The refusal of a held contribution attached on a replacement device, once.

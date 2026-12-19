@@ -99,6 +99,7 @@ pub use browser::{
     create_sprite_game, create_sprite_probe, qualify_effect_after_opaque,
     qualify_effect_simulate_draw, qualify_effect_state, qualify_effect_tick, qualify_lent_products,
     qualify_texture_profiles, run_shadow_feedback_proof, run_shadow_timing_probe,
+    start_texture_choice_client,
 };
 #[cfg(all(target_os = "macos", feature = "proving"))]
 pub use camera::route_scale_replay;

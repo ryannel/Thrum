@@ -397,6 +397,18 @@ Not the game SDK's player [profile](#profile). Defined in
 
 Proposed: the CONTENT-LOOP WP24 builder chose it, to name the one value both download and residency use.
 
+### Profile notice
+
+What the browser shell gives a hosted game once for each replacement device it publishes: the new device
+generation and the texture compression families that device enabled (`thrum_app::web::DeviceProfiles`), from
+which the game works out its next [profile choice](#profile-choice) and fetches again. A replacement that fails
+or is abandoned before it publishes gives none. Defined in
+[PLATFORM-RUNTIME-WEB's design](PLATFORM-RUNTIME-WEB/DESIGN.md#browser-profile-choice-through-the-shell-wp4).
+
+- **Source** — the design's "notice"; the field has no standard term for it.
+
+Proposed: the PLATFORM-RUNTIME-WEB WP4 builder chose it, after the design's word.
+
 ### Extension map
 
 The part of [the game SDK's design](GAME-SDK/DESIGN.md#the-extension-map) that says how each feature the SDK

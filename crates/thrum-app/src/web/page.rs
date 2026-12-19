@@ -3,7 +3,9 @@
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
-use super::{ControlBinding, WebHostError, WebShell, create_game};
+use super::{
+    ControlBinding, DeviceOptions, DeviceProfiles, WebHostError, WebShell, create_game_with_options,
+};
 use crate::{Game, InlineWorld, KeyCode, KeyResponse};
 
 /// When browser edits reach the render runtime.
@@ -26,6 +28,7 @@ pub struct PageGame<G: Game<World: InlineWorld>> {
     binding: ControlBinding,
     timing: ControlTiming,
     attachment_error: Option<Box<dyn FnMut(String)>>,
+    profile_notice: Option<Box<dyn FnMut(DeviceProfiles)>>,
 }
 
 impl<G: Game<World: InlineWorld>> PageGame<G> {
@@ -35,22 +38,43 @@ impl<G: Game<World: InlineWorld>> PageGame<G> {
     pub async fn new(
         canvas: HtmlCanvasElement,
         generation: u64,
-        mut game: G,
+        game: G,
         timing: ControlTiming,
     ) -> Result<Self, WebHostError> {
-        let shell = create_game(canvas, generation, &mut game).await?;
+        Self::with_options(canvas, generation, game, timing, DeviceOptions::default()).await
+    }
+
+    /// Retain a game and prepare it on a device opened with `options`, such as the opt-in to
+    /// compressed textures, which every replacement and retry also sends.
+    /// # Errors
+    /// Returns the shell or game preparation failure.
+    pub async fn with_options(
+        canvas: HtmlCanvasElement,
+        generation: u64,
+        mut game: G,
+        timing: ControlTiming,
+        options: DeviceOptions,
+    ) -> Result<Self, WebHostError> {
+        let shell = create_game_with_options(canvas, generation, &mut game, options).await?;
         Ok(Self {
             shell,
             game,
             binding: ControlBinding::default(),
             timing,
             attachment_error: None,
+            profile_notice: None,
         })
     }
 
     /// Receive a late attachment error from a replacement graphics device.
     pub fn on_attachment_error(&mut self, report: impl FnMut(String) + 'static) {
         self.attachment_error = Some(Box::new(report));
+    }
+
+    /// Receive one notice for each published replacement device, after the frame that
+    /// published it, with the generation and families that device enabled.
+    pub fn on_profile_notice(&mut self, notice: impl FnMut(DeviceProfiles) + 'static) {
+        self.profile_notice = Some(Box::new(notice));
     }
 
     fn apply_controls(&mut self, now: f64) -> Result<(), JsValue> {
@@ -120,6 +144,11 @@ impl<G: Game<World: InlineWorld>> PageRuntime for PageGame<G> {
             && let Some(error) = self.shell.take_attach_error()
         {
             report(error);
+        }
+        if let Some(notice) = self.profile_notice.as_mut() {
+            while let Some(profiles) = self.shell.take_profile_notice() {
+                notice(profiles);
+            }
         }
         result.map_err(js)
     }

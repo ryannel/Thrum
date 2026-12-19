@@ -38,6 +38,10 @@ mod sprites;
 #[cfg(feature = "proving")]
 mod submitted_capture;
 #[cfg(feature = "proving")]
+mod texture_choice_client;
+#[cfg(feature = "proving")]
+pub use texture_choice_client::start_texture_choice_client;
+#[cfg(feature = "proving")]
 mod texture_profile_probe;
 #[cfg(feature = "proving")]
 pub use texture_profile_probe::qualify_texture_profiles;

@@ -62,6 +62,8 @@ pub mod web;
 mod web_cadence;
 #[cfg(any(target_arch = "wasm32", test))]
 mod web_clock;
+#[cfg(any(target_arch = "wasm32", test))]
+mod web_profile_choice;
 
 #[cfg(all(feature = "interface", target_os = "macos"))]
 pub use app::InterfaceScript;

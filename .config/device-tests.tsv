@@ -149,6 +149,13 @@ thrum-app	web_clock::tests::a_timestamp_before_the_last_admitted_one_is_clamped_
 thrum-app	web_clock::tests::invalid_timestamps_are_refused	cpu	workspace	crates/thrum-app/src/web_clock.rs
 thrum-app	web_clock::tests::the_first_timestamp_is_the_origin	cpu	workspace	crates/thrum-app/src/web_clock.rs
 thrum-app	web_clock::tests::visibility_and_user_pause_are_independent_inputs	cpu	workspace	crates/thrum-app/src/web_clock.rs
+thrum-app	web_profile_choice::tests::web_profile_choice_failed_replacement_gives_no_notice_and_retry_names_its_generation	cpu	workspace	crates/thrum-app/src/web_profile_choice.rs
+thrum-app	web_profile_choice::tests::web_profile_choice_ignores_a_repeated_publication	cpu	workspace	crates/thrum-app/src/web_profile_choice.rs
+thrum-app	web_profile_choice::tests::web_profile_choice_notices_a_replacement_with_equal_families	cpu	workspace	crates/thrum-app/src/web_profile_choice.rs
+thrum-app	web_profile_choice::tests::web_profile_choice_preference_keeps_its_order	cpu	workspace	crates/thrum-app/src/web_profile_choice.rs
+thrum-app	web_profile_choice::tests::web_profile_choice_reports_the_opened_device_from_first_open	cpu	workspace	crates/thrum-app/src/web_profile_choice.rs
+thrum-app	web_profile_choice::tests::web_profile_choice_withdraws_on_loss_until_a_replacement_publishes	cpu	workspace	crates/thrum-app/src/web_profile_choice.rs
+thrum-app	web_profile_choice::tests::web_profile_choice_without_compression_is_portable_only	cpu	workspace	crates/thrum-app/src/web_profile_choice.rs
 thrum-app::error_types	callers_can_distinguish_device_loss_from_a_bad_scene_file	cpu	workspace	crates/thrum-app/tests/error_types.rs
 thrum-app::error_types	display_parser_returns_a_matchable_error_and_preserves_its_diagnostic	cpu	workspace	crates/thrum-app/tests/error_types.rs
 thrum-app::error_types	exported_errors_support_standard_reporting	cpu	workspace	crates/thrum-app/tests/error_types.rs
