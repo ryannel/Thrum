@@ -282,7 +282,8 @@ def mac_app(stack, log, app, folder, profile, env):
     witness = folder / "pid.txt"
     program = next((app / "Contents/MacOS").iterdir())
     child = stack.enter_context(window_process(log, [
-        "/usr/bin/sandbox-exec", "-f", profile, program,
+        # The display stays awake for this window only: a sleeping display stops its frames.
+        "/usr/bin/caffeinate", "-di", "/usr/bin/sandbox-exec", "-f", profile, program,
         "--thrum-proof-window", folder, "--thrum-slot-directory", folder / "slots",
         "--thrum-window-witness", witness], folder, env, witness))
     ready_window(log, folder, child)
