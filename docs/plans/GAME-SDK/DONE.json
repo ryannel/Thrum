@@ -2189,7 +2189,7 @@
     {
       "id": "WP25",
       "name": "An agent with no Thrum history builds a 2D game from one book that matches today's SDK, read through llms.txt from the installed tool",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "Stripe's llms.txt documentation and the tested examples of The Rust Programming Language: every public name and command of the installed SDK is taught in a chapter whose code compiles, the docs an agent reads are those of its own tool version, and nothing in them names a command or a type that does not exist.",
       "items": [
         {
@@ -2267,7 +2267,17 @@
           "item": "WP25.4",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "WP25.4 needs a fresh-agent run on a tool installed at `d15ac11fb` or later, which only the lead can commission; the handoff file says how to set it up.",
+        "work": {
+          "commit": "d15ac11fb22ac89cbc14c4e0f09add668246fb0d",
+          "branch": "build/game-sdk-2f51581b",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/GAME-SDK/WP25-handoff.md"
+      }
     },
     {
       "id": "WP97",
