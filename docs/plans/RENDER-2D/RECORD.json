@@ -21,7 +21,12 @@
       "output": 2724,
       "turns": 1
     },
-    "at": "2026-11-30T14:11:20Z"
+    "at": "2026-11-30T14:11:20Z",
+    "items_owed": [
+      "WP10",
+      "WP8",
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1202,6 +1207,34 @@
         "checked": "21b58731e4c89480ab1faaace4869e43b21d2870",
         "at": "2026-11-30T21:37:06Z"
       }
+    },
+    "WP8": {
+      "definitions": "04f2b9b2ec9e178c59e70da0122b5ac2d8283993b4c6beda4d8d0488d245e724",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants 2D sprite essentials planned and built now. The swarm game, built in /Users/ryannel/Workspace/swarm-game",
+        "at": "2026-12-19T06:43:19Z"
+      }
+    },
+    "WP9": {
+      "definitions": "d26b714b077b947f2753e851047dc87675089827e14c83318d993b8e1edcbabb",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants 2D sprite essentials planned and built now. The swarm game, built in /Users/ryannel/Workspace/swarm-game",
+        "at": "2026-12-19T06:43:19Z"
+      }
+    },
+    "WP10": {
+      "definitions": "098cdd37aa8ba24b4e956c53ab5c93952b6f082407125765d9771f0f0114208d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants 2D sprite essentials planned and built now. The swarm game, built in /Users/ryannel/Workspace/swarm-game",
+        "at": "2026-12-19T06:43:19Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1272,11 +1305,15 @@
     {
       "task": "The design review of RENDER-2D at .orchestrate/evidence/RENDER-2D/design-review.md asked for changes, with its Must Fix findings.\n\nAn earlier turn on this stopped on the host.",
       "at": "2026-11-30T14:07:54Z"
+    },
+    {
+      "task": "The owner wants 2D sprite essentials planned and built now. The swarm game, built in /Users/ryannel/Workspace/swarm-game as an outside SDK user, asked for them in its ENGINE-FEEDBACK.md (around entries R18 to R30): sprites that rotate, scale, flip and fade (alpha), and sprites drawn without being entities, such as effects, decals and UI-like world marks. Read that file for what the game actually needed and worked around. Write the work packages that give a 2D game these through the SDK's public API on Mac and Chrome, at the 10,000-sprite crowd's cost or better. Coordinate with GAME-SDK where the public API surface lives, keeping one authority per kind of state. Done means a game maker, or an agent, can do each of these from the SDK without a workaround, proven in the engine's own tests or kit games, never in the swarm game's repository.",
+      "at": "2026-12-19T06:43:19Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-11-30T14:07:54Z"
+    "host": "claude",
+    "at": "2026-12-19T06:43:19Z"
   },
   "design_history": [
     {
