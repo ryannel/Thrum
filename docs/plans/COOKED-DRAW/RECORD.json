@@ -336,6 +336,35 @@
         "by": "plan",
         "task": "COOKED-DRAW WP8 is BLOCKED on WP8.2's cost tripwire; read .orchestrate/evidence/COOKED-DRAW/WP8-handoff.md and branch bu",
         "at": "2026-12-18T20:03:51Z"
+      },
+      "ready_for_review": {
+        "commit": "cb37653ab9377e9f3774225cf3c53a3037c67641",
+        "checked": "cb37653ab9377e9f3774225cf3c53a3037c67641",
+        "at": "2026-12-19T06:37:35Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 165656,
+          "cached": 9539567,
+          "output": 41460,
+          "cost_usd": 5.074491,
+          "turns": 4,
+          "incomplete_turns": 1
+        },
+        "session_usage": {
+          "input": 165656,
+          "cached": 9539567,
+          "output": 41460,
+          "cost_usd": 5.074491,
+          "turns": 4,
+          "incomplete_turns": 1
+        }
       }
     }
   },

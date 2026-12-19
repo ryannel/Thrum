@@ -220,7 +220,7 @@
     {
       "id": "WP8",
       "name": "Static meshes outside the camera cost no main-view work while keeping shadows and reflections",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
