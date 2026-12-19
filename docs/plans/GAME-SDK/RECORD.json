@@ -4989,7 +4989,48 @@
     },
     "WP25": {
       "definitions": "74cab49eb72ac911ad3467bbdb4d7760ec6676cc9657f709c3a6e44cd23c3a87",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "823a7067f60322fbe51beebc55ca043a24a2eaee",
+          "review": ".orchestrate/evidence/GAME-SDK/WP25-review.md",
+          "items": {
+            "WP25.1": "fail",
+            "WP25.2": "pass",
+            "WP25.3": "pass",
+            "WP25.4": "could_not_judge"
+          },
+          "findings": [
+            {
+              "name": "thrum::Filter is named in no chapter; the guard counts the verb 'Filter' in agent.md",
+              "item": "WP25.1",
+              "repeat": false
+            },
+            {
+              "name": "The fresh-agent run predates the book and API fixes it caused, so it judges an older book",
+              "item": "WP25.4",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25 fails. The book, its llms.txt and llms-full.txt files, the `thrum docs` command and the standalone guard are sound: the WP25.2 and WP25.3 checks pass, and planted controls I wrote into the real files failed as they should. WP25.4 cannot be judged. The only fresh-agent run was made at `0eea265`, before the book and API fixes that the run itself caused. By the builder's own record, that run hit four errors that came from the book as written, so a fresh run on the fixed tool is needed, and only the lead can commission one. WP25.1 also fails on one name. The SDK's public trait `thrum::Filter` is in no chapter and not on the reference-only list. The guard counts it as taught only because a sentence in agent.md begins with the verb \"Filter\".",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 167725,
+            "cached": 7091762,
+            "output": 38516,
+            "cost_usd": 3.529976,
+            "turns": 1
+          },
+          "at": "2026-12-19T10:13:00Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
