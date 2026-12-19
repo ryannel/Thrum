@@ -30,6 +30,8 @@ pub(crate) struct ProfileWindow {
     /// The newest completed frame's ambient occlusion selection, kept while the profiler is
     /// off or stale so the row still names the prepared method.
     ambient: Option<AmbientOcclusionSelection>,
+    /// The selection the published rows name; a change republishes them once while off.
+    published_ambient: Option<AmbientOcclusionSelection>,
 }
 
 impl ProfileWindow {
@@ -52,6 +54,7 @@ impl ProfileWindow {
             untimed: Vec::new(),
             available: true,
             ambient: None,
+            published_ambient: None,
         }
     }
 
@@ -149,7 +152,7 @@ impl ProfileWindow {
         presented: u64,
         web: bool,
     ) {
-        if !self.enabled && self.refreshed.is_some() {
+        if !self.enabled && self.refreshed.is_some() && self.published_ambient == self.ambient {
             return;
         }
         let Some(id) = controls.find(TABLE) else {
@@ -162,6 +165,7 @@ impl ProfileWindow {
             return;
         }
         self.refreshed = Some(now);
+        self.published_ambient = self.ambient;
         let rows = self.rows(now, callbacks, presented, web);
         // The declaration's typed handle is recovered only within this module's reserved group.
         controls.replace_rows(id, rows);

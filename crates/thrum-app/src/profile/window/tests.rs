@@ -256,4 +256,28 @@ fn ambient_occlusion_row_follows_encode_and_names_method_radius_and_fallback() {
         row(&window, Duration::ZERO),
         "screen-space, 0.50 m (profiler off)"
     );
+
+    // With the profiler off from the start, the rows publish once before any frame completes
+    // and once more when the first completed frame names the method.
+    let mut controls = Controls::new();
+    declare(&mut controls).unwrap();
+    let mut window = ProfileWindow::new();
+    window.publish(&mut controls, Duration::ZERO, 0, 0, false);
+    let revision = controls.revision();
+    window.publish(&mut controls, Duration::from_secs(1), 0, 0, false);
+    assert_eq!(
+        controls.revision(),
+        revision,
+        "an unchanged off table is not republished"
+    );
+    assert!(!window.push(&frame, Duration::from_secs(1)));
+    window.publish(&mut controls, Duration::from_secs(1), 0, 0, false);
+    assert!(controls.revision() > revision);
+    assert_eq!(
+        row(&window, Duration::ZERO),
+        "screen-space, 0.50 m (profiler off)"
+    );
+    let revision = controls.revision();
+    window.publish(&mut controls, Duration::from_secs(2), 0, 0, false);
+    assert_eq!(controls.revision(), revision);
 }
