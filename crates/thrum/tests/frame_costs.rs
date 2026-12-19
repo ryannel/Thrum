@@ -77,7 +77,7 @@ fn completed(submission: u64, gpu: Option<Gpu>) -> Completed {
         render_ns: 7_000_023 + n,
         gpu,
         sprites: Some(Sprites {
-            world_rows: 40 + n as u32,
+            world_rows: 40 + u32::try_from(n).expect("a small submission"),
             frame_rows: 3,
             draws: 2,
             shaded_pixels: 518_400.125 + n as f64,
@@ -141,7 +141,10 @@ fn reports_join_their_own_submission_when_three_complete_out_of_order() {
     // Completion order differs from submission order: 42, 40, 41.
     let sprite_ns = [1_234_567.891_f64, 2_345_678.912, 3_456_789.123];
     for submission in [42, 40, 41] {
-        let gpu = timed(submission, sprite_ns[(submission - 40) as usize]);
+        let gpu = timed(
+            submission,
+            sprite_ns[usize::try_from(submission - 40).expect("an index")],
+        );
         recorder.complete(completed(submission, Some(gpu)));
     }
     for (offset, call) in calls.iter().enumerate() {
@@ -216,7 +219,7 @@ fn reports_join_their_own_submission_when_three_complete_out_of_order() {
             );
             assert_eq!(
                 ruled + outside["ns"].as_i64().unwrap(),
-                source.tick_ns as i64
+                i64::try_from(source.tick_ns).expect("a tick time")
             );
             assert_eq!(rules[0]["ns"], call.rules[0].nanos);
         }
@@ -239,7 +242,11 @@ fn reports_join_their_own_submission_when_three_complete_out_of_order() {
         for other in [40, 41, 42].into_iter().filter(|o| *o != submission) {
             let text = report.to_string();
             assert!(!text.contains(&completed(other, None).wall_ns.to_string()));
-            assert!(!text.contains(&sprite_ns[(other - 40) as usize].to_string()));
+            assert!(
+                !text.contains(
+                    &sprite_ns[usize::try_from(other - 40).expect("an index")].to_string()
+                )
+            );
         }
     }
 }
@@ -298,7 +305,7 @@ fn passes_and_missing_gpu_time_each_say_what_happened() {
     for n in 2..=5 {
         let gpu = report(&mut recorder, n);
         assert!(gpu.get("passes").is_none(), "{gpu}");
-        assert!(!gpu["reason"].as_str().unwrap().is_empty());
+        assert_ne!(gpu["reason"].as_str().unwrap(), "");
         reasons.push(gpu["state"].as_str().unwrap().to_owned());
     }
     assert_eq!(
@@ -443,10 +450,11 @@ impl Link {
                 scene.rules((busy, idle));
             })
             .test()
-            .unwrap();
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        game.__dev_connect(listener.local_addr().unwrap()).unwrap();
-        let (tool, _) = listener.accept().unwrap();
+            .expect("the costs game starts");
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+        let address = listener.local_addr().expect("the port's address");
+        game.__dev_connect(address).expect("the dev link connects");
+        let (tool, _) = listener.accept().expect("the game connects");
         Self {
             game,
             tool: BufReader::new(tool),
@@ -458,17 +466,19 @@ impl Link {
         self.serial += 1;
         request["id"] = self.serial.into();
         let stream = self.tool.get_mut();
-        stream.write_all(format!("{request}\n").as_bytes()).unwrap();
-        stream.flush().unwrap();
+        stream
+            .write_all(format!("{request}\n").as_bytes())
+            .expect("the request is sent");
+        stream.flush().expect("the request is flushed");
         let mut line = String::new();
         for _ in 0..200 {
             assert!(self.game.__dev_pump());
             self.tool
                 .get_ref()
                 .set_read_timeout(Some(std::time::Duration::from_millis(5)))
-                .unwrap();
+                .expect("a read timeout");
             if self.tool.read_line(&mut line).is_ok_and(|read| read > 0) {
-                let reply: Value = serde_json::from_str(&line).unwrap();
+                let reply: Value = serde_json::from_str(&line).expect("a JSON reply");
                 assert_eq!(reply["id"], self.serial, "{reply}");
                 return reply;
             }
@@ -479,8 +489,8 @@ impl Link {
     fn work(&mut self) -> (u64, u64) {
         let status = self.request(json!({"request": "status"}))["result"].clone();
         (
-            status["frame_cost_work"].as_u64().unwrap(),
-            status["profile_work"].as_u64().unwrap(),
+            status["frame_cost_work"].as_u64().expect("frame_cost_work"),
+            status["profile_work"].as_u64().expect("profile_work"),
         )
     }
 }
