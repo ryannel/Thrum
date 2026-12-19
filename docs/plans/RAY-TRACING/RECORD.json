@@ -1141,7 +1141,7 @@
         {
           "verdict": "fail",
           "commit": "48e3372c99ece852fe2a799ce1a2d91f0f65fbff",
-          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review-3.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "pass",
@@ -1177,6 +1177,46 @@
             "turns": 1
           },
           "at": "2026-12-18T14:18:34Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "7d9827e9addbc1afbb62cb3af7029c25ad4d2ff3",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "fail",
+            "WP6.4": "pass",
+            "WP6.5": "pass",
+            "WP6.6": "pass",
+            "WP6.7": "pass",
+            "WP6.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "WP6.3 record missing from the final capture session",
+              "item": "WP6.3",
+              "different": "WP6.3 failed in the second round on the drifting-balloon ring, a product defect that stays fixed. This is a missing record: the fifth round retook WP6.3's frames on cf5ec57d0 but never wrote WP6/captures/README.md, the evidence the item names, so nothing states each list's result under the capture's settings or that lamps cast no shadow and occlusion is screen-space.",
+              "repeat": false
+            }
+          ],
+          "summary": "**FAIL, on a missing record only.** The fifth round's fix holds. At the rate the opt-in really runs at on this Mac (2.4\u20132.8 ticks a frame in my unpaced 1080p takes), WP4.4's fast caster now keeps 0.89 of the hard shadow's darkness, as Maps does (0.88). The last round measured 0.62. Balloons stay smooth, and WP6.4 passes. WP6.3 fails because its record, `WP6/captures/README.md`, was never written for the final session. Its frames and reports exist and look right, but no record states each list's result or the configuration's limits, which the item requires.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 152992,
+            "cached": 6314407,
+            "output": 29802,
+            "cost_usd": 3.082401,
+            "turns": 1
+          },
+          "at": "2026-12-19T00:07:05Z"
         }
       ],
       "authorised": {
