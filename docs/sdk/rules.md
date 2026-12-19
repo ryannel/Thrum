@@ -348,7 +348,8 @@ fn add_points(scored: Events<'_, Scored>, mut score: ResMut<'_, Score>) {
 ```
 
 `Events` sees only what rules before it sent this tick, so the reader must come after the sender.
-A frame function can read the same events to show or play them.
+A frame function can read the same events to show or play them. It reads each event once, in the
+first picture after the tick that sent it, so a picture between ticks reads none.
 
 ## Draw random numbers
 

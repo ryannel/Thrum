@@ -51,7 +51,7 @@ Notice:
 ## Place things with `Vec2`
 
 `Vec2` is two `Num` coordinates, `x` to the right and `y` up. Make one with `vec2`, which takes whole
-numbers or `Num`, or as a constant with `Vec2::lit`.
+numbers, `Num` or, in a frame function, `f32`, or as a constant with `Vec2::lit`.
 
 ```rust
 use thrum::prelude::*;

@@ -519,3 +519,10 @@
   `Shown::of`) bring it to about 1.45 on Mac (flagged) and 1.23 in Chrome. Probably true, not measured: the
   rest is the sprite pass's path for 10,000 changes a picture, the next place to cut.
   Notes: `.orchestrate/evidence/RENDER-2D/WP10/notes.md`.
+- 2026-12-19 WP10.5: the lead's fresh reader (Opus 5.5, medium, main `4d4311dc5761`) built all five from
+  the guides. Verified: its file-access log shows reads only of the guides, its own game and its scratchpad.
+  On its retained game, `thrum check`, its 6 tests and `thrum shot` (ring under the ship, mark over it) pass.
+  It guessed in five places, and all five are now fixed in `sprites.md`, `rules.md` and `numbers.md`. The
+  sweep example starts from an event, frame functions read each event once, the example's `Hero` no longer
+  hides `Player`, there is a mote-burst example, and `vec2` takes `f32`. The new examples compile and pass
+  against the game. Record: `.orchestrate/evidence/RENDER-2D/WP10/reader/judgement.md`.

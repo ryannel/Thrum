@@ -286,8 +286,13 @@ changes the picture, not the entity.
 `draw.sprite(asset, at)` draws a frame of the game's sheets with its pivot at a world place and
 returns a `SpriteDraw`. Chain `turn`, `scale` or `scale_xy`, `flip_x`, `flip_y`, `tint`, `alpha` and
 `layer` on it, and end the statement with `let _ =`, or with `lasting(duration)` to keep it on the
-screen's clock for that long. This sweep turns to one of eight headings and fades from opaque to
-see-through over half a second; the ring goes under the player and the mark over it:
+screen's clock for that long.
+
+An effect starts from an event. A rule sends `Swung` when the hero swings, and the frame function
+keeps when it started in a `Screen` value, which lives on the screen between pictures and starts as
+its `Default`. A frame function reads each event once, in the first picture after the tick that sent
+it. This sweep turns to one of eight headings and fades from opaque to see-through over half a
+second; the ring goes under the hero and the mark over it:
 
 ```rust
 use std::f32::consts::FRAC_PI_4;
@@ -298,38 +303,48 @@ const RING: SpriteAsset = SpriteAsset::new("marks/ring");
 const MARK: SpriteAsset = SpriteAsset::new("marks/mark");
 
 #[derive(Component)]
-pub struct Player {
+pub struct Hero;
+
+#[derive(Event)]
+pub struct Swung {
     pub heading: u8,
 }
 
 #[derive(Default)]
 pub struct Swing {
     pub since: Option<f32>,
+    pub heading: u8,
 }
 
 fn sweep(
     frame: Frame,
-    players: Query<'_, (&Pose2d, &Player)>,
-    swing: Screen<'_, Swing>,
+    swung: Events<'_, Swung>,
+    heroes: Query<'_, &Pose2d, With<Hero>>,
+    mut swing: Screen<'_, Swing>,
     mut draw: Draw2d<'_>,
 ) {
+    for event in swung.read() {
+        swing.since = Some(frame.seconds());
+        swing.heading = event.heading;
+    }
     let Some(since) = swing.since else { return };
     let life = (frame.seconds() - since) / 0.5;
     if life >= 1.0 {
+        swing.since = None;
         return;
     }
-    for (pose, player) in &players {
+    for pose in &heroes {
         let [x, y] = pose.position;
         let _ = draw
             .sprite(SWEEP, vec2(x, y))
-            .turn(f32::from(player.heading) * FRAC_PI_4)
+            .turn(f32::from(swing.heading) * FRAC_PI_4)
             .alpha(1.0 - life)
             .layer(2);
     }
 }
 
-fn marks(players: Query<'_, &Pose2d, With<Player>>, mut draw: Draw2d<'_>) {
-    for pose in &players {
+fn marks(heroes: Query<'_, &Pose2d, With<Hero>>, mut draw: Draw2d<'_>) {
+    for pose in &heroes {
         let [x, y] = pose.position;
         let _ = draw.sprite(RING, vec2(x, y)).layer(-1);
         let _ = draw.sprite(MARK, vec2(x, y + 1.5)).flip_y(true).layer(3);
@@ -337,10 +352,48 @@ fn marks(players: Query<'_, &Pose2d, With<Player>>, mut draw: Draw2d<'_>) {
 }
 ```
 
-A burst of motes is the same call in a loop: keep where and when the burst started in a `Screen`
-value, as `Swing` keeps its start, and draw each mote at `start + direction * distance` with an alpha
-that falls over its life. Drawing at the player's `Pose2d` keeps a drawn sprite on the player in
-every picture, between ticks too.
+The prelude has its own `Player`, the one `Player::FIRST` names, so give your own component
+another name, as `Hero` is here. Drawing at the hero's `Pose2d` keeps a drawn sprite on the hero in
+every picture, between ticks too. `Pose2d` gives plain `f32`, and `vec2` takes `f32`, whole numbers
+or `Num`. A `Vec2` doesn't turn back into `f32`, so keep a place from an event as a `Vec2` and add
+offsets made with `vec2`.
+
+A burst of motes is the same call in a loop. The rule that removes a body sends where it was, and
+the frame function keeps each burst in a `Screen` value until its motes have faded. Directions, how
+far they drift and how fast they fade are the game's to choose:
+
+```rust
+use std::f32::consts::TAU;
+use thrum::prelude::*;
+
+const MOTE: SpriteAsset = SpriteAsset::new("marks/mote");
+
+#[derive(Event)]
+pub struct Removed {
+    pub at: Vec2,
+}
+
+#[derive(Default)]
+pub struct Bursts {
+    pub live: Vec<(Vec2, f32)>,
+}
+
+fn motes(frame: Frame, removed: Events<'_, Removed>, mut bursts: Screen<'_, Bursts>, mut draw: Draw2d<'_>) {
+    let now = frame.seconds();
+    for event in removed.read() {
+        bursts.live.push((event.at, now));
+    }
+    bursts.live.retain(|(_, since)| now - since < 0.6);
+    for (at, since) in &bursts.live {
+        let life = (now - since) / 0.6;
+        for mote in 0..12 {
+            let angle = TAU * mote as f32 / 12.0;
+            let offset = vec2(angle.cos() * 2.0 * life, angle.sin() * 2.0 * life);
+            let _ = draw.sprite(MOTE, *at + offset).alpha(1.0 - life).layer(2);
+        }
+    }
+}
+```
 
 ### What lasts one picture
 
@@ -806,7 +859,8 @@ fn add_points(scored: Events<'_, Scored>, mut score: ResMut<'_, Score>) {
 ```
 
 `Events` sees only what rules before it sent this tick, so the reader must come after the sender.
-A frame function can read the same events to show or play them.
+A frame function can read the same events to show or play them. It reads each event once, in the
+first picture after the tick that sent it, so a picture between ticks reads none.
 
 ## Draw random numbers
 
@@ -5693,7 +5747,7 @@ Notice:
 ## Place things with `Vec2`
 
 `Vec2` is two `Num` coordinates, `x` to the right and `y` up. Make one with `vec2`, which takes whole
-numbers or `Num`, or as a constant with `Vec2::lit`.
+numbers, `Num` or, in a frame function, `f32`, or as a constant with `Vec2::lit`.
 
 ```rust
 use thrum::prelude::*;
