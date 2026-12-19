@@ -210,7 +210,7 @@
     {
       "id": "WP11",
       "name": "Branches stay in view as the eye passes the plant",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -231,16 +231,16 @@
           "statement": "In main and reflected selection, the generated walk keeps both visible branches and their stem once in full geometry with and without bands, including cold entry behind the pivot and a retained crossing. No reduced mesh or impostor duplicates them. Both paths release the isolated plant on exit. Invalid depth cannot trigger full detail and ordinary finite band edges retain hysteresis. Guard: fast device-free production selection tests in the existing thrum-asset-gpu library suite under ./dev check.",
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --no-tests=fail -E 'test(/foliage_near_plane_walk/)'",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP11/item-walk.log"
         },
         {
           "id": "WP11.2",
           "statement": "With shadows enabled, restoring the straddling plant adds only its full instance and matching box to main caster staging. Even with culling bypassed, rear plants add no full instances. A lateral Sun-only sentinel adds none either. Preserve the ordinary off-screen caster and coarse impostor handoff. Check instance identities and indexed triangle totals against the expected main and reflected shadow submissions in the design. Guard: fast device-free production selection tests in the existing thrum-asset-gpu library suite under ./dev check.",
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --no-tests=fail -E 'test(/foliage_near_plane_casters/)'",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP11/item-casters.log"
         }
       ],
       "failed_reviews": 0,
