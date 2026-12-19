@@ -309,3 +309,25 @@
   - Must Fix 1. Specified Mac Metal ray-traced AO admission on `SkyGame`: when `AmbientOcclusionMethod::Traced` is requested, `Game::hardware_requests` returns optional `HardwareRequest { feature: HardwareFeature::RayQuery, required: false }` and `Game::prefer_apple_tile_with` returns `&[HardwareFeature::RayQuery]` (leaving `Off` and `ScreenSpace` at `&[]` on the default `Portable` recipe), and `SkyGame::headless_device` configures `sky::capture`, `sky::live_capture` and `Offscreen<SkyGame>` launches identically so `Traced` resolves to `Some(AmbientOcclusionMethod::Traced)` with `fallback: None` on eligible Apple-tile Metal hardware and falls back cleanly to `ScreenSpace` with the `RayStructureSelection` reason otherwise.
   - Must Fix 2. Specified completed-frame AO observation across Mac and Chrome and multi-pass AO GPU timing: `WebShell` delivers every drained `FrameSample` in `collect_completed` / `frame_game` (including `poll_completed` / `next_submitted_image`) to `Game::observe_frame` in submission order without requiring `Game::frame_timing_demand() == Some(true)` (preserving `SkyGame::frame_timing_demand() == None` and `WP2.4`/`WP2.5`'s profiler-off zero-timestamp invariant), `SkyGame::build_host` and native sky capture runners seed and drain `FrameHost` into the observation handle, and `AmbientOcclusionReport` sums `sample.gpu_pass_ns` across all executed graph passes of the active AO method (up to five `screen-space occlusion *` passes for `ScreenSpace` or three passes—`ambient receiver raster`, `traced ambient visibility` and `traced ambient visibility filter`—for `Traced`, `Some(0.0)` when `Off` on a timed sample, `None` when untimed or faulted).
   - Suggestions 1–3 taken: named `AmbientOcclusionMethod::Traced` (rather than `RayTraced`) in `WP7.2`/`WP7.4`; forwarded `MeshPlacement::occlusion` and `occlusion_texture` through `SkinnedPlacement` (`ResidentSkin` and `Pipelines::bind_skins`) alongside rigid and foliage placements; placed `"Ambient occlusion"` immediately after `"Encode + submit"` and before `GPU <pass>` rows in `ProfileWindow::rows` so existing `WP2` row-index and `GPU `-prefix assertions hold unchanged.
+
+- 2026-12-19 WP7 built and merged (last code commit `9f62b86d7`).
+  - **What landed.**
+    - `SkyGame::with_ambient_occlusion` with the request admission design specified, and an `AmbientOcclusionObserver`.
+    - The profiler's `Ambient occlusion` row.
+    - Indirect-only material occlusion on rigid, skinned and foliage cooked placements, gated by the occlusion-only flag.
+    - `BrowserScene::ambient_occlusion_info`.
+    - The Thrum-owned witness `examples/contact-grove`.
+    - Proposed glossary term: **material occlusion**.
+  - **Verified on Mac Metal and hardware Chrome** (`verify.py`).
+    - Traced resolves to `Traced` on Apple-tile Metal; on Chrome it falls back to ScreenSpace with `MissingRayQuery`.
+    - Chrome ran zero timestamp commands while the profiler was off.
+    - Profiler rows name the method, radius, fallback and AO pass costs.
+    - In the sunlit still, material occlusion darkened sunlit pixels by a mean of 1.6 levels; the albedo control by 14.1.
+    - Material occlusion is within the cost tripwire on both targets.
+  - **Two fixes the proof found.**
+    - Native sky scenes now wait for the initial `cooked_surface` hook before reporting Drawn, as the browser already did. Before this, Mac captures drew the built-in material.
+    - The profiler-off table now names the AO method before the first toggle.
+  - **Probably true, not shown on a device.** Skinned and foliage material occlusion behave like rigid placements; they share the shader and their record encoding is unit-tested.
+  - **Observation for the lead.** On Mac, the existing `screen-space occlusion depth` pass takes about 1.5–2.5 ms, most of the 2 ms screen-space AO cost. Chrome shows it below the timer step.
+
+  [Evidence](../../../.orchestrate/evidence/CREATOR/WP7/README.md).

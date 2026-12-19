@@ -336,8 +336,8 @@
           "statement": "SkyGame re-exports AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection and RayStructureSelection from thrum_app::sky, defaults to AmbientOcclusionRequest::Off when omitted, refuses non-finite or non-positive enabled radii with GameError::InvalidScene, requests optional HardwareFeature::RayQuery and prefers Recipe::AppleTile only when AmbientOcclusionMethod::Traced is requested, and exposes completed-frame AmbientOcclusionSelection plus summed multi-pass AO GPU duration (five screen-space passes up to depth mip 2 or three traced passes, Some(0.0) when AO is Off on a timed sample, None when untimed or faulted) through a public observation handle. ProfileWindow::rows appends an Ambient occlusion row immediately after Encode + submit and before the GPU <pass> rows, showing off or the resolved method (screen-space or ray-traced), radius in metres and any fallback reason across active, profiler-off and stale states while preserving existing row indices and Chrome timer-quantization steps. MeshPlacement::occlusion and MeshPlacement::occlusion_texture validate finite [0, 1] factors and linear 2D mipmapped occlusion textures across rigid, skinned and foliage placements, preserve three-field CookedMaterial struct literals and legacy cooked_surface hooks, encode MaterialRecord.surface[0] and bit 0 of MaterialRecord.flags[0] (1 when occlusion_texture is set, 0 when absent), and clamp finite CookedSurface.occlusion with non-finite fallback while keeping record.flags intact. Guard: fast device-free unit tests in thrum-app and thrum-asset-gpu under ./dev check.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app -p thrum-asset-gpu --lib --no-tests=fail -E 'test(/ambient_occlusion|material_occlusion/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Commit 9f62b86d7. The check command passed: 8 tests (5 thrum-app ambient_occlusion, 3 thrum-asset-gpu material_occlusion). Also part of ./dev check in the merge. Profiler-off republish covered in profile::window::tests::ambient_occlusion_row_follows_encode_and_names_method_radius_and_fallback.",
           "verdict": "",
           "review": ""
         },
@@ -347,8 +347,8 @@
           "check": "python3 .orchestrate/evidence/CREATOR/WP7/verify.py",
           "ask": "1. Does SkyGame request optional HardwareFeature::RayQuery and Recipe::AppleTile across Mac windows, Offscreen and native sky captures only when AmbientOcclusionMethod::Traced is requested (resolving to Some(Traced) with fallback None on eligible Apple-tile Metal), and does WebShell deliver completed FrameSamples to Game::observe_frame in Chrome while keeping SkyGame::frame_timing_demand() None so zero timestamp queries run with the profiler off? 2. In crates/thrum-render/src/shaders.rs, material_lighting.wgsl and wetness.rs, does clamp(material.surface.x * orm.r, 0.0, 1.0) feed indirect_radiance and ambient_indirect alone while select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u) keeps roughness and metalness untouched on ordinary greyscale cooked occlusion-only textures across dry, wet, rigid, skinned and foliage draws (without altering full packed ORM materials where (flags.x & 1u) == 0u), and do three-field CookedMaterial literals and legacy cooked_surface hooks compile and render unchanged?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CREATOR/WP7/README.md and verify.log (commit 9f62b86d7). Covered: gpu-tests records (device/), Mac Offscreen fixed and realtime receipts (mac/), sky::capture and live_capture (capture/), window profiler records (window/), Chrome fixed, realtime and profiler receipts (chrome/), order-balanced cost repeats (cost/).",
           "verdict": "",
           "review": ""
         },
@@ -357,8 +357,8 @@
           "statement": "Rocks, roots and crevices in a SkyGame scene on mac-metal look grounded in motion and under changing light across shade and direct sunlight without a dark paint ring, with the AO method and GPU cost visible in the profiler.",
           "target": "mac-metal",
           "inspect": "On mac-metal, watch the T2 realtime low walking orbit and Sun-angle light sweep past the Thrum-owned SkyGame boulder-and-root contact scene across low direct Sun and cast shade, inspect full-resolution T2 fixed comparisons (AO off, screen-space AO, ray-traced AO, AO + cooked material occlusion, and the albedo-darkened ring control), and read the profiler rows with the profiler toggled on. 1. Seen in motion and under changing light, do rocks and roots sit firmly in the ground with the natural contact shading of Red Dead Redemption 2 rather than floating or wearing a painted black collar? 2. As sunlight sweeps across shaded crevices into direct Sun, does material occlusion deepen ambient contact in shade while avoiding the dark paint ring that darkening base_colour leaves across sunlit stone and soil? 3. In motion under temporal upscaling, does contact darkening stay anchored to the crease without swimming, haloing or flickering, and do the profiler rows clearly show the resolved AO method (screen-space and ray-traced), radius and active AO GPU pass costs?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CREATOR/WP7/README.md#grounding-and-the-paint-ring-wp73-wp74. Sources: review/mac-*-arms.png, review/mac-darkening.json, review/mac-realtime-*-consecutive.png, mac/*/realtime, window/{screen,traced}/profile/samples.jsonl (commit 9f62b86d7).",
           "verdict": "",
           "review": ""
         },
@@ -367,8 +367,8 @@
           "statement": "Rocks, roots and crevices in a SkyGame scene on chrome-webgpu look grounded in motion and under changing light across shade and direct sunlight without a dark paint ring, with the AO method and GPU cost visible in the profiler.",
           "target": "chrome-webgpu",
           "inspect": "On chrome-webgpu, watch the T2 realtime low walking orbit and Sun-angle light sweep past the Thrum-owned SkyGame boulder-and-root contact scene across low direct Sun and cast shade, inspect full-resolution T2 fixed comparisons (AO off, screen-space AO, screen-space AO + cooked material occlusion, and the albedo-darkened ring control), and read the DOM profiler rows with the profiler toggled on (including a Traced request falling back cleanly to ScreenSpace). 1. Seen in motion and under changing light, do rocks and roots sit firmly in the ground with the natural contact shading of Red Dead Redemption 2 rather than floating or wearing a painted black collar? 2. As sunlight sweeps across shaded crevices into direct Sun, does material occlusion deepen ambient contact in shade while avoiding the dark paint ring that darkening base_colour leaves across sunlit stone and soil? 3. In motion under temporal upscaling, does contact darkening stay anchored to the crease without swimming, haloing or flickering, and do the profiler rows clearly show the resolved AO method, radius, fallback reason and active AO GPU pass costs?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CREATOR/WP7/README.md#grounding-and-the-paint-ring-wp73-wp74. Sources: review/chrome-*-arms.png, review/chrome-darkening.json, chrome/realtime, chrome/profiler (DOM rows with the profiler off, on and off again, including traced->screen-space fallback) (commit 9f62b86d7).",
           "verdict": "",
           "review": ""
         }

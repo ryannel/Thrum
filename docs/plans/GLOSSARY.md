@@ -549,6 +549,19 @@ Defined in [ATMOSPHERE](ATMOSPHERE/DESIGN.md#what-occlusion-adds).
 
 Proposed: the planner chose the name.
 
+### Material occlusion
+
+The occlusion a cooked surface supplies itself: a placement's occlusion factor, an optional greyscale occlusion
+texture and `CookedSurface.occlusion` from a `cooked_surface` hook. It dims only the surface's indirect (ambient)
+light, leaving base colour, roughness, metalness and direct light unchanged, so contacts deepen in shade without
+a dark ring in sunlight. Ambient occlusion is the renderer's screen-space or traced estimate of the same effect
+from the scene's geometry; the two multiply. Defined in
+[CREATOR](CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7).
+
+- **Source** — the field's term (glTF `occlusionTexture`, Unreal's material ambient occlusion).
+
+Proposed: the builder of CREATOR WP7 chose the name.
+
 ### Tool
 
 The one program a game maker installs and runs to make, run, check, export and host a game written on the
