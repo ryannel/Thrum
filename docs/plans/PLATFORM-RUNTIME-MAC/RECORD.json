@@ -22,7 +22,12 @@
       "cost_usd": 0.832457,
       "turns": 1
     },
-    "at": "2026-12-18T17:19:28Z"
+    "at": "2026-12-18T17:19:28Z",
+    "items_owed": [
+      "WP20",
+      "WP21",
+      "WP22"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -1089,12 +1094,12 @@
       }
     },
     "WP14": {
-      "definitions": "bea5bbe8b6562e3c581fb49862eb4bc67bfdbcaa5383f5dbc2b4cf550f6fcf29",
+      "definitions": "52ebd2934def57151041376526d66544d7d460be53092c042437a68022d38bcf",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
-        "at": "2026-12-13T12:45:06Z"
+        "task": "The owner found the Mac's built-in display on most of the night. pmset's log for 18 Dec 22:00 to 19 Dec 06:40 shows the ",
+        "at": "2026-12-19T06:13:58Z"
       }
     },
     "WP15": {
@@ -1259,6 +1264,34 @@
         "task": "The owner keeps losing their mouse pointer: Thrum Shared Display, the display host's virtual display, is an extended dis",
         "at": "2026-12-18T17:10:33Z"
       }
+    },
+    "WP20": {
+      "definitions": "f90576c73152303e92679389f321bf7f8950a8ea1bd96d62bb597d8919da8359",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner found the Mac's built-in display on most of the night. pmset's log for 18 Dec 22:00 to 19 Dec 06:40 shows the ",
+        "at": "2026-12-19T06:13:58Z"
+      }
+    },
+    "WP21": {
+      "definitions": "9a0dd44421db872717a53e8e03dc35b01f5ccf727817b9b585de15c112dcdcb4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner found the Mac's built-in display on most of the night. pmset's log for 18 Dec 22:00 to 19 Dec 06:40 shows the ",
+        "at": "2026-12-19T06:13:58Z"
+      }
+    },
+    "WP22": {
+      "definitions": "f429be2be42a3fe29c15cff70930ad70ff571caf6e317c386edb7667d0905671",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner found the Mac's built-in display on most of the night. pmset's log for 18 Dec 22:00 to 19 Dec 06:40 shows the ",
+        "at": "2026-12-19T06:13:58Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1369,11 +1402,15 @@
     {
       "task": "The owner keeps losing their mouse pointer: Thrum Shared Display, the display host's virtual display, is an extended display beside the built-in screen, so the pointer slides off the screen edge onto an invisible display. On 18 Dec it was at x=4889 while the built-in screen is 1728 points wide. The owner asks whether the virtual display is needed at all: when they tested thrum-environments (an SDK game), its window kept working while it sat behind their other windows. The module's design assumes macOS suspends presentation of a fully covered window, but nothing in this repository records a measurement of that. Write the work packages that settle it, placed before the module's remaining work so they build next. First, measure on this Mac whether a Thrum game window that is fully covered by the owner's windows, or ordered behind them, keeps presenting frames at full cadence, and whether frame pacing, surface measurements and screen recordings are still right from it. If they are, unattended real-window runs move behind the owner's windows on the built-in screen and the shared display is retired. If they are not, keep the display and make it impossible, or very nearly so, for the owner's pointer to end up on it while they work; if it does get there, it comes back to the built-in screen without the owner doing anything. Either way, done means the owner can work normally while leased runs go on, their measurements are unchanged, windows never pop in front of the owner's work, and nothing needs the owner's setup or permission prompts. The approach is the planner's and builder's choice.",
       "at": "2026-12-18T17:10:33Z"
+    },
+    {
+      "task": "The owner found the Mac's built-in display on most of the night. pmset's log for 18 Dec 22:00 to 19 Dec 06:40 shows the display on for about 5.5 of 8.5 hours. Each leased real-window run holds a no-display-sleep assertion (scripts/virtual_display.m, 'Thrum shared display lease'), and check scripts woke the panel about 180 times with caffeinate -u -t 3. After every wake or release, macOS waits its own 10-minute idle timer, so runs spread through the night kept the screen lit. The owner's rule (AGENTS.md) is to let the display sleep, holding it only for work that needs it and only for that run. The owner approved a work package, placed so it builds soon, that brings the display back to sleep. When the last lease or panel sitting ends and the owner has been idle for a few minutes, the display goes to sleep at once instead of after macOS's timer. Wakes happen only for runs that really need a drawing window, and overnight real-window runs are grouped to wake less often. Done means a night's pmset log shows the display off except while a run needs it, plus a short margin; runs' measurements are unchanged; it never sleeps the display while the owner is active, or while a lease or sitting holds it; and it changes no system setting. Fit it with WP14 (scoped holds) and WP18 and WP19 rather than duplicating them; the approach is yours. While a planner or builder holds a file this touches, say what to leave alone.",
+      "at": "2026-12-19T06:13:58Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-18T17:10:33Z"
+    "at": "2026-12-19T06:13:58Z"
   },
   "design_history": [
     {
