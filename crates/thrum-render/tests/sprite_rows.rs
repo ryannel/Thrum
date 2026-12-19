@@ -18,6 +18,15 @@ fn appearance_on_retained_world_row() {
     support::sprite_row_appearance::check();
 }
 
+/// One device case for the world-row proofs that no plan item names alone: interpolation and art
+/// steps, a published pair across a missed observation, and one draw with changed-row uploads.
+#[test]
+fn world_rows_interpolate_bridge_pairs_and_upload_only_changes() {
+    interpolates_only_adjacent_matching_endpoints_and_steps_art_by_tick();
+    a_tick_page_pair_bridges_a_missed_observation_without_bridging_a_rewind();
+    one_recorded_draw_binds_eight_sheets_and_writes_only_changed_world_rows();
+}
+
 #[test]
 fn picture_turn_mirror_alpha() {
     support::sprite_picture_essentials::check();
@@ -166,7 +175,6 @@ fn submit(
     fixture::capture(host, device, EXTENT, CaptureSource::Sdr)
 }
 
-#[test]
 fn interpolates_only_adjacent_matching_endpoints_and_steps_art_by_tick() {
     let Some(thrum_test_support::Opened {
         device,
@@ -245,7 +253,6 @@ fn interpolates_only_adjacent_matching_endpoints_and_steps_art_by_tick() {
     }
 }
 
-#[test]
 fn a_tick_page_pair_bridges_a_missed_observation_without_bridging_a_rewind() {
     let Some(thrum_test_support::Opened {
         device,
@@ -285,7 +292,6 @@ fn a_tick_page_pair_bridges_a_missed_observation_without_bridging_a_rewind() {
     assert_eq!(reused_slot.sample.moving, 0);
 }
 
-#[test]
 fn one_recorded_draw_binds_eight_sheets_and_writes_only_changed_world_rows() {
     let Some(thrum_test_support::Opened {
         device,
