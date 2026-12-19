@@ -138,6 +138,37 @@ impl BrowserScene {
         self.config.window_title.to_owned()
     }
 
+    /// The newest ambient occlusion observation as JSON: the requested and resolved method,
+    /// radius and fallback reason, the newest completed frame and its summed AO GPU duration
+    /// in nanoseconds (`null` while GPU time is not requested).
+    pub fn ambient_occlusion_info(&self) -> String {
+        let report = self.page.game.observe_ambient_occlusion().report();
+        let selection = report.selection;
+        let method = |method: Option<super::AmbientOcclusionMethod>| {
+            method.map_or_else(|| "null".to_owned(), |method| format!("\"{method:?}\""))
+        };
+        let preferred = match selection.requested {
+            super::AmbientOcclusionRequest::Off => "null".to_owned(),
+            super::AmbientOcclusionRequest::Radius { preferred, .. } => method(Some(preferred)),
+        };
+        let number =
+            |value: Option<f64>| value.map_or_else(|| "null".to_owned(), |v| v.to_string());
+        format!(
+            "{{\"prepared\":{},\"requested\":{preferred},\"method\":{},\"radius\":{},\"fallback\":{},\"completed\":{},\"ao_gpu_ns\":{},\"frames\":{}}}",
+            report.prepared,
+            method(selection.method),
+            number(selection.radius.map(f64::from)),
+            selection
+                .fallback
+                .map_or_else(|| "null".to_owned(), |reason| format!("\"{reason:?}\"")),
+            report
+                .completed
+                .map_or_else(|| "null".to_owned(), |order| order.to_string()),
+            number(report.ao_gpu_ns),
+            report.frames,
+        )
+    }
+
     /// Current content generation and every fresh refusal, for the page's live status.
     pub fn report(&mut self) -> String {
         if let Some(fault) = self.page.shell.graphics_fault() {

@@ -333,6 +333,10 @@ allowed_workspace_dependencies = ["thrum-app", "thrum-asset-gpu", "thrum-render"
 manifest = "examples/cooked-basin/Cargo.toml"
 allowed_workspace_dependencies = ["mirror-scene", "thrum-app", "thrum-asset-gpu", "thrum-render"]
 
+[packages.contact-grove]
+manifest = "examples/contact-grove/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-app", "thrum-render"]
+
 [packages.mirror-scene]
 manifest = "examples/mirror/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-render", "thrum-test-support"]

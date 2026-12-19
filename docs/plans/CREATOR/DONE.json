@@ -322,7 +322,7 @@
     {
       "id": "WP7",
       "name": "SkyGame scenes request ambient occlusion, inspect its method and cost, and ground cooked surfaces with material occlusion on Mac and Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "COOKED-DRAW:WP8",
         "GATE-TIME:WP47",
