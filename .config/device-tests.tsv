@@ -122,7 +122,6 @@ thrum-app	ios_lease::tests::observed_extent_round_trips_full_u32_sides	cpu	works
 thrum-app	ios_lease::tests::the_shell_never_waits_for_a_held_section_and_the_section_sees_revocation	cpu	workspace	crates/thrum-app/src/ios_lease.rs
 thrum-app	ios_lease::tests::tick_permission_rechecks_revocation_and_holds_the_surface_through_submit	cpu	workspace	crates/thrum-app/src/ios_lease.rs
 thrum-app	ios_lease::tests::tick_permission_refuses_missing_stale_and_background_entries	cpu	workspace	crates/thrum-app/src/ios_lease.rs
-thrum-app	profile::window::tests::ambient_occlusion_row_follows_encode_and_names_method_radius_and_fallback	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	profile::window::tests::browser_zero_means_below_the_observed_step	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	profile::window::tests::coarse_active_ticks_are_not_reported_as_an_idle_world	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	profile::window::tests::late_completions_roll_the_bounded_window_and_every_unavailable_reason_replaces_numbers	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
@@ -132,10 +131,6 @@ thrum-app	sky::capture::tests::a_capture_refuses_a_parameter_file_with_a_refused
 thrum-app	sky::tests::a_game_owns_its_clock_and_the_default_kit_stays_still	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::a_hidden_ticking_kit_world_discards_the_partial_tick_and_holds_until_commit	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::a_ticking_sky_world_states_its_clock	cpu	workspace	crates/thrum-app/src/sky/tests.rs
-thrum-app	sky::tests::ambient_occlusion_asks_for_ray_queries_and_apple_tile_only_when_traced	cpu	workspace	crates/thrum-app/src/sky/tests.rs
-thrum-app	sky::tests::ambient_occlusion_defaults_off_and_refuses_unusable_radii	cpu	workspace	crates/thrum-app/src/sky/tests.rs
-thrum-app	sky::tests::ambient_occlusion_gpu_duration_sums_only_the_active_methods_passes	cpu	workspace	crates/thrum-app/src/sky/tests.rs
-thrum-app	sky::tests::ambient_occlusion_observer_reports_prepared_then_completed_frames	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::below_sea_level_view_preserves_eye_position_and_samples_valid_air	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::fixed_update_endpoint_tracks_every_committed_tick_and_preserves_the_old_hook	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::loader_failures_after_the_first_draw_are_reported_once_with_the_kept_generation	cpu	workspace	crates/thrum-app/src/sky/tests.rs
@@ -238,62 +233,6 @@ thrum-asset-gpu	skin::draw::tests::palette_layout_matches_wgsl	cpu	feature:thrum
 thrum-asset-gpu	staging::tests::a_volume_slice_larger_than_the_copy_unit_splits_into_block_rows	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/staging.rs
 thrum-asset-gpu	staging::tests::copies_pack_in_order_into_aligned_chunks_and_never_span_two	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/staging.rs
 thrum-asset-gpu	staging::tests::small_slices_group_and_2d_levels_split_by_rows	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/staging.rs
-thrum-asset-gpu	draw::foliage::impostor::tests::impostor_uniform_layout_matches_wgsl	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage/impostor.rs
-thrum-asset-gpu	draw::foliage::tests::caster_runs_keep_only_instances_reaching_the_cascade	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
-thrum-asset-gpu	draw::foliage::tests::independently_seeded_roots_retain_distinct_phases	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
-thrum-asset-gpu	draw::tests::material_occlusion_encodes_its_factor_and_occlusion_only_flag_on_every_placement_kind	cpu	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
-thrum-asset-gpu	draw::tests::material_occlusion_factors_outside_zero_to_one_are_refused_by_name	cpu	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
-thrum-asset-gpu	draw::tests::material_occlusion_glue_compiles_legacy_and_occlusion_hooks_and_keeps_flags	cpu	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
-thrum-asset-gpu	foliage::atlas::tests::selects_every_direction_smoothly_across_octahedral_seams	cpu	workspace	crates/thrum-asset-gpu/src/foliage/atlas.rs
-thrum-asset-gpu	foliage::lod::tests::detail_selection_uses_hysteresis_and_bounded_overlap	cpu	workspace	crates/thrum-asset-gpu/src/foliage/lod.rs
-thrum-asset-gpu	foliage::lod::tests::projected_height_matches_perspective_formula	cpu	workspace	crates/thrum-asset-gpu/src/foliage/lod.rs
-thrum-asset-gpu	foliage::placement::tests::clearing_mask_and_exclusion_band_preserves_surviving_identities_and_heights	cpu	workspace	crates/thrum-asset-gpu/src/foliage/placement.rs
-thrum-asset-gpu	draw::foliage::tests::wind_samples_the_committed_interval_and_rejects_a_different_timeline	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
-thrum-asset-gpu	draw::tests::a_cloud_shadowed_cooked_volume_keeps_the_sky_when_empty_and_darkens_it_when_dense	device	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
-thrum-asset-gpu	draw::tests::placed_material_keeps_legacy_lanes_when_detail_is_neutral	cpu	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
-thrum-asset-gpu	draw::main_view::tests::off_camera_static_history_survives_frustum_exit_and_reentry	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
-thrum-asset-gpu	draw::main_view::tests::off_camera_static_multi_level_history_resets_only_on_a_level_swap	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
-thrum-asset-gpu	draw::main_view::tests::off_camera_static_placements_skip_the_main_view_and_keep_auxiliary_work	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
-thrum-asset-gpu	draw::main_view::tests::off_camera_static_visibility_is_constant_across_halton_phases_and_keeps_jittered_edges	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
-thrum-asset-gpu	draw::main_view::tests::single_level_lod_scenes_keep_secondary_mirror_culling	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
-thrum-asset-gpu	draw_path_tests::only_known_indirect_support_selects_indirect	cpu	workspace	crates/thrum-asset-gpu/src/lib.rs
-thrum-asset-gpu	drawn::tests::a_drawn_generation_other_than_the_wanted_one_keeps_drawing	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
-thrum-asset-gpu	drawn::tests::a_failed_probe_ends_the_wait_without_drawing	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
-thrum-asset-gpu	drawn::tests::a_probe_drawn_after_frames_returns_its_generation_after_drawing_them	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
-thrum-asset-gpu	load::tests::a_retired_loader_publishes_no_observation	cpu	workspace	crates/thrum-asset-gpu/src/load.rs
-thrum-asset-gpu	ground::tests::a_coarse_page_restitches_when_its_neighbour_refines_and_keeps_its_level	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
-thrum-asset-gpu	ground::tests::a_discarded_frame_does_not_advance_the_accepted_selection	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
-thrum-asset-gpu	ground::tests::a_held_selection_is_reused_without_allocating_a_new_one	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
-thrum-asset-gpu	ground::tests::closed_faces_cover_their_edges_and_footprints_test_both_axes	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
-thrum-asset-gpu	ground::tests::layouts_with_bad_neighbours_or_repeated_pages_are_refused	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
-thrum-asset-gpu	lod::tests::level_tracks_projected_error_and_visibility_is_independent	cpu	workspace	crates/thrum-asset-gpu/src/lod.rs
-thrum-asset-gpu	material::tests::a_burst_during_a_compile_supersedes_waiting_requests_before_they_compile	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::a_failed_compile_spawn_settles_the_jobs_queued_behind_it	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::a_ready_request_stops_being_ready_once_it_has_an_outcome	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::a_replaced_device_draws_the_last_accepted_hook_after_the_restore_waits_for_the_old_compile	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::a_scene_without_one_hook_point_keeps_the_accepted_hook_and_recovers_to_built_in	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::an_accepted_hook_that_fails_on_a_rebuilt_surface_leaves_the_built_in_material	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::an_unconsumed_candidate_replaced_by_a_newer_one_is_superseded	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::an_unvalidated_restore_keeps_the_accepted_intent_across_another_rebuild	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::naga_messages_lose_their_combined_source_rendering	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::offsets_become_hook_lines_and_character_columns	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::one_compile_runs_and_only_the_newest_request_waits	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::requests_before_the_first_frame_coalesce_without_a_compile_target	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	material::tests::the_hook_wraps_the_single_material_read_and_follows_the_glue	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
-thrum-asset-gpu	placement::tests::a_turn_that_names_no_rotation_is_refused_by_name	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
-thrum-asset-gpu	placement::tests::built_placements_are_rigid_and_compose_in_call_order	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
-thrum-asset-gpu	placement::tests::detail_scale_and_strength_validate_independently	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
-thrum-asset-gpu	placement::tests::finite_axes_turn_however_long_or_short	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
-thrum-asset-gpu	placement::tests::finite_transforms_too_large_to_derive_from_are_refused	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
-thrum-asset-gpu	placement::tests::non_rigid_transforms_are_refused_by_name_and_cause	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
-thrum-asset-gpu	placement::tests::resting_placements_put_the_lowest_vertex_at_their_height	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
-thrum-asset-gpu	placement::tests::single_level_lod_surfaces_validate_on_every_indexed_path_and_bad_levels_still_fail	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
-thrum-asset-gpu	skin::draw::requests::tests::requests_rollback_on_unsubmitted_frame_reset_on_seek_and_drop_out_of_frustum	cpu	workspace	crates/thrum-asset-gpu/src/skin/draw/requests.rs
-thrum-asset-gpu	skin::draw::tests::far_args_usage_omits_indirect_on_direct_path	cpu	workspace	crates/thrum-asset-gpu/src/skin/draw/tests.rs
-thrum-asset-gpu	skin::draw::tests::palette_layout_matches_wgsl	cpu	workspace	crates/thrum-asset-gpu/src/skin/draw/tests.rs
-thrum-asset-gpu	staging::tests::a_volume_slice_larger_than_the_copy_unit_splits_into_block_rows	cpu	workspace	crates/thrum-asset-gpu/src/staging.rs
-thrum-asset-gpu	staging::tests::copies_pack_in_order_into_aligned_chunks_and_never_span_two	cpu	workspace	crates/thrum-asset-gpu/src/staging.rs
-thrum-asset-gpu	staging::tests::small_slices_group_and_2d_levels_split_by_rows	cpu	workspace	crates/thrum-asset-gpu/src/staging.rs
 thrum-asset-gpu::cooked_fault_gpu	staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers	device	feature:thrum-asset-gpu:fault-probe, workspace	crates/thrum-asset-gpu/tests/cooked_fault_gpu.rs
 thrum-asset-gpu::cooked_texture_quality	every_compressed_product_level_clears_the_quality_floor_and_substitutes_do_not	device	workspace	crates/thrum-asset-gpu/tests/cooked_texture_quality.rs
 thrum-asset-gpu::error_types	probe_failures_preserve_product_errors_and_classify_invalid_coverage	cpu	feature:thrum-asset-gpu:draw-probe	crates/thrum-asset-gpu/tests/error_types.rs
@@ -4152,3 +4091,11 @@ xtask::bin/xtask	since_pass::tests::since_pass_failure_leaves_a_record_and_no_en
 xtask::bin/xtask	since_pass::tests::since_pass_ancestor_with_its_own_entry_runs_everything_while_a_descendant_failed	cpu	workspace	tools/xtask/src/since_pass/tests.rs
 xtask::bin/xtask	since_pass::tests::since_pass_ancestor_without_an_entry_runs_everything_while_a_descendant_failed	cpu	workspace	tools/xtask/src/since_pass/tests.rs
 xtask::bin/xtask	since_pass::tests::since_pass_commit_off_the_failing_line_uses_the_pass_record	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+thrum-app	profile::window::tests::ambient_occlusion_row_follows_encode_and_names_method_radius_and_fallback	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
+thrum-app	sky::tests::ambient_occlusion_asks_for_ray_queries_and_apple_tile_only_when_traced	cpu	workspace	crates/thrum-app/src/sky/tests.rs
+thrum-app	sky::tests::ambient_occlusion_defaults_off_and_refuses_unusable_radii	cpu	workspace	crates/thrum-app/src/sky/tests.rs
+thrum-app	sky::tests::ambient_occlusion_gpu_duration_sums_only_the_active_methods_passes	cpu	workspace	crates/thrum-app/src/sky/tests.rs
+thrum-app	sky::tests::ambient_occlusion_observer_reports_prepared_then_completed_frames	cpu	workspace	crates/thrum-app/src/sky/tests.rs
+thrum-asset-gpu	draw::tests::material_occlusion_encodes_its_factor_and_occlusion_only_flag_on_every_placement_kind	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/tests.rs
+thrum-asset-gpu	draw::tests::material_occlusion_factors_outside_zero_to_one_are_refused_by_name	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/tests.rs
+thrum-asset-gpu	draw::tests::material_occlusion_glue_compiles_legacy_and_occlusion_hooks_and_keeps_flags	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/tests.rs
