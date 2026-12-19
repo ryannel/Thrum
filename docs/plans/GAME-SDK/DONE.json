@@ -2189,7 +2189,7 @@
     {
       "id": "WP47",
       "name": "A rule that only enables, disables or moves an entity cannot make the next rule alias a component, and a game steps again after a level callback is refused",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As sound as Bevy's check of conflicting queries: no safe game code reaches undefined behaviour, and a refusal is reported once, in its own words.",
       "items": [
         {
@@ -2198,8 +2198,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/family_overlap/)' --no-tests=fail",
           "ask": "1. Follow a scheduled rule's call to its end in `crates/thrum/src/scene/program.rs` and the runtime that calls it: after a rule that changed any entity's enabled state or parent, is `validate_queries` reached before the next rule is called, on each way a tick is stepped (a solo step, a match's host, a replica's prediction and a replay)? 2. Is there a place where `changed_entities` is cleared while it holds an entity the check has not seen? 3. Does each of the six cases assert that rule B's body did not run, and not only that an error came back?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP47/family_overlap.log (7 family_overlap tests pass on mac-metal at f87dfb0b9); .orchestrate/evidence/GAME-SDK/WP47/without-fix.log (all fail with the source fix reverted); .orchestrate/evidence/GAME-SDK/WP47/dev-check.log",
           "verdict": "",
           "review": ""
         },
@@ -2208,8 +2208,8 @@
           "statement": "A refused glyph callback leaves the game able to step. In a game whose level places a glyph through a callback: (1) when the callback returns an error, the step returns an error that carries the callback's own message, and (2) when the callback panics, the step returns the error the SDK gives for a panicking callback. In both, stepping the same game again does not panic: it returns the same refusal or commits a tick. Each case is a test of `thrum-engine` with `refused_glyph` in its name.",
           "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/refused_glyph/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP47/refused_glyph.log (2 refused_glyph tests pass on mac-metal at f87dfb0b9); .orchestrate/evidence/GAME-SDK/WP47/without-fix.log (both panic on 'directory loans ended' with the source fix reverted)"
         }
       ],
       "failed_reviews": 0,
