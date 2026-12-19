@@ -183,3 +183,8 @@
   with the binding 12 validation error before and pass after; WP5's clock proofs pass unchanged on
   Metal and hardware Chrome; `./dev check` passes. Not measured: the extra bind's cost, expected
   negligible (one `set_bind_group` per pass). [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP9/summary.md)
+- 2026-12-19 Lead: `cooked island did not draw` flakes on main's `gpu-tests`. Diagnosis: not Cooked
+  draw's path, so no work package. The water tests' 120-frame wait races the initial material hook
+  that CREATOR WP7's 9f62b86d7 made `Drawn` wait for. `examples/water` is the owner's code; a wait
+  by deadline is theirs to make or authorise.
+  [Diagnosis](../../../.orchestrate/evidence/COOKED-DRAW/cooked-island-flake-diagnosis.md)
