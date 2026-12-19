@@ -2378,14 +2378,20 @@ class PointerGuardTests(unittest.TestCase):
         guard = subprocess.Popen([sys.executable, "-I", str(checkout / "scripts/pointer_guard.py"), "run", "--state",
                                   str(state)], cwd=checkout, stdin=subprocess.DEVNULL, start_new_session=True)
         self.addCleanup(lambda: guard.poll() is None and guard.kill())
-        until(lambda: self.events(state, "place"), "the first placement")
+        def placed(number):
+            # The guard's record, written after its child finished and it read the result: the world is settled.
+            try:
+                record = json.loads(pointer_guard.paths(state)["status"].read_text())
+            except (OSError, ValueError):
+                return None
+            return len(record["placed"]) == number and record["placement"]["touch"] == "corner" and record
+        until(lambda: placed(1), "the first placement")
         shutil.rmtree(checkout)
         for number, edge in enumerate(((0, 1117), (1728, 0)), start=2):
             self.edit(state, displays=[BUILTIN, SHARED_AT(*edge)])
-            until(lambda: len(self.events(state, "place")) == number, f"placement {number} with the checkout gone",
-                  seconds=8)
-            until(lambda: pointer_guard.arrangement(system.displays()[-1]["rect"], [BUILTIN["rect"]])["touch"] ==
-                  "corner", "the display at the corner again")
+            until(lambda: placed(number), f"placement {number} with the checkout gone", seconds=8)
+            self.assertEqual(pointer_guard.arrangement(system.displays()[-1]["rect"], [BUILTIN["rect"]])["touch"],
+                             "corner")
         record = json.loads(pointer_guard.paths(state)["status"].read_text())
         self.assertIsNone(record["refusal"])
         self.assertEqual(len(record["placed"]), 3)
@@ -2496,7 +2502,9 @@ class PointerGuardTests(unittest.TestCase):
         guard = subprocess.Popen(pointer_guard.command(state), stdin=subprocess.DEVNULL, start_new_session=True)
         self.addCleanup(lambda: guard.poll() is None and guard.kill())
         until(lambda: pointer_guard.lock_owner(state)[0], "the guard running")
-        until(lambda: self.events(state, "place"), "the guard placing the display")
+        # The guard's record, written once its placement child has finished, so the edit below is not overwritten.
+        until(lambda: pointer_guard.paths(state)["status"].exists() and
+              json.loads(pointer_guard.paths(state)["status"].read_text() or "{}").get("placed"), "the guard placing the display")
         self.edit(state, displays=[BUILTIN])
         gone = time.monotonic()
         self.assertEqual(guard.wait(timeout=30), 0)
