@@ -1040,7 +1040,7 @@
     {
       "id": "WP11",
       "name": "Every documentation example in the engine passes when run, and the sprites guide's test example works as printed",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "A game maker who copies a documented example gets what it shows, as with the examples in Rust's standard library, every one of which is run as a test. No look is judged here.",
       "items": [
         {

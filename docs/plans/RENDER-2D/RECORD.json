@@ -1434,7 +1434,37 @@
         "task": "Main regression. The workspace-tests main check fails on b2d76f9f1 in doc tests: the example for TestScreen::sprite_look",
         "at": "2026-12-19T21:02:55Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "6bf29ff16e16fc43cae0ac77ba46107aa008af9e",
+        "checked": "6bf29ff16e16fc43cae0ac77ba46107aa008af9e",
+        "at": "2026-12-19T21:21:14Z",
+        "reused": [
+          "WP11.1"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 64467,
+          "cached": 1928940,
+          "output": 11090,
+          "cost_usd": 1.123052,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 64467,
+          "cached": 1928940,
+          "output": 11090,
+          "cost_usd": 1.123052,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
