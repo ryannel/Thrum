@@ -301,13 +301,18 @@ def has_text(*values):
     return lambda frame: all(any(value in line for line in frame["world"]["ui_text"]) for value in values)
 
 
-@contextmanager
-def static_site(state, folder, log):
-    """A plain static file server, with the web export at the game's page path."""
+def copy_site(state, folder):
+    """A site folder with a copy of the web export at the game's page path."""
     site = folder / "site"
     target = site / PAGE_PATH.strip("/")
     target.parent.mkdir(parents=True)
     shutil.copytree(state["exports"]["web"], target)
+    return site
+
+
+@contextmanager
+def static_site(state, site, log):
+    """A plain static file server of the site folder."""
     with log.open("w") as sink:
         server = subprocess.Popen([sys.executable, "-m", "http.server", str(state["page_port"]), "--bind",
                                    "127.0.0.1", "--directory", site], stdout=sink, stderr=subprocess.STDOUT)
@@ -343,6 +348,7 @@ def mac_web(state, output):
     env = state["env"]
     folder = isolated("mac-web")
     app = copy_app(state, folder)
+    site = copy_site(state, folder)
     result = {"app": app.name, "app_bytes": folder_bytes(app)}
     with ExitStack() as stack:
         away = stack.enter_context(game_away(state))
@@ -367,7 +373,7 @@ def mac_web(state, output):
                          "adapter": steered["adapter"], "extent": steered["capture_extent"]}
 
         site_log = output / "static-server.log"
-        stack.enter_context(static_site(state, folder, site_log))
+        stack.enter_context(static_site(state, site, site_log))
         browser = Browser(stack, WORK, output)
         url = state["page"] + "?sound-tap=6"
         opened = browser("open", name="tab", url=url)
@@ -592,9 +598,10 @@ def server_match(state, output, cid):
     env = state["env"]
     folder = isolated("server-play")
     app = copy_app(state, folder)
+    site = copy_site(state, folder)
     with ExitStack() as stack:
         away = stack.enter_context(game_away(state))
-        stack.enter_context(static_site(state, folder, output / "static-server.log"))
+        stack.enter_context(static_site(state, site, output / "static-server.log"))
         stack.enter_context(background_launch.native_entry())
         window_env = background_launch.with_lease(env)
         wake_display(output / "window.log")
