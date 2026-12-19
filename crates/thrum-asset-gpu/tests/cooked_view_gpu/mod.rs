@@ -3,6 +3,8 @@ mod foliage_casters;
 mod material_occlusion;
 mod material_reload;
 mod support;
+mod two_sided;
+mod two_sided_trace;
 
 use support::{Arm, Fixture, Witness};
 use thrum_asset_gpu::{CookedDrawPath, RigidCulling};
@@ -34,6 +36,8 @@ fn a_cooked_view_matches_the_ordinary_camera_on_each_draw_path() {
     ] {
         prove_path(&device, &queue, &caps, path);
     }
+    // VEGETATION WP9: foliage keeps both faces smoothly lit through edge-on, on this device.
+    two_sided::both_faces_stay_lit_through_edge_on(&native, &queue);
 }
 
 fn prove_path(

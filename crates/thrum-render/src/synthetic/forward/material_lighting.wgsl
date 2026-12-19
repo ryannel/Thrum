@@ -19,13 +19,15 @@
         if dot(hv,hv)>0.000001 { h = normalize(hv); }
         fresnel_power = pow(clamp(1.0-dot(v,h),0.0,1.0),5.0);
     }
-    // Smooth interpolation can put a shading normal behind V on a geometrically
-    // front-facing triangle. Lift it just onto V's visible side, so direct,
-    // local and environment lighting share a valid normal. Reflecting it instead
-    // flips grazing slopes that face the Sun away from a camera looking into it.
-    // Preserve real raster backfaces and the authored normal used above for
-    // geometric shadow bias.
-    if front_facing && !scene_two_sided_material {
+    // Smooth interpolation can put a shading normal behind V on the visible
+    // face: a front-facing triangle, or either face of a two-sided material
+    // once its normal is oriented to the raster side above. Lift it just onto
+    // V's visible side, so direct, local and environment lighting share a valid
+    // normal and its tangential slope stays continuous through zero. Reflecting
+    // it instead flips grazing slopes that face the Sun away from a camera
+    // looking into it. Preserve real raster backfaces of one-sided materials and
+    // the authored normal used above for geometric shadow bias.
+    if front_facing || scene_two_sided_material {
         let behind = dot(n,v)-0.01;
         if behind < 0.0 { n = normalize(n-behind*v); }
     }
