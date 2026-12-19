@@ -18,7 +18,10 @@
       "output": 28162,
       "turns": 1
     },
-    "at": "2026-12-15T22:57:05Z"
+    "at": "2026-12-15T22:57:05Z",
+    "items_owed": [
+      "WP8"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -675,6 +678,16 @@
         "checked": "69f7ee1888cf66997f32d29fcbb0246523c8f119",
         "at": "2026-12-19T09:39:34Z"
       }
+    },
+    "WP8": {
+      "definitions": "c411717c46e8596d861a336002e7bc079d6feea9f1d8e88d9f6d45fa3233eac5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main regression. The cross-target main check fails on b37f0fe18: the iPhone lint (aarch64-apple-ios) reports dead code i",
+        "at": "2026-12-19T12:17:34Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -725,11 +738,15 @@
     {
       "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix findings. Revise CREATOR and PLATFORM-RUNTIME-WEB wherever those findings call for a plan change.",
       "at": "2026-12-15T22:52:28Z"
+    },
+    {
+      "task": "Main regression. The cross-target main check fails on b37f0fe18: the iPhone lint (aarch64-apple-ios) reports dead code in crates/thrum-app/src/sky/ambient.rs, which CREATOR WP7 added in 9cefe8412: const TRACED_HARDWARE (line 31) and TRACED_APPLE_TILE (37), fn prefers_traced (52), and methods prepared and completed (125) are never used on that target, so thrum-app fails to compile under the lint's -D warnings. Log: .git/orchestrate/main-checks/cross-target/logs/20261219-130908-b37f0fe185c8-15695-032.stderr. CREATOR is finished, so add one small fix work package that can start now, whose item is: bash scripts/check_cross_target.sh passes on main, with WP7's items still passing. Leave your work uncommitted.",
+      "at": "2026-12-19T12:17:34Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-15T22:52:28Z"
+    "host": "claude",
+    "at": "2026-12-19T12:17:34Z"
   },
   "design_history": [
     {
