@@ -46,6 +46,10 @@ pub fn world(at: [i32; 2]) -> [f32; 2] {
     at.map(|value| value as f32)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies frame parameters by value"
+)]
 fn dress(roles: Query<'_, (Entity, &Role)>, mut shown: Shown<'_, Sprite>) {
     for (entity, role) in &roles {
         let mut sprite = shown.of(entity);
@@ -64,6 +68,10 @@ fn dress(roles: Query<'_, (Entity, &Role)>, mut shown: Shown<'_, Sprite>) {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies frame parameters by value"
+)]
 fn draw(roles: Query<'_, (&Role, &Pose2d)>, mut draw: Draw2d<'_>) {
     let point = |at: [f32; 2]| vec2(at[0], at[1]);
     let place = |at: [i32; 2]| vec2(at[0], at[1]);

@@ -38,6 +38,10 @@ fn walk(mut bodies: Query<'_, &mut Transform2d, With<Dressed>>) {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies frame parameters by value"
+)]
 fn dress(
     bodies: Query<'_, Entity, With<Dressed>>,
     ghosts: Query<'_, Entity, With<Ghost>>,
@@ -112,9 +116,8 @@ fn game(capacity: u32) -> Result<TestGame> {
         .test()
 }
 
-fn plan(_: &mut TestGame, plan: Plan) -> Result {
+fn plan(_: &mut TestGame, plan: Plan) {
     PLAN.set(plan);
-    Ok(())
 }
 
 fn own(alpha: f32) -> SpriteLook {
@@ -141,7 +144,7 @@ fn a_dressed_sprite_reports_every_value_for_its_picture_and_its_own_after() -> R
             dress: true,
             ..Plan::default()
         },
-    )?;
+    );
     game.screen().picture(true)?;
     let dressed = game.screen().sprite_look(body).expect("a sprite");
     assert_eq!(
@@ -158,7 +161,7 @@ fn a_dressed_sprite_reports_every_value_for_its_picture_and_its_own_after() -> R
     );
     assert_eq!(game.screen().sprite_look(ghost), Some(own(0.5)));
 
-    plan(&mut game, Plan::default())?;
+    plan(&mut game, Plan::default());
     game.screen().picture(true)?;
     assert_eq!(
         game.screen().sprite_look(body),
@@ -180,7 +183,7 @@ fn a_drawn_sprite_reports_every_value_and_lasts_one_picture() -> Result {
             draws: 2,
             ..Plan::default()
         },
-    )?;
+    );
     game.screen().picture(true)?;
     let drawn = game.screen().drawn_sprites();
     let look = SpriteLook {
@@ -199,9 +202,9 @@ fn a_drawn_sprite_reports_every_value_and_lasts_one_picture() -> Result {
     };
     assert_eq!(drawn, [at(0), at(1)]);
 
-    plan(&mut game, Plan::default())?;
+    plan(&mut game, Plan::default());
     game.screen().picture(true)?;
-    assert!(game.screen().drawn_sprites().is_empty());
+    assert_eq!(game.screen().drawn_sprites(), []);
     // A discarded picture's draw is not carried into the next one.
     plan(
         &mut game,
@@ -209,11 +212,11 @@ fn a_drawn_sprite_reports_every_value_and_lasts_one_picture() -> Result {
             draws: 1,
             ..Plan::default()
         },
-    )?;
+    );
     game.screen().picture(false)?;
-    plan(&mut game, Plan::default())?;
+    plan(&mut game, Plan::default());
     game.screen().picture(true)?;
-    assert!(game.screen().drawn_sprites().is_empty());
+    assert_eq!(game.screen().drawn_sprites(), []);
     Ok(())
 }
 
@@ -227,7 +230,7 @@ fn a_lasting_drawn_sprite_runs_from_its_first_submitted_picture_through_a_pause(
             lasting: true,
             ..Plan::default()
         },
-    )?;
+    );
     // Drawn into a picture that is discarded: its time has not started.
     game.screen().picture(false)?;
     assert_eq!(game.screen().drawn_sprites().len(), 1);
@@ -277,7 +280,7 @@ fn the_alpha_a_frame_function_sets_multiplies_the_entity_colour_and_is_clamped()
                 alpha: Some(alpha),
                 ..Plan::default()
             },
-        )?;
+        );
         game.screen().picture(true)?;
         let mut shown = |entity| game.screen().sprite_look(entity).expect("a sprite").alpha;
         let pair = (shown(body), shown(ghost));
@@ -301,7 +304,7 @@ fn a_draw_past_the_scene_limit_is_dropped_and_named_while_the_others_stand() -> 
             draws: 6,
             ..Plan::default()
         },
-    )?;
+    );
     game.screen().picture(true)?;
     let drawn = game.screen().drawn_sprites();
     assert_eq!(
@@ -325,7 +328,7 @@ fn a_draw_past_the_scene_limit_is_dropped_and_named_while_the_others_stand() -> 
             draws: 4,
             ..Plan::default()
         },
-    )?;
+    );
     game.screen().picture(true)?;
     assert_eq!(game.screen().drawn_sprites().len(), 4);
     plan(
@@ -334,7 +337,7 @@ fn a_draw_past_the_scene_limit_is_dropped_and_named_while_the_others_stand() -> 
             draws: 5,
             ..Plan::default()
         },
-    )?;
+    );
     game.screen().picture(true)?;
     assert_eq!(named(&mut game), 2);
     Ok(())
@@ -361,7 +364,7 @@ fn the_world_after_120_ticks_is_the_same_without_the_frame_functions() -> Result
             draws: 3,
             lasting: false,
         },
-    )?;
+    );
     for _ in 0..120 {
         dressed.step()?;
         dressed.screen().advance(seconds(1.0 / 60.0))?;

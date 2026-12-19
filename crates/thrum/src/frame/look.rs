@@ -172,9 +172,7 @@ impl Color {
 
 /// Clamp an opacity to 0..=1, reading a value that is not a number as opaque.
 pub(crate) const fn opacity(alpha: f32) -> f32 {
-    if alpha.is_nan() {
-        1.0
-    } else if alpha > 1.0 {
+    if alpha.is_nan() || alpha > 1.0 {
         1.0
     } else if alpha < 0.0 {
         0.0
@@ -350,6 +348,10 @@ pub(crate) struct Dressing {
 impl Dressing {
     /// The picture's colour for a sprite whose world colour is `own`: the picture's
     /// tint where it set one, its opacity multiplied by the picture's alpha.
+    #[cfg_attr(
+        not(feature = "play"),
+        expect(dead_code, reason = "the play host draws the shown tint")
+    )]
     pub(crate) fn shown_tint(&self, own: Color) -> Option<Color> {
         if self.tint.is_none() && self.alpha.is_none() {
             return None;
@@ -380,6 +382,10 @@ pub(crate) struct Drawn {
 
 impl Drawn {
     /// The tint with the drawn alpha folded into its opacity.
+    #[cfg_attr(
+        not(feature = "play"),
+        expect(dead_code, reason = "the play host draws the shown tint")
+    )]
     pub(crate) fn shown_tint(&self) -> Color {
         let mut tint = self.tint;
         tint.0[3] = crate::num(tint.alpha() * self.alpha);

@@ -25,9 +25,14 @@ use super::{Assets, Hosted, Stored};
 use crate::Transform2d;
 
 #[path = "../../../../tests/fixtures/sprite_looks/rules.rs"]
+#[expect(
+    unreachable_pub,
+    reason = "a hosted proof game makes these its crate's public rules"
+)]
 mod rules;
 
 #[path = "../../../../tests/fixtures/sprite_looks/game.rs"]
+#[expect(unreachable_pub, reason = "a hosted proof game makes these public")]
 mod proof;
 
 use proof::{DENSITY, EXTENT, KNOWN, world};
@@ -36,7 +41,7 @@ use rules::at;
 /// How far each mover goes in a tick, in drawing units.
 const STRIDE: f32 = 8.0;
 
-type Outcome<T = ()> = std::result::Result<T, Box<dyn Error>>;
+type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 /// Cook the proof sheet with the workspace's cooker and read its catalog.
 fn cooked(output: &Path) -> Outcome<Assets> {
@@ -69,7 +74,9 @@ fn cooked(output: &Path) -> Outcome<Assets> {
         Ok(result.stdout)
     };
     let catalog = cook(&["sdk-catalog".as_ref(), fixture.as_os_str()])?;
-    let _ = std::fs::remove_dir_all(&store);
+    if store.exists() {
+        std::fs::remove_dir_all(&store)?;
+    }
     cook(&["cook".as_ref(), fixture.as_os_str(), store.as_os_str()])?;
     Ok(Assets::read(std::str::from_utf8(&catalog)?, Some(store))?)
 }
