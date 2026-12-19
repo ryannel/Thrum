@@ -1294,9 +1294,9 @@
         "at": "2026-12-18T17:10:33Z"
       },
       "ready_for_review": {
-        "commit": "d17907c8243ae87f93b87b6668e884138aa9a638",
-        "checked": "d17907c8243ae87f93b87b6668e884138aa9a638",
-        "at": "2026-12-19T08:21:13Z",
+        "commit": "a936c245cb0c804ad54283b9bf8d7403af20a08a",
+        "checked": "a936c245cb0c804ad54283b9bf8d7403af20a08a",
+        "at": "2026-12-19T08:57:35Z",
         "host": "claude",
         "model": "claude-opus-5-5",
         "effort": "medium",
@@ -1306,18 +1306,18 @@
         "cli": "2.1.319 (Claude Code)",
         "path": "headless",
         "usage": {
-          "input": 58487,
-          "cached": 1072120,
-          "output": 9326,
-          "cost_usd": 0.868672,
+          "input": 958,
+          "cached": 455996,
+          "output": 1163,
+          "cost_usd": 1.974142,
           "turns": 1
         },
         "session_usage": {
-          "input": 58487,
-          "cached": 1072120,
-          "output": 9326,
-          "cost_usd": 0.868672,
-          "turns": 1
+          "input": 59445,
+          "cached": 1528116,
+          "output": 10489,
+          "cost_usd": 2.842814,
+          "turns": 2
         }
       }
     },
