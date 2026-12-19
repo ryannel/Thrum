@@ -1181,7 +1181,7 @@
         {
           "verdict": "fail",
           "commit": "7d9827e9addbc1afbb62cb3af7029c25ad4d2ff3",
-          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review-4.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "pass",
@@ -1217,6 +1217,38 @@
             "turns": 1
           },
           "at": "2026-12-19T00:07:05Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "ab4bd4341a44ddbbd4d8d6888245533e5a09d5b4",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "pass",
+            "WP6.5": "pass",
+            "WP6.6": "pass",
+            "WP6.7": "pass",
+            "WP6.8": "pass"
+          },
+          "summary": "**PASS.** The last round's only Must Fix was the missing WP6.3 record. It now exists, and every claim I checked against the session's reports and frames holds. I took my own opt-in and every-effect captures from a release build of this checkout (`ab4bd4341`). They report the right selections and are pixel-identical to the builder's `cf5ec57d0` stills to within 12 levels on one pixel. The test fix for WP6.6's flaky baseline is sound: 5 of 5 locked runs pass. The whole look still passes as a shipped game's.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 142688,
+            "cached": 6870846,
+            "output": 27979,
+            "cost_usd": 3.074725,
+            "turns": 1
+          },
+          "at": "2026-12-19T06:43:05Z"
         }
       ],
       "authorised": {
@@ -1266,7 +1298,14 @@
         }
       ],
       "counted_from": "2026-12-19T06:15:04Z",
-      "counted_after": 4
+      "counted_after": 4,
+      "done": {
+        "by": "review",
+        "commit": "ab4bd4341a44ddbbd4d8d6888245533e5a09d5b4",
+        "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md",
+        "checked": "bb75ca629dd48b8be89193ad9a935824b0503c33",
+        "at": "2026-12-19T06:43:05Z"
+      }
     },
     "WP7": {
       "definitions": "b639094c39f6b52b08c576ef78a1b80a86ea3f772fd9e85cd7dd33da24d3a8c3",
