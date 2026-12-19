@@ -486,3 +486,25 @@
   `world_rows_interpolate_bridge_pairs_and_upload_only_changes`; their assertions are unchanged. The Crowd
   view's `prepare_crowd_scene` now boxes its inner preparation, because the arm storage pushed
   `crowd-2d-status`'s future over Clippy's `large_futures` bound.
+
+- 2026-12-19 WP9 built. A frame function now turns (`ShownSprite::turn`), scales on each axis (`scale_xy`),
+  mirrors top to bottom (`flip_y`) and fades (`alpha`) a sprite. `Color::rgba` gives the entity's own colour
+  an alpha. `Draw2d::sprite(asset, at)` returns a `SpriteDraw` with `turn`, `scale`, `scale_xy`, `flip_x`,
+  `flip_y`, `tint`, `alpha`, `layer` and `lasting`. The test screen reads them through `sprite_look`
+  (a `SpriteLook`) and `drawn_sprites` (each a `DrawnSprite`). These are mechanism 9's proposed names,
+  because GAME-SDK's reference doesn't name them; the test screen's names and types are mine.
+- 2026-12-19 The values live in the SDK's `Looks`, and `Looks::begin` clears them for each picture. A lasting
+  drawn sprite runs from its first submitted picture on the screen's clock. The play host passes dressing
+  to the WP8 change fields, and the alpha is folded into the change's tint. Drawn sprites become frame rows
+  of the one sprite draw. The proof game is `crates/thrum/src/game/play/hosted/sprite_looks_tests/`, and the
+  Chrome record builds the same files.
+- 2026-12-19 Verified: all six WP9.1 tests pass. The WP9.2 Metal device test passes with exact readings: 188
+  over black, the linear blend within one code, the mover 0.000 px off at 0.25 and 0.75, and the followed
+  dot 0 px from the entity. The WP9.3 Chrome record reads the same readings in Chrome WebGPU. The
+  digest comparison only holds when both games register the same columns, so the bare game also has a
+  camera and the `Ghost` component.
+- 2026-12-19 The device count holds at 903: `scene_2d`'s two admission cases, which no plan item names, now
+  run as one device case. Probably true, not proven: a draw past the scene's limit is counted and named in
+  the screen's diagnostics, but not in the frame's trace record. `Looks::sprites` keeps its capacity between
+  pictures, so it allocates only while it grows. A drawn sprite whose asset isn't in the catalog is skipped
+  with no diagnostic.
