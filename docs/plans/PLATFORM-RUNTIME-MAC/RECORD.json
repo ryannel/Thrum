@@ -1253,7 +1253,41 @@
     },
     "WP19": {
       "definitions": "cf2d80a09e33b9f35f6d169de97971a2f6d7dfb808e703d444bcc93d8850df50",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "520580acbb9d432f8a296cb94d9da3036540b7a9",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md",
+          "items": {
+            "WP19.1": "fail",
+            "WP19.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "The guard stops seeing display changes after its own first placement",
+              "item": "WP19.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP19 fails. The faked cases and the live arm pass, but on the real Mac the pointer guard stops seeing display changes once it has placed the shared display itself. After that it neither places the display again after a reconfiguration nor returns a pointer from the part of the display its stale view misses. I verified this live: the display shared a 1,728-point edge with the built-in screen while the guard reported `corner`, and a pointer put on it stayed lost. WP19.2's run passed as written. It could not catch this because the builder's manual measurement had placed the display and the guard had never placed it itself.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 122943,
+            "cached": 2703806,
+            "output": 32809,
+            "cost_usd": 2.180237,
+            "turns": 1
+          },
+          "at": "2026-12-19T08:31:43Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner keeps losing their mouse pointer: Thrum Shared Display, the display host's virtual display, is an extended dis",
