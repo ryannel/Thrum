@@ -196,14 +196,24 @@ fn reports_join_their_own_submission_when_three_complete_out_of_order() {
         // Rule times and the named remainder sum to the tick's host time exactly.
         if call.ticks == 0 {
             assert_eq!(host["tick"]["rules"], Value::Null);
-            assert!(host["tick"]["rules_reason"].as_str().unwrap().contains("no tick"));
+            assert!(
+                host["tick"]["rules_reason"]
+                    .as_str()
+                    .unwrap()
+                    .contains("no tick")
+            );
             assert!(host["tick"].get("outside_rules").is_none());
         } else {
             let rules = host["tick"]["rules"].as_array().unwrap();
             assert_eq!(rules.len(), call.rules.len());
             let ruled: i64 = rules.iter().map(|r| r["ns"].as_i64().unwrap()).sum();
             let outside = &host["tick"]["outside_rules"];
-            assert!(outside["name"].as_str().unwrap().starts_with("outside rules"));
+            assert!(
+                outside["name"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("outside rules")
+            );
             assert_eq!(
                 ruled + outside["ns"].as_i64().unwrap(),
                 source.tick_ns as i64
@@ -212,7 +222,12 @@ fn reports_join_their_own_submission_when_three_complete_out_of_order() {
         }
         // Host steps are never added into GPU time: the GPU section names only GPU passes.
         let gpu_text = gpu.to_string();
-        for host_ns in [source.tick_ns, source.extract_ns, source.encode_ns, source.wall_ns] {
+        for host_ns in [
+            source.tick_ns,
+            source.extract_ns,
+            source.encode_ns,
+            source.wall_ns,
+        ] {
             assert!(!gpu_text.contains(&host_ns.to_string()), "{gpu_text}");
         }
         assert_eq!(
@@ -248,7 +263,12 @@ fn passes_and_missing_gpu_time_each_say_what_happened() {
     let shaded = |recorder: &mut Recorder, n| recorder.report(n, n).unwrap()["sprites"].clone();
     let unmeasured = shaded(&mut recorder, 2);
     assert_eq!(unmeasured["shaded_pixels"], Value::Null);
-    assert!(unmeasured["shaded_pixels_reason"].as_str().unwrap().contains("gpu"));
+    assert!(
+        unmeasured["shaded_pixels_reason"]
+            .as_str()
+            .unwrap()
+            .contains("gpu")
+    );
     assert!(shaded(&mut recorder, 3)["shaded_pixels"].as_f64().is_some());
     let report = |recorder: &mut Recorder, n| recorder.report(n, n).unwrap()["gpu"].clone();
     let timed = report(&mut recorder, 1);
@@ -256,7 +276,13 @@ fn passes_and_missing_gpu_time_each_say_what_happened() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|pass| (pass["name"].as_str().unwrap(), pass["state"].as_str().unwrap(), pass["ns"].clone()))
+        .map(|pass| {
+            (
+                pass["name"].as_str().unwrap(),
+                pass["state"].as_str().unwrap(),
+                pass["ns"].clone(),
+            )
+        })
         .collect();
     assert_eq!(
         states,
@@ -277,10 +303,20 @@ fn passes_and_missing_gpu_time_each_say_what_happened() {
     }
     assert_eq!(
         reasons,
-        ["not_requested", "no_timestamp_queries", "timing_fault", "timing_fault"]
+        [
+            "not_requested",
+            "no_timestamp_queries",
+            "timing_fault",
+            "timing_fault"
+        ]
     );
     // The report for a submission whose timestamps name another is never given them.
-    assert!(report(&mut recorder, 5)["reason"].as_str().unwrap().contains("another submission"));
+    assert!(
+        report(&mut recorder, 5)["reason"]
+            .as_str()
+            .unwrap()
+            .contains("another submission")
+    );
 }
 
 #[test]
@@ -289,7 +325,11 @@ fn each_sheet_counts_once_and_3d_sections_say_why_they_are_empty() {
     let mut one = bound(1, 1, Call::default());
     one.sheets = vec![sheet("ship", 393_216); 5];
     let mut two = bound(2, 2, Call::default());
-    two.sheets = vec![sheet("ship", 393_216), sheet("rocks", 65_536), sheet("ship", 393_216)];
+    two.sheets = vec![
+        sheet("ship", 393_216),
+        sheet("rocks", 65_536),
+        sheet("ship", 393_216),
+    ];
     recorder.bind(one);
     recorder.bind(two);
     recorder.complete(completed(1, Some(Gpu::NotRequested)));
@@ -300,17 +340,25 @@ fn each_sheet_counts_once_and_3d_sections_say_why_they_are_empty() {
     assert_eq!(first["memory"]["sheet_bytes"], 393_216);
     assert_eq!(second["memory"]["sheets"].as_array().unwrap().len(), 2);
     assert_eq!(
-        second["memory"]["sheet_bytes"].as_u64().unwrap() - first["memory"]["sheet_bytes"].as_u64().unwrap(),
+        second["memory"]["sheet_bytes"].as_u64().unwrap()
+            - first["memory"]["sheet_bytes"].as_u64().unwrap(),
         65_536,
         "a second sheet adds its pages' bytes once"
     );
     assert_eq!(first["memory"]["row_storage_bytes"], 1_048_576);
     let inapplicable = first["inapplicable"].as_object().unwrap();
-    for section in ["culling", "depth", "shadows", "lights", "meshes", "terrain", "plants", "water", "sky"] {
+    for section in [
+        "culling", "depth", "shadows", "lights", "meshes", "terrain", "plants", "water", "sky",
+    ] {
         let reason = inapplicable[section].as_str().unwrap();
         assert!(reason.len() > 20, "{section}: {reason}");
     }
-    assert!(inapplicable["culling"].as_str().unwrap().contains("no culling stage"));
+    assert!(
+        inapplicable["culling"]
+            .as_str()
+            .unwrap()
+            .contains("no culling stage")
+    );
     // A frame drawn with another sheet publication reports why memory is missing.
     let mut stale = bound(3, 3, Call::default());
     stale.publication = Some(5);
@@ -325,7 +373,10 @@ fn each_sheet_counts_once_and_3d_sections_say_why_they_are_empty() {
 fn unknown_expired_and_mismatched_submissions_are_refused() {
     let mut recorder = armed();
     let refused = |recorder: &mut Recorder, session, submission| {
-        recorder.report(session, submission).unwrap_err().to_string()
+        recorder
+            .report(session, submission)
+            .unwrap_err()
+            .to_string()
     };
     assert!(refused(&mut recorder, 1, 1).contains("unknown"));
     for n in 1..=(RETAINED as u64 + 2) {
@@ -340,7 +391,14 @@ fn unknown_expired_and_mismatched_submissions_are_refused() {
     // The right session with another submission is never answered with this one's numbers.
     assert!(refused(&mut recorder, newest, 100 + newest - 1).contains("not"));
     // A picture that shows another submission than the host bound refuses its report.
-    recorder.pictured(newest, 7, Pictured { device_generation: 1, tick: 1 });
+    recorder.pictured(
+        newest,
+        7,
+        Pictured {
+            device_generation: 1,
+            tick: 1,
+        },
+    );
     assert!(refused(&mut recorder, newest, 100 + newest).contains("shows submission 7"));
     // Without an agent asking, nothing is bound and no work is done.
     let mut idle = Recorder::default();
@@ -434,7 +492,11 @@ fn a_game_does_no_report_work_until_asked_and_times_the_ticks_a_call_committed()
         link.game.step().unwrap();
         assert!(link.game.__dev_cost_call().is_none());
     }
-    assert_eq!(link.work(), (0, 0), "no clock read, binding or report while unasked");
+    assert_eq!(
+        link.work(),
+        (0, 0),
+        "no clock read, binding or report while unasked"
+    );
 
     let started = link.request(json!({"request": "frame_costs", "operation": "start"}));
     assert_eq!(started["result"]["armed"], true, "{started}");
@@ -446,8 +508,16 @@ fn a_game_does_no_report_work_until_asked_and_times_the_ticks_a_call_committed()
     }
     let call = link.game.__dev_cost_call().unwrap();
     assert_eq!(call.ticks, 3);
-    let names: Vec<_> = call.rules.iter().map(|rule| rule.rule.rsplit("::").next().unwrap()).collect();
-    assert_eq!(names, ["busy", "idle"], "in the order the scene writes them");
+    let names: Vec<_> = call
+        .rules
+        .iter()
+        .map(|rule| rule.rule.rsplit("::").next().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        ["busy", "idle"],
+        "in the order the scene writes them"
+    );
     assert!(call.rules.iter().all(|rule| rule.runs == 3), "{call:?}");
     assert!(call.rules[0].nanos > call.rules[1].nanos, "{call:?}");
     assert!(link.work().1 > 0);
@@ -456,15 +526,27 @@ fn a_game_does_no_report_work_until_asked_and_times_the_ticks_a_call_committed()
 
     // A windowless game holds no picture, so every read is refused for an unknown session.
     let read = link.request(json!({"request": "frame_costs", "session": 1, "submission": 1}));
-    assert!(read["error"].as_str().unwrap().contains("unknown"), "{read}");
+    assert!(
+        read["error"].as_str().unwrap().contains("unknown"),
+        "{read}"
+    );
     let missing = link.request(json!({"request": "frame_costs"}));
-    assert!(missing["error"].as_str().unwrap().contains("session and submission"));
+    assert!(
+        missing["error"]
+            .as_str()
+            .unwrap()
+            .contains("session and submission")
+    );
 
     let stopped = link.request(json!({"request": "frame_costs", "operation": "stop"}));
     assert_eq!(stopped["result"]["armed"], false);
     let (_, profile) = link.work();
     link.game.step().unwrap();
-    assert_eq!(link.work().1, profile, "stopping costs stops the rule clock");
+    assert_eq!(
+        link.work().1,
+        profile,
+        "stopping costs stops the rule clock"
+    );
     assert!(link.game.__dev_cost_call().is_none());
 }
 

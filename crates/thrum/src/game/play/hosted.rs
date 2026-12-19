@@ -80,10 +80,10 @@ mod camera;
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
 pub(super) mod content;
 mod extraction;
-#[cfg(feature = "ui")]
-pub(in crate::game) mod interface;
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
 mod frame_costs;
+#[cfg(feature = "ui")]
+pub(in crate::game) mod interface;
 #[cfg(feature = "dev")]
 mod pictures;
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -768,9 +768,10 @@ impl Game for Hosted {
             return Some(true);
         }
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
-        return self.dev_frames.as_deref().map(|frames| {
-            frames.active() || frames.costs.lock().expect("frame costs").gpu
-        });
+        return self
+            .dev_frames
+            .as_deref()
+            .map(|frames| frames.active() || frames.costs.lock().expect("frame costs").gpu);
         #[cfg(all(feature = "dev", target_os = "ios"))]
         return self.dev_frames.as_deref().map(DevFrames::active);
         #[cfg(not(feature = "dev"))]
@@ -1161,13 +1162,6 @@ impl World {
         self.game.borrow_mut().digest()
     }
 
-    #[cfg_attr(
-        not(target_os = "macos"),
-        expect(
-            clippy::unused_self,
-            reason = "only the macOS shell writes proof witnesses; the frame loop calls this everywhere"
-        )
-    )]
     /// Keep the rules of this advance's committed ticks for the frame it submits.
     #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
     fn keep_cost_call(&self, game: &TestGame) {
@@ -1178,6 +1172,13 @@ impl World {
         }
     }
 
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(
+            clippy::unused_self,
+            reason = "only the macOS shell writes proof witnesses; the frame loop calls this everywhere"
+        )
+    )]
     fn write_witness(&self, tick: u64) {
         #[cfg(not(target_os = "macos"))]
         let _ = tick;

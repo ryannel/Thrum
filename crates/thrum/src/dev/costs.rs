@@ -558,8 +558,9 @@ fn sprites(completed: &Completed) -> Value {
         },
     });
     if !measured {
-        section["shaded_pixels_reason"] =
-            json!("the sprite pass measures coverage only in frames that request timing; start costs with gpu");
+        section["shaded_pixels_reason"] = json!(
+            "the sprite pass measures coverage only in frames that request timing; start costs with gpu"
+        );
     }
     section
 }

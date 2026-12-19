@@ -88,7 +88,10 @@ impl Mail {
     }
 
     pub(super) fn sheets(&self) -> (Vec<Sheet>, Option<u64>) {
-        let Some(publication) = self.lease.as_ref().and_then(|lease| lease.sheet_publication())
+        let Some(publication) = self
+            .lease
+            .as_ref()
+            .and_then(|lease| lease.sheet_publication())
         else {
             return (Vec::new(), None);
         };
@@ -185,9 +188,11 @@ fn completed(sample: &FrameSample, declared: &[(String, String)]) -> Completed {
                 state: PassState::Timed(pass.nanoseconds),
             })
             .collect();
-        for (name, category) in declared.iter().map(|(n, c)| (n.as_str(), c.as_str())).chain(
-            std::iter::once((RESOLVE, "Readback")),
-        ) {
+        for (name, category) in declared
+            .iter()
+            .map(|(n, c)| (n.as_str(), c.as_str()))
+            .chain(std::iter::once((RESOLVE, "Readback")))
+        {
             if passes.iter().any(|pass| pass.name == name) {
                 continue;
             }

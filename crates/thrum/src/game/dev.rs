@@ -129,7 +129,10 @@ impl TestGame {
         for Envelope { id, request } in link.receive() {
             if let Request::Picture { step } = request
                 && self.hosted
-                && self.dev_link.as_ref().is_some_and(|link| link.picture.is_none())
+                && self
+                    .dev_link
+                    .as_ref()
+                    .is_some_and(|link| link.picture.is_none())
             {
                 if let Err(error) = self.check_picture_steps(step) {
                     let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
