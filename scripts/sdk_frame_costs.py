@@ -252,6 +252,8 @@ class Cdp:
         read_end, self.writer = os.pipe()
         self.replies, write_end = os.pipe()
 
+        # Python's own descriptors are not inherited; dup2 makes 3 and 4 inheritable, and
+        # close_fds would close them again after this runs.
         def plumb():
             os.dup2(read_end, 3)
             os.dup2(write_end, 4)
@@ -260,7 +262,7 @@ class Cdp:
             [CHROME, f"--user-data-dir={profile}", "--remote-debugging-pipe", "--headless=new",
              "--no-first-run", "--no-default-browser-check", "--window-size=960,640",
              "--disable-backgrounding-occluded-windows", "about:blank"],
-            stdin=subprocess.DEVNULL, stdout=log, stderr=log, pass_fds=(read_end, write_end),
+            stdin=subprocess.DEVNULL, stdout=log, stderr=log, close_fds=False,
             preexec_fn=plumb, start_new_session=True)
         os.close(read_end)
         os.close(write_end)
@@ -314,11 +316,19 @@ def hidden_timestamps(tool, game, env, output, folder):
         cdp = None
         try:
             end = time.monotonic() + 1200
-            while not (opened.exists() and opened.read_text().strip()):
+
+            def page():
+                if opened.exists() and opened.read_text().strip():
+                    return opened.read_text().split()
+                printed = (output / "hidden-run.log").read_text()
+                return [line.split("=", 1)[1] for line in printed.splitlines()
+                        if line.startswith("THRUM_GAME_URL=")]
+
+            while not page():
                 assert server.poll() is None, (output / "hidden-run.log").read_text()[-3000:]
                 assert time.monotonic() < end, "thrum run --web opened no page"
                 time.sleep(1)
-            urls = opened.read_text().split()
+            urls = page()
             result["opened"] = urls
             cdp = Cdp(profile, chrome_log)
             page = next(target for target in cdp.send("Target.getTargets")["targetInfos"]
@@ -368,6 +378,10 @@ def run_target(target):
     output = EVIDENCE / TARGETS[target]
     for stale in output.glob("*.png"):
         stale.unlink()
+    # Start from the base fixture, whatever an earlier run left.
+    shutil.rmtree(game / "assets" / "rocks", ignore_errors=True)
+    for stem in ("lib", "rules"):
+        shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
     record = "costs.thrum-rec" if target == "offscreen" else None
     if record:
         (game / record).unlink(missing_ok=True)
