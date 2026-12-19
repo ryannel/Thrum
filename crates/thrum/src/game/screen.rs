@@ -233,9 +233,12 @@ impl TestGame {
         #[cfg(feature = "multiplayer")]
         screen.prediction.draw(dt);
         let looks = screen.looks.get_mut();
-        looks
-            .dressing
-            .retain(|entity, _| world.handle(entity.stable()).is_some());
+        // A clip or a flash outlasts its picture, so its slot is freed with its entity;
+        // a slot only this picture dressed is freed at the next picture's start.
+        looks.dressing.retain(|entity, dressing| {
+            dressing.playing.is_none() && dressing.flash_until.is_none()
+                || world.handle(entity.stable()).is_some()
+        });
         // A scene can draw as many sprites in a picture as it can hold entities.
         looks.sprite_limit = world.capacity();
         let entry = state.scene_entry;

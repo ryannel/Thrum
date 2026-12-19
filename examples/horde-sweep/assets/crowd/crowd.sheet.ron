@@ -1,0 +1,6 @@
+Sheet(
+    grid: (16, 16),
+    unit: 16.0,
+    origin: Center,
+    frames: ["shambler", "lurker", "mote", "mark"],
+)

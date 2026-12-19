@@ -80,6 +80,197 @@ The cooker refuses a field it does not know and a frame name a clip uses but
 `frames` lacks, naming the file and line. Run `thrum check` to see refusals
 without opening a window.
 
+## Turn, squash, mirror and fade a sprite
+
+Four calls cover what a 2D game does to a picture from one frame to the next: rotate it, squash or
+stretch it, mirror it and change its opacity. Each works on a sprite that is an entity's, through
+`Shown<Sprite>`, and on a sprite that is no entity, through `Draw2d::sprite`. No extra art is drawn
+for a heading or a mirror, and no entity is kept for an effect.
+
+| Call | What it does |
+|---|---|
+| `turn(radians)` | Rotates counterclockwise about the sprite's pivot. On an entity's sprite it adds to the entity's own turn. |
+| `scale_xy(x, y)` | Squashes or stretches the width and the height apart, about the pivot. `scale(s)` is `scale_xy(s, s)`. |
+| `flip_x(bool)`, `flip_y(bool)` | Mirrors left to right, or top to bottom, about the pivot. |
+| `alpha(a)` | Multiplies the opacity by `a`, from 0 (see-through) to 1 (unchanged), clamped to that range. |
+
+The pivot is the sheet's `origin`, so a figure cut with `origin: BottomCenter` squashes and turns
+about its feet.
+
+### Dress an entity's sprite
+
+`shown.of(entity)` names one entity's sprite for the current picture. This frame function leans
+each walker into its heading, squashes it as a step lands, mirrors it when it walks left and fades
+a ghost to half opacity:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+pub struct Walker {
+    pub left: bool,
+    pub landing: bool,
+    pub ghost: bool,
+}
+
+fn dress(walkers: Query<'_, (Entity, &Walker)>, mut shown: Shown<'_, Sprite>) {
+    for (entity, walker) in &walkers {
+        let mut sprite = shown.of(entity);
+        sprite.turn(0.1);
+        sprite.flip_x(walker.left);
+        if walker.landing {
+            sprite.scale_xy(1.2, 0.8);
+        }
+        if walker.ghost {
+            sprite.alpha(0.5);
+        }
+    }
+}
+```
+
+Register it with `scene.each_frame(dress)`. A dressed sprite still glides between ticks: the dressing
+changes the picture, not the entity.
+
+### Draw a sprite that is no entity
+
+`draw.sprite(asset, at)` draws a frame of the game's sheets with its pivot at a world place and
+returns a `SpriteDraw`. Chain `turn`, `scale` or `scale_xy`, `flip_x`, `flip_y`, `tint`, `alpha` and
+`layer` on it, and end the statement with `let _ =`, or with `lasting(duration)` to keep it on the
+screen's clock for that long. This sweep turns to one of eight headings and fades from opaque to
+see-through over half a second; the ring goes under the player and the mark over it:
+
+```rust
+use std::f32::consts::FRAC_PI_4;
+use thrum::prelude::*;
+
+const SWEEP: SpriteAsset = SpriteAsset::new("hero/sweep");
+const RING: SpriteAsset = SpriteAsset::new("marks/ring");
+const MARK: SpriteAsset = SpriteAsset::new("marks/mark");
+
+#[derive(Component)]
+pub struct Player {
+    pub heading: u8,
+}
+
+#[derive(Default)]
+pub struct Swing {
+    pub since: Option<f32>,
+}
+
+fn sweep(
+    frame: Frame,
+    players: Query<'_, (&Pose2d, &Player)>,
+    swing: Screen<'_, Swing>,
+    mut draw: Draw2d<'_>,
+) {
+    let Some(since) = swing.since else { return };
+    let life = (frame.seconds() - since) / 0.5;
+    if life >= 1.0 {
+        return;
+    }
+    for (pose, player) in &players {
+        let [x, y] = pose.position;
+        let _ = draw
+            .sprite(SWEEP, vec2(x, y))
+            .turn(f32::from(player.heading) * FRAC_PI_4)
+            .alpha(1.0 - life)
+            .layer(2);
+    }
+}
+
+fn marks(players: Query<'_, &Pose2d, With<Player>>, mut draw: Draw2d<'_>) {
+    for pose in &players {
+        let [x, y] = pose.position;
+        let _ = draw.sprite(RING, vec2(x, y)).layer(-1);
+        let _ = draw.sprite(MARK, vec2(x, y + 1.5)).flip_y(true).layer(3);
+    }
+}
+```
+
+A burst of motes is the same call in a loop: keep where and when the burst started in a `Screen`
+value, as `Swing` keeps its start, and draw each mote at `start + direction * distance` with an alpha
+that falls over its life. Drawing at the player's `Pose2d` keeps a drawn sprite on the player in
+every picture, between ticks too.
+
+### What lasts one picture
+
+Everything a frame function dresses or draws lasts the picture it ran for. `turn`, `scale_xy`,
+`flip_x`, `flip_y`, `alpha`, `tint` and `hide` on `shown.of(entity)` hold for that picture only, so
+call them again in each picture you want them. A drawn sprite is gone in the next picture unless it
+was drawn with `lasting(duration)`, which keeps it as drawn for that long on the screen's clock,
+starting at the first picture that shows it, and through a pause. Only a clip that `play` starts and
+a `flash` outlast their picture.
+
+### How alpha blends
+
+Sprites blend over what is under them with premultiplied alpha. `alpha(0.5)` lets half of what is
+under the sprite through, and the edges of a turned or scaled sprite blend the same way as its
+middle. The opacity drawn is the tint's opacity times `alpha`, so `Color::rgba(1.0, 1.0, 1.0, 0.5)`
+with `alpha(0.5)` draws at a quarter. A sprite at `alpha(0.0)` draws nothing but still takes its
+place in the order.
+
+### How a drawn sprite is ordered
+
+A drawn sprite is drawn in the same draw as the world's sprites and ordered as they are: a lower
+`layer` under a higher one, and within a layer by its place, as entity sprites are. Its layer
+defaults to a `Sprite`'s. Put a ring or a decal on a layer under the bodies and a mark that must
+cover a body on a layer over them. Drawn sprites at one place and layer keep the order they were
+drawn in.
+
+### Past the scene's limit
+
+A scene draws at least as many sprites in a picture as `Game::max_entities` allows it entities. A
+draw past that is dropped for that picture: it never panics, the rest still draw, and the screen's
+diagnostics name the number dropped and the limit. Draw fewer, give lasting sprites shorter times,
+or raise `Game::max_entities`.
+
+### Read them in a test
+
+The test screen reports each picture's looks. `sprite_look(entity)` gives an entity's sprite as a
+`SpriteLook` with the `turn`, `scale`, `flip_x`, `flip_y`, `tint`, `alpha` and `layer` the picture
+gave it, and `drawn_sprites()` each sprite drawn with no entity as a `DrawnSprite`, its place `at`
+and its `look`.
+
+```rust
+use thrum::prelude::*;
+
+const GHOST: SpriteAsset = SpriteAsset::new("hero/ghost");
+const MOTE: SpriteAsset = SpriteAsset::new("marks/mote");
+
+#[derive(Component)]
+pub struct Ghost;
+
+fn haunt(ghosts: Query<'_, (Entity, &Pose2d), With<Ghost>>, mut shown: Shown<'_, Sprite>, mut draw: Draw2d<'_>) {
+    for (entity, pose) in &ghosts {
+        let mut sprite = shown.of(entity);
+        sprite.scale_xy(1.2, 0.8);
+        sprite.alpha(0.5);
+        let [x, y] = pose.position;
+        let _ = draw.sprite(MOTE, vec2(x, y + 1.0)).flip_y(true).layer(2);
+    }
+}
+
+#[test]
+fn the_ghost_is_squashed_and_faded() -> Result {
+    let mut game = Game::new("Haunt")
+        .component::<Ghost>()
+        .scene(|scene: &mut Scene| {
+            scene.each_frame(haunt);
+        })
+        .test()?;
+    let ghost = game.spawn((Transform2d::at(0, 0), Sprite::new(GHOST), Ghost))?;
+    game.step()?;
+    game.screen().advance(seconds(0.02))?;
+    let look = game.screen().sprite_look(ghost).expect("the ghost has a sprite");
+    assert_eq!(look.scale, [1.2, 0.8]);
+    assert!((look.alpha - 0.5).abs() < 1e-6);
+    let drawn = game.screen().drawn_sprites();
+    assert_eq!(drawn.len(), 1);
+    assert!(drawn[0].look.flip_y);
+    Ok(())
+}
+```
+
 ## Shade the world sprites
 
 Save this function in `assets/tint.wgsl`. It swaps red and blue while keeping alpha and green.

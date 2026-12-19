@@ -1,0 +1,6 @@
+Sheet(
+    grid: (16, 24),
+    unit: 16.0,
+    origin: BottomCenter,
+    frames: ["stand"],
+)

@@ -1,0 +1,44 @@
+//! The cost record of a picture: the CPU to prepare it (the frame functions, the SDK's picture and
+//! the renderer's preparation), its sprite pass's GPU time and the sprite pass's counts, read from
+//! a completed frame. The Mac recorder (`mac/costs.rs`) and the page's `window.thrum.costs` write
+//! the same row, so RENDER-2D's cost account reads one shape from both targets.
+
+use thrum_render::{runtime::FrameSample, timing::SceneGpuTimings};
+
+/// One completed picture's identity, timings and sprite counts.
+pub(super) fn row(frame: &FrameSample) -> serde_json::Value {
+    let stats = frame.sprites;
+    let timing = frame.gpu_pass_ns.as_ref();
+    serde_json::json!({
+        "tick": frame.tick,
+        "submission": frame.submission_order,
+        "new_tick": frame.completed_ticks > 0,
+        "alpha": frame.presentation_alpha,
+        "extent": frame.render_extent,
+        "render_cpu_ns": frame.render_cpu.as_nanos(),
+        "extract_cpu_ns": frame.extract_cpu.as_nanos(),
+        "upload_cpu_ns": frame.upload_cpu.as_nanos(),
+        "encode_cpu_ns": frame.encode_cpu.as_nanos(),
+        "frame_cpu_ns": frame.wall.as_nanos(),
+        "sprite_gpu_ns": timing.and_then(|timing| timing.get("sprites")),
+        "frame_gpu_ns": timing.and_then(SceneGpuTimings::timed_pass_span_nanoseconds),
+        "timing_submission": timing
+            .and_then(SceneGpuTimings::frame)
+            .map(|timed| timed.submission_order),
+        "timing_requested": frame.timing_requested,
+        "timing_fault": frame.timing_fault,
+        "world_rows": stats.map(|s| s.world_rows),
+        "frame_rows": stats.map(|s| s.frame_rows),
+        "appearance_changes": stats.map(|s| s.appearance_changes),
+        "dropped_appearance_changes": stats.map(|s| s.dropped_appearance_changes),
+        "pending_sheet_rows": stats.map(|s| s.pending_sheet_rows),
+        "missing_frame_rows": stats.map(|s| s.missing_frame_rows),
+        "draws": stats.map(|s| s.draws),
+        "shaded_pixels": stats.map(|s| s.shaded_pixels),
+        "order_cpu_ns": stats.map(|s| s.order_cpu.as_nanos()),
+        "world_upload_rows": stats.map(|s| s.world_upload_rows),
+        "world_upload_bytes": stats.map(|s| s.world_upload_bytes),
+        "upload_bytes": frame.uploaded_bytes,
+        "dropped_presentation": frame.dropped_presentation,
+    })
+}

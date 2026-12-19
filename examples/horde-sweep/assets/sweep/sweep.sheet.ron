@@ -1,0 +1,6 @@
+Sheet(
+    grid: (80, 80),
+    unit: 16.0,
+    origin: Center,
+    frames: ["arc"],
+)

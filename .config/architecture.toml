@@ -135,6 +135,10 @@ ticks = 240
 manifest = "examples/rockfall/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
+[packages.horde-sweep]
+manifest = "examples/horde-sweep/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
 [packages.skylark]
 manifest = "examples/skylark/Cargo.toml"
 rule_package = true

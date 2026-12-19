@@ -149,6 +149,9 @@ pub(super) struct Hosted {
     #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
     ticket_clipboard: TicketClipboard,
     pad: Option<Box<dyn PadRoute>>,
+    /// The cost rows of completed pictures, while the page's `window.thrum.costs` records them.
+    #[cfg(target_arch = "wasm32")]
+    costs: Option<Vec<serde_json::Value>>,
 }
 
 /// A shell's gamepad route: the pad's current reading each frame, and the sink for rumble.
@@ -277,7 +280,20 @@ impl Hosted {
             #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
             ticket_clipboard: Arc::default(),
             pad: None,
+            #[cfg(target_arch = "wasm32")]
+            costs: None,
         })
+    }
+
+    /// Start or stop recording cost rows, with GPU timing, and hand back the rows recorded since
+    /// the last call.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn record_costs(&mut self, on: bool) -> Vec<serde_json::Value> {
+        let rows = self.costs.take().unwrap_or_default();
+        if on {
+            self.costs = Some(Vec::new());
+        }
+        rows
     }
 
     /// Read the shell's gamepad route each frame and send it the game's rumble.
@@ -506,6 +522,7 @@ impl Hosted {
             assets,
             retained: RefCell::new(Retained::new(capacity, sprite_capacity, tile_capacity)),
             reload_generation: 0,
+            dropped_drawn: 0,
         };
         #[cfg(target_os = "macos")]
         if let Some(mut file) = world.window_record.as_ref() {
@@ -735,13 +752,25 @@ impl Game for Hosted {
         self.dev_front.is_some()
     }
 
-    #[cfg(feature = "dev")]
+    #[cfg(any(feature = "dev", target_arch = "wasm32"))]
     fn frame_timing_demand(&self) -> Option<bool> {
-        self.dev_frames.as_deref().map(DevFrames::active)
+        #[cfg(target_arch = "wasm32")]
+        if self.costs.is_some() {
+            return Some(true);
+        }
+        #[cfg(feature = "dev")]
+        return self.dev_frames.as_deref().map(DevFrames::active);
+        #[cfg(not(feature = "dev"))]
+        None
     }
 
-    #[cfg(feature = "dev")]
+    #[cfg(any(feature = "dev", target_arch = "wasm32"))]
     fn observe_frame(&mut self, sample: &thrum_render::runtime::FrameSample) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(rows) = &mut self.costs {
+            rows.push(super::costs::row(sample));
+        }
+        #[cfg(feature = "dev")]
         if let Some(frames) = &self.dev_frames
             && frames.active()
             && sample.timing_requested
@@ -1093,6 +1122,12 @@ pub(super) struct World {
 }
 
 impl World {
+    /// The committed world's digest, as a test game's `digest` reads it.
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    pub(super) fn digest(&self) -> u64 {
+        self.game.borrow_mut().digest()
+    }
+
     #[cfg_attr(
         not(target_os = "macos"),
         expect(
@@ -1710,6 +1745,8 @@ pub(super) struct Source {
     assets: AssetReader,
     retained: RefCell<Retained>,
     reload_generation: u64,
+    /// Sprites drawn with no entity that the scene's limit refused, over the run.
+    dropped_drawn: u64,
 }
 
 struct Picture {
@@ -1720,6 +1757,12 @@ struct Picture {
 }
 
 impl Source {
+    /// Sprites drawn with no entity that the scene's limit refused, over the run.
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    pub(super) const fn dropped_drawn(&self) -> u64 {
+        self.dropped_drawn
+    }
+
     #[cfg(all(feature = "ui", target_os = "ios"))]
     pub(super) fn set_interface_output(&self, output: thrum_app::OutputMetrics) {
         if let Some(interface) = &self.interface {
@@ -2070,6 +2113,7 @@ impl Source {
                 hidden: dressing.is_some_and(|value| value.hidden),
             });
         }
+        self.dropped_drawn += u64::from(looks.dropped_sprites);
         // Sprites that are no entity are frame rows of the one sprite draw.
         for drawn in &looks.sprites {
             let Some(frame) = self.assets.catalog.frames.get(&drawn.asset.id) else {

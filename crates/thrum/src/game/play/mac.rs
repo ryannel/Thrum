@@ -1,4 +1,5 @@
 use std::{
+    ops::ControlFlow,
     path::Path,
     time::{Duration, Instant},
 };
@@ -9,6 +10,7 @@ use thrum_render::capabilities::{DeviceRecipe, OpenedDevice};
 use super::{Game, hosted::Hosted};
 
 mod capture;
+mod costs;
 #[cfg(feature = "dev")]
 mod dev_session;
 #[cfg(feature = "dev")]
@@ -96,7 +98,7 @@ fn use_trace_content(game: &mut Game, records: Option<&Path>) -> Result {
     Ok(())
 }
 
-fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
+fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
     let name = game.description.name.clone();
     #[cfg_attr(
         not(feature = "sound"),
@@ -109,7 +111,7 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
         assets.sound_tap =
             crate::sound::output::Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
     }
-    let output = options.entry_output;
+    let output = options.entry_output.take();
     let package = game
         .description
         .rules_module
@@ -150,7 +152,7 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
         start_match(game, true)?
     } else if live_local == Some(false) {
         game.test()?
-    } else if let Some(replay) = options.replay {
+    } else if let Some(replay) = options.replay.take() {
         #[cfg(feature = "dev")]
         use_trace_content(&mut game, options.trace_content.as_deref())?;
         game.open_recording(crate::Recording::read(replay)?)?
@@ -160,7 +162,7 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
             .as_ref()
             .and_then(|path| super::scene_entry::read(path.as_os_str()));
         game.start_for_tool(options.scene.as_deref(), resume)?
-    } else if let Some(scene) = options.scene {
+    } else if let Some(scene) = options.scene.take() {
         game.start_authored(&scene)?
     } else {
         game.test()?
@@ -189,7 +191,7 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
     if let Some(path) = settings {
         game.use_settings_file(path)?;
     }
-    if let Some(path) = options.record {
+    if let Some(path) = options.record.take() {
         game.record_to_file(&path)?;
     }
     #[cfg(feature = "dev")]
@@ -209,7 +211,7 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
             game.pause();
             game.step()?;
         }
-        if let Some(address) = options.dev_link {
+        if let Some(address) = options.dev_link.take() {
             game.__dev_connect(address)?;
         }
         game
@@ -221,7 +223,7 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
     }
     let source = assets.store.clone().map(Into::into);
     #[cfg(feature = "multiplayer")]
-    let mut hosted = if let Some(table) = options.table {
+    let mut hosted = if let Some(table) = options.table.take() {
         use super::super::multiplayer::live::RunningGame;
         let identity = game.match_identity()?;
         let running = match table {
@@ -241,29 +243,10 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
     }
     // Every Mac run, windowed or captured, reads the pad through the same route.
     hosted.use_pad(Box::new(pad::MacPad::open(&options.pad)));
-    #[cfg(feature = "dev")]
-    if options.dev_offscreen {
-        return dev_session::run(hosted, options.shot_size.unwrap_or([960, 540]))
-            .map_err(|error| Error::invalid(name, error.to_string()));
-    }
-    if let Some(output) = options.capture {
-        return capture::record(
-            hosted,
-            &output,
-            options.realtime,
-            options.capture_plan.as_deref(),
-        )
-        .map_err(|error| Error::invalid(name, error.to_string()));
-    }
-    if let Some(output) = options.shot {
-        return shot(
-            hosted,
-            &output,
-            options.shot_witness.as_deref(),
-            options.shot_size.unwrap_or([960, 540]),
-        )
-        .map_err(|error| Error::invalid(name, error.to_string()));
-    }
+    let mut hosted = match offscreen(hosted, &mut options) {
+        ControlFlow::Break(ran) => return ran.map_err(|error| Error::invalid(name, error)),
+        ControlFlow::Continue(hosted) => hosted,
+    };
     if let Some((path, prove_pointer)) = options.window_witness {
         hosted
             .watch_window(&path, prove_pointer)
@@ -296,6 +279,50 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
         thrum_app::run_until_closed(config, || Ok::<_, Error>(hosted));
     }
     Ok(())
+}
+
+/// Run the game without a window when the launch asks for an offscreen run, or hand it back.
+fn offscreen(
+    hosted: Hosted,
+    options: &mut LaunchOptions,
+) -> ControlFlow<std::result::Result<(), String>, Hosted> {
+    #[cfg(feature = "dev")]
+    if options.dev_offscreen {
+        return ControlFlow::Break(
+            dev_session::run(hosted, options.shot_size.unwrap_or([960, 540]))
+                .map_err(|error| error.to_string()),
+        );
+    }
+    if let Some(output) = options.costs.take() {
+        return ControlFlow::Break(
+            costs::record(hosted, &output, options.shot_size.unwrap_or([1920, 1080]))
+                .map_err(|error| error.to_string()),
+        );
+    }
+    if let Some(output) = options.capture.take() {
+        return ControlFlow::Break(
+            capture::record(
+                hosted,
+                &output,
+                options.realtime,
+                options.capture_plan.as_deref(),
+                options.shot_size.unwrap_or([640, 360]),
+            )
+            .map_err(|error| error.to_string()),
+        );
+    }
+    if let Some(output) = options.shot.take() {
+        return ControlFlow::Break(
+            shot(
+                hosted,
+                &output,
+                options.shot_witness.as_deref(),
+                options.shot_size.unwrap_or([960, 540]),
+            )
+            .map_err(|error| error.to_string()),
+        );
+    }
+    ControlFlow::Continue(hosted)
 }
 
 #[cfg(feature = "multiplayer")]
@@ -343,6 +370,7 @@ struct LaunchOptions {
     shot_size: Option<[u32; 2]>,
     capture: Option<std::path::PathBuf>,
     capture_plan: Option<std::path::PathBuf>,
+    costs: Option<std::path::PathBuf>,
     window_witness: Option<(std::path::PathBuf, bool)>,
     realtime: bool,
     pad: pad::PadProof,
@@ -426,6 +454,7 @@ impl LaunchOptions {
                     options.realtime = true;
                 }
                 "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
+                "--thrum-costs" => options.costs = Some(value.into()),
                 "--thrum-pad-script" => options.pad.script = Some(value.into()),
                 "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
                 #[cfg(feature = "sound")]

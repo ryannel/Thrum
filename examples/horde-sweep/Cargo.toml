@@ -1,0 +1,22 @@
+[package]
+name = "horde-sweep"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A top-down horde scene whose sweeps, motes, ring and mark are drawn with the Thrum SDK's sprite calls"
+autotests = false
+
+[features]
+# Count GPU objects in the cost record that RENDER-2D's WP10 takes with `--thrum-costs`.
+creation-counters = ["thrum/creation-counters"]
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

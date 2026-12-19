@@ -6,6 +6,9 @@ crowd-2d-run::it	input_route::local_and_codec_frames_commit_the_retained_slice	c
 crowd-2d::it	swept_hit::crossing_whole_enemy_hits_while_endpoint_misses	cpu	workspace	examples/crowd-2d/tests/swept_hit.rs
 crowd-2d::retained_slice	the_crowd_matches_the_retained_corrected_timeline	cpu	workspace	examples/crowd-2d/tests/retained_slice.rs
 crowd-sdk::it	retained::trace_slice_and_witnesses	cpu	workspace	examples/crowd-sdk/tests/retained.rs
+horde-sweep::it	a_sweep_turns_to_the_heading_fades_and_bursts_motes	cpu	workspace	examples/horde-sweep/tests/it.rs
+horde-sweep::it	the_cost_arms_dress_or_draw_every_body	cpu	workspace	examples/horde-sweep/tests/it.rs
+horde-sweep::it	the_figure_squashes_about_its_feet_and_returns	cpu	workspace	examples/horde-sweep/tests/it.rs
 match-proof::it	faults::a_match_keeps_stepping_through_join_reconnect_repair_and_a_stalled_link	cpu	workspace	examples/match-proof/tests/faults.rs
 match-proof::it	listen_host::listen_player_flows_through_the_shared_set	cpu	workspace	examples/match-proof/tests/listen_host.rs
 match-proof::it	prediction_isolated::owned_resource_corrects_a_stationary_controller	cpu	workspace	examples/match-proof/tests/prediction_isolated.rs

@@ -1,4 +1,9 @@
-use std::{cell::RefCell, collections::BTreeMap, marker::PhantomData};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    hash::{BuildHasherDefault, Hasher},
+    marker::PhantomData,
+};
 
 use crate::{
     Data, Entity, Num, Seconds, Vec2,
@@ -346,6 +351,33 @@ pub(crate) struct Dressing {
 }
 
 impl Dressing {
+    /// Nothing dresses the sprite: it shows as the world gives it.
+    fn is_plain(&self) -> bool {
+        self.playing.is_none()
+            && self.flash_until.is_none()
+            && self.scale.is_none()
+            && self.offset.is_none()
+            && self.tint.is_none()
+            && self.turn.is_none()
+            && self.alpha.is_none()
+            && !self.flip
+            && !self.flip_y
+            && !self.hidden
+    }
+
+    /// Clear what lasts one picture; a clip and a flash outlast it.
+    fn clear_picture(&mut self, time: f32) {
+        self.flash_until = self.flash_until.filter(|&until| until > time);
+        self.scale = None;
+        self.offset = None;
+        self.tint = None;
+        self.turn = None;
+        self.alpha = None;
+        self.flip = false;
+        self.flip_y = false;
+        self.hidden = false;
+    }
+
     /// The picture's colour for a sprite whose world colour is `own`: the picture's
     /// tint where it set one, its opacity multiplied by the picture's alpha.
     #[cfg_attr(
@@ -422,9 +454,102 @@ impl Burst {
     }
 }
 
+/// Hashes an entity's identity, which is already well mixed, with one multiply.
+#[derive(Default)]
+pub(crate) struct IdentityHasher(u64);
+
+impl Hasher for IdentityHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(byte)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        }
+    }
+
+    fn write_u128(&mut self, value: u128) {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the halves are folded on purpose"
+        )]
+        let folded = (value as u64) ^ ((value >> 64) as u64);
+        self.0 = (self.0 ^ folded).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+}
+
+/// The dressings of one screen, one slot per dressed entity.
+///
+/// A frame function dressing thousands of sprites each picture finds each entity's
+/// slot once per `Shown::of` and writes its fields straight into it. Slots outlive
+/// the picture that cleared them, so an entity dressed every picture keeps its slot;
+/// a slot left plain for a whole picture is freed at the next picture's start.
+#[derive(Default)]
+pub(crate) struct Dressings {
+    index: HashMap<Entity, u32, BuildHasherDefault<IdentityHasher>>,
+    slots: Vec<(Entity, Dressing)>,
+}
+
+impl Dressings {
+    /// The entity's dressing in the current picture, if anything dresses it.
+    pub(crate) fn get(&self, entity: &Entity) -> Option<&Dressing> {
+        let slot = *self.index.get(entity)?;
+        let (_, dressing) = &self.slots[slot as usize];
+        (!dressing.is_plain()).then_some(dressing)
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn contains_key(&self, entity: &Entity) -> bool {
+        self.get(entity).is_some()
+    }
+
+    /// The dressed entities, in the order they were first dressed.
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &Entity> + '_ {
+        self.slots
+            .iter()
+            .filter(|(_, dressing)| !dressing.is_plain())
+            .map(|(entity, _)| entity)
+    }
+
+    /// The entity's slot, made when it has none.
+    fn slot(&mut self, entity: Entity) -> u32 {
+        let slots = &mut self.slots;
+        *self.index.entry(entity).or_insert_with(|| {
+            slots.push((entity, Dressing::default()));
+            u32::try_from(slots.len() - 1).expect("a screen dresses fewer than 2^32 sprites")
+        })
+    }
+
+    fn at(&mut self, slot: u32) -> &mut Dressing {
+        &mut self.slots[slot as usize].1
+    }
+
+    /// Keep the slots `keep` accepts.
+    pub(crate) fn retain(&mut self, mut keep: impl FnMut(&Entity, &mut Dressing) -> bool) {
+        let mut slot = 0;
+        while slot < self.slots.len() {
+            let (entity, dressing) = &mut self.slots[slot];
+            if keep(entity, dressing) {
+                slot += 1;
+                continue;
+            }
+            let gone = *entity;
+            self.index.remove(&gone);
+            self.slots.swap_remove(slot);
+            if let Some((moved, _)) = self.slots.get(slot) {
+                self.index.insert(
+                    *moved,
+                    u32::try_from(slot).expect("a screen dresses fewer than 2^32 sprites"),
+                );
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Looks {
-    pub(crate) dressing: BTreeMap<Entity, Dressing>,
+    pub(crate) dressing: Dressings,
     pub(crate) bursts: Vec<Burst>,
     /// Sprites drawn with no entity, in the order they were drawn.
     pub(crate) sprites: Vec<Drawn>,
@@ -461,16 +586,10 @@ impl Looks {
         });
         self.dropped_sprites = 0;
         self.dressing.retain(|_, dressing| {
-            dressing.flash_until = dressing.flash_until.filter(|&until| until > time);
-            dressing.scale = None;
-            dressing.offset = None;
-            dressing.tint = None;
-            dressing.turn = None;
-            dressing.alpha = None;
-            dressing.flip = false;
-            dressing.flip_y = false;
-            dressing.hidden = false;
-            dressing.playing.is_some() || dressing.flash_until.is_some()
+            // A slot no frame function dressed in the last picture is freed.
+            let kept = !dressing.is_plain();
+            dressing.clear_picture(time);
+            kept
         });
     }
 
@@ -638,7 +757,7 @@ impl Shown<'_, Sprite> {
     /// ```
     pub fn of(&mut self, entity: Entity) -> ShownSprite<'_> {
         ShownSprite {
-            entity,
+            slot: self.looks.borrow_mut().dressing.slot(entity),
             looks: self.looks,
             time: self.time,
         }
@@ -666,7 +785,8 @@ impl FrameArgument for Shown<'_, Sprite> {
 /// }
 /// ```
 pub struct ShownSprite<'a> {
-    entity: Entity,
+    /// The entity's dressing slot, found once when the sprite is named.
+    slot: u32,
     looks: &'a RefCell<Looks>,
     time: f32,
 }
@@ -679,7 +799,7 @@ impl ShownSprite<'_> {
     /// ```
     pub fn play(&mut self, clip: ClipAsset) {
         let mut looks = self.looks.borrow_mut();
-        let dressing = looks.dressing.entry(self.entity).or_default();
+        let dressing = looks.dressing.at(self.slot);
         if dressing.playing.is_none_or(|playing| playing.clip != clip) {
             dressing.playing = Some(Playing {
                 clip,
@@ -694,12 +814,7 @@ impl ShownSprite<'_> {
     /// fn light(sprite: &mut thrum::ShownSprite) { sprite.tint(thrum::Color::WHITE); }
     /// ```
     pub fn tint(&mut self, tint: Color) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .tint = Some(tint);
+        self.looks.borrow_mut().dressing.at(self.slot).tint = Some(tint);
     }
 
     /// Light the sprite white for a duration on the screen's clock.
@@ -708,12 +823,8 @@ impl ShownSprite<'_> {
     /// fn hit(sprite: &mut thrum::ShownSprite) { sprite.flash(thrum::seconds(0.3)); }
     /// ```
     pub fn flash(&mut self, duration: Seconds) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .flash_until = Some(self.time + duration.num().float().max(0.0));
+        self.looks.borrow_mut().dressing.at(self.slot).flash_until =
+            Some(self.time + duration.num().float().max(0.0));
     }
 
     /// Multiply both axes about the sprite's pivot for this picture.
@@ -722,12 +833,7 @@ impl ShownSprite<'_> {
     /// fn stretch(sprite: &mut thrum::ShownSprite) { sprite.scale(2.0); }
     /// ```
     pub fn scale(&mut self, multiplier: f32) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .scale = Some([multiplier; 2]);
+        self.looks.borrow_mut().dressing.at(self.slot).scale = Some([multiplier; 2]);
     }
 
     /// Displace the sprite's pivot along the world axes for this picture.
@@ -736,12 +842,7 @@ impl ShownSprite<'_> {
     /// fn lean(sprite: &mut thrum::ShownSprite) { sprite.offset([0.25, 0.0]); }
     /// ```
     pub fn offset(&mut self, displacement: [f32; 2]) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .offset = Some(displacement);
+        self.looks.borrow_mut().dressing.at(self.slot).offset = Some(displacement);
     }
 
     /// Reflect the sprite on the X axis for this picture.
@@ -750,12 +851,7 @@ impl ShownSprite<'_> {
     /// fn left(sprite: &mut thrum::ShownSprite) { sprite.flip_x(true); }
     /// ```
     pub fn flip_x(&mut self, flip: bool) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .flip = flip;
+        self.looks.borrow_mut().dressing.at(self.slot).flip = flip;
     }
 
     /// Turn (rotate) the sprite counterclockwise by an angle in radians for this picture,
@@ -768,12 +864,7 @@ impl ShownSprite<'_> {
     /// }
     /// ```
     pub fn turn(&mut self, radians: f32) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .turn = Some(radians);
+        self.looks.borrow_mut().dressing.at(self.slot).turn = Some(radians);
     }
 
     /// Scale (squash or stretch) the sprite's width and height separately about its pivot,
@@ -783,12 +874,7 @@ impl ShownSprite<'_> {
     /// fn land(sprite: &mut thrum::ShownSprite) { sprite.scale_xy(1.2, 0.8); }
     /// ```
     pub fn scale_xy(&mut self, x: f32, y: f32) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .scale = Some([x, y]);
+        self.looks.borrow_mut().dressing.at(self.slot).scale = Some([x, y]);
     }
 
     /// Mirror the sprite top to bottom about its pivot for this picture.
@@ -797,12 +883,7 @@ impl ShownSprite<'_> {
     /// fn upside_down(sprite: &mut thrum::ShownSprite) { sprite.flip_y(true); }
     /// ```
     pub fn flip_y(&mut self, flip: bool) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .flip_y = flip;
+        self.looks.borrow_mut().dressing.at(self.slot).flip_y = flip;
     }
 
     /// Multiply the sprite's opacity by `alpha`, from 0 (clear) to 1 (unchanged), for this
@@ -812,12 +893,7 @@ impl ShownSprite<'_> {
     /// fn fade(sprite: &mut thrum::ShownSprite) { sprite.alpha(0.5); }
     /// ```
     pub fn alpha(&mut self, alpha: f32) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .alpha = Some(opacity(alpha));
+        self.looks.borrow_mut().dressing.at(self.slot).alpha = Some(opacity(alpha));
     }
 
     /// Hide the sprite for this picture.
@@ -826,12 +902,7 @@ impl ShownSprite<'_> {
     /// fn hide(sprite: &mut thrum::ShownSprite) { sprite.hide(); }
     /// ```
     pub fn hide(&mut self) {
-        self.looks
-            .borrow_mut()
-            .dressing
-            .entry(self.entity)
-            .or_default()
-            .hidden = true;
+        self.looks.borrow_mut().dressing.at(self.slot).hidden = true;
     }
 }
 

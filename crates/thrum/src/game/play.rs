@@ -10,6 +10,10 @@ mod mac;
 #[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]
 mod scene_entry;
 
+// The cost record's row, shared by the Mac host and the web page.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+mod costs;
+
 #[cfg(target_arch = "wasm32")]
 pub(super) mod web;
 

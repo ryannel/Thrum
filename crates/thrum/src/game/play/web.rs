@@ -422,6 +422,30 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     });
     set(&api, "witness", &witness.into_js_value());
     let state = Rc::clone(&page);
+    // RENDER-2D's cost record: `costs(true)` starts recording each completed picture's cost row
+    // with GPU timing, and each call returns the rows since the last with the world's digest, the
+    // sprites the scene's limit refused, the compiled passes and the last submission's number;
+    // `costs(false)` stops.
+    let costs =
+        Closure::<dyn FnMut(bool) -> std::result::Result<String, JsValue>>::new(move |on| {
+            let mut page = state.borrow_mut();
+            let rows = page.game.record_costs(on);
+            let host = page.shell.host();
+            let passes: Vec<String> = host.scene_graph().map_or_else(
+                |_| Vec::new(),
+                |graph| graph.pass_names().map(str::to_owned).collect(),
+            );
+            let report = serde_json::json!({
+                "rows": rows,
+                "digest": format!("{:016x}", host.world().digest()),
+                "dropped_drawn": host.source().dropped_drawn(),
+                "passes": passes,
+                "last_submission": host.last_submission(),
+            });
+            serde_json::to_string(&report).map_err(js)
+        });
+    set(&api, "costs", &costs.into_js_value());
+    let state = Rc::clone(&page);
     let rewind = Closure::<dyn FnMut(u32)>::new(move |ticks| {
         state
             .borrow()

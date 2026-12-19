@@ -9,6 +9,7 @@ Pose3d = "3D: the book teaches no 3D until 3D games are built"
 Rot3 = "3D: the book teaches no 3D until 3D games are built"
 
 [features]
+creation-counters = "counts the GPU objects the renderer creates, for an engine cost proof that shows none are made after the first pictures; the engine's proofs turn it on, not a game maker"
 
 [commands]
 
