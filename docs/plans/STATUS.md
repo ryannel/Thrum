@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-25 of 51 modules done · 24 in progress · 2 to come
+24 of 51 modules done · 25 in progress · 2 to come
 
 ### Needs you now
 
@@ -161,6 +161,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RENDER-2D assumes: A 2D game gets the EDR surface only when it says so, with the one declaration a 3D game makes. The ([plan](RENDER-2D/PLAN.md))
 - RENDER-2D assumes: Stable overlap matters more than exact height order for sprites within the sort band. ([plan](RENDER-2D/PLAN.md))
 - RENDER-2D assumes: The lead treats a visible pulse in fine patterns during ordinary scrolling as a shipped-game ([plan](RENDER-2D/PLAN.md))
+- RENDER-2D assumes: The sprite essentials are the five the task names: a sprite that turns, scales on each axis, ([plan](RENDER-2D/PLAN.md))
+- RENDER-2D assumes: "At the 10,000-sprite crowd's cost or better" means the same one draw and the same row record, ([plan](RENDER-2D/PLAN.md))
+- RENDER-2D assumes: The new calls are named `turn`, `scale_xy`, `flip_y`, `alpha`, `Color::rgba` and `layer`, beside ([plan](RENDER-2D/PLAN.md))
+- RENDER-2D assumes: A turn, a squash or a fade set by a frame function is one screen's, for one picture. A fade ([plan](RENDER-2D/PLAN.md))
 - SESSION assumes: aim for about 2 s per fast test when run alone on a quiet Mac. The owner can revise this target. ([plan](SESSION/PLAN.md))
 - SESSION assumes: a world that steps when a match says is engine work, so it is built here (WP7) with the reference crowd in a window, and not later inside the game. It is the one work package of this module that needs the GPU, and it waits for `RENDER-2D` WP5. ([plan](SESSION/PLAN.md))
 - SESSION assumes: when a connection hiccups, the crowd on that player's screen holds still, then carries on from where it stopped, up to a tenth faster than normal until it has caught up. A player more than about half a second behind sees the crowd skip forward once instead, with a notice the game can show. Nothing is drawn ahead of what the host has confirmed. ([plan](SESSION/PLAN.md))
@@ -528,11 +532,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Input trace (the planner chose the name)
 - A name in the glossary waits for your agreement: Ground selection (the builder chose the name)
 - A name in the glossary waits for your agreement: Stitch (the builder chose the name)
+- A name in the glossary waits for your agreement: Drawn sprite (the planner chose the name)
 
 ### Now and next
 
 - The display goes back to sleep as soon as no run needs it and the owner is away (PLATFORM-RUNTIME-MAC WP20): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - Static meshes outside the camera cost no main-view work while keeping shadows and reflections (COOKED-DRAW WP8): Ready for Review · [plan](COOKED-DRAW/PLAN.md)
+- RENDER-2D's design: Design Ready for Review · [design](RENDER-2D/DESIGN.md) · [plan](RENDER-2D/PLAN.md)
 - A rule that only enables, disables or moves an entity cannot make the next rule alias a component, and a game steps again after a level callback is refused (GAME-SDK WP47): Ready for Review · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link (MATCH-HOSTING WP3): Not Started · [plan](MATCH-HOSTING/PLAN.md)
@@ -657,7 +663,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay | Done 16 Dec |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth | Done 30 Nov |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | Design Ready for Review |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
