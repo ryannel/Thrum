@@ -276,7 +276,7 @@
     {
       "id": "WP7",
       "name": "The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As quick to read as the platform support page of the rustc book: a reader finds the row, knows in a word where the capability stands on each target, and follows one pointer to the proof. Nothing in it tells how the status was reached.",
       "items": [
         {
@@ -286,8 +286,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEAD-TOOLS/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -297,8 +297,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEAD-TOOLS/WP7-review.md"
         },
         {
           "id": "WP7.3",
@@ -308,8 +308,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEAD-TOOLS/WP7-review.md"
         },
         {
           "id": "WP7.4",
@@ -318,8 +318,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEAD-TOOLS/WP7-review.md"
         },
         {
           "id": "WP7.5",
@@ -329,8 +329,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEAD-TOOLS/WP7-review.md"
         },
         {
           "id": "WP7.6",
@@ -339,8 +339,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEAD-TOOLS/WP7-review.md"
         }
       ],
       "failed_reviews": 0,
