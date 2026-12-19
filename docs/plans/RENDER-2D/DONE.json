@@ -978,7 +978,7 @@
     {
       "id": "WP10",
       "name": "A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "Effects in a crowd as Halls of Torment and Vampire Survivors show them: a weapon sweep that turns with its wielder and fades over the bodies it crosses, death effects in the thick of the horde, a ring under the hero and marks that stay on their bodies, smooth at the display's refresh. The reference is for how the effects move, layer and blend. It is not for the art, which is the builder's own and simple. Judged in words, in the running scene, never against an image. Cost is the plain scene's, measured beside it in one run as the design's cost account defines.",
       "items": [
         {
@@ -1031,17 +1031,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "WP10.5 needs the lead to commission a fresh reader session with the design's task (see WP10-handoff.md) and keep its transcript, file-access log and game in `.orchestrate/evidence/RENDER-2D/WP10/reader/`; a builder then records WP10.5 from that.",
-        "work": {
-          "commit": "bb18f721d7b006098173e99c2687d1ee7690ba7d",
-          "branch": "build/render-2d",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/RENDER-2D/WP10-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
