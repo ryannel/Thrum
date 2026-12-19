@@ -538,3 +538,11 @@
   with the sprites guide's test example run once as printed, because it too has only been compiled here. The
   design's handoff now asks for doc examples that pass when run. WP8 to WP10 are Done and shrink to their
   headings in the plan file. No item of a Done work package changed.
+- 2026-12-19 WP11 built. `TestScreen::sprite_look`'s example now registers `Sprite` with
+  `Game::component::<Sprite>()` and still spawns a sprite, takes a picture and reads its look; `llms-full.txt`
+  is regenerated to match. `scripts/test_sdk_guides.py --run PAGE` runs a chapter's Rust blocks as tests
+  exactly as printed, beside the existing compile-only mode. Verified: the workspace's doc tests pass with GPU
+  acquisition forbidden, and the sprites guide's "Read them in a test" example passes as printed (its frame
+  function's `Shown<Sprite>` names `Sprite`). The only other examples of these calls in `docs/sdk` are that
+  guide example and the reference copies in `llms-full.txt`. SDK public names and T0301 are unchanged.
+  Records: `.orchestrate/evidence/RENDER-2D/WP11/`.
