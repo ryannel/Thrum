@@ -30,6 +30,28 @@ path out of that folder. Use an export for the `THRUM_PACKAGE_PLATFORM` named in
 image's Debian 12 C runtime. The service starts the executable with no arguments by default. A host should
 locate its game files relative to its executable, since the service's working directory is the package root.
 
+### Host a game made with the SDK
+
+A game made with the SDK names its match service and its website in its multiplayer line, as
+`.service("https://matches.example.org")` and `.page("https://play.example.org/games/swarm/")`. Its exports
+carry both addresses, so set them before exporting, and run the service and the website at exactly those
+addresses.
+
+1. In the game's folder, run `thrum export --server`, `thrum export --web`, and the exports for the players'
+   apps, such as `thrum export --mac`. Export the server on, or for, the package's Linux architecture.
+2. Pass `export/server/host` to the package command with `--host-dir`. Leave the folder as exported: its
+   `host` passes the service's launch values on to the game's own program beside it.
+3. Copy the contents of `export/web/` unchanged to the website's path, here `/games/swarm/`, on any static
+   file server. The page finds its files relative to its own address.
+4. In `.env`, set `THRUM_MATCH_ORIGINS` to the website's origin: its scheme, host and any nondefault port,
+   without the path, here `https://play.example.org`. Publish the service where the game's `.service(..)`
+   address reaches it, and set the UDP and public IP settings as below.
+
+An invite link is the website's address with the invite code after `#`. A player who hosts from an app can
+copy it, and a friend who opens it joins that match in the browser. Another app joins by the code alone.
+Each match's host keeps its saves in memory and writes nothing in the container, so two matches never see
+each other's saves, even when a later match takes a port an earlier one held.
+
 ### Run in a container
 
 From the package directory, edit `.env` for the reachable address, ports and game origin, then run
@@ -292,6 +314,27 @@ python3 scripts/sdk_export.py mac-web
 python3 scripts/sdk_export.py ios
 python3 scripts/sdk_export.py server
 ```
+
+## Reproduce the exported-game hosting proofs
+
+[`scripts/match_hosting_exported_game.py`](../scripts/match_hosting_exported_game.py) makes a game with
+`thrum new --template multiplayer` outside the engine checkout, exports it as a Linux host, a website and a
+Mac app, and makes the operator's package with the exported host on a Linux arm64 builder. It then runs a
+copy of the package from a folder outside the repository with `docker compose up --build -d`. Records go
+under `.orchestrate/evidence/MATCH-HOSTING/WP3/`, which Git does not hold.
+
+```sh
+python3 scripts/match_hosting_exported_game.py prepare
+python3 scripts/match_hosting_exported_game.py exported-game
+python3 scripts/match_hosting_exported_game.py saves-apart
+```
+
+`exported-game` runs two matches at once, joined from copies of the Mac app and from Chrome by the copied
+invite link, reloads the Chrome tab and stops the container. `saves-apart` gives the service two places and
+two ports, and checks that each match keeps its own saved value and that a later match on a reused port
+starts with none. The proofs set `THRUM_HOST_TRACE=/dev/stderr`, a diagnostic the exported host passes to
+its game, so each host's confirmed digests reach the service log tagged by its port. An operator does not
+need it.
 
 ## Local Google Cloud restart proof
 
