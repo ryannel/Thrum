@@ -273,11 +273,12 @@ fn gpu_slot_builder_forms_of_gpu_tests_make_no_request_of_their_own() {
     ];
     for form in forms {
         let args: Vec<String> = form.iter().map(|arg| (*arg).to_owned()).collect();
-        assert!(!crate::device_tests::is_main_form(&args), "{form:?}");
+        assert!(crate::device_tests::main_form(&args).is_none(), "{form:?}");
     }
-    assert!(crate::device_tests::is_main_form(&[
-        "--workspace".to_owned()
-    ]));
+    assert_eq!(
+        crate::device_tests::main_form(&["--workspace".to_owned()]),
+        Some(false)
+    );
     // A builder's run reaches the device pass with no slot of its own, whatever its environment.
     let scratch = Scratch::new("builder", "grant");
     assert_eq!(gpu_tests(&scratch, &mut Slot::NotOwn, 0), 0);
@@ -357,7 +358,7 @@ impl LongSteps for LoggedSteps<'_> {
         &mut self,
         failed: &[String],
         stopped: Vec<Stopped>,
-    ) -> Result<(Verdict, Vec<String>), Box<dyn Error>> {
+    ) -> Result<long_build::Judged, Box<dyn Error>> {
         self.scratch
             .note(&format!("judge {} stopped", stopped.len()));
         Ok((
@@ -366,6 +367,7 @@ impl LongSteps for LoggedSteps<'_> {
             } else {
                 Verdict::Fail
             },
+            Vec::new(),
             Vec::new(),
         ))
     }
@@ -392,6 +394,7 @@ fn long_tests(scratch: &Scratch, slot: &mut Slot, stopped: bool) -> long_build::
         &list,
         &inventory(),
         slot,
+        None,
         &mut LoggedSteps {
             scratch,
             failing: Vec::new(),
@@ -481,6 +484,7 @@ fn gpu_slot_long_tests_not_granted_stops_device_work_and_exits_75() {
         &list,
         &inventory(),
         &mut scratch.slot("1"),
+        None,
         &mut LoggedSteps {
             scratch: &scratch,
             failing: vec!["cpu_soak".into()],

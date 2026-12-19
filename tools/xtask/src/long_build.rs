@@ -2,7 +2,7 @@
 //! discovery of the debug feature builds. No test executes in this phase: from GATE-TIME WP41
 //! every build step ends before `./dev long-tests` asks for its first GPU slot.
 //! Join discovery before starting any feature test or reading its JUnit report.
-use std::{error::Error, io::Write, process::Command, thread};
+use std::{collections::BTreeSet, error::Error, io::Write, process::Command, thread};
 
 use crate::{
     FeatureTests, LongTestBinary, MainTierList, TaskResult,
@@ -11,6 +11,7 @@ use crate::{
     harness,
     load_verdict::{Stopped, Verdict},
     main_tier_cargo,
+    retrace::{self, LongOnly},
 };
 
 /// Keep independent build directories and respect the caller's total.
@@ -121,13 +122,14 @@ pub(crate) trait LongSteps {
         cases: &[TestCase],
         watch: &Watch<'_>,
     ) -> Result<Vec<Stopped>, String>;
-    /// The verdict, after each stopped case runs once more alone.
-    fn judge(
-        &mut self,
-        failed: &[String],
-        stopped: Vec<Stopped>,
-    ) -> Result<(Verdict, Vec<String>), Box<dyn Error>>;
+    /// The verdict, after each stopped case runs once more alone, with its lines and the runs
+    /// (feature lines, by index) of each stopped case that did not pass alone.
+    fn judge(&mut self, failed: &[String], stopped: Vec<Stopped>)
+    -> Result<Judged, Box<dyn Error>>;
 }
+
+/// [`LongSteps::judge`]'s verdict, its lines, and the runs of the stopped cases that did not pass.
+pub(crate) type Judged = (Verdict, Vec<String>, Vec<usize>);
 
 /// What a run of `./dev long-tests` ends with: its verdict lines, its failures, and why it is
 /// unjudged when a slot was not granted or was cut short.
@@ -136,6 +138,11 @@ pub(crate) struct LongRun {
     pub(crate) lines: Vec<String>,
     pub(crate) failed: Vec<String>,
     pub(crate) unjudged: Vec<String>,
+    /// What failed or went unjudged, as failure-record items (GATE-TIME WP42), or `None` when a
+    /// failure names no binary, case or line.
+    pub(crate) items: Option<BTreeSet<String>>,
+    /// Whether every binary and line was granted its slot and ran.
+    pub(crate) whole: bool,
 }
 
 impl LongRun {
@@ -241,10 +248,31 @@ pub(crate) fn run_lines(
     list: &MainTierList,
     inventory: &Inventory,
     slot: &mut Slot,
+    only: Option<&LongOnly>,
     steps: &mut impl LongSteps,
 ) -> Result<LongRun, Box<dyn Error>> {
     let mut failed = Vec::new();
     steps.build(list, inventory, &mut failed)?;
+    // GATE-TIME WP42: each failure as an item; one no item names leaves the items unknown.
+    let mut items = BTreeSet::new();
+    let mut named = true;
+    for failure in &failed {
+        if let Some(entry) = list
+            .long
+            .iter()
+            .find(|entry| *failure == format!("{} {} (build)", entry.package, entry.binary))
+        {
+            items.insert(retrace::long_item(entry));
+        } else if let Some(entry) = list
+            .features
+            .iter()
+            .find(|entry| failure.starts_with(&format!("{} discovery:", entry.variant())))
+        {
+            items.insert(retrace::feature_item(entry));
+        } else {
+            named = false;
+        }
+    }
     writeln!(
         std::io::stdout().lock(),
         "gpu slot: every build step ended at {}",
@@ -257,7 +285,11 @@ pub(crate) fn run_lines(
         if failed.contains(&format!("{label} (build)")) {
             continue;
         }
-        for part in long_holds(entry, inventory) {
+        let mut holds = long_holds(entry, inventory);
+        if let Some(only) = only {
+            holds = only.holds(entry, holds);
+        }
+        for part in holds {
             let what = match &part.cases {
                 Some(cases) if part.need == Need::Device => {
                     format!("long-test binary {label}, case {}", cases.join(" "))
@@ -265,12 +297,20 @@ pub(crate) fn run_lines(
                 Some(cases) => format!("long-test binary {label}, {} CPU case(s)", cases.len()),
                 None => format!("long-test binary {label}"),
             };
+            let failing = retrace::hold_items(entry, part.cases.as_deref());
             match slot.hold(&what, part.need, |watch| {
                 steps.binary(entry, part.cases.as_deref(), watch)
             })? {
-                Held::Ran(result) => failed.extend(result?),
+                Held::Ran(result) => {
+                    let result = result?;
+                    if result.is_some() {
+                        items.extend(failing);
+                    }
+                    failed.extend(result);
+                }
                 Held::Cut(result, why) => {
                     failed.extend(result?);
+                    items.extend(failing);
                     unjudged.push(why);
                 }
                 Held::NotGranted(why) => {
@@ -285,6 +325,9 @@ pub(crate) fn run_lines(
     for (index, entry) in list.features.iter().enumerate() {
         if !granted {
             break;
+        }
+        if only.is_some_and(|only| !only.feature(entry)) {
+            continue;
         }
         let cases = entry.device_cases(inventory);
         if cases.is_empty() {
@@ -302,6 +345,7 @@ pub(crate) fn run_lines(
             Held::Ran(line) => line,
             Held::Cut(line, why) => {
                 unjudged.push(why);
+                items.insert(retrace::feature_item(entry));
                 line
             }
             Held::NotGranted(why) => {
@@ -312,10 +356,15 @@ pub(crate) fn run_lines(
         };
         match line {
             Ok(line) => stopped.extend(line),
-            Err(error) => failed.push(format!("{what} ({error})")),
+            Err(error) => {
+                items.insert(retrace::feature_item(entry));
+                failed.push(format!("{what} ({error})"));
+            }
         }
     }
-    let (verdict, lines) = if stopped.is_empty() || !granted {
+    let lines_stopped: Vec<usize> = stopped.iter().map(|case| case.run).collect();
+    let not_retried = !stopped.is_empty() && !granted;
+    let (verdict, lines, not_passed) = if stopped.is_empty() || !granted {
         if !stopped.is_empty() {
             unjudged.push(format!(
                 "{} stopped feature-line case(s) not run again",
@@ -330,19 +379,34 @@ pub(crate) fn run_lines(
             Held::Ran(judged) => judged?,
             Held::Cut(judged, why) => {
                 unjudged.push(why);
-                judged?
+                let (verdict, lines, _) = judged?;
+                (verdict, lines, lines_stopped.clone())
             }
             Held::NotGranted(why) => {
                 unjudged.push(why);
-                steps.judge(&failed, Vec::new())?
+                let (verdict, lines, _) = steps.judge(&failed, Vec::new())?;
+                (verdict, lines, lines_stopped.clone())
             }
         }
     };
+    let retried = if not_retried {
+        &lines_stopped
+    } else {
+        &not_passed
+    };
+    items.extend(
+        retried
+            .iter()
+            .filter_map(|run| list.features.get(*run))
+            .map(retrace::feature_item),
+    );
     Ok(LongRun {
         verdict,
         lines,
         failed,
         unjudged,
+        items: named.then_some(items),
+        whole: granted,
     })
 }
 

@@ -148,7 +148,7 @@ impl Scratch {
     fn run(&self, command: MainCommand, code: u8) -> (u8, Ran) {
         let dir = self.root.as_path();
         let mut ran = None;
-        let exit = recorded(dir, command, || {
+        let exit = recorded(dir, command, false, |_, _| {
             let judged = judged(dir, command);
             let decision = match command {
                 MainCommand::CheckAll => {
@@ -403,7 +403,7 @@ fn since_pass_failure_leaves_a_record_and_no_entry_and_unjudged_leaves_neither()
         assert!(scratch.failure(command, &commit), "{command:?}");
         // An error is a failure too.
         let other = Scratch::new("error");
-        let failed = recorded(&other.root, command, || Err("broken".into()));
+        let failed = recorded(&other.root, command, false, |_, _| Err("broken".into()));
         assert!(failed.is_err());
         assert!(other.failure(command, &other.head()), "{command:?}");
     }

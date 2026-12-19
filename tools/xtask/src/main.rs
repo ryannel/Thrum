@@ -25,6 +25,7 @@ mod merge_capacity;
 mod merge_retry;
 mod nextest;
 mod pass_record;
+mod retrace;
 mod scoped;
 mod selection;
 mod since_pass;
@@ -449,6 +450,7 @@ fn scene(root: &Path, folder: &str) -> TaskResult {
 }
 
 /// One test binary of the main-tier list: `<package> <test binary> <build>`.
+#[derive(Clone)]
 struct LongTestBinary {
     package: String,
     binary: String,
@@ -457,6 +459,7 @@ struct LongTestBinary {
 
 /// One feature line of the main-tier list: `<package> features=<feature>[,...] [<test binary>...]`.
 /// With no binary named it covers every test binary of the package; `lib` names the library's tests.
+#[derive(Clone)]
 struct FeatureTests {
     package: String,
     features: Vec<String>,
@@ -608,53 +611,94 @@ fn feature_test_command(entry: &FeatureTests) -> Command {
 /// (GATE-TIME WP37). The ignored long tests have no limit and are not run again. Everything is
 /// built first; run as the main-branch check, each binary or line with a device case then holds a
 /// GPU slot of its own (GATE-TIME WP41).
-fn long_tests(root: &Path) -> Result<u8, Box<dyn Error>> {
-    // GATE-TIME WP40: nothing new to judge since the nearest passing ancestor ends here.
-    let judged = since_pass::judged(root, since_pass::MainCommand::LongTests);
-    let decision = since_pass::device_decision(
-        since_pass::MainCommand::LongTests,
-        &judged,
-        selection::Graph::read,
-        || {
-            read_main_tier_list()
-                .map(|list| list.packages())
-                .map_err(|error| error.to_string())
-        },
-    );
+fn long_tests(
+    root: &Path,
+    plan: &retrace::Plan,
+    found: &mut retrace::Found,
+) -> Result<u8, Box<dyn Error>> {
+    let open = || gpu_slot::Slot::from_env(root, true);
+    let decision = match plan {
+        // GATE-TIME WP42: a failure record narrows the run to what failed.
+        retrace::Plan::Retrace(narrowed) => {
+            let only = retrace::LongOnly::new(&narrowed.items);
+            return gpu_slot::decided(
+                "long-tests",
+                "only the recorded long-test binaries, cases and feature lines",
+                since_pass::Decision::Everything("a failure record narrows this run".to_owned()),
+                open,
+                |slot| long_tests_with(slot, Some(&only), &mut retrace::Found::default()),
+            );
+        }
+        retrace::Plan::Whole => since_pass::whole_decision(since_pass::MainCommand::LongTests),
+        // GATE-TIME WP40: nothing new to judge since the nearest passing ancestor ends here.
+        retrace::Plan::Decide => {
+            let judged = since_pass::judged(root, since_pass::MainCommand::LongTests);
+            since_pass::device_decision(
+                since_pass::MainCommand::LongTests,
+                &judged,
+                selection::Graph::read,
+                || {
+                    read_main_tier_list()
+                        .map(|list| list.packages())
+                        .map_err(|error| error.to_string())
+                },
+            )
+        }
+    };
     // GATE-TIME WP41: as the main-branch check it takes its own GPU slot for each device line.
     gpu_slot::decided(
         "long-tests",
         "every listed binary and feature line",
         decision,
-        || gpu_slot::Slot::from_env(root, true),
-        long_tests_with,
+        open,
+        |slot| long_tests_with(slot, None, found),
     )
 }
 
-/// `./dev long-tests` once it runs everything, with its GPU slot.
+/// `./dev long-tests` once it runs, with its GPU slot: everything, or only what `only` names.
 #[expect(
     clippy::print_stderr,
     reason = "the main-branch check's log names each binary listed as not run"
 )]
-fn long_tests_with(slot: &mut gpu_slot::Slot) -> Result<u8, Box<dyn Error>> {
+fn long_tests_with(
+    slot: &mut gpu_slot::Slot,
+    only: Option<&retrace::LongOnly>,
+    found: &mut retrace::Found,
+) -> Result<u8, Box<dyn Error>> {
     require_nextest()?;
-    let list = read_main_tier_list()?;
+    let mut list = read_main_tier_list()?;
+    let inventory = device_tests::Inventory::read(Path::new("."))?;
+    if let Some(only) = only {
+        let (narrowed, absent) = only.list(&list, &inventory);
+        retrace::say_absent(&absent);
+        if narrowed.long.is_empty() && narrowed.features.is_empty() {
+            writeln!(
+                std::io::stdout().lock(),
+                "retrace: no recorded binary, case or feature line exists at this commit; exit 0, nothing built"
+            )?;
+            return Ok(0);
+        }
+        list = narrowed;
+    }
     if let Some(code) =
         device_tests::unavailable_device_exit("long-tests", device_tests::check_device_available())
     {
         return Ok(code);
     }
-    let inventory = device_tests::Inventory::read(Path::new("."))?;
     let junit = Path::new(NEXTEST_STORE).join("main-tier").join("junit.xml");
     let run = long_build::run_lines(
         &list,
         &inventory,
         slot,
+        only,
         &mut CargoLongSteps {
             list: &list,
             junit: &junit,
         },
     )?;
+    if let Some(items) = run.items.clone() {
+        found.set(items, run.whole);
+    }
     for binary in &list.not_run {
         eprintln!(
             "not run: {binary}, listed as not run in .config/long-tests.txt with its failure"
@@ -748,7 +792,7 @@ impl long_build::LongSteps for CargoLongSteps<'_> {
         &mut self,
         failed: &[String],
         stopped: Vec<load_verdict::Stopped>,
-    ) -> Result<(load_verdict::Verdict, Vec<String>), Box<dyn Error>> {
+    ) -> Result<long_build::Judged, Box<dyn Error>> {
         let list = self.list;
         let mut rerun = load_verdict::NextestRerun {
             junit: self.junit.to_path_buf(),
@@ -834,11 +878,17 @@ fn judge_long_tests(
     stopped: Vec<load_verdict::Stopped>,
     rerun: &mut impl load_verdict::Rerun,
     probe: &mut impl load_verdict::Probe,
-) -> Result<(load_verdict::Verdict, Vec<String>), Box<dyn Error>> {
+) -> Result<long_build::Judged, Box<dyn Error>> {
     let retried = load_verdict::retry_stopped(stopped, MAIN_TIER_LIMIT, rerun, probe)?;
+    let not_passed = retried
+        .iter()
+        .filter(|case| case.verdict() != load_verdict::Verdict::Pass)
+        .map(|case| case.stopped.run)
+        .collect();
     Ok((
         load_verdict::judge(!failed.is_empty(), &retried),
         load_verdict::lines("long-tests feature lines", &retried),
+        not_passed,
     ))
 }
 
@@ -1339,9 +1389,14 @@ const DRAW_PROBE_TESTS: &str = ".config/draw-probe-tests.txt";
 /// `./dev check`: run the required steps and report the time of each step that ran and the
 /// slowest tests. With `all`, as `./dev check-all`, every test binary of the
 /// workspace runs. A known merge change runs fast CPU cases in the owning packages and declared readers.
-fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Error>> {
+fn check(root: &Path, all: bool, replay: Option<&str>, whole: bool) -> Result<u8, Box<dyn Error>> {
     if all && replay.is_none() {
-        return since_pass::recorded(root, since_pass::MainCommand::CheckAll, || check_all(root));
+        return since_pass::recorded(
+            root,
+            since_pass::MainCommand::CheckAll,
+            whole,
+            |plan, found| check_all(root, plan, found),
+        );
     }
     // GATE-TIME WP39: only a whole, plain `./dev check` reads or writes the pass record. The
     // checkout is read before the selection, so the entry names the tree the selection judged.
@@ -1361,7 +1416,14 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
         },
         None => None,
     };
-    let code = run_check(root, all, replay, chosen, false)?;
+    let code = run_check(
+        root,
+        all,
+        replay,
+        chosen,
+        Scope::Selected,
+        &mut retrace::Found::default(),
+    )?;
     if let Some(recording) = recording {
         recording.finish(root, code);
     }
@@ -1370,13 +1432,57 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
 
 /// `./dev check-all` on main (GATE-TIME WP40): nothing when nothing new is to be judged since its
 /// nearest passing ancestor, the steps `./dev check` runs plus the touched guards' controls for a
-/// change that reaches no Rust, and everything otherwise.
-fn check_all(root: &Path) -> Result<u8, Box<dyn Error>> {
-    let judged = since_pass::judged(root, since_pass::MainCommand::CheckAll);
-    let decision = since_pass::check_all_decision(root, &judged, selection::Graph::read, |paths| {
-        selection::suites::script_closures(root, paths, &selection::CheckSelection::script_roots())
-            .map_err(|error| error.to_string())
-    });
+/// change that reaches no Rust, and everything otherwise. A run a failure record narrows takes
+/// only the recorded steps and cases (GATE-TIME WP42); `--whole` takes everything.
+fn check_all(
+    root: &Path,
+    plan: &retrace::Plan,
+    found: &mut retrace::Found,
+) -> Result<u8, Box<dyn Error>> {
+    let decision = match plan {
+        retrace::Plan::Retrace(narrowed) => {
+            let inventory = device_tests::Inventory::read(root)?;
+            let only = retrace::CheckOnly::new(&narrowed.items, &inventory);
+            retrace::say_absent(&only.absent);
+            if only.steps.is_empty() {
+                writeln!(
+                    std::io::stdout().lock(),
+                    "retrace: no recorded step or case exists at this commit; exit 0, nothing run"
+                )?;
+                return Ok(0);
+            }
+            writeln!(
+                std::io::stdout().lock(),
+                "check-all: only the recorded steps ({}){}, because a failure record narrows this run",
+                only.steps.iter().cloned().collect::<Vec<_>>().join(", "),
+                only.tests.as_ref().map_or(String::new(), |cases| format!(
+                    ", the workspace tests step taking only its {} recorded case(s)",
+                    cases.len()
+                ))
+            )?;
+            // A narrowed run's own failures are not recorded: the record stays as it was.
+            return run_check(
+                root,
+                true,
+                None,
+                None,
+                Scope::Retrace(&only),
+                &mut retrace::Found::default(),
+            );
+        }
+        retrace::Plan::Whole => since_pass::whole_decision(since_pass::MainCommand::CheckAll),
+        retrace::Plan::Decide => {
+            let judged = since_pass::judged(root, since_pass::MainCommand::CheckAll);
+            since_pass::check_all_decision(root, &judged, selection::Graph::read, |paths| {
+                selection::suites::script_closures(
+                    root,
+                    paths,
+                    &selection::CheckSelection::script_roots(),
+                )
+                .map_err(|error| error.to_string())
+            })
+        }
+    };
     match decision {
         since_pass::Decision::Nothing(line) => {
             writeln!(std::io::stdout().lock(), "{line}")?;
@@ -1389,16 +1495,27 @@ fn check_all(root: &Path) -> Result<u8, Box<dyn Error>> {
                  shared input, so this run takes the steps `./dev check` runs for it, the touched \
                  guards' controls, and no Rust test"
             )?;
-            run_check(root, false, None, Some(*chosen), true)
+            run_check(root, false, None, Some(*chosen), Scope::SincePass, found)
         }
         since_pass::Decision::Everything(why) => {
             writeln!(
                 std::io::stdout().lock(),
                 "check-all: every test and every step, because {why}"
             )?;
-            run_check(root, true, None, None, false)
+            run_check(root, true, None, None, Scope::Selected, found)
         }
     }
+}
+
+/// Which steps a run of the check takes beyond its selection.
+#[derive(Clone, Copy)]
+enum Scope<'a> {
+    /// The steps its selection runs: `./dev check`, or the whole `./dev check-all`.
+    Selected,
+    /// `./dev check-all` narrowed since its nearest passing ancestor (GATE-TIME WP40).
+    SincePass,
+    /// `./dev check-all` narrowed by a failure record to what failed (GATE-TIME WP42).
+    Retrace(&'a retrace::CheckOnly),
 }
 
 /// The steps of `./dev check`, on `chosen` when the caller has already selected for the checkout.
@@ -1407,8 +1524,14 @@ fn run_check(
     all: bool,
     replay: Option<&str>,
     mut checkout: Option<selection::CheckSelection>,
-    narrowed: bool,
+    scope: Scope<'_>,
+    found: &mut retrace::Found,
 ) -> Result<u8, Box<dyn Error>> {
+    let narrowed = matches!(scope, Scope::SincePass);
+    let only = match scope {
+        Scope::Retrace(only) => Some(only),
+        Scope::Selected | Scope::SincePass => None,
+    };
     let started = std::time::Instant::now();
     require_nextest()?;
     let store = root.join(NEXTEST_STORE);
@@ -1434,6 +1557,7 @@ fn run_check(
     let inventory = device_tests::Inventory::read(root)?;
     let cpu_only = all || CPU_ONLY_CHECK_DEFAULT;
     let mut cpu_cases: Vec<device_tests::TestCase> = Vec::new();
+    let mut expected = Vec::new();
     let result = record
         .step("selection", |_| {
             let selection = if all {
@@ -1461,6 +1585,9 @@ fn run_check(
             if !all {
                 scoped::retain_fast(&mut cpu_cases)?;
             }
+            if let Some(cases) = only.and_then(|only| only.tests.as_ref()) {
+                cpu_cases.clone_from(cases);
+            }
             let mut out = std::io::stdout().lock();
             for line in &selection.lines {
                 writeln!(out, "{line}")?;
@@ -1478,8 +1605,25 @@ fn run_check(
         .and_then(|()| {
             let chosen = chosen.as_ref().ok_or("the selection step chose nothing")?;
             let draw_probe_cpu = select_cpu_draw_probe_cases(&inventory, &chosen.rust);
-            let run_draw_probe = !cpu_only && game_selected(&chosen.rust)
-                || !draw_probe_cpu.is_empty();
+            let run_draw_probe = (!cpu_only && game_selected(&chosen.rust)
+                || !draw_probe_cpu.is_empty())
+                && only.is_none_or(|only| only.runs(check_schedule::Step::DrawProbe));
+            let selected = |step| {
+                if let Some(only) = only {
+                    only.runs(step) && chosen.steps.runs_step_for(step, all)
+                } else if narrowed {
+                    since_pass::narrowed_runs(&chosen.steps, step)
+                } else {
+                    chosen.steps.runs_step_for(step, all)
+                }
+            };
+            expected = retrace::STEPS
+                .into_iter()
+                .filter(|step| match step {
+                    check_schedule::Step::DrawProbe => run_draw_probe,
+                    _ => selected(*step),
+                })
+                .collect();
             check_schedule::run_selected(
                 &mut record,
                 run_draw_probe,
@@ -1489,14 +1633,13 @@ fn run_check(
                 } else {
                     check_schedule::OnFailure::ReportAll
                 },
-                &|step| {
-                    if narrowed {
-                        since_pass::narrowed_runs(&chosen.steps, step)
-                    } else {
-                        chosen.steps.runs_step_for(step, all)
-                    }
-                },
+                &selected,
                 |step, record| {
+                    if step == check_schedule::Step::WorkspaceTests
+                        && only.is_some_and(|only| only.tests.is_some())
+                    {
+                        return retrace_tests(record, &store, &inventory, &cpu_cases);
+                    }
                     run_check_step(
                         step,
                         record,
@@ -1510,7 +1653,61 @@ fn run_check(
             )
         });
     record.summary()?;
+    // GATE-TIME WP42: what failed, and whether the whole command ran everything else.
+    if let Some(items) = check_failed(&record, &inventory) {
+        let whole = all
+            && !narrowed
+            && only.is_none()
+            && replay.is_none()
+            && expected.iter().all(|step| record.dispatched.contains(step));
+        found.set(items, whole);
+    }
     record.exit(result)
+}
+
+/// What a check found failed, as failure-record items, or `None` when a failure names no step.
+fn check_failed(
+    record: &CheckRecord,
+    inventory: &device_tests::Inventory,
+) -> Option<BTreeSet<String>> {
+    let steps: Vec<String> = record
+        .steps
+        .iter()
+        .filter(|(_, _, passed)| !passed)
+        .map(|(name, _, _)| name.trim_end_matches(check_schedule::STOPPED).to_owned())
+        .collect();
+    let mut tests: BTreeSet<String> = record
+        .tests
+        .iter()
+        .filter(|test| !test.probe && test.failed && !test.timed_out)
+        .map(|test| test.name.clone())
+        .collect();
+    // A case stopped twice is not a pass, whether it failed or went unjudged.
+    tests.extend(
+        record
+            .retried
+            .iter()
+            .filter(|case| case.stopped.run == 0 && case.verdict() != load_verdict::Verdict::Pass)
+            .map(|case| case.stopped.name.clone()),
+    );
+    retrace::check_found(&steps, &tests, inventory)
+}
+
+/// The workspace tests step of a `./dev check-all` a failure record narrows to `cases`
+/// (GATE-TIME WP42): those CPU cases alone, under check-all's limit, retry and verdict.
+fn retrace_tests(
+    record: &mut CheckRecord,
+    store: &Path,
+    inventory: &device_tests::Inventory,
+    cases: &[device_tests::TestCase],
+) -> TaskResult {
+    let start = record.tests.len();
+    let args = scoped::list_workspace_cpu(inventory)?;
+    workspace_cpu_tests(record, store, cases, true, args)?;
+    scoped::verify_run(
+        cases,
+        record.tests[start..].iter().map(|test| test.name.as_str()),
+    )
 }
 
 /// Whether this is a merge's check, which wants a verdict and so stops at its first failed step
@@ -1808,12 +2005,12 @@ const HELP: &[&str] = &[
     "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
     "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
     "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
-    "  check-all              Everything check runs, with the complementary CPU workspace test partition and every script suite whatever changed; stops the parallel attempts at 10 s and runs each stopped test once more alone with 30 s while measuring the Mac's load; exits 0 on a pass, 1 on a failure or a test stopped again on a quiet Mac, and 75 (unjudged) when the only problem is a test stopped again on a busy Mac",
+    "  check-all [--whole]    Everything check runs, with the complementary CPU workspace test partition and every script suite whatever changed; stops the parallel attempts at 10 s and runs each stopped test once more alone with 30 s while measuring the Mac's load; exits 0 on a pass, 1 on a failure or a test stopped again on a quiet Mac, and 75 (unjudged) when the only problem is a test stopped again on a busy Mac; on a commit whose failure record names what failed, or an ancestor of it, only that runs (GATE-TIME WP42), and --whole runs everything",
     "  check-all --replay <filterset>  Run just the workspace tests matching a nextest filterset, using check-all's normal timeout, serial rerun and verdict",
-    "  gpu-tests (--workspace | --changed | --short | -p <package>... | --case '<binary-id> <case>'... | --check-proof <path>) [--paths | --path <p>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]",
-    "                         Run device tests from .config/device-tests.tsv (--workspace, --changed, -p, or exact --case) or the under-one-minute shared render/GPU crate check (--short, from .config/shared-gpu-checks.tsv) with a GPU required, separate admission/build/setup/execution times, and per-case verdicts; a case stopped at 60 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one, as does an unavailable device (75) or any assertion (1); --record writes a reusable proof record and --check-proof verifies whether effective GPU inputs are unchanged; --workspace with THRUM_GPU_SLOT=take (the main-branch check) builds first and takes a gpu slot through the orchestrate script's lock command for its device pass only (75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS or the lock command cannot be reached)",
+    "  gpu-tests (--workspace [--whole] | --changed | --short | -p <package>... | --case '<binary-id> <case>'... | --check-proof <path>) [--paths | --path <p>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]",
+    "                         Run device tests from .config/device-tests.tsv (--workspace, --changed, -p, or exact --case) or the under-one-minute shared render/GPU crate check (--short, from .config/shared-gpu-checks.tsv) with a GPU required, separate admission/build/setup/execution times, and per-case verdicts; a case stopped at 60 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one, as does an unavailable device (75) or any assertion (1); --record writes a reusable proof record and --check-proof verifies whether effective GPU inputs are unchanged; --workspace on a commit whose failure record names what failed, or an ancestor of it, runs only those cases, and --whole runs every case (GATE-TIME WP42); --workspace with THRUM_GPU_SLOT=take (the main-branch check) builds first and takes a gpu slot through the orchestrate script's lock command for its device pass only (75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS or the lock command cannot be reached)",
     "  selection [--paths]    Rust tests and script suites check would select, for this checkout or paths on standard input",
-    "  long-tests             The main tier from .config/long-tests.txt (long tests, and device tests behind a Cargo feature), a GPU required (75 without one); a feature-line case stopped at 120 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one; the main-branch check long-tests runs it, and with THRUM_GPU_SLOT=take it builds first and takes a gpu slot through the orchestrate script's lock command for each binary or line with a device case (75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS or the lock command cannot be reached)",
+    "  long-tests [--whole]   The main tier from .config/long-tests.txt (long tests, and device tests behind a Cargo feature), a GPU required (75 without one); a feature-line case stopped at 120 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one; the main-branch check long-tests runs it, and with THRUM_GPU_SLOT=take it builds first and takes a gpu slot through the orchestrate script's lock command for each binary or line with a device case (75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS or the lock command cannot be reached); on a commit whose failure record names what failed, or an ancestor of it, only those binaries, cases and lines run, and --whole runs everything (GATE-TIME WP42)",
     "  check-docs             Links, metadata, design hashes and crate policy",
     "  build-cache [attach | report | release]  A builder's turn: attach this checkout to its module build cache (target becomes its link; ./dev also does this on start), report the module caches, or release this checkout's link; see CONTRIBUTING.md",
     "  check-web              Lint the SDK, AudioWorklet, transport, V1 game, app and starter for wasm32-unknown-unknown",
@@ -1902,10 +2099,13 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         && command == "gpu-tests"
     {
         // GATE-TIME WP40: only the whole main-branch run keeps a pass entry and failure record.
-        if device_tests::is_main_form(rest) {
-            return since_pass::recorded(&root, since_pass::MainCommand::GpuWorkspace, || {
-                device_tests::run_workspace(&root, rest)
-            });
+        if let Some(whole) = device_tests::main_form(rest) {
+            return since_pass::recorded(
+                &root,
+                since_pass::MainCommand::GpuWorkspace,
+                whole,
+                |plan, found| device_tests::run_workspace(&root, plan, found),
+            );
         }
         return device_tests::run(&root, rest);
     }
@@ -1915,6 +2115,11 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         [command, _] if command == "scene" => true,
         [command, _, flag] if command == "scene" && flag == "--web" => true,
         [command, flag] if command == "selection" && flag == "--paths" => true,
+        [command, flag]
+            if matches!(command.as_str(), "long-tests" | "check-all") && flag == retrace::WHOLE =>
+        {
+            true
+        }
         [command, flag, _]
             if matches!(command.as_str(), "check" | "check-all") && flag == "--replay" =>
         {
@@ -1932,9 +2137,13 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
             python(&["scripts/test_sdk_guides.py", "--compile"])?;
         }
         "long-tests" => {
-            return since_pass::recorded(&root, since_pass::MainCommand::LongTests, || {
-                long_tests(&root)
-            });
+            let whole = args.get(1).is_some_and(|flag| flag == retrace::WHOLE);
+            return since_pass::recorded(
+                &root,
+                since_pass::MainCommand::LongTests,
+                whole,
+                |plan, found| long_tests(&root, plan, found),
+            );
         }
         "refresh-design-hashes" => python(&["scripts/design_hashes.py", "--write"])?,
         "fmt" => cargo(&["fmt", "--all"])?,
@@ -1991,8 +2200,11 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
                 }
             }
         }
-        "check" => return check(&root, false, args.get(2).map(String::as_str)),
-        "check-all" => return check(&root, true, args.get(2).map(String::as_str)),
+        "check" => return check(&root, false, args.get(2).map(String::as_str), false),
+        "check-all" => {
+            let whole = args.get(1).is_some_and(|flag| flag == retrace::WHOLE);
+            return check(&root, true, args.get(2).map(String::as_str), whole);
+        }
         "selection" => print_selection(&root, args.get(1).map(String::as_str))?,
         other => return Err(format!("unknown command {other:?}; see ./dev help").into()),
     }
@@ -2578,7 +2790,7 @@ mod load_verdict_tests {
                 Err(error) => failed.push(error),
             }
         }
-        let (verdict, lines) = judge_long_tests(&failed, stopped, rerun, probe).unwrap();
+        let (verdict, lines, _) = judge_long_tests(&failed, stopped, rerun, probe).unwrap();
         (verdict.exit_code(), lines)
     }
 

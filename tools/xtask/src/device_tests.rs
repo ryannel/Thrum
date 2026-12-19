@@ -1101,41 +1101,91 @@ fn admission_wait_seconds() -> f64 {
 /// `75` unjudged when the required GPU device is unavailable or a case was stopped twice on a busy
 /// Mac, GATE-TIME WP37).
 /// `./dev gpu-tests --workspace` as the main-branch check (GATE-TIME WP40): it ends at once,
-/// building nothing, when nothing it runs is reached since its nearest passing ancestor.
-pub(crate) fn run_workspace(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
-    use crate::since_pass::{self, MainCommand};
-    let judged = since_pass::judged(root, MainCommand::GpuWorkspace);
-    let decision =
-        since_pass::device_decision(MainCommand::GpuWorkspace, &judged, Graph::read, || {
-            Inventory::read(root)
-                .map(|inventory| since_pass::device_case_packages(&inventory))
-                .map_err(|error| error.to_string())
-        });
+/// building nothing, when nothing it runs is reached since its nearest passing ancestor. A run a
+/// failure record narrows runs only the recorded device cases (GATE-TIME WP42), and `--whole`
+/// runs every case whatever either record holds.
+pub(crate) fn run_workspace(
+    root: &Path,
+    plan: &crate::retrace::Plan,
+    found: &mut crate::retrace::Found,
+) -> Result<u8, Box<dyn Error>> {
+    use crate::{
+        retrace::{self, Plan},
+        since_pass::{self, MainCommand},
+    };
+    let args = ["--workspace".to_owned()];
+    let open = || crate::gpu_slot::Slot::from_env(root, true);
+    let decision = match plan {
+        Plan::Retrace(narrowed) => {
+            let inventory = Inventory::read(root)?;
+            let (cases, absent) = retrace::gpu_cases(&inventory, &narrowed.items);
+            retrace::say_absent(&absent);
+            if cases.is_empty() {
+                writeln!(
+                    std::io::stdout().lock(),
+                    "retrace: no recorded device case exists at this commit; exit 0, nothing built"
+                )?;
+                return Ok(0);
+            }
+            let args: Vec<String> = cases
+                .into_iter()
+                .flat_map(|case| ["--case".to_owned(), case])
+                .collect();
+            // A narrowed run's own failures are not recorded: the record stays as it was.
+            return crate::gpu_slot::decided(
+                "gpu-tests",
+                "only the recorded device cases",
+                since_pass::Decision::Everything("a failure record narrows this run".to_owned()),
+                open,
+                |slot| run_with(root, &args, slot, &mut retrace::Found::default()),
+            );
+        }
+        Plan::Whole => since_pass::whole_decision(MainCommand::GpuWorkspace),
+        Plan::Decide => {
+            let judged = since_pass::judged(root, MainCommand::GpuWorkspace);
+            since_pass::device_decision(MainCommand::GpuWorkspace, &judged, Graph::read, || {
+                Inventory::read(root)
+                    .map(|inventory| since_pass::device_case_packages(&inventory))
+                    .map_err(|error| error.to_string())
+            })
+        }
+    };
     // GATE-TIME WP41: as the main-branch check it takes its own GPU slot for its device pass.
     crate::gpu_slot::decided(
         "gpu-tests",
         "every workspace device case",
         decision,
-        || crate::gpu_slot::Slot::from_env(root, true),
-        |slot| run_with(root, args, slot),
+        open,
+        |slot| run_with(root, &args, slot, found),
     )
 }
 
 /// Whether `./dev gpu-tests` with `args` is the main-branch check's form, the only one that
-/// keeps a pass entry and may take its own GPU slot (GATE-TIME WP40, WP41).
-pub(crate) fn is_main_form(args: &[String]) -> bool {
-    matches!(args, [flag] if flag == "--workspace")
+/// keeps a pass entry and may take its own GPU slot (GATE-TIME WP40, WP41), and if so whether it
+/// was given `--whole` (GATE-TIME WP42).
+pub(crate) fn main_form(args: &[String]) -> Option<bool> {
+    match args {
+        [flag] if flag == "--workspace" => Some(false),
+        [flag, whole] if flag == "--workspace" && whole == crate::retrace::WHOLE => Some(true),
+        _ => None,
+    }
 }
 
 /// Entry point for `./dev gpu-tests` run by a builder: it takes no GPU slot of its own.
 pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
-    run_with(root, args, &mut crate::gpu_slot::Slot::NotOwn)
+    run_with(
+        root,
+        args,
+        &mut crate::gpu_slot::Slot::NotOwn,
+        &mut crate::retrace::Found::default(),
+    )
 }
 
 fn run_with(
     root: &Path,
     args: &[String],
     slot: &mut crate::gpu_slot::Slot,
+    found: &mut crate::retrace::Found,
 ) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
     let options = parse_cli(args)?;
@@ -1198,6 +1248,7 @@ fn run_with(
                 (admission_seconds, build_seconds),
                 args,
                 setup,
+                found,
             )
         },
         crate::gpu_slot::stop_children_and_exit,
@@ -1215,6 +1266,7 @@ fn device_pass(
     (admission_seconds, build_seconds): (f64, f64),
     args: Vec<String>,
     setup: (Option<PathBuf>, f64),
+    found: &mut crate::retrace::Found,
 ) -> Result<u8, Box<dyn Error>> {
     let store = root.join(NEXTEST_STORE);
     let (mut totals, runs, setup_seconds, execution_seconds) =
@@ -1224,6 +1276,18 @@ fn device_pass(
         command: |case: &Stopped| runs[case.run].alone(&store, case),
     };
     let (verdict, retry_lines) = totals.settle(&mut rerun, &mut MacProbe::new())?;
+    // GATE-TIME WP42: each case that did not pass, unless a case ran that none expected.
+    if totals.unexpected == 0 {
+        found.set(
+            totals
+                .verdicts
+                .iter()
+                .filter(|verdict| verdict.outcome != CaseOutcome::Pass)
+                .map(|verdict| crate::retrace::gpu_item(&verdict.case))
+                .collect(),
+            options.workspace,
+        );
+    }
     let wall_seconds = started.elapsed().as_secs_f64();
 
     {

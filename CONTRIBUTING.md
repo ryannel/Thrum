@@ -286,6 +286,28 @@ or on an ancestor of it takes nothing from the pass record and runs whole, so a 
 commit really runs; a pass on the failing commit or a descendant of it drops the record. An unjudged run (exit 75)
 leaves neither.
 
+**Confirming and tracing a failure on main** (GATE-TIME WP42). The failure record also holds what failed: the
+device cases of `gpu-tests --workspace`; the long-test binaries, their cases and the feature lines of `long-tests`;
+and the steps of `check-all`, with the workspace tests step named by its failed CPU cases. It also says whether
+that run ran everything else. A later run of the same command on the failing commit, or on any ancestor of it,
+runs only those, and its first line says so (`retrace: ... this run takes only what failed there`). That is how
+the script confirms a failure (the same command again on the same commit) and traces it (the command on earlier
+commits, the last passing commit first), each step taking minutes where it took the whole command:
+
+- On the failing commit a pass exits 0 and, when the first run there ran everything else, writes the commit's
+  pass entry and drops the record. A failure exits 1 and leaves the record as it was.
+- On an ancestor the run exits by what it ran, even where the ancestor has a pass entry of its own, so a fault
+  that came from the machine still fails on the last passing commit and no commit is blamed. It writes no pass
+  entry, changes none and leaves the record as it was. A recorded case, binary, line or step that does not exist
+  at the ancestor counts as passing there and is named, so a trace ends on the commit that added it.
+- A commit that is neither the failing commit nor an ancestor of it ignores the record. A record that names
+  nothing, such as one left by a build error or by a run before WP42, makes a run on that commit or an ancestor
+  run whole, as above.
+
+To run the whole command by hand, whatever either record holds, add `--whole`: `./dev gpu-tests --workspace
+--whole`, `./dev long-tests --whole` or `./dev check-all --whole`. Such a run writes its pass entry or failure
+record as any whole run does. Deleting `thrum-failure-record/` in Git's common directory drops every record.
+
 **Tests run side by side.** Each test runs in a process of its own, as many at once as the machine has cores,
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with
 another test, and a mutex in a test file no longer makes tests take turns. A test that needs a device to itself

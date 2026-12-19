@@ -13,12 +13,13 @@
 //! cover what it missed. Each command writes its pass entry and its failure record through
 //! [`pass_record::Recording::start_main`].
 
-use std::{collections::BTreeSet, error::Error, path::Path};
+use std::{collections::BTreeSet, error::Error, io::Write as _, path::Path};
 
 use crate::{
     check_schedule::Step,
     device_tests::{Inventory, proof::GPU_CONFIG_INPUTS},
     pass_record::{self, Judged, Recording},
+    retrace::{self, Found, Plan},
     selection::{
         self, CheckSelection, Graph, Rule, Selection, declared_edges, matches, steps::Part,
         suites::Dependencies,
@@ -42,7 +43,7 @@ impl MainCommand {
         }
     }
 
-    fn shown(self) -> &'static str {
+    pub(crate) fn shown(self) -> &'static str {
         match self {
             Self::GpuWorkspace => "gpu-tests --workspace",
             Self::LongTests => "long-tests",
@@ -62,18 +63,43 @@ pub(crate) enum Decision {
     Everything(String),
 }
 
-/// Runs `body`, a whole main-branch `command`, under its pass entry and failure record: exit 0
-/// on a clean committed tree writes the entry, exit 75 writes nothing, and any other exit or an
-/// error leaves the failure record at the commit checked out when it started.
+/// Runs `body`, a main-branch `command`, under its pass entry and failure record. `whole` is the
+/// `--whole` flag. The body is given what this run takes ([`Plan`]): a run that a failure record
+/// narrows (GATE-TIME WP42) says so first. Exit 0 on a clean committed tree writes the entry, exit
+/// 75 writes nothing, and any other exit or an error leaves the failure record at the commit
+/// checked out when it started, with what the body `found` failed; a narrowed run writes only as
+/// [`retrace`] says.
 pub(crate) fn recorded(
     dir: &Path,
     command: MainCommand,
-    body: impl FnOnce() -> Result<u8, Box<dyn Error>>,
+    whole: bool,
+    body: impl FnOnce(&Plan, &mut Found) -> Result<u8, Box<dyn Error>>,
 ) -> Result<u8, Box<dyn Error>> {
+    let plan = retrace::plan(dir, command.name(), whole);
+    if let Plan::Retrace(narrowed) = &plan {
+        drop(writeln!(std::io::stdout().lock(), "{}", narrowed.line));
+    }
     let recording = Recording::start_main(dir, command.name());
-    let result = body();
-    recording.finish(dir, *result.as_ref().unwrap_or(&1));
+    let mut found = Found::default();
+    let result = body(&plan, &mut found);
+    retrace::finish(
+        dir,
+        command.name(),
+        &plan,
+        recording,
+        *result.as_ref().unwrap_or(&1),
+        &found,
+    );
     result
+}
+
+/// The decision of a run given `--whole`: everything, whatever either record holds.
+pub(crate) fn whole_decision(command: MainCommand) -> Decision {
+    Decision::Everything(format!(
+        "`./dev {} {}` was given, which takes nothing from the pass record or the failure record",
+        command.shown(),
+        retrace::WHOLE
+    ))
 }
 
 /// What `command` judges on the checkout at `dir`.

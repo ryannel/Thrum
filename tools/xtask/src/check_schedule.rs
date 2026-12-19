@@ -31,7 +31,7 @@ pub(crate) enum Step {
 }
 
 impl Step {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Profile2d => "2D profile guard",
             Self::SdkSurface => "game SDK surface guard",

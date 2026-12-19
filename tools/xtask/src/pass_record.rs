@@ -20,6 +20,8 @@
 //! 75 leaves the failure record: `thrum-failure-record/<command>/<commit>.json`, beside the store.
 //! While one is in force, a run of that command on its commit or on any ancestor of it takes nothing
 //! from the pass record. A pass of the command on the failing commit or a descendant of it drops it.
+//! From GATE-TIME WP42 the record also holds what failed, and such a run takes only that: see
+//! [`crate::retrace`].
 
 use std::{
     io::Write as _,
@@ -64,7 +66,7 @@ pub(crate) fn failure_store(dir: &Path) -> Result<PathBuf, String> {
 }
 
 /// How a command is typed, for the lines that name it.
-fn shown(command: &str) -> &str {
+pub(crate) fn shown(command: &str) -> &str {
     match command {
         "gpu-tests-workspace" => "gpu-tests --workspace",
         other => other,
@@ -80,7 +82,7 @@ pub(crate) struct Entry {
     pub(crate) path: PathBuf,
 }
 
-fn object_id(text: &str) -> bool {
+pub(crate) fn object_id(text: &str) -> bool {
     matches!(text.len(), 40 | 64) && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
@@ -222,6 +224,12 @@ impl Recording {
     /// the same commit, both at [`start`](Self::start) and now. A failure to write is reported and
     /// changes nothing about the run's own exit code.
     pub(crate) fn finish(self, dir: &Path, code: u8) {
+        self.finish_main(dir, code, &crate::retrace::Found::default());
+    }
+
+    /// As [`finish`](Self::finish), where a main-branch command's failure record also holds what
+    /// `found` says failed and whether everything else ran (GATE-TIME WP42).
+    pub(crate) fn finish_main(self, dir: &Path, code: u8, found: &crate::retrace::Found) {
         let command = self.command;
         if code == 75 {
             return;
@@ -229,12 +237,13 @@ impl Recording {
         if code != 0 {
             if let Some(commit) = &self.failures {
                 let line = match failure_store(dir)
-                    .and_then(|failures| write_failure(&failures, command, commit))
+                    .and_then(|failures| write_failure(&failures, command, commit, found))
                 {
                     Ok(path) => format!(
-                        "failure record: `./dev {}` failed on {}; until it passes there or on a descendant, a run on that commit or an ancestor of it runs whole (record {})",
+                        "failure record: `./dev {}` failed on {}; until it passes there or on a descendant, a run on that commit or an ancestor of it {} (record {})",
                         shown(command),
                         short(commit),
+                        found.narrows(),
                         path.display()
                     ),
                     Err(error) => {
@@ -279,7 +288,7 @@ impl Recording {
     }
 }
 
-fn short(id: &str) -> &str {
+pub(crate) fn short(id: &str) -> &str {
     id.get(..12).unwrap_or(id)
 }
 
@@ -436,7 +445,7 @@ pub(crate) fn since_pass(dir: &Path, command: &str) -> Judged {
 }
 
 /// The commit checked out, or `None` when Git cannot say.
-fn head(dir: &Path) -> Option<String> {
+pub(crate) fn head(dir: &Path) -> Option<String> {
     git(dir, &["rev-parse", "--verify", "HEAD^{commit}"])
         .ok()
         .map(|out| String::from_utf8_lossy(&out).trim().to_owned())
@@ -445,7 +454,7 @@ fn head(dir: &Path) -> Option<String> {
 
 /// Whether `ancestor` is `commit` or an ancestor of it; `None` when Git cannot say, as for a
 /// commit this repository does not hold.
-fn is_ancestor(dir: &Path, ancestor: &str, commit: &str) -> Option<bool> {
+pub(crate) fn is_ancestor(dir: &Path, ancestor: &str, commit: &str) -> Option<bool> {
     let status = std::process::Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -462,7 +471,7 @@ fn is_ancestor(dir: &Path, ancestor: &str, commit: &str) -> Option<bool> {
 }
 
 /// The failure records of `command`: each failing commit and its record's path.
-fn failures(dir: &Path, command: &str) -> Vec<(String, PathBuf)> {
+pub(crate) fn failures(dir: &Path, command: &str) -> Vec<(String, PathBuf)> {
     let Ok(folder) = failure_store(dir).map(|failures| failures.join(command)) else {
         return Vec::new();
     };
@@ -492,15 +501,26 @@ fn failure_in_force(dir: &Path, command: &str, head: &str) -> Option<(String, Pa
         .find(|(failed, _)| is_ancestor(dir, head, failed) == Some(true))
 }
 
-/// Records that `command` failed on `commit`, atomically.
-fn write_failure(failures: &Path, command: &str, commit: &str) -> Result<PathBuf, String> {
+/// Records that `command` failed on `commit`, with what `found` says failed there and whether
+/// everything else ran (GATE-TIME WP42), atomically.
+fn write_failure(
+    failures: &Path,
+    command: &str,
+    commit: &str,
+    found: &crate::retrace::Found,
+) -> Result<PathBuf, String> {
     if !command_name(command) || !object_id(commit) {
         return Err(format!("{command:?} on {commit:?} cannot be recorded"));
     }
     let folder = failures.join(command);
     std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
     let path = folder.join(format!("{commit}.json"));
-    let text = serde_json::json!({ "command": command, "commit": commit }).to_string();
+    let mut text = serde_json::json!({ "command": command, "commit": commit });
+    if let Some(failed) = found.failed() {
+        text["failed"] = serde_json::json!(failed);
+        text["whole"] = serde_json::json!(found.whole);
+    }
+    let text = text.to_string();
     let temporary = folder.join(format!(".{commit}.{}.tmp", std::process::id()));
     let written =
         std::fs::write(&temporary, text).and_then(|()| std::fs::rename(&temporary, &path));
@@ -513,7 +533,7 @@ fn write_failure(failures: &Path, command: &str, commit: &str) -> Result<PathBuf
 
 /// Drops the failure records of `command` that a pass on `commit` answers: those at `commit` or at
 /// an ancestor of it. A record whose commit Git cannot place is kept.
-fn clear_failures(dir: &Path, command: &str, commit: &str) {
+pub(crate) fn clear_failures(dir: &Path, command: &str, commit: &str) {
     for (failed, path) in failures(dir, command) {
         if is_ancestor(dir, &failed, commit) == Some(true) {
             drop(std::fs::remove_file(path));
