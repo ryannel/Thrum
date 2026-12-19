@@ -1,10 +1,11 @@
 //! RENDER-2D WP9's proof game, written against `thrum`'s public API alone. The Metal device
 //! test (`crates/thrum/src/game/play/hosted/sprite_looks_tests.rs`) and the Chrome record
-//! build this same file. Its sheet is `looks/looks.png` beside it: `corners` is grey with a red
-//! top-left and a blue top-right corner, `white` is opaque white and `dot` is a green middle.
+//! build this same file. Its sheet is `looks.png` in `crates/thrum/tests/fixtures/sprite_looks/looks`:
+//! `corners` is grey with a red top-left and a blue top-right corner, `white` is opaque white
+//! and `dot` is a green middle.
 //!
-//! Its rules, where each sprite stands and how the movers stride, are `rules.rs`, which a
-//! hosted game declares as its `crate::rules` beside this file as a sibling module.
+//! Its rules, where each sprite stands and how the movers stride, are `rules.rs` beside it,
+//! which a hosted game declares as its `crate::rules` and this file reaches as `super::rules`.
 //!
 //! The camera shows exactly 20 by 10 units, so a 640 by 320 picture has 32 pixels a unit and
 //! one unit of sprite is 32 pixels. The rows of the picture, from the top:

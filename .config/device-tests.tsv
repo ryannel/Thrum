@@ -2188,10 +2188,9 @@ thrum-render::ray_structure_cost_gpu	metal::report_structure_cost	device	ignored
 thrum-render::ray_structure_gpu	metal::each_active_mesh_hits_and_holes_miss	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_structure_gpu.rs
 thrum-render::ray_structure_lifecycle_gpu	metal::discarded_first_scene_build_replays_and_replacement_uses_its_prepared_meshes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_structure_lifecycle_gpu.rs
 thrum-render::ray_structure_movers_gpu	metal::every_record_matches_the_submitted_interpolated_pose	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_structure_movers_gpu.rs
-thrum-render::scene_2d	attaches_and_runs_only_upload_and_simulate_before_sprites	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d.rs
+thrum-render::scene_2d	admits_only_2d_requests_and_runs_upload_and_simulate_before_sprites	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d.rs
 thrum-render::scene_2d	float_mode_retires_the_8_bit_attachment_and_only_runs_two_plain_passes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d.rs
 thrum-render::scene_2d	generation_prepares_only_the_sprite_and_output_resources	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d.rs
-thrum-render::scene_2d	rejects_each_3d_request_without_changing_the_sprite_scene	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d.rs
 thrum-render::scene_2d	retained_3d_graphs_match_the_starting_commit	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d.rs
 thrum-render::scene_2d_lifecycle	float_mode_survives_generation_and_capture_transitions	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d_lifecycle.rs
 thrum-render::scene_2d_lifecycle	redraws_at_the_surface_grid_after_host_transitions_and_device_replacement	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d_lifecycle.rs

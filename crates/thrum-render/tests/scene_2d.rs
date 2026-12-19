@@ -306,7 +306,14 @@ fn settle_uploads(device: &wgpu::Device, queue: &wgpu::Queue) {
         .expect("retire pending initialization uploads");
 }
 
+/// One device case for the 2D scene's admission: it refuses each 3D request without changing
+/// the sprite scene, and attaches and runs only upload and simulate before the sprites.
 #[test]
+fn admits_only_2d_requests_and_runs_upload_and_simulate_before_sprites() {
+    rejects_each_3d_request_without_changing_the_sprite_scene();
+    attaches_and_runs_only_upload_and_simulate_before_sprites();
+}
+
 fn rejects_each_3d_request_without_changing_the_sprite_scene() {
     let Some(thrum_test_support::Opened {
         device,
@@ -426,7 +433,6 @@ fn assert_unchanged(host: &mut fixture::Host, device: &wgpu::Device, reference: 
     );
 }
 
-#[test]
 fn attaches_and_runs_only_upload_and_simulate_before_sprites() {
     let Some(thrum_test_support::Opened {
         device,

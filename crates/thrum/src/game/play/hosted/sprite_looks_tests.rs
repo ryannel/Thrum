@@ -1,11 +1,11 @@
 //! RENDER-2D WP9.2: the SDK's play host draws a frame function's turn, squash, mirror and
 //! alpha, and its sprites that are no entity, in submitted Metal pixels. The game is
-//! `tests/fixtures/sprite_looks/game.rs`, which the Chrome record builds too. The test cooks
+//! `sprite_looks_tests/proof.rs` with its rules in `sprite_looks_tests/rules.rs`, which the
+//! Chrome record builds too; its sheet is `tests/fixtures/sprite_looks/looks`. The test cooks
 //! its sheet with the workspace's `thrum-cook`. `THRUM_SPRITE_LOOKS_OUTPUT` names a folder
 //! for the pictures and the readings; without it they go to the system's temporary folder.
 
-#![cfg(target_os = "macos")]
-
+#[cfg(target_os = "macos")]
 use std::{
     error::Error,
     fmt::Write as _,
@@ -14,36 +14,45 @@ use std::{
     time::Duration,
 };
 
+#[cfg(target_os = "macos")]
 use thrum_app::offscreen::Offscreen;
+#[cfg(target_os = "macos")]
 use thrum_render::{
     capabilities::{DeviceRecipe, OpenedDevice},
     runtime::SubmittedImage,
     synthetic::CaptureSource,
 };
 
+#[cfg(target_os = "macos")]
 use super::{Assets, Hosted, Stored};
+#[cfg(target_os = "macos")]
 use crate::Transform2d;
 
-#[path = "../../../../tests/fixtures/sprite_looks/rules.rs"]
+#[cfg(target_os = "macos")]
 #[expect(
     unreachable_pub,
     reason = "a hosted proof game makes these its crate's public rules"
 )]
 mod rules;
 
-#[path = "../../../../tests/fixtures/sprite_looks/game.rs"]
+#[cfg(target_os = "macos")]
 #[expect(unreachable_pub, reason = "a hosted proof game makes these public")]
 mod proof;
 
+#[cfg(target_os = "macos")]
 use proof::{DENSITY, EXTENT, KNOWN, world};
+#[cfg(target_os = "macos")]
 use rules::at;
 
 /// How far each mover goes in a tick, in drawing units.
+#[cfg(target_os = "macos")]
 const STRIDE: f32 = 8.0;
 
+#[cfg(target_os = "macos")]
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 /// Cook the proof sheet with the workspace's cooker and read its catalog.
+#[cfg(target_os = "macos")]
 fn cooked(output: &Path) -> Outcome<Assets> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let root = manifest.join("../..");
@@ -81,6 +90,7 @@ fn cooked(output: &Path) -> Outcome<Assets> {
     Ok(Assets::read(std::str::from_utf8(&catalog)?, Some(store))?)
 }
 
+#[cfg(target_os = "macos")]
 fn readback(host: &mut Offscreen<Hosted>) -> Outcome<SubmittedImage> {
     super::super::mac::wait_frames(host)?;
     let limit = std::time::Instant::now() + Duration::from_secs(8);
@@ -95,10 +105,12 @@ fn readback(host: &mut Offscreen<Hosted>) -> Outcome<SubmittedImage> {
 }
 
 /// One submitted picture, read in world units.
+#[cfg(target_os = "macos")]
 struct Picture<'a> {
     pixels: &'a [[u8; 4]],
 }
 
+#[cfg(target_os = "macos")]
 impl Picture<'_> {
     #[expect(
         clippy::cast_possible_truncation,
@@ -179,6 +191,7 @@ impl Picture<'_> {
     }
 }
 
+#[cfg(target_os = "macos")]
 #[derive(Debug, PartialEq)]
 enum Hue {
     Red,
@@ -189,6 +202,7 @@ enum Hue {
     Other,
 }
 
+#[cfg(target_os = "macos")]
 fn hue(pixel: [u8; 4]) -> Hue {
     let [r, g, b, _] = pixel.map(i32::from);
     match (r, g, b) {
@@ -202,6 +216,7 @@ fn hue(pixel: [u8; 4]) -> Hue {
 }
 
 /// The 8-bit sRGB code of a linear value.
+#[cfg(target_os = "macos")]
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -216,11 +231,13 @@ fn code(linear: f32) -> u8 {
     (encoded.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
+#[cfg(target_os = "macos")]
 fn within_one(found: [u8; 4], expected: [u8; 3]) -> bool {
     (0..3).all(|channel| found[channel].abs_diff(expected[channel]) <= 1)
 }
 
 /// Readings (1), (2), (3) and (6), for dressed entities and for drawn sprites.
+#[cfg(target_os = "macos")]
 fn read_still(picture: &Picture<'_>, log: &mut String) -> Outcome {
     let q = 0.375;
     for (name, pivot) in [
@@ -342,6 +359,7 @@ fn read_still(picture: &Picture<'_>, log: &mut String) -> Outcome {
 }
 
 /// Readings (4) and (5) at one fraction between two ticks.
+#[cfg(target_os = "macos")]
 fn read_motion(
     picture: &Picture<'_>,
     host: &Offscreen<Hosted>,
@@ -411,6 +429,7 @@ fn read_motion(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 #[ignore = "device: cooks a sheet and reads submitted Metal pixels"]
 fn sprite_looks_on_metal() -> Outcome {
