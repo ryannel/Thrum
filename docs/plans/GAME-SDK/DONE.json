@@ -2260,7 +2260,7 @@
     {
       "id": "WP97",
       "name": "The book is a website with Rockfall and Skylark playable in their chapters",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The Rust Programming Language book and MDN's interactive pages: one static site folder that any plain server hosts, readable at desktop and phone widths, with Rockfall and Skylark playable right inside their chapters.",
       "items": [
         {
