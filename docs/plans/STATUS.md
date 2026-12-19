@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-24 of 51 modules done · 25 in progress · 2 to come
+25 of 51 modules done · 24 in progress · 2 to come
 
 ### Needs you now
 
@@ -543,7 +543,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The iPhone build lints clean again with SkyGame's ambient occlusion in the tree (CREATOR WP8): Ready for Review · [plan](CREATOR/PLAN.md)
 - RENDER-2D WP10 A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide: Blocked: Needs Dependency: WP10.5 needs the lead to commission a fresh reader session with the design's task (see WP10-handoff.md) and keep its transcript, file-access log and game in `.orchestrate/evidence/RENDER-2D/WP10/reader/`; a builder then records WP10.5 from that. A planner adds it to the module that owns it
 - An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory (GAME-SDK WP85): Not Started · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
@@ -551,6 +550,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The iPhone build lints clean again with SkyGame's ambient occlusion in the tree (CREATOR WP8), 19 Dec · [review](../../.orchestrate/evidence/CREATOR/WP8-review.md)
 - The book is a website with Rockfall and Skylark playable in their chapters (GAME-SDK WP97), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP97-review.md)
 - An agent with no Thrum history builds a 2D game from one book that matches today's SDK, read through llms.txt from the installed tool (GAME-SDK WP25), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP25-review.md)
 - The water example's floats draw again after a cooked island (COOKED-DRAW WP9), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP9-review.md)
@@ -664,7 +664,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, skip main-view work for off-camera static meshes, and light rock relief and cooked surface occlusion on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2, WP24 for WP7 and WP23 for WP4; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP8 and WP5; VEGETATION WP12 for WP6 | Waiting: On Dependency, VEGETATION:WP12 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
-| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls, requests ambient and material occlusion on SkyGame, and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6; COOKED-DRAW WP8, GATE-TIME WP47, WATERS WP41 and CLOUDS WP48 for WP7 | WP8 of 8 · Ready for Review |
+| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls, requests ambient and material occlusion on SkyGame, and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6; COOKED-DRAW WP8, GATE-TIME WP47, WATERS WP41 and CLOUDS WP48 for WP7 | Done 19 Dec |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25; ATMOSPHERE WP31 for WP29 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27 | WP27 of 29 · Waiting: Held On Purpose |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 13 Dec |
