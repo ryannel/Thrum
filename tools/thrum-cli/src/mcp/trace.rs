@@ -304,6 +304,11 @@ fn options(args: &[String]) -> std::result::Result<(Value, Option<PathBuf>), Val
     Ok((query, pictures))
 }
 
+/// Why `thrum trace` refuses these options, read without a game.
+pub(crate) fn option_refusal(args: &[String]) -> Option<String> {
+    options(args).err().map(|error| error.to_string())
+}
+
 pub(crate) fn cli(
     game: &Path,
     env: &ProcessEnvironment,

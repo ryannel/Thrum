@@ -70,6 +70,11 @@ fn menu_click(mut audio: Audio<'_>) {
 }
 ```
 
+`audio.play` returns a `PlaySound`, and each of its methods refines the play already said: `at` places
+it, `radius` says how far it carries, `volume` and `pitch` set it, and `pitch_between` picks a pitch
+between two values on this screen so repeated hits differ. A placed sound with no `radius` carries
+`HEARD_WITHIN`, 32 world units.
+
 A sound played many times at once can be held to a number of voices. A play asked for while that many
 are sounding is dropped, and one asked for after a voice ends plays.
 
@@ -89,7 +94,8 @@ fn sparks(mut audio: Audio<'_>) {
 
 A `Sound` on an entity loops while the entity exists and is enabled, and follows it as it moves. It waits
 while the game is paused. `Shown<Sound>` turns one entity's sound up, down or off on this screen. Say it
-each frame, as the engine's speed does here.
+each frame, as the engine's speed does here. `of(entity)` returns a `ShownSound`, whose `volume`,
+`pitch` and `off` take the place of the sound's own for this picture.
 
 ```rust
 use thrum::prelude::*;
@@ -167,13 +173,23 @@ A rule can't take `Screen<Mix>`: the compiler refuses it, since the mix belongs 
 
 ## Hear sound in a test
 
-A test needs no device. `screen.sounds()` lists the sounds the last picture started, with their places and
-volumes, `screen.sounding()` each entity's sound, and `screen.music()` the track and its layers' volumes.
+A test needs no device. After a picture, the test screen reports what it said:
+
+- `screen.sounds()` lists each `PlayedSound` the pictures started since the last read, in order, with
+  its `sound`, its place `at` (`None` for a sound heard as it is), `radius`, `volume`, `pitch` and
+  `limit`.
+- `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at`,
+  the `volume` and `pitch` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
+- `screen.music()` returns the `PlayingMusic`: the `track` said and each layer's volume in `layers`.
 
 ```rust
 use thrum::prelude::*;
+use thrum::{HEARD_WITHIN, PlayedSound, PlayingMusic, SoundingEntity};
 
 const HIT: SoundAsset = SoundAsset::new("sounds/hit");
+const HUM: SoundAsset = SoundAsset::new("sounds/hum");
+const NIGHT: MusicAsset = MusicAsset::new("music/night", &["calm", "boss"]);
+const BOSS: MusicLayer = MusicLayer::new("music/night", 1);
 
 #[derive(Event)]
 struct Hit;
@@ -184,22 +200,50 @@ fn hit_once(mut hits: Emit<'_, Hit>, tick: Tick) {
     }
 }
 
-fn played_once() -> Result {
+fn hits(hits: Events<'_, Hit>, mut audio: Audio<'_>) {
+    for _ in hits.read() {
+        audio.play(HIT).at(vec2(4, 0));
+    }
+}
+
+fn score(mut music: Screen<'_, Music>) {
+    music.track = NIGHT;
+    music.layer(BOSS, 0.0);
+}
+
+#[test]
+fn heard_once() -> Result {
     let mut game = Game::new("Hit")
         .scene(|scene: &mut Scene| {
             scene.rules(hit_once);
-            scene.each_frame(|hits: Events<'_, Hit>, mut audio: Audio<'_>| {
-                for _ in hits.read() {
-                    audio.play(HIT);
-                }
-            });
+            scene.each_frame(hits);
+            scene.each_frame(score);
         })
         .test()?;
+    let lamp = game.spawn((Transform2d::at(0, 0), Sound::looping(HUM)))?;
     game.step_ticks(3)?;
-    game.screen().advance(seconds(0.02))?;
-    assert_eq!(game.screen().sounds().len(), 1);
+    let mut screen = game.screen();
+    screen.advance(seconds(0.02))?;
+
+    let played: Vec<PlayedSound> = screen.sounds();
+    assert_eq!(played.len(), 1);
+    assert_eq!(played[0].sound, HIT);
+    assert_eq!(played[0].at, Some(vec2(4, 0)));
+    assert_eq!(played[0].radius, HEARD_WITHIN);
+
+    let sounding: Vec<SoundingEntity> = screen.sounding();
+    assert!(sounding.iter().any(|sound| sound.entity == lamp && sound.sound == HUM));
+
+    let music: PlayingMusic = screen.music();
+    assert_eq!(music.track, NIGHT);
+    assert_eq!(music.layers, [1.0, 0.0]);
     Ok(())
 }
 ```
 
+Notice that the sound is read after `advance`: a rule's event is heard only once a picture's frame
+function plays it.
+
 A game built without the `sound` feature keeps these types and plays nothing, and links no sound code.
+
+[Ship a game and host its matches](ship.md)

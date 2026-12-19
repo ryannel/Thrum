@@ -1,4 +1,4 @@
-# 1. Install Thrum
+# Install Thrum
 
 Install stable Rust with Cargo and Clippy. For a release available in your
 registry, install the same version your game uses.
@@ -18,5 +18,25 @@ thrum --version
 
 Cargo installs the command as `thrum`. Its version display identifies the engine
 revision the tool is built for. No Python or engine checkout is needed.
+
+## Read this book from the tool
+
+The tool carries this book as it stood at the revision it was built from, so
+what you read matches the SDK your game pins. It needs no network.
+
+```sh
+thrum docs
+thrum docs rules
+thrum docs --full
+```
+
+`thrum docs` prints the contents in the llms.txt form: a summary, then one line
+for each chapter. `thrum docs <chapter>` prints one chapter by its file name
+without `.md`, and refuses a name it does not know with the list of chapters.
+`thrum docs --full` prints every chapter in order and then the reference: each
+public item of the SDK with its signature, documentation and example. An agent
+can read the contents first and fetch only the chapters a task needs.
+
+`thrum help`, or `thrum --help`, prints every command and its flags.
 
 [Make a game from a template](new.md)

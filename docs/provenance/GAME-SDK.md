@@ -23,7 +23,7 @@ The package was unpacked and run locally. Adding the licence and source notes le
 
 ### A longer hold
 
-The [400 ms example](../sdk/agent.md#try-the-400-ms-turn-on-a-mac) extends that
+The 400 ms example extends that
 experiment with a speed limit and a live recording. Its [launcher](../../scripts/sdk_docking.py)
 starts from the same template, adds the [Narrows files](../../tests/fixtures/game-sdk/narrows)
 and uses the unmodified WP90 Starboard ship above. The rules, content, HUD and

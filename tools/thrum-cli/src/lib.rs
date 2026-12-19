@@ -7,6 +7,7 @@ use std::{
 };
 
 mod args;
+mod book;
 mod catalog;
 pub mod dev_link;
 mod export;
@@ -159,6 +160,7 @@ pub fn entry(
         Action::Trace(args) => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| mcp::trace::cli(&directory, environment, &args, json)),
+        Action::Docs(what) => book::print(what.as_deref()).map_err(Into::into),
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| mcp::serve(&directory, environment)),
@@ -355,7 +357,35 @@ pub fn export_features(
 /// Test the installed tool's syntax without running a command.
 #[doc(hidden)]
 pub fn accepts_command(input: impl IntoIterator<Item = String>) -> bool {
-    args::parse(input, false).is_ok()
+    command_refusal(input).is_none()
+}
+
+/// Why the installed tool refuses a command line, read without running it. A `trace` line's
+/// options are checked as `thrum trace` reads them.
+#[doc(hidden)]
+pub fn command_refusal(input: impl IntoIterator<Item = String>) -> Option<String> {
+    match args::parse(input, false) {
+        Err(error) => Some(error),
+        Ok(Action::Trace(options)) => mcp::trace::option_refusal(&options),
+        Ok(_) => None,
+    }
+}
+
+/// What the installed tool offers, for the book's guard: each command with its flags, the
+/// global flags, the templates, the book's chapters and each `thrum mcp` tool with its schema.
+#[doc(hidden)]
+pub fn surface() -> serde_json::Value {
+    let commands: serde_json::Map<_, _> = args::COMMANDS
+        .iter()
+        .map(|(name, _)| ((*name).to_owned(), serde_json::json!(args::flags(name))))
+        .collect();
+    serde_json::json!({
+        "commands": commands,
+        "global": ["--help", "--version"],
+        "templates": template::NAMES,
+        "chapters": book::chapters().collect::<Vec<_>>(),
+        "mcp": mcp::tool_schemas(),
+    })
 }
 
 pub(crate) fn prepared_path(

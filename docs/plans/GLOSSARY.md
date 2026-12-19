@@ -1808,3 +1808,23 @@ an entry that names nothing. Defined in [the game SDK's design](GAME-SDK/DESIGN.
 - **Source** — coined for the game SDK's docs guard.
 
 Proposed: the planner chose the name.
+
+### Book
+
+What a game maker reads: the chapters that `docs/sdk/README.md` lists, in order, which stand on their own and
+match the SDK of their commit. The installed tool prints it with `thrum docs`, and `llms.txt` and `llms-full.txt`
+are generated from it. Defined in [the game SDK's design](GAME-SDK/DESIGN.md#the-book).
+
+- **Source** — the field's term (The Rust Programming Language is "the book").
+
+Proposed: the builder of `GAME-SDK` WP25 wrote the entry for the design's existing word.
+
+### Engine page
+
+A page in the book's folder that teaches engine crates beneath the SDK, such as `water.md`, and so is no chapter:
+the contents, `llms.txt` and `llms-full.txt` leave it out and the docs guard lists it. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#the-book).
+
+- **Source** — coined for the game SDK's docs guard.
+
+Proposed: the builder of `GAME-SDK` WP25 chose the name.

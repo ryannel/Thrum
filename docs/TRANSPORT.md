@@ -1,4 +1,6 @@
-# Message links: a game maker's guide
+# Message links
+
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
 
 `thrum-transport` moves whole messages between a host and its players over QUIC: native programs on the Mac and
 the iPhone simulator, and pages in Chrome through WebTransport. It gives no meaning to what it carries; the match,

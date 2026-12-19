@@ -15,7 +15,7 @@ They are not part of an exported game.
 
 | Tool | What to ask it for |
 |---|---|
-| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host: true` or `join: "<ticket>"`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
+| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. |
@@ -37,7 +37,7 @@ They are not part of an exported game.
 Use `thrum run --offscreen` for a watched Mac session without a window. The
 agent can connect to the paused game from a second process using `thrum mcp`.
 Give `start` the arguments `{"target":"attach"}` in the same game folder.
-If the watcher is still starting, use `{"target":"attach","wait_ms":30000}`
+If the watcher is still starting, call `start` with `{"target":"attach","wait_ms":30000}`
 to wait for a live game link. The limit is 120000 ms. For the first status,
 the client waits for the greater of 15 seconds or the time remaining. The server can
 be ready before the game answers. To choose a specific server, supply its
@@ -60,7 +60,7 @@ last confirmed files. A confirmed rejection keeps the previous game. Use
 `offscreen` for work that only needs submitted pictures. It works while
 the display sleeps.
 
-For an MCP session that owns its game, start a solo game with
+For an MCP session that owns its game, call `start` with
 `{"target":"offscreen"}` and step to a useful moment. Send `experiment`
 with `{"frames":[0]}` for a still or [give it a turn](#repeat-a-turn-from-the-same-tick).
 After each save, send `experiment` with `{}` to check the save and see
@@ -110,13 +110,13 @@ the same six-tick steering input. Call `experiment` with this plan.
 Change `Num::from(9)` to `Num::from(12)` in `src/rules.rs` and save.
 Call `experiment` with `{"pairs":true}`. Each pair shows stock, then the
 candidate, at the same tick. The game is back at the start of the turn.
-Save another speed and send `{}` to see only the new pictures. Keep the
+Save another speed and send `experiment` with `{}` to see only the new pictures. Keep the
 chosen value in source. A pin keeps one comparison in this connection
 and never rewrites a file. Verify the winner with `stop`, `start` and the
 same step and plan.
 
-For a UI, shader or art adjustment, send `{"frames":[0]}` once and `{}`
-after each save. With a watched `thrum run`, attach from the game folder, pause
+For a UI, shader or art adjustment, send `experiment` `{"frames":[0]}` once
+and `experiment` `{}` after each save. With a watched `thrum run`, attach from the game folder, pause
 with `time`, then use the same calls. The watcher still controls promotion.
 The tool waits up to 120 seconds for its scan and asset publication.
 An owned game checks saves directly. A save during a turn takes effect
@@ -162,28 +162,6 @@ stack frames and the project's normal compiler settings.
   speculative ticks leave the live trace when it rewinds. Use an ordinary
   step to keep a tick for `trace_input`.
 
-### Try the 400 ms turn on a Mac
-
-With a matching Thrum CLI on your path, start at the root of a Thrum
-checkout. Run this once per new folder.
-
-```sh
-repo="$PWD"
-mkdir -p tmp/berth
-cd tmp/berth
-python3 "$repo/scripts/sdk_docking.py"
-```
-
-If the CLI is outside your path, add `--thrum /path/to/thrum` to the last
-command. Open `turns/index.html`. At tick 16 the ship has to be within 75 cm
-of centre. Scrub the approach, compare the limits, then choose **Fresh
-launch** to check the kept version. The [example](../../scripts/sdk_docking.py)
-creates a playable `narrows` project and gets a replay from a live 24-tick
-`trace_input` in `turns/turn.json`. It tries a bad Rust edit, verifies the
-last picture, connects a speed limit in Rust and tunes it in
-`assets/content/channels/inlet.ron`. The two launches compare every sampled
-frame and reading from both the 400 ms hold and the usual 250 ms hold.
-
 ## Read the controls for a turn
 
 For a live solo session with `recording.inspect`, call `trace_input` with
@@ -204,8 +182,8 @@ short key tap can begin and end between ticks.
   retain their previous values. `digests[at]` covers every tick, including
   ticks with no changes.
 - For example, an axis that becomes −1 at offset 3 and returns to zero
-  at 8 is a five-tick steer. Use `{"at":3,"ticks":5,"map":"Pilot","field":"steer","edit":{"kind":"steer","x":-1}}`
-  in an [experiment](#repeat-a-turn-from-the-same-tick) starting at tick 41.
+  at 8 is a five-tick steer. Give `experiment` the action `{"at":3,"ticks":5,"map":"Pilot","field":"steer","edit":{"kind":"steer","x":-1}}`
+  in its `actions`, [starting](#repeat-a-turn-from-the-same-tick) at tick 41.
 
 To try a live turn again, pause and call `time` with `{"operation":"mark"}`.
 Resume, play, then pause within the mark's limit. Request the range **before
@@ -259,8 +237,8 @@ and `touch:180,640`. Use `width` and `height` in pixels for a probe
 (`--width 960 --height 540` on the CLI). The requested extent applies to both
 endpoints, including the control layout, and defaults to 960 × 540. To match
 the live view, copy the two numbers in the `picture` result’s `extent` into
-`width` and `height`. For example, a 960 × 553 browser view needs
-`{"tick": 42, "input": "touch:480,291", "width": 960, "height": 553}`.
+`width` and `height`. For example, a 960 × 553 browser view needs `trace_input`
+with `{"tick": 42, "input": "touch:480,291", "width": 960, "height": 553}`.
 The replay uses the UI scale and safe area recorded with the frame. Probe
 positions and the reported hit and drawn bounds are in pixels. For a
 cross-device comparison use the same extent on both targets.

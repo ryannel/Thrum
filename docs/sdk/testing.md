@@ -1,0 +1,350 @@
+# Test a game with no window
+
+A game's rules run the same way in a Cargo test as on the Mac, in Chrome and on the iPhone. A test
+starts the game with no window, steps it tick by tick, presses its controls and reads its world.
+Nothing waits on a clock, so a minute of play takes a fraction of a second.
+
+## Run the template's test
+
+A game made with `thrum new starboard --template 2d` has one test, in `tests/game.rs`. It asserts
+`starboard::game().test().is_ok()`. Here is the same test with the game written beside it:
+
+```rust
+use thrum::prelude::*;
+
+pub fn game() -> Game {
+    Game::new("Starboard").scene(|_: &mut Scene| {})
+}
+
+#[test]
+fn game_starts() {
+    assert!(game().test().is_ok());
+}
+```
+
+`game()` is the function in `src/lib.rs` that describes the game. `Game::test` starts that game with
+no window and returns a `TestGame`, or the `Error` that refused it: a scene that is not registered, a
+prefab with a missing part, a setting with a bad default. Run every test of the game from its folder:
+
+```sh
+cargo test
+```
+
+A file in `tests/` sees only what the game crate makes `pub`. Mark the components, resources, scenes
+and action maps a test reads `pub`, or put the test beside the code in a `#[cfg(test)]` module.
+
+## Step a game in a test
+
+A test moves the game on with `step`, which commits one tick. `step_ticks` commits several and
+`step_for` commits as many as fit in a stretch of game time. `step_until` steps until a check passes,
+and fails with a refusal if the time runs out first.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource, Default)]
+pub struct Clock {
+    pub ticks: u32,
+}
+
+fn count(mut clock: ResMut<'_, Clock>) {
+    clock.ticks += 1;
+}
+
+fn game() -> Game {
+    Game::new("Clock").tick_rate(30).resource(Clock::default()).scene(|scene: &mut Scene| {
+        scene.rules(count);
+    })
+}
+
+#[test]
+fn a_second_is_thirty_ticks() -> Result {
+    let mut game = game().test()?;
+    game.step()?;
+    game.step_ticks(9)?;
+    game.step_for(seconds(2))?;
+    assert_eq!(game.resource::<Clock>()?.ticks, 70);
+    game.step_until(seconds(5), |game| Ok(game.resource::<Clock>()?.ticks >= 100))?;
+    Ok(())
+}
+```
+
+Notice that the test returns `Result`, the SDK's `Result<(), Error>`, so `?` ends it with the
+refusal's message. A rule runs once for each tick, so the count follows the tick rate the game set.
+
+## Press the player's controls
+
+A test plays the first player's controls on the next tick. `press` taps a button for one tick,
+`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a heading. Each field of
+an action map has a constant named after it in capitals: the field `steer` of `Pilot` is
+`Pilot::STEER`.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+pub struct Pilot {
+    #[bind(Keys::A_D)]
+    steer: Axis,
+    #[bind(Key::Space)]
+    fire: Button,
+}
+
+#[derive(Event)]
+pub struct Fired;
+
+fn ship() -> impl Spawn {
+    (Transform2d::at(0, 0),)
+}
+
+fn fly(at: &mut Transform2d, pilot: &Pilot, tick: Tick, mut fired: Emit<'_, Fired>) {
+    at.position.x += pilot.steer * Num::from(9) * tick.dt();
+    if pilot.fire.pressed {
+        fired.send(Fired);
+    }
+}
+
+fn game() -> Game {
+    Game::new("Starboard").scene(|scene: &mut Scene| {
+        scene.players().spawn(ship).control(fly);
+    })
+}
+
+#[test]
+fn the_ship_steers_and_fires() -> Result {
+    let mut game = game().test()?;
+    game.steer(Pilot::STEER, 1);
+    game.step_for(seconds(1))?;
+    let ship = game.character(Player::FIRST)?;
+    assert!(game.get::<Transform2d>(ship)?.position.x > Num::ZERO);
+
+    game.press(Pilot::FIRE);
+    game.step()?;
+    assert_eq!(game.events::<Fired>().len(), 1);
+    Ok(())
+}
+```
+
+Notice that the test never names a key. It plays the action, so a change of binding doesn't break it.
+`character` finds the entity the scene spawned for a player.
+
+To play a second player, admit one with `join` and take their controls with `player`, which returns a
+`TestPlayer` with the same `press`, `hold`, `release` and `steer`:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+pub struct Pilot {
+    #[bind(Key::Space)]
+    fire: Button,
+}
+
+#[test]
+fn a_second_player_fires() -> Result {
+    let mut game = Game::new("Duel").scene(|_: &mut Scene| {}).test()?;
+    let second = game.join()?;
+    game.step()?;
+    game.player(second).press(Pilot::FIRE);
+    game.step()?;
+    assert_eq!(game.players().status(second), PlayerStatus::Here);
+    Ok(())
+}
+```
+
+`stall_input` loses a number of a player's frames, as a slow connection would, so a test can check
+that a held button survives a gap.
+
+## Read the world
+
+A `TestGame` reads the committed world after each step. Each read returns a copy, so holding one never
+blocks the game.
+
+| Read | What it returns |
+| --- | --- |
+| `resource::<T>()` | A copy of a resource. |
+| `get::<T>(entity)` | A copy of one entity's component. |
+| `find::<F>()`, `count::<F>()`, `single::<F>()` | The entities a filter such as `With<Enemy>` matches, how many, or the only one. |
+| `alive(entity)` | Whether an entity still exists. |
+| `events::<E>()` | The events sent since the last read. |
+| `in_scene::<S>()`, `scene::<S>()`, `phase::<P>()` | The running scene and phase. |
+| `players()`, `character(player)` | The seated players and each player's character. |
+| `digest()` | One number for the whole world, equal when two worlds are equal. |
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+pub struct Enemy {
+    pub health: u32,
+}
+
+#[derive(Resource, Default)]
+pub struct Score(pub u32);
+
+fn defeat(enemies: Query<'_, (Entity, &Enemy)>, mut entities: Entities<'_>, mut score: ResMut<'_, Score>) {
+    for (entity, enemy) in &enemies {
+        if enemy.health == 0 {
+            entities.despawn(entity);
+            score.0 += 1;
+        }
+    }
+}
+
+#[test]
+fn a_spent_enemy_scores() -> Result {
+    let mut game = Game::new("Arena")
+        .resource(Score::default())
+        .component::<Enemy>()
+        .scene(|scene: &mut Scene| scene.rules(defeat))
+        .test()?;
+    let bat = game.spawn((Enemy { health: 2 },))?;
+    let rat = game.spawn((Enemy { health: 0 },))?;
+    assert_eq!(game.count::<With<Enemy>>(), 2);
+
+    game.step()?;
+    assert!(game.alive(bat));
+    assert!(!game.alive(rat));
+    assert_eq!(game.single::<With<Enemy>>()?, bat);
+    assert_eq!(game.resource::<Score>()?.0, 1);
+    Ok(())
+}
+```
+
+Notice that `spawn` put the enemies straight into the world. `set`, `set_resource` and `despawn` change
+the world the same way between steps, and `go_to` and `go_to_phase` enter a scene or a phase at once.
+`run` calls one rule or closure now, which reads anything a rule can:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource, Default)]
+pub struct Score(pub u32);
+
+#[test]
+fn a_rule_runs_on_demand() -> Result {
+    let mut game = Game::new("Arena").resource(Score(4)).scene(|_: &mut Scene| {}).test()?;
+    let doubled = game.run(|score: Res<'_, Score>| score.0 * 2)?;
+    assert_eq!(doubled, 8);
+    Ok(())
+}
+```
+
+## Start from authored content
+
+A game that reads content records has none in a test unless the test brings them. `test_setup`
+returns a `TestSetup`, which takes records in memory with `with_content`, then `start` gives the
+`TestGame`. `test_id` names a record the test supplied.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Content)]
+pub struct Enemy {
+    pub speed: Num,
+}
+
+#[test]
+fn a_bat_is_fast() -> Result {
+    let game = Game::new("Arena")
+        .scene(|_: &mut Scene| {})
+        .test_setup()
+        .with_content("bat", Enemy { speed: num(4.0) })
+        .seed(7)
+        .start()?;
+    assert_eq!(game.content(test_id::<Enemy>("bat"))?.speed, 4);
+    Ok(())
+}
+```
+
+`seed` fixes the starting draw of `Random`, so a test of chance gives the same answer every run. Start
+in another scene with `test_in`, as in `game().test_in(Results { points: 3 })`.
+
+## Check what the screen shows
+
+`screen` returns the first player's `TestScreen`. `advance` runs the frame functions for a picture, a
+stretch of screen time later. The screen then answers what the picture showed, and works its
+interface the way a player would.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+pub struct Run {
+    pub wave: u32,
+}
+
+fn status(mut ui: Ui<'_>, run: Res<'_, Run>) {
+    ui.top_left(|ui| {
+        ui.text(format!("Wave {}", run.wave));
+    });
+}
+
+fn menu(mut ui: Ui<'_>, mut open: Screen<'_, bool>) {
+    if *open {
+        ui.modal("Paused", |ui| {
+            if ui.button("Resume").clicked() {
+                *open = false;
+            }
+        });
+    } else {
+        *open = true;
+    }
+}
+
+#[test]
+fn the_menu_resumes() -> Result {
+    let mut game = Game::new("Arena")
+        .resource(Run { wave: 2 })
+        .scene(|scene: &mut Scene| {
+            scene.each_frame(status);
+            scene.each_frame(menu);
+        })
+        .test()?;
+    game.step()?;
+    let mut screen = game.screen();
+    screen.advance(seconds(0.02))?;
+    screen.advance(seconds(0.02))?;
+    assert!(screen.has_text("Wave 2"));
+    assert!(screen.has_text("Paused"));
+    screen.click("Resume")?;
+    Ok(())
+}
+```
+
+Notice that `click` names the button by its label and refuses one that is missing, disabled or behind
+a modal, just as a player couldn't press it. `choose` picks a card by its key. `key` offers a raw key
+press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `music` report what the
+picture played ([Give a game sound](sound.md)), and `bursts` the effects it drew
+([Add effects](effects.md)).
+
+## Read a refusal
+
+Every refusal is an `Error`. `Error::Invalid` names a value a rule refused with `Error::invalid`;
+`Error::Refused` carries a `Diagnostic`, the SDK's own refusal with a stable code and what to do about
+it. `code` returns that code, and printing the error gives the whole message.
+
+```rust
+use thrum::prelude::*;
+use thrum::Diagnostic;
+
+#[derive(Component)]
+pub struct Enemy;
+
+#[test]
+fn no_enemy_is_a_refusal() -> Result {
+    let game = Game::new("Arena").component::<Enemy>().scene(|_: &mut Scene| {}).test()?;
+    let error = game.single::<With<Enemy>>().unwrap_err();
+    assert_eq!(error.code(), "T0304");
+    let Error::Refused(diagnostic) = error else {
+        panic!("expected the SDK's refusal");
+    };
+    let _: Diagnostic = diagnostic;
+    Ok(())
+}
+```
+
+Notice that the test checks the code, not the words: the code stays the same when the message is
+improved. [When something goes wrong](errors.md) lists every code.
+
+[Show a game's interface](interface.md)

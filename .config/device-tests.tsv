@@ -401,6 +401,8 @@ thrum-cli	tools_page::broker::tests::watcher_receipts_survive_navigation_and_can
 thrum-cli	tools_page::polls::tests::one_wait_does_not_block_another_observer_or_resubmit_a_status	cpu	workspace	tools/thrum-cli/src/tools_page/polls.rs
 thrum-cli	tools_page::polls::tests::timeout_keeps_the_receipt_and_close_drops_the_parked_socket	cpu	workspace	tools/thrum-cli/src/tools_page/polls.rs
 thrum-cli	tools_page::tests::native_requests_do_not_wait_for_an_unfinished_reply	cpu	workspace	tools/thrum-cli/src/tools_page.rs
+thrum-cli::it	book::prints_the_index_every_chapter_and_the_full_book_byte_equal	cpu	workspace	tools/thrum-cli/tests/book.rs
+thrum-cli::it	book::refuses_an_unknown_chapter_with_the_list_of_chapters	cpu	workspace	tools/thrum-cli/tests/book.rs
 thrum-cli::it	change_and_see::a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::an_unconfirmed_load_cannot_make_a_revert_look_fresh	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::arbitrary_root_expansion_is_checked_for_a_second_rules_module	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
@@ -503,6 +505,7 @@ thrum-cli::it	named_commands::planted_commands_are_refused	cpu	workspace	tools/t
 thrum-cli::it	rules_refusal::checked_game	cpu	ignored:workspace, long:thrum-cli:it:release	tools/thrum-cli/tests/rules_refusal.rs
 thrum-cli::it	rules_refusal::profiles_match	cpu	workspace	tools/thrum-cli/tests/rules_refusal.rs
 thrum-cli::it	templates::each_template_writes_a_game_and_pins_the_tool_revision	cpu	workspace	tools/thrum-cli/tests/templates.rs
+thrum-cli::it	templates::every_template_agents_opens_with_the_book_then_check_then_mcp	cpu	workspace	tools/thrum-cli/tests/templates.rs
 thrum-cli::it	tools_page::no_running_game_explains_how_to_start_one	cpu	workspace	tools/thrum-cli/tests/tools_page.rs
 thrum-cli::it	tools_page::tools_opens_the_running_loopback_address	cpu	workspace	tools/thrum-cli/tests/tools_page.rs
 thrum-cli::it	version_match::check::matching_identity_reaches_cook_then_build	cpu	workspace	tools/thrum-cli/tests/version_match.rs

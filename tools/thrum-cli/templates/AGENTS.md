@@ -1,5 +1,10 @@
 # Working on this game
 
+Read Thrum's book with `thrum docs`, which prints the chapters for the SDK version this tool was
+built for. `thrum docs <chapter>` prints one chapter, such as `thrum docs rules`, and
+`thrum docs --full` prints every chapter and then the SDK reference. Check the game with
+`thrum check`, and look into a running game with `thrum mcp`.
+
 The game description is in `src/lib.rs`. Keep world-changing functions in the declared
 rules module at `src/rules.rs`. Put your authored sheets and images under `assets/`.
 

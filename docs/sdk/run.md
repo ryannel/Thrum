@@ -1,61 +1,114 @@
-# 6. Run on the Mac and in Chrome
+# Run on the Mac, in Chrome and on the simulator
 
-On a Mac, run from the game's folder. The default target is the Mac window.
+`thrum run` builds the game, cooks its art and starts it. Run it from the game's folder. While the
+game runs, the tool watches the game's files: a saved sheet image is recooked and a saved sound plays
+next time, so you see a change without restarting.
+
+## Run on the Mac
+
+The Mac window is the default target, so these two lines do the same thing:
 
 ```sh
+thrum run
 thrum run --mac
 ```
 
-To play in Chrome, add the `wasm32-unknown-unknown` Rust target and install the
-matching `wasm-bindgen-cli`. If either is missing the tool prints the
-installation command. Open the loopback address the tool prints.
+In the template's ship game use A/D or the left and right arrow keys. F1 opens the tools page, which
+[Tune a running game](tools.md) describes.
+
+## Run in Chrome
+
+To play in Chrome, add the `wasm32-unknown-unknown` Rust target and install the matching
+`wasm-bindgen-cli`. If either is missing the tool prints the installation command. Open the loopback
+address the tool prints.
 
 ```sh
 thrum run --web
 ```
 
-Two games can need different versions of `wasm-bindgen`. Thrum checks the
-one on `PATH` first. If it doesn't match the game, Thrum looks for the exact
-version under `$CARGO_HOME/thrum/web/<version>/bin`. Cargo home defaults to
-`$HOME/.cargo`. Run the printed `cargo install` command once for a missing
-version, then retry the same launch. You can keep the other game's tool and
-both lockfiles. The same lookup applies to `thrum mcp`.
+Two games can need different versions of `wasm-bindgen`. Thrum checks the one on `PATH` first. If it
+doesn't match the game, Thrum looks for the exact version under
+`$CARGO_HOME/thrum/web/<version>/bin`. Cargo home defaults to `$HOME/.cargo`. Run the printed
+`cargo install` command once for a missing version, then retry the same launch. You can keep the other
+game's tool and both lockfiles. The same lookup applies to `thrum mcp`.
 
-In the ship template use A/D or the left and right arrow keys. The tool watches
-the authored assets and recooks a saved sheet image. Use the same game entry
-point to take an offscreen picture of a submitted Mac frame.
+## Run on the iPhone simulator
+
+`thrum run --ios` builds the game for the iPhone simulator and starts it on the iPhone simulator that
+is already running. It needs three things, and names whichever is missing:
+
+- the Rust target, added with `rustup target add aarch64-apple-ios-sim`;
+- Xcode with its iOS Simulator SDK, selected with `xcode-select`;
+- a booted iPhone simulator: open one in Simulator.app.
+
+```sh
+thrum run --ios
+```
+
+Touch works as on a phone, and the tool restarts the app when you save a change. To make a project
+for a real iPhone, see [Ship a game and host its matches](ship.md).
+
+## Start in a chosen scene
+
+A game starts in its first scene. `--scene` starts it in another, named by its type, so you can work
+on the results page without playing a whole run first. Give a scene with fields its values in
+brackets, and quote the whole value for the shell:
+
+```sh
+thrum run --scene Results
+thrum run --web --scene 'Results(points: 12)'
+```
+
+A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has.
+`--scene` works on the Mac, in Chrome and on the simulator, and can't be combined with `--replay` or a
+match.
+
+## Run with no window
+
+`thrum run --offscreen` runs a solo game on the Mac with no window, drawing its pictures off the
+screen. It prints `THRUM_TOOLS_URL=` and the address of its tools page, and an agent attaches to it
+with `thrum mcp`, as [Look into a running game with an agent](agent.md) shows. Use it for work that
+needs the game running but no one to watch it.
+
+```sh
+thrum run --offscreen
+thrum run --offscreen --scene Results
+```
+
+It refuses `--replay`, `--host` and `--join`: it is always a fresh solo session.
+
+## Take a picture of the game
+
+`thrum shot frame.png` starts the game off the screen, plays three quarters of a second and saves that
+picture as `frame.png`. It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene
+or any moment of a recording.
 
 ```sh
 thrum shot frame.png
+thrum shot results.png --scene Results
+```
+
+## Keep saves in another folder
+
+On the Mac a game keeps its save slots in `~/Library/Application Support/Thrum/<package>`.
+`--slot-directory <folder>` uses another folder for this run, such as an empty one to play as a new
+player, or a copy of a player's slots to see their problem. It works only for the Mac window.
+
+```sh
+thrum run --slot-directory fresh-saves
 ```
 
 ## Record a run and replay it
 
-From a game with checked rules, record solo play on Mac and replay the same
-admitted inputs in Chrome.
+`--record <file>` records solo play on the Mac and `--replay <file>` plays it back on the Mac or in
+Chrome. On the Mac, `--replay-start <tick>` after the replay jumps to that committed tick first.
 
 ```sh
 thrum run --mac --record roof.run
 thrum run --web --replay roof.run
+thrum run --replay roof.run --replay-start 1800
 ```
 
-Use the same recording in a test with `game().play_recording("roof.run")?`.
-It returns the test game at the final committed tick. With the original rules,
-it checks the digest at every committed tick. After a compatible rule edit,
-the test can check what those same inputs do under the new rules. Replay uses
-the recording's starting progress and does not write to the live slots.
+[Save progress and replays](saves.md) explains what a recording holds and how a test replays one.
 
-## Save a checkpoint and keep player progress
-
-Register a capture with `Game::save` or `Game::save_if`. A rule can request it
-with `Saving::request::<T>`, and a pause menu can use `Saves::can_save::<T>`
-and `Saves::save::<T>`. Check `Saves::status(slot)` before telling the player
-the write has finished. To continue, use
-`request.scene(course).restoring::<T>(slot)` and read the save with
-`Restored<T>` in the scene's entry rule.
-
-Use `Game::profile::<T>(slot)` for a player's own progress and
-`Game::saved::<T>(slot)` for a saved game resource. Solo play reads both before
-the first tick and writes changes from committed ticks. Chrome keeps the slots
-in its storage for that origin. Keep save versions and their conversions in
-the rules module so a later build can read an older slot.
+[Test a game with no window](testing.md)

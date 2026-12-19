@@ -1,0 +1,688 @@
+# Read the player's controls
+
+Rules never read a key. A game names what a player can do, such as walk, jump or aim, as the fields of
+an action map, and binds each field to keys, the mouse, touch and the pad. Each tick, every player's
+map is admitted to the world, and rules read the map. The same rule then works on the Mac, in Chrome,
+on a touch screen, in a match and in a test with no window.
+
+This chapter starts with a shared action map and the rules that read it, then moves to the screen:
+menu keys, input contexts, the pointer, touch, the pad, remapping and prompts, bots, and commands a
+screen sends to the rules. It ends with offers, the choices a rule deals to a player.
+
+## Bind keys to an action
+
+Derive `Actions` on a struct to declare an action map. Each field is one action, and its
+`#[bind(...)]` attribute lists the sources that drive it. The field's type says what kind of value
+it holds.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Keys::ARROWS, Pad::LEFT_STICK, Touch::stick())]
+    direction: Stick,
+    #[bind(Key::Space, Pad::SOUTH, Touch::button("Jump"))]
+    jump: Button,
+    #[bind(Keys::A_D, Pad::LEFT_STICK_X)]
+    lean: Axis,
+}
+
+fn arena(scene: &mut Scene) {
+    scene.players().spawn(hero).control(walk);
+}
+
+fn hero(joined: Joined) -> impl Spawn {
+    (Transform2d::at(joined.player.index(), 0), Shape2d::circle(0.5))
+}
+
+fn walk(at: &mut Transform2d, input: &Walk, tick: Tick) {
+    at.position += input.direction * (Num::from(6) * tick.dt());
+    if input.jump.pressed {
+        at.position.y += Num::ONE;
+    }
+}
+```
+
+Notice:
+
+- A `Button` is digital. `held` says it is down, `pressed` says it went down this tick, `released`
+  says it came up this tick, and `presses` counts the presses admitted this tick, so a quick double
+  tap between two ticks is not lost.
+- An `Axis` is one value from −1 to 1. Multiply it by a number, or compare it with one.
+- A `Stick` is two axes whose length is never more than one, so a diagonal is no faster than a
+  straight line. `Stick::ZERO`, `Stick::RIGHT`, `Stick::LEFT`, `Stick::UP` and `Stick::DOWN` name the
+  idle and pushed positions, and `Stick::toward` makes one from any direction.
+- `scene.players().control(walk)` runs `walk` once for each player's character and hands it that
+  player's map. See [Write your first rule](rules.md).
+- Every field needs a binding. A field with no `#[bind(...)]` is the compile error T0231.
+
+The sources a binding can name:
+
+| Source | Fills | Meaning |
+| --- | --- | --- |
+| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button` | One key. |
+| `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button` | A mouse button. |
+| `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
+| `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
+| `Pad::SOUTH`, `Pad::EAST`, `Pad::WEST`, `Pad::NORTH`, the shoulders, `Pad::START`, `Pad::SELECT`, `Pad::DPAD_UP` … `Pad::DPAD_RIGHT` | `Button` | A pad button, named by position. |
+| `Pad::LEFT_TRIGGER`, `Pad::RIGHT_TRIGGER` | `Axis` or `Button` | A trigger's travel, or a press past half its travel. |
+| `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
+| `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
+| `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |
+| `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
+
+`Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
+The tool reads a binding as written, so check its spelling against this table: a misspelt source
+compiles and never moves its action.
+
+## Read every player's actions in a rule
+
+A control function sees one player's map. A rule that needs every player's map, or a map other than
+the one its characters are controlled by, takes `Inputs`.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Vote {
+    #[bind(Key::Y, Pad::SOUTH)]
+    yes: Button,
+}
+
+#[derive(Resource, Default)]
+struct Ready { host: bool, everyone: bool, votes: u32 }
+
+fn lobby(scene: &mut Scene) {
+    scene.resource(Ready::default());
+    scene.rules(ready);
+}
+
+fn ready(input: Inputs<'_, Vote>, mut ready: ResMut<'_, Ready>) {
+    ready.host = input.of(Player::FIRST).yes.held;
+    ready.everyone = input.iter().all(|(_, map)| map.yes.held);
+    if input.any(|map| map.yes.pressed) {
+        ready.votes += 1;
+    }
+}
+```
+
+Notice:
+
+- `input.of(player)` reads one player's map. A seat with no player reads as an idle map, with every
+  button up and every axis at zero.
+- `input.iter()` yields each current player with its map, in seat order. `input.any(...)` asks whether
+  any current player's map passes a test.
+- While the game is paused, every map a rule reads is idle.
+
+## Aim with the mouse or a stick
+
+A `Heading` is an angle the player's machine turns: the mouse moving sideways, a drag on a touch
+screen, or a pad stick held over. The angle is sampled on the player's machine and admitted like any
+other action, so every copy of the world turns the same way.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Aim {
+    #[bind(Mouse::look_x(), Touch::look_x(), Pad::RIGHT_STICK_X)]
+    look: Heading,
+    #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER)]
+    fire: Button,
+}
+
+#[derive(Component)]
+struct Turret { facing: Angle }
+
+fn aim(turret: &mut Turret, input: &Aim) {
+    turret.facing = input.look.angle();
+}
+
+fn arena(scene: &mut Scene) {
+    scene.players().spawn(|| (Transform2d::at(0, 0), Turret { facing: Angle::ZERO })).control(aim);
+}
+```
+
+Notice:
+
+- `look.angle()` reads the angle. `look.direction()` reads it as a unit vector in the plane, where
+  zero turns point along positive x.
+- A map that binds `Mouse::look_x()` asks the platform to capture the mouse while its context is
+  active. The pointer is then hidden and its sideways motion turns the heading. See
+  [Read the pointer](#read-the-pointer).
+- A stick turns the heading while it is held over, faster the further it is pushed. The player can change the
+  sensitivity and invert it; see [Let the player remap controls](#let-the-player-remap-controls).
+
+## Keep menu keys on the screen
+
+Some keys matter only to one screen: open the menu, close the map, page through a shop. Derive
+`LocalActions` for those. A local map is never admitted to the world, so a rule cannot read it, and
+only frame functions see it through `MyInput`.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(LocalActions)]
+struct Menu {
+    #[bind(Key::Escape, Pad::START)]
+    open: Button,
+}
+
+fn arena(scene: &mut Scene) {
+    scene.each_frame(menu);
+}
+
+fn menu(mut ui: Ui<'_>, input: MyInput<'_, Menu>, mut open: Screen<'_, bool>) {
+    if input.open.pressed {
+        *open = !*open;
+    }
+    if *open {
+        ui.modal("Menu", |ui| {
+            if ui.button("Close").clicked() {
+                *open = false;
+            }
+        });
+    }
+}
+```
+
+Notice:
+
+- `MyInput<'_, Menu>` dereferences to the map, sampled for this picture. `pressed` here means pressed
+  since the last picture.
+- A frame function can also take `MyInput` of a shared map, to show what the player is holding now.
+- Reading a local map in a rule through `Inputs` is the compile error T0230.
+
+## Switch what the keys do with an input context
+
+One key can do two things: Space jumps in play and buys in a shop. An `InputContext` names which maps
+the screen's keys, pointer and touches drive at the moment. A shared map belongs to
+`InputContext::PLAY` unless its `#[context(...)]` attribute says otherwise. A local map with no
+`#[context(...)]` works in every context, which is why the menu key above always works.
+
+```rust
+use thrum::prelude::*;
+
+const SHOP: InputContext = InputContext::new("shop");
+
+#[derive(Actions)]
+struct Play {
+    #[bind(Key::Space)]
+    jump: Button,
+}
+
+#[derive(LocalActions)]
+#[context(SHOP)]
+struct Shop {
+    #[bind(Key::Space)]
+    buy: Button,
+    #[bind(Key::Tab)]
+    leave: Button,
+}
+
+#[derive(LocalActions)]
+struct Anywhere {
+    #[bind(Key::Tab)]
+    shop: Button,
+}
+
+fn market(scene: &mut Scene) {
+    scene.input_context(InputContext::PLAY);
+    scene.each_frame(switch);
+}
+
+fn switch(
+    anywhere: MyInput<'_, Anywhere>,
+    shop: MyInput<'_, Shop>,
+    mut context: Screen<'_, InputContext>,
+) {
+    if *context == InputContext::PLAY && anywhere.shop.pressed {
+        *context = SHOP;
+    } else if *context == SHOP && shop.leave.pressed {
+        *context = InputContext::PLAY;
+    }
+}
+```
+
+Notice:
+
+- The screen's context is a `Screen<'_, InputContext>` value. A frame function sets it, and no rule
+  reads it.
+- `scene.input_context` chooses the context at the scene's first picture.
+- While the shop is open, Space drives `Shop::buy` and the `Play` map reads idle, so the world keeps
+  ticking but the character does not jump. A key held across the switch does not carry over.
+- An open modal from `ui.modal` takes the keys for itself in the same way. Local maps with no context
+  still work, which is how Escape closes it.
+
+## Read the pointer
+
+A frame function takes `Pointer` to read where the mouse or the last touch is.
+
+```rust
+use thrum::prelude::*;
+
+fn arena(scene: &mut Scene) {
+    scene.each_frame(cursor);
+}
+
+fn cursor(mut ui: Ui<'_>, pointer: Pointer) {
+    if !pointer.captured() {
+        let [x, y] = pointer.position();
+        ui.bottom_left(|ui| ui.text(format!("Pointer {x:.0}, {y:.0}")));
+    }
+}
+```
+
+Notice:
+
+- `pointer.position()` is the last pointer position, in the picture's physical pixels.
+- `pointer.captured()` is true while the platform holds the mouse for a heading. A captured pointer
+  is hidden and its position does not move.
+- The screen asks for capture itself when the active context has a `Mouse::look_x()` binding, and
+  releases it when no active map wants one. A platform that needs a gesture, such as Chrome,
+  captures on the player's next click. A test reads the pending request as a `PointerCapture`,
+  `PointerCapture::Acquire` or `PointerCapture::Release`, from `game.screen().pointer_capture()`.
+
+## Add touch controls
+
+On a touch screen, the `Touch::` bindings draw their own controls. No extra code shows them.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Run {
+    #[bind(Keys::WASD, Touch::stick())]
+    direction: Stick,
+    #[bind(Keys::A_D, Touch::drag_x())]
+    swerve: Axis,
+    #[bind(Key::Space, Touch::button("Jump"))]
+    jump: Button,
+    #[bind(Mouse::LEFT, Touch::tap())]
+    tap: Button,
+}
+
+fn arena(scene: &mut Scene) {
+    scene.players().spawn(|| (Transform2d::at(0, 0),)).control(run);
+}
+
+fn run(at: &mut Transform2d, input: &Run, tick: Tick) {
+    at.position += input.direction * (Num::from(5) * tick.dt());
+    at.position.x += input.swerve * tick.dt();
+}
+```
+
+Notice:
+
+- `Touch::stick()` is a thumb stick that appears where the player touches the left half of the
+  screen. `Touch::stick_x()` reads only its sideways axis, for an `Axis`.
+- `Touch::drag_x()` is a sideways drag anywhere, for an `Axis`. `Touch::look_x()` is a sideways
+  drag on the half of the screen without the stick, for a `Heading`.
+- `Touch::button("Jump")` draws a button with that label. `Touch::tap()` is a tap that no button or
+  stick took.
+- `MyInput::device()` returns `Device::Touch` once the player has touched the screen.
+
+## Support game pads
+
+Bind `Pad::` sources beside the keys, and the same map works on a pad. Read which device the player
+last used from `MyInput::device()`, and shake the pad with `Rumble`.
+
+```rust
+use thrum::prelude::*;
+use thrum::RumblePulse;
+
+#[derive(Actions)]
+struct Ride {
+    #[bind(Keys::A_D, Pad::LEFT_STICK_X)]
+    steer: Axis,
+    #[bind(Key::W, Pad::RIGHT_TRIGGER)]
+    throttle: Axis,
+    #[bind(Key::Space, Pad::SOUTH)]
+    boost: Button,
+}
+
+fn track(scene: &mut Scene) {
+    scene.each_frame(feel);
+}
+
+fn feel(mut ui: Ui<'_>, input: MyInput<'_, Ride>, mut rumble: Rumble<'_>) {
+    if input.boost.pressed {
+        rumble.pulse(0.6, 0.15);
+    }
+    if input.device() == Device::Pad && rumble.connected() {
+        ui.top_right(|ui| ui.text("Pad"));
+    }
+}
+
+#[test]
+fn boost_rumbles_the_pad() -> Result {
+    let mut game = Game::new("Ride").scene(track).test()?;
+    game.screen().pad_connected(true);
+    game.screen().pad_hold(Pad::SOUTH, true);
+    game.screen().advance(seconds(0.02))?;
+    let pulses: Vec<RumblePulse> = game.screen().rumbles();
+    assert!(pulses.iter().any(|pulse| pulse.strength > 0.5 && pulse.seconds > 0.1));
+    Ok(())
+}
+```
+
+Notice:
+
+- `Device` is `Device::Keys` (keyboard and mouse), `Device::Pad` or `Device::Touch`. It changes when
+  the player uses another device, so prompts can follow.
+- `Rumble` is a frame-function argument. `rumble.pulse(strength, seconds)` takes a strength from 0
+  to 1. With no pad connected a pulse does nothing, and `rumble.connected()` says whether one will be
+  felt.
+- A test connects a pad, holds its buttons and reads each `RumblePulse`, with its `strength` and
+  `seconds`, from `game.screen().rumbles()`.
+- An open modal also answers to the pad: the D-pad or left stick moves the focus, `Pad::SOUTH`
+  activates and `Pad::EAST` cancels.
+
+## Let the player remap controls
+
+A controls screen lets the player choose their own keys and buttons. `Bindings` is a frame-function
+argument for that. Each field of a map has a typed name: the field's name in capitals, such as
+`Walk::JUMP`, an `Action` naming that field of that map. Pass it to `Bindings` to say which action you
+mean.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Key::Space, Pad::SOUTH)]
+    jump: Button,
+    #[bind(Mouse::look_x(), Pad::RIGHT_STICK_X)]
+    look: Heading,
+}
+
+fn controls(scene: &mut Scene) {
+    scene.each_frame(remap);
+}
+
+fn remap(mut ui: Ui<'_>, mut bindings: Bindings<'_>, mut listening: Screen<'_, bool>) {
+    ui.modal("Controls", |ui| {
+        let jump = bindings.prompt(Walk::JUMP);
+        if ui.button(format!("Jump: {jump}")).clicked() {
+            *listening = true;
+        }
+        if *listening && let Some(input) = bindings.listen() {
+            if input != Binding::Key(Key::Escape) {
+                bindings.rebind(Walk::JUMP, input);
+            }
+            *listening = false;
+        }
+        let inverted = bindings.inverted_x(Walk::LOOK);
+        if ui.button(if inverted { "Look: inverted" } else { "Look: normal" }).clicked() {
+            bindings.invert_x(Walk::LOOK, !inverted);
+        }
+        if ui.button("Faster look").clicked() {
+            let scale = bindings.sensitivity_of(Walk::LOOK);
+            bindings.sensitivity(Walk::LOOK, scale * 1.25);
+        }
+        if ui.button("Defaults").clicked() {
+            bindings.reset();
+        }
+    });
+}
+```
+
+Notice:
+
+- `bindings.listen()` returns the key or pad button pressed in this picture, as a `Binding`:
+  `Binding::Key(..)` or `Binding::Pad(..)`. `Binding::label()` is its prompt text.
+- `bindings.rebind(action, input)` replaces the action's bindings from the same device only. Binding
+  `Pad::NORTH` to jump leaves Space in place. It takes a `Key`, a `Pad` or a `Binding`.
+- `bindings.prompt(action)` is the action's key or button as text, for the device the player last
+  used: `Space` on the keyboard, `A` on a pad.
+- `sensitivity`, `invert_x`, `sensitivity_of` and `inverted_x` change and read a `Heading`'s look.
+- The bindings and look settings belong to this machine. They are kept across restarts with the
+  player's settings and never travel to a match, so each player has their own.
+- The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
+  [Test a game with no window](testing.md).
+
+## Show which button does what
+
+A prompt is a glyph in the interface that shows how to do an action on the device the player last
+used. `ui.prompt` draws one and returns a `PromptView`; its `caption` names what the action does.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Key::E, Pad::WEST)]
+    open: Button,
+}
+
+fn hall(scene: &mut Scene) {
+    scene.each_frame(hint);
+}
+
+fn hint(mut ui: Ui<'_>) {
+    ui.bottom_center(|ui| ui.prompt(Walk::OPEN).caption("Open the door"));
+}
+```
+
+Notice:
+
+- The prompt shows `E` until the player touches the pad, then the pad's face glyph, `X` for
+  `Pad::WEST`. After a remap it shows the new binding.
+- `Pad::WEST.glyph()` reads a pad control's glyph yourself. A test reads every prompt on screen, with
+  the `Device` it was drawn for, from `game.screen().prompts()`.
+
+## Drive a player with a rule
+
+A bot is a seat a rule plays. Add one with `PlayersMut::add_bot`, then supply its action map each tick
+through `BotInputs`. The bot's map goes through the same admission as a person's, so a control
+function cannot tell them apart.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD)]
+    direction: Stick,
+    #[bind(Key::Space)]
+    jump: Button,
+}
+
+fn arena(scene: &mut Scene) {
+    scene.on_enter(seat_bots);
+    scene.rules(think);
+    scene.players().spawn(|| (Transform2d::at(0, 0),)).control(walk).when_away(Away::Bot);
+}
+
+fn seat_bots(mut players: PlayersMut<'_>) {
+    let _ = players.add_bot();
+}
+
+fn think(players: Players<'_>, mut bots: BotInputs<'_, Walk>, tick: Tick) {
+    for player in players.iter() {
+        if bots.is_bot(player) {
+            let jump = tick.every(seconds(2));
+            bots.set(player, Walk { direction: Stick::LEFT, jump: Button::held(jump) });
+        }
+    }
+}
+
+fn walk(at: &mut Transform2d, input: &Walk, tick: Tick) {
+    at.position += input.direction * (Num::from(4) * tick.dt());
+}
+```
+
+Notice:
+
+- `bots.is_bot(player)` is true for a bot's seat, and, with `.when_away(Away::Bot)`, for a person
+  who is away. `bots.set` does nothing for any other seat.
+- Set a button with `Button::held(true)` or `Button::held(false)`. The edges, `pressed` and
+  `released`, follow from the change, as they do for a person.
+- Put the bot rule before the rules and control functions that read the map, since rules run in the
+  order the scene writes them.
+
+## Send a command from the screen
+
+An action is a state sampled every tick. A command is a message the player sends once, such as
+"buy this" from a shop button. A frame function sends it through `Outbox`; a rule reads it through
+`Commands`. Each admitted command reaches the rules once, after the same player's earlier commands.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Command)]
+enum Shop { Buy { item: u8 }, Sell { item: u8 } }
+
+#[derive(Resource, Default)]
+struct Purse { coins: u32, items: u32 }
+
+fn market(scene: &mut Scene) {
+    scene.resource(Purse { coins: 30, items: 0 });
+    scene.rules(trade);
+    scene.each_frame(counter);
+}
+
+fn counter(mut ui: Ui<'_>, mut outbox: Outbox<'_>, purse: Res<'_, Purse>) {
+    ui.right(|ui| {
+        ui.text(format!("{} coins", purse.coins));
+        if ui.button("Buy a lamp").enabled(purse.coins >= 10).clicked()
+            && outbox.send(Shop::Buy { item: 1 }) == Delivery::Closed
+        {
+            ui.text("The shop is closed");
+        }
+    });
+}
+
+fn trade(mut commands: Commands<'_, Shop>, mut purse: ResMut<'_, Purse>) {
+    for (_player, command) in commands.read() {
+        match *command {
+            Shop::Buy { .. } if purse.coins >= 10 => {
+                purse.coins -= 10;
+                purse.items += 1;
+            }
+            Shop::Sell { .. } if purse.items > 0 => {
+                purse.items -= 1;
+                purse.coins += 5;
+            }
+            _ => {}
+        }
+    }
+}
+```
+
+Notice:
+
+- `#[derive(Command)]` makes a portable value, like `#[derive(Data)]`, that a screen may send.
+- `outbox.send` returns a `Delivery`. `Delivery::Queued` means it will be offered to the game.
+  `Delivery::Closed` means it cannot be sent: a match's link has closed, or the value encodes to more
+  than 256 bytes.
+- `commands.read()` yields each command with the `Player` who sent it, in admission order, and takes
+  them: a second read in the same rule is empty.
+- The rule checks the purse again. The button's `enabled` is only what this screen saw; the rule
+  decides with the world as it is at the tick.
+- A test sends a command as the first player with `game.send(Shop::Buy { item: 1 })`.
+
+## Deal each player a hand of choices
+
+An offer is a question rules put to one player or to all of them, answered once. It is world state,
+so a dropped connection does not lose it. [Show a game's interface](interface.md) shows the simplest
+offer: the same upgrade cards for everyone. Here each player gets their own hand, dealt when their
+question reaches the front, and the table also votes on the next map.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Data, Copy)]
+enum Card { Sword, Shield, Boots }
+
+#[derive(Data, Copy)]
+enum Map { Forest, Caves }
+
+#[derive(Resource, Default)]
+struct Table { vote: Option<OfferId>, next: Option<Map>, cards: u32 }
+
+fn camp(scene: &mut Scene) {
+    scene.resource(Table::default());
+    scene.deals(hand);
+    scene.on_enter(ask);
+    scene.rules((take, count));
+    scene.each_frame(show);
+}
+
+fn hand(asked: Asked) -> [Card; 2] {
+    if asked.player.index() % 2 == 0 {
+        [Card::Sword, Card::Shield]
+    } else {
+        [Card::Shield, Card::Boots]
+    }
+}
+
+fn ask(mut cards: Offers<'_, Card>, mut maps: Offers<'_, Map>, mut table: ResMut<'_, Table>) {
+    cards.open(Offer::to_each_player().choices_with(hand));
+    table.vote = Some(maps.open(Offer::to_all().choices([Map::Forest, Map::Caves]).until_phase_ends()));
+}
+
+fn take(mut cards: Offers<'_, Card>, mut table: ResMut<'_, Table>) {
+    for answer in cards.accept() {
+        let _ = (answer.player, answer.offer, answer.choice);
+        table.cards += 1;
+    }
+}
+
+fn count(maps: Offers<'_, Map>, mut table: ResMut<'_, Table>) {
+    let Some(vote) = table.vote else { return };
+    let tally: Tally<Map> = maps.tally(vote);
+    if tally.everyone_answered() {
+        table.next = tally.leading();
+    }
+}
+
+fn show(mut ui: Ui<'_>, mut card: MyOffer<'_, Card>, mut map: MyOffer<'_, Map>) {
+    if let Some(hand) = card.open() {
+        ui.modal("Take a card", |ui| {
+            for choice in hand.choices() {
+                let name = match choice {
+                    Card::Sword => "Sword",
+                    Card::Shield => "Shield",
+                    Card::Boots => "Boots",
+                };
+                if ui.card(name, "Keep it for the next fight").key(choice).chosen() {
+                    card.choose(*choice);
+                }
+            }
+            ui.status(card.status());
+        });
+    } else if let Some(ballot) = map.open() {
+        ui.center(|ui| {
+            for choice in ballot.choices() {
+                let label = match choice { Map::Forest => "Forest", Map::Caves => "Caves" };
+                if ui.button(label).key(choice).enabled(map.status() == OfferStatus::Waiting).clicked() {
+                    map.choose(*choice);
+                }
+            }
+        });
+    }
+}
+```
+
+Notice:
+
+- `Offer::to(player)` asks one player, `Offer::to_each_player()` asks each player their own question,
+  and `Offer::to_all()` puts one question to everyone as a vote.
+- `choices([...])` fixes the choices when the offer opens. `choices_with(hand)` deals them later, when
+  a player's question reaches the front. List the dealing function with `scene.deals` too. It reads
+  the world like a read-only rule, and its `Asked` argument names the `player` and the `offer`.
+- `offers.open` returns the offer's `OfferId`. Keep it to `close` the offer, or to read a vote's
+  `Tally`. `expires(tick)` and `until_phase_ends()` close an offer on their own.
+- `accept()` yields each accepted `Answer` once, with its `player`, `offer` and `choice`. A reply to a
+  closed offer, or one that is not among the choices dealt, is never accepted.
+- A `Tally` counts a vote: `count(choice)`, `leading()`, `answered()`, `waiting()` and
+  `everyone_answered()`.
+- On the screen, `MyOffer::open` returns the player's oldest open question as a `Pending` hand, whose
+  `choices()` keep the dealt order. `choose` queues the reply, and `status()` is an `OfferStatus`:
+  `Waiting`, `Sending` or `Taken`.
+- A rule answers for a bot with `offers.answer_for(player, offer, choice)`, through the same checks
+  as a person's reply. `offers.pending(player)` reads a player's open hand from a rule.
+
+[Make things from prefabs](prefabs.md)

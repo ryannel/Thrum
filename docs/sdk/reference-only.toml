@@ -1,0 +1,46 @@
+# Names the reference alone carries, each with the reason no chapter teaches it.
+# The book guard (scripts/test_sdk_guides.py) refuses an entry that names nothing.
+
+[names]
+Vec3 = "3D: the book teaches no 3D until 3D games are built"
+vec3 = "3D: the book teaches no 3D until 3D games are built"
+Transform3d = "3D: the book teaches no 3D until 3D games are built"
+Pose3d = "3D: the book teaches no 3D until 3D games are built"
+Rot3 = "3D: the book teaches no 3D until 3D games are built"
+
+[features]
+
+[commands]
+
+[flags]
+"run --proof-window" = "opens a window for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"run --capture-fixed" = "captures fixed frames for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"run --capture-realtime" = "captures realtime frames for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"run --capture-plan" = "follows a capture plan for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"run --window-interface-proof" = "proves the window's interface path for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"run --window-witness" = "writes a window witness for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"run --window-pointer-proof" = "proves the window's pointer path for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"run --shot-size" = "sets the picture size of an engine qualification shot; the engine's proof harnesses pass it, not a game maker"
+"run --shot-witness" = "writes a shot witness for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"serve --proof-window" = "opens a window for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"serve --capture-fixed" = "captures fixed frames for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"serve --capture-realtime" = "captures realtime frames for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"serve --capture-plan" = "follows a capture plan for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"serve --window-interface-proof" = "proves the window's interface path for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"serve --window-witness" = "writes a window witness for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"serve --window-pointer-proof" = "proves the window's pointer path for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"serve --shot-size" = "sets the picture size of an engine qualification shot; the engine's proof harnesses pass it, not a game maker"
+"serve --shot-witness" = "writes a shot witness for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"shot --proof-window" = "opens a window for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"shot --capture-fixed" = "captures fixed frames for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"shot --capture-realtime" = "captures realtime frames for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"shot --capture-plan" = "follows a capture plan for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
+"shot --window-interface-proof" = "proves the window's interface path for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"shot --window-witness" = "writes a window witness for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"shot --window-pointer-proof" = "proves the window's pointer path for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"shot --shot-size" = "sets the picture size of an engine qualification shot; the engine's proof harnesses pass it, not a game maker"
+"shot --shot-witness" = "writes a shot witness for engine qualification; the engine's proof harnesses pass it, not a game maker"
+"run --pad-script" = "drives a scripted pad for the engine's pad qualification on the Mac"
+"run --pad-trace" = "records what the scripted pad read for the engine's pad qualification"
+
+[mcp]

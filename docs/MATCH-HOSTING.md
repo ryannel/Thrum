@@ -1,5 +1,7 @@
 # Operating the match service
 
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
+
 The match service starts one headless host per match and lets a game find that host by invite code. Clients
 send create and resolve requests to the service, then play over UDP directly with the host. With the
 one-machine recipe, a restart starts with no matches or codes. The service holds neither seats nor saves.

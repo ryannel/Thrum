@@ -1,5 +1,6 @@
 //! Game authoring command integration tests.
 
+mod book;
 mod change_and_see;
 mod code_reload_recordings;
 mod code_reload_world;

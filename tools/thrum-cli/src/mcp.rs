@@ -21,6 +21,11 @@ use crate::{
 mod experiment;
 pub(super) mod trace;
 
+/// Each tool `tools/list` offers, with its input schema.
+pub(crate) fn tool_schemas() -> Vec<Value> {
+    schemas::list()
+}
+
 const PROTOCOL: &str = "2025-11-25";
 const POLL: Duration = Duration::from_millis(12);
 const DEADLINE: Duration = Duration::from_secs(15);

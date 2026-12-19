@@ -1,19 +1,36 @@
-# 2. Make a game from a template
+# Make a game from a template
 
-Start in a directory where you keep your projects. The tool writes a new
-directory. It refuses to overwrite an existing one.
+Start in a directory where you keep your projects. The `new` command writes a new
+directory named after the game. It refuses to overwrite an existing one, and the
+name must be a Cargo package name: a letter, then letters, digits, `-` or `_`.
 
 ```sh
 thrum new starboard --template 2d
+cd starboard
+thrum check
+thrum run
 ```
 
-The `2d` template is a ship you can steer. The `platformer` template has two
-levels, jumping, and checkpoints. Enter the new project directory. Game
-description and scene setup are in `src/lib.rs`, the rules are in `src/rules.rs`,
-and `assets/` holds the editable art and content. The tests in `tests/` use the
-same game without opening a window.
+Without `--template` you get the `2d` template. There are four:
+
+| Template | What it starts with |
+|---|---|
+| `thrum new starboard --template 2d` | A ship you steer left and right with the keys. |
+| `thrum new runner --template platformer` | Two tile levels, jumping, checkpoints and a level file. |
+| `thrum new crowd --template top-down` | A hero, a following crowd and a status display. |
+| `thrum new arena --template multiplayer` | A game that plays alone or as a match of several players. |
+
+Each game has the same layout:
+
+- `src/lib.rs` describes the game: its scenes, what each scene starts with, and
+  the frame functions that draw the interface.
+- `src/rules.rs` is the rules module. Every function that changes the world
+  lives here, so the same rules run in a test, on the Mac, in Chrome and in a match.
+- `assets/` holds the art and content you edit. The tool cooks it when the game
+  runs and writes `src/art.rs`, which names each sheet and clip.
+- `tests/game.rs` starts the game without a window, so `cargo test` checks it.
+- `Cargo.toml` pins the SDK to the revision the tool was built for.
+- `AGENTS.md` tells an agent working on the game where to start: `thrum docs`
+  for this book, `thrum check` and `thrum mcp`.
 
 [Pin the SDK in your game](manifest.md)
-
-Use `thrum new crowd --template top-down` to start with a hero, a crowd and a status display.
-See [Show a game's interface](interface.md) to add a menu or an upgrade choice.

@@ -7,6 +7,9 @@ use crate::source::{PACKAGED, REVISION, SDK, URL, VERSION, patches};
 
 type TemplateFile = (&'static str, &'static [u8]);
 
+/// The templates `thrum new --template` makes, the default first.
+pub(crate) const NAMES: [&str; 4] = ["2d", "platformer", "top-down", "multiplayer"];
+
 macro_rules! file {
     ($template:literal, $source:literal, $target:literal) => {
         (

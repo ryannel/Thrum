@@ -1,5 +1,7 @@
 # Put a game in a match
 
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
+
 A match has one authoritative host. Each client loads a baseline of the world, then runs the same rules on the
 input the host admitted for each tick. The host can run headless or reserve a slot for a local player. Keep
 `thrum-network` and `thrum-transport` in your multiplayer package. Your standalone game can use the same rules

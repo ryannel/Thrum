@@ -1,6 +1,90 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum run --ios --join <invite link|code|ticket>\n       thrum check [--message-format text|json]\n       thrum export --mac|--web|--ios|--server [--out <folder>]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum run --ios --join <invite link|code|ticket>\n       thrum check [--message-format text|json]\n       thrum export --mac|--web|--ios|--server [--out <folder>]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp\n       thrum docs [<chapter>|--full]";
+
+/// Flags the proof and capture harnesses pass to `run`, `serve` and `shot`.
+const PROOF_FLAGS: [&str; 9] = [
+    "--proof-window",
+    "--capture-fixed",
+    "--capture-realtime",
+    "--capture-plan",
+    "--window-interface-proof",
+    "--window-witness",
+    "--window-pointer-proof",
+    "--shot-size",
+    "--shot-witness",
+];
+
+/// Every command of the installed tool and each flag it takes. The parser refuses a flag that is not
+/// listed for its command, so this table is the tool's whole command line, and the book's guard
+/// reads it.
+pub(crate) const COMMANDS: &[(&str, &[&str])] = &[
+    ("new", &["--template"]),
+    (
+        "run",
+        &[
+            "--mac",
+            "--web",
+            "--ios",
+            "--offscreen",
+            "--scene",
+            "--record",
+            "--replay",
+            "--replay-start",
+            "--host",
+            "--bind",
+            "--join",
+            "--slot-directory",
+            "--pad-script",
+            "--pad-trace",
+        ],
+    ),
+    (
+        "serve",
+        &["--port", "--bind", "--slot-directory", "--match-trace"],
+    ),
+    ("check", &["--message-format"]),
+    ("shot", &["--scene", "--record", "--replay"]),
+    ("export", &["--mac", "--web", "--ios", "--server", "--out"]),
+    (
+        "trace",
+        &[
+            "--live",
+            "--tick",
+            "--input",
+            "--pictures",
+            "--web",
+            "--width",
+            "--height",
+            "--message-format",
+        ],
+    ),
+    ("tools", &[]),
+    ("mcp", &[]),
+    ("docs", &["--full"]),
+    ("help", &[]),
+];
+
+/// The flags `command` accepts, `--help` included.
+pub(crate) fn flags(command: &str) -> Vec<&'static str> {
+    let proof = matches!(command, "run" | "serve" | "shot").then_some(PROOF_FLAGS.as_slice());
+    COMMANDS
+        .iter()
+        .filter(|(name, _)| *name == command)
+        .flat_map(|(_, flags)| flags.iter())
+        .chain(proof.into_iter().flatten())
+        .copied()
+        .chain(["--help"])
+        .collect()
+}
+
+fn listed(command: &str, option: &str) -> Result<(), String> {
+    let flag = option.split_once('=').map_or(option, |(flag, _)| flag);
+    if !flag.starts_with("--") || flag == "--help" || flags(command).contains(&flag) {
+        return Ok(());
+    }
+    Err(format!("unexpected argument {option}"))
+}
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -8,6 +92,7 @@ pub(crate) enum Action {
     Version,
     Tools,
     Mcp,
+    Docs(Option<String>),
     Trace(Vec<String>),
     New { folder: PathBuf, template: String },
     Game(GameCommand),
@@ -44,9 +129,42 @@ pub(crate) struct ExportCommand {
     pub(crate) out: Option<PathBuf>,
 }
 
+/// `thrum new <folder> [--template <name>]`.
+fn new(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
+    let folder = argument(&mut input, "new")?.into();
+    let template = match input.next().as_deref() {
+        None => "2d".to_owned(),
+        Some("--template") => argument(&mut input, "--template")?,
+        Some(other) => return Err(format!("unknown new argument {other}")),
+    };
+    if let Some(other) = input.next() {
+        return Err(format!("unexpected argument {other}"));
+    }
+    if !crate::template::NAMES.contains(&template.as_str()) {
+        return Err(format!(
+            "unknown template {template}. Templates: {}",
+            crate::template::NAMES.join(", ")
+        ));
+    }
+    Ok(Action::New { folder, template })
+}
+
+/// `thrum docs`, `thrum docs <chapter>` or `thrum docs --full`.
+fn docs(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
+    match (input.next(), input.next()) {
+        (None, _) => Ok(Action::Docs(None)),
+        (Some(flag), None) if matches!(flag.as_str(), "--help" | "-h") => Ok(Action::Help),
+        (Some(what), None) if what == "--full" || !what.starts_with('-') => {
+            Ok(Action::Docs(Some(what)))
+        }
+        (Some(other), None) | (_, Some(other)) => Err(format!("unexpected argument {other}")),
+    }
+}
+
 fn export(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
     let (mut target, mut out) = (None, None);
     while let Some(option) = input.next() {
+        listed("export", &option)?;
         let chosen = match option.as_str() {
             "--help" | "-h" => return Ok(Action::Help),
             "--mac" => ExportTarget::Mac,
@@ -108,6 +226,7 @@ pub(crate) fn parse(
     let mut input = input.into_iter().peekable();
     let mut game = GameCommand::default();
     let mut target_set = false;
+    let mut command = "run";
     // The checkout's entry point exports too, so its tests link this worktree offline.
     if legacy && input.next_if(|first| first == "export").is_some() {
         return export(input);
@@ -116,27 +235,15 @@ pub(crate) fn parse(
         match input.next().as_deref() {
             None | Some("--help" | "-h" | "help") => return Ok(Action::Help),
             Some("--version" | "-V") => return Ok(Action::Version),
-            Some("new") => {
-                let folder = argument(&mut input, "new")?.into();
-                let template = match input.next().as_deref() {
-                    None => "2d".to_owned(),
-                    Some("--template") => argument(&mut input, "--template")?,
-                    Some(other) => return Err(format!("unknown new argument {other}")),
-                };
-                if let Some(other) = input.next() {
-                    return Err(format!("unexpected argument {other}"));
+            Some("new") => return new(input),
+            Some("trace") => {
+                let args: Vec<String> = input.collect();
+                for option in &args {
+                    listed("trace", option)?;
                 }
-                if !matches!(
-                    template.as_str(),
-                    "2d" | "platformer" | "top-down" | "multiplayer"
-                ) {
-                    return Err(format!(
-                        "unknown template {template}. Templates: 2d, platformer, top-down, multiplayer"
-                    ));
-                }
-                return Ok(Action::New { folder, template });
+                return Ok(Action::Trace(args));
             }
-            Some("trace") => return Ok(Action::Trace(input.collect())),
+            Some("docs") => return docs(input),
             Some("mcp") => {
                 return match input.next().as_deref() {
                     None => Ok(Action::Mcp),
@@ -153,10 +260,17 @@ pub(crate) fn parse(
             }
             Some("export") => return export(input),
             Some("run") => (),
-            Some("serve") => game.mode = Mode::Serve,
-            Some("check") => game.mode = Mode::Check,
+            Some("serve") => {
+                game.mode = Mode::Serve;
+                command = "serve";
+            }
+            Some("check") => {
+                game.mode = Mode::Check;
+                command = "check";
+            }
             Some("shot") => {
                 game.mode = Mode::Shot;
+                command = "shot";
                 game.game_args
                     .extend(["--thrum-shot".to_owned(), argument(&mut input, "shot")?]);
             }
@@ -164,6 +278,9 @@ pub(crate) fn parse(
         }
     }
     while let Some(option) = input.next() {
+        if !legacy {
+            listed(command, &option)?;
+        }
         let (flag, attached) = option
             .split_once('=')
             .filter(|(flag, _)| *flag == "--message-format")

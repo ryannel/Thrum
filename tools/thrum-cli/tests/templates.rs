@@ -49,3 +49,36 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
         fs::remove_dir_all(game).expect("remove one generated game");
     }
 }
+
+#[test]
+fn every_template_agents_opens_with_the_book_then_check_then_mcp() {
+    let path = std::env::temp_dir().join(format!(
+        "thrum-templates-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir(&path).expect("template scratch");
+    let scratch = Scratch(path);
+    for name in ["2d", "platformer", "top-down", "multiplayer"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_thrum"))
+            .current_dir(&scratch.0)
+            .args(["new", &format!("game-{name}"), "--template", name])
+            .output()
+            .expect("run the installed tool");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let agents = fs::read_to_string(scratch.0.join(format!("game-{name}")).join("AGENTS.md"))
+            .expect("template guidance");
+        let opening = agents.split("\n\n").nth(1).expect("an opening paragraph");
+        let at = |command: &str| {
+            opening
+                .find(command)
+                .unwrap_or_else(|| panic!("{name}: {command} in {opening}"))
+        };
+        assert!(at("`thrum docs`") < at("`thrum check`"), "{name}");
+        assert!(at("`thrum check`") < at("`thrum mcp`"), "{name}");
+    }
+}

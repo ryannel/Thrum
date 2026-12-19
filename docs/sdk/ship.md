@@ -70,41 +70,62 @@ xcodebuild -project Swarm.xcodeproj -target Swarm -sdk iphonesimulator -configur
 Put your own name in its bundle identifier, choose your development team in Xcode, and run it on your
 iPhone or send it to the App Store from there.
 
-## Host matches for your players
+## Try a host with no window
 
-A game made from the multiplayer template finds matches through a match service, which starts one host
-per match. Name the service, and the public address of your web export, in your game:
+A match host does not need a window or a graphics device: it steps the rules and keeps the match. Run one
+on this Mac with `thrum serve`. It builds the game without its default features, so the renderer is left
+out, checks the rules, and prints the match's ticket once players can join. Players join with that ticket,
+and the first seated player presses **Start**.
 
-```rust
-use thrum::prelude::*;
-
-fn describe() -> Game {
-    Game::new("Swarm")
-        .multiplayer(
-            Multiplayer::players(1..=4)
-                .service("https://matches.example.com")
-                .page("https://example.com/games/swarm/"),
-        )
-        .scene(|_: &mut Scene| {})
-}
+```sh
+thrum serve
+thrum serve --port 7777
+thrum serve --bind 192.168.1.20:7777
 ```
 
-The lobby then hosts by asking the service, and shows an invite code and **Copy invite link**. The invite
-link is the page's address with the code after a `#`, so a friend who opens it plays in Chrome straight
-away, and a friend in the Mac or iPhone app pastes it or types the code. The addresses are not part of the
-game's rules: changing them never stops two builds from playing together.
+By default the host listens on this Mac only, on a free port. `--port` keeps the local address and chooses
+the port. `--bind` names the whole address, so players on your network can reach it; give one or the
+other, not both.
 
-`thrum export --server` builds the host the service starts. It is a Linux program, so on a Mac the export
-builds it in a Linux container, which needs Docker running. The match service comes as an operator's
-package with its own container recipe: put the exported `host/` folder in the package as it is, set the
-package's addresses, and start it. [Hosting matches](../MATCH-HOSTING.md) explains the package, its
-settings, the HTTPS proxy in front of it and the ports players reach.
+Two more flags help you look into a host:
 
-The host keeps the service's launch contract on its own: `host/host` passes the settings the service gives
-it on to `host/game`, which binds the address it is given, reports its ticket, and ends when its match is
-empty or over. To keep a record of a match's confirmed ticks for
-diagnosis, set `THRUM_HOST_TRACE` in the package's settings to a file the host may write, such as
-`/tmp/host-trace.jsonl`.
+```sh
+thrum serve --slot-directory target/host-saves
+thrum serve --match-trace target/host-trace.jsonl
+```
 
-To try a match on this Mac without a service, `thrum serve` runs the same host with a window-free
-build, and `thrum run --mac --host` hosts from a game window.
+- `--slot-directory` names the folder the host keeps its saves in. Without it, a host keeps them in
+  `~/Library/Application Support/Thrum/<package>` on the Mac and `~/.local/share/thrum/<package>` on
+  Linux, so a host started later can continue the same checkpoint. Point it at a scratch folder to start
+  from no save.
+- `--match-trace` writes one line of JSON for each tick the host confirms: the tick, the world's digest,
+  the scene, and each seat's player, status, character and position. If a player's world ever disagrees
+  with the host's, the trace also records the tick and the parts that differed. It is the first thing to
+  read when a match misbehaves.
+
+The windowless host does not record, and `thrum serve` refuses `--record`. To record a match, host it
+from a Mac window with `thrum run --mac --host --record <file>`, which records
+the match as that window saw it.
+
+## Host matches for your players
+
+To let friends find each other's matches by invite code, a game names a match service, as
+[Invite friends to a match](invites.md) shows. The service starts one host per match, and the host it
+starts is the one `thrum export --server` builds.
+
+```sh
+thrum export --server
+```
+
+The export is a `host/` folder: `host/game` is the game's windowless host built for Linux, and `host/host`
+is the program the service starts. It is a Linux program, so on a Mac the export builds it in a Linux
+container, which needs Docker running. Put the `host/` folder, as it is, into the match service's
+package, set the package's addresses, and start it.
+
+The host keeps the service's rules on its own. `host/host` passes the settings the service gives it on to
+`host/game`, which binds the address it is given, reports its ticket, keeps its saves in memory only, and
+ends when its match has stood empty or run for its longest time. To keep a trace of a hosted match, set
+`THRUM_HOST_TRACE` in the package's settings to a file the host may write, such as
+`/tmp/host-trace.jsonl`; it writes the same lines as `--match-trace`.
+
+[Numbers, time and space](numbers.md)

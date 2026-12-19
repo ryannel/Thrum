@@ -1,6 +1,6 @@
 # Sound in a Thrum game
 
-Making your own game? Start with [Give a game sound](sdk/sound.md).
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
 
 Make one `thrum-audio` connection for the game. The game keeps its handle and updates it once per frame. The
 sound output owns the pulling side. It runs at 48 kHz with two float channels. A buffer mix is also available for

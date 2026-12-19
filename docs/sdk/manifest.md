@@ -1,4 +1,4 @@
-# 3. Pin the SDK in your game
+# Pin the SDK in your game
 
 A game depends on one engine package. For a version available in your registry,
 this is enough to use the released GPU backend:
@@ -40,5 +40,26 @@ thrum check
 ```
 
 The Chrome runner never needs the Metal patches, even if the feature is present.
+
+## Choose the SDK's features
+
+The SDK's Cargo features choose what a game build carries. A game's own rules
+and tests need none of them, so a headless test build stays small.
+
+| Feature | What it adds |
+|---|---|
+| `play` | The window, drawing, cooked assets and game pads: what `thrum run` needs. |
+| `ui` | Frame functions that draw an interface with `Ui`. Turns on `play`. |
+| `sound` | Sounds and music. |
+| `multiplayer` | Matches: hosting, joining, the lobby and match services. |
+| `dev` | The development link that `thrum run`, `thrum tools` and `thrum mcp` use. |
+| `pinned-metal` | The Mac's pinned Metal backend. Turns on `play` and needs the patches above. |
+
+`default` is `play`, `ui` and `sound`. A template turns the SDK's defaults off,
+names `pinned-metal` (or `multiplayer`) on the dependency, and gathers `play`,
+`ui` and `sound` in a `play` feature of the game's own, which is on by default.
+Leave `dev` out of the game's manifest: `thrum run` turns it on for development,
+and `thrum export --mac` refuses a game that turns it on itself, because an export
+would then carry the development link.
 
 [Add your first sprite](sprites.md)

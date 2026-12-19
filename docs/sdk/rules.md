@@ -1,4 +1,4 @@
-# 5. Write your first rule
+# Write your first rule
 
 Put world-changing functions in `src/rules.rs`. A rule receives just the data
 it needs. This one moves the player-controlled ship horizontally. It uses
@@ -27,4 +27,536 @@ Run the startup and portable-rules checks without opening a window.
 thrum check
 ```
 
-[Run on the Mac and in Chrome](run.md)
+The rest of this chapter covers what a rule can take, how a game is split into scenes and phases,
+and how rules are ordered.
+
+## Keep state in components and resources
+
+A rule changes only what it names in its parameters. Data that belongs to one thing, such as a ship's
+fuel, is a component on that thing's entity. Data that belongs to the whole game or scene, such as the
+score, is a resource. Keeping all changing state in components and resources is what lets the SDK rewind,
+replay and save a game.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Fuel(u32);
+
+#[derive(Resource, Default)]
+struct Score(u32);
+
+#[derive(Resource)]
+struct Burn(u32);
+
+fn arena(scene: &mut Scene) {
+    scene.resource(Score::default());
+    scene.resource(Burn(2));
+    scene.rules(burn_fuel);
+}
+
+fn burn_fuel(mut tanks: Query<'_, &mut Fuel>, burn: Res<'_, Burn>, mut score: ResMut<'_, Score>) {
+    for fuel in &mut tanks {
+        fuel.0 = fuel.0.saturating_sub(burn.0);
+    }
+    score.0 += 1;
+}
+```
+
+`Res` reads a resource and `ResMut` changes it. `scene.resource` provides a resource each time the scene
+is entered. `Game::resource` provides one that lasts across scenes. A rule returns nothing or a
+`Result`; an error refuses the tick and names the rule. A rule cannot keep its own state in a captured
+variable, because that state would not rewind. Rules take at most six parameters.
+
+## Describe a game and its scenes
+
+A game is a list of scenes, such as a title, a level or a results page. One scene runs at a time.
+A scene is a Rust type whose fields are what the scene is entered with, and a function that
+describes its rules and look. The type derives `Scene`, which implements `SceneType`.
+
+`Game::new` gives a `NewGame`. Its first `.scene(...)` must be a scene whose type has a `Default`, because
+that is where the game starts, and it gives a `Game` you can add more scenes to. In a game you check
+with `thrum check`, the game declares its rules module with `rules_module!`. The macro gives a
+`RulesModule`, which `.add` attaches. The checker then makes sure every rule the game registers is a
+named function in that module and that the module keeps to the portable rules.
+
+```rust
+// src/lib.rs
+use thrum::prelude::*;
+
+mod rules;
+
+pub fn game() -> Game {
+    let new_game: thrum::NewGame = Game::new("Caves").add(rules_module!(crate::rules));
+    new_game
+        .resource(rules::Best::default())
+        .scene(rules::title)
+        .scene(rules::cave)
+}
+```
+
+```rust
+// src/rules.rs
+use thrum::prelude::*;
+
+#[derive(Scene, Default)]
+pub struct Title;
+
+#[derive(Scene)]
+pub struct Cave {
+    pub depth: u32,
+}
+
+#[derive(Resource, Default)]
+pub struct Best(u32);
+
+#[derive(Resource)]
+struct Air(u32);
+
+pub fn title(scene: &mut Scene<Title>) {
+    scene.rules(begin);
+}
+
+fn begin(tick: Tick, mut scenes: Scenes<'_>) {
+    if tick.seconds() > seconds(2) {
+        scenes.go_to(Cave { depth: 1 });
+    }
+}
+
+pub fn cave(scene: &mut Scene<Cave>) {
+    scene.resource(Air(600));
+    scene.on_enter(record_depth);
+    scene.rules((breathe, surface));
+}
+
+fn record_depth(cave: Res<'_, Cave>, mut best: ResMut<'_, Best>) {
+    best.0 = best.0.max(cave.depth);
+}
+
+fn breathe(mut air: ResMut<'_, Air>) {
+    air.0 = air.0.saturating_sub(1);
+}
+
+fn surface(air: Res<'_, Air>, mut scenes: Scenes<'_>) {
+    if air.0 == 0 {
+        scenes.go_to(Title);
+    }
+}
+```
+
+Notice:
+
+- A rule reads the running scene's value with `Res`, here `Res<'_, Cave>`.
+- `Scenes::go_to` asks for a scene change that lands after the tick's rules finish. The first request
+  in a tick wins, and later ones return `false`.
+- `scene.on_enter` and `scene.on_exit` add rules that run as the scene is entered and left.
+- A frame function, which runs for one screen, asks for a scene with `Request::scene` instead. That
+  gives a `SceneRequest`, and its `restoring` enters the scene from a save
+  ([Save progress and replays](saves.md)). The running scene must list the target with
+  `scene.accepts::<Results>()`.
+- `scene.add(part)` runs another function on the same scene, so a long scene can be described in parts.
+
+## Split a scene into phases
+
+A phase is one stage of a scene, such as a countdown, a round or an intermission. A scene is in one
+phase at a time. Each phase can have its own rules, its own entry and exit rules and a length.
+Derive `Phase` on an enum; the derive implements `PhaseType`.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Phase)]
+enum Round {
+    Countdown,
+    Fight,
+    Over,
+}
+
+#[derive(Component)]
+struct Health(u32);
+
+#[derive(Resource, Default)]
+struct Shown {
+    left: Option<Seconds>,
+}
+
+fn arena(scene: &mut Scene) {
+    scene.resource(Shown::default());
+    scene.phases(Round::Countdown);
+    scene.phase(Round::Countdown).lasts(seconds(3)).then(Round::Fight);
+    scene
+        .phase(Round::Fight)
+        .lasts(seconds(90))
+        .then(Round::Over)
+        .rules(last_one_standing);
+    scene.phase(Round::Over).on_enter(freeze_clock);
+    scene.rules(show_clock);
+}
+
+fn last_one_standing(fighters: Query<'_, &Health>, mut round: PhaseMut<'_, Round>) {
+    if fighters.iter().filter(|health| health.0 > 0).count() <= 1 {
+        round.go_to(Round::Over);
+    }
+}
+
+fn show_clock(round: Phase<'_, Round>, mut shown: ResMut<'_, Shown>) {
+    let clock: PhaseClock = round.clock();
+    shown.left = clock.left();
+}
+
+fn freeze_clock(mut shown: ResMut<'_, Shown>) {
+    shown.left = None;
+}
+```
+
+Notice:
+
+- `scene.phases(first)` names the phase the scene starts in. Call it once.
+- `scene.phase(value)` gives a `PhaseBlock`. Its `rules`, `on_enter` and `on_exit` add rules to that
+  phase, and its rules run at the block's place in the scene's written order.
+- `.lasts(seconds(90))` sets the phase's length, and `.then(next)` is the phase it moves to when time is
+  up. `.lasts` also takes a read-only function that returns `Seconds`, so a length can come from a
+  resource. `.then_run(rule)` runs a rule once at the deadline instead.
+- The `Phase` reader gives the phase with `get`, checks it with `is`, and gives the time in the phase
+  with `time`. Its `clock` is a `PhaseClock`, whose `left` is the time remaining, or `None` for a phase
+  with no length.
+- `PhaseMut` reads the same and asks for a change with `go_to`, which lands at the end of the tick.
+  From a scene-enter rule, `resume(phase, PhaseClock::at(seconds(4)))` starts in a phase with time
+  already spent, which is how a loaded game picks up where it stopped.
+
+## Order rules and run them only sometimes
+
+Rules run in the order the scene function writes them. What one rule did is what the next one sees.
+Group rules in a tuple to keep them together, and configure a rule or a group to run only in some
+phases, only when a condition holds, or at a fixed interval.
+
+```rust
+use thrum::ConfiguredRules;
+use thrum::prelude::*;
+
+#[derive(Phase)]
+enum Wave {
+    Fight,
+    Rest,
+}
+
+#[derive(Resource, Default)]
+struct Spawner {
+    due: u32,
+    wounded: u32,
+}
+
+fn queue_enemy(mut spawner: ResMut<'_, Spawner>) {
+    spawner.due += 1;
+}
+
+fn move_enemies() {}
+
+fn heal(mut spawner: ResMut<'_, Spawner>) {
+    spawner.wounded = spawner.wounded.saturating_sub(1);
+}
+
+fn anyone_wounded(spawner: Res<'_, Spawner>) -> bool {
+    spawner.wounded > 0
+}
+
+fn combat() -> ConfiguredRules {
+    (queue_enemy.every(seconds(2)), move_enemies).during(Wave::Fight)
+}
+
+fn arena(scene: &mut Scene) {
+    scene.resource(Spawner::default());
+    scene.phases(Wave::Fight);
+    scene.phase(Wave::Rest);
+    scene.rules((combat(), heal.during(Wave::Rest).when(anyone_wounded)));
+}
+```
+
+Notice:
+
+- `Rules` is what `scene.rules` takes: a named function, a tuple of rules, or a configured rule. Tuples
+  nest.
+- `.during(phase)` takes one phase or a tuple of phases. `.when(condition)` takes a read-only function
+  that returns `bool`. `.every(seconds(2))` runs once at the end of each interval.
+- Each of these returns a `ConfiguredRules`, which can be configured again or returned from a function
+  to share a group between scenes.
+- `.even_when_paused()` lets a rule run in a paused tick that admits input, such as one that accepts a
+  player's menu choice.
+
+## Bundle parameters a rule needs
+
+When a rule needs more than six parameters, or several rules need the same set, derive `Params` on a
+struct of them. The struct is itself one parameter.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Gravity(Num);
+
+#[derive(Component)]
+struct Fall(Num);
+
+#[derive(Params)]
+struct World<'t> {
+    gravity: Res<'t, Gravity>,
+    tick: Tick,
+}
+
+fn fall(mut bodies: Query<'_, (&mut Fall, &mut Transform2d)>, world: World<'_>) {
+    for (fall, at) in &mut bodies {
+        fall.0 -= world.gravity.0 * world.tick.dt();
+        at.position.y += fall.0 * world.tick.dt();
+    }
+}
+```
+
+The struct takes one lifetime and its fields are ordinary rule parameters.
+
+## Tell later rules what happened
+
+A rule sends an event with `Emit`, and rules later in the same tick read it with `Events`. Use an
+event when one rule notices something and others act on it, such as a hit that changes the score
+and plays a sound.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Scored {
+    points: u32,
+}
+
+#[derive(Resource, Default)]
+struct Score(u32);
+
+fn arena(scene: &mut Scene) {
+    scene.resource(Score::default());
+    scene.rules((goal, add_points));
+}
+
+fn goal(mut scored: Emit<'_, Scored>) {
+    scored.send(Scored { points: 3 });
+}
+
+fn add_points(scored: Events<'_, Scored>, mut score: ResMut<'_, Score>) {
+    for event in scored.read() {
+        score.0 += event.points;
+    }
+}
+```
+
+`Events` sees only what rules before it sent this tick, so the reader must come after the sender.
+A frame function can read the same events to show or play them.
+
+## Draw random numbers
+
+`Random` gives the same draws for the same game seed, rule and tick, on every device. A rule that
+takes it must be a named function, not a closure.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Rock {
+    speed: Num,
+}
+
+fn tumble(mut rocks: Query<'_, (Entity, &mut Rock)>, random: Random) {
+    for (entity, rock) in &mut rocks {
+        let mut draws = random.for_entity(entity);
+        if draws.chance(num(0.1)) {
+            rock.speed = draws.between(Num::from(4), Num::from(9));
+        }
+    }
+}
+
+fn roll(mut random: Random, mut sides: ResMut<'_, Sides>) {
+    sides.last = 1 + random.below(6);
+    sides.colour = random.pick(&[1, 2, 3]).copied().unwrap_or(0);
+}
+
+#[derive(Resource, Default)]
+struct Sides {
+    last: u32,
+    colour: u32,
+}
+```
+
+`between`, `below`, `chance` and `pick` draw numbers, whole numbers, yes or no, and an item.
+`for_entity` gives each entity its own stream, so the draws do not depend on the order of the loop.
+
+## Read entities with queries
+
+A `Query` names the components a rule reads or changes and which entities count. The first type is
+what each match gives: `&T` to read, `&mut T` to change, `Option<&T>` for a component some matches
+lack, `Entity` for the entity itself, or a tuple of these. The second type, if any, is a filter.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Health(u32);
+
+#[derive(Component)]
+struct Hero;
+
+#[derive(Component)]
+struct Shield;
+
+fn heal_unshielded(mut wounded: Query<'_, &mut Health, Without<Shield>>) {
+    for health in wounded.iter_mut() {
+        health.0 += 1;
+    }
+}
+
+fn count_heroes(heroes: Query<'_, Entity, With<Hero>>, mut total: ResMut<'_, Total>) {
+    total.0 = heroes.count();
+}
+
+fn hurt_hero(mut hero: Single<'_, &mut Health, With<Hero>>) {
+    hero.0 = hero.0.saturating_sub(1);
+}
+
+fn swap(mut health: Query<'_, &mut Health>, pair: Res<'_, Pair>) {
+    if let Some((a, b)) = health.pair_mut(pair.0, pair.1) {
+        std::mem::swap(&mut a.0, &mut b.0);
+    }
+}
+
+#[derive(Resource, Default)]
+struct Total(u32);
+
+#[derive(Resource)]
+struct Pair(Entity, Entity);
+```
+
+Notice:
+
+- `for x in &query` walks the matches with `Iter`, and `for x in &mut query` with `IterMut`. `iter` and
+  `iter_mut` give the same. Matches come in spawn order.
+- `get(entity)` and `get_mut(entity)` reach one entity, and `pair_mut` two different ones at once.
+  `count` and `is_empty` count matches.
+- `Single` is a query that must match exactly one entity. The SDK checks before the rule runs and
+  refuses the tick otherwise. Take `Option<Single<...>>` when there may be none.
+- A query takes one filter: `With<T>`, `Without<T>`, `Disabled` or `WithDisabled`.
+- `QueryData` is the trait for what a query can give. You need it only to write a function that is
+  generic over queries, such as `fn count<D: QueryData>(query: Query<'_, D>) -> u32`.
+
+## Put things to sleep with disabled entities
+
+A disabled entity keeps its components but drops out of ordinary queries, along with its children.
+Use it for things that wait off stage, such as a pool of bullets or a door that is not yet open.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Door;
+
+fn close_doors(doors: Query<'_, Entity, With<Door>>, mut entities: Entities<'_>) {
+    for door in &doors {
+        entities.disable(door);
+    }
+}
+
+fn open_doors(sleeping: Query<'_, Entity, Disabled>, mut entities: Entities<'_>) {
+    for door in &sleeping {
+        entities.enable(door);
+    }
+}
+
+fn count_all(all: Query<'_, Entity, WithDisabled>, mut total: ResMut<'_, Total>) {
+    total.0 = all.count();
+}
+
+#[derive(Resource, Default)]
+struct Total(u32);
+```
+
+`Disabled` finds only disabled entities and `WithDisabled` finds both. The change lands when the
+rule finishes. A prefab spawn can start disabled with `.disabled()` ([Make things from prefabs](prefabs.md)).
+
+## Read records from content files
+
+Content is typed data the rules read and never change, such as levels, waves and enemy numbers. Each
+record is a RON file named by a stable ID. Derive `Content` on the record's type, which implements
+`ContentType`, register its folder, and read it in a rule with `Content`.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Content)]
+#[content(validate = check_enemy)]
+struct Enemy {
+    name: String,
+    speed: Num,
+    health: u32,
+}
+
+fn check_enemy(enemy: &Enemy) -> Result {
+    if enemy.health == 0 {
+        return Err(Error::invalid("health", "an enemy needs some health"));
+    }
+    Ok(())
+}
+
+ids! {
+    const BAT: Id<Enemy> = "bat";
+}
+
+#[derive(Resource, Default)]
+struct Fastest(Num);
+
+fn game() -> Game {
+    Game::new("Caves")
+        .content::<Enemy>("enemies")
+        .scene(|scene: &mut Scene| scene.rules(fastest))
+}
+
+fn fastest(enemies: Content<'_, Enemy>, mut fastest: ResMut<'_, Fastest>) {
+    fastest.0 = enemies.get(BAT).speed;
+    for (_id, enemy) in enemies.iter() {
+        fastest.0 = fastest.0.max(enemy.speed);
+    }
+}
+```
+
+The record for `BAT` lives in `assets/content/enemies/bat.ron`:
+
+```ron
+Enemy(name: "Bat", speed: 6.5, health: 3)
+```
+
+Notice:
+
+- An `Id<Enemy>` names a record and is checked at startup. `ids!` declares IDs used in Rust, and the
+  check covers them even in branches that have not run. A field of type `Id<T>` in another record is
+  checked the same way.
+- `get` reads a record by ID, `find` turns a name read at run time into an ID, and `iter` visits the
+  records in name order.
+- `#[content(validate = ...)]` runs a check on each record at startup. The function can also take
+  other tables, as in `fn check(wave: &Wave, enemies: Content<'_, Enemy>) -> Result`.
+- A test adds records in memory with `TestSetup::with_content` and names them with `test_id`
+  ([Test a game with no window](testing.md)).
+
+Write numbers as RON decimals into `Num` fields. Write a `Mark`, `Layer` or `Part` as its quoted name,
+such as `"start"`. Write `Text<N>` as a quoted string; it keeps up to `N` bytes. Write a `TickNumber`
+as a whole tick count, such as `120`. Write a `PhaseClock` as `(elapsed: 2.5, remaining: Some(4.25))`
+in seconds, with `None` for no end. Write an idle `Timer` as `Idle` and a ready `Cooldown` as `Ready`.
+
+## When something goes wrong
+
+| Code | Example | Fix |
+| --- | --- | --- |
+| `T0204` | A closure takes `Random`. | Make the rule a named function. |
+| `T0205` | `scene.phases(..)` is called twice. | Name the first phase once. |
+| `T0208` | A registered rule is defined outside the declared rules module. | Move it into `src/rules.rs`. |
+| `T0304` | A `Single` matched no entity or two. | Make exactly one match, or use `Query` or `Option<Single<...>>`. |
+| `T0305` | A rule asks for a scene the game never registered. | Add it with `Game::scene`. |
+| `T0600` | A content folder is missing or two files have the same record name. | Correct the path or rename the duplicate. |
+| `T0601` | A numeric field has text in RON or is declared as `f32` in Rust. | Use a RON decimal and a `Num` field. |
+| `T0602` | An ID says `"bta"` but the file is `bat.ron`. | Use the existing name or add the file. |
+| `T0605` | A content validator refuses a record. | Correct the record so the validator accepts it. |
+
+[Read the player's controls](input.md)

@@ -1,5 +1,7 @@
 # Portable 2D rules
 
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
+
 Authoritative rules live in a registered rule package, using `thrum_core::profile` and
 `thrum_sim2d`. The reference is `examples/crowd-2d`; platform I/O and its runner are in
 `examples/crowd-2d-run`. Rendering reads published state and never owns the rules.

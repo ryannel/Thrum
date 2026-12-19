@@ -138,15 +138,28 @@ pub(crate) const GUARDS: &[Guard] = &[
             "docs/SOUND.md",
             "docs/SPRITE-SHEETS.md",
             "docs/SPRITE-SCENES.md",
+            "docs/SIM3D.md",
+            "docs/SESSION.md",
+            "docs/SIM2D-RULES.md",
+            "docs/TRANSPORT.md",
+            "docs/MATCH-HOSTING.md",
             "README.md",
+            "tools/thrum-cli/templates/AGENTS.md",
         ],
-        // The guides' examples compile against the SDK with `default-features = false` and
-        // `multiplayer,sound`.
-        packages: &[PackageSpec {
-            package: "thrum-engine",
-            default_features: false,
-            features: &["multiplayer", "sound"],
-        }],
+        // The book's examples compile against the SDK with `default-features = false` and the
+        // features whose names it teaches; its rustdoc and the tool's surface are read too.
+        packages: &[
+            PackageSpec {
+                package: "thrum-engine",
+                default_features: false,
+                features: &["play", "ui", "sound", "multiplayer", "dev"],
+            },
+            PackageSpec {
+                package: "thrum-cli",
+                default_features: true,
+                features: &[],
+            },
+        ],
         rule_packages: false,
         controls: None,
     },

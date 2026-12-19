@@ -123,6 +123,37 @@ fn cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, Upgrade>) {
 }
 ```
 
+Notice:
+
+- `ui.modal` returns a `Modal`. Its one option, `.pausing()`, holds the game clock while the modal
+  is shown. A modal takes the keys and the pad for itself: the play action map reads idle, the D-pad
+  moves the focus, `Pad::SOUTH` activates and `Pad::EAST` cancels.
+- `ui.button` and `ui.card` return a `ButtonView`. Configure it before you read it:
+  `.key(value)` gives the control a stable identity in its group, `.enabled(false)` greys it out, and
+  `.pressed_by(Menu::SELECT)` also activates it from a local action. Then `.clicked()` for a button
+  or `.chosen()` for a card reads and consumes the activation.
+- An offer is world state. `offers.open` returns its `OfferId`; keep it to `close` the offer early.
+  `Offer::to(player)` asks one player and `Offer::to_all()` puts one question to everyone as a vote,
+  whose `Tally` counts the answers. `expires(tick)` and `until_phase_ends()` close an offer on their
+  own.
+- Each `Answer` from `offers.accept()` carries the `player`, the `offer` and the `choice`. A reply to
+  a closed offer, or a choice that was not dealt, is never accepted, so the award rule needs no checks
+  of its own.
+- On the screen, `offer.open()` returns the player's oldest open question as a `Pending` hand, and
+  `offer.status()` is an `OfferStatus`: `Waiting`, `Sending` while the reply is on its way, then
+  `Taken`. `ui.status` shows it.
+- To deal each player a different hand when their question comes up, use `choices_with` and a
+  dealing function that takes `Asked`. [Read the player's controls](input.md) shows it with a vote.
+
+## Show which button does what
+
+A prompt shows the key or pad button for an action on the device the player last used.
+`ui.prompt(Walk::JUMP)` draws one, where `Walk::JUMP` is the typed name of the `jump` field of the
+`Walk` action map. It returns a `PromptView`; call `.caption("Jump")` on it to name what the action
+does. The prompt shows `Space` until the player touches the pad, then the pad's face glyph, and it
+follows the player's own bindings after a remap. See
+[Show which button does what](input.md#show-which-button-does-what) for an example.
+
 ## Make a title page and result page
 
 Use scenes for whole pages. Set `accepts` on a scene that lets its screen start or restart play.

@@ -1,0 +1,70 @@
+# How do I
+
+Short answers by task. Each names what to use and the chapter that teaches it.
+
+## Start and run
+
+| I want to | Do this | Chapter |
+|---|---|---|
+| Read this book offline for my SDK version | `thrum docs`, `thrum docs rules`, `thrum docs --full` | [Install Thrum](install.md) |
+| Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
+| Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
+| Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
+| Run in Chrome or on the iPhone simulator | `thrum run --web` or `thrum run --ios` | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| Run without a window and still see pictures | `thrum run --offscreen`, or `thrum shot target/shot.png` for one picture | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| Check the game without opening a window | `thrum check`, then `cargo test` | [Write your first rule](rules.md), [Test a game with no window](testing.md) |
+
+## Make the game
+
+| I want to | Do this | Chapter |
+|---|---|---|
+| Draw a sprite | Put a sheet under `assets/`, run the game to cook it, spawn a `Sprite` | [Add your first sprite](sprites.md) |
+| Change the world every tick | Write a rule in `src/rules.rs` and add it to the scene | [Write your first rule](rules.md) |
+| Keep game-wide state | A `Resource`, read with `Res` and changed with `ResMut` | [Write your first rule](rules.md) |
+| Run rules only in one part of a round | Declare phases with the `Phase` derive | [Write your first rule](rules.md) |
+| Roll dice the same way on every machine | Take `Random` in a named rule | [Write your first rule](rules.md) |
+| Read keys, the mouse, a pad or touch | An action map with `#[derive(Actions)]` and `#[bind(..)]` | [Read the player's controls](input.md) |
+| Let the player remap a key | `Bindings` | [Read the player's controls](input.md) |
+| Send a choice from a menu to the rules | `#[derive(Command)]`, `Outbox` on the screen and `Commands` in a rule | [Read the player's controls](input.md) |
+| Make many things of one kind | A `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md) |
+| Attach a thing to another | `Attach` and `Detach`; read the hierarchy with `Family` | [Make things from prefabs](prefabs.md) |
+| Build a level from a text map | A `Tilemap` in a content record | [Levels and character moves in 2D](levels.md) |
+| Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
+| Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
+| Use numbers that agree on every machine | `Num`, `Vec2` and `Angle` | [Numbers, time and space](numbers.md) |
+| Wait a number of seconds in a rule | `Timer`, `Cooldown` and `Seconds` | [Numbers, time and space](numbers.md) |
+
+## Show and hear
+
+| I want to | Do this | Chapter |
+|---|---|---|
+| Show health or a score | A frame function with `Ui` | [Show a game's interface](interface.md) |
+| Pause with a menu | A local action and a modal | [Show a game's interface](interface.md) |
+| Offer the player a choice of cards | An offer | [Show a game's interface](interface.md) |
+| Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
+| Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
+| Make the music follow play | Music layers | [Give a game sound](sound.md) |
+
+## Keep, test and inspect
+
+| I want to | Do this | Chapter |
+|---|---|---|
+| Save progress | `#[derive(Save)]` and a `Slot` | [Save progress and replays](saves.md) |
+| Record a run and play it back | `thrum run --record run.thrum-rec`, then `thrum run --replay run.thrum-rec` | [Save progress and replays](saves.md) |
+| Step a game in a test and press its keys | `game().test()`, `TestGame` and `TestPlayer` | [Test a game with no window](testing.md) |
+| Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
+| Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
+
+## Play together and ship
+
+| I want to | Do this | Chapter |
+|---|---|---|
+| Let several players play one match | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Host a match on my Mac | `thrum run --host`, then join with `thrum run --join <ticket>` | [Play the same game alone or together](multiplayer.md) |
+| Invite a friend with a code | A match service and its invite codes | [Invite friends to a match](invites.md) |
+| Run a match host with no window | `thrum serve --port 47000` | [Ship a game and host its matches](ship.md) |
+| Make an app or a web folder | `thrum export --mac`, `thrum export --web` or `thrum export --ios` | [Ship a game and host its matches](ship.md) |
+| Understand a refusal | Find its code | [When something goes wrong](errors.md) |
+
+[When something goes wrong](errors.md)

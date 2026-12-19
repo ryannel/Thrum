@@ -1,6 +1,6 @@
 //! Keep checkout tool identity separate from the packaged release's version.
 
-use std::{io, path::PathBuf, process::Command};
+use std::{fmt::Write as _, io, path::PathBuf, process::Command};
 
 fn git(args: &[&str]) -> io::Result<String> {
     let output = Command::new("git").args(args).output()?;
@@ -10,7 +10,44 @@ fn git(args: &[&str]) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
+/// Embed the book of this commit: `llms.txt`, `llms-full.txt` and each chapter `llms.txt` lists,
+/// in its order. `book` is a link to `docs/sdk`, which Cargo's package copies as files.
+fn book() -> io::Result<()> {
+    let folder = std::fs::canonicalize("book")?;
+    println!("cargo:rerun-if-changed={}", folder.display());
+    // A path as the string literal `include_str!` takes.
+    let path = |name: &str| {
+        let file = folder.join(name).display().to_string();
+        println!("cargo:rerun-if-changed={file}");
+        file
+    };
+    let index = std::fs::read_to_string(path("llms.txt"))?;
+    let mut chapters = String::new();
+    for line in index.lines() {
+        // Each chapter's line is `- [Title](name.md): what it teaches`.
+        let Some(link) = line
+            .strip_prefix("- [")
+            .and_then(|rest| rest.split_once("]("))
+            .and_then(|(_, rest)| rest.split_once(".md)"))
+            .map(|(name, _)| name)
+        else {
+            continue;
+        };
+        let file = path(&format!("{link}.md"));
+        writeln!(chapters, "    ({link:?}, include_str!({file:?})),").map_err(io::Error::other)?;
+    }
+    let (index, full) = (path("llms.txt"), path("llms-full.txt"));
+    let source = format!(
+        "pub(crate) const INDEX: &str = include_str!({index:?});\n\
+         pub(crate) const FULL: &str = include_str!({full:?});\n\
+         pub(crate) const CHAPTERS: &[(&str, &str)] = &[\n{chapters}];\n",
+    );
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").ok_or(io::Error::other("no OUT_DIR"))?);
+    std::fs::write(out.join("book.rs"), source)
+}
+
 fn main() -> io::Result<()> {
+    book()?;
     // Cargo adds this file to the archive, never to the checkout. Do not
     // accidentally ask Git for the revision of the customer's own repository.
     let packaged = std::fs::read_to_string(".cargo_vcs_info.json").ok();

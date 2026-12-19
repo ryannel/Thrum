@@ -1,5 +1,7 @@
 # 3D collision and kinematic movement
 
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
+
 Use `thrum-sim3d` with `thrum_core::profile::Number` in a registered rule. Keep character
 poses in the world. Build a `ColliderIndex` for each layer from the poses the rule will
 query. Assemble a `FixedLevel` for the solid pieces present at that tick. When a gate

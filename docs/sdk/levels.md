@@ -1,58 +1,453 @@
 # Levels and character moves in 2D
 
-Skylark is a windowless platformer that uses the same SDK as an application.
-Its [rules](../../examples/skylark/src/rules.rs) read a [RON level](../../examples/skylark/assets/content/levels/rooftops.ron)
-through a typed `Id<LevelDef>`. From the platformer template, check the rules with:
+A 2D level is the fixed collision a game is played in: tile maps drawn from a tile sheet, and solid
+rectangles and segments. It is not made of entities. Rules ask it where a moving shape stops, what a ray
+meets and where the marked places are. The platformer template is a working tile game to start from:
 
 ```sh
+thrum new runner --template platformer
+cd runner
 thrum check
 ```
 
-Put each record in `assets/content/<folder>/<id>.ron` at the game's working directory.
-Register the type and folder with `Game::content::<T>("folder")`, and use `ids!` for IDs named in Rust.
-A validator can take other `Content<U>` tables. It runs at startup after the SDK has loaded the tables
-and checked record references. `TestSetup::with_content` goes through the same checks.
+This chapter builds the same kind of game a piece at a time.
 
-Write a `Mark`, `Layer` or `Part` as a quoted name in RON, such as `"start"`. The name matches the
-same value declared in Rust. Write `Text<N>` as a quoted string. It keeps up to `N` bytes on a
-UTF-8 character boundary, as `Text::from` does.
-Write a `TickNumber` as a nonnegative whole tick count, such as `120`. A `Rot3` uses the angle
-syntax `Degrees(90)` or `Turns(0.25)` for a rotation about the Y axis.
-Write a `PhaseClock` as `(elapsed: 2.5, remaining: Some(4.25))` with durations in seconds.
-Use `None` for a clock with no scheduled end. Write an idle `Timer` as `Idle` and a ready
-`Cooldown` as `Ready`.
+## Draw tiles from a tile sheet
 
-A scene's `Tileset` gives each glyph its meaning. Use `LevelMut2d::load` in an enter function and
-`add_tiles` to place another map at an offset. Columns and rows in `Placed::cell` start at the upper
-left. World-space positions are measured from the lower left. Glyph spawn functions run in row order
-and may read `Placed` and other read-only parameters. In a checked game, define them in the declared
-rules module. When a spawn function takes a borrowed rule parameter, an owned result can be written
-`-> impl Spawn + use<>` in Rust 2024.
+Put the tile picture beside a sheet description that names its tiles. Each tile gives the grid cell it
+is drawn from with `fill`. An optional `top` cell is drawn instead where the tile above is not the same
+tile, which gives a brick wall a grassy top.
 
-Use the character's own `Collider2d` with `Level2d::move_shape` for fixed collision or
-`Space2d::move_shape` for fixed collision and entities together. Select the layers and exclude the
-mover if its own layer is searched. Call `at.follow(&moved)` to apply the move and
-`moved.slide(velocity)` to remove the blocked component of velocity. The next rule can sweep the
-actual motion, including its timed slide and any rest at the end. Use `at.teleport(point)` to start a
-new path from the destination.
+```ron
+Sheet(
+    grid: (16, 16),
+    unit: 16.0,
+    tiles: {
+        "brick": Tile(fill: 0, top: 1),
+        "rail": Tile(fill: 2),
+        "spikes": Tile(fill: 3),
+    },
+)
+```
 
-`add_rect` and `add_segment` give a `LevelPiece`. For maps, use `add_tiles(...).piece()` or
-`add_tiles(...).drawn_with(sheet)` when overriding the drawing sheet. A rule can hold the piece in a
-resource and remove it later. The level recipe is part of rewindable world state.
+Saved as `assets/roofs/roofs.sheet.ron` beside `assets/roofs/roofs.png`, it gives `src/art.rs` a
+`TilesAsset` for the sheet, `art::ROOFS`, and a `TileAsset` for each tile, such as `art::roofs::BRICK`.
+The examples in this chapter spell out what `src/art.rs` would hold, so each one stands alone.
+
+## Give each glyph a meaning
+
+A map is rows of characters, or glyphs. The scene's `Tileset` says what each glyph means: which tile
+draws it, which collision layer it is solid on, which place it marks and what it spawns.
+
+```rust
+use thrum::prelude::*;
+
+const ROOFS: TilesAsset = TilesAsset::new("roofs");
+const BRICK: TileAsset = TileAsset::new("roofs/brick");
+const RAIL: TileAsset = TileAsset::new("roofs/rail");
+
+const TERRAIN: Layer = Layer::new("terrain");
+const START: Mark = Mark::new("start");
+
+prefabs! {
+    const COIN: Prefab = "coin";
+}
+
+fn level(scene: &mut Scene) {
+    scene.tiles(
+        Tileset::new(ROOFS)
+            .tile_size(1)
+            .draws('#', BRICK)
+            .draws('=', RAIL)
+            .solid('#', TERRAIN)
+            .one_way('=', TERRAIN)
+            .marks('@', START)
+            .spawns('o', COIN),
+    );
+}
+```
+
+Notice:
+
+- `Tileset::new` names the sheet that draws the map. `tile_size` is a tile's side in world units; the
+  default is one.
+- `solid` blocks from every side. `one_way` makes a platform that blocks only from above, so a character
+  can jump up through it.
+- A glyph can be drawn, solid and more at once, as `#` is here. A glyph with no meaning is drawn as empty
+  space, and a map that uses an undeclared glyph other than a space is refused.
+
+## Write a level as a content record
+
+Keep each level in a content record with a `Tilemap` field, so a level is a file you edit, not code.
+The record loads in the scene's entry rule. This example is a whole small game: one crate with its
+rules module.
+
+```rust
+// src/lib.rs
+use thrum::prelude::*;
+
+mod rules;
+
+pub fn game() -> Game {
+    Game::new("Roofs")
+        .add(rules_module!(crate::rules))
+        .content::<rules::LevelDef>("levels")
+        .scene(rules::level)
+        .add(rules::prefabs)
+}
+```
+
+```rust
+// src/rules.rs
+use thrum::prelude::*;
+use thrum::{Moved2d, TileLoad};
+
+const ROOFS: TilesAsset = TilesAsset::new("roofs");
+const BRICK: TileAsset = TileAsset::new("roofs/brick");
+
+const TERRAIN: Layer = Layer::new("terrain");
+const COINS: Layer = Layer::new("coins");
+const START: Mark = Mark::new("start");
+
+#[derive(Content)]
+pub struct LevelDef {
+    pub name: String,
+    pub tiles: Tilemap,
+}
+
+ids! {
+    pub const ROOFTOPS: Id<LevelDef> = "rooftops";
+}
+
+#[derive(Scene)]
+pub struct Level {
+    pub def: Id<LevelDef>,
+}
+
+impl Default for Level {
+    fn default() -> Self {
+        Self { def: ROOFTOPS }
+    }
+}
+
+#[derive(Component, Default)]
+pub struct Hero {
+    velocity: Vec2,
+}
+
+#[derive(Component)]
+pub struct Coin;
+
+#[derive(Resource, Default)]
+pub struct Run {
+    piece: Option<LevelPiece>,
+    coins: u32,
+}
+
+prefabs! {
+    const HERO: Prefab = "hero";
+    const COIN: Prefab = "coin";
+}
+
+pub fn prefabs(game: Game) -> Game {
+    game.prefab(HERO, (Hero::default(), Collider2d::rect(0.8, 1.4)))
+        .prefab(COIN, (Coin, Collider2d::circle(0.3).on(COINS)))
+}
+
+pub fn level(scene: &mut Scene<Level>) {
+    scene.tiles(
+        Tileset::new(ROOFS)
+            .draws('#', BRICK)
+            .solid('#', TERRAIN)
+            .marks('@', START)
+            .spawns('o', coin),
+    );
+    scene.resource(Run::default());
+    scene.on_enter((build, place_hero));
+    scene.rules((walk, collect));
+}
+
+fn build(level: Res<'_, Level>, levels: Content<'_, LevelDef>, mut tiles: LevelMut2d<'_>, mut run: ResMut<'_, Run>) {
+    let load: TileLoad<'_> = tiles.load(&levels.get(level.def).tiles);
+    run.piece = Some(load.piece());
+}
+
+fn coin(placed: Placed) -> impl Spawn {
+    COIN.at_point(placed.at)
+}
+
+fn place_hero(tiles: Level2d<'_>, mut entities: Entities<'_>) {
+    entities.spawn(HERO.at_point(tiles.mark(START)));
+}
+
+fn walk(mut heroes: Query<'_, (&mut Hero, &mut Transform2d, &Collider2d)>, tiles: Level2d<'_>, tick: Tick) {
+    for (hero, at, body) in &mut heroes {
+        hero.velocity.x = Num::from(4);
+        hero.velocity.y -= Num::from(40) * tick.dt();
+        let moved: Moved2d = tiles.move_shape(at.position, body, hero.velocity * tick.dt()).on(TERRAIN);
+        at.follow(&moved);
+        hero.velocity = moved.slide(hero.velocity);
+    }
+}
+
+fn collect(heroes: Query<'_, Entity, With<Hero>>, space: Space2d<'_>, mut entities: Entities<'_>, mut run: ResMut<'_, Run>) {
+    for hero in &heroes {
+        for found in space.touching(hero).on(COINS) {
+            if entities.despawn(found.entity) {
+                run.coins += 1;
+            }
+        }
+    }
+}
+```
+
+The level lives in `assets/content/levels/rooftops.ron`:
+
+```ron
+LevelDef(
+    name: "Rooftops",
+    tiles: [
+        " @                      ",
+        "                        ",
+        "######     o   o   o    ",
+        "      ##################",
+    ],
+)
+```
+
+Notice:
+
+- `LevelMut2d::load` replaces the level with the map and gives a `TileLoad`. Its `piece` is the
+  `LevelPiece` handle for the map, kept here so a later rule can remove it. `drawn_with(sheet)` draws the
+  map from another sheet whose tiles have the same names, and also gives the piece.
+- A map must come from a content record or a test fixture. Loading a map made in a rule is refused.
+- A `Cell` is a column and row counted from the upper left, starting at zero. World positions are
+  measured from the lower left, and a tile's centre is half a tile in from its corner.
+- `.spawns('o', coin)` calls `coin` once for each `o` in row order. Pass a prefab directly, as in
+  `.spawns('o', COIN)`, when the spawn needs nothing from the map. A spawn function receives `Placed`:
+  the world point `at`, the `cell` and the `glyph`. It may take other read-only parameters too, and in a
+  checked game it must be defined in the rules module. When it takes a borrowed parameter, write its
+  return type `-> impl Spawn + use<>`.
+- `Level2d::mark` finds the one place a mark names, and refuses the tick if there are none or several.
+
+A test can load a map without a file: `TestSetup::with_content("rooftops", LevelDef { name: "Test".into(),
+tiles: Tilemap::from_rows([" @ ", "###"]) })` ([Test a game with no window](testing.md)).
+
+## Ask the level about a place
+
+`Level2d` answers questions about the fixed collision as it stood when the rule began. Use it for
+anything that needs to know where the walls and marks are.
+
+```rust
+use thrum::prelude::*;
+use thrum::{Cell, FoundTiles, Tile};
+
+const TERRAIN: Layer = Layer::new("terrain");
+const SPIKES: Layer = Layer::new("spikes");
+const FLAG: Mark = Mark::new("flag");
+
+#[derive(Resource, Default)]
+struct Seen {
+    flags: u32,
+    clear_shot: bool,
+    hurt: bool,
+    end_x: Num,
+}
+
+fn look_around(tiles: Level2d<'_>, hero: Single<'_, (&Transform2d, &Collider2d)>, mut seen: ResMut<'_, Seen>) {
+    let (at, body) = hero.into_inner();
+    seen.flags = tiles.marks(FLAG).count() as u32;
+    seen.clear_shot = tiles.ray(at.position, at.position + vec2(8, 0)).first_hit().is_none();
+    seen.end_x = tiles.bounds().max.x;
+
+    let found: FoundTiles<'_> = tiles.touching(at.position, body).on(SPIKES);
+    seen.hurt = found.any();
+    if let Some(spike) = found.first() {
+        let tile: Tile = spike;
+        let _where: Option<Cell> = tile.cell;
+        let _layer: Layer = tile.layer;
+    }
+    let _wall_below = tiles.solid_at(at.position - vec2(0, 1)) == Some(TERRAIN);
+}
+```
+
+Notice:
+
+- `marks` visits every place a mark names, in map and row order.
+- `ray` and `sweep_circle` sweep a point or a circle and give a `Swept`; `first_hit` is the earliest
+  contact.
+- `touching` gives the `FoundTiles` a shape overlaps. `.on(layers)` keeps the selected layers, and each
+  `Tile` gives its layer and, for a map tile, its `Cell`.
+- `bounds` is the `Rect` around every piece of the level, and `solid_at` the layer solid at a point.
+
+## Change the level while it runs
+
+Add a gate, open it, build a bridge: `LevelMut2d` adds and removes pieces of the level. A change lands
+when the rule finishes, and the level is part of the world, so it rewinds and saves with everything else.
+
+```rust
+use thrum::prelude::*;
+
+const WALLS: Layer = Layer::new("walls");
+
+#[derive(Resource, Default)]
+struct Gate(Option<LevelPiece>);
+
+fn arena(scene: &mut Scene) {
+    scene.level_shapes(64);
+    scene.resource(Gate::default());
+}
+
+fn close_gate(mut level: LevelMut2d<'_>, mut gate: ResMut<'_, Gate>) {
+    gate.0 = Some(level.add_rect(Rect::centered(vec2(12, 2), 1, 4), WALLS));
+    level.add_segment(vec2(0, 0), vec2(4, 2), WALLS);
+}
+
+fn open_gate(mut level: LevelMut2d<'_>, mut gate: ResMut<'_, Gate>) {
+    if let Some(piece) = gate.0.take() {
+        level.remove(piece);
+    }
+}
+```
+
+`add_rect` and `add_segment` give a `LevelPiece`, and `remove` takes it away once. `add_tiles(map, origin)`
+places another map beside the first, and `clear` empties the level. A scene holds 256 pieces unless
+`scene.level_shapes` sets another limit.
+
+## Move a character through the level
+
+A character is moved, not pushed: each tick a rule asks the level how far its shape can go, and the move
+slides along what it meets. Nothing pushes the character and it pushes nothing.
+
+```rust
+use thrum::prelude::*;
+use thrum::{Move2d, Moved2d};
+
+const TERRAIN: Layer = Layer::new("terrain");
+
+#[derive(Component, Default)]
+struct Runner {
+    velocity: Vec2,
+    on_floor: bool,
+    facing_wall: Option<Side>,
+}
+
+fn run(mut runners: Query<'_, (&mut Runner, &mut Transform2d, &Collider2d)>, tiles: Level2d<'_>, tick: Tick) {
+    for (runner, at, body) in &mut runners {
+        runner.velocity.y -= Num::from(48) * tick.dt();
+        let moving: Move2d<'_> = tiles.move_shape(at.position, body, runner.velocity * tick.dt());
+        let moved: Moved2d = moving.on(TERRAIN);
+        at.follow(&moved);
+        runner.velocity = moved.slide(runner.velocity);
+        runner.on_floor = moved.on_floor();
+        runner.facing_wall = moved.wall();
+        if moved.on_ceiling() && runner.velocity.y > 0 {
+            runner.velocity.y = Num::ZERO;
+        }
+    }
+}
+
+fn respawn(at: &mut Transform2d, checkpoint: Vec2) {
+    at.teleport(checkpoint);
+}
+```
+
+Notice:
+
+- `move_shape(from, shape, step)` gives a `Move2d`. `.on(layers)` runs the move against those layers and
+  gives a `Moved2d`: the end `position` and every contact.
+- `at.follow(&moved)` puts the character at the end of the move and keeps the path it took through the
+  tick, so a later rule can sweep along it. `at.teleport(point)` starts a new path instead.
+- `slide(velocity)` removes the part of the velocity a contact stopped.
+- `on_floor`, `on_ceiling` and `wall` tell what the character ends against; `wall` gives the `Side`,
+  `Left` or `Right`. `floor` and `contacts` give each contact as a `Hit`, and `blocked` whether there is
+  any.
+- `.up(direction)` changes which way counts as up, for a level whose floor is a wall.
+
+To collide with entities as well as the level, such as moving platforms or other characters, move
+through `Space2d` instead, and skip the character's own collider: `space.move_shape(at.position, body,
+step).except(me).on(TERRAIN)`.
+
+## Find things near a point
+
+`Space2d` finds entities by their `Collider2d`. Use it for pickups, area damage, aiming and lines of
+sight. A collider is on the layer named with `.on(layer)`.
+
+```rust
+use thrum::prelude::*;
+use thrum::{CellSize, Found, Layers, Motion, Near, Swept};
+
+const COINS: Layer = Layer::new("coins");
+const ENEMIES: Layer = Layer::new("enemies");
+const WALLS: Layer = Layer::new("walls");
+
+fn arena(scene: &mut Scene) {
+    let cells: CellSize = Space2d::cells(4);
+    scene.space2d(cells);
+}
+
+#[derive(Resource, Default)]
+struct Senses {
+    nearest_coin: Option<Entity>,
+    in_blast: u32,
+    in_room: u32,
+    seen: bool,
+}
+
+fn sense(space: Space2d<'_>, hero: Single<'_, (Entity, &Transform2d)>, mut senses: ResMut<'_, Senses>) {
+    let (me, at) = hero.into_inner();
+    let coins: Found<'_> = space.nearest(at.position).on(COINS).within(10);
+    senses.nearest_coin = coins.first().map(|near: Near| near.entity);
+    senses.in_blast = space.within(at.position, 3).on(Layers::of((COINS, ENEMIES))).except(me).count() as u32;
+    senses.in_room = space.in_rect(Rect::new(vec2(0, 0), vec2(16, 9))).count() as u32;
+
+    let sight: Swept<'_> = space.ray(at.position, vec2(20, 2)).on(Layers::of(ENEMIES).with(WALLS));
+    senses.seen = sight.first_hit().is_some_and(|hit| hit.layer == ENEMIES);
+}
+
+fn bullet_hits(space: Space2d<'_>, shots: Query<'_, Entity, With<Shot>>, mut hits: ResMut<'_, Hits>) {
+    for shot in &shots {
+        let motion: Motion<'_> = space.motion_of(shot);
+        if motion.delta() != Vec2::ZERO && motion.sweep().on(ENEMIES).first_hit().is_some() {
+            hits.0 += 1;
+        }
+    }
+}
+
+#[derive(Component)]
+struct Shot;
+
+#[derive(Resource, Default)]
+struct Hits(u32);
+```
+
+Notice:
+
+- `touching(entity)`, `within(point, radius)`, `in_rect(rect)` and `nearest(point)` give a `Found`.
+  Narrow it with `.on(layers)`, `.except(entity)` and `.within(radius)`, then read `first`, `any`, `count`
+  or `iter`. Each result is a `Near`: the `entity`, its collider's `position` and the `distance` to it.
+  Results come nearest first.
+- `Layers` selects several layers: `Layers::of((A, B))`, then `.with(C)` and `.without(D)`. One `Layer`
+  works wherever layers are asked for.
+- `ray` and `sweep_circle` give a `Swept` with the same filters, and `first_hit` or `hits` in time order.
+- `motion_of(entity)` is a `Motion`: the entity's path over this tick. `delta` is how far it went, and
+  `sweep` tests that path against the other colliders' paths, so a fast bullet cannot skip through a thin
+  enemy between ticks.
+- `at_tick_start()` asks the same questions of where colliders stood when the tick began.
+- `scene.space2d` sets the `CellSize` of the grid that speeds up these queries. The default is four
+  units; a size near the radius of a typical query works well.
 
 ## When something goes wrong
 
 | Code | Example | Fix |
 | --- | --- | --- |
 | `T0208` | A named glyph spawn is outside the declared rules module. | Move its definition into that module. |
-| `T0600` | A content folder is missing or two files have the same record name. | Correct the path or rename the duplicate record. |
-| `T0601` | A numeric field has text in RON or is declared as `f32` in Rust. | Use a RON decimal and a `Num` field. |
-| `T0602` | An ID says `"fondry"` but the file is `foundry.ron`. | Use the existing name or provide the missing file. |
 | `T0603` | A content field names a prefab that has no matching declaration. | Use an existing prefab with the field's required input type. |
 | `T0604` | A map uses `?` and its tileset has no meaning for it. | Declare the glyph or change the map. |
-| `T0605` | The game validator expects one start but finds two. | Correct the record so the validator accepts it. |
 | `T0606` | A rule tries to load a map made inline. | Put the map in a registered content record or test fixture. |
 | `T0607` | A rule adds a piece after all level slots are used. | Remove a piece or increase `scene.level_shapes`. |
 | `T0608` | `level.mark(START)` finds zero or two starts. | Add exactly one start or use `level.marks` for repeated marks. |
 | `T0609` | A rectangle has reversed bounds. | Supply valid geometry in the 2D query domain. |
 | `T0610` | An ordinary rule takes `Placed`. | Take `Placed` in the function registered by `Tileset::spawns`. |
+
+[Run on the Mac, in Chrome and on the simulator](run.md)

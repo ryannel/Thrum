@@ -9329,7 +9329,7 @@ and key the host by the resolved graph, compiler and selected engine library.
 
 ### Docking experiment handoff for GAME-SDK
 
-Start with [the 400 ms turn](../../sdk/agent.md#try-the-400-ms-turn-on-a-mac).
+Start with [the 400 ms turn launcher](../../../scripts/sdk_docking.py).
 The generated game records a live approach, reuses the timed controls,
 rejects an invalid edit and verifies the selected rule after launching
 again. In the example, the stronger brake stops the initial drift in

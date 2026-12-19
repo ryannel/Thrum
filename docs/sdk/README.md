@@ -1,20 +1,30 @@
 # Make a game with Thrum
 
 You need Rust and the Thrum tool. You do not need a checkout of the engine.
+Read the chapters in order the first time; each one ends where the next begins.
+The installed tool prints this book as it stood when the tool was built:
+`thrum docs` lists the chapters, `thrum docs <chapter>` prints one and
+`thrum docs --full` prints them all with the SDK reference.
 
-1. [Install the tool](install.md)
-2. [Make a game from a template](new.md)
-3. [Pin the SDK in your game](manifest.md)
-4. [Add your first sprite](sprites.md)
-5. [Write your first rule](rules.md)
-6. [Run on the Mac and in Chrome](run.md)
-7. [Play the same game alone or together](multiplayer.md)
-8. [Show a game's interface](interface.md)
-9. [Give a game sound](sound.md)
-10. [Tune a running game](tools.md)
-11. [Look into a running game with an agent](agent.md)
-12. [Ship a game and host its matches](ship.md)
-
-For a platformer's maps, see [Levels and character moves in 2D](levels.md).
-
-For the engine-crate 3D examples, see [Put water in a 3D scene](water.md).
+1. [Install Thrum](install.md): Install the `thrum` command with Cargo and read this book from it.
+2. [Make a game from a template](new.md): Make a game folder from one of four templates and learn its layout.
+3. [Pin the SDK in your game](manifest.md): The game's Cargo manifest, the SDK's features and how a game names one revision of the SDK.
+4. [Add your first sprite](sprites.md): Cook a sprite sheet and draw sprites in a scene.
+5. [Write your first rule](rules.md): Components, resources, scenes, phases and the rules that change the world each tick.
+6. [Read the player's controls](input.md): Actions bound to keys, the pointer, game pads and touch, and how rules read them.
+7. [Make things from prefabs](prefabs.md): Prefabs, variants, families of parts, spawning, attaching and despawning.
+8. [Levels and character moves in 2D](levels.md): Tile levels, colliders and moving characters through a level.
+9. [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
+10. [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
+11. [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
+12. [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
+13. [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
+14. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
+15. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
+16. [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
+17. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
+18. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
+19. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
+20. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
+21. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
+22. [When something goes wrong](errors.md): What each refusal and error code means and what to do.

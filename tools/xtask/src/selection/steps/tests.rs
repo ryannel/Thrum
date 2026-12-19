@@ -279,9 +279,11 @@ fn assert_feature_scoped_guards() {
             "{path} must not select {GAME_RULES}: {:?}",
             sel.suites
         );
+        // The book compiles against the SDK with `play` and `ui` and reads the tool's surface,
+        // so the drawing, asset and cooking crates beneath them reach its guard.
         assert!(
-            !sel.steps.runs(Part::SdkGuidesCheck),
-            "{path} must not select SDK guide examples: {:?}",
+            sel.steps.runs(Part::SdkGuidesCheck),
+            "{path} must select the book's guard: {:?}",
             sel.steps
         );
     }

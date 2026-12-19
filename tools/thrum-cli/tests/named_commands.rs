@@ -47,6 +47,8 @@ fn planted_commands_are_refused() {
         judge("Run `thrum check --message-format json`.").ok(),
         Some(1)
     );
+    assert_eq!(judge("`thrum run --scene 'Results(points: 12)'`"), Ok(1));
+    assert!(judge("`thrum run --scene 'Results(points: 12)' --planted`").is_err());
 }
 
 fn collect(root: &Path, files: &mut Vec<PathBuf>) {
@@ -94,8 +96,7 @@ fn judge(text: &str) -> Result<usize, String> {
                 if command.starts_with("= ") || command == "alone." {
                     continue;
                 }
-                if !thrum_cli::accepts_command(command.split_ascii_whitespace().map(str::to_owned))
-                {
+                if !thrum_cli::accepts_command(words(command)) {
                     return Err(format!("unrecognised maker command: {command}"));
                 }
                 commands += 1;
@@ -103,4 +104,24 @@ fn judge(text: &str) -> Result<usize, String> {
         }
     }
     Ok(commands)
+}
+
+/// Split a command line into words as a shell would, keeping a quoted value whole.
+fn words(line: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word: Option<String> = None;
+    let mut quote = None;
+    for character in line.chars() {
+        match (quote, character) {
+            (Some(open), _) if character == open => quote = None,
+            (None, '\'' | '"') => {
+                quote = Some(character);
+                word.get_or_insert_with(String::new);
+            }
+            (None, _) if character.is_ascii_whitespace() => words.extend(word.take()),
+            _ => word.get_or_insert_with(String::new).push(character),
+        }
+    }
+    words.extend(word);
+    words
 }
