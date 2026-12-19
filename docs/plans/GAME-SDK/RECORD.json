@@ -5896,12 +5896,12 @@
       }
     },
     "WP85": {
-      "definitions": "603ca7d6bfc2f4ae86efa3ec3ab8fb919cd4450262ac6c34edaa28d62aaf11de",
+      "definitions": "0abcbd80eddf2b75d2cc8de4c88504bcd4512c081fbc8145c725a4513152760b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
-        "at": "2026-12-19T06:59:27Z"
+        "task": "GAME-SDK WP85 is blocked on WP85.2: its rule that pass times plus the uncovered part equal the timed span assumes passes",
+        "at": "2026-12-19T21:17:06Z"
       }
     },
     "WP86": {
@@ -6490,11 +6490,15 @@
     {
       "task": "The owner wants the maturity ledger, docs/design/maturity.json, brought up to date with what has shipped. Builders update it when a landing moves a capability, but many modules finished in December, among them Ray tracing, Platform runtime web, Content loop's texture choice, Game SDK's invite codes and export, and Gate time, and the ledger may not show what they delivered, or may still claim things that were later cut. Compare the ledger with the records of Done work packages and the code on main. Record implementation, correctness, visuals and device measurements separately, as the ledger's rules require, and claim nothing that a record does not prove. Where a capability's status can only be settled by a measurement or a sitting, plan that as a work package in the owning module instead of guessing. Done means every capability in the ledger matches the records, and every ledger change cites the record it rests on.\n\nYour last turn on this finished, but its files couldn't merge: the turn can't be checked, so nothing merged: git fetch origin main failed: error: cannot lock ref 'refs/remotes/origin/main': is at d48f11c901ee1216ca7dda70c933ec112dfbcf1a but expected ff637761e9566b6a6a81845b26ce47460cc1bd7b. They are kept in the latest stash, 'planner: The owner wants the maturity ledger, docs/design/maturity.js'; start from the main branch's tip and reuse what holds up.\n\nAn earlier planner turn on this task finished the plan (the ledger reconciled at f31991b8c, GAME-SDK WP98 added, long LOG.md entries shortened) but it did not merge because of a git fetch lock race. Its files are in stash commit c4535b3a229a9447735d7986fe7e7698f1363ee0: bring them into your checkout with git checkout c4535b3a229a9447735d7986fe7e7698f1363ee0 -- <files>, never stash pop, since the stash stack is shared. Re-check them against the current tip, fix what main has changed, and leave everything uncommitted: the script merges only uncommitted work.",
       "at": "2026-12-19T07:41:45Z"
+    },
+    {
+      "task": "GAME-SDK WP85 is blocked on WP85.2: its rule that pass times plus the uncovered part equal the timed span assumes passes run one after another, but on Metal they overlap, so it needs thrum-render's SceneGpuTimings to give each timed pass its start and end within the span. Handoff: .orchestrate/evidence/GAME-SDK/WP85-handoff.md. Decide what an agent reading a frame's cost actually needs. If per-pass start and end within the span are cheap to get from the timestamps thrum-render already samples, plan that, since overlap is the true shape of a tile GPU's frame and an agent should see it. Otherwise restate WP85.2 so it holds on overlapping passes. Either way the item must stay something a reviewer can check. Leave your work uncommitted.\n\nA planner limited to GAME-SDK stopped. The end of its report:\nan offset outside the span means.\n2. **GAME-SDK design.** The \"Nothing of another module changes\" bullet names the ruling as the one exception, and WP85's GPU time takes the WP96 sweep.\n3. **WP85.2 restated.** Replace \"pass times with the uncovered part sum to the timed span\" with: each timed pass gives its begin and end within the span; its time is end less begin; and time covered by one pass, time shared by several (naming them) and the uncovered part, swept from those endpoints, sum to the span within timestamp precision. `check.py mac-costs` recomputes the sweep from the report's own endpoints. The rest of the item stands.\n4. **WP85.3.** Decide whether Chrome's report carries the same endpoints; its 65.5 us quantised timestamps overlap too.\n\n**Cheaper fallback, if you would rather not pay for a second planner and a design review.** WP85.2 can instead say the uncovered part is bounded: at least the span less every pass (floored at zero), at most the span less the longest pass, with overlap at least the pass sum less the span. The handoff says the evidence already meets this, and a GAME-SDK planner can write it.\n\nBLOCKED: needs APPLE-TILE's files \u2014 `thrum-render`'s timing files (APPLE-TILE's and APPLE-PRESENTATION's) and the module list's frame timing feed, which the frame runtime provides and CREATOR uses, must give each timed pass its begin and end within the timed-pass span through a track 8 seam ruling built by GAME-SDK WP85, with WP85.2 restated as the partition above.",
+      "at": "2026-12-19T21:17:06Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-19T07:41:45Z"
+    "at": "2026-12-19T21:17:06Z"
   },
   "design_history": [
     {
