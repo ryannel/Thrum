@@ -5902,6 +5902,40 @@
         "by": "plan",
         "task": "GAME-SDK WP85 is blocked on WP85.2: its rule that pass times plus the uncovered part equal the timed span assumes passes",
         "at": "2026-12-19T21:17:06Z"
+      },
+      "ready_for_review": {
+        "commit": "80134e74f50a29ad9949dd4749e8c6d2a3b5813d",
+        "checked": "80134e74f50a29ad9949dd4749e8c6d2a3b5813d",
+        "at": "2026-12-19T22:46:29Z",
+        "reused": [
+          "WP85.1",
+          "WP85.2",
+          "WP85.3"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 583781,
+          "cached": 57426205,
+          "output": 13408,
+          "incomplete_turns": 1,
+          "turns": 3,
+          "cost_usd": 28.832171
+        },
+        "session_usage": {
+          "input": 583781,
+          "cached": 57426205,
+          "output": 13408,
+          "incomplete_turns": 1,
+          "turns": 3,
+          "cost_usd": 28.832171
+        }
       }
     },
     "WP86": {

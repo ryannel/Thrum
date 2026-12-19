@@ -2292,7 +2292,7 @@
     {
       "id": "WP85",
       "name": "An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "Chrome DevTools' performance panel and RenderDoc's per-event timings, for an agent: one submitted frame explains its own cost in numbers, each measured span is counted once, and a measurement that is missing gives its reason instead of a zero.",
       "items": [
         {
