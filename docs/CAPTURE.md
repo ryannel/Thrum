@@ -86,6 +86,41 @@ that still gets onto the shared display is moved to the nearest point of the own
 button held or not; a pointer on an owner's screen is never moved. It needs no Accessibility, Input Monitoring or
 Screen Recording grant. Its state is in `pointer-guard/` inside the host's folder.
 
+**The display sleeper puts the display back to sleep once nothing needs it.** macOS restarts its own
+display-sleep timer after every wake and every released hold, so runs spread through a night kept the built-in
+panel lit between and after their holds. `scripts/display_sleeper.py` is one small per-user process, separate
+from the host and the pointer guard: any lease, and the status command, start it when none runs, one kernel lock
+admits one, and it lasts until logout or `python3 scripts/display_sleeper.py stop`. It shares no process, lock or
+connection with the host or the guard, holds no assertion and shows no window, and a lease never waits on it or
+fails because of it (a lease whose sleeper cannot start says so in a `display_sleeper_failed` row and goes on).
+Its rule: it calls `pmset displaysleepnow` (an action, with no setting written, no root and no permission) once
+all of these have held without a break for the **sleep margin** (30 seconds): the built-in panel is online and
+lit and Screen Sharing is not connected; the system reports display sleep not prevented and no user activity
+declared (its own state from `IOPMCopyAssertionsStatus`, which covers a lease, a sitting, a script's
+`caffeinate` and the owner's film alike, never a row in the assertion list); the owner's last keyboard,
+trackpad or mouse input is older than the **owner-away time**; and the **wake gate** is free. The owner-away
+time is macOS's own display-sleep time for the current power source, read on every pass, so the sleeper never
+darkens a display macOS would still keep lit for the owner; with display sleep set to never it does nothing.
+The wake gate is one per-user kernel lock: a lease holds it from before it asks for its area until its helper's
+assertion is active, and the sleeper holds it alone while it takes every reading again and makes the call, so
+no lease starts into a panel that is going dark. It fails towards lit: a pass on which a reading cannot be
+taken makes no call and is recorded. It does not fight: after three sleeps in ten minutes each followed within
+ten seconds by a lit panel with no input from the owner and nothing holding it, it stands down until the
+owner's next input. The lead changes the sleep margin, the gather time and the owner-away time in
+`display-sleeper/settings.json` inside the host's folder, for example
+`{"margin_s": 30, "gather_s": 60, "owner_away_s": 300}` (leave `owner_away_s` out for macOS's own time); the
+running sleeper reads them on every pass. Each sleep and each standing down is one line of
+`display-sleeper/sleeper.log`.
+
+**The night report says what lit the display.** `python3 scripts/night_report.py --from 2026-12-18T22:00 --to
+2026-12-19T06:40` reads the power log (`pmset -g log`, or `--log` a saved copy) and gives the time the display
+was on, how much of it something held the display (split into Thrum's leases, sittings and display holds by
+name, other tools such as `caffeinate`, the owner's input and other apps), how many times it turned on, and the
+time lit with no cause (on, display sleep not prevented, no user activity declared) as a total and its longest
+stretch with when it began. The window holds when that longest stretch is at most the sleep margin plus 30
+seconds. `--extract PATH` writes the window's events with each owner's class and no other app's name, as the
+tracked night of 18 December 2026 in `tests/fixtures/platform-runtime-mac/` is kept.
+
 **The display creation budget and the load gate.** Before each creation the host counts it in the boot's
 creation record (`creations.json` in the same folder, keyed by the kernel's boot session UUID) and refuses once five
 creations have been made this boot; a record it cannot read counts as a spent budget. It also reads how busy
@@ -125,7 +160,9 @@ threshold in force and where each came from.
   threshold, and the running host's process, display, areas, and the checkout and commit it started from. Its
   `pointer_guard` part says whether a pointer guard is running (starting one if the display is online and none
   is), how the shared display is placed (`touch` is `corner` when it meets the owner's displays at one point), any
-  recorded refusal, and how many times the guard has returned the pointer.
+  recorded refusal, and how many times the guard has returned the pointer. Its `display_sleeper` part says whether a display sleeper is running
+  (starting one if none is), the sleep margin, gather time and owner-away time in force, what it is waiting for,
+  and its last sleep or refusal with the reason.
 - `python3 scripts/display_host.py stop` ends the host and removes the display, only when no lease is held; the
   next lease then spends one creation. A running host keeps the code it started with: a lease from a checkout
   with another protocol is refused naming this command, and nothing replaces a host automatically. No check or
@@ -134,7 +171,8 @@ threshold in force and where each came from.
   repository, and any path given (pass scratch clones by path), whose code can create a virtual display other
   than through a display host speaking the current protocol. It also reads each host's budget and threshold:
   the audit compares them with its own checkout's and names a larger budget, a higher threshold, or a value that
-  is not a literal number, and names a checkout whose leases start no pointer guard. It reads files, changes none
+  is not a literal number, and names a checkout whose leases start no pointer guard, and one whose leases start
+  no display sleeper or take no wake gate. It reads files, changes none
   and exits 1 when it names any.
 
 **A builder whose checkout the audit names takes `main` before it opens a window.** A checkout from before the

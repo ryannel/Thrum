@@ -36,7 +36,8 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
   off-screen (MCP's `offscreen` target, `thrum shot`, T2 engine capture). Build before the wrapper, not inside it. Orchestrate roles default to the background window policy, and native check/capture
   tools lease their area. Games lease through this checkout's wrapper. Use foreground windows only for attended qualification.
   See [unattended AppKit windows](docs/CAPTURE.md#unattended-appkit-windows).
-- Let the Mac's display sleep. Don't wake it or hold it awake by default: temporary virtual displays, offscreen
+- Let the Mac's display sleep; the display sleeper (`scripts/display_sleeper.py`) puts it back to sleep once nothing
+  holds it and the owner is away. Don't wake it or hold it awake by default: temporary virtual displays, offscreen
   captures and headless Chrome don't need the built-in panel. Wake it only for work that shows on the built-in panel
   (attended panel sittings) or a run that has stalled because the display slept, hold it for that run only, then let
   it sleep. The Mac never locks: `CGSSessionScreenIsLocked` reads true while the display sleeps or idles. Wake it

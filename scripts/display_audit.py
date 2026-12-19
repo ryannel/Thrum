@@ -21,6 +21,10 @@ it is given, and decides by what each checkout's code can do, not by recognising
   ``scripts/pointer_guard.py`` exists and its lease, ``virtual_display`` in ``scripts/background_launch.py``,
   calls ``start_pointer_guard``. A checkout whose leases start none leaves the owner's pointer free to slide onto
   the shared display.
+- **The display sleeper.** Its leases must start the display sleeper and take the wake gate (PLATFORM-RUNTIME-MAC
+  WP20): its ``scripts/display_sleeper.py`` exists and its lease calls ``start_display_sleeper`` and ``wake_gate``.
+  A checkout whose leases start none leaves the display lit for macOS's whole timer after every run, and one that
+  takes no gate can start a lease in the instant of a sleep.
 
 A checkout with no creator passes. The audit reads files and changes none. It exits 1 when it names
 any checkout, and 0 otherwise.
@@ -135,6 +139,7 @@ def host_findings(checkout, protocol, gate=None):
     if _function(tree, "serve", "Host") is not None and re.search(r"\bIDLE\b", path.read_text()):
         findings.append("its display host removes the display after an idle time")
     findings.extend(guard_findings(checkout))
+    findings.extend(sleeper_findings(checkout))
     return findings
 
 
@@ -151,6 +156,25 @@ def guard_findings(checkout):
         return ["its leases start no pointer guard: scripts/background_launch.py's lease does not call "
                 "start_pointer_guard"]
     return []
+
+
+def sleeper_findings(checkout):
+    """Why the checkout's leases start no display sleeper or take no wake gate."""
+    launcher = checkout / "scripts/background_launch.py"
+    if not (checkout / "scripts/display_sleeper.py").exists():
+        return ["its leases start no display sleeper: it has no scripts/display_sleeper.py"]
+    try:
+        lease = _function(ast.parse(launcher.read_text()), "virtual_display")
+    except (OSError, SyntaxError, ValueError):
+        lease = None
+    calls = _calls(lease) if lease is not None else []
+    findings = []
+    if "start_display_sleeper" not in calls:
+        findings.append("its leases start no display sleeper: scripts/background_launch.py's lease does not call "
+                        "start_display_sleeper")
+    if "wake_gate" not in calls:
+        findings.append("its leases take no wake gate: scripts/background_launch.py's lease does not call wake_gate")
+    return findings
 
 
 def creator_findings(source):

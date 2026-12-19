@@ -593,7 +593,7 @@
     {
       "id": "WP20",
       "name": "The display goes back to sleep as soon as no run needs it and the owner is away",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As unnoticeable as macOS's own display sleep: an owner at the Mac never sees the screen go dark sooner than macOS itself would darken it, and an owner who comes back in the morning finds a power log in which the display was lit only while something held it, plus the margin. Leased runs measure what they measured before, no system setting is written, and a fault in the sleeper leaves the display to macOS's own timer.",
       "items": [
         {
@@ -602,8 +602,8 @@
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k display_sleeper && python3 scripts/test_background_launch.py LeaseLifetimeTests VirtualDisplayPolicyTests SharedDisplayTests",
           "target": "mac-metal",
           "ask": "Reading the sleeper: is there any path on which it makes the sleep call while the system reports display sleep prevented or user activity declared, while the owner's last input is newer than the owner-away time, while the wake gate is held, or on a pass where a reading failed? Does it write any system setting, or call anything that needs root or asks for a permission? Does it share no process, connection or lock with the display host or the pointer guard, hold no assertion and show no window, so that no fault in it can end the host, spend a display creation or keep the panel awake?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/logs/wp20.1-check.log",
           "verdict": "",
           "review": ""
         },
@@ -616,8 +616,8 @@
             "scripts/",
             "tests/fixtures/platform-runtime-mac/"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/logs/wp20.2-check.log"
         },
         {
           "id": "WP20.3",

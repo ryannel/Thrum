@@ -31,6 +31,8 @@ import background_launch  # noqa: E402
 import covered_window  # noqa: E402
 import display_host  # noqa: E402
 import pointer_guard  # noqa: E402
+import display_sleeper  # noqa: E402
+import night_report  # noqa: E402
 
 FAKE_ID = 4242
 KNOWN_UUID = "C3BD1722-E9CE-4CD4-9ACC-4115902043E2"
@@ -168,6 +170,21 @@ if 'TEST_GUARD_FAIL' in os.environ:
     def _no_guard():
         raise OSError('injected pointer guard failure')
     background_launch._guard_module = _no_guard
+if 'TEST_SLEEPER_FAIL' in os.environ:
+    def _no_sleeper():
+        raise OSError('injected display sleeper failure')
+    background_launch._sleeper_module = _no_sleeper
+if 'TEST_GATE_PAUSE' in os.environ:
+    # Pause inside the lease's wake gate: once before it asks for its area, once before the grant reaches the helper.
+    import time as _time
+    def _pausing(name, call):
+        def paused(*args, **kwargs):
+            Path(os.environ['TEST_GATE_PAUSE'] + '.' + name).touch()
+            _time.sleep(float(os.environ.get('TEST_GATE_PAUSE_S', '1.5')))
+            return call(*args, **kwargs)
+        return paused
+    background_launch._acquire = _pausing('acquire', background_launch._acquire)
+    background_launch._transfer_grant = _pausing('transfer', background_launch._transfer_grant)
 # The budget and threshold this lease's checkout states to the host.
 if 'TEST_LEASE_BUDGET' in os.environ:
     display_host.gate_values = lambda: {'budget': int(os.environ['TEST_LEASE_BUDGET']),
@@ -374,6 +391,8 @@ class Rig:
                 pass
         _, guard = pointer_guard.lock_owner(self.state / "pointer-guard")
         pids.add(guard)
+        _, sleeper = display_sleeper.lock_owner(self.state / "display-sleeper")
+        pids.add(sleeper)
         for pid in filter(None, pids):
             try:
                 os.kill(pid, signal.SIGKILL)
@@ -2560,6 +2579,619 @@ class PointerGuardTests(unittest.TestCase):
         self.assertEqual(code.count("CGConfigureDisplayOrigin(config"), 1)
         self.assertEqual(code.count("self.system.place("), 1)
         self.assertEqual(code.count("self.system.warp("), 1)
+
+
+def sleeper_world(**changes):
+    """A faked Mac for the display sleeper: the built-in panel lit, nothing holding the display, the owner away for
+    twenty minutes under a ten-minute display-sleep time, and Screen Sharing not connected."""
+    world = {"panel": {"online": True, "asleep": False}, "prevented": False, "user_active": False,
+             "last_input": 1000.0 - 1200, "display_sleep_s": 600, "screen_sharing": False, "assertions": [],
+             "after_sleep": "asleep"}
+    world.update(changes)
+    return world
+
+
+LISTED = {
+    "lease": {"pid": 51595, "process": "virtual-display", "type": "NoDisplaySleepAssertion",
+              "name": "Thrum shared display lease"},
+    "caffeinate": {"pid": 4923, "process": "caffeinate", "type": "PreventUserIdleDisplaySleep",
+                   "name": "caffeinate command-line tool"},
+    "another app": {"pid": 909, "process": "Google Chrome", "type": "NoDisplaySleepAssertion", "name": "Video Wake Lock"},
+    "stale": {"pid": 661, "process": "coreaudiod", "type": "PreventUserIdleDisplaySleep",
+              "name": "com.apple.audio.context217.preventuseridledisplaysleep"},
+}
+
+
+class DisplaySleeperTests(unittest.TestCase):
+    """WP20: the display sleeper and the wake gate, with the panel's state, the system's assertion state, the owner's
+    last input, the display-sleep time, the clock and the sleep call faked in a state folder of the test's own, so no
+    test wakes or sleeps a real display."""
+
+    def setUp(self):
+        self.clock = [1000.0]
+
+    def state(self, settings=None, **changes):
+        state = Path(tempfile.mkdtemp(prefix="wp20-", dir="/tmp")) / "display-sleeper"
+        state.mkdir()
+        self.addCleanup(shutil.rmtree, state.parent, True)
+        display_sleeper.paths(state)["world"].write_text(json.dumps(sleeper_world(**changes)))
+        if settings is not None:
+            display_sleeper.paths(state)["settings"].write_text(json.dumps(settings))
+        return state
+
+    def edit(self, state, **changes):
+        path = display_sleeper.paths(state)["world"]
+        world = json.loads(path.read_text())
+        world.update(changes)
+        path.write_text(json.dumps(world))
+
+    def sleeper(self, state):
+        system = display_sleeper.system_for(state, clock=lambda: self.clock[0])
+        self.assertIsInstance(system, display_sleeper.FileWorld)
+        return display_sleeper.Sleeper(system, state, clock=lambda: self.clock[0],
+                                       now=lambda: 1.8e9 + self.clock[0])
+
+    def run_for(self, sleeper, seconds, each=None):
+        end = self.clock[0] + seconds
+        while self.clock[0] < end:
+            if each is not None:
+                each()
+            self.clock[0] += sleeper.step()
+
+    def sleeps(self, state):
+        path = display_sleeper.paths(state)["events"]
+        rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return [row for row in rows if row["event"] == "sleep"]
+
+    def logged(self, state, event):
+        path = display_sleeper.paths(state)["log"]
+        rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return [row for row in rows if row["event"] == event]
+
+    def test_display_sleeper_1_sleeps_once_after_the_margin_and_none_before(self):
+        state = self.state()
+        sleeper = self.sleeper(state)
+        start = self.clock[0]
+        self.run_for(sleeper, 29)
+        self.assertEqual(self.sleeps(state), [], "no sleep inside the margin")
+        self.run_for(sleeper, 31)
+        sleeps = self.sleeps(state)
+        self.assertEqual(len(sleeps), 1, sleeps)
+        self.assertGreaterEqual(sleeps[0]["t"] - start, display_sleeper.DEFAULTS["margin_s"])
+        self.assertLessEqual(sleeps[0]["t"] - start, display_sleeper.DEFAULTS["margin_s"] + display_sleeper.POLL_LIT)
+        self.run_for(sleeper, 600)
+        self.assertEqual(len(self.sleeps(state)), 1, "an asleep panel is not slept again")
+        self.assertEqual(len(self.logged(state, "sleep")), 1)
+
+    def test_display_sleeper_1_a_changed_margin_is_read_on_the_next_pass(self):
+        state = self.state(settings={"margin_s": 90})
+        sleeper = self.sleeper(state)
+        start = self.clock[0]
+        self.run_for(sleeper, 120)
+        self.assertGreaterEqual(self.sleeps(state)[0]["t"] - start, 90)
+
+    def never_sleeps(self, state, seconds=3600, each=None):
+        sleeper = self.sleeper(state)
+        self.run_for(sleeper, seconds, each)
+        self.assertEqual(self.sleeps(state), [])
+        return sleeper
+
+    def test_display_sleeper_2_no_sleep_while_anything_holds_or_the_owner_is_here(self):
+        cases = {
+            "owner's input newer than the owner-away time": ({}, display_sleeper.OWNER_HERE),
+            "a lease's assertion": ({"prevented": True, "assertions": [LISTED["lease"]]}, display_sleeper.PREVENTED),
+            "a caffeinate": ({"prevented": True, "assertions": [LISTED["caffeinate"]]}, display_sleeper.PREVENTED),
+            "another app": ({"prevented": True, "assertions": [LISTED["another app"]]}, display_sleeper.PREVENTED),
+            "user activity declared": ({"user_active": True}, display_sleeper.USER_ACTIVE),
+            "Screen Sharing connected": ({"screen_sharing": True}, display_sleeper.SCREEN_SHARING),
+            "the panel already asleep": ({"panel": {"online": True, "asleep": True}}, display_sleeper.PANEL_ASLEEP),
+            "no built-in panel online": ({"panel": {"online": False, "asleep": None}}, display_sleeper.PANEL_ABSENT),
+        }
+        for label, (changes, reason) in cases.items():
+            with self.subTest(label):
+                self.clock[0] = 1000.0
+                state = self.state(**changes)
+                each = None
+                if label.startswith("owner"):
+                    # The owner touches the Mac every five minutes, inside the ten-minute owner-away time.
+                    each = lambda: self.edit(state, last_input=self.clock[0] - (self.clock[0] % 300))
+                sleeper = self.never_sleeps(state, each=each)
+                self.assertIn(reason, sleeper.report["waiting_for"])
+
+    def test_display_sleeper_2_no_sleep_while_the_wake_gate_is_held(self):
+        state = self.state()
+        with display_sleeper.wake_gate(state) as held:
+            self.assertTrue(held)
+            sleeper = self.never_sleeps(state, seconds=600)
+        self.assertEqual(sleeper.report["waiting_for"], [display_sleeper.GATE_HELD])
+        self.run_for(sleeper, 40)
+        self.assertEqual(len(self.sleeps(state)), 1, "the gate let go, the margin runs and the sleep comes")
+
+    def test_display_sleeper_3_any_condition_during_the_margin_starts_it_again(self):
+        conditions = {"owner input": {"last_input": None}, "prevented": {"prevented": True},
+                      "user activity": {"user_active": True}, "Screen Sharing": {"screen_sharing": True},
+                      "panel asleep": {"panel": {"online": True, "asleep": True}},
+                      "no panel": {"panel": {"online": False, "asleep": None}}, "gate": None}
+        for label, change in conditions.items():
+            with self.subTest(label):
+                self.clock[0] = 1000.0
+                state = self.state()
+                sleeper = self.sleeper(state)
+                self.run_for(sleeper, 20)
+                if change is None:
+                    with display_sleeper.wake_gate(state):
+                        self.run_for(sleeper, 2)
+                else:
+                    if change.get("last_input", 0) is None:
+                        change = {"last_input": self.clock[0]}
+                        self.edit(state, **change)
+                        self.run_for(sleeper, 2)
+                        # The owner leaves: their input ages past the owner-away time only after ten minutes.
+                        self.run_for(sleeper, 600)
+                    else:
+                        self.edit(state, **change)
+                        self.run_for(sleeper, 2)
+                        self.edit(state, **{key: sleeper_world()[key] for key in change})
+                cleared = self.clock[0]
+                self.run_for(sleeper, 28)
+                self.assertEqual(self.sleeps(state), [], "the margin started again")
+                self.run_for(sleeper, 10)
+                sleeps = self.sleeps(state)
+                self.assertEqual(len(sleeps), 1, label)
+                self.assertGreaterEqual(sleeps[0]["t"] - cleared, 30 - display_sleeper.POLL_LIT)
+
+    def test_display_sleeper_4_a_listed_assertion_with_display_sleep_not_prevented_does_not_stop_it(self):
+        state = self.state(prevented=False, assertions=[LISTED["stale"], LISTED["another app"]])
+        self.run_for(self.sleeper(state), 40)
+        self.assertEqual(len(self.sleeps(state)), 1)
+
+    def test_display_sleeper_5_the_owner_away_time_is_the_system_display_sleep_time(self):
+        cases = [  # (display-sleep seconds, owner's input age, settings, sleeps)
+            (600, 9 * 60, None, False), (600, 11 * 60, None, True), (120, 3 * 60, None, True),
+            (0, 3 * 3600, None, False), (600, 6 * 60, {"owner_away_s": 300}, True),
+            (600, 4 * 60, {"owner_away_s": 300}, False), (120, 3 * 60, {"owner_away_s": 300}, False)]
+        for display_sleep, age, settings, sleeps in cases:
+            with self.subTest(display_sleep=display_sleep, age=age, settings=settings):
+                self.clock[0] = 1000.0
+                state = self.state(settings=settings, display_sleep_s=display_sleep, last_input=1000.0 - age)
+                sleeper = self.sleeper(state)
+                # Forty seconds: input nine minutes old is still under ten minutes old at the margin's end.
+                self.run_for(sleeper, 40)
+                self.assertEqual(bool(self.sleeps(state)), sleeps, sleeper.report)
+                if not sleeps:
+                    reason = display_sleeper.NEVER if display_sleep == 0 else display_sleeper.OWNER_HERE
+                    self.assertIn(reason, sleeper.report["waiting_for"])
+        # With display sleep set to never, no sleep however long it runs.
+        self.clock[0] = 1000.0
+        self.never_sleeps(self.state(display_sleep_s=0), seconds=4 * 3600)
+
+    def test_display_sleeper_6_an_unreadable_reading_means_no_sleep_a_record_and_a_next_pass(self):
+        for reading in ("panel", "holds", "owner_idle", "display_sleep", "screen_sharing"):
+            with self.subTest(reading):
+                self.clock[0] = 1000.0
+                state = self.state(fail=[reading])
+                sleeper = self.never_sleeps(state, seconds=300)
+                self.assertEqual(sleeper.report["last_failure"]["reading"], reading)
+                self.assertIn(f"injected {reading} failure", sleeper.report["last_failure"]["error"])
+                self.assertGreater(sleeper.report["failures"], 100, "each pass goes on")
+                self.edit(state, fail=[])
+                self.run_for(sleeper, 40)
+                self.assertEqual(len(self.sleeps(state)), 1, "the next readable passes sleep the display")
+
+    def test_display_sleeper_6_a_reading_that_fails_at_the_last_readings_means_no_sleep(self):
+        state = self.state()
+        sleeper = self.sleeper(state)
+        self.run_for(sleeper, 28)
+        calls = []
+        original = sleeper.system.screen_sharing
+
+        def fails_inside_the_gate():
+            calls.append(display_sleeper.gate_held(state))
+            raise OSError("injected late failure")
+        sleeper.system.screen_sharing = fails_inside_the_gate
+        self.run_for(sleeper, 4)
+        self.assertEqual(self.sleeps(state), [])
+        self.assertEqual(sleeper.report["last_failure"]["reading"], "screen_sharing")
+        sleeper.system.screen_sharing = original
+        self.run_for(sleeper, 40)
+        self.assertEqual(len(self.sleeps(state)), 1)
+
+    def test_display_sleeper_7_three_sleeps_answered_by_a_lit_panel_stand_it_down_until_the_owner_returns(self):
+        state = self.state(after_sleep="lit")
+        sleeper = self.sleeper(state)
+        self.run_for(sleeper, 9 * 60)
+        self.assertEqual(len(self.sleeps(state)), 3)
+        stood = self.logged(state, "stood_down")
+        self.assertEqual(len(stood), 1)
+        self.assertIn("until", stood[0])
+        self.assertEqual(sleeper.report["stood_down"]["until"], "the owner's next input")
+        self.run_for(sleeper, 3600)
+        self.assertEqual(len(self.sleeps(state)), 3, "no further sleep call until the owner's input")
+        self.assertIn(display_sleeper.STOOD_DOWN, sleeper.report["waiting_for"])
+        # The owner comes back, then leaves: after the owner-away time and the margin, the sleeper acts again.
+        self.edit(state, last_input=self.clock[0], after_sleep="asleep")
+        self.run_for(sleeper, 600 + 40)
+        self.assertEqual(len(self.sleeps(state)), 4)
+        self.assertIsNone(sleeper.report["stood_down"])
+        self.assertEqual(len(self.logged(state, "resumed")), 1)
+
+    def test_display_sleeper_7_a_panel_lit_by_a_hold_or_the_owner_is_no_bounce(self):
+        for label, change in (("a lease", {"prevented": True}), ("user activity", {"user_active": True}),
+                              ("the owner", None)):
+            with self.subTest(label):
+                self.clock[0] = 1000.0
+                state = self.state()
+                sleeper = self.sleeper(state)
+                for _ in range(4):
+                    self.run_for(sleeper, 40)
+                    count = len(self.sleeps(state))
+                    self.edit(state, panel={"online": True, "asleep": False},
+                              **(change or {"last_input": self.clock[0]}))
+                    self.run_for(sleeper, 3)
+                    self.edit(state, **({key: sleeper_world()[key] for key in change} if change else
+                                        {"last_input": self.clock[0] - 1200}))
+                    self.assertGreaterEqual(count, 1)
+                self.assertIsNone(sleeper.report["stood_down"], label)
+                self.assertEqual(self.logged(state, "stood_down"), [])
+
+    def test_display_sleeper_8_the_sleeper_holds_the_gate_alone_for_its_last_readings_and_the_call(self):
+        state = self.state()
+        self.run_for(self.sleeper(state), 40)
+        sleeps = self.sleeps(state)
+        self.assertEqual(len(sleeps), 1)
+        self.assertTrue(sleeps[0]["gate_held"], "the sleep call was made with the gate held alone")
+        self.assertFalse(display_sleeper.gate_held(state), "and the gate let go after it")
+
+    def test_display_sleeper_8_a_lease_holds_the_gate_until_its_assertion_is_active(self):
+        rig = Rig(self)
+        sleeper_state = rig.state / "display-sleeper"
+        sleeper_state.mkdir(parents=True)
+        display_sleeper.paths(sleeper_state)["world"].write_text(json.dumps(sleeper_world()))
+        sleeper = self.sleeper(sleeper_state)
+        self.run_for(sleeper, 20)  # The margin is running.
+        marker = rig.dir / "gate-pause"
+        run = rig.launch("lease", env={"TEST_GATE_PAUSE": str(marker), "TEST_GATE_PAUSE_S": "1.5"})
+        for stage in ("acquire", "transfer"):
+            until(lambda: Path(f"{marker}.{stage}").exists(), f"the lease inside its gate ({stage})")
+            self.assertTrue(display_sleeper.gate_held(sleeper_state), stage)
+            # The margin runs out while the lease is inside the gate: no sleep call.
+            self.run_for(sleeper, 15)
+            self.assertEqual(self.sleeps(sleeper_state), [], stage)
+            self.assertIn(display_sleeper.GATE_HELD, sleeper.report["waiting_for"])
+        ready = run.ready()
+        self.assertTrue(ready["sleep_assertion"], "the helper's assertion is active at ready")
+        until(lambda: not display_sleeper.gate_held(sleeper_state), "the gate free once the helper is ready")
+        self.assertNotIn("wake_gate_not_held", run.text())
+        # Now the system shows the lease's assertion, which holds the display for the lease's life.
+        self.edit(sleeper_state, prevented=True, assertions=[LISTED["lease"]])
+        self.run_for(sleeper, 120)
+        self.assertEqual(self.sleeps(sleeper_state), [])
+        run.held()
+        run.release()
+        self.assertEqual(run.wait(), 0, run.text())
+        source = (SCRIPTS_DIR / "background_launch.py").read_text()
+        lease = source[source.index("def virtual_display("):source.index("class DisplayDeferred")]
+        gate = lease.index("with wake_gate():")
+        self.assertLess(gate, lease.index("_acquire(binary"))
+        self.assertLess(lease.index("_acquire(binary"), lease.index("_transfer_grant(ours"))
+        block = lease[gate:lease.index("lease_deadline = ")]
+        self.assertIn("_transfer_grant(ours", block, "the gate is held until the helper reports ready")
+
+    def sleeper_rig(self, **env):
+        rig = Rig(self, **env)
+        state = rig.state / "display-sleeper"
+        state.mkdir(parents=True)
+        # The owner is at the Mac, so no rig's sleeper sleeps anything.
+        display_sleeper.paths(state)["world"].write_text(json.dumps(sleeper_world(idle_s=0.0, last_input=None)
+                                                                     | {"after_sleep": "asleep"}))
+        world = json.loads(display_sleeper.paths(state)["world"].read_text())
+        world.pop("last_input")
+        display_sleeper.paths(state)["world"].write_text(json.dumps(world))
+        return rig, state
+
+    def test_display_sleeper_9_three_starts_leave_one_sleeper(self):
+        _, state = self.sleeper_rig()
+        procs = [subprocess.Popen(display_sleeper.command(state), stdin=subprocess.DEVNULL, start_new_session=True)
+                 for _ in range(3)]
+        self.addCleanup(lambda: [proc.kill() for proc in procs if proc.poll() is None])
+        until(lambda: sum(proc.poll() is not None for proc in procs) == 2, "two starts to lose the race")
+        self.assertEqual(sorted(proc.returncode for proc in procs if proc.poll() is not None),
+                         [display_sleeper.LOST_RACE_EXIT] * 2)
+        survivor, = [proc for proc in procs if proc.poll() is None]
+        self.assertEqual(display_sleeper.lock_owner(state), (True, survivor.pid))
+        self.assertEqual(display_sleeper.ensure(state), {"display_sleeper": "running", "pid": survivor.pid})
+        survivor.kill()
+        survivor.wait()
+        rows = [display_sleeper.ensure(state) for _ in range(3)]
+        until(lambda: display_sleeper.lock_owner(state)[0], "one sleeper")
+        time.sleep(1)
+        live = [row["pid"] for row in rows if row.get("pid") and alive(row["pid"])]
+        self.assertEqual(live, [display_sleeper.lock_owner(state)[1]])
+        os.kill(live[0], signal.SIGKILL)
+
+    def test_display_sleeper_9_a_lease_and_the_status_command_start_one_and_the_stop_command_ends_it(self):
+        rig, state = self.sleeper_rig()
+        first = rig.launch("first")
+        first.ready()
+        first.held()
+        _, pid = until(lambda: display_sleeper.lock_owner(state)[0] and display_sleeper.lock_owner(state),
+                       "the lease's sleeper")
+        self.assertNotIn("display_sleeper_failed", first.text())
+        second = rig.launch("second")
+        second.ready()
+        second.held()
+        self.assertEqual(display_sleeper.lock_owner(state), (True, pid), "a second lease starts no second sleeper")
+        stopped = subprocess.run([sys.executable, str(SCRIPTS_DIR / "display_sleeper.py"), "stop", "--state",
+                                  str(state)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(stopped.returncode, 0, stopped.stdout + stopped.stderr)
+        self.assertEqual(json.loads(stopped.stdout)["result"], "stopped")
+        self.assertFalse(alive(pid))
+        self.assertEqual(json.loads(display_sleeper.paths(state)["status"].read_text())["outcome"], "stopped")
+        for run in (first, second):
+            self.assertIsNone(run.proc.poll(), "the stop command ends no lease")
+        report = rig.report()["display_sleeper"]
+        self.assertEqual(report["start"]["display_sleeper"], "started")
+        _, by_status = until(lambda: display_sleeper.lock_owner(state)[0] and display_sleeper.lock_owner(state),
+                             "the status command's sleeper")
+        display_sleeper.stop(state)
+        third = rig.launch("third")
+        third.ready()
+        third.held()
+        _, again = until(lambda: display_sleeper.lock_owner(state)[0] and display_sleeper.lock_owner(state),
+                         "the next lease's sleeper")
+        self.assertNotIn(again, (pid, by_status))
+        for run in (first, second, third):
+            run.release()
+            self.assertEqual(run.wait(), 0, run.text())
+
+    def test_display_sleeper_9_a_lease_whose_sleeper_cannot_start_goes_on_and_says_so(self):
+        rig, state = self.sleeper_rig(TEST_SLEEPER_FAIL="1")
+        run = rig.launch("lease")
+        run.ready()
+        run.held()
+        run.release()
+        self.assertEqual(run.wait(), 0, run.text())
+        row = run.row("display_sleeper_failed")
+        self.assertIn("injected display sleeper failure", row["reason"])
+        self.assertFalse(display_sleeper.lock_owner(state)[0])
+
+    def test_display_sleeper_10_killing_the_sleeper_leaves_the_host_display_guard_and_leases(self):
+        rig, state = self.sleeper_rig()
+        guard_state = rig.state / "pointer-guard"
+        guard_state.mkdir(parents=True)
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        pointer_guard.paths(guard_state)["world"].write_text(json.dumps(
+            {"displays": [BUILTIN, SHARED_AT(*at)], "pointer": [100, 100], "windows": [], "environments": {}}))
+        first = rig.launch("first")
+        lease = first.ready()
+        first.held()
+        _, pid = until(lambda: display_sleeper.lock_owner(state)[0] and display_sleeper.lock_owner(state),
+                       "the sleeper")
+        _, guard = until(lambda: pointer_guard.lock_owner(guard_state)[0] and pointer_guard.lock_owner(guard_state),
+                         "the guard")
+        before = rig.status()
+        os.kill(pid, signal.SIGKILL)
+        until(lambda: not alive(pid), "the sleeper killed")
+        time.sleep(1)
+        after = rig.status()
+        self.assertIsNotNone(after, "the host is still serving")
+        self.assertEqual((after["display_id"], after["areas"]), (before["display_id"], before["areas"]))
+        self.assertEqual(after["areas"][lease["area"] - 1]["state"], "held")
+        self.assertIsNone(first.proc.poll())
+        self.assertEqual(pointer_guard.lock_owner(guard_state), (True, guard), "the pointer guard runs on")
+        self.assertFalse(display_sleeper.gate_held(state), "a killed sleeper leaves no gate held")
+        self.assertEqual(len(rig.events("create")), 1)
+        second = rig.launch("second")
+        second.ready()
+        second.held()
+        _, again = until(lambda: display_sleeper.lock_owner(state)[0] and display_sleeper.lock_owner(state),
+                         "the next lease's sleeper")
+        self.assertNotEqual(again, pid)
+        for run in (first, second):
+            run.release()
+            self.assertEqual(run.wait(), 0, run.text())
+
+    def test_display_sleeper_11_the_status_command_and_the_log_report_the_sleeper(self):
+        rig, state = self.sleeper_rig()
+        display_sleeper.paths(state)["settings"].write_text(json.dumps({"margin_s": 45, "owner_away_s": 240}))
+        report = rig.report()["display_sleeper"]
+        self.assertEqual(report["start"]["display_sleeper"], "started")
+        until(lambda: display_sleeper.paths(state)["status"].exists(), "the sleeper's first pass")
+        time.sleep(0.5)
+        report = rig.report()["display_sleeper"]
+        self.assertTrue(report["running"])
+        self.assertEqual((report["margin_s"], report["owner_away_s"], report["owner_away_s_in_force"]), (45, 240, 240))
+        self.assertEqual(report["last_refusal"]["reasons"], [display_sleeper.OWNER_HERE])
+        self.assertIsNone(report["last_sleep"])
+        os.kill(report["pid"], signal.SIGKILL)
+        # A sleep and a standing down are each one line of the per-user log, and the report shows the last sleep.
+        own = self.state(after_sleep="lit")
+        sleeper = self.sleeper(own)
+        self.run_for(sleeper, 9 * 60)
+        rows = [json.loads(line) for line in display_sleeper.paths(own)["log"].read_text().splitlines()]
+        self.assertEqual([row["event"] for row in rows], ["sleep", "sleep", "sleep", "stood_down"])
+        shown = display_sleeper.report(own)
+        self.assertEqual(shown["sleeps"], 3)
+        self.assertEqual(shown["last_sleep"]["owner_away_s"], 600)
+        self.assertEqual(shown["stood_down"]["until"], "the owner's next input")
+        self.assertEqual(shown["owner_away_s"], "macOS's display-sleep time")
+
+    def test_display_sleeper_12_the_audit_names_a_checkout_whose_leases_start_no_sleeper(self):
+        launcher = (SCRIPTS_DIR / "background_launch.py").read_text()
+        self.assertEqual(launcher.count("        start_display_sleeper()\n"), 1)
+        self.assertEqual(launcher.count("        with wake_gate():\n"), 1)
+        with tempfile.TemporaryDirectory(prefix="wp20-audit-") as directory:
+            paths = {}
+            for name in ("current", "no-sleeper-script", "lease-starts-none", "lease-takes-no-gate"):
+                checkout = Path(directory) / name
+                shutil.copytree(SCRIPTS_DIR, checkout / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+                paths[name] = checkout
+            (paths["no-sleeper-script"] / "scripts/display_sleeper.py").unlink()
+            (paths["lease-starts-none"] / "scripts/background_launch.py").write_text(
+                launcher.replace("        start_display_sleeper()\n", ""))
+            (paths["lease-takes-no-gate"] / "scripts/background_launch.py").write_text(
+                launcher.replace("        with wake_gate():\n", "        if True:\n"))
+            result = subprocess.run([sys.executable, str(SCRIPTS_DIR / "display_host.py"), "audit", "--only", "--json",
+                                     *map(str, paths.values())], capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        rows = {Path(row["path"]).name: row for row in map(json.loads, result.stdout.splitlines())}
+        self.assertEqual((rows["current"]["verdict"], rows["current"]["findings"]), ("pass", []))
+        for name, words in (("no-sleeper-script", "start no display sleeper"),
+                            ("lease-starts-none", "start no display sleeper"),
+                            ("lease-takes-no-gate", "take no wake gate")):
+            self.assertEqual(rows[name]["verdict"], "named", rows[name])
+            self.assertTrue(any(words in text for text in rows[name]["findings"]), rows[name])
+
+    def test_display_sleeper_writes_no_setting_and_reaches_nothing_of_the_host(self):
+        source = (SCRIPTS_DIR / "display_sleeper.py").read_text()
+        code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
+        code = re.sub(r'"""(.*?)"""', "", code, flags=re.S)
+        for forbidden in ("IOPMAssertionCreate", "IOPMAssertionDeclare", "caffeinate", "IOPMSetPMPreferences",
+                          "IOPMSetActivePMPreferences", "sudo", "\"-a\"", "\"-c\"", "\"-b\"", "NSWindow", "AppKit",
+                          "display_host", "pointer_guard", "socket", "CGEventPost", "AXIsProcessTrusted",
+                          "IOHIDRequestAccess", "CGRequestScreenCaptureAccess", "killpg"):
+            with self.subTest(call=forbidden):
+                self.assertNotIn(forbidden, code)
+        self.assertEqual(re.findall(r'"/usr/bin/pmset", "[^"]*"', code), ['"/usr/bin/pmset", "displaysleepnow"'])
+        self.assertEqual(code.count("os.kill("), 1, "only the stop command signals, and only the sleeper's own PID")
+        self.assertEqual(code.count("self.system.sleep()"), 1)
+        # The one sleep call is made inside the gate, after the last readings.
+        try_sleep = code[code.index("def try_sleep"):code.index("def watch_sleep")]
+        self.assertLess(try_sleep.index("gate_alone(self.state)"), try_sleep.index("self.read(full=True)"))
+        self.assertLess(try_sleep.index("self.read(full=True)"), try_sleep.index("self.system.sleep()"))
+
+    def test_display_sleeper_documented(self):
+        capture = " ".join((SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text().split())
+        for phrase in ("scripts/display_sleeper.py", "sleep margin", "owner-away time", "wake gate",
+                       "scripts/night_report.py", "Its `display_sleeper` part says whether a display sleeper is running",
+                       "whose leases start no display sleeper", "settings.json"):
+            self.assertIn(phrase, capture)
+        agents = " ".join((SCRIPTS_DIR.parent / "AGENTS.md").read_text().split())
+        self.assertIn("display sleeper", agents)
+
+
+NIGHT_BASE = datetime.datetime(2026, 12, 20, 1, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=1)))
+LEASE_ROW = ("virtual-display", "NoDisplaySleepAssertion", "Thrum shared display lease")
+
+
+def night_log(rows):
+    """A power log in ``pmset -g log``'s own form from (second, text) rows; text is "on", "off" or an assertion
+    (pid, process, action, type, name, id, flags)."""
+    lines = []
+    for second, row in rows:
+        stamp = (NIGHT_BASE + datetime.timedelta(seconds=second)).strftime("%Y-%m-%d %H:%M:%S %z")
+        if row in ("on", "off"):
+            lines.append(f"{stamp} Notification        \tDisplay is turned {row}                    \t          ")
+        elif isinstance(row, str):
+            lines.append(f"{stamp} Assertions          \tSummary- [System: {row}] Using AC(Charge: 77)          ")
+        else:
+            pid, process, action, kind, name, ident, flags = row
+            lines.append(f"{stamp} Assertions          \tPID {pid}({process}) {action} {kind} \"{name}\" 00:00:00  "
+                         f"id:0x0x{ident} [System: {flags}]          ")
+    return "\n".join(lines) + "\n"
+
+
+class NightReportTests(unittest.TestCase):
+    """WP20.2: the night report, on made-up power logs and on the tracked extract of 18 December 2026."""
+
+    def report(self, rows, start=0, end=3600, margin=30.0):
+        directory = Path(tempfile.mkdtemp(prefix="wp20-night-"))
+        self.addCleanup(shutil.rmtree, directory, True)
+        log = directory / "pmset.log"
+        log.write_text(night_log(rows))
+        at = lambda second: (NIGHT_BASE + datetime.timedelta(seconds=second)).isoformat()
+        result = subprocess.run([sys.executable, str(SCRIPTS_DIR / "night_report.py"), "--log", str(log), "--from",
+                                 at(start), "--to", at(end), "--margin", str(margin), "--json"], capture_output=True,
+                                text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    @staticmethod
+    def lease(second, action, flags, ident="5001"):
+        return second, (51595, *LEASE_ROW[:1], action, LEASE_ROW[1], LEASE_ROW[2], ident, flags)
+
+    def test_night_report_1_lit_only_under_a_lease_and_asleep_30_seconds_after_holds(self):
+        row = self.report([(0, "PrevIdle"), (0, "off"), (600, "on"), self.lease(600, "Created", "PrevIdle PrevDisp"),
+                           self.lease(1800, "ClientDied", "PrevIdle"), (1830, "off")])
+        self.assertTrue(row["holds"], row)
+        self.assertEqual((row["on_s"], row["held_s"]), (1230, 1200))
+        self.assertEqual(row["held_by_h"], {"Thrum's leases": round(1200 / 3600, 3)})
+        self.assertEqual(row["by_name"], {"Thrum's leases": ["Thrum shared display lease"]})
+        self.assertEqual((row["turned_on"], row["lit_with_no_cause_s"], row["longest_no_cause_s"]), (1, 30, 30))
+
+    def test_night_report_2_ten_minutes_lit_after_a_lease_does_not_hold_and_is_named(self):
+        row = self.report([(0, "PrevIdle"), (0, "off"), (600, "on"), self.lease(600, "Created", "PrevIdle PrevDisp"),
+                           self.lease(1200, "ClientDied", "PrevIdle"), (1800, "off")])
+        self.assertFalse(row["holds"], row)
+        self.assertEqual(row["longest_no_cause_s"], 600)
+        self.assertEqual(row["longest_no_cause_began"], (NIGHT_BASE + datetime.timedelta(seconds=1200)).astimezone()
+                         .isoformat(timespec="seconds"))
+        self.assertEqual(row["stretches_over_limit"], 1)
+
+    def test_night_report_3_ten_minutes_lit_after_a_caffeinate_wake_does_not_hold(self):
+        wake = lambda second, action, flags: (second, (43292, "caffeinate", action, "UserIsActive",
+                                                       "caffeinate command-line tool", "9001", flags))
+        row = self.report([(0, "PrevIdle"), (0, "off"), wake(600, "Created", "PrevIdle DeclUser"), (600, "on"),
+                           wake(603, "TimedOut", "PrevIdle DeclUser"), (603, "PrevIdle"), (1203, "off")])
+        self.assertFalse(row["holds"], row)
+        self.assertEqual(row["held_by_h"], {"other tools": round(3 / 3600, 3)})
+        self.assertEqual(row["by_name"], {"other tools": ["caffeinate"]})
+        self.assertEqual(row["longest_no_cause_s"], 600)
+
+    def test_night_report_4_time_lit_under_the_owner_input_is_the_owners(self):
+        owner = lambda second, action, flags: (second, (652, "WindowServer", action, "UserIsActive",
+                                                        "com.apple.iohideventsystem.queue.tickle serviceID:1 product:"
+                                                        "Apple Internal Keyboard / Trackpad eventType:3", "9002", flags))
+        row = self.report([(0, "PrevIdle"), (0, "off"), owner(600, "Created", "PrevIdle DeclUser"), (600, "on"),
+                           owner(1800, "Summary", "PrevIdle DeclUser"), (2400, "PrevIdle"), (2420, "off")])
+        self.assertTrue(row["holds"], row)
+        self.assertEqual(row["held_by_h"], {"the owner's input": 0.5})
+        self.assertEqual(row["lit_with_no_cause_s"], 20)
+        self.assertEqual(row["by_name"], {}, "the owner's device is not named")
+
+    def test_night_report_5_a_listed_assertion_without_the_state_is_no_cause(self):
+        stale = lambda second, action, flags: (second, (661, "coreaudiod", action, "PreventUserIdleDisplaySleep",
+                                                        "com.apple.audio.context217.preventuseridledisplaysleep",
+                                                        "5002", flags))
+        row = self.report([(0, "PrevIdle"), (0, "on"), stale(10, "Created", "PrevIdle"),
+                           stale(10, "Summary", "PrevIdle"), (1000, "off")])
+        self.assertFalse(row["holds"], row)
+        self.assertEqual(row["held_s"], 0)
+        self.assertEqual(row["lit_with_no_cause_s"], 1000)
+
+    def test_night_report_6_a_display_on_at_either_edge_is_counted_from_and_to_the_edges(self):
+        rows = [(0, "PrevIdle"), (0, "on"), self.lease(10, "Created", "PrevIdle PrevDisp"),
+                self.lease(3000, "ClientDied", "PrevIdle"), (3020, "off"), (5000, "on"),
+                self.lease(5000, "Created", "PrevIdle PrevDisp", "5003")]
+        row = self.report(rows, start=1000, end=6000)
+        self.assertEqual(row["on_s"], 2020 + 1000)
+        self.assertEqual(row["held_s"], 2000 + 1000, row)
+        self.assertEqual((row["turned_on"], row["lit_with_no_cause_s"]), (1, 20))
+        self.assertTrue(row["holds"])
+        # With no notice before the window, the first notice inside it says what the display was at the start.
+        row = self.report(rows[2:], start=1000, end=6000)
+        self.assertEqual(row["on_s"], 3020)
+
+    def test_night_report_the_night_of_18_december_does_not_hold(self):
+        fixture = SCRIPTS_DIR.parent / "tests/fixtures/platform-runtime-mac/power-log-night-20261218.jsonl"
+        result = subprocess.run([sys.executable, str(SCRIPTS_DIR / "night_report.py"), "--log", str(fixture),
+                                 "--from", "2026-12-18T22:00:00+01:00", "--to", "2026-12-19T06:40:00+01:00",
+                                 "--margin", "30", "--json"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        row = json.loads(result.stdout)
+        self.assertFalse(row["holds"])
+        self.assertGreater(row["lit_with_no_cause_h"], 1.0)
+        self.assertGreater(row["longest_no_cause_s"], 240)
+        self.assertGreater(row["held_by_h"]["Thrum's leases"], 2.0)
+        events = [json.loads(line) for line in fixture.read_text().splitlines()]
+        self.assertTrue(all({"t", "kind"} <= set(event) for event in events))
+        self.assertTrue(all("system" in event for event in events if event["kind"] in ("state", "assertion")))
+        classes = {event["class"] for event in events if event["kind"] == "assertion"}
+        self.assertLessEqual(classes, {"lease", "sitting", "display hold", "thrum", "tool", "owner", "app"})
+        kept = {event.get("name") for event in events if event["kind"] == "assertion" and event.get("name")}
+        self.assertEqual(kept, {"Thrum shared display lease", "caffeinate"}, "no other app's name is kept")
+        self.assertTrue(all("name" not in event for event in events if event.get("class") in ("app", "owner")))
+        self.assertNotIn("Chrome", fixture.read_text())
 
 
 class SystemReportTests(unittest.TestCase):

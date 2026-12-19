@@ -523,3 +523,11 @@ loss after the present call. Times are relative to the measured arm's start.
   and the V1 showcase game's next gate run, not WP10, was its first live window on the shared display. The
   files WP20 and WP21 leave alone are listed in the design. WP19's note lost its branch for `behind`. The owner
   gave none of the numbers the plan file's assumptions carry.
+- 2026-12-19 WP20 builder. Built `scripts/display_sleeper.py` (the display sleeper and the wake gate's lock),
+  started by leases and `display_host.py status` and named by the audit; leases hold the gate from before they ask
+  for an area until the helper reports ready. Built `scripts/night_report.py` and the tracked extract of the night
+  of 18 December (4.84 h on, 1.58 h lit with no cause, longest 311 s: does not hold). Verified: WP20.1's and
+  WP20.2's faked cases and the whole test file; the live `sleeper` arm with the owner at the Mac (no sleep under
+  the owner or the lease, 0.02 s CPU a minute, no setting written). The sleeper's readings are all IOKit,
+  CoreGraphics and libproc calls with no grant; Screen Sharing is read as a running `screensharingd`.
+  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/README.md)

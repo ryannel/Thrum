@@ -263,6 +263,60 @@ def start_pointer_guard():
     return row
 
 
+SLEEPER_SCRIPT = Path(__file__).with_name("display_sleeper.py")
+
+
+def _sleeper_module():
+    """The display sleeper, loaded from this checkout whatever ``sys.path`` holds."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("display_sleeper", SLEEPER_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def sleeper_state():
+    """The display sleeper's folder, holding the wake gate: inside the display host's state folder, sharing no
+    file or lock with the host."""
+    return state_directory() / "display-sleeper"
+
+
+def start_display_sleeper():
+    """Start the display sleeper when none runs. A lease never waits on it or fails because of it: a sleeper that
+    cannot start is reported on stderr and the lease goes on."""
+    try:
+        row = _sleeper_module().ensure(sleeper_state())
+    except Exception as failure:  # noqa: BLE001 - nothing about the sleeper may end a lease
+        row = {"display_sleeper": "failed", "reason": f"{type(failure).__name__}: {failure}"}
+    if row.get("display_sleeper") == "failed":
+        print(json.dumps({"result": "display_sleeper_failed", **row,
+                          "note": "The lease goes on without a display sleeper; macOS's own timer sleeps the display."}),
+              file=sys.stderr, flush=True)
+    return row
+
+
+@contextmanager
+def wake_gate():
+    """Hold the wake gate, shared with other leases, so the display sleeper makes no sleep call until this lease's
+    helper holds its assertion. A gate that cannot be taken never stops the lease: it goes on and says so."""
+    try:
+        gate = _sleeper_module().wake_gate(sleeper_state())
+        held = gate.__enter__()
+    except Exception as failure:  # noqa: BLE001 - nothing about the gate may end a lease
+        gate, held = None, False
+        reason = f"{type(failure).__name__}: {failure}"
+    else:
+        reason = "the gate stayed held by the display sleeper"
+    if not held:
+        print(json.dumps({"result": "wake_gate_not_held", "reason": reason,
+                          "note": "The lease goes on without the wake gate."}), file=sys.stderr, flush=True)
+    try:
+        yield held
+    finally:
+        if gate is not None:
+            gate.__exit__(None, None, None)
+
+
 AREA_MARK = "#area="
 
 
@@ -560,8 +614,10 @@ def virtual_display(base=None, *, existing=False, limit=None):
             # A simulated fault is answered by the helper before the host is asked.
             print(line.rstrip(), file=sys.stderr, flush=True)
             raise DisplayDeferred(line.rstrip())
-        grant, conn = _acquire(binary, owner, helper)
-        receipt = _transfer_grant(ours, grant, conn, helper)
+        # The wake gate is held from before the lease asks for its area until the helper's assertion is active.
+        with wake_gate():
+            grant, conn = _acquire(binary, owner, helper)
+            receipt = _transfer_grant(ours, grant, conn, helper)
         lease_deadline = time.time() + limit
         ready = {**{key: value for key, value in grant.items() if key != "result"}, **receipt,
                  "lease_deadline": round(lease_deadline, 3)}
@@ -570,6 +626,7 @@ def virtual_display(base=None, *, existing=False, limit=None):
                      **{VIRTUAL_ID: str(ready["display_id"]), DEADLINE: f"{lease_deadline:.3f}"})
         print(json.dumps(ready), file=sys.stderr, flush=True)
         start_pointer_guard()
+        start_display_sleeper()
         if hasattr(helper.stdout, "fileno"):
             watch = _HelperWatch(helper, main_thread)
         yield child, ready

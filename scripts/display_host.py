@@ -1089,6 +1089,7 @@ def status_command(state):
     if report is None:
         report = {"result": "status", "host_pid": None, **record_status(state)}
     report["pointer_guard"] = _pointer_guard(state)
+    report["display_sleeper"] = _display_sleeper(state)
     print(json.dumps(report, indent=1))
     return 0
 
@@ -1104,6 +1105,21 @@ def _pointer_guard(state):
         where = state / "pointer-guard"
         return guard.report(where, started=guard.ensure(where))
     except Exception as failure:  # noqa: BLE001 - the guard never fails the status command
+        return {"running": None, "error": f"{type(failure).__name__}: {failure}"}
+
+
+def _display_sleeper(state):
+    """Start the display sleeper (scripts/display_sleeper.py) if none runs, and report it: whether it runs, the sleep
+    margin and owner-away time in force, and its last sleep or refusal. The host never starts, reaches or waits on it."""
+    import importlib.util
+    try:
+        spec = importlib.util.spec_from_file_location("display_sleeper",
+                                                      Path(__file__).with_name("display_sleeper.py"))
+        sleeper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sleeper)
+        where = state / "display-sleeper"
+        return sleeper.report(where, started=sleeper.ensure(where))
+    except Exception as failure:  # noqa: BLE001 - the sleeper never fails the status command
         return {"running": None, "error": f"{type(failure).__name__}: {failure}"}
 
 

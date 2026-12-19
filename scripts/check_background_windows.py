@@ -2254,14 +2254,261 @@ def pointer(output, observer, program, stage):
             "host_running_at_start": host_at_start, "guard_report_after": guard.report()}
 
 
+SLEEPER_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/sleeper"
+SLEEPER_FREE_WAIT = 10 * 60
+SLEEPER_LATE_S = 15.0
+SLEEPER_CPU_S = 0.6
+SLEEPER_SAMPLE_S = 0.5
+
+
+def _sleeper():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("display_sleeper", ROOT / "scripts/display_sleeper.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def hid_idle_ioreg():
+    """IOHIDSystem's HIDIdleTime, the second witness of the owner's input."""
+    return round(input_idle_seconds(), 2)
+
+
+def sleeper_log(sleeper, since):
+    path = sleeper.paths(sleeper.state_directory())["log"]
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
+    return [row for row in rows if row["time"] >= since]
+
+
+def sleeper_reading(live):
+    """One sample of what the sleeper reads, taken by the arm itself."""
+    row = {"unix": round(time.time(), 3), **live.panel(), **live.holds(), "owner_idle_s": round(live.owner_idle(), 2)}
+    row["held"] = row["prevented"] or row["user_active"]
+    row["lit"] = bool(row["online"] and not row["asleep"])
+    return row
+
+
+def pmset_custom():
+    return subprocess.run(["/usr/bin/pmset", "-g", "custom"], capture_output=True, encoding="utf-8", errors="replace",
+                          check=True).stdout
+
+
+def wake_once_in_lease(live, output):
+    """Part 3: a short wake of the sleeping panel inside the arm's lease, with the owner's-input readings taken
+    on each side of it. No hold, no sleep call: if one wake does not light the panel, a second short wake."""
+    before = {"unix": time.time(), "cg_hid_idle_s": round(live.owner_idle(), 2), "ioreg_hid_idle_s": hid_idle_ioreg()}
+    wakes = 0
+    for _ in range(2):
+        subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "3"], check=True)
+        wakes += 1
+        try:
+            wait(lambda: live.panel()["asleep"] is False, "the panel's wake", seconds=10)
+            break
+        except RuntimeError:
+            continue
+    after = {"unix": time.time(), "cg_hid_idle_s": round(live.owner_idle(), 2), "ioreg_hid_idle_s": hid_idle_ioreg()}
+    elapsed = after["unix"] - before["unix"]
+    # A reading the wake did not move went on counting: it reads at least its earlier value plus most of the time.
+    moved = {key: after[key] < before[key] + elapsed - 1.0 for key in ("cg_hid_idle_s", "ioreg_hid_idle_s")}
+    row = {"before": before, "after": after, "elapsed_s": round(elapsed, 2), "wakes": wakes,
+           "lit": live.panel()["asleep"] is False, "moved": moved,
+           "sleeper_reads": "CGEventSourceSecondsSinceLastEventType(HIDSystemState, any input)",
+           "sleeper_reading_moved": moved["cg_hid_idle_s"]}
+    (output / "wake-readings.json").write_text(json.dumps(row, indent=1) + "\n")
+    return row
+
+
+def after_lease(live, sleeper, margin, away, ended, output):
+    """Parts 3 and 4, after the arm's lease ends. Holding no lease, wait up to ten minutes for the first time
+    nothing holds the display for the margin. Returns the case met: "slept", "owner_here" or "busy"."""
+    samples = []
+    free_since = None
+    deadline = time.time() + SLEEPER_FREE_WAIT
+    outcome = None
+    while time.time() < deadline:
+        row = sleeper_reading(live)
+        samples.append(row)
+        here = row["owner_idle_s"] < away
+        if not row["online"]:
+            outcome = {"case": "no_panel"}
+            break
+        if row["lit"] and not row["held"]:
+            free_since = free_since or row["unix"]
+        elif row["lit"] or row["held"]:
+            free_since = None
+        if here:
+            # The owner at the Mac: the panel stays lit for twice the margin from the lease's end, and no sleep.
+            if row["unix"] - ended >= 2 * margin:
+                outcome = {"case": "owner_here"}
+                break
+            if not row["lit"]:
+                outcome = {"case": "owner_here", "failure": "the panel slept under the owner"}
+                break
+        elif not row["lit"]:
+            slept = [entry for entry in sleeper_log(sleeper, ended) if entry["event"] == "sleep"]
+            outcome = {"case": "slept", "free_since": free_since, "asleep_seen": row["unix"], "sleeps": slept}
+            break
+        elif free_since is not None and row["unix"] - free_since > margin + SLEEPER_LATE_S:
+            outcome = {"case": "late", "free_since": free_since,
+                       "failure": f"the panel was still lit {margin + SLEEPER_LATE_S:g} s after nothing held it"}
+            break
+        time.sleep(SLEEPER_SAMPLE_S)
+    (output / "after-lease-samples.json").write_text(json.dumps(samples, indent=1) + "\n")
+    if outcome is None:
+        outcome = {"case": "busy", "waited_s": SLEEPER_FREE_WAIT}
+    outcome["samples"] = len(samples)
+    return outcome, samples
+
+
+def sleeper_arm(output, observer, program, stage):
+    """WP20.3: the display sleeper on the live Mac. Stops no host and no other run; starts a host only through an
+    ordinary lease; makes no sleep call of its own; passes in whichever state it finds the Mac and records which."""
+    started = time.time()
+    sleeper = _sleeper()
+    live = sleeper.Live()
+    host_at_start = background_launch.host_status() is not None
+    creations_before = creation_count()
+    custom_before = pmset_custom()
+    initial = screens(observer)
+    before = front(observer)
+    screen_sharing = live.screen_sharing() or any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME
+                                                  for row in initial)
+    # Part 1: an ordinary first lease starts the sleeper when none runs.
+    first = subprocess.run([sys.executable, ROOT / "scripts/background_launch.py", "--record", output / "first-lease.json",
+                            "--limit", "60", "--", "/usr/bin/true"], cwd=ROOT, env=clean_env(), capture_output=True,
+                           text=True, timeout=background_launch.AREA_WAIT + 60)
+    (output / "first-lease.log").write_text(first.stderr)
+    assert first.returncode == 0, first.stderr
+    assert "display_sleeper_failed" not in first.stderr, first.stderr
+    state = sleeper.state_directory()
+    _, sleeper_pid = wait(lambda: sleeper.lock_owner(state)[0] and sleeper.lock_owner(state),
+                          "the display sleeper after the first lease", seconds=10)
+    status = subprocess.run([sys.executable, ROOT / "scripts/display_host.py", "status"], cwd=ROOT, env=clean_env(),
+                            capture_output=True, text=True, timeout=60)
+    (output / "status-after-first-lease.json").write_text(status.stdout)
+    shown = json.loads(status.stdout)["display_sleeper"]
+    assert shown["running"] and shown["pid"] == sleeper_pid, shown
+    assertions = owned_assertions([sleeper_pid])
+    assert not assertions, assertions
+    wait(lambda: sleeper.paths(state)["status"].exists() and
+         json.loads(sleeper.paths(state)["status"].read_text()).get("owner_away_s") is not None,
+         "the sleeper's first full pass", seconds=30)
+    recorded = json.loads(sleeper.paths(state)["status"].read_text())
+    margin = float(recorded["settings"]["margin_s"])
+    away = float(recorded["owner_away_s"])
+    part1 = {"sleeper_pid": sleeper_pid, "status": shown, "assertions": assertions, "margin_s": margin,
+             "owner_away_s": away, "display_sleep_s": live.display_sleep()}
+
+    # Part 2 and 6: the arm's own lease, live for at least twice the margin and one minute.
+    at_start = sleeper_reading(live)
+    owner_away = at_start["owner_idle_s"] >= away
+    applicable = not screen_sharing and at_start["online"]
+    hold_s = max(2 * margin, 60.0) + 15
+    record = output / "arm-lease.json"
+    lease_log = output / "arm-lease.log"
+    with lease_log.open("w") as stream:
+        lease = subprocess.Popen([sys.executable, ROOT / "scripts/background_launch.py", "--record", record,
+                                  "--limit", str(int(hold_s + 120)), "--", sys.executable, "-c",
+                                  f"import time; time.sleep({hold_s})"], cwd=ROOT, env=clean_env(), stdout=stream,
+                                 stderr=stream)
+    try:
+        wait(record.exists, "the arm's lease", seconds=background_launch.AREA_WAIT + 30)
+        leased_at = time.time()
+        wake = None
+        if applicable and owner_away and live.panel()["asleep"]:
+            wake = wake_once_in_lease(live, output)
+        samples = []
+        cpu0 = cpu_seconds(sleeper_pid)
+        cpu_from = time.time()
+        cpu = None
+        while lease.poll() is None:
+            samples.append(sleeper_reading(live))
+            if cpu is None and time.time() - cpu_from >= 60:
+                cpu = round(cpu_seconds(sleeper_pid) - cpu0, 2)
+                cpu_window = round(time.time() - cpu_from, 1)
+            time.sleep(SLEEPER_SAMPLE_S)
+        lease_rc = lease.wait()
+    finally:
+        if lease.poll() is None:
+            lease.terminate()
+            lease.wait(timeout=60)
+    ended = time.time()
+    assert lease_rc == 0, (lease_rc, lease_log.read_text()[-2000:])
+    (output / "lease-samples.json").write_text(json.dumps(samples, indent=1) + "\n")
+    in_lease = [row for row in samples if row["unix"] >= (wake["after"]["unix"] if wake else leased_at)]
+    lit_s = in_lease[-1]["unix"] - in_lease[0]["unix"] if in_lease else 0
+    asleep_in_lease = [row for row in in_lease if not row["lit"]]
+    slept_in_lease = [row for row in sleeper_log(sleeper, leased_at) if row["event"] == "sleep" and row["time"] <= ended]
+    if applicable:
+        assert lit_s >= 2 * margin, (lit_s, margin)
+        assert not asleep_in_lease, asleep_in_lease[:5]
+    assert not slept_in_lease, slept_in_lease
+    assert cpu is not None and cpu < SLEEPER_CPU_S, cpu
+    part2 = {"leased_at": leased_at, "ended": ended, "lit_s": round(lit_s, 1), "asleep_samples": len(asleep_in_lease),
+             "sleeps": slept_in_lease, "samples": len(samples), "lease": json.loads(record.read_text())}
+    part6 = {"cpu_s": cpu, "window_s": cpu_window}
+
+    # Parts 3 and 4, by the state the arm found; 5 when Screen Sharing is connected.
+    if not applicable:
+        reason = "Screen Sharing connected" if screen_sharing else "no built-in panel online"
+        part3 = part4 = {"applicable": False, "reason": reason}
+        state_found = "screen_sharing" if screen_sharing else "no_panel"
+    else:
+        outcome, after = after_lease(live, sleeper, margin, away, ended, output)
+        assert "failure" not in outcome, outcome
+        state_found = outcome["case"]
+        if outcome["case"] == "slept":
+            assert outcome["free_since"] is not None, outcome
+            sleep_rows = outcome["sleeps"]
+            assert len(sleep_rows) == 1, ("the sleeper's log has that sleep", sleep_rows)
+            late = sleep_rows[0]["time"] - (outcome["free_since"] + margin)
+            assert -SLEEPER_SAMPLE_S - 1 <= late <= SLEEPER_LATE_S, (late, outcome)
+            assert outcome["asleep_seen"] - (outcome["free_since"] + margin) <= SLEEPER_LATE_S, outcome
+            away_throughout = all(row["owner_idle_s"] >= away for row in after)
+            assert away_throughout, "the owner's input came while the arm waited"
+            part3 = {"applicable": True, "case": "slept", "free_since": outcome["free_since"],
+                     "sleep": sleep_rows[0], "asleep_seen": outcome["asleep_seen"],
+                     "seconds_after_margin_end": round(late, 2), "owner_away_throughout": away_throughout,
+                     "owner_idle_s_at_sleep": sleep_rows[0]["owner_idle_s"], "wake_in_lease": wake}
+            part4 = {"applicable": False, "reason": "the owner was away"}
+        elif outcome["case"] == "owner_here":
+            slept = [row for row in sleeper_log(sleeper, ended) if row["event"] == "sleep"]
+            assert not slept, slept
+            assert all(row["lit"] for row in after), "the panel slept under the owner"
+            part3 = {"applicable": False, "reason": "the owner was at the Mac"}
+            part4 = {"applicable": True, "case": "lit", "lit_for_s": round(after[-1]["unix"] - ended, 1),
+                     "sleeps": slept}
+        else:
+            part3 = {"applicable": True, "case": "busy", **outcome}
+            part4 = {"applicable": False, "reason": "the owner was away"}
+    # Part 7: nothing the arm leaves behind.
+    custom_after = pmset_custom()
+    assert custom_after == custom_before, (custom_before, custom_after)
+    after_front = front(observer)
+    same_front = {key: before[key] for key in ("front", "front_app", "front_window")} == \
+        {key: after_front[key] for key in ("front", "front_app", "front_window")}
+    assert same_front, (before, after_front)
+    creations_after = creation_count()
+    rose = creations_after - creations_before
+    assert rose <= (0 if host_at_start else 1), (creations_before, creations_after, host_at_start)
+    return {"state_found": state_found, "screens": initial, "screen_sharing": screen_sharing,
+            "owner_away_at_start": owner_away, "at_start": at_start, "part1": part1, "part2": part2, "part3": part3,
+            "part4": part4, "part6": part6,
+            "part7": {"pmset_custom_same": True, "front_before": before, "front_after": after_front,
+                      "creations": [creations_before, creations_after], "host_running_at_start": host_at_start},
+            "sleeper_report_after": sleeper.report(), "sleep_calls_by_arm": 0,
+            "duration_s": round(time.time() - started, 1)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable",
-                                        "bounded", "shared", "kept", "covered", "pointer"))
+                                        "bounded", "shared", "kept", "covered", "pointer", "sleeper"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE, "kept": KEPT_EVIDENCE,
-            "covered": COVERED_EVIDENCE, "pointer": POINTER_EVIDENCE}.get(args.arm,
+            "covered": COVERED_EVIDENCE, "pointer": POINTER_EVIDENCE,
+            "sleeper": SLEEPER_EVIDENCE}.get(args.arm,
                                                                                              EVIDENCE / args.arm)
     output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
@@ -2306,6 +2553,14 @@ def main():
             summary = {**metadata, **result, "result": "pass", "arm": args.arm}
             (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print(os.path.relpath(output, ROOT))
+            return
+        if args.arm == "sleeper":
+            # Stops no host and no run, starts a host only through an ordinary lease and makes no sleep call.
+            result = sleeper_arm(output, observer, program, stage)
+            summary = {**metadata, **result, "result": "pass", "arm": args.arm}
+            (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+            print(os.path.relpath(output, ROOT))
+            print(f"state found: {result['state_found']}")
             return
         if args.arm == "kept":
             # Never kills or stops the host and never wakes the display; part 4 lets the panel sleep.
