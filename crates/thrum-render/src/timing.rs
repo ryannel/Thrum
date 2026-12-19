@@ -110,6 +110,17 @@ pub struct PassTiming {
     pub nanoseconds: f64,
 }
 
+/// Where one timed pass lies: its two counters as offsets from the first timed pass's begin, the
+/// start of the timed span. `end - begin` is the pass's duration. A pass may begin before the span
+/// starts or end after it ends; the offsets are given as measured.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PassEndpoints {
+    /// Nanoseconds from the start of the timed span to the pass's first counter.
+    pub begin: f64,
+    /// Nanoseconds from the start of the timed span to the pass's second counter.
+    pub end: f64,
+}
+
 /// Completed scene timestamps with each pass's name and declared bucket. Missing
 /// optional passes are absent; unsupported or faulted batches are `None` in
 /// `FrameSample`. Buckets sum by declared category; no name or ordinal selects one.
@@ -120,6 +131,8 @@ pub struct SceneGpuTimings(Arc<TimingRecord>);
 pub(crate) struct TimingRecord {
     frame: Option<TimingFrame>,
     passes: Vec<PassTiming>,
+    /// Index-matched to `passes` when the record came from counters; empty otherwise.
+    endpoints: Vec<PassEndpoints>,
     unmeasured: Vec<Arc<str>>,
     not_run: Vec<Arc<str>>,
     cleared: Vec<Arc<str>>,
@@ -146,6 +159,7 @@ impl TimingRecord {
         Self {
             frame: None,
             passes: Vec::with_capacity(passes),
+            endpoints: Vec::with_capacity(passes),
             unmeasured: Vec::with_capacity(graph_passes),
             not_run: Vec::with_capacity(graph_passes),
             cleared: Vec::with_capacity(graph_passes),
@@ -239,6 +253,13 @@ impl SceneGpuTimings {
     /// Actual executed, timed graph passes (including the surface consumer).
     pub fn passes(&self) -> &[PassTiming] {
         &self.0.passes
+    }
+
+    /// Where each timed pass lies in the timed span, index-matched to [`Self::passes`], from the
+    /// counters its duration was taken from. Empty for timings built from durations alone.
+    #[must_use]
+    pub fn pass_endpoints(&self) -> &[PassEndpoints] {
+        &self.0.endpoints
     }
 
     /// A measured pass, or `None` when absent. Zero is a valid measured delta.
@@ -558,6 +579,7 @@ struct Enabled {
     names: PassNames,
     frame: Option<TimingFrame>,
     results: Vec<PassTiming>,
+    endpoints: Vec<PassEndpoints>,
     preceding_gaps: Vec<Option<f64>>,
     timed_pass_span: Option<f64>,
     completion: Completion,
@@ -594,6 +616,7 @@ impl Enabled {
             names: PassNames::with_capacity(capacity as usize),
             frame: None,
             results: Vec::with_capacity(capacity as usize),
+            endpoints: Vec::with_capacity(capacity as usize),
             preceding_gaps: Vec::with_capacity(capacity as usize),
             timed_pass_span: None,
             completion: Completion::new(),
@@ -1263,6 +1286,7 @@ impl GpuTimings {
             return Err(TimingError::MapFailed);
         };
         enabled.results.clear();
+        enabled.endpoints.clear();
         enabled.preceding_gaps.clear();
         enabled.timed_pass_span = None;
         let mut first_start = None;
@@ -1308,6 +1332,19 @@ impl GpuTimings {
                 ticks * enabled.period
             }));
             previous_end = Some(end);
+            let first = first_start.unwrap_or(start);
+            let offset = |ticks: u64| {
+                let ticks = if ticks >= first {
+                    (ticks - first) as f64
+                } else {
+                    -((first - ticks) as f64)
+                };
+                ticks * enabled.period
+            };
+            enabled.endpoints.push(PassEndpoints {
+                begin: offset(start),
+                end: offset(end),
+            });
             enabled.results.push(PassTiming {
                 name: Arc::clone(name),
                 category,
@@ -1322,6 +1359,7 @@ impl GpuTimings {
         enabled.names.clear();
         if let Err(error) = result {
             enabled.results.clear();
+            enabled.endpoints.clear();
             enabled.preceding_gaps.clear();
             enabled.timed_pass_span = None;
             return Err(error);
@@ -1346,7 +1384,9 @@ impl GpuTimings {
         record.effect_boundary = None;
         record.timed_pass_span = enabled.timed_pass_span;
         std::mem::swap(&mut enabled.results, &mut record.passes);
+        std::mem::swap(&mut enabled.endpoints, &mut record.endpoints);
         enabled.results.clear();
+        enabled.endpoints.clear();
     }
 }
 

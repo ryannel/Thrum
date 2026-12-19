@@ -247,15 +247,20 @@ fn timing_replay_across_slots_and_after_a_refusal_never_publishes() {
                 } else {
                     observed.published += 1;
                     assert!(!sample.timing_fault);
+                    let timings = sample.gpu_pass_ns.unwrap();
                     assert_eq!(
-                        sample
-                            .gpu_pass_ns
-                            .unwrap()
-                            .frame()
-                            .unwrap()
-                            .submission_order,
+                        timings.frame().unwrap().submission_order,
                         sample.submission_order
                     );
+                    // Each pass sits at its own counters, offset from the first timed begin.
+                    let period = f64::from(host.queue.get_timestamp_period());
+                    let endpoints = timings.pass_endpoints();
+                    assert_eq!(endpoints.len(), timings.passes().len());
+                    for (pass, (at, timing)) in endpoints.iter().zip(timings.passes()).enumerate() {
+                        let ticks = f64::from(u32::try_from(pass * 10).unwrap());
+                        assert!((at.begin - ticks * period).abs() < 1e-6, "{at:?}");
+                        assert!((at.end - at.begin - timing.nanoseconds).abs() < 1e-6);
+                    }
                 }
             }
             observed.pending = 0;

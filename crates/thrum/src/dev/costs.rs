@@ -70,6 +70,9 @@ pub struct Pass {
     pub category: String,
     /// Whether and how it ran.
     pub state: PassState,
+    /// For a timed pass, its begin and end in nanoseconds from the start of the timed span, from
+    /// the same two counters as its time. Either may lie outside the span.
+    pub at: Option<[f64; 2]>,
 }
 
 /// GPU time for one submission, or why there is none.
@@ -479,16 +482,29 @@ fn gpu(bound: &Bound, completed: &Completed) -> Value {
                     _ => None,
                 })
                 .sum();
+            let split = span_split(passes, *span);
             let rows: Vec<_> = passes
                 .iter()
-                .map(|pass| {
+                .enumerate()
+                .map(|(index, pass)| {
                     let (state, ns) = match pass.state {
                         PassState::Timed(ns) => ("timed", Some(ns)),
                         PassState::NotRun => ("not_run", None),
                         PassState::Unmeasured => ("unmeasured", None),
                         PassState::Cleared => ("cleared", None),
                     };
-                    json!({"name": pass.name, "category": pass.category, "state": state, "ns": ns})
+                    let mut row = json!({"name": pass.name, "category": pass.category, "state": state, "ns": ns});
+                    if let (PassState::Timed(_), Some([begin, end])) = (pass.state, pass.at) {
+                        row["begin_ns"] = json!(begin);
+                        row["end_ns"] = json!(end);
+                    }
+                    if let Ok(split) = &split
+                        && let Some(part) = split.passes.iter().find(|part| part.index == index)
+                    {
+                        row["alone_ns"] = json!(part.alone);
+                        row["outside_span_ns"] = json!(part.outside);
+                    }
+                    row
                 })
                 .collect();
             json!({
@@ -497,40 +513,119 @@ fn gpu(bound: &Bound, completed: &Completed) -> Value {
                 "passes": rows,
                 "timed_ns": timed,
                 "timed_span_ns": span,
-                "uncovered": span.map(|span| uncovered(passes, timed, span)),
+                "split": match &split {
+                    Ok(split) => json!({
+                        "state": "split",
+                        "span_ns": split.span,
+                        "alone_ns": split.passes.iter().map(|part| part.alone).sum::<f64>(),
+                        "shared_ns": split.shared.iter().map(|(_, ns)| ns).sum::<f64>(),
+                        "shared": split.shared.iter().map(|(names, ns)| json!({"passes": names, "ns": ns})).collect::<Vec<_>>(),
+                        "uncovered_ns": split.uncovered,
+                    }),
+                    Err(reason) => json!({"state": "unavailable", "reason": reason}),
+                },
             })
         }
     }
 }
 
-/// The part of the span no timed pass covers, bounded from the pass durations.
+/// One timed pass's share of the span.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PassSplit {
+    /// The pass's index in the report's pass list.
+    pub index: usize,
+    /// Time inside the span when no other timed pass ran.
+    pub alone: f64,
+    /// Time the pass ran before the span began or after it ended; in none of the three parts.
+    pub outside: f64,
+}
+
+/// The timed span cut into time one pass ran alone, time several ran together and time none ran.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpanSplit {
+    /// The span's length in nanoseconds.
+    pub span: f64,
+    /// Each timed pass, in report order.
+    pub passes: Vec<PassSplit>,
+    /// Time two or more passes ran together, by the passes sharing it, in first-shared order.
+    pub shared: Vec<(Vec<String>, f64)>,
+    /// Time inside the span no timed pass ran.
+    pub uncovered: f64,
+}
+
+/// Sweeps the timed passes' recorded endpoints over the span.
 ///
-/// The runtime gives each pass's duration, not where in the span it began, and passes may
-/// overlap (a tile-based GPU runs neighbouring passes at once), so the sum of pass times places
-/// nothing: the uncovered part lies between the span less that sum and the span less the longest
-/// pass.
-fn uncovered(passes: &[Pass], timed: f64, span: f64) -> Value {
-    let longest = passes
-        .iter()
-        .filter_map(|pass| match pass.state {
-            PassState::Timed(ns) => Some(ns),
-            _ => None,
-        })
-        .fold(0.0_f64, f64::max);
-    let reason = if timed > span {
-        "the timed passes overlap: their times add to more than the span. Pass times carry no \
-         endpoints, so the part of the span no pass covers is bounded, not measured"
-    } else {
-        "pass times carry no endpoints and passes may overlap, so the part of the span no pass \
-         covers is bounded, not measured"
+/// Each pass is the half-open interval between its counters, cut to `[0, span)`. Between
+/// consecutive endpoints the set of running passes is constant, so each piece is uncovered, one
+/// pass's alone time or time shared by the passes named; the three parts sum to the span. Shared
+/// time is charged to no pass. A pass is never placed from its duration or a sum.
+///
+/// # Errors
+///
+/// The reason there is no split: no timed span, or a timed pass without endpoints.
+pub fn span_split(
+    passes: &[Pass],
+    span: Option<f64>,
+) -> std::result::Result<SpanSplit, &'static str> {
+    let Some(span) = span else {
+        return Err(
+            "the frame has no timed span: no timed pass ran up to the output's end, so \
+                    the passes keep their endpoints and nothing is split",
+        );
     };
-    json!({
-        "state": "bounded",
-        "at_least_ns": (span - timed).max(0.0),
-        "at_most_ns": (span - longest).max(0.0),
-        "overlap_at_least_ns": (timed - span).max(0.0),
-        "reason": reason,
-    })
+    let mut timed = Vec::new();
+    for (index, pass) in passes.iter().enumerate() {
+        if let PassState::Timed(_) = pass.state {
+            let Some([begin, end]) = pass.at else {
+                return Err("a timed pass has no recorded endpoints, so the span is not split");
+            };
+            let cut = [begin.clamp(0.0, span), end.clamp(0.0, span)];
+            timed.push((index, pass.name.as_str(), [begin, end], cut));
+        }
+    }
+    let mut edges: Vec<f64> = timed
+        .iter()
+        .flat_map(|(_, _, _, [begin, end])| [*begin, *end])
+        .chain([0.0, span])
+        .collect();
+    edges.sort_by(f64::total_cmp);
+    edges.dedup();
+    let mut split = SpanSplit {
+        span,
+        passes: timed
+            .iter()
+            .map(|(index, _, [begin, end], [cut_begin, cut_end])| PassSplit {
+                index: *index,
+                alone: 0.0,
+                outside: (end - begin) - (cut_end - cut_begin),
+            })
+            .collect(),
+        shared: Vec::new(),
+        uncovered: 0.0,
+    };
+    for piece in edges.windows(2) {
+        let [from, to] = [piece[0], piece[1]];
+        let running: Vec<usize> = timed
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, _, _, [begin, end]))| *begin <= from && to <= *end)
+            .map(|(slot, _)| slot)
+            .collect();
+        let length = to - from;
+        match running.as_slice() {
+            [] => split.uncovered += length,
+            [one] => split.passes[*one].alone += length,
+            many => {
+                let names: Vec<String> =
+                    many.iter().map(|slot| timed[*slot].1.to_owned()).collect();
+                match split.shared.iter_mut().find(|(shared, _)| *shared == names) {
+                    Some((_, ns)) => *ns += length,
+                    None => split.shared.push((names, length)),
+                }
+            }
+        }
+    }
+    Ok(split)
 }
 
 fn sprites(completed: &Completed) -> Value {

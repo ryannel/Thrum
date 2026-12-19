@@ -3447,7 +3447,13 @@ thrum-engine::it	frame_costs::each_sheet_counts_once_and_3d_sections_say_why_the
 thrum-engine::it	frame_costs::unknown_expired_and_mismatched_submissions_are_refused	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
 thrum-engine::it	frame_costs::a_game_does_no_report_work_until_asked_and_times_the_ticks_a_call_committed	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
 thrum-engine::it	frame_costs::a_rule_given_more_work_takes_more_of_the_call	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
-thrum-engine::it	frame_costs::overlapping_passes_bound_the_uncovered_part_instead_of_going_negative	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::span_split::two_overlapping_passes_share_their_overlap_and_charge_it_to_neither	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::span_split::one_pass_inside_another_is_all_shared	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::span_split::two_passes_that_touch_share_nothing	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::span_split::a_gap_between_two_passes_is_uncovered	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::span_split::a_pass_ending_after_the_span_gives_the_rest_beside_it	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::span_split::a_pass_of_no_length_takes_no_time	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::span_split::a_frame_without_a_timed_span_keeps_its_endpoints_and_says_why_it_has_no_split	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/frame_costs.rs
 thrum-nav::it	change::a_gate_a_fifth_of_the_radius_inside_a_tile_edge_changes_it_and_its_neighbour	cpu	workspace	crates/thrum-nav/tests/change.rs
 thrum-nav::it	change::a_gate_in_the_middle_of_a_tile_changes_that_tile_alone	cpu	workspace	crates/thrum-nav/tests/change.rs
 thrum-nav::it	change::the_tiles_of_a_level_cover_the_gates	cpu	workspace	crates/thrum-nav/tests/change.rs

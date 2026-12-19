@@ -180,13 +180,16 @@ fn completed(sample: &FrameSample, declared: &[(String, String)]) -> Completed {
     } else if sample.timing_fault {
         Gpu::TimingFault
     } else if let Some(timing) = &sample.gpu_pass_ns {
+        let endpoints = timing.pass_endpoints();
         let mut passes: Vec<Pass> = timing
             .passes()
             .iter()
-            .map(|pass| Pass {
+            .enumerate()
+            .map(|(index, pass)| Pass {
                 name: pass.name.to_string(),
                 category: format!("{:?}", pass.category),
                 state: PassState::Timed(pass.nanoseconds),
+                at: endpoints.get(index).map(|at| [at.begin, at.end]),
             })
             .collect();
         for (name, category) in declared
@@ -207,6 +210,7 @@ fn completed(sample: &FrameSample, declared: &[(String, String)]) -> Completed {
                 name: name.to_owned(),
                 category: category.to_owned(),
                 state,
+                at: None,
             });
         }
         Gpu::Timed {

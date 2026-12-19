@@ -18,6 +18,14 @@ fn pass(name: &str, state: PassState) -> Pass {
         name: name.into(),
         category: "Forward".into(),
         state,
+        at: None,
+    }
+}
+
+fn at(name: &str, begin: f64, end: f64) -> Pass {
+    Pass {
+        at: Some([begin, end]),
+        ..pass(name, PassState::Timed(end - begin))
     }
 }
 
@@ -97,8 +105,8 @@ fn completed(submission: u64, gpu: Option<Gpu>) -> Completed {
 fn timed(submission: u64, sprites: f64) -> Gpu {
     Gpu::Timed {
         passes: vec![
-            pass("sprites", PassState::Timed(sprites)),
-            pass("tone", PassState::Timed(0.0)),
+            at("sprites", 0.0, sprites),
+            at("tone", sprites, sprites),
             pass("effect", PassState::NotRun),
             pass("capture copy", PassState::Unmeasured),
             pass("clear", PassState::Cleared),
@@ -189,13 +197,14 @@ fn reports_join_their_own_submission_when_three_complete_out_of_order() {
         let timed_ns = sprite_ns[offset];
         assert_eq!(gpu["passes"][0]["ns"].as_f64(), Some(timed_ns), "unrounded");
         assert_eq!(gpu["timed_span_ns"].as_f64(), Some(timed_ns + 1_234.5));
-        // Pass durations place nothing in the span, so the uncovered part is a bound: at least
-        // the span less every pass, at most the span less the longest.
-        let uncovered = &gpu["uncovered"];
-        assert_eq!(uncovered["state"], "bounded");
-        assert_eq!(uncovered["at_least_ns"].as_f64(), Some(1_234.5));
-        assert_eq!(uncovered["at_most_ns"].as_f64(), Some(1_234.5));
-        assert_eq!(uncovered["overlap_at_least_ns"].as_f64(), Some(0.0));
+        // The span splits at the passes' recorded endpoints.
+        assert_eq!(gpu["passes"][0]["begin_ns"].as_f64(), Some(0.0));
+        assert_eq!(gpu["passes"][0]["end_ns"].as_f64(), Some(timed_ns));
+        let split = &gpu["split"];
+        assert_eq!(split["state"], "split");
+        assert_eq!(split["alone_ns"].as_f64(), Some(timed_ns));
+        assert_eq!(split["shared_ns"].as_f64(), Some(0.0));
+        assert_eq!(split["uncovered_ns"].as_f64(), Some(1_234.5));
         // Rule times and the named remainder sum to the tick's host time exactly.
         if call.ticks == 0 {
             assert_eq!(host["tick"]["rules"], Value::Null);
@@ -575,21 +584,150 @@ fn a_rule_given_more_work_takes_more_of_the_call() {
     assert!(heavy > light * 4, "light {light} ns, heavy {heavy} ns");
 }
 
-#[test]
-fn overlapping_passes_bound_the_uncovered_part_instead_of_going_negative() {
-    let mut recorder = armed();
-    recorder.bind(bound(1, 1, Call::default()));
-    let mut gpu = timed(1, 4_000.0);
-    if let Gpu::Timed { passes, span, .. } = &mut gpu {
-        passes[1] = pass("tone", PassState::Timed(3_000.0));
-        *span = Some(5_000.0);
+/// The span cut at recorded pass endpoints into time one pass ran alone, time passes shared and
+/// time none ran; the three always sum to the span.
+mod span_split {
+    use super::*;
+
+    /// The report's GPU section for a frame of these passes over a span.
+    fn split(passes: Vec<Pass>, span: Option<f64>) -> Value {
+        let mut recorder = armed();
+        recorder.bind(bound(1, 1, Call::default()));
+        recorder.complete(completed(
+            1,
+            Some(Gpu::Timed {
+                passes,
+                span,
+                submission: Some(1),
+            }),
+        ));
+        recorder.report(1, 1).unwrap()["gpu"].clone()
     }
-    recorder.complete(completed(1, Some(gpu)));
-    let report = recorder.report(1, 1).unwrap();
-    let uncovered = &report["gpu"]["uncovered"];
-    assert_eq!(report["gpu"]["timed_ns"].as_f64(), Some(7_000.0));
-    assert_eq!(uncovered["at_least_ns"].as_f64(), Some(0.0));
-    assert_eq!(uncovered["at_most_ns"].as_f64(), Some(1_000.0));
-    assert_eq!(uncovered["overlap_at_least_ns"].as_f64(), Some(2_000.0));
-    assert!(uncovered["reason"].as_str().unwrap().contains("overlap"));
+
+    fn ns(value: &Value) -> f64 {
+        value.as_f64().expect("a number of nanoseconds")
+    }
+
+    /// The three parts, after checking they sum to the span.
+    fn parts(gpu: &Value) -> (f64, f64, f64) {
+        let split = &gpu["split"];
+        assert_eq!(split["state"], "split", "{gpu}");
+        let parts = (
+            ns(&split["alone_ns"]),
+            ns(&split["shared_ns"]),
+            ns(&split["uncovered_ns"]),
+        );
+        assert_eq!(parts.0 + parts.1 + parts.2, ns(&split["span_ns"]), "{gpu}");
+        parts
+    }
+
+    #[test]
+    fn two_overlapping_passes_share_their_overlap_and_charge_it_to_neither() {
+        // Durations add to 7 us in a 5 us span: a sum would make the uncovered part negative.
+        let gpu = split(
+            vec![at("sprites", 0.0, 4_000.0), at("tone", 1_000.0, 4_000.0)],
+            Some(5_000.0),
+        );
+        assert_eq!(ns(&gpu["timed_ns"]), 7_000.0);
+        assert_eq!(parts(&gpu), (1_000.0, 3_000.0, 1_000.0));
+        assert_eq!(
+            gpu["split"]["shared"],
+            json!([{"passes": ["sprites", "tone"], "ns": 3_000.0}])
+        );
+        assert_eq!(ns(&gpu["passes"][0]["alone_ns"]), 1_000.0);
+        assert_eq!(ns(&gpu["passes"][1]["alone_ns"]), 0.0);
+        assert_eq!(
+            ns(&gpu["passes"][0]["ns"]),
+            4_000.0,
+            "a pass keeps its own time"
+        );
+    }
+
+    #[test]
+    fn one_pass_inside_another_is_all_shared() {
+        let gpu = split(
+            vec![at("sprites", 0.0, 6_000.0), at("tone", 2_000.0, 3_000.0)],
+            Some(6_000.0),
+        );
+        assert_eq!(parts(&gpu), (5_000.0, 1_000.0, 0.0));
+        assert_eq!(ns(&gpu["passes"][0]["alone_ns"]), 5_000.0);
+        assert_eq!(ns(&gpu["passes"][1]["alone_ns"]), 0.0);
+        assert_eq!(
+            gpu["split"]["shared"][0]["passes"],
+            json!(["sprites", "tone"])
+        );
+    }
+
+    #[test]
+    fn two_passes_that_touch_share_nothing() {
+        let gpu = split(
+            vec![at("sprites", 0.0, 2_000.0), at("tone", 2_000.0, 5_000.0)],
+            Some(5_000.0),
+        );
+        assert_eq!(parts(&gpu), (5_000.0, 0.0, 0.0));
+        assert_eq!(gpu["split"]["shared"], json!([]));
+    }
+
+    #[test]
+    fn a_gap_between_two_passes_is_uncovered() {
+        let gpu = split(
+            vec![at("sprites", 0.0, 2_000.0), at("tone", 2_500.0, 5_000.0)],
+            Some(5_000.0),
+        );
+        assert_eq!(parts(&gpu), (4_500.0, 0.0, 500.0));
+    }
+
+    #[test]
+    fn a_pass_ending_after_the_span_gives_the_rest_beside_it() {
+        // The present pass's end lies 1.5 us after the output's end.
+        let gpu = split(
+            vec![at("sprites", 0.0, 3_000.0), at("present", 2_000.0, 6_500.0)],
+            Some(5_000.0),
+        );
+        assert_eq!(parts(&gpu), (4_000.0, 1_000.0, 0.0));
+        let present = &gpu["passes"][1];
+        assert_eq!(ns(&present["end_ns"]), 6_500.0, "given as measured");
+        assert_eq!(ns(&present["outside_span_ns"]), 1_500.0);
+        assert_eq!(ns(&present["alone_ns"]), 2_000.0);
+        assert_eq!(ns(&gpu["passes"][0]["outside_span_ns"]), 0.0);
+    }
+
+    #[test]
+    fn a_pass_of_no_length_takes_no_time() {
+        let gpu = split(
+            vec![
+                at("sprites", 0.0, 3_000.0),
+                at("tone", 3_000.0, 3_000.0),
+                at("veil", 1_000.0, 1_000.0),
+            ],
+            Some(4_000.0),
+        );
+        assert_eq!(parts(&gpu), (3_000.0, 0.0, 1_000.0));
+        assert_eq!(ns(&gpu["passes"][1]["alone_ns"]), 0.0);
+        assert_eq!(ns(&gpu["passes"][2]["alone_ns"]), 0.0);
+        assert_eq!(gpu["split"]["shared"], json!([]));
+    }
+
+    #[test]
+    fn a_frame_without_a_timed_span_keeps_its_endpoints_and_says_why_it_has_no_split() {
+        let gpu = split(vec![at("sprites", 0.0, 3_000.0)], None);
+        assert_eq!(gpu["split"]["state"], "unavailable");
+        assert!(
+            gpu["split"]["reason"]
+                .as_str()
+                .unwrap()
+                .contains("no timed span")
+        );
+        assert_eq!(ns(&gpu["passes"][0]["end_ns"]), 3_000.0);
+        let gpu = split(
+            vec![pass("sprites", PassState::Timed(3_000.0))],
+            Some(3_000.0),
+        );
+        assert!(
+            gpu["split"]["reason"]
+                .as_str()
+                .unwrap()
+                .contains("no recorded endpoints")
+        );
+    }
 }
