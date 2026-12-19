@@ -154,3 +154,12 @@
   load while their 10th percentiles moved 5–18%. On the retained balanced Mac records (two repeats) culled
   and control differ by 7% or less on all six comparisons under the new rule. WP8.2's other claims and the
   design are unchanged. [Handoff](../../../.orchestrate/evidence/COOKED-DRAW/WP8-handoff.md)
+- 2026-12-19 WP8 re-recorded on 88d23620b after the plan was re-authorised. All four items pass.
+  - Verified: `verify.py` passes the new WP8.2 cost rule under ordinary load, with no quiet window.
+    Each arm ran four order-balanced repeats, each with a load record, and the rule compares each
+    arm's best 10th-percentile frame. The culled scene is within 0–5% of the unculled control on
+    all ten timings, and below it on six. WP8.1 passes 6 of 6. New lossless Mac and Chrome walks show
+    no one-frame transient, and the stills match the control exactly.
+  - Likely, not proven: the Chrome cost hangs on 18–19 Dec came from reusing a profile left by a
+    killed browser. Fresh profiles ran cleanly.
+  [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP8/summary.md)
