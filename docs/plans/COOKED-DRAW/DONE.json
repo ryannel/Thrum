@@ -386,7 +386,7 @@
     {
       "id": "WP9",
       "name": "The water example's floats draw again after a cooked island",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Main's gpu-tests check passes both water cases as it did on 49a8cb02a, with WP5's clock results unchanged on Mac Metal and hardware Chrome.",
       "items": [
         {
@@ -397,8 +397,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/COOKED-DRAW/WP9/summary.md (repro-before.log, wp9.1-after.log, check-70b55a45d.log)",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP9-review.md",
           "lock": "gpu"
         },
         {
@@ -408,8 +408,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/COOKED-DRAW/WP9/check-70b55a45d.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP9-review.md"
         },
         {
           "id": "WP9.3",
@@ -418,8 +418,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/COOKED-DRAW/WP9/check-70b55a45d.log",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP9-review.md",
           "lock": "gpu"
         },
         {
@@ -429,8 +429,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/COOKED-DRAW/WP9/check-70b55a45d.log",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP9-review.md",
           "lock": "chrome"
         }
       ],

@@ -534,7 +534,36 @@
     },
     "WP9": {
       "definitions": "c3e78fdedddf043b70a1c133aa7e07b47c8ccd29944943bde5fbabe00f3ec46e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "af678fb68766b160f32a6d98ce7e2ff4ead1e546",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "pass",
+            "WP9.4": "pass"
+          },
+          "summary": "WP9 passes. On Mac Metal from af678fb68, both water cases that main's `gpu-tests` lost at 866d9617e pass again, with no binding-12 validation error. The fix is confined to `crates/thrum-asset-gpu`. Every main forward, ambient-receiver and secondary-view recording now ends with a group of that pass's scene material layout, made in `Pipelines::new`. WP5's clock proofs (WP9.2 to WP9.4) passed in the script's run on 9983fe595 and nothing in the change touches them.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 68866,
+            "cached": 1323113,
+            "output": 12247,
+            "cost_usd": 1.060307,
+            "turns": 1
+          },
+          "at": "2026-12-19T11:08:16Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Main regression. The gpu-tests main check bisects two water GPU failures to COOKED-DRAW WP5's landing 866d9617e (rigid m",
@@ -572,6 +601,13 @@
           "cost_usd": 1.207055,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "af678fb68766b160f32a6d98ce7e2ff4ead1e546",
+        "review": ".orchestrate/evidence/COOKED-DRAW/WP9-review.md",
+        "checked": "9983fe595f3038f93397dfccacb11136a9567597",
+        "at": "2026-12-19T11:08:16Z"
       }
     }
   },
