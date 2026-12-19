@@ -63,12 +63,24 @@ on both targets. Build the three modes of `scripts/check_draw_residency.py` in W
 Give the lead the verified revision, feature flag, query and profile results
 for the external retest. Keep private inputs and receipts out of qualification and Git.
 
-## WP5 Rigid material hooks scroll with world time
+## WP5 Rigid material hooks scroll with world time: done
+[review](../../../.orchestrate/evidence/COOKED-DRAW/WP5-review.md)
 
-Stay in the same external valley group, before
-WP4 and other unstarted features. Start with the [scroll example](DESIGN.md#world-time-in-cooked-material-hooks)
-and a legacy hook. Use generated fixtures only. Give the lead the supported call, clock
-setup, verified revision and target results for the private valley handoff.
+## WP9 The water example's floats draw again after a cooked island
+
+Take this first: main's hourly `gpu-tests` check fails until it lands, and it waits on no
+other work package. WP5 changed the group a rigid cooked draw leaves at index 2, and the
+water example's float pipeline inherits that group.
+[Cause, what must hold and its cost](DESIGN.md#group-2-after-a-cooked-draw-wp9)
+
+- **Reproduce first** with WP9.1's check; the validation error names the pipeline and the
+  missing binding 12.
+- **Change `crates/thrum-asset-gpu` only.** `examples/water` and `crates/thrum-water` are the
+  owner's. If the two cases cannot pass without editing them or `crates/thrum-render`, end
+  `BLOCKED` naming what stands in the way.
+- **WP5's proofs are rerun, not rebuilt.** WP9.2 to WP9.4 are WP5's commands; leave
+  `scripts/cooked_material_time.py` and `examples/cooked-scroll` as they are unless one fails
+  for a reason the fix caused.
 
 ## WP6 Solid and cutout plants share the rigid material clock
 

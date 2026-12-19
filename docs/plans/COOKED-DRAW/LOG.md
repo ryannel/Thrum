@@ -172,3 +172,8 @@
   the band at ¼ and ½ of the card at ticks 100 and 200, identical images across paused draws and replay,
   no creations or copies, cost tripwire passed. Likely, not measured: f32 seconds make fast scrolls step
   after hours. [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP5/summary.md)
+- 2026-12-19 Lead: main's `gpu-tests` check bisected two water failures to WP5's landing (866d9617e).
+  Diagnosis: WP5's wider rigid group at index 2 is inherited by the water example's float pipeline, which
+  binds none; the seam never promised that group, so WP5 broke no contract. Planned WP9 ahead of WP6:
+  cooked draw leaves a scene-layout group there. WP5 untouched. [Design](DESIGN.md#group-2-after-a-cooked-draw-wp9) ·
+  [diagnosis](../../../.orchestrate/evidence/COOKED-DRAW/WP9-diagnosis.md)

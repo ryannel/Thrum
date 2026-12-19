@@ -384,6 +384,58 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP9",
+      "name": "The water example's floats draw again after a cooked island",
+      "status": "not_started",
+      "quality_bar": "Main's gpu-tests check passes both water cases as it did on 49a8cb02a, with WP5's clock results unchanged on Mac Metal and hardware Chrome.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "On Mac Metal the water example's post_foams_downstream_and_a_float_reaches_the_sea and lens_admission_gpu::river_skips_and_splits pass: the float pipeline on the scene's forward layout draws after the cooked island's rigid meshes with no validation error.",
+          "check": "./dev gpu-tests --case 'water-scene::channel_gpu post_foams_downstream_and_a_float_reaches_the_sea' --case 'water-scene::it lens_admission_gpu::river_skips_and_splits'",
+          "ask": "Does the change leave every file under examples/water, crates/thrum-water and crates/thrum-render as it was, and does a cooked draw that bound group 2 in a main forward, ambient-receiver or secondary view pass end with a group of that pass's scene material layout at index 2, made when the pipelines are prepared and not while a frame is recorded?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP9.2",
+          "statement": "The documented cooked_simulation_seconds() example and legacy constructor still compile in hooked variants, and the clock still matches committed seconds at zero, two tick rates at equal elapsed time, a repeated tick with changed alpha and display phase, skipped and discarded frames, rewind and timeline replacement. Unhooked source stays unchanged.",
+          "check": "python3 scripts/cooked_material_time.py cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.3",
+          "statement": "On Mac Metal, rigid Direct and indirect draws in main and reflected views still show the quarter-to-half UV scroll at ticks 100 and 200 in locked T2 fixed submissions, with identical seconds bits and band masks across fresh paused draws at 100, resume and different-cadence replay, the stationary control and coverage unchanged, zero asset publications, hook requests, shader and pipeline creations during the warmed sequence, and a passing capture-off timing tripwire.",
+          "check": "python3 scripts/cooked_material_time.py rigid mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP9.4",
+          "statement": "In hardware Chrome WebGPU, rigid Direct and indirect draws in main and reflected views still show the quarter-to-half UV scroll at ticks 100 and 200 in locked T2 fixed submissions, with identical seconds bits and band masks across fresh paused draws at 100, resume and different-cadence replay, the stationary control and coverage unchanged, zero asset publications, hook requests, shader and pipeline creations during the warmed sequence, and a passing capture-off timing tripwire.",
+          "check": "python3 scripts/cooked_material_time.py rigid web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "lock": "chrome"
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "Solid and cutout plants share the rigid material clock",
       "status": "not_started",

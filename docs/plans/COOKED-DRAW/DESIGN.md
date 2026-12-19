@@ -551,6 +551,50 @@ Compare equivalent UVs in reflections. Count publications, hook requests, shader
 pipeline creations after warmup. Pair capture-off frame times with recipe, extent,
 load and upload bytes. Missing timing or a collapse fails the tripwire.
 
+### Group 2 after a cooked draw (WP9)
+
+WP5 (866d9617e) put the clock at `@group(2) @binding(12)` and moved every rigid material
+group from the scene's material layout to `Target::rigid_material`, which has that extra
+entry. A rigid cooked draw therefore leaves a group at index 2 that no pipeline on
+`SceneSurface::pipeline_layout` accepts. `ContributionList::draw` records its entries into
+one pass and rebinds nothing between them, so the next entry inherits that group. The water
+example's `floating craft and buoys` pipeline (`examples/water/src/floating/draw.rs`) uses the
+scene's pipeline layout and binds no group itself. After the cooked island it fails validation
+("Assigned entry with binding 12 not found in expected bind group layout"), the frame's
+commands are dropped, and `post_foams_downstream_and_a_float_reaches_the_sea` and
+`lens_admission_gpu::river_skips_and_splits` read nothing: both passed on 49a8cb02a and fail
+from 866d9617e on.
+
+The seam does not promise that group: `SceneContribution::draw` gives groups 0, 1 and 3 as the
+scene's, and `binding::scene_material_entries` lets a contribution extend group 2. So WP5 broke
+no contract, and the water draw depended on state nothing guaranteed. A cooked scene whose last
+draw was a volume, a foliage batch or an impostor already left a wider group there before WP5;
+the island has none of those, which is why the tests passed. Cooked draw still repairs it,
+because it is the entry that changes the pass's group 2 and one bind restores what later
+entries had:
+
+- **What holds.** When a cooked contribution has bound any group at index 2 while recording
+  into a main forward, ambient-receiver or secondary view pass, it ends that recording with a
+  group of that pass's scene material layout at index 2 (`SceneSurface::material_layout`, or
+  the secondary view's `material_layout`). This covers rigid, skinned, volume, foliage and
+  impostor draws on both cooked draw paths and the mesh stages. Shadow passes are unchanged:
+  WP5 did not touch their layouts.
+- **Cost.** At most one extra `set_bind_group` per such pass per frame. The group it binds is
+  made when the generation's pipelines are prepared, never while recording a frame, and
+  follows C06 like the other cooked groups. Its contents need only be valid for the layout:
+  before WP5 the inherited group held the last rigid mesh's records and textures, and nothing
+  that inherited it read them.
+- **Unchanged.** The clock's value, binding, storage and every rule under
+  [world time](#world-time-in-cooked-material-hooks), the hooked and unhooked sources, and
+  WP6's reuse of the same prelude.
+- **Out of bounds.** `examples/water` and `crates/thrum-water` are the owner's and are not
+  edited, and the seam in `crates/thrum-render` keeps its wording: the change is in
+  `crates/thrum-asset-gpu` alone.
+
+The two water cases are the guard. They run in the hourly `gpu-tests` main check, and WP9.1
+runs them by name. Whether the seam should promise group 2, or the water example should bind
+its own, is for their owners; this design assumes neither.
+
 ## Off-camera static meshes and single-level surfaces (WP8)
 
 An ordinary static `MeshPlacement` outside the camera frustum, or a surface with a single
