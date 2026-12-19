@@ -21,7 +21,10 @@
       "cost_usd": 1.228407,
       "turns": 1
     },
-    "at": "2026-12-19T06:45:51Z"
+    "at": "2026-12-19T06:45:51Z",
+    "items_owed": [
+      "WP11"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1425,6 +1428,16 @@
         "checked": "0ab2257f131ba3e05f35f97670d9f3473a8672e1",
         "at": "2026-12-19T13:50:43Z"
       }
+    },
+    "WP11": {
+      "definitions": "57c891856cfc4a6121bf8ae729c877914ef9e1570d61770923ab2e6f0fed74b7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main regression. The workspace-tests main check fails on b2d76f9f1 in doc tests: the example for TestScreen::sprite_look",
+        "at": "2026-12-19T21:02:55Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1499,11 +1512,15 @@
     {
       "task": "The owner wants 2D sprite essentials planned and built now. The swarm game, built in /Users/ryannel/Workspace/swarm-game as an outside SDK user, asked for them in its ENGINE-FEEDBACK.md (around entries R18 to R30): sprites that rotate, scale, flip and fade (alpha), and sprites drawn without being entities, such as effects, decals and UI-like world marks. Read that file for what the game actually needed and worked around. Write the work packages that give a 2D game these through the SDK's public API on Mac and Chrome, at the 10,000-sprite crowd's cost or better. Coordinate with GAME-SDK where the public API surface lives, keeping one authority per kind of state. Done means a game maker, or an agent, can do each of these from the SDK without a workaround, proven in the engine's own tests or kit games, never in the swarm game's repository.",
       "at": "2026-12-19T06:43:19Z"
+    },
+    {
+      "task": "Main regression. The workspace-tests main check fails on b2d76f9f1 in doc tests: the example for TestScreen::sprite_look in crates/thrum/src/game/screen.rs (line 792) panics with Refused(Diagnostic T0301) from TestGame::spawn<(Transform2d, Sprite)> at tick 0. The bisect names RENDER-2D WP9's e5aade265, and screen.rs was last changed by WP10's a604ef791. Log: .git/orchestrate/main-checks/workspace-tests/logs/20261219-175349-b2d76f9f1722-85558-938.stdout, line 1592 on. RENDER-2D is finished, so add one small fix work package that can start now, whose item is: cargo test --locked --workspace --doc passes on main, and the guides' examples of the same calls still match the working one. Why ./dev check let it through is worth one line in the plan. Leave your work uncommitted.",
+      "at": "2026-12-19T21:02:55Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-19T06:43:19Z"
+    "at": "2026-12-19T21:02:55Z"
   },
   "design_history": [
     {
