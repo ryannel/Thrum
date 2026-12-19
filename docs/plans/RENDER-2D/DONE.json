@@ -859,7 +859,7 @@
     {
       "id": "WP8",
       "name": "A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Submitted pixels match CPU references built from the source texels and the design's rules, as the existing sprite_rows and blend fixtures do. Cost is the plain crowd's, measured beside it in one run as the design's cost account defines: equal counts always, and timings as tripwires taken under load.",
       "items": [
         {
@@ -868,8 +868,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --test sprite_rows -E 'test(=picture_turn_mirror_alpha)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/picture_turn_mirror_alpha.log"
         },
         {
           "id": "WP8.2",
@@ -877,8 +877,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --test sprite_rows -E 'test(=frame_row_cooked_pivot_turn_mirror_alpha)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/frame_row_cooked_pivot_turn_mirror_alpha.log"
         },
         {
           "id": "WP8.3",
@@ -886,8 +886,8 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP8/check.py costs mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/costs-mac-metal-73e744ee7499.json"
         },
         {
           "id": "WP8.4",
@@ -895,16 +895,16 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP8/check.py costs chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/costs-chrome-webgpu-73e744ee7499.json"
         },
         {
           "id": "WP8.5",
           "statement": "The essentials add nothing to what a sprite costs when it uses none of them: against the work package's merge base, the sprite pass has the same one pipeline, bindings and draw, the packed world-row and frame-row records are the same size, and a source that sets no turn and no mirror reaches the same packed values as before.",
           "ask": "Diff the sprite pass, its shader and its packed records against the merge base. Did any packed record, binding, pipeline or pass change size or number? Where are the turn and the two mirrors folded into values the row already uploaded, and does a change with neither produce the bytes it produced before? Is there one path for a changed row and one for frame rows, with no second draw or buffer for dressed or drawn sprites? Does anything of a picture's changes or frame rows stay in the renderer after the picture, beyond what restores a changed row?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/wp8.5-diff-answer.md",
           "verdict": "",
           "review": ""
         }

@@ -465,3 +465,24 @@
 - 2026-12-19 The changed design has not been reviewed. No builder starts WP8 until a design review returns
   Design Approved. The reviewer should also read seam ruling 4 in the module list.
 
+- 2026-12-19 WP8 built and merged at `73e744ee7`; every item passed on the merged tip. A picture's change now
+  carries `turn` (counterclockwise radians about the picture pivot, added to both interpolated endpoints) and
+  `flip_y` beside `flip_x`; both fold on the CPU into values the row already uploads, so no record, binding,
+  pipeline or draw changed (WP8.5's answer). A change whose turn is not finite is dropped and counted.
+  `SpriteFrameStats::appearance_changes` is new CPU telemetry counting the changes applied in a picture.
+  WP8.2's cooked-sheet proof uses `image` (PNG only) as a macOS dev-dependency of `thrum-render`.
+- 2026-12-19 Finding from WP8.3, verified: a picture that changes every row wrote each changed row with its own
+  `write_buffer` call, which cost about 17 ms a picture at 10,000 rows on the Mac. Changed rows are now staged
+  and written as one call per run of adjacent slots, with the same bytes and `world_upload_rows`; the dressed
+  arm's pictures between ticks fell to about 1.2 ms.
+- 2026-12-19 Cost records at `73e744ee7`, 10,000 bodies at 1920×1080, three arms alternated twice, digests
+  matched at ticks 120 and 240, nothing flagged. Mac (release with `creation-counters`, so creations after the
+  first pictures are counted; none were): plain tick picture 1.39 ms CPU and 0.51 ms GPU; dressed 1.07 CPU,
+  1.02 GPU; drawn 0.98 CPU, 1.02 GPU. Chrome: plain tick picture 3.09 ms CPU and 0.48 ms GPU; dressed 0.91 CPU,
+  0.69 GPU; drawn 0.86 CPU, 1.16 GPU. Chrome's GPU ratios move between runs (drawn read 0.58 at `aa5dbecc5`),
+  so they are noise around 1 rather than an arm being cheaper; the Mac's are steady.
+- 2026-12-19 The workspace device count is ratcheted at 903, so the two new device cases fit by running
+  `sprite_rows`' three world-row proofs that no plan item names alone as one case,
+  `world_rows_interpolate_bridge_pairs_and_upload_only_changes`; their assertions are unchanged. The Crowd
+  view's `prepare_crowd_scene` now boxes its inner preparation, because the arm storage pushed
+  `crowd-2d-status`'s future over Clippy's `large_futures` bound.
