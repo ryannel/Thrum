@@ -3155,8 +3155,8 @@ land while any of them is held.
     figures, captures and lists stay in the work package's evidence and the module's design. The repository
     check holds the shape and the size, and fails on nothing that moves without an edit to the ledger or a
     done-when file. The ledger stays one of the files that are everyone's, and a builder who meets a conflict
-    there after the switch takes main's file and makes its edit again as a row edit. Ten open items of
-    `APPLE-PRESENTATION`, `CLOUDS`, `GAME-SDK`, `PARTICLES` and `WATERS` ask something of the ledger and are
+    there after the switch takes main's file and makes its edit again as a row edit. Eleven open items of
+    `APPLE-PRESENTATION`, `CLOUDS`, `GAME-SDK`, `PARTICLES`, `RIVERS` and `WATERS` ask something of the ledger and are
     not edited: one written before 19 December that asks the ledger to list, carry figures or link records is
     met by the capability's row and its pointer to the record that holds the rest, "the `E1.water` row" means
     the rows of that responsibility, and the row `game_sdk_experiments` keeps its id. Their planners may
@@ -3213,7 +3213,7 @@ Each of these needs a design of its own, or a decision, before it is planned.
 | **Frozen rules**: `evidence-path`, `script-caller`, `bench-runner`, `shader-text-edit`, `test-readback` and `test-deadline`, each a count that can only fall | `DEAD-TOOLS:WP6` and `TEST-SUPPORT:WP5` → every builder and planner | [DEAD-TOOLS](DEAD-TOOLS/DESIGN.md#mechanisms), [TEST-SUPPORT](TEST-SUPPORT/DESIGN.md#the-kit) |
 | **Provenance record**: what a module copied or translated, from where and under what licence, tracked at `docs/provenance/<MODULE>.md` | `DEAD-TOOLS:WP5` → `SEA`, `WATERS`, `CLOUDS`, `PUDDLES`, `RIVERS` and any module that copies a file | [DEAD-TOOLS](DEAD-TOOLS/DESIGN.md#mechanisms) |
 | **Where evidence goes**: run records in the working folder, test data in fixtures, held by the rule `evidence-path`; the evidence manifest under `.config/` | `DEAD-TOOLS:WP3` and `WP4` → every builder and planner | [DEAD-TOOLS](DEAD-TOOLS/DESIGN.md#mechanisms) |
-| **The maturity ledger**: a row for each capability in `docs/design/maturity.json`, with its four statuses as one word each, `rests_on` and `waits_on`; five rules for what a landing writes; the repository check that refuses any other shape, a row over 800 characters and a file over 100,000 bytes | `DEAD-TOOLS:WP7` → every builder who lands a change of status, every planner who writes an item about the ledger, and every reviewer who reads a row against its record | [DEAD-TOOLS](DEAD-TOOLS/DESIGN.md#mechanisms-of-the-compact-ledger), `docs/design/MATURITY.md` |
+| **The maturity ledger**: a row for each capability in `docs/design/maturity.json`, with its four statuses as one word each, `rests_on` and `waits_on`; five rules for what a landing writes; the repository check that refuses any other shape, a row over 800 characters and a file over 50,000 bytes | `DEAD-TOOLS:WP7` → every builder who lands a change of status, every planner who writes an item about the ledger, and every reviewer who reads a row against its record | [DEAD-TOOLS](DEAD-TOOLS/DESIGN.md#mechanisms-of-the-compact-ledger), `docs/design/MATURITY.md` |
 | **Contribution defaults**: five hooks of `SceneContribution` need not be written | `DEAD-CODE:WP2` → every contribution | [DEAD-CODE](DEAD-CODE/DESIGN.md#mechanisms) |
 | **Layout entries**: `thrum_render::binding`, and a graph resource declared from a texture | `DEAD-CODE:WP6` → every crate that creates a bind-group layout or declares a graph texture | [DEAD-CODE](DEAD-CODE/DESIGN.md#mechanisms) |
 | **The test kit**: readback, the prologue, waits, scratch folders and the record reflection check | `TEST-SUPPORT:WP5`, `WP3` and `WP4` → every GPU test under `crates/` and in the kit scenes | [TEST-SUPPORT](TEST-SUPPORT/DESIGN.md#the-kit) |

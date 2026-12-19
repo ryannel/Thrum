@@ -293,15 +293,35 @@ is named there too, by whoever parks it, and its states say only what was proved
 
 **13. The check holds the shape, and fails only on what the person merging controls.** `./dev check-docs` and
 the repository guards of `./dev check` refuse a ledger with a top-level key or a row field outside the tables
-above, a state outside the vocabulary, a row over 800 characters or a technique over 400, a file over 100,000
+above, a state outside the vocabulary, a row over 800 characters or a technique over 400, a file over 50,000
 bytes, an id used twice, a `responsibility` that is not listed, a `device` target that is not listed, a
 `rests_on` or `waits_on` entry that names a work package no done-when file has, a technique whose `capability`
-is no row, or a layout other than the one layout the check knows. In that layout each field of a row is on a
-line of its own, so a change of status is a change of one line, and one command rewrites the file into it
-without moving any other line. Each message names the row and says what to write instead, and a key of the old
-shape gets a message that points at the five rules. 100,000 bytes is about what one call of an agent's file tool
-holds; the work package lands at 80,000 or under, so that about thirty more rows fit before the check asks for
-rows that stand alike to be merged.
+is no row, or a layout other than the one layout the check knows. In that layout each row is one line, and an
+empty line stands between one row and the next. So a change to a row is a change of one line, two landings that
+change neighbouring rows merge with no conflict, and one command rewrites the file into the layout without
+moving any other line. Each message names the row and says what to write instead, and a key of the old shape
+gets a message that points at the five rules.
+
+The size comes from a measured read. "Read whole" means that one call of Claude Code's Read tool, with no offset
+and no limit, returns the file to its last line. Claude Code is the host every role of
+[the project settings](../../../ORCHESTRATE.md#agents) runs on, and its Read tool returns at most 25,000 tokens
+by its own count, and at most 2,000 lines, and gives a file beyond either a page at a time. The planner measured
+it on 19 December 2026 with made-up ledgers whose rows were drawn from the real modules' work package names:
+
+| Ledger | Bytes | What one call returned |
+|---|---|---|
+| 110 rows in this layout, 277 lines | 64,153 | Its first 48,334 bytes, counted as 27,654 tokens: 2.32 bytes a token |
+| 84 rows in this layout, 225 lines | 50,337 | The whole file |
+| The design review's 119 rows with each field on a line of its own, 1,554 lines | 79,540 | Its first 952 lines, counted as 34,662 tokens: 2.29 bytes a token |
+
+So the tool's limit falls near 58,000 bytes of ledger text. The check's cap of 50,000 bytes leaves about a
+seventh under it, for text that costs more tokens a byte than the samples did, such as commit hashes. The work
+package lands at 45,000 bytes or under, so that about ten more rows fit before the check asks for rows that
+stand alike to be merged. The same 110 rows with each field on a line of its own take 72,870 bytes, an eighth
+more, which is why a row is one line. Neighbouring one-line rows changed on two branches conflict in
+`git merge-file`, and merge cleanly with an empty line between them, which is why the empty line is there.
+Codex and Antigravity read files by other tools with other limits, which were not measured, and one call there
+is not claimed: that is an assumption in [the plan](PLAN.md).
 
 The check does not fail on anything that moves with no edit to the ledger or the plan, for the reason mechanism
 8 gives for `script-caller`: a work package becoming Done must not fail the next unrelated merge. It prints,
@@ -330,7 +350,7 @@ the commit it started from, and carries each into a row or names it in the log a
 branch then holds an entry of the old shape meets a conflict or the check's refusal, takes main's file and makes
 its edit again as a row edit.
 
-**16. An item written before the switch is read against the compact row.** Ten open items ask something of the
+**16. An item written before the switch is read against the compact row.** Eleven open items ask something of the
 ledger, and none is edited here, because each can be met as it is written. `MATURITY.md` and
 [the project settings](../../../ORCHESTRATE.md#targets) say, from this landing: an item written before 19
 December 2026 that asks the ledger to list, carry figures or link records is met by the capability's row, with
@@ -345,6 +365,7 @@ row" or "the water row" means the rows of that responsibility.
 | `GAME-SDK` WP98.1 | `game_sdk_experiments` states the watched launch's result and names its record | That row, whose id is kept: its note, and WP98 in `rests_on` |
 | `GAME-SDK` WP10.2 | The four statuses kept apart across `mac-metal`, `chrome-webgpu`, `ios-sim` and `linux-host` | The rows that name `GAME-SDK`, with `linux-host` in `targets` |
 | `PARTICLES` WP2.5 | A row for particles; its check greps the file for `particles` | A row whose id or name has that word |
+| `RIVERS` WP11.7, parked | The `E1.rivers` row says the heavy fall's look was judged on the island's fall, names what draws it there on the Mac and in Chrome, says its light in shade is unjudged, and says falls of other heights are unjudged by eye | One row of `E1.rivers` for the falls: `visuals` as `inspected` with WP11 in `rests_on`, and a note that carries the four statements. WP7's builder writes that row so that such a note fits it within 800 characters |
 | `WATERS` WP11.10 | The `E1.water` row is current, with parked spikes and owed device runs listed | The rows of `E1.water` and their `waits_on` |
 | `WATERS` WP37.1, WP39.4, WP40.4 | The water row carries closing figures as taken under load, records reflection by ray as run on this Mac and not a default, and says crest spray is drawn by `PARTICLES` | `device` as `under_load` with WP37 in `rests_on` and one headline figure in the note; a row for reflection by ray with its note; `PARTICLES` in `modules` |
 
@@ -404,7 +425,7 @@ December 2026, after the others were Done.
 - **Retiring `evidence_store.py`'s `put` and `archive`** (L2-10), which the review did not verify.
 - **A page that draws the ledger as a table**, and a status the script writes into a row when a review passes.
   The row is read as it is, beside [the status page](../STATUS.md), which the script already writes.
-- **Rewording the ten open items that ask something of the ledger.** [Mechanism 16](#mechanisms-of-the-compact-ledger)
+- **Rewording the eleven open items that ask something of the ledger.** [Mechanism 16](#mechanisms-of-the-compact-ledger)
   reads them as written. Their modules' planners may reword them at their next re-plan.
 
 ## What it must not do
@@ -430,5 +451,5 @@ against the working-folder record it came from.
 The compact ledger is proved by its size and shape, which a check reads from the file; by a check that every
 work package still waiting on a measurement or a sitting is named in a row; by the repository check's suite,
 with a case for each thing it refuses; by a reviewer reading the rows of the six largest families against their
-records; and by a new agent that is given only the ledger and its rules and answers six questions about where
-capabilities stand.
+records; and by a new Claude Code agent that can reach only the ledger and its rules, reads the ledger whole
+with one call of its Read tool, and answers six questions about where capabilities stand.
