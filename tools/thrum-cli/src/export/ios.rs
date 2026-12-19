@@ -37,21 +37,6 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
                 export: Some(&remaps),
             },
         )?;
-        // A static library is never linked here, so its C objects (ring's, in the transport)
-        // still carry their debugging records, which name this Mac's folders. Xcode's own link
-        // would keep none of them, so they go now.
-        let stripped = Command::new("xcrun")
-            .arg("strip")
-            .arg("-S")
-            .arg(&library)
-            .output()?;
-        if !stripped.status.success() {
-            return Err(format!(
-                "strip could not remove the game library's debugging records: {}",
-                String::from_utf8_lossy(&stripped.stderr)
-            )
-            .into());
-        }
         libraries.push(library);
     }
     let framework = folder.join("Game.xcframework");

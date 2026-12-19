@@ -116,6 +116,20 @@ pub(crate) const MAIN_SWIFT: &str = IOS_MAIN_SWIFT;
 /// The oldest iOS a game runs on.
 pub(crate) const MINIMUM_IOS: &str = MIN_IOS;
 
+/// The C compiler's form of an export's path remaps. A static library is not linked until Xcode
+/// links the app, so C objects built with debugging records (ring's, in the transport, always are on
+/// Apple targets) would otherwise carry this Mac's folders. Stripping the finished archive instead
+/// is wrong: Apple's `strip` drops the `.llvm.` suffixes that keep LLVM's per-unit copies of a
+/// function apart, and Xcode's link then binds calls to a copy with another calling convention.
+fn c_remaps(remaps: &[String]) -> String {
+    remaps
+        .iter()
+        .filter_map(|flag| flag.strip_prefix("--remap-path-prefix="))
+        .map(|pair| format!("-ffile-prefix-map={pair}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn build_ios_rlib(
     cargo: &Cargo<'_>,
     pkg_name: &str,
@@ -129,7 +143,8 @@ fn build_ios_rlib(
         build
             .arg("--release")
             .env("CARGO_ENCODED_RUSTFLAGS", remaps.join("\x1f"))
-            .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo");
+            .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo")
+            .env(format!("CFLAGS_{}", variant.target.replace('-', "_")), c_remaps(remaps));
     } else {
         cargo.assets.apply(&mut build);
     }
@@ -600,4 +615,19 @@ fn report_warning(entry: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn c_objects_take_the_exports_path_remaps_in_order() {
+        let remaps = [
+            "--remap-path-prefix=/Users/me=home".to_owned(),
+            "--remap-path-prefix=/Users/me/.cargo=cargo".to_owned(),
+        ];
+        assert_eq!(
+            super::c_remaps(&remaps),
+            "-ffile-prefix-map=/Users/me=home -ffile-prefix-map=/Users/me/.cargo=cargo"
+        );
+    }
 }
