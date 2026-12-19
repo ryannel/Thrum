@@ -2001,7 +2001,7 @@
     {
       "id": "WP41",
       "name": "The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As considerate as a well-behaved job on a shared device: it prepares off the device, takes its turn for the work that needs it, and gives the turn back.",
       "items": [
         {
@@ -2009,8 +2009,8 @@
           "statement": "Run as the main-branch checks, `./dev gpu-tests --workspace` and `./dev long-tests` take the `gpu` slot themselves through the orchestrate script's `lock` command. With a stand-in for that command which logs each request and release, fixtures show: (1) every build step finishes before the first request; (2) `gpu-tests --workspace` holds the slot for its device pass and for nothing else; (3) for a listed binary that the device-case inventory shows holds a device case, `long-tests` requests the slot once for each device case and runs that case alone under it, and runs the binary's other cases with no slot; it requests the slot once for a feature line the inventory shows holds a device case, and once for a listed binary the inventory does not cover, which runs whole; it requests none for a binary or a feature line the inventory shows has no device case; and it releases each slot before the next request; (4) a binary run by named cases fails when the test harness's result lines count fewer cases run than were named; (5) a run that ends early because nothing differs from its passing ancestor makes no request; (6) a request not granted within the command's wait makes it exit 75; (7) with no lock command to reach, the command exits 75 and starts no device case; (8) `./dev gpu-tests` run by a builder, with `--changed`, `-p` or `--short`, makes no request of its own. `ORCHESTRATE.md`'s lines for `gpu-tests` and `long-tests` name no lock, its bullet on locks says these two commands take their own, and `scripts/test_gpu_tests_schedule.py` asserts the `gpu-tests` line has no lock and asks the command to take its own. Guard: tests in xtask whose names contain `gpu_slot`, and the schedule suite, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/gpu_slot/)' && python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py && ! grep -E '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*.*; lock gpu' ORCHESTRATE.md && test \"$(grep -Ec '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*' ORCHESTRATE.md)\" = 2",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP41/record.md",
           "verdict": "",
           "review": ""
         },
@@ -2019,8 +2019,8 @@
           "statement": "One run on this Mac of `./dev gpu-tests --workspace`, started as the settings line starts it and through the installed orchestrate script, exits 0 or 75. The script's lock ledger shows its `gpu` holds beginning after the run's last build step ended, and no hold longer than the thirty-minute hold limit. Record: the run's log and the ledger lines for it, in the evidence folder.",
           "ask": "Match the run's log to the lock ledger by time: did every `gpu` hold begin after the last build step ended and end when the device pass ended? Was any hold over thirty minutes? If the run exited 75, does the log give the reason, and is it one the design allows?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP41/record.md",
           "verdict": "",
           "review": ""
         },
@@ -2029,8 +2029,8 @@
           "statement": "One run on this Mac of `./dev long-tests` on the real `.config/long-tests.txt`, started as the settings line starts it and through the installed orchestrate script, has every slot it requests granted. The script's lock ledger shows each of the run's `gpu` holds beginning after the run's last build step ended and covering one device case of a listed binary, one feature line's device cases, or the retry of cases a time limit stopped. Every device case and every feature line with a device case that the device-case inventory gives for the list has its hold. No hold is ended by the hold limit, and none is longer than thirty minutes. Record: the run's log and the ledger lines for it, in the evidence folder.",
           "ask": "Match the run's log to the lock ledger by time. Did every `gpu` hold begin after the last build step ended? Does each hold cover one device case of a listed binary, one feature line's device cases or a retry, and does every device case and device feature line the inventory gives for `.config/long-tests.txt` have one? Was any request left ungranted, any hold ended by the hold limit, or any hold over thirty minutes? Which hold was the longest, and how long was it?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP41/record.md",
           "verdict": "",
           "review": ""
         }
