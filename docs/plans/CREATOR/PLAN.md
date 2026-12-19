@@ -80,3 +80,14 @@ under direct Sun and shade on Mac Metal (`ScreenSpace` and `Traced`) and hardwar
 (`ScreenSpace` and `Traced -> ScreenSpace` fallback reporting), keeping `SkyGame::frame_timing_demand()`
 at `None` so profiler-off browser runs submit zero timestamp queries. Keep private diagnostic inputs
 out of qualification and Git.
+
+## WP8 The iPhone build lints clean again with SkyGame's ambient occlusion in the tree
+
+Main is broken until this merges: the `cross-target` main check fails on `b37f0fe18`. Its iPhone lint
+(`cargo clippy -p thrum-app -p thrum-engine -p v1-game-ios`, warnings denied, for `aarch64-apple-ios`
+and `aarch64-apple-ios-sim`) reports dead code in `crates/thrum-app/src/sky/ambient.rs`, added by WP7
+in `9cefe8412`: `TRACED_HARDWARE`, `TRACED_APPLE_TILE`, `prefers_traced`, and
+`AmbientOcclusionObserver::prepared` and `completed`. Their only callers in `sky.rs` are compiled for
+macOS, wasm32 or tests, and the iPhone compiles the `sky` module without them. Nothing else in that
+run failed. The iPhone gets no ambient-occlusion behaviour from this work package; it only compiles
+clean. No merge check compiles the iPhone configuration, so run WP8.1 yourself before you merge.
