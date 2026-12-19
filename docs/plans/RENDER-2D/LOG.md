@@ -508,3 +508,7 @@
   the screen's diagnostics, but not in the frame's trace record. `Looks::sprites` keeps its capacity between
   pictures, so it allocates only while it grows. A drawn sprite whose asset isn't in the catalog is skipped
   with no diagnostic.
+- 2026-12-19 WP9.2's case timed out in the script's clean checkout. It built `thrum-cook` with `cargo run`
+  inside its ten-second limit. A Nextest setup script, `crates/thrum/tests/cook_sprite_looks.py`, now builds
+  the cooker with the test profile and cooks the sheet before the case starts. The case reads the result
+  through `THRUM_SPRITE_LOOKS_COOKED`, and now runs in under a second.
