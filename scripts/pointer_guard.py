@@ -14,7 +14,14 @@ It does two things:
   diagonally through that point. It never moves an owner's display, changes the main display or touches mirroring.
   It places the display only while no run's window is on it, because a run compares its windows with its area, and
   again after a reconfiguration leaves an edge shared. A refused placement is recorded and not retried until the
-  arrangement changes.
+  arrangement changes, or, when the configuration returned an error (as it does while the displays sleep), until a
+  minute has passed.
+
+The guard never configures a display in its own process. A process that has completed a display configuration stops
+seeing display bounds that change afterwards (measured on 19 December 2026: its ``CGDisplayBounds`` kept its own
+placement through later moves by other processes, with or without its run loop run, while a process that had never
+configured one saw each move at once). So each placement runs in a short-lived child (``place``), and the guard's own
+reads stay true for the whole boot.
 - **It returns a pointer that gets there.** A pointer on the shared display is moved to the nearest point of the
   owner's displays within a second, whether or not a button is held. A pointer on an owner's display is never moved.
 
@@ -25,7 +32,7 @@ Accessibility, Input Monitoring or Screen Recording grant or asks for one: no ev
 screen capture. A run's window is found by its owner's environment (``KERN_PROCARGS2``, readable for the user's own
 processes), which a lease marks with ``THRUM_VIRTUAL_DISPLAY_ID``.
 
-Commands: ``run`` is the guard; ``status`` prints its report. A state folder other than the per-user one never
+Commands: ``run`` is the guard; ``status`` prints its report; ``place`` is the guard's one-placement child. A state folder other than the per-user one never
 touches the real displays or pointer: it runs against the faked world in its ``world.json``, or not at all.
 """
 
@@ -53,6 +60,13 @@ WINDOW_POLL = 5.0
 # menu bar along its top edge sits at the corner point rather than beside the owner's screen.
 CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")
 LOST_RACE_EXIT = 3
+# Raised when a guard's behaviour changes, so a lease or the status command from newer code replaces a running guard
+# from older code (a guard otherwise keeps the code it started with for as long as the display is online).
+# 2: placements run in a child, so the guard keeps seeing reconfigurations after its own first placement.
+VERSION = 2
+# A placement the configuration refused with an error is tried again after this long even if nothing changed.
+ERROR_RETRY = 60.0
+PLACE_TIMEOUT = 10.0
 HISTORY = 10
 
 
@@ -326,11 +340,14 @@ class FileWorld:
 
     Moves are written back to the world and appended to ``world-events.jsonl``. ``place`` is "accept", "refuse"
     (an error), "snap" (macOS keeps the display sharing an edge) or "move-owner" (an owner's display moves too).
+    With ``configure_freezes`` set, a process that has placed a display through its world reads the display list as
+    it was just after that placement from then on, as CoreGraphics does on the real system.
     """
 
     def __init__(self, path):
         self.path = Path(path)
         self.events = self.path.with_name("world-events.jsonl")
+        self.frozen = None
 
     def _read(self):
         return json.loads(self.path.read_text())
@@ -345,6 +362,8 @@ class FileWorld:
             stream.write(json.dumps({"t": time.time(), "pid": os.getpid(), **row}) + "\n")
 
     def displays(self):
+        if self.frozen is not None:
+            return json.loads(json.dumps(self.frozen))
         return self._read()["displays"]
 
     def pointer(self):
@@ -381,6 +400,8 @@ class FileWorld:
             elif mode == "move-owner" and not row.get("main"):
                 row["rect"][0] += 10
         self._write(world)
+        if world.get("configure_freezes"):
+            self.frozen = world["displays"]
         return 0
 
 
@@ -396,15 +417,18 @@ def system_for(state):
 # ---- The guard. ----
 
 class Guard:
-    def __init__(self, system, state, clock=time.monotonic, now=time.time, checkout=""):
+    def __init__(self, system, state, clock=time.monotonic, now=time.time, checkout="", placer=None):
         self.system = system
         self.state = Path(state)
         self.clock = clock
         self.now = now
+        self.placer = placer or (lambda display, origin: place_in_child(self.state, display, origin))
         self.displays = []
         self.next_displays = self.next_windows = float("-inf")
         self.refused_key = None
-        self.report = {"pid": os.getpid(), "started": round(now(), 3), "checkout": checkout, "placement": None,
+        self.retry_at = None
+        self.report = {"pid": os.getpid(), "version": VERSION, "started": round(now(), 3), "checkout": checkout,
+                       "placement": None,
                        "placed": [], "refusal": None, "waiting_for": [], "returns": 0, "last_return": None}
         self._written = None
 
@@ -438,8 +462,9 @@ class Guard:
             if shared is None:
                 return False
             if owners and self.report["placement"]["touch"] not in ("corner", "corners", "apart"):
-                if self.refused_key is not None and self.refused_key != self.key():
-                    self.refused_key = None  # A reconfiguration: try again by the same rule.
+                if self.refused_key is not None and (self.refused_key != self.key() or
+                                                     self.retry_at is not None and t >= self.retry_at):
+                    self.refused_key = None  # A reconfiguration, or an error's wait over: try again by the same rule.
                 if self.refused_key is None and t >= self.next_windows:
                     self.next_windows = t + WINDOW_POLL
                     self.place(shared, owners)
@@ -462,7 +487,7 @@ class Guard:
         if target is None:
             self.refuse({"reason": "no corner of the owner's displays is free"})
             return
-        error = self.system.place(shared["id"], target["origin"])
+        error = self.placer(shared["id"], target["origin"])
         shared_after, owners_after = self.read_displays()
         row = {"time": round(self.now(), 3), "from": shared["rect"][:2], "asked": target["origin"],
                "corner": target["corner"], "error": error}
@@ -472,6 +497,7 @@ class Guard:
         row["got"] = shared_after["rect"][:2]
         if error:
             self.refuse({**row, "reason": f"the display configuration returned error {error}"})
+            self.retry_at = self.clock() + ERROR_RETRY
         elif moved:
             self.refuse({**row, "reason": "an owner's display moved with the shared display", "moved": moved})
         elif not corner_only(shared_after["rect"], [r["rect"] for r in owners_after]):
@@ -482,6 +508,7 @@ class Guard:
 
     def refuse(self, row):
         self.refused_key = self.key()
+        self.retry_at = None
         self.report["refusal"] = {"time": round(self.now(), 3), **row}
 
     def return_pointer(self):
@@ -491,7 +518,8 @@ class Guard:
         point = self.system.pointer()
         if not inside(point, shared["rect"]) or any(inside(point, row["rect"]) for row in owners):
             return
-        # Read the arrangement afresh before any move, so a stale one never moves a pointer on the owner's screens.
+        # Read the arrangement afresh before any move, so a moment-old one never moves a pointer on the owner's
+        # screens. The read is true because this process never configures a display (see place_in_child).
         shared, owners = self.read_displays()
         point = self.system.pointer()
         if shared is None or not owners or not inside(point, shared["rect"]) or \
@@ -502,6 +530,27 @@ class Guard:
         self.report["returns"] += 1
         self.report["last_return"] = {"time": round(self.now(), 3), "from": list(point), "to": list(target),
                                       "error": error}
+
+
+def place_in_child(state, display, origin):
+    """Place the shared display from a short-lived child, so the guard's own view of display bounds stays live.
+    Returns the configuration's error code, or a negative number when the child gave none."""
+    try:
+        done = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "place", "--state", str(state),
+                               "--display", str(display), "--x", str(int(origin[0])), "--y", str(int(origin[1]))],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=PLACE_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return -1
+    text = done.stdout.strip()
+    return int(text) if done.returncode == 0 and text.lstrip("-").isdigit() else -2
+
+
+def place_once(state, display, origin):
+    """The ``place`` child: one display configuration for the session, through this state folder's system."""
+    system = system_for(state)
+    if system is None:
+        return -3
+    return system.place(display, origin)
 
 
 def lock_owner(state):
@@ -571,8 +620,22 @@ def ensure(state=None, spawn=None):
     """
     state = Path(state or state_directory())
     held, pid = lock_owner(state)
+    replaced = None
     if held:
-        return {"pointer_guard": "running", "pid": pid}
+        running = running_version(state, pid)
+        if running is None or running >= VERSION or not pid:
+            return {"pointer_guard": "running", "pid": pid}
+        # A guard from older code: end it (a guard ends cleanly on SIGTERM and holds nothing else) and start ours.
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+        deadline = time.monotonic() + 3.0
+        while lock_owner(state)[0] and time.monotonic() < deadline:
+            time.sleep(0.05)
+        if lock_owner(state)[0]:
+            return {"pointer_guard": "running", "pid": pid, "reason": "an older guard did not end"}
+        replaced = {"pid": pid, "version": running}
     system = system_for(state)
     if system is None:
         return {"pointer_guard": "not started", "reason": "a private state folder with no faked world"}
@@ -587,7 +650,21 @@ def ensure(state=None, spawn=None):
         return {"pointer_guard": "failed", "reason": f"could not start the pointer guard: {failure}",
                 "log": str(paths(state)["log"])}
     _STARTED.append(child)  # Kept so the caller's exit, not a collection, lets the guard go.
+    if replaced:
+        return {"pointer_guard": "replaced", "pid": child.pid, "replaced": replaced}
     return {"pointer_guard": "started", "pid": child.pid}
+
+
+def running_version(state, pid):
+    """The running guard's version from its status file (1 for a guard that records none), or None when the file
+    is not that guard's yet."""
+    try:
+        recorded = json.loads(paths(state)["status"].read_text())
+    except (OSError, ValueError):
+        return None
+    if recorded.get("pid") != pid or recorded.get("ended"):
+        return None
+    return recorded.get("version", 1)
 
 
 def report(state=None, started=None):
@@ -615,18 +692,24 @@ def report(state=None, started=None):
     if recorded is not None:
         row.update({key: recorded.get(key) for key in ("refusal", "waiting_for", "placed", "returns", "last_return",
                                                        "checkout", "ended", "outcome")})
+        row["version"] = recorded.get("version", 1)
     return row
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("run", "status"))
+    parser.add_argument("command", choices=("run", "status", "place"))
     parser.add_argument("--state", type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--checkout", default="", help=argparse.SUPPRESS)
+    for name in ("--display", "--x", "--y"):
+        parser.add_argument(name, type=int, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     state = args.state or state_directory()
     if args.command == "run":
         return run(state, args.checkout)
+    if args.command == "place":
+        print(place_once(state, args.display, (args.x, args.y)), flush=True)
+        return 0
     print(json.dumps(report(state), indent=1))
     return 0
 

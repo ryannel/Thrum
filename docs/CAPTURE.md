@@ -81,7 +81,11 @@ display, the main display or mirroring, so that the display meets the owner's di
 shares no length of edge with any of them; it chooses the main display's bottom-right corner, else the first free
 one of bottom-left, top-right and top-left, and places the display only while no leased run's window is on it and
 again after a reconfiguration leaves an edge shared. macOS keeps that corner-only arrangement (measured on 18
-December 2026). A placement macOS refuses is recorded and left alone until the arrangement changes. And a pointer
+December 2026). Each placement runs in a short-lived child process, because a process that has configured a
+display stops seeing later display changes (measured on 19 December 2026), and the guard must keep seeing them. A
+placement macOS refuses is recorded and left alone until the arrangement changes, or for a minute when the
+configuration returned an error, as it does while the displays sleep. A lease or the status command from newer
+guard code ends a running guard from older code and starts its own. And a pointer
 that still gets onto the shared display is moved to the nearest point of the owner's screens within a second,
 button held or not; a pointer on an owner's screen is never moved. It needs no Accessibility, Input Monitoring or
 Screen Recording grant. Its state is in `pointer-guard/` inside the host's folder.

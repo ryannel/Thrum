@@ -2244,7 +2244,9 @@ class PointerGuardTests(unittest.TestCase):
         state.mkdir()
         self.addCleanup(shutil.rmtree, state.parent, True)
         world = {"displays": [dict(row, rect=list(row["rect"])) for row in owners] + [SHARED_AT(*shared_at)],
-                 "pointer": [100, 100], "buttons": 0, "windows": [], "environments": {}, **extra}
+                 "pointer": [100, 100], "buttons": 0, "windows": [], "environments": {},
+                 # As on the real system: a process that configured a display stops seeing later moves.
+                 "configure_freezes": True, **extra}
         pointer_guard.paths(state)["world"].write_text(json.dumps(world))
         system = pointer_guard.system_for(state)
         self.assertIsInstance(system, pointer_guard.FileWorld)
@@ -2335,6 +2337,68 @@ class PointerGuardTests(unittest.TestCase):
         self.run_for(guard, clock, 6)
         self.assertEqual(len(self.events(state, "place")), 2)
         self.assert_corner(system, [BUILTIN, external])
+
+    def test_pointer_guard_3_keeps_seeing_reconfigurations_after_its_own_placements(self):
+        """The guard places the display; other processes move it to an edge, again and again; each time the guard
+        places it again, and a pointer on the moved display comes back. The faked world freezes the display list of
+        any process that configured a display, as CoreGraphics does, so a guard placing in its own process fails."""
+        state, system, guard, clock = self.place("built-in screen alone")
+        self.assertEqual(len(guard.report["placed"]), 1)
+        self.assertEqual(system.frozen, None, "the guard's own process configured a display")
+        for number, edge in enumerate(((1728, 0), (0, 1117), (-3456, 0), (1728, 0)), start=2):
+            with self.subTest(edge=edge):
+                world = json.loads(pointer_guard.paths(state)["world"].read_text())
+                world["displays"][-1]["rect"][:2] = list(edge)
+                world["pointer"] = [edge[0] + 864, edge[1] + 100] if edge[1] == 1117 else [edge[0] + 100, 500]
+                # A run's window holds the display where it was moved, so the pointer's return is seen there.
+                world["windows"] = [{"pid": 501, "layer": 0, "rect": [edge[0] + 32, edge[1] + 32, 640, 360]}]
+                world["environments"] = {"501": LEASED_ENV}
+                pointer_guard.paths(state)["world"].write_text(json.dumps(world))
+                self.run_for(guard, clock, 1.0)
+                self.assertTrue(pointer_guard.inside(system.pointer(), BUILTIN["rect"]), system.pointer())
+                self.assertEqual(guard.report["placement"]["touch"], "edge")
+                self.edit(state, windows=[])
+                self.run_for(guard, clock, 6)
+                self.assertEqual(len(self.events(state, "place")), number)
+                self.assertEqual(len(guard.report["placed"]), number)
+                self.assert_corner(system, [BUILTIN])
+                self.assertEqual(guard.report["placement"]["touch"], "corner")
+        # Every placement ran in a child, never in the guard's process.
+        self.assertNotIn(os.getpid(), {row["pid"] for row in self.events(state, "place")})
+
+    def test_pointer_guard_4_an_error_refusal_is_tried_again_after_a_minute(self):
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        state, system = self.world(owners, at, place="refuse")
+        guard, clock = self.guard(system, state)
+        self.run_for(guard, clock, 30)
+        self.assertEqual(len(self.events(state, "place")), 1)
+        self.edit(state, place="accept")  # The displays wake: nothing in the arrangement changed.
+        self.run_for(guard, clock, pointer_guard.ERROR_RETRY + 6)
+        self.assertEqual(len(self.events(state, "place")), 2)
+        self.assert_corner(system, owners)
+        self.assertIsNone(guard.report["refusal"])
+
+    def test_pointer_guard_8_a_newer_guard_replaces_a_running_older_one(self):
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        state, _ = self.world(owners, at)
+        old = subprocess.Popen(pointer_guard.command(state), stdin=subprocess.DEVNULL, start_new_session=True)
+        self.addCleanup(lambda: old.poll() is None and old.kill())
+        until(lambda: self.events(state, "place"), "the first guard placing the display")
+        time.sleep(1.5)
+        self.assertEqual(pointer_guard.ensure(state), {"pointer_guard": "running", "pid": old.pid})
+        # Make the running guard's record say it is from older code, as a version-1 guard records none.
+        status = pointer_guard.paths(state)["status"]
+        record = json.loads(status.read_text())
+        del record["version"]
+        status.write_text(json.dumps(record))
+        row = pointer_guard.ensure(state)
+        self.assertEqual((row["pointer_guard"], row["replaced"]), ("replaced", {"pid": old.pid, "version": 1}))
+        self.assertEqual(old.wait(timeout=5), 0)
+        held, pid = until(lambda: pointer_guard.lock_owner(state)[0] and pointer_guard.lock_owner(state), "the new one")
+        self.assertEqual(pid, row["pid"])
+        until(lambda: json.loads(status.read_text()).get("pid") == pid, "the new guard's record")
+        self.assertEqual(pointer_guard.ensure(state), {"pointer_guard": "running", "pid": pid})
+        os.kill(pid, signal.SIGKILL)
 
     def test_pointer_guard_4_a_refused_placement_is_recorded_left_alone_and_the_pointer_still_returns(self):
         for mode, reason in (("refuse", "error"), ("snap", "macOS kept another arrangement"),
@@ -2457,7 +2521,8 @@ class PointerGuardTests(unittest.TestCase):
         guard_state = rig.state / "pointer-guard"
         guard_state.mkdir(parents=True)
         owners, at = GUARD_CONFIGS["built-in screen alone"]
-        world = {"displays": [BUILTIN, SHARED_AT(*at)], "pointer": [100, 100], "windows": [], "environments": {}}
+        world = {"displays": [BUILTIN, SHARED_AT(*at)], "pointer": [100, 100], "windows": [], "environments": {},
+                 "configure_freezes": True}
         pointer_guard.paths(guard_state)["world"].write_text(json.dumps(world))
         return rig, guard_state
 
@@ -2579,11 +2644,17 @@ class PointerGuardTests(unittest.TestCase):
                           "CGWindowListCreateImage", "ScreenCaptureKit", "CGRequestScreenCaptureAccess",
                           "CGPreflight", "IOHIDRequestAccess", "IOPMAssertion", "caffeinate", "NSWindow", "AppKit",
                           "display_host", "socket", "CGDisplaySetDisplayMode", "CGConfigureDisplayMirrorOfDisplay",
-                          "CGConfigureDisplayWithDisplayMode", "kill("):
+                          "CGConfigureDisplayWithDisplayMode"):
             with self.subTest(call=forbidden):
                 self.assertNotIn(forbidden, code)
+        # Its one signal ends an older guard, the PID that holds the guard's own lock and wrote its status.
+        self.assertEqual(code.count("kill("), 1)
+        self.assertEqual(code.count("os.kill(pid, signal.SIGTERM)"), 1)
         self.assertEqual(code.count("CGConfigureDisplayOrigin(config"), 1)
-        self.assertEqual(code.count("self.system.place("), 1)
+        # The guard places only through its child; only the child's place_once configures a display.
+        self.assertEqual(code.count("system.place("), 1)
+        self.assertEqual(code.count("return system.place(display, origin)"), 1)
+        self.assertEqual(code.count("self.placer("), 1)
         self.assertEqual(code.count("self.system.warp("), 1)
 
 

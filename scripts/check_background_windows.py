@@ -2149,6 +2149,67 @@ def pointer_placed(guard, started, output):
         time.sleep(2)
 
 
+POINTER_REPLACE_S = 15.0
+
+
+def shared_busy(guard, system):
+    """The shared display and the run windows on it, read by this process, which never configures a display."""
+    shared, owners, main = guard.split(system.displays())
+    busy = [row for row in system.windows()
+            if guard.contact(row["rect"], shared["rect"])[0] == "overlap" and guard.run_window(row, system.environment)]
+    return shared, owners, main, busy
+
+
+def pointer_reconfigured(guard, guard_pid, output):
+    """Part 1 after the guard's own placements: another process moves the shared display to an edge of the main
+    display, along its right edge and then its bottom edge, and each time the guard places it at a corner again.
+    Inside an ordinary lease, because a sleeping panel refuses a configuration, and only while no run's window is on
+    the shared display, because a run compares its windows with its area."""
+    record = output / "reconfigure-lease.json"
+    log = (output / "reconfigure-lease.log").open("w")
+    lease = subprocess.Popen([sys.executable, ROOT / "scripts/background_launch.py", "--record", record, "--limit",
+                              "150", "--", "/bin/sleep", "120"], cwd=ROOT, env=clean_env(), stdin=subprocess.DEVNULL,
+                             stdout=log, stderr=log, start_new_session=True)
+    rows = []
+    try:
+        wait(lambda: record.exists() and record.stat().st_size, "the reconfiguration lease",
+             seconds=background_launch.AREA_WAIT + 90)
+        system = guard.Quartz()
+        for side in ("right", "bottom"):
+            deadline = time.time() + POINTER_PLACE_WAIT
+            while True:
+                shared, owners, main, busy = shared_busy(guard, system)
+                if not busy:
+                    break
+                assert time.time() < deadline, ("run windows stayed on the shared display", busy)
+                time.sleep(2)
+            ox, oy, ow, oh = owners[main]["rect"]
+            edge = (ox + ow, oy) if side == "right" else (ox, oy + oh)
+            moved_at = time.time()
+            error = guard.place_in_child(guard.state_directory(), shared["id"], edge)
+            seen = next(row for row in system.displays() if row["shared"])["rect"]
+            assert error == 0, (side, edge, "the configuration returned", error)
+
+            def placed_again():
+                report = guard.report()
+                last = (report.get("placed") or [None])[-1]
+                placement = report.get("placement") or {}
+                return last and last["time"] >= moved_at and placement.get("touch") == "corner" and report
+            report = wait(placed_again, f"the guard placing the display again from the {side} edge",
+                          seconds=POINTER_REPLACE_S)
+            assert report["pid"] == guard_pid, ("another guard placed it", report["pid"], guard_pid)
+            rows.append({"side": side, "moved_to": list(edge), "error": error, "read_after_move": seen,
+                         "touch_after_move": guard.arrangement(seen, [row["rect"] for row in owners])["touch"],
+                         "placed": report["placed"][-1],
+                         "placed_after_s": round(report["placed"][-1]["time"] - moved_at, 2),
+                         "placement": report["placement"]})
+    finally:
+        lease.terminate()
+        lease.wait(timeout=30)
+        log.close()
+    return rows
+
+
 def pointer(output, observer, program, stage):
     """WP19.2: the pointer guard on the live Mac, on whichever display host runs. Stops no host; starts one only
     through an ordinary lease; moves the owner's pointer once to a leased game window and puts it back."""
@@ -2168,9 +2229,13 @@ def pointer(output, observer, program, stage):
     running = wait(lambda: guard.lock_owner(guard.state_directory())[0] and guard.lock_owner(guard.state_directory()),
                    "the pointer guard after the first lease", seconds=10)
     guard_pid = running[1]
+    status = guard.report()
+    assert status.get("version", 1) >= guard.VERSION, ("a guard from older code is running", status)
     report, samples, how = pointer_placed(guard, started, output)
     (output / "placement-samples.json").write_text(json.dumps(samples, indent=1) + "\n")
     placed = {"how": how, "seconds_after_start": round(time.time() - started, 1), "report": report}
+    if how == "corner":
+        placed["after_reconfiguration"] = pointer_reconfigured(guard, guard_pid, output)
 
     # Part 2 and 3: one ordinary game in a leased run area; the pointer moved once to its centre.
     shutil.copy2(program, output / "match-proof")
