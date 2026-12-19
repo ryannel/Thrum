@@ -55,8 +55,10 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
 
 - [C4 contracts](docs/design/CONTRACTS.md) own shared invariants. Resolve changes with producers and consumers before
   building dependent features. Keep one authority for each kind of state.
-- [The maturity ledger](docs/design/maturity.json) owns capability status. Record implementation, correctness, visuals
-  and device measurements separately; repository checks prove none of them.
+- [The maturity ledger](docs/design/maturity.json) owns capability status: one short row for each capability, with
+  implementation, correctness, visuals and device kept apart and a pointer to the work packages that prove them. A
+  landing edits a row in place only when it changes what the row says, by
+  [the five rules](docs/design/MATURITY.md#what-a-landing-writes); repository checks prove none of the states.
 - The goal is full use of each device's hardware. Follow
   [the hardware-native decision](docs/design/decisions/HARDWARE-NATIVE-ENGINE.md): registry-selected recipes and
   accelerated paths, a portable fallback, promotion only by measured win.

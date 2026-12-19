@@ -132,8 +132,10 @@ only what changed, and doesn't read back from the GPU to make progress.
 the point and can show its win.
 
 **Done.** A code change is done when `./dev check` passes; documentation-only work uses `./dev check-docs`. Claims
-about devices, frame time or visuals come only from runs on the targets in `ORCHESTRATE.md`, and status goes in
-`docs/design/maturity.json` with implementation, correctness, visuals and device recorded separately.
+about devices, frame time or visuals come only from runs on the targets in `ORCHESTRATE.md`. Status is the
+capability's one-line row in `docs/design/maturity.json`, with implementation, correctness, visuals and device kept
+apart and `rests_on` naming the work packages that prove them; a landing edits it only when it changes what the row
+says, by the five rules in `docs/design/MATURITY.md`.
 
 ## Planning a Thrum module
 

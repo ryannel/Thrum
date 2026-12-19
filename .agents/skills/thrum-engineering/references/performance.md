@@ -21,7 +21,8 @@ precomputation, incremental work and target-specific paths. Keep their invariant
 with a comparison against the portable path that shows the output is the same to the eye, or exactly where it is
 meant to be exact. Accelerated paths come from the capability registry, keep a portable fallback, and are
 promoted only by a measured win. Record each named technique and its source in the technique register
-(`AI-PERFORMANCE.md#technique-register`).
+(`AI-PERFORMANCE.md#technique-register`), the maturity ledger's `techniques` list, where each entry names the
+capability row that carries its status.
 
 ## Per-frame code
 

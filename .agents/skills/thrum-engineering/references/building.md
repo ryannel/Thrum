@@ -45,8 +45,10 @@ items about pacing.
   `proxy:iphone`.
 - **Exact images:** a shader change you mean to make refreshes its references in the same landing, following
   `CONTRIBUTING.md`.
-- **Status:** `docs/design/maturity.json`, with implementation, correctness, visuals and device recorded separately.
-  A check passing moves none of them.
+- **Status:** the capability's one-line row in `docs/design/maturity.json`, with implementation, correctness,
+  visuals and device kept apart and a pointer to the work packages that prove them. A check passing moves none of
+  them. Edit the row in place only when the landing changes what it says; figures and captures go in the evidence
+  ([the five rules](../../../../docs/design/MATURITY.md#what-a-landing-writes)).
 - **Evidence:** at most one page per work package, linked from its items. A fix round adds what the fix changed,
   not a second full set. Bulk output follows `docs/ASSET-LIFECYCLE.md`.
 

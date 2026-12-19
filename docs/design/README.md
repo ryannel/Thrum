@@ -13,7 +13,7 @@ gates live in [the vision and scope document](../plans/VISION.md#why) and the bu
 - Owning mechanisms: [foundation](FOUNDATION-SPEC.md), [render](RENDER-SPEC.md), [play/environment](PLAY-ENVIRONMENT-SPEC.md), [network](NETWORK-SPEC.md).
 - [Water commission and wider-provider design](modules/WATER.md): reviewed bounded dynamics/whitewater/optics, shared contracts, cost/proof plan and explicit remaining family gaps.
 - [I1 headless slice](I1-HEADLESS.md): selected action/world/replica mechanism, cost account and [local evidence](../../.orchestrate/evidence/i1-headless/QUALIFICATION.md).
-- [Maturity](MATURITY.md) and [ledger](maturity.json): current design versus implementation, quality and platform evidence.
+- [Maturity ledger](maturity.json) and [its rules](MATURITY.md): one row for each capability, with its implementation, correctness, visuals and device states and the work packages that prove them. Design digests are in [design-digests.json](design-digests.json).
 - [Simplification findings and resolutions](SIMPLIFICATION-REVIEW.md): coordinated closure; [earlier review](PLAN-REVIEW.md).
 - Creator acceptance: [scenarios](SCENARIO-WALKTHROUGHS.md), [first use](FIRST-USE-WALKTHROUGHS.md), [from scratch](FROM-SCRATCH-WALKTHROUGHS.md).
 - [AI development](AI-DEVELOPMENT.md#how-work-runs): how work runs, the level-named skills and checks. Historical: [skill rationale](SKILL-WORKFLOW.md) and [programme](DESIGN-PROGRAMME.md).
@@ -22,8 +22,8 @@ gates live in [the vision and scope document](../plans/VISION.md#why) and the bu
 - Research: [modern engines](ENGINE-STRUCTURE-RESEARCH.md), [capability survey](CAPABILITY-SURVEY.md), [decision audit](ARCHITECTURE-AUDIT.md).
 - [Earlier host assessment](HOST-AND-PLATFORMS.md) is historical; a custom host is selected.
 
-Capability designs live in `modules/`; the design of each module the loop builds lives with its plan in `../plans/<MODULE>/DESIGN.md`; source/decision investigations are in `research/`. The integrated design and maturity
-ledger link each required responsibility to its owner, evidence, gaps and next qualification. Raw trials/captures stay
+Capability designs live in `modules/`; the design of each module the loop builds lives with its plan in `../plans/<MODULE>/DESIGN.md`; source/decision investigations are in `research/`. The maturity
+ledger names, for each capability, its responsibility, its modules and the work packages its states rest on or wait on. Raw trials/captures stay
 in `tmp/`; this directory contains durable decisions and compact evidence. No design status implies runtime proof.
 
 Current repository commands are in `./dev help`; the next work is on [the status page](../plans/STATUS.md).

@@ -1371,6 +1371,7 @@ mod tests {
             "README.md",
             "docs/plans/GATE-TIME/DONE.json",
             "docs/design/maturity.json",
+            "docs/design/design-digests.json",
             ".agents/skills/thrum-engineering/SKILL.md",
             ".github/workflows/ci.yml",
             "scripts/repo_check.py",

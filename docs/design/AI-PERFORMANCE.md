@@ -75,12 +75,11 @@ feature-off savings and game semantics. Don't add every candidate backend or tec
 ### Technique register
 
 Thrum's showcase claim rests on named techniques, not on comparisons with other engines, which depend on too many
-uncontrolled factors. The register is the maturity ledger's `technique_register` list, not a new document. Each entry gives:
-* the technique and its paper or production source;
-* the owner and the recipe or device family;
-* its implementation, correctness and visual status; measured comparisons or reference results when available;
-* why it would not scale with human authors, for example per-family kernels, exhaustive variant search or
-  autotuned parameters kept current by agents.
+uncontrolled factors. The register is the maturity ledger's `techniques` list, not a new document. Each entry gives
+the technique, its paper or production source, its owner, and the id of the capability row that carries its
+implementation, correctness, visual and device status. Measured comparisons, reference results and why the technique
+would not scale with human authors (per-family kernels, exhaustive variant search, autotuned parameters kept current
+by agents) go in the work package's evidence or the owning design, which the row's pointer names.
 
 Pending and unqualified entries are allowed; they make no speed or reproduction claim. A claim to reproduce a
 paper still needs reference views and an independent check; using a technique for its look needs neither. If a measured win disappears, retire that claim and investigate
@@ -349,8 +348,8 @@ The [vision and scope document](../plans/VISION.md) owns current sequencing; the
 Start with optimization-friendly construction and evaluation hooks. Ambitious campaigns need a correct executable
 baseline and meaningful workload; no need to wait for the entire engine, and no basis yet to promise a speedup.
 This future-engine proposal does not change Broadsides' current test charter or add benchmark gates to its fast suite.
-The existing maturity ledger records the design; later evidence will distinguish local candidate, integrated result,
-agent visual review and per-target performance. More trials do not themselves increase maturity.
+The maturity ledger's rows record where each capability stands; evidence distinguishes local candidate, integrated
+result, agent visual review and per-target performance. More trials do not themselves increase maturity.
 
 ## Research basis and limits
 

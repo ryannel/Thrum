@@ -17,7 +17,7 @@ fingerprints after revision changes; the check therefore does not reuse that que
 | `./dev long-tests` | The main tier from `.config/long-tests.txt`, with a GPU required. Runs ignored long tests one binary at a time through Cargo, each device case alone and the binary's CPU cases together, and non-ignored feature-line device tests one case per process through cargo-nextest 0.9.150 or newer |
 | `./dev gpu-tests` | Run displaced device tests from `.config/device-tests.tsv` (`--workspace`, `--changed`, `-p <package>`) or the under-one-minute shared render/GPU crate check (`--short`, from `.config/shared-gpu-checks.tsv`) outside merge admission, with `--record` / `--check-proof` for pre-review proof reuse |
 | `./dev selection` | What `./dev check` would select for this checkout's change, and why |
-| `./dev check-docs` | Local Markdown links/anchors, skill metadata, maturity hashes and dependency policy |
+| `./dev check-docs` | Local Markdown links/anchors, skill metadata, the maturity ledger's shape, design digests and dependency policy |
 | `./dev check-web` | Lint the SDK, AudioWorklet, transport, V1 game, app and starter for `wasm32-unknown-unknown` |
 | `./dev check-windows` | Type-check every target of every workspace package for `x86_64-pc-windows-msvc` with stable C/C++ stand-ins outside the checkout, as `./dev check` does on macOS when the change compiles Rust (macOS) |
 | `./dev check-mobile-core` | Compile the portable core for ARM64 iOS device, iOS simulator and Android, plus the starter facade for iOS simulator |
@@ -449,12 +449,14 @@ For GAME-SDK solo save and replay, run the target cases in
 It installs the candidate tool outside the checkout and uses
 [sdk_recording_browser.mjs](scripts/sdk_recording_browser.mjs) for the two Chrome cases.
 
-Explain the result, rationale, tests actually run and remaining limits. Update the owning specification
-and maturity entry when behavior or evidence changes. Visible output is captured and checked as in the
+Explain the result, rationale, tests actually run and remaining limits. Update the owning specification when
+behavior changes, and the capability's row in the maturity ledger only when the landing changes what the row says
+([the five rules](docs/design/MATURITY.md#what-a-landing-writes)); most landings write nothing there. Visible output is captured and checked as in the
 [Thrum engineering rules](.agents/skills/thrum-engineering/references/building.md#which-claim-needs-which-evidence). The lead runs
 orchestrate's `review` command for work packages marked Ready for Review ([project settings](ORCHESTRATE.md)).
-Owner feedback is asynchronous and never blocks work. Current document hashes can be refreshed after reviewing
-the diff; this does not update historical review hashes or promote any maturity status.
+Owner feedback is asynchronous and never blocks work. Current design digests, in
+`docs/design/design-digests.json`, are refreshed by `./dev refresh-design-hashes` after reviewing the diff; this
+changes no maturity row.
 Documentation-only changes need `./dev check-docs`, not an unrelated engine test campaign.
 
 Keep compact reproducible evidence, in the working folder, with exact source/build/fixture identity. Do not commit generated

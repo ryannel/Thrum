@@ -14,6 +14,7 @@ import tomllib
 from urllib.parse import unquote, urlsplit
 
 from design_hashes import check_hashes
+import ledger as maturity_ledger
 import shape_rules
 import evidence_store
 import sim2d_profile
@@ -368,21 +369,6 @@ def check_skills(root):
         fields = dict(re.findall(r"^(name|description): (.+)$", match[1], re.M))
         if fields.get("name") != path.parent.name or not fields.get("description"):
             errors.append(f"invalid skill name/description: {path.parent.name}")
-    return errors
-
-
-def check_maturity(ledger):
-    errors = []
-    ids = [row["id"] for row in ledger["modules"]]
-    contracts = ledger["contracts"]
-    if len(ids) != len(set(ids)) or len(contracts) != len(set(contracts)):
-        errors.append("duplicate module/contract ID")
-    for row in ledger["modules"]:
-        if set(row["contracts"]) - set(contracts):
-            errors.append(f"unknown contract reference: {row['id']}")
-        for field, values in ledger["state_vocabulary"].items():
-            if field in row and row[field] not in values:
-                errors.append(f"invalid {field} for {row['id']}")
     return errors
 
 
@@ -978,9 +964,11 @@ def main():
     errors += layout_errors
     for note in notes:
         print(f"note: {note}", file=sys.stderr)
-    ledger = json.loads((ROOT / "docs/design/maturity.json").read_text(encoding="utf-8"))
-    errors += check_maturity(ledger)
-    errors += check_hashes(ROOT, ledger)
+    ledger_errors, ledger_notes = maturity_ledger.check(ROOT)
+    errors += ledger_errors
+    for note in ledger_notes:
+        print(f"note: {note}", file=sys.stderr)
+    errors += check_hashes(ROOT)
     policy = tomllib.loads((ROOT / ".config/architecture.toml").read_text(encoding="utf-8"))
     profile_packages = sim2d_profile.profile_packages(policy["packages"])
     allowed = {"thrum-core", *profile_packages}
@@ -1011,7 +999,7 @@ def main():
     if errors:
         print("\n".join(sorted(set(errors))), file=sys.stderr)
         return 1
-    print(f"Repository checks passed: {len(files)} Markdown files, {links} local links, {len(ledger['modules'])} module records, crate policy and current design hashes.")
+    print(f"Repository checks passed: {len(files)} Markdown files, {links} local links, the maturity ledger's shape, crate policy and current design hashes.")
     return 0
 
 

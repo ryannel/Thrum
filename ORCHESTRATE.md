@@ -48,6 +48,11 @@ means that tracked record. *(owner, 20 Nov 2026: provenance records are tracked 
 | ios-sim | iPhone 18 Pro simulator; function only, never speed | the iOS route | [T2 engine capture](docs/plans/T2-CAPTURE/DESIGN.md) WP2: engine output/time records; `simctl` screenshots/video corroborate simulator function/UI/lifecycle within recorded timing limits | Rotation, background and foreground |
 
 Rules for proof on these targets:
+- The maturity ledger's `device` states name these targets and `linux-host`. An item written before 19 December
+  2026 that asks the ledger to list, carry figures or link records is met by the capability's row, with its states,
+  what it waits on, its note and its pointer to the record that holds the rest; "the `E1.water` row" or "the water
+  row" in such an item means the rows of that responsibility. A landing writes to the ledger only by
+  [the five rules](docs/design/MATURITY.md#what-a-landing-writes).
 - A visual work package that claims submitted output or elapsed-time engine motion uses T2 engine capture on its
   target and names the capture mode it selects: `still`, `fixed` or `realtime` on the Mac, `fixed` or `realtime` in
   Chrome. Chrome endpoint images and `simctl` captures alone cannot prove submitted temporal output or elapsed-time
@@ -399,7 +404,9 @@ and motion records on the same release revision.
 [thrum-engineering](.agents/skills/thrum-engineering/SKILL.md) holds the engine rules for planning, building and
 reviewing. The [engine requirements](docs/design/ARCHITECTURE-BRIEF.md) map engine responsibilities. The
 shared contracts are [docs/design/CONTRACTS.md](docs/design/CONTRACTS.md), and capability status is
-[docs/design/maturity.json](docs/design/maturity.json) (implementation, correctness, visuals and device kept apart).
+[docs/design/maturity.json](docs/design/maturity.json): one row for each capability, with implementation,
+correctness, visuals and device kept apart. A landing writes to it by
+[the five rules](docs/design/MATURITY.md#what-a-landing-writes).
 Scratch goes in `tmp/<task>/`, under [the storage rules](docs/ASSET-LIFECYCLE.md).
 
 Some items need a fresh reader, for example CREATOR's WP3.1: an agent that has opened only the documents the item

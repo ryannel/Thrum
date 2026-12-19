@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 import design_hashes
+import ledger
 import repo_check
 import sdk_release_name
 import sim2d_profile
@@ -705,13 +706,176 @@ class RepositoryChecks(unittest.TestCase):
             file = root / "docs/design/spec.md"
             file.parent.mkdir(parents=True)
             file.write_text("selected mechanism")
-            ledger = {"hash": design_hashes.digest(file), "reviewed_hash": "historical"}
-            before = copy.deepcopy(ledger)
-            with patch.object(design_hashes, "current_slots", lambda value: [(value, "hash", "spec.md")]):
-                self.assertEqual(design_hashes.check_hashes(root, ledger), [])
-                file.write_text("changed mechanism")
-                self.assertEqual(design_hashes.check_hashes(root, ledger), ["stale current design digest: spec.md"])
-            self.assertEqual(ledger, before)
+            digests = {"spec.md": design_hashes.digest(file)}
+            (root / design_hashes.DIGESTS).write_text(design_hashes.render(digests))
+            before = (root / design_hashes.DIGESTS).read_text()
+            self.assertEqual(design_hashes.check_hashes(root), [])
+            file.write_text("changed mechanism")
+            errors = design_hashes.check_hashes(root)
+            self.assertEqual(len(errors), 1)
+            self.assertTrue(errors[0].startswith("stale current design digest: spec.md"), errors)
+            self.assertEqual((root / design_hashes.DIGESTS).read_text(), before)
+
+
+class LedgerShape(unittest.TestCase):
+    """Each fault the compact maturity ledger's check refuses, on a ledger right but for that fault."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        plans = self.root / "docs/plans/SKY"
+        plans.mkdir(parents=True)
+        packages = [{"id": "WP1", "status": "done", "items": []}, {"id": "WP2", "status": "parked", "items": []},
+                    {"id": "WP3", "status": "not_started", "items": []}]
+        (plans / "DONE.json").write_text(json.dumps({"module": "SKY", "work_packages": packages}))
+        (plans / "RECORD.json").write_text(json.dumps({"work_packages": {"WP1": {"done": {"by": "review"}}}}))
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def ledger(self):
+        return {
+            "schema_version": 2, "reading": "One row for each capability.",
+            "targets": ["mac-metal", "chrome-webgpu"], "state_vocabulary": copy.deepcopy(ledger.VOCABULARY),
+            "responsibilities": [{"id": "E1", "name": "Environment", "design": "modules/ENVIRONMENT.md"}],
+            "capabilities": [
+                {"id": "clear_sky", "name": "A clear sky", "responsibility": "E1", "modules": ["SKY"],
+                 "implementation": "partial", "correctness": "passed", "visuals": "inspected",
+                 "device": {"mac-metal": "under_load"}, "rests_on": ["SKY:WP1"], "waits_on": ["SKY:WP3 measures it in Chrome"]},
+                {"id": "night_sky", "name": "A night sky", "responsibility": "E1", "modules": [],
+                 "implementation": "not_started", "correctness": "not_run", "visuals": "not_reviewed",
+                 "device": {}, "rests_on": []}],
+            "techniques": [{"technique": "Analytic sky", "source": "https://example.org", "owner": "render",
+                            "capability": "clear_sky"}],
+        }
+
+    def faults(self, value, text=None):
+        return ledger.check(self.root, ledger.layout(value) if text is None else text)[0]
+
+    def refused(self, value, *words, text=None):
+        errors = self.faults(value, text)
+        self.assertTrue(errors, "the fault was not refused")
+        joined = "\n".join(errors)
+        for word in words:
+            self.assertIn(word, joined)
+        return joined
+
+    def test_ledger_right_but_for_nothing_passes(self):
+        self.assertEqual(self.faults(self.ledger()), [])
+
+    def test_ledger_refuses_top_level_key_outside_the_seven(self):
+        value = self.ledger()
+        value["history"] = ["landed"]
+        self.refused(value, "top-level key history", "the ledger holds only")
+
+    def test_ledger_refuses_key_of_the_old_shape_with_the_five_rules(self):
+        value = self.ledger()
+        value["water_in_play"] = {"scope": "a landing entry"}
+        self.refused(value, "water_in_play", "five rules", "MATURITY.md")
+        value = self.ledger()
+        value["capabilities"][0]["status_record"] = "Done by review"
+        self.refused(value, "clear_sky", "status_record", "five rules")
+
+    def test_ledger_refuses_row_field_outside_the_eleven(self):
+        value = self.ledger()
+        value["capabilities"][0]["colour"] = "blue"
+        self.refused(value, "maturity row clear_sky", "colour", "use only")
+
+    def test_ledger_refuses_row_missing_a_required_field(self):
+        value = self.ledger()
+        del value["capabilities"][0]["visuals"]
+        self.refused(value, "maturity row clear_sky", "visuals is missing")
+
+    def test_ledger_refuses_state_outside_the_vocabulary(self):
+        value = self.ledger()
+        value["capabilities"][0]["correctness"] = "mostly"
+        self.refused(value, "maturity row clear_sky", "'mostly' is not a state", "passed")
+        value = self.ledger()
+        value["capabilities"][0]["device"]["mac-metal"] = "fast"
+        self.refused(value, "maturity row clear_sky", "'fast'", "under_load")
+
+    def test_ledger_refuses_device_target_outside_targets(self):
+        value = self.ledger()
+        value["capabilities"][0]["device"]["iphone"] = "function_only"
+        self.refused(value, "maturity row clear_sky", "'iphone' is not in targets", "mac-metal")
+
+    def test_ledger_refuses_row_over_800_characters(self):
+        value = self.ledger()
+        value["capabilities"][0]["note"] = "x" * 800
+        self.refused(value, "maturity row clear_sky", "over 800", "shorten the note")
+
+    def test_ledger_refuses_technique_over_400_characters(self):
+        value = self.ledger()
+        value["techniques"][0]["technique"] = "y" * 400
+        self.refused(value, "over 400", "shorten it")
+
+    def test_ledger_refuses_technique_naming_no_row(self):
+        value = self.ledger()
+        value["techniques"][0]["capability"] = "sunsets"
+        self.refused(value, "'sunsets' is no row", "name the id of the row")
+
+    def test_ledger_refuses_file_over_50000_bytes(self):
+        value = self.ledger()
+        row = value["capabilities"][1]
+        value["capabilities"] += [dict(row, id=f"night_sky_{n}", note="z" * 560) for n in range(80)]
+        self.assertTrue(all(len(json.dumps(r)) <= 800 for r in value["capabilities"]))
+        self.refused(value, "over 50000", "merge rows that stand alike")
+
+    def test_ledger_refuses_id_used_twice(self):
+        value = self.ledger()
+        value["capabilities"][1]["id"] = "clear_sky"
+        self.refused(value, "maturity row clear_sky", "used twice", "another id")
+
+    def test_ledger_refuses_responsibility_not_listed(self):
+        value = self.ledger()
+        value["capabilities"][0]["responsibility"] = "Z9"
+        self.refused(value, "maturity row clear_sky", "'Z9' is not listed", "from responsibilities")
+
+    def test_ledger_refuses_pointer_to_a_work_package_no_done_when_has(self):
+        value = self.ledger()
+        value["capabilities"][0]["rests_on"] = ["SKY:WP9"]
+        self.refused(value, "maturity row clear_sky", "SKY:WP9 is a work package no done-when file has")
+        value = self.ledger()
+        value["capabilities"][0]["waits_on"] = ["RAIN:WP1 settles the wet look"]
+        self.refused(value, "maturity row clear_sky", "RAIN:WP1")
+        value = self.ledger()
+        value["capabilities"][0]["rests_on"] = ["1b7647014"]
+        self.assertEqual(self.faults(value), [])
+
+    def test_ledger_refuses_a_layout_other_than_the_one_layout(self):
+        value = self.ledger()
+        self.refused(value, "not in the one layout", "ledger.py --layout", text=json.dumps(value, indent=2) + "\n")
+
+    def test_ledger_layout_puts_each_row_on_a_line_and_leaves_a_laid_out_file_as_it_is(self):
+        text = ledger.layout(self.ledger())
+        lines = text.splitlines()
+        rows = [line for line in lines if line.startswith('{"id": ') and '"rests_on"' in line]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(lines[lines.index(rows[0]) + 1], "")
+        path = self.root / ledger.LEDGER
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+        with patch.object(ledger, "ROOT", self.root):
+            self.assertEqual(ledger.main(["--layout"]), 0)
+        self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_ledger_notes_a_done_wait_and_a_parked_pointer_without_failing(self):
+        value = self.ledger()
+        value["capabilities"][0]["waits_on"] = ["SKY:WP1 measures it in Chrome"]
+        value["capabilities"][0]["rests_on"] = ["SKY:WP1", "SKY:WP2"]
+        errors, notes = ledger.check(self.root, ledger.layout(value))
+        self.assertEqual(errors, [])
+        self.assertTrue(any("waits_on SKY:WP1 is Done" in note for note in notes), notes)
+        self.assertTrue(any("SKY:WP2, which is parked" in note for note in notes), notes)
+
+    def test_ledger_faults_do_not_read_records(self):
+        value = self.ledger()
+        (self.root / "docs/plans/SKY/RECORD.json").unlink()
+        self.assertEqual(self.faults(value), [])
+
+    def test_landed_ledger_holds_its_shape(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(ledger.check(root)[0], [])
 
 
 def load_tests(loader, suite, _pattern):
