@@ -21,7 +21,7 @@ out of Git.
 | `thrum export --mac` | `<game>.app`, with the game and its cooked store inside | Double-click it. Copy it to another folder or another of your Macs |
 | `thrum export --web` | `index.html`, the game's `.wasm` and script, the cooked store as plain files, and the sound mix when the game has sound | Put the folder on any static web host, under any path, and send the link |
 | `thrum export --ios` | An Xcode project with the game built for iPhones and for the simulator | Open it in Xcode, or build it with `xcodebuild` |
-| `thrum export --server` | `host/host`, the game's windowless match host for Linux | Put the `host/` folder in a match service's package |
+| `thrum export --server` | A `host/` folder with the game's windowless match host for Linux, `host/game`, and the `host/host` a match service starts | Put the `host/` folder in a match service's package |
 
 The folder also holds `.thrum-export.json`: what was built, by which tool, with which of the SDK's
 features, and the size of each part.
@@ -100,8 +100,9 @@ package with its own container recipe: put the exported `host/` folder in the pa
 package's addresses, and start it. [Hosting matches](../MATCH-HOSTING.md) explains the package, its
 settings, the HTTPS proxy in front of it and the ports players reach.
 
-The host keeps the service's launch contract on its own: it binds the address it is given, reports its
-ticket, and ends when its match is empty or over. To keep a record of a match's confirmed ticks for
+The host keeps the service's launch contract on its own: `host/host` passes the settings the service gives
+it on to `host/game`, which binds the address it is given, reports its ticket, and ends when its match is
+empty or over. To keep a record of a match's confirmed ticks for
 diagnosis, set `THRUM_HOST_TRACE` in the package's settings to a file the host may write, such as
 `/tmp/host-trace.jsonl`.
 

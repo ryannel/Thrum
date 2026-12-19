@@ -620,8 +620,8 @@ impl Game {
     /// Enable the `multiplayer` feature and disable the game's renderer feature for this binary.
     ///
     /// Started by a match service with `THRUM_HOST_BIND`, `THRUM_HOST_EMPTY_SECONDS` and
-    /// `THRUM_HOST_LONGEST_SECONDS`, which `thrum serve` passes on as launch options and an exported
-    /// host reads from its environment, it keeps the launch contract instead: it binds that address,
+    /// `THRUM_HOST_LONGEST_SECONDS`, which `thrum serve` and an exported host's launcher pass on as
+    /// launch options, it keeps the launch contract instead: it binds that address,
     /// reports its ticket and rule-set identity as its first line of JSON, keeps its saves in
     /// memory, and ends itself when its input closes, after the empty time and at the longest time.
     ///
@@ -641,14 +641,7 @@ impl Game {
             .ok_or_else(|| Error::invalid("match host", "the game has no checked rules module"))?
             .package();
         let options = ServeOptions::from_args(std::env::args_os().skip(1))?;
-        // `thrum serve` passes the contract on as launch options. An exported host started by the
-        // match service directly, with no arguments, reads the same three values from its
-        // environment, as the service gives them.
-        let contract = if options.contract.is_empty() {
-            contract::LaunchContract::read(|name| std::env::var_os(contract::environment(name)))?
-        } else {
-            contract::LaunchContract::read(|name| options.contract.get(name).cloned())?
-        };
+        let contract = contract::LaunchContract::read(|name| options.contract.get(name).cloned())?;
         // A contract host reads no slot and writes none: its saves end with its process.
         self.description.save_setup.backend = if contract.is_some() {
             crate::save::Backend::Memory
@@ -668,11 +661,8 @@ impl Game {
         {
             host.report = Some(super::service::rule_set_hex(mode_identity(identity, false)));
         }
-        // An exported host, started with no arguments, takes its match trace's file from
-        // `THRUM_HOST_TRACE`, which an operator sets to diagnose a match.
         let mut trace = options
             .trace
-            .or_else(|| std::env::var_os("THRUM_HOST_TRACE").map(std::path::PathBuf::from))
             .map(std::fs::File::create)
             .transpose()
             .map_err(drive::link_error)?;

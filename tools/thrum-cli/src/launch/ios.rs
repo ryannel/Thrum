@@ -144,7 +144,10 @@ fn build_ios_rlib(
             .arg("--release")
             .env("CARGO_ENCODED_RUSTFLAGS", remaps.join("\x1f"))
             .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo")
-            .env(format!("CFLAGS_{}", variant.target.replace('-', "_")), c_remaps(remaps));
+            .env(
+                format!("CFLAGS_{}", variant.target.replace('-', "_")),
+                c_remaps(remaps),
+            );
     } else {
         cargo.assets.apply(&mut build);
     }

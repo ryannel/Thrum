@@ -27,34 +27,86 @@ pub(super) fn export(
     let package = text(plan.cargo.game, "name")?;
     let host = folder.join("host");
     fs::create_dir_all(&host)?;
-    let program = host.join("host");
+    let program = host.join("game");
+    let launcher = host.join("host");
     let platform = if std::env::consts::ARCH == "aarch64" {
         "linux/arm64"
     } else {
         "linux/amd64"
     };
-    if cfg!(target_os = "linux") {
+    // The launcher's source sits in the export folder while it builds, so the container sees it.
+    let source = folder.join(LAUNCHER_SOURCE);
+    fs::write(&source, LAUNCHER)?;
+    let built = if cfg!(target_os = "linux") {
         let mut build = plan.cargo_build(ExportTarget::Server, None);
         build
             .args(["-p", package, "--bin", &binary])
             .env("THRUM_SDK_CONTENT_JSON", plan.content()?);
         let executable = plan.built(&mut build, "bin", None)?;
         fs::copy(executable, &program)?;
+        let mut rustc = Command::new(&plan.cargo.compiler);
+        rustc
+            .args(launcher_flags(
+                folder.to_str().ok_or("a non-UTF-8 export folder")?,
+            ))
+            .arg("-o")
+            .arg(&launcher)
+            .arg(&source);
+        let output = rustc.output()?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "the host's launcher did not build:\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            )
+            .into())
+        }
     } else {
-        in_container(plan, package, &binary, platform, folder, environment)?;
-        fs::rename(folder.join("built-host"), &program)?;
-    }
+        in_container(plan, package, &binary, platform, folder, environment).and_then(|()| {
+            fs::rename(folder.join("built-host"), &program)?;
+            fs::rename(folder.join("built-launcher"), &launcher)?;
+            Ok(())
+        })
+    };
+    drop(fs::remove_file(&source));
+    built?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
+        for file in [&program, &launcher] {
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
+        }
     }
     // The windowless host draws nothing, so it reads no cooked store: its catalog, content and
-    // rules' pass are compiled in, and `host/host` is the whole folder.
+    // rules' pass are compiled in. `host/host` is what a match service starts: it passes the
+    // launch contract from its environment to `host/game` as launch options, as `thrum serve`
+    // does, so the engine itself reads no environment.
     Ok(json!({
         "platform": platform,
-        "artifacts": {"host/host": fs::metadata(&program)?.len()},
+        "artifacts": {
+            "host/host": fs::metadata(&launcher)?.len(),
+            "host/game": fs::metadata(&program)?.len(),
+        },
     }))
+}
+
+/// The launcher's source, which the export builds beside the game's host.
+const LAUNCHER: &str = include_str!("../../support/host_launcher.rs.in");
+const LAUNCHER_SOURCE: &str = ".host-launcher.rs";
+
+/// Rustc's options for the launcher: small, with no symbols and no path of the folder it built in.
+fn launcher_flags(folder: &str) -> Vec<String> {
+    [
+        "--edition=2024",
+        "-Copt-level=s",
+        "-Cstrip=symbols",
+        "-Cpanic=abort",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .chain([format!("--remap-path-prefix={folder}=host")])
+    .collect()
 }
 
 /// Cargo's home in the official Rust images.
@@ -174,7 +226,10 @@ fn in_container(
             &image,
             "sh",
             "-ec",
-            "cargo \"$@\" >/dev/null && cp \"/target/release/$THRUM_EXPORT_BINARY\" /export/built-host",
+            &format!(
+                "cargo \"$@\" >/dev/null && cp \"/target/release/$THRUM_EXPORT_BINARY\" /export/built-host && rustc {} -o /export/built-launcher /export/{LAUNCHER_SOURCE}",
+                launcher_flags("/export").join(" ")
+            ),
             "cargo",
         ])
         .args(build.get_args())

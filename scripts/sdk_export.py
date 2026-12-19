@@ -562,14 +562,16 @@ def server_package(state, output):
         linux.run("docker", "exec", cid, "sh", "-ec",
                   "python3 scripts/package_match_hosting.py /package --host-dir /export-host")
         (output / "linux-host-info.txt").write_text(linux.docker(
-            "exec", cid, "sh", "-ec", "git rev-parse HEAD; file /package/host/host; ldd /package/host/host") + "\n")
+            "exec", cid, "sh", "-ec", "git rev-parse HEAD; file /package/host/host /package/host/game; ldd /package/host/host /package/host/game") + "\n")
         package = folder / "package"
         linux.run("docker", "cp", f"{cid}:/package", package)
-    exported = Path(state["exports"]["server"]) / "host/host"
-    assert sha256(package / "host/host") == sha256(exported), "the package's host differs from the export's"
+    exported = Path(state["exports"]["server"]) / "host"
+    for name in ("host", "game"):
+        assert sha256(package / "host" / name) == sha256(exported / name), f"the package's host/{name} differs from the export's"
     listing = sorted(str(path.relative_to(package)) for path in package.rglob("*"))
-    write_json(output / "package.json", {"listing": listing, "host_sha256": sha256(exported),
-                                         "host_bytes": exported.stat().st_size, "builder": image})
+    write_json(output / "package.json", {"listing": listing, "builder": image,
+                                         "sha256": {name: sha256(exported / name) for name in ("host", "game")},
+                                         "bytes": {name: (exported / name).stat().st_size for name in ("host", "game")}})
     return package
 
 

@@ -278,6 +278,21 @@ The first proof plays a ten-minute three-player match through the relay, with a 
 tab. The second captures the lobby's code display, its waiting and refusal lines, and the busy and
 unreadable lines while slow senders fill the service.
 
+## Reproduce the export proofs
+
+[`scripts/sdk_export.py`](../scripts/sdk_export.py) exports a game made with `thrum new --template multiplayer`
+four ways, then runs each export from a copy with the game's folder and the engine's checkout out of reach.
+Records go under `.orchestrate/evidence/GAME-SDK/WP27/`. Run `artifacts` first: it builds the four exports the
+other three play. `server` places the exported `host/` folder in this service's operator package, starts it
+under its Linux container recipe with Docker, and plays a match on it from the exported Mac app and Chrome.
+
+```sh
+python3 scripts/sdk_export.py artifacts
+python3 scripts/sdk_export.py mac-web
+python3 scripts/sdk_export.py ios
+python3 scripts/sdk_export.py server
+```
+
 ## Local Google Cloud restart proof
 
 `THRUM_MATCH_GOOGLE_CLOUD` selects the local Compute Engine launcher instead of the one-machine launcher.

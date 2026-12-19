@@ -373,6 +373,7 @@ thrum-audio::it	record::recent_outcomes_are_retained_across_both_producers	cpu	w
 thrum-audio::it	record::same_event_two_plays_are_matched_by_play_number	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-audio::it	record::sound_table_errors_are_typed_and_leave_existing_sample_intact	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-cli	catalog::tests::catalog_lists_frames_clips_and_tiles	cpu	workspace	tools/thrum-cli/src/catalog.rs
+thrum-cli	launch::ios::tests::c_objects_take_the_exports_path_remaps_in_order	cpu	workspace	tools/thrum-cli/src/launch/ios.rs
 thrum-cli	launch::live::tests::reload_keeps_compiler_findings_addressable	cpu	workspace	tools/thrum-cli/src/launch/live.rs
 thrum-cli	launch::profile::tests::only_the_encoder_and_web_sdk_edges_are_tuned	cpu	workspace	tools/thrum-cli/src/launch/profile.rs
 thrum-cli	launch::profile::tests::respect_custom_package_profiles_without_retrying_a_rust_error	cpu	workspace	tools/thrum-cli/src/launch/profile.rs
@@ -3969,6 +3970,11 @@ thrum-cli::it	code_reload_world::missing_record_missing_map_and_changed_prefab_r
 thrum-cli::it	code_reload_world::non_first_scene_data_enum_and_scene_rename_fallback	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
 thrum-cli::it	code_reload_world::queued_choices_with_offers_and_all_players_bot_offer_reload	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
 thrum-cli::it	code_reload_world::three_phase_clock_continuation_phase_insertion_and_resume_scene	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	export_guards::dev_feature_refused	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
+thrum-cli::it	export_guards::exported_game	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
+thrum-cli::it	export_guards::failing_rules_check_refused	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
+thrum-cli::it	export_guards::release_closure_has_no_dev	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
+thrum-cli::it	export_guards::stale_catalog_refused	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
 thrum-cli::it	match_invites::host_yields_a_code_and_two_peers_join_by_it	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
 thrum-cli::it	match_invites::another_build_is_refused_before_a_link_opens	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
 thrum-cli::it	match_invites::a_restart_inside_grace_returns_to_the_seat_and_score_and_after_grace_is_a_new_stay	cpu	workspace	tools/thrum-cli/tests/match_invites.rs

@@ -1,0 +1,34 @@
+//! An exported match host's `host/host`. A match service starts it with the launch contract in
+//! its environment; it passes the contract on to the game's own program, `host/game`, as the
+//! launch options `thrum serve` gives, and becomes that program, so the service keeps one
+//! process, its id, its input and its output.
+
+use std::{env, os::unix::process::CommandExt as _, process::Command, process::ExitCode};
+
+/// Each launch setting the environment may carry, and the option that passes it on.
+const OPTIONS: [(&str, &str); 4] = [
+    ("THRUM_HOST_BIND", "--thrum-host-bind"),
+    ("THRUM_HOST_EMPTY_SECONDS", "--thrum-host-empty-seconds"),
+    ("THRUM_HOST_LONGEST_SECONDS", "--thrum-host-longest-seconds"),
+    ("THRUM_HOST_TRACE", "--thrum-match-trace"),
+];
+
+fn main() -> ExitCode {
+    let game = match env::current_exe() {
+        Ok(path) => path.with_file_name("game"),
+        Err(error) => {
+            eprintln!("host: could not find its own folder: {error}");
+            return ExitCode::from(127);
+        }
+    };
+    let mut command = Command::new(&game);
+    for (name, option) in OPTIONS {
+        if let Some(value) = env::var_os(name) {
+            command.arg(option).arg(value);
+        }
+    }
+    command.args(env::args_os().skip(1));
+    let error = command.exec();
+    eprintln!("host: could not start {}: {error}", game.display());
+    ExitCode::from(127)
+}

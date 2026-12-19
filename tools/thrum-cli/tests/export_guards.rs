@@ -103,12 +103,7 @@ wgpu-hal = {{ path = {hal} }}
     /// child process, as the tool runs there.
     fn export(&self, target: &str) -> (bool, String) {
         let output = Command::new(std::env::current_exe().expect("locate the test program"))
-            .args([
-                "--ignored",
-                "--exact",
-                "export_guards::exported_game",
-                "--nocapture",
-            ])
+            .args(["--exact", "export_guards::exported_game", "--nocapture"])
             .current_dir(&self.0)
             .env("CARGO_TARGET_DIR", self.0.join("target"))
             .env("THRUM_TEST_EXPORT_TARGET", target)
@@ -127,9 +122,8 @@ wgpu-hal = {{ path = {hal} }}
 
 const GAME: &str = "pub fn game() -> thrum::Game { thrum::Game::new(\"Exported\") }\n";
 
-/// The child process's side of [`Game::export`].
+/// The child process's side of [`Game::export`]; run without its target, it does nothing.
 #[test]
-#[ignore = "the child process of the export guards"]
 fn exported_game() -> ExitCode {
     let Some(target) = std::env::var_os("THRUM_TEST_EXPORT_TARGET") else {
         return ExitCode::SUCCESS;
