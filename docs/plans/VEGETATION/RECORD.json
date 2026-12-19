@@ -366,7 +366,35 @@
     },
     "WP9": {
       "definitions": "9458939981e4c78d2719d8dc248f3e496b99bcf2b504d5dbcc3a8552f06aa687",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "1187cf81f393a61570432cc34c2ae9fb7dab3bbf",
+          "review": ".orchestrate/evidence/VEGETATION/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "pass"
+          },
+          "summary": "WP9 passes. The one-line change in the shared forward material lifts a smooth normal that sits behind the view on either face of two-sided foliage. It makes both foliage draws match their rigid front and rear controls exactly (largest level difference 0) through the generated Metal orbit, which I re-ran at this commit. On both targets it removes the black patches on sprays and trunks: with the old guard rebuilt on Chrome, every frame had near-black patches, covering up to 8% of the frame. Leaves now stay smoothly lit through both walking turns, the upward pass and the white orbit, while tips move with the wind and trunks hold. The remaining gaps against the Mount Shann bar belong to planned work or content and are listed as Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 232884,
+            "cached": 15866500,
+            "output": 57843,
+            "cost_usd": 6.192376,
+            "turns": 1
+          },
+          "at": "2026-12-19T23:43:03Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "A rendering defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
@@ -398,6 +426,13 @@
           "cost_usd": 14.209122,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "1187cf81f393a61570432cc34c2ae9fb7dab3bbf",
+        "review": ".orchestrate/evidence/VEGETATION/WP9-review.md",
+        "checked": "5c845140a88ed281d12282b94f566575b6f2a920",
+        "at": "2026-12-19T23:43:03Z"
       }
     },
     "WP10": {

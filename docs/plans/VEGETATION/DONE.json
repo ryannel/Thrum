@@ -157,7 +157,7 @@
     {
       "id": "WP9",
       "name": "Leaves stay lit as the viewer turns past either side",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -179,7 +179,9 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP9/record/record.json; .orchestrate/evidence/VEGETATION/WP9/cost.json; .orchestrate/evidence/VEGETATION/WP9/verify.py",
-          "check": "python3 .orchestrate/evidence/VEGETATION/WP9/verify.py"
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP9/verify.py",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP9-review.md"
         },
         {
           "id": "WP9.2",
@@ -188,8 +190,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP9/mac-metal/; .orchestrate/evidence/VEGETATION/WP9/review/; .orchestrate/evidence/VEGETATION/WP9/inspection.md",
           "inspect": "On mac-metal, watch the realtime walking turn in both directions and the upward pass under the moving branch, then step through both faces of the white orbit and compare rigid and flat controls. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. In cutout and opaque draws do smooth gradients survive on both faces without black bands, flashes or a sudden reversal as the view turns? 3. Do tips keep moving with the wind through the turn while roots hold and cutout holes stay open?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP9-review.md"
         },
         {
           "id": "WP9.3",
@@ -198,8 +200,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP9/chrome-webgpu/; .orchestrate/evidence/VEGETATION/WP9/review/; .orchestrate/evidence/VEGETATION/WP9/inspection.md",
           "inspect": "On chrome-webgpu, watch the realtime walking turn in both directions and the upward pass under the moving branch, then step through both faces of the white orbit and compare rigid and flat controls. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. In cutout and opaque draws do smooth gradients survive on both faces without black bands, flashes or a sudden reversal as the view turns? 3. Do tips keep moving with the wind through the turn while roots hold and cutout holes stay open?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP9-review.md"
         }
       ],
       "failed_reviews": 0,
