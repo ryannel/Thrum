@@ -2194,6 +2194,10 @@ def pointer(output, observer, program, stage):
             wait(lambda: watch.events("ready"), "the pointer observer")
             time.sleep(1.0)
             origin = watch.events("pointer")[-1]
+            if before["front_app"] == "com.apple.loginwindow":
+                # The panel slept at the start (loginwindow is frontmost then) and the game's lease woke it, so
+                # the owner's frontmost application and key window are the ones in front just before the move.
+                before = front(observer)
             moved_at = time.time()
             warp(centre)
             shared_id = shared_screen["id"]
@@ -2222,7 +2226,8 @@ def pointer(output, observer, program, stage):
     assert on_shared, ("the observer never saw the pointer on the shared display", after[:40])
     assert returned_s <= POINTER_RETURN_S, (returned_s, after[:40])
     final = next(row for row in rows if row["unix"] > put_back_at + 0.02)
-    assert (round(final["x"]), round(final["y"])) == (round(origin["x"]), round(origin["y"])), (origin, final)
+    # A warp lands on a whole point, so the pointer is back where it was when it is within one point of it.
+    assert abs(final["x"] - origin["x"]) < 1 and abs(final["y"] - origin["y"]) < 1, (origin, final)
     assert all(row["owner_windows"] == 0 for row in rows), "the pointer guard owns a window"
     presents = [t + (r["unix"] - r["elapsed"]) for r in profile_rows(game["dest"]) for t in r["presents"]]
     buckets = [sum(moved_at - 2.5 + 0.5 * i <= t < moved_at - 2.0 + 0.5 * i for t in presents) for i in range(10)]
