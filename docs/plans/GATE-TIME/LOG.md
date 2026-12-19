@@ -808,3 +808,11 @@
   hold after the build); a settings-line `long-tests` run on the real list (exit 0, 32 holds after the build:
   each of the 26 long device cases and 6 device feature lines, longest 625 s, 1,021 s of queue waits) in the [evidence record](../../../.orchestrate/evidence/GATE-TIME/WP41/record.md).
   The lead fast-forwards the main checkout for the new `long-tests` line.
+- 2026-12-19 WP42 built. `tools/xtask/src/retrace.rs`: a failing run of `gpu-tests --workspace`, `long-tests` or
+  `check-all` records what failed (device cases; long binaries, their cases and feature lines; steps, the tests
+  step by its CPU cases) and whether it ran everything else. A run on that commit or an ancestor takes only those
+  and prints a `retrace:` line; on the failing commit a pass writes the entry only when the first run was whole,
+  a failure leaves the record unchanged; on an ancestor nothing is written; an absent item counts as passing; a
+  record naming nothing keeps WP40's whole run; `--whole` runs everything. Verified: twelve `retrace` scratch
+  tests covering WP42.1 (1)–(8) for all three commands through the real narrowing code. Not verified: a real
+  narrowed run on main (the script's next failure will be the first). [Evidence](../../../.orchestrate/evidence/GATE-TIME/WP42/record.md).
