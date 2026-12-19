@@ -120,7 +120,7 @@ fn plants(first: u64, x: f32) -> Vec<FoliageInstance> {
         .collect()
 }
 
-fn crown(species: &str, x: f32) -> CrownImpostorBatch {
+fn crown(species: &str, id: u64, x: f32) -> CrownImpostorBatch {
     let table = CrownViewTable::new(
         [0.0, 1.0, 0.0],
         [128, 128],
@@ -141,7 +141,7 @@ fn crown(species: &str, x: f32) -> CrownImpostorBatch {
         data_atlas: CROWN_DATA.into(),
         view_table: Arc::new(table),
         instances: vec![FoliageInstance {
-            id: 0x7_0000 + u64::from(species.len() as u32),
+            id,
             root: [x, 0.0, -6.0],
             scale: 1.0,
             yaw_degrees: 0.0,
@@ -158,7 +158,7 @@ fn crown(species: &str, x: f32) -> CrownImpostorBatch {
 
 struct Store {
     _scratch: Scratch,
-    store: AssetStore,
+    assets: AssetStore,
     cas: Cas,
     original: Head,
 }
@@ -197,7 +197,7 @@ fn cook() -> Store {
     let cas = Cas::open(store.root(), Durability::Process).expect("store");
     Store {
         _scratch: scratch,
-        store,
+        assets: store,
         cas,
         original,
     }
@@ -206,9 +206,9 @@ fn cook() -> Store {
 impl Store {
     /// The product `name` resolves to for `choice`, its bytes derived from the authored size.
     fn expected(&self, head: &Head, name: &str, choice: &[Profile]) -> (ContentHash, u64) {
-        let manifest = self.store.load_manifest(head).expect("manifest");
+        let manifest = self.assets.load_manifest(head).expect("manifest");
         let entry = manifest.resolve(name, choice).expect("resolved product");
-        let product = Ktx2::open(self.store.map(&entry.product).expect("mapped")).expect("ktx2");
+        let product = Ktx2::open(self.assets.map(&entry.product).expect("mapped")).expect("ktx2");
         let size = authored(name);
         let depth = if product.is_3d() { size } else { 1 };
         let layers = product.array_layers().max(1);
@@ -294,7 +294,7 @@ fn config(store: &Path, opened: &thrum_test_support::Opened) -> CookedConfig {
         )
         .driven_by(move |_| *rest.lock().expect("pose")),
     ];
-    config.crown_impostors = vec![crown("near", -2.0), crown("far", 2.0)];
+    config.crown_impostors = vec![crown("near", 0x7_1000, -2.0), crown("far", 0x7_1001, 2.0)];
     config.volume = Some(VolumePlacement {
         name: VOLUME.into(),
         transform: glam::Mat4::from_scale_rotation_translation(
@@ -444,7 +444,7 @@ pub(super) fn draw_residency_matches_independent_sums_on_metal() {
     };
     let fixture = cook();
     let opened = open(&gpu, 1, true, wgpu::Features::empty());
-    let mut running = host(&opened, config(fixture.store.root(), &opened));
+    let mut running = host(&opened, config(fixture.assets.root(), &opened));
     let original = fixture.original;
     running.until("first generation drawn", |stats| {
         assert!(stats.errors.is_empty(), "{:?}", stats.errors);
@@ -461,14 +461,14 @@ pub(super) fn draw_residency_matches_independent_sums_on_metal() {
     let (distinct, atlas) = expected(&fixture, &original, &choice, MASK2);
     let total = sum(&distinct);
     let unused = fixture.expected(&original, UNUSED, &choice);
-    println!("residency: choice {choice:?}");
+    eprintln!("residency: choice {choice:?}");
     for (hash, (bytes, roles)) in &distinct {
-        println!(
+        eprintln!(
             "residency: {} {bytes} bytes bound as {roles:?}",
             &hash.to_hex()[..12]
         );
     }
-    println!(
+    eprintln!(
         "residency: unused lease {} bytes excluded; expected total {total}",
         unused.1
     );
@@ -501,7 +501,7 @@ pub(super) fn draw_residency_matches_independent_sums_on_metal() {
             stats.draw_residency.sampled_textures, total,
             "submitted total"
         );
-        println!(
+        eprintln!(
             "residency: generation {} drawn: total {} = expected {total}; atlas breakdown {atlas}; {} forward foliage, {} impostor and {} rigid draws",
             original.generation,
             stats.draw_residency.sampled_textures,
@@ -527,7 +527,7 @@ pub(super) fn draw_residency_matches_independent_sums_on_metal() {
             "everything culled"
         );
         assert_eq!(stats.draw_residency.sampled_textures, total, "culled total");
-        println!("residency: culled frames keep {total}");
+        eprintln!("residency: culled frames keep {total}");
     }
     *running.camera.0.lock().expect("camera") = view([0.0, 2.0, 4.0], [0.0, 0.5, -2.0]);
 
@@ -551,7 +551,7 @@ pub(super) fn draw_residency_matches_independent_sums_on_metal() {
             stats.draw_residency.sampled_textures, total,
             "discarded edit total"
         );
-        println!(
+        eprintln!(
             "residency: discarded generation {} keeps {total}",
             failing.generation
         );
@@ -561,12 +561,12 @@ pub(super) fn draw_residency_matches_independent_sums_on_metal() {
     let small = fixture.expected(&original, SMALL, &choice);
     let replacement = fixture.publish(failing.generation + 1, |entry| {
         if entry.name == MASK2 {
-            let manifest = fixture.store.load_manifest(&original).expect("manifest");
+            let manifest = fixture.assets.load_manifest(&original).expect("manifest");
             let swapped = manifest
                 .resolve(SMALL, &[entry.profile])
                 .expect("small variant");
             ManifestEdit::Replace(
-                fs::read(fixture.store.product_path(&swapped.product)).expect("small bytes"),
+                fs::read(fixture.assets.product_path(&swapped.product)).expect("small bytes"),
             )
         } else {
             ManifestEdit::Keep
@@ -596,7 +596,7 @@ pub(super) fn draw_residency_matches_independent_sums_on_metal() {
         "{:?}",
         stats.errors
     );
-    println!(
+    eprintln!(
         "residency: replacement generation {} total {} = {total} - {old_mask} + {}",
         replacement.generation, stats.draw_residency.sampled_textures, small.1
     );

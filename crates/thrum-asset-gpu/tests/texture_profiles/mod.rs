@@ -9,7 +9,8 @@
 mod errors;
 #[cfg(test)]
 mod recovery;
-#[cfg(all(test, feature = "draw-probe"))]
+#[cfg(test)]
+#[cfg(feature = "draw-probe")]
 mod residency;
 #[cfg(test)]
 mod selection;
@@ -26,10 +27,9 @@ fn texture_profiles_select_recover_and_refuse_on_metal() {
         println!("texture_profiles: residency passed");
     }
     if only.as_deref() == Some("residency") {
-        assert!(
-            cfg!(feature = "draw-probe"),
-            "the residency part needs draw-probe"
-        );
+        #[cfg(not(feature = "draw-probe"))]
+        panic!("the residency part needs draw-probe");
+        #[cfg(feature = "draw-probe")]
         return;
     }
     selection::texture_profiles_selection_binds_the_fetched_variant_for_every_offer();
