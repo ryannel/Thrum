@@ -1859,3 +1859,23 @@
     - A component cannot hold a `List`.
     - `Pausing::Host` cannot pause under `thrum serve`.
   - WP25.4 waits for the lead to commission a fresh agent ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP25-handoff.md)). [The full entry](../../../.orchestrate/evidence/GAME-SDK/WP25/build-log.md).
+
+- 2026-12-19 WP25.4 judged from the lead's fresh-agent run (Opus 5.5 medium, tool installed at `0eea265`):
+  the agent made Drift Arena with `thrum new --template top-down`, then added the requested shot.
+  - Timings: first passing `thrum check` at 2 min 43 s (step 33), first picture at 4 min 31 s (step 40),
+    finished change at 8 min 37 s.
+  - It read no engine source. Its reads were only `thrum docs --full` output and the game's files.
+  - Four errors came from the book as written. Each is fixed in `57798378a`:
+    - T0301: prefabs.md spawned an unregistered marker, and now registers it and says why.
+    - `steer(…, Stick::RIGHT)`: the API now has `Steering<Stick>` and `Steering<Heading>`, with a doctest.
+    - The store lock on `thrum shot` during `thrum run --offscreen`: run.md now says to stop the run first.
+    - The eight-rule tuple: rules.md now names the seven-rule limit and shows nesting.
+  - Both `thrum trace --live` refusals were the agent's own mistakes. Still, run.md now says the offscreen
+    run starts paused, and that `thrum shot --replay` shoots 0.75 s in.
+  - Verified:
+    - The builder reran both stages: `thrum check` passed, `cargo test` passed 3 and 4 tests, and the shot
+      and trace pictures were taken.
+    - The agent's original `Stick::RIGHT` test passes against the fixed engine.
+  - Probably true and not shown: a fresh run on the fixed tool would hit none of the four. The recorded run
+    predates the fixes.
+  - [The record](../../../.orchestrate/evidence/GAME-SDK/WP25/wp25.4-record.md).
