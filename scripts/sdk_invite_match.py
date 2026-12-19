@@ -548,7 +548,7 @@ def three_target_relay(state, output):
             reload = browser("reload", name="tab")
             assert reload["url"] == link, reload
             # The reloaded document's first seated row in play: the driver dropped the old page's rows.
-            answer = browser("until", name="tab", seat=chrome_seat, scene="::Arena", timeout=60000)
+            answer = browser("until", name="tab", seat=chrome_seat, scene="::Arena", here=True, timeout=60000)
             assert answer["document"] == reload["document"], (answer["document"], reload)
             back = answer["row"]
             recovered = answer["wall_ms"] / 1000

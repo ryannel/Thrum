@@ -137,7 +137,7 @@ async function open(name, url, contextName) {
   // `document` counts the page's documents: a reload starts the next, with no rows yet.
   const page = {
     name, targetId, sessionId, run, evaluate, rows, ready: false, t: 0, latest: null, busy: null,
-    document: 1, latestWall: 0, gone: null,
+    document: 1, latestWall: 0, gone: null, stepping: null,
   };
   pages.set(name, page);
   await run('Page.navigate', { url });
@@ -146,11 +146,15 @@ async function open(name, url, contextName) {
 }
 
 async function step(page) {
+  // A reload may start while this step waits on the page: a row from the old document must
+  // never be counted as the new one's.
+  const document = page.document;
   page.t += 1000 / 60;
   const submitted = await page.evaluate(`window.thrumManualTime = ${page.t}; window.thrum.frame(${page.t})`);
   if (!submitted) { page.t -= 1000 / 60; return; }
   const row = await page.evaluate('JSON.parse(window.thrum.witness())');
-  const line = compact(row, page.t, page.document);
+  if (page.document !== document) return;
+  const line = compact(row, page.t, document);
   page.latest = row;
   page.latestWall = line.wall_ms;
   await page.rows.write(JSON.stringify(line) + '\n');
@@ -164,9 +168,12 @@ async function pump() {
     for (const page of pages.values()) {
       if (!page.ready || page.busy) continue;
       try {
-        await step(page);
+        page.stepping = step(page);
+        await page.stepping;
       } catch (error) {
         pumpError = `${page.name}: ${error.message}`;
+      } finally {
+        page.stepping = null;
       }
     }
     await sleep(Math.max(1, 16 - (performance.now() - began)));
@@ -180,6 +187,10 @@ function matches(row, command) {
   if (command.seat !== undefined && row.match?.local_seat !== command.seat) return false;
   if (command.seated && (row.match?.local_seat === null || row.match?.local_seat === undefined)) return false;
   if (command.scene && !row.match?.scene_type?.endsWith(command.scene)) return false;
+  if (command.here) {
+    const own = row.match?.roster?.find(entry => entry.seat === row.match.local_seat);
+    if (own?.status !== 'Here') return false;
+  }
   return true;
 }
 
@@ -242,6 +253,8 @@ const handlers = {
     const page = pages.get(command.name);
     return exclusive(page, async () => {
       page.ready = false;
+      // Let a pump step already under way finish on the old document first.
+      await page.stepping?.catch(() => {});
       const before = page.latest;
       // Rows after this are the next document's: nothing of the old page can answer for it.
       page.document += 1;
