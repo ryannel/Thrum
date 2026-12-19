@@ -145,6 +145,8 @@ def artifacts(output):
          f'.multiplayer(Multiplayer::players(1..=4).service("{service}").page("{page}"))')
     edit(game / "src/lib.rs", "    scene.each_frame(upgrade_cards);\n",
          "    scene.each_frame(upgrade_cards);\n    scene.each_frame(hum);\n")
+    # The template binds its hero's stick to keys only; an iPhone player steers with a touch stick.
+    edit(game / "src/rules.rs", "#[bind(Keys::WASD, Keys::ARROWS)]", "#[bind(Keys::WASD, Keys::ARROWS, Touch::stick())]")
     with (game / "src/lib.rs").open("a") as source:
         source.write(HUM)
     hum_wav(game / "assets/sounds/hum.wav")
@@ -466,23 +468,50 @@ def ios_live(state, output, built):
             lobby = wait_for(lambda: (row := read_json(witness)) and "Play alone" in row["ui_text"] and row,
                              "the lobby on the simulator", timeout=120)
             write_json(output / "ios-lobby-witness.json", lobby)
-            x, y = button_centre(lobby, "Play alone")
-            touch(script, [f"down 1 {x} {y}", f"up 1 {x} {y}"])
-            arena = wait_for(lambda: (row := read_json(witness)) and any("Wave " in line for line in row["ui_text"])
-                             and row["pose"] is not None and row, "the arena on the simulator", timeout=60)
+            # A touch script speaks UIKit's pixels, as winit reports a finger; the layout is in points.
+            density = lobby["interface"]["viewport"].get("scale") or 1
+            x, y = (axis * density for axis in button_centre(lobby, "Play alone"))
+            # A press and its release in one frame never activate a button; lift on a later frame.
+            # A tap that lands while the lobby is still settling is tried again.
+            def in_arena():
+                row = read_json(witness)
+                return row and any("Wave " in line for line in row["ui_text"]) and row["pose"] is not None and row
+            arena = None
+            for attempt in range(3):
+                touch(script, [f"down 1 {x} {y}"])
+                time.sleep(0.2)
+                touch(script, [f"up 1 {x} {y}"])
+                try:
+                    arena = wait_for(in_arena, "the arena on the simulator", timeout=15)
+                    break
+                except RuntimeError:
+                    if attempt == 2:
+                        raise
             first = simulator_capture(script, run_folder, output, "ios-arena")
             start = arena["pose"]
-            width, height = viewport(lobby)
+            width, height = (axis * density for axis in viewport(lobby))
             sx, sy = width * 0.2, height * 0.7
             touch(script, [f"down 2 {sx} {sy}"])
             for step in range(1, 9):
-                touch(script, [f"move 2 {sx + 10 * step} {sy}"])
-            moved = wait_for(lambda: (row := read_json(witness)) and row["pose"][0] > start[0] + 0.5 and row,
-                             "the hero steered right by touch", timeout=20)
+                touch(script, [f"move 2 {sx + 10 * density * step} {sy}"])
+            samples = []
+
+            def steered():
+                row = read_json(witness)
+                if not row:
+                    return None
+                samples.append({"tick": row["game_tick"], "pose": row["pose"], "scene": row["scene_type"]})
+                return row["pose"] is not None and row["pose"][0] > start[0] + 0.5 and row
+
+            try:
+                moved = wait_for(steered, "the hero steered right by touch", timeout=20)
+            finally:
+                write_json(output / "ios-steer-samples.json", samples[::5] + samples[-1:])
             after = simulator_capture(script, run_folder, output, "ios-steered")
-            touch(script, [f"up 2 {sx + 80} {sy}"])
+            touch(script, [f"up 2 {sx + 80 * density} {sy}"])
             write_json(output / "ios-steer.json", {"pose_before": start, "pose_after": moved["pose"],
-                                                   "stick_down": [sx, sy], "stick_to": [sx + 80, sy]})
+                                                   "stick_down": [sx, sy], "stick_to": [sx + 80 * density, sy],
+                                                   "units": "pixels"})
         finally:
             subprocess.run(["xcrun", "simctl", "terminate", udid, bundle], capture_output=True)
             subprocess.run(["xcrun", "simctl", "uninstall", udid, bundle], capture_output=True)
