@@ -194,33 +194,7 @@ pub(super) fn launch(game: Game) -> Result {
                 (game, tools_url)
             };
 
-            let store = Reflect::get(&window, &JsValue::from_str("thrumStore"))?.as_string();
-            let source = if let Some(store) = store {
-                let mut client = DevClient::new(BrowserFetch, &store).map_err(js)?;
-                let first = client
-                    .poll()
-                    .await
-                    .map_err(js)?
-                    .ok_or_else(|| js("no cooked store publication"))?;
-                report_proof_assets(&window, first.head());
-                let feed = RemoteFeed::new(first);
-                poll_assets(&window, client, feed.clone())?;
-                Some(CookedSource::Remote(feed))
-            } else if let Some(base) =
-                Reflect::get(&window, &JsValue::from_str("thrumExportedStore"))?.as_string()
-            {
-                // An exported page: its cooked store is a folder beside it, read once.
-                let mut client =
-                    DevClient::new(ExportedStore { base }, ExportedStore::ORIGIN).map_err(js)?;
-                let first = client
-                    .poll()
-                    .await
-                    .map_err(js)?
-                    .ok_or_else(|| js("the exported page's cooked store has no publication"))?;
-                Some(CookedSource::Remote(RemoteFeed::new(first)))
-            } else {
-                None
-            };
+            let source = cooked_source(&window).await?;
             let mut warning = reload_warning.or_else(|| game.restart_warning.clone());
             #[cfg(feature = "multiplayer")]
             let mut hosted = if let Some(ticket) = match_join {
@@ -266,6 +240,30 @@ pub(super) fn launch(game: Game) -> Result {
     Ok(())
 }
 
+/// The page's cooked store: the dev server's, watched for changes, an exported page's folder, or
+/// none.
+async fn cooked_source(
+    window: &web_sys::Window,
+) -> std::result::Result<Option<CookedSource>, JsValue> {
+    let store = Reflect::get(window, &JsValue::from_str("thrumStore"))?.as_string();
+    if let Some(store) = store {
+        let mut client = DevClient::new(BrowserFetch, &store).map_err(js)?;
+        let first = client
+            .poll()
+            .await
+            .map_err(js)?
+            .ok_or_else(|| js("no cooked store publication"))?;
+        report_proof_assets(window, first.head());
+        let feed = RemoteFeed::new(first);
+        poll_assets(window, client, feed.clone())?;
+        return Ok(Some(CookedSource::Remote(feed)));
+    }
+    match Reflect::get(window, &JsValue::from_str("thrumExportedStore"))?.as_string() {
+        Some(base) => Ok(Some(ExportedStore { base }.read().await?)),
+        None => Ok(None),
+    }
+}
+
 /// The cooked store of an exported web game: `store/head` and `store/cas/<hash>`, static files in
 /// the folder beside the page, at whatever address the folder is served from.
 struct ExportedStore {
@@ -276,6 +274,17 @@ struct ExportedStore {
 impl ExportedStore {
     /// The origin the store client is given; each request it makes is moved under `base`.
     const ORIGIN: &str = "http://exported.store";
+
+    /// An exported page's cooked store, a folder beside it that never changes, read once.
+    async fn read(self) -> std::result::Result<CookedSource, JsValue> {
+        let mut client = DevClient::new(self, Self::ORIGIN).map_err(js)?;
+        let first = client
+            .poll()
+            .await
+            .map_err(js)?
+            .ok_or_else(|| js("the exported page's cooked store has no publication"))?;
+        Ok(CookedSource::Remote(RemoteFeed::new(first)))
+    }
 }
 
 impl thrum_asset::Fetch for ExportedStore {

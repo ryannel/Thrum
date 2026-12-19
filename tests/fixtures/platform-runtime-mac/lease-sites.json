@@ -319,6 +319,38 @@
       ],
       "outcome": "keeps_lease",
       "in_lease": "guarded"
+    },
+    {
+      "script": "scripts/sdk_export.py",
+      "function": "mac_web",
+      "call": "native_entry",
+      "occurrence": 1,
+      "modes": "mac-web",
+      "asserts": "the copied, sealed Mac app opens a real window, reaches its arena by key input and steers, with T2 captures of its lobby, arena and steered hero",
+      "owner": "GAME-SDK WP27.2 (\"the --mac .app bundle opens and steers cleanly\")",
+      "needs": [
+        "window",
+        "presentation"
+      ],
+      "outcome": "keeps_lease",
+      "before_lease": "The artifacts mode builds all four release exports before any lease; the live mode copies the sealed app and starts its program directly, so nothing compiles while the lease is held. mac_app runs the app under lease_build.guard.",
+      "in_lease": "guarded"
+    },
+    {
+      "script": "scripts/sdk_export.py",
+      "function": "server_match",
+      "call": "native_entry",
+      "occurrence": 1,
+      "modes": "server --live",
+      "asserts": "key input into the copied Mac app's window hosts on the Linux-hosted service, copies the invite link to the Mac clipboard and plays, with the app's confirmed digests compared against the host's",
+      "owner": "GAME-SDK WP27.4 (\"hosting a match from the isolated Mac .app bundle copies the non-root invite link\")",
+      "needs": [
+        "window",
+        "presentation"
+      ],
+      "outcome": "keeps_lease",
+      "before_lease": "The artifacts mode builds all four release exports before any lease; the live mode copies the sealed app and starts its program directly, so nothing compiles while the lease is held. The operator package is built and started under Docker in the server mode's prepare stage. mac_app runs the app under lease_build.guard.",
+      "in_lease": "guarded"
     }
   ]
 }

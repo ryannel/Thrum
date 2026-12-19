@@ -283,6 +283,8 @@ def mac_app(stack, log, app, folder, profile, env):
     (folder / "slots").mkdir()
     witness = folder / "pid.txt"
     program = next((app / "Contents/MacOS").iterdir())
+    # The exported app compiles nothing; the guard refuses any build inside the lease regardless.
+    env = lease_build.guard(env, folder.parent / "lease-builds.jsonl")
     child = stack.enter_context(window_process(log, [
         # The display stays awake for this window only: a sleeping display stops its frames.
         "/usr/bin/caffeinate", "-di", "/usr/bin/sandbox-exec", "-f", profile, program,
