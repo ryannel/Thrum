@@ -4993,7 +4993,7 @@
         {
           "verdict": "fail",
           "commit": "823a7067f60322fbe51beebc55ca043a24a2eaee",
-          "review": ".orchestrate/evidence/GAME-SDK/WP25-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP25-review-1.md",
           "items": {
             "WP25.1": "fail",
             "WP25.2": "pass",
@@ -5029,6 +5029,34 @@
             "turns": 1
           },
           "at": "2026-12-19T10:13:00Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a0cb9c69f9eb4cec2d63363ea55eb316de5c0260",
+          "review": ".orchestrate/evidence/GAME-SDK/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "pass",
+            "WP25.3": "pass",
+            "WP25.4": "pass"
+          },
+          "summary": "WP25 passes. Both Must Fixes from the first review are resolved. `thrum::Filter` is now taught as code in rules.md, and the coverage guard counts a name only where a chapter writes it as code: when I removed that teaching, the guard failed and named `Filter`. A second fresh agent, commissioned by the lead on a tool built after the fixes, made Flapper and then a shield power-up. It read no engine source, and none of its errors came from the book as written. Its retained game passes `thrum check`, `cargo test` and `thrum shot` at both stages when I rerun it.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 123907,
+            "cached": 3555737,
+            "output": 25570,
+            "cost_usd": 2.213483,
+            "turns": 1
+          },
+          "at": "2026-12-19T11:22:05Z"
         }
       ],
       "authorised": {
@@ -5062,6 +5090,13 @@
           "cost_usd": 3.357963,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a0cb9c69f9eb4cec2d63363ea55eb316de5c0260",
+        "review": ".orchestrate/evidence/GAME-SDK/WP25-review.md",
+        "checked": "3fd46bd070d610ab24d5ca9245f537505c3db119",
+        "at": "2026-12-19T11:22:05Z"
       }
     },
     "WP30": {
