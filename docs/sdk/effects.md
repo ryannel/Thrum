@@ -134,6 +134,77 @@ fn dust(runners: Query<'_, &Pose2d, With<Runner>>, mut draw: Draw2d<'_>) {
 
 `Pose2d` also gives `turn`, the rotation in radians, and `scale`.
 
+## Turn, squash, mirror and fade a sprite
+
+`ShownSprite` has one call for each: `turn` adds a counterclockwise turn in radians about the
+sprite's pivot, `scale_xy` stretches its width and height apart, `flip_y` mirrors it top to bottom
+beside `flip_x`, and `alpha` multiplies its opacity by a number from 0 to 1. Like `tint`, they hold
+for the current picture, and a moving sprite still glides between ticks while it is dressed. A colour
+made with `Color::rgba` carries its own alpha, which a rule can set on the entity's `Sprite`.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+pub struct Crate {
+    pub landing: bool,
+    pub fading: bool,
+}
+
+fn wobble(crates: Query<'_, (Entity, &Crate)>, mut shown: Shown<'_, Sprite>) {
+    for (entity, item) in &crates {
+        let mut sprite = shown.of(entity);
+        sprite.turn(0.1);
+        if item.landing {
+            sprite.scale_xy(1.2, 0.8);
+        }
+        if item.fading {
+            sprite.alpha(0.5);
+        }
+    }
+}
+```
+
+## Draw a sprite that is no entity
+
+`Draw2d::sprite` draws a frame of the game's sheets at a world place for one picture and returns a
+`SpriteDraw`, whose calls set its `turn`, `scale` or `scale_xy`, `flip_x` and `flip_y`, `tint`,
+`alpha` and `layer`. `lasting` keeps it for a stretch of screen time instead. It is drawn among the
+world's sprites: a lower layer goes under the bodies and a higher one over them. To follow a thing,
+draw it at the thing's `Pose2d`, and it stays on the thing between ticks.
+
+```rust
+use thrum::prelude::*;
+
+const RING: SpriteAsset = SpriteAsset::new("marks/ring");
+const SCORCH: SpriteAsset = SpriteAsset::new("marks/scorch");
+
+#[derive(Component)]
+pub struct Selected;
+
+#[derive(Event)]
+pub struct Blast {
+    pub at: Vec2,
+}
+
+fn marks(
+    selected: Query<'_, &Pose2d, With<Selected>>,
+    blasts: Events<'_, Blast>,
+    mut draw: Draw2d<'_>,
+) {
+    for pose in &selected {
+        let [x, y] = pose.position;
+        let _ = draw.sprite(RING, vec2(x, y)).layer(-1).alpha(0.8);
+    }
+    for blast in blasts.read() {
+        draw.sprite(SCORCH, blast.at).layer(-2).lasting(seconds(2.0));
+    }
+}
+```
+
+A scene draws at least as many of these sprites in a picture as it holds entities. A draw past that is
+dropped, and the screen's diagnostics name it.
+
 ## Shade a scene's sprites
 
 A shader changes how every world sprite of a scene is coloured, for a night tint, a palette or a

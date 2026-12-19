@@ -315,8 +315,10 @@ fn the_menu_resumes() -> Result {
 Notice that `click` names the button by its label and refuses one that is missing, disabled or behind
 a modal, just as a player couldn't press it. `choose` picks a card by its key. `key` offers a raw key
 press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `music` report what the
-picture played ([Give a game sound](sound.md)), and `bursts` the effects it drew
-([Add effects](effects.md)).
+picture played ([Give a game sound](sound.md)), `bursts` the effects it drew
+([Add effects](effects.md)), `sprite_look` an entity's sprite as a `SpriteLook` with the turn,
+scale, mirrors, tint, alpha and layer the picture gave it, and `drawn_sprites` each sprite drawn with
+no entity as a `DrawnSprite`.
 
 ## Read a refusal
 

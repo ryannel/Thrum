@@ -2729,8 +2729,10 @@ fn the_menu_resumes() -> Result {
 Notice that `click` names the button by its label and refuses one that is missing, disabled or behind
 a modal, just as a player couldn't press it. `choose` picks a card by its key. `key` offers a raw key
 press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `music` report what the
-picture played ([Give a game sound](sound.md)), and `bursts` the effects it drew
-([Add effects](effects.md)).
+picture played ([Give a game sound](sound.md)), `bursts` the effects it drew
+([Add effects](effects.md)), `sprite_look` an entity's sprite as a `SpriteLook` with the turn,
+scale, mirrors, tint, alpha and layer the picture gave it, and `drawn_sprites` each sprite drawn with
+no entity as a `DrawnSprite`.
 
 ## Read a refusal
 
@@ -3120,6 +3122,77 @@ fn dust(runners: Query<'_, &Pose2d, With<Runner>>, mut draw: Draw2d<'_>) {
 ```
 
 `Pose2d` also gives `turn`, the rotation in radians, and `scale`.
+
+## Turn, squash, mirror and fade a sprite
+
+`ShownSprite` has one call for each: `turn` adds a counterclockwise turn in radians about the
+sprite's pivot, `scale_xy` stretches its width and height apart, `flip_y` mirrors it top to bottom
+beside `flip_x`, and `alpha` multiplies its opacity by a number from 0 to 1. Like `tint`, they hold
+for the current picture, and a moving sprite still glides between ticks while it is dressed. A colour
+made with `Color::rgba` carries its own alpha, which a rule can set on the entity's `Sprite`.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+pub struct Crate {
+    pub landing: bool,
+    pub fading: bool,
+}
+
+fn wobble(crates: Query<'_, (Entity, &Crate)>, mut shown: Shown<'_, Sprite>) {
+    for (entity, item) in &crates {
+        let mut sprite = shown.of(entity);
+        sprite.turn(0.1);
+        if item.landing {
+            sprite.scale_xy(1.2, 0.8);
+        }
+        if item.fading {
+            sprite.alpha(0.5);
+        }
+    }
+}
+```
+
+## Draw a sprite that is no entity
+
+`Draw2d::sprite` draws a frame of the game's sheets at a world place for one picture and returns a
+`SpriteDraw`, whose calls set its `turn`, `scale` or `scale_xy`, `flip_x` and `flip_y`, `tint`,
+`alpha` and `layer`. `lasting` keeps it for a stretch of screen time instead. It is drawn among the
+world's sprites: a lower layer goes under the bodies and a higher one over them. To follow a thing,
+draw it at the thing's `Pose2d`, and it stays on the thing between ticks.
+
+```rust
+use thrum::prelude::*;
+
+const RING: SpriteAsset = SpriteAsset::new("marks/ring");
+const SCORCH: SpriteAsset = SpriteAsset::new("marks/scorch");
+
+#[derive(Component)]
+pub struct Selected;
+
+#[derive(Event)]
+pub struct Blast {
+    pub at: Vec2,
+}
+
+fn marks(
+    selected: Query<'_, &Pose2d, With<Selected>>,
+    blasts: Events<'_, Blast>,
+    mut draw: Draw2d<'_>,
+) {
+    for pose in &selected {
+        let [x, y] = pose.position;
+        let _ = draw.sprite(RING, vec2(x, y)).layer(-1).alpha(0.8);
+    }
+    for blast in blasts.read() {
+        draw.sprite(SCORCH, blast.at).layer(-2).lasting(seconds(2.0));
+    }
+}
+```
+
+A scene draws at least as many of these sprites in a picture as it holds entities. A draw past that is
+dropped, and the screen's diagnostics name it.
 
 ## Shade a scene's sprites
 
@@ -7046,6 +7119,22 @@ Make an opaque colour.
 let _red = thrum::Color::rgb(1.0, 0.0, 0.0);
 ```
 
+### `Color::rgba`
+
+```rust
+pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self
+```
+
+Make a colour with an opacity from 0 (clear) to 1 (opaque), as most 2D engines'
+tints take one. An opacity outside that range is clamped to it. On an entity's
+[`Sprite`] the opacity is world state, like the colour: every screen shows it.
+
+```rust
+let half_seen = thrum::Color::rgba(1.0, 1.0, 1.0, 0.5);
+assert_eq!(thrum::Color::rgba(1.0, 1.0, 1.0, 1.5), thrum::Color::WHITE);
+let _ghost = thrum::Sprite::named("hero/idle").tint(half_seen);
+```
+
 ## `thrum::Command`
 
 ```rust
@@ -7645,6 +7734,27 @@ Draw temporary marks and effects in the 2D world.
 fn draw(_: thrum::Draw2d) {}
 ```
 
+### `Draw2d::sprite`
+
+```rust
+pub fn sprite(&mut self, asset: SpriteAsset, at: Vec2) -> SpriteDraw<'_>
+```
+
+Draw a frame of the game's catalog that is no entity, with its pivot at a world
+place, for this picture. It is drawn in the one sprite draw among the world's
+sprites, on [`Sprite`]'s default layer unless [`SpriteDraw::layer`] says otherwise.
+To follow an entity, draw it at the entity's [`Pose2d`](crate::Pose2d) in every
+picture. A draw past the scene's limit, its entity capacity, is dropped and named in
+the screen's diagnostics.
+
+```rust
+fn ring(mut draw: thrum::Draw2d) {
+    draw.sprite(thrum::SpriteAsset::new("fx/ring"), thrum::vec2(0, 1))
+        .layer(-1)
+        .alpha(0.5);
+}
+```
+
 ### `Draw2d::burst`
 
 ```rust
@@ -7658,6 +7768,23 @@ fn dust(mut draw: thrum::Draw2d) {
     draw.burst(thrum::EffectAsset::new("dust"), thrum::vec2(0, 1));
 }
 ```
+
+## `thrum::DrawnSprite`
+
+```rust
+pub struct DrawnSprite {
+    pub at: Vec2,
+    pub look: SpriteLook,
+}
+```
+
+A sprite drawn with no entity in a picture, as the test screen reports it.
+
+```rust
+fn place(sprite: &thrum::DrawnSprite) -> thrum::Vec2 { sprite.at }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ## `thrum::EffectAsset`
 
@@ -15166,6 +15293,60 @@ Reflect the sprite on the X axis for this picture.
 fn left(sprite: &mut thrum::ShownSprite) { sprite.flip_x(true); }
 ```
 
+### `ShownSprite::turn`
+
+```rust
+pub fn turn(&mut self, radians: f32)
+```
+
+Turn (rotate) the sprite counterclockwise by an angle in radians for this picture,
+on top of the entity's own turn, about its pivot. The entity's pose still glides
+between ticks.
+
+```rust
+fn tumble(sprite: &mut thrum::ShownSprite, frame: thrum::Frame) {
+    sprite.turn(frame.seconds() * std::f32::consts::TAU);
+}
+```
+
+### `ShownSprite::scale_xy`
+
+```rust
+pub fn scale_xy(&mut self, x: f32, y: f32)
+```
+
+Scale (squash or stretch) the sprite's width and height separately about its pivot,
+in the sprite's own axes, for this picture. `scale(s)` is `scale_xy(s, s)`.
+
+```rust
+fn land(sprite: &mut thrum::ShownSprite) { sprite.scale_xy(1.2, 0.8); }
+```
+
+### `ShownSprite::flip_y`
+
+```rust
+pub fn flip_y(&mut self, flip: bool)
+```
+
+Mirror the sprite top to bottom about its pivot for this picture.
+
+```rust
+fn upside_down(sprite: &mut thrum::ShownSprite) { sprite.flip_y(true); }
+```
+
+### `ShownSprite::alpha`
+
+```rust
+pub fn alpha(&mut self, alpha: f32)
+```
+
+Multiply the sprite's opacity by `alpha`, from 0 (clear) to 1 (unchanged), for this
+picture, whatever its tint. A value outside that range is clamped to it.
+
+```rust
+fn fade(sprite: &mut thrum::ShownSprite) { sprite.alpha(0.5); }
+```
+
 ### `ShownSprite::hide`
 
 ```rust
@@ -15655,6 +15836,164 @@ Name a product of this kind in the asset catalog.
 ```rust
 const ITEM: thrum::SpriteAsset = thrum::SpriteAsset::new("hero/idle");
 ```
+
+## `thrum::SpriteDraw`
+
+```rust
+pub struct SpriteDraw<'a> {
+    /* private fields */
+}
+```
+
+Settings for a sprite drawn in the current picture. Each call sets one value of the
+one drawn sprite, and they chain.
+
+```rust
+fn mark(mut draw: thrum::Draw2d) {
+    draw.sprite(thrum::SpriteAsset::new("fx/mark"), thrum::Vec2::ZERO)
+        .turn(0.5)
+        .scale_xy(2.0, 0.5)
+        .flip_x(true)
+        .tint(thrum::Color::rgb(1.0, 0.8, 0.4))
+        .layer(2)
+        .lasting(thrum::seconds(0.4));
+}
+```
+
+### `SpriteDraw::turn`
+
+```rust
+pub fn turn(self, radians: f32) -> Self
+```
+
+Turn (rotate) the sprite counterclockwise by an angle in radians about its pivot.
+
+```rust
+fn spin(draw: thrum::SpriteDraw<'_>) { draw.turn(std::f32::consts::FRAC_PI_2); }
+```
+
+### `SpriteDraw::scale`
+
+```rust
+pub fn scale(self, multiplier: f32) -> Self
+```
+
+Scale both axes about the pivot.
+
+```rust
+fn grow(draw: thrum::SpriteDraw<'_>) { let _ = draw.scale(2.0); }
+```
+
+### `SpriteDraw::scale_xy`
+
+```rust
+pub fn scale_xy(self, x: f32, y: f32) -> Self
+```
+
+Scale (squash or stretch) width and height separately about the pivot, in the
+sprite's own axes.
+
+```rust
+fn squash(draw: thrum::SpriteDraw<'_>) { let _ = draw.scale_xy(1.2, 0.8); }
+```
+
+### `SpriteDraw::flip_x`
+
+```rust
+pub fn flip_x(self, flip: bool) -> Self
+```
+
+Mirror the art left to right about the pivot.
+
+```rust
+fn left(draw: thrum::SpriteDraw<'_>) { let _ = draw.flip_x(true); }
+```
+
+### `SpriteDraw::flip_y`
+
+```rust
+pub fn flip_y(self, flip: bool) -> Self
+```
+
+Mirror the art top to bottom about the pivot.
+
+```rust
+fn under(draw: thrum::SpriteDraw<'_>) { let _ = draw.flip_y(true); }
+```
+
+### `SpriteDraw::tint`
+
+```rust
+pub fn tint(self, tint: Color) -> Self
+```
+
+Multiply the frame's colour, with the colour's opacity.
+
+```rust
+fn warm(draw: thrum::SpriteDraw<'_>) { let _ = draw.tint(thrum::Color::rgb(1.0, 0.8, 0.4)); }
+```
+
+### `SpriteDraw::alpha`
+
+```rust
+pub fn alpha(self, alpha: f32) -> Self
+```
+
+Multiply the opacity by `alpha`, from 0 (clear) to 1 (unchanged), whatever the tint.
+A value outside that range is clamped to it.
+
+```rust
+fn faint(draw: thrum::SpriteDraw<'_>) { let _ = draw.alpha(0.25); }
+```
+
+### `SpriteDraw::layer`
+
+```rust
+pub fn layer(self, layer: i32) -> Self
+```
+
+Sort the sprite on a layer, as [`Sprite::layer`] does. Within a layer it sorts by its
+place among the world's sprites, and sprites drawn at one place keep their order.
+
+```rust
+fn over(draw: thrum::SpriteDraw<'_>) { let _ = draw.layer(1); }
+```
+
+### `SpriteDraw::lasting`
+
+```rust
+pub fn lasting(self, duration: Seconds)
+```
+
+Keep the sprite on the screen, as drawn, for a duration on the screen's clock, from
+the first picture that shows it. It runs through a pause.
+
+```rust
+fn linger(draw: thrum::SpriteDraw<'_>) { draw.lasting(thrum::seconds(0.4)); }
+```
+
+## `thrum::SpriteLook`
+
+```rust
+pub struct SpriteLook {
+    pub asset: SpriteAsset,
+    pub turn: f32,
+    pub scale: [f32; 2],
+    pub flip_x: bool,
+    pub flip_y: bool,
+    pub tint: Color,
+    pub alpha: f32,
+    pub layer: i32,
+}
+```
+
+How a sprite looks in a picture, as the test screen reports it.
+
+```rust
+fn faded(look: &thrum::SpriteLook) -> bool { look.alpha < 1.0 }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ## `thrum::StandardLobby`
 
@@ -17895,6 +18234,41 @@ Read the places where a burst is visible in this picture.
 use thrum::{Game, Scene};
 let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 assert!(game.screen().bursts().is_empty());
+```
+
+### `TestScreen::sprite_look`
+
+```rust
+pub fn sprite_look(&self, entity: Entity) -> Option<SpriteLook>
+```
+
+Read how an entity's sprite looks in the last picture: what the frame functions
+dressed it with for that picture, over the entity's own colour and layer. `None`
+when the entity has no sprite.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+let hero = game
+    .spawn((Transform2d::ORIGIN, Sprite::named("hero/idle")))
+    .unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().sprite_look(hero).unwrap().alpha, 1.0);
+```
+
+### `TestScreen::drawn_sprites`
+
+```rust
+pub fn drawn_sprites(&self) -> Vec<DrawnSprite>
+```
+
+Read the sprites drawn with no entity that the last picture shows, in the order
+they were drawn.
+
+```rust
+use thrum::{Game, Scene};
+let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+assert!(game.screen().drawn_sprites().is_empty());
 ```
 
 ### `TestScreen::advance`

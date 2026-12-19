@@ -55,8 +55,7 @@ type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 #[cfg(target_os = "macos")]
 fn cooked(output: &Path) -> Outcome<Assets> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let root = manifest.join("../..");
-    let fixture = manifest.join("tests/fixtures/sprite_looks");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sprite_looks");
     let store = output.join("store");
     let cargo = option_env!("CARGO").unwrap_or("cargo");
     let cook = |args: &[&std::ffi::OsStr]| -> Outcome<Vec<u8>> {
@@ -71,7 +70,7 @@ fn cooked(output: &Path) -> Outcome<Assets> {
                 "--",
             ])
             .args(args)
-            .current_dir(&root)
+            .current_dir(manifest)
             .output()?;
         if !result.status.success() {
             return Err(format!(
