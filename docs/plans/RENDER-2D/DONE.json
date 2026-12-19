@@ -923,7 +923,7 @@
     {
       "id": "WP9",
       "name": "A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GAME-SDK:WP3"
       ],
@@ -935,7 +935,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^sprite_looks::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP9/cpu/wp9.1.txt: the six sprite_looks tests pass with --no-default-features at 0fbb674fd; ./dev check passed at 0fbb674fd."
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP9/cpu/wp9.1.txt: the six sprite_looks tests pass with --no-default-features at 0fbb674fd; ./dev check passed at 0fbb674fd.",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP9-review.md"
         },
         {
           "id": "WP9.2",
@@ -944,7 +946,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP9/metal/readings.txt, run.log and sprite-looks-0..3.png at 4f45aaedb (metal/commit.txt), the sheet cooked by the Nextest setup script before the timed case: quarter turn and top-to-bottom mirror corners exact, 2x0.5 covers 64x16 px about the pivot, half alpha 188 and the linear blend [203,218,243] exact for frame and own alpha, the mover 2 and 6 units along at fractions 0.25/0.75, the followed sprite 0 px from the entity, layers under and over."
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP9/metal/readings.txt, run.log and sprite-looks-0..3.png at 4f45aaedb (metal/commit.txt), the sheet cooked by the Nextest setup script before the timed case: quarter turn and top-to-bottom mirror corners exact, 2x0.5 covers 64x16 px about the pivot, half alpha 188 and the linear blend [203,218,243] exact for frame and own alpha, the mover 2 and 6 units along at fractions 0.25/0.75, the followed sprite 0 px from the entity, layers under and over.",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP9-review.md"
         },
         {
           "id": "WP9.3",
@@ -953,7 +957,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP9/chrome-webgpu/readings.txt, frames.json and chrome-00..07.png at 0fbb674fd: Chrome WebGPU submitted frames read through engine capture give readings (1), (2), (3) and (6) exactly in all 8 pictures, and the sprite at the moving entity shown pose 0 px from it at fractions 0.25, 0.5 and 0.75."
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP9/chrome-webgpu/readings.txt, frames.json and chrome-00..07.png at 0fbb674fd: Chrome WebGPU submitted frames read through engine capture give readings (1), (2), (3) and (6) exactly in all 8 pictures, and the sprite at the moving entity shown pose 0 px from it at fractions 0.25, 0.5 and 0.75.",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP9-review.md"
         },
         {
           "id": "WP9.4",
@@ -962,8 +968,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP9/WP9.4-answer.md at 0fbb674fd: values live in the SDK Looks and clear at Looks::begin unless lasting; no component, resource or tick page written (digest test); dressing rides the WP8 change fields with the GPU pose kept except for a predicted character; drawn sprites are frame rows of the one draw; no thrum-render type in the game API; doc examples on every new public item.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP9-review.md"
         }
       ],
       "failed_reviews": 0,
