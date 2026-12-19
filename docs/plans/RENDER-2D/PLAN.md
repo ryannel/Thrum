@@ -26,6 +26,18 @@ Before building, read the [module interfaces](DESIGN.md#interfaces),
 - Assumption: The lead treats a visible pulse in fine patterns during ordinary scrolling as a shipped-game
   defect. WP3 judges the original patterns at normal viewing size and speed. The owner has yet to rule on this
   specific trade-off.
+- Assumption: The sprite essentials are the five the task names: a sprite that turns, scales on each axis,
+  mirrors on either axis and fades, and sprites drawn with no entity (the swarm game's R18, R20, R21, R22 and
+  R30). Its other sprite requests (R19, R23, R29, R31, R34 within one layer, R36) stay with `GAME-SDK`.
+- Assumption: "At the 10,000-sprite crowd's cost or better" means the same one draw and the same row record,
+  and no picture that costs more to prepare than a picture of the plain crowd that carries a new tick,
+  measured beside the plain crowd in one run. Timings are taken under load: a ratio above 1.25 is investigated
+  and only one above 2 fails.
+- Assumption: The new calls are named `turn`, `scale_xy`, `flip_y`, `alpha`, `Color::rgba` and `layer`, beside
+  `draw.sprite`, which `GAME-SDK`'s reference already names. `GAME-SDK`'s design is the authority for them,
+  and its reference does not carry them yet.
+- Assumption: A turn, a squash or a fade set by a frame function is one screen's, for one picture. A fade
+  every player must see is the alpha of the entity's own sprite colour, which a rule sets.
 
 ## WP1 A game selects a 2D scene, and sprites reach the screen through the game's own frame with no sky, shadow or light work, on the Mac and in Chrome: done
 
@@ -35,72 +47,56 @@ Before building, read the [module interfaces](DESIGN.md#interfaces),
 
 [Review](../../../.orchestrate/evidence/RENDER-2D/WP2-review.md)
 
-## WP3 Sprites stay crisp at every window size and pixel density, and nothing shimmers when the view scrolls
+## WP3 Sprites stay crisp at every window size and pixel density, and nothing shimmers when the view scrolls: done
 
-Start with WP3.12. Update the `creation-counters` inventory in `crates/thrum-render/tests/scene_2d.rs` for the
-already-landed WP3 packing and frame record. Run its focused Metal check and land the test-only fix as a separate
-checkpoint on main before starting any other WP3 item. The next green `long-tests` run lets WATERS WP17 and
-RAY-TRACING WP3 proceed.
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP3-review.md)
 
-Then tune the [spatial filter](DESIGN.md#6-sampling-two-kinds-of-sheet) for the existing 1.5× scroll and the
-full off-grid 2× transition in the Metal pan. Keep the authored patterns, camera paths and backing extents for
-comparison. Reuse the camera-sweep proof on Metal and Chrome, and verify bleed neighbours in the uploaded
-atlas. Retire the exact-box checks and their tracked tolerance fixtures when the replacement proofs are ready.
-For WP3.6, collect the real-window submission and resize record when drawables are available. The unattended
-check can establish shell geometry during reported occlusion. The review still requires a full window witness.
-WP3.12's focused check proves the generation inventory. The scheduled `long-tests` run covers the
-merged work on main. [WP3 items](DONE.json)
+## WP4 An artist saves a sprite sheet and the running game shows the new art in one frame, on the Mac and in Chrome: done
 
-## WP4 An artist saves a sprite sheet and the running game shows the new art in one frame, on the Mac and in Chrome
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP4-review.md)
 
-Start from the lease and content publication delivered by CONTENT-LOOP WP1. Build the cooker and residency
-integration under [seam ruling 2](../ARCHITECTURE.md#seam-rulings-for-render-2d). Prove placement from the original
-frame's pivot through trim and sample the submitted result. Use elapsed-time motion through the live edit on
-both targets to catch a freeze before the atomic switch.
-[WP4 items](DONE.json)
+## WP5 The reference crowd of 10,000 is drawn on the Mac and in Chrome, the sprite scene works on the iPhone simulator, and a game maker can start a 2D scene from the guide: done
 
-## WP5 The reference crowd of 10,000 is drawn on the Mac and in Chrome, the sprite scene works on the iPhone simulator, and a game maker can start a 2D scene from the guide
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP5-review.md)
 
-Register `examples/crowd-2d-view` in `.config/architecture.toml`. Use SIM-2D's rule package and reference
-traces from `examples/crowd-2d`. Measure the crowd view's own replay on Mac and Chrome. For the simulator, use
-the V1 scene selection in `examples/v1-game-ios` and the runner pattern in `scripts/culling_sim.py`.
-Update the creator guide, including frame-row placement and layer guidance, and the maturity ledger.
-[WP5.1–WP5.14](DONE.json)
+## WP6 A 2D game's colours above white go brighter than white on an EDR display, and a capture records the frame the display was given: done
 
-## WP6 A 2D game's colours above white go brighter than white on an EDR display, and a capture records the frame the display was given
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP6-review.md)
 
-`GAME-UI:WP1` stopped for this: [its handoff](../../../.orchestrate/evidence/GAME-UI/WP1-handoff.md) traces where
-the 2D graph, the capture tap and the change of display mode stop at a 3D host. Build
-[the float form](DESIGN.md#7-colour) under [seam ruling 1](../ARCHITECTURE.md#seam-rulings-for-render-2d), starting
-from [the design's reading list](DESIGN.md#proof-and-builder-handoff). The checks select tests whose names contain
-`float_mode` in three test binaries that exist, and three actions of `scripts/render2d.py`: `edr`,
-`edr-crowd` and `edr-observed`. WP6.4's test also takes its host through an 8-bit capture and out again, and
-WP6.6 builds [the 8-bit stage](DESIGN.md#an-8-bit-capture-of-a-float-mode-host) as the 8-bit mode's own output,
-which `GAME-UI:WP1` then draws its interface into; build no interface draw here. The bright sprite WP6.5 and WP6.8 need is drawn only when those checks ask
-for it, because the Chrome case and the simulator proof compare the sprite scene's card as it is. WP6.7 gives
-the Crowd view a window launch that forces the display record; its other proofs stay offscreen. Say in
-[the 2D creator guide](../../SPRITE-SCENES.md) how a 2D game declares itself eligible for the EDR surface and
-what a colour above white does in each mode, and record the float mode in the 2D rows of the maturity ledger,
-with its look on the panel not judged. [WP6 items](DONE.json)
+## WP7 A frame function can dress a moving world sprite while the GPU interpolates its pose: done
 
-## WP7 A frame function can dress a moving world sprite while the GPU interpolates its pose
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP7-review.md)
 
-Extend the public 2D scene source and frame preparation under [sprite rows](DESIGN.md#3-sprite-rows).
-Use the small `sprite_rows` Metal fixture for WP7.1. Put ordinary B's top-left pivot 14 units to the right
-of marked A's at the same height. With upright embedded frames, the distance from A's pivot to B's circle
-centre is √(15² + 1²), about 15.03 units. Bounding only A's base frame with the four-texel margin gives
-a combined reach of 11.90 units including both bands. Its selectable 16×2 frame raises that reach to 24.29.
-Use distinct opaque colours and sample inside the two-unit overlap on each tick.
-Repeat the four sort values with A marked for picture transforms and B at 52 units. In each submitted
-picture double the selected frame's scale and offset its pivot 24 units right. A then covers x = 24 to 56
-relative to its extracted pivot. B lies beyond the art-only bound even if it includes just one of the two
-transforms. Read the same overlap sequence at B. Give A's blue 16×2 pixel frame one opaque yellow
-column at index 1 (zero-based). With one output pixel per world unit, a pixel centre 26.5 units right
-of A's extracted pivot maps to (26.5 − 24) / 2 = 1.25 in the selected frame. Sampling from the
-extracted pivot gives 13.25, in a blue column. This pixel lies clear of B.
-The moving-row part of the fixture checks the existing flash mix on an opaque black marking and
-restoration when the picture override expires.
-For WP7.2 follow a picture-selected named handle through the cooked lookup in
-[`sprite/pass/cooked.rs`](../../../crates/thrum-render/src/sprite/pass/cooked.rs). WP7.3 follows the host's
-view-validation and encoding calls. The SDK owns clip playback and the game captures.
-[SDK handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md)
+## WP8 A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost
+
+The renderer already draws most of this, so read
+[what exists](DESIGN.md#check-that-it-can-work) before adding anything: the work is a turn and a vertical
+mirror on a picture's change, folded on the CPU into values the row already uploads, and proof that frame rows
+hold at a crowd's count. The packed records, the pipeline and the bindings stay as they are, which WP8.5 asks
+of the diff. The three arms are launches of the Crowd view, off by default, and
+[the cost account](DESIGN.md#cost-account) defines them and what is compared. The record's script is this
+work package's evidence, as [the handoff](DESIGN.md#proof-and-builder-handoff) says. Investigate a
+ratio above 1.25 in this work package and write what you found in the log. Add the turn and the mirrors to
+[the sprite scenes guide](../../SPRITE-SCENES.md). [WP8 items](DONE.json)
+
+## WP9 A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome
+
+Built in `GAME-SDK`'s crate under [seam ruling 4](../ARCHITECTURE.md#seam-rulings-for-render-2d):
+`crates/thrum` and its tests, with [mechanism 9](DESIGN.md#9-what-a-game-reaches-through-the-sdk) as the
+behaviour and [the handoff](DESIGN.md#proof-and-builder-handoff) for where the code is. Other builders work
+in that crate, so integrate on what has landed and keep their tests passing. Use the names mechanism 9
+proposes unless `GAME-SDK`'s reference names the calls by then, and say in the log which you used. The play
+host fills the picture's change from the dressing today and replaces a pose only for a predicted character;
+keep that, so a dressed sprite still glides. The game WP9.2 reads is the test's own. For WP9.3 the record's
+script builds the same game for wasm in scratch space, so the record leaves no tracked game behind.
+[WP9 items](DONE.json)
+
+## WP10 A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide
+
+Write [the sweep scene](DESIGN.md#proof-and-builder-handoff) on `thrum`'s public API alone, and
+give [the sprites guide](../../sdk/sprites.md) a section for the essentials before asking for the fresh
+reader, because the reader has only the guides. For WP10.5, end the turn asking the lead to commission the
+reader with the task the design gives, and keep its transcript, its file-access log and its game as evidence.
+Record the essentials in the 2D rows of [the maturity ledger](../../design/maturity.json), with the cost
+figures called taken under load. Leave `examples/crowd-sdk`'s rules as they are: its retained digests are
+`SIM-2D`'s conformance. Investigate a ratio above 1.25 here and log the finding. [WP10 items](DONE.json)

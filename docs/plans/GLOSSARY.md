@@ -1764,3 +1764,15 @@ without changing its level.
 - **Source** — the field's term (terrain edge stitching).
 
 Proposed: the builder chose the name.
+
+### Drawn sprite
+
+A sprite a frame function draws at a place in the world for one picture, with no entity behind it: an effect,
+a decal, a mark over a character. It is this screen's alone and is drawn among the world's sprites. In the
+renderer it is a frame row. Defined in
+[RENDER-2D's design](RENDER-2D/DESIGN.md#9-what-a-game-reaches-through-the-sdk).
+
+- **Source** — the game SDK's `Draw2d`; other engines call the same thing immediate-mode or custom drawing
+  (Godot's `_draw`, MonoGame's `SpriteBatch.Draw`).
+
+Proposed: the planner chose the name.

@@ -29,7 +29,7 @@ still consume WP10. Their own schedules are unchanged.
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser | |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up |
@@ -2065,6 +2065,7 @@ An engine work package keeps an edge only where it uses another work package's o
 | `RENDER-2D` WP4 | `CONTENT-LOOP:WP1` | The sheet product is lent as a lease and switched by the publication, both WP1's. It no longer waits for `CONTENT-LOOP:WP3`, which closes G5 and adds nothing a sheet uses |
 | `RENDER-2D` WP5 | `SIM-2D:WP1` | It draws the Crowd trace |
 | `RENDER-2D` WP6 | `APPLE-PRESENTATION:WP6` | It gives a 2D scene the float display mode and the float capture that WP6 built for a 3D scene |
+| `RENDER-2D` WP9 | `GAME-SDK:WP3` | It adds words to the looks, the play host and the test screen that WP3 built, under [ruling 4](#seam-rulings-for-render-2d). WP8 before it is `thrum-render`'s alone, and WP10 follows it |
 | `SESSION` WP1, WP2, WP5 | `SIM-2D:WP3`, `TRANSPORT:WP1`, `TRANSPORT:WP2` | As before. WP2 and what follows it wait on `TRANSPORT`, which is last in line for a builder, and not on V1 |
 | `SESSION` WP7 | `RENDER-2D:WP5` | The windowed match is the crowd view with a session attached |
 | `GAME-UI` WP1 | `RENDER-2D:WP6`, `APPLE-PRESENTATION:WP6` | It runs the sprite pass a second time over the sprite scene `RENDER-2D` leaves, and it draws inside the EDR present pass, which `APPLE-PRESENTATION:WP6` builds and `RENDER-2D:WP6` gives a 2D scene |
@@ -2210,7 +2211,7 @@ built.
 
 <a id="seam-rulings-for-render-2d"></a>
 
-**Seam rulings for `RENDER-2D`.** `RENDER-2D` needs three changes inside state other modules own, which no
+**Seam rulings for `RENDER-2D`.** `RENDER-2D` needs four changes inside state other modules own, which no
 interface offered. Each is built by the `RENDER-2D` builder of the work package named, on what the owning modules
 have landed by then, with the behaviour [RENDER-2D](RENDER-2D/DESIGN.md#mechanisms) defines. No item of
 the owning module changes, its exact comparisons are not loosened, and a scene that asks for none of it compiles
@@ -2253,6 +2254,21 @@ work package there, and ruling 2 replaces that for the sheet product.
    `PLATFORM-RUNTIME-IOS`; `examples/v1-game`, `examples/v1-game-ios` and the capture and check scripts). A
    `sprites` scene selection, off by default, as the other modules' diagnostics are. It is never part of the
    showcase.
+4. **The SDK's sprite calls, in `RENDER-2D:WP9` and, for the kit scene and the sprites guide, `WP10`**
+   (`GAME-SDK`; `crates/thrum`'s looks, its play host and its test screen, `docs/sdk/sprites.md`, and one scene
+   among the SDK's kit games). Added on 19 December 2026 for the sprite essentials the first outside game
+   asked for. A frame function turns a sprite, scales it on each axis, mirrors it on either axis and sets its
+   alpha for one picture, and draws sprites that are no entity, as
+   [RENDER-2D's mechanism 9](RENDER-2D/DESIGN.md#9-what-a-game-reaches-through-the-sdk) defines. They are more
+   words on `Shown<Sprite>`, `Draw2d` and `Color`, at extension points 2 and 3 of
+   [the SDK's extension map](GAME-SDK/DESIGN.md#the-extension-map): no name or invariant of the SDK's core
+   changes, what a frame function sets with them is this screen's state and never the world's, and it reaches
+   the renderer only through the picture callback of `RENDER-2D:WP7`. The alpha of an entity's own sprite
+   colour is world state, as the colour is. `GAME-SDK`'s design stays the authority for the public
+   names. The calls are built under the names `RENDER-2D`'s design proposes, or under those `GAME-SDK`'s
+   reference gives them if it names them first, and they belong to `GAME-SDK` once built. No item, test
+   assertion or retained reference of `GAME-SDK` changes, its builders who land in the same files afterwards
+   keep these tests passing, and a game that makes none of the calls submits the same bytes.
 
 <a id="seam-rulings-for-session"></a>
 
@@ -2435,7 +2451,11 @@ display mode, which `GAME-UI:WP1` stopped for. `GAME-UI` needs WP6. The asks of 
 under [the seam rulings](#seam-rulings-for-render-2d). Three findings bind later planners: sprites blend in
 linear light, so soft art looks lighter over dark than in a paint tool; a scene shows at most eight sheets; and
 no iOS app for a second game exists yet, so the crowd view is drawn on the Mac and in Chrome and the simulator
-is reached through the V1 game's shell.
+is reached through the V1 game's shell. WP7, added on 30 November, lets a frame function dress a retained
+sprite. On 19 December three more were added for the sprite essentials the first outside game asked for:
+WP8 gives a picture's change a turn and a mirror on either axis and proves frame rows at a crowd's count, and
+WP9 and WP10 build the SDK's calls, a kit scene and the guide in `GAME-SDK`'s crate under
+[ruling 4](#seam-rulings-for-render-2d).
 
 #### GAME-UI
 

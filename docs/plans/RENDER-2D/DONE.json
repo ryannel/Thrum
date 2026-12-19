@@ -855,6 +855,163 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP8",
+      "name": "A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost",
+      "status": "not_started",
+      "quality_bar": "Submitted pixels match CPU references built from the source texels and the design's rules, as the existing sprite_rows and blend fixtures do. Cost is the plain crowd's, measured beside it in one run as the design's cost account defines: equal counts always, and timings as tripwires taken under load.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "On both Metal recipes, submitted pixels show a picture's change turning, mirroring and fading a marked world row whose frame has two different corner markings. A quarter turn counterclockwise puts each marking at the corner a quarter turn moves it to, about the pivot. A mirror on Y puts both at the lower corners with left and right kept, a mirror on X swaps left and right, and both mirrors equal a half turn. On a row whose published pair turns from 0 to 90 degrees, a picture turn of minus 45 degrees at fraction 0.5 submits the unrotated aligned texels, and the row's position is the midpoint of the pair. On a row whose pose the picture replaced, the turn adds to that pose's rotation. A tint of alpha 0.5 on an opaque white texel leaves code 188 over black and the linear-light blend over an opaque neighbour, each within one code, and alpha 0 leaves what is under the row unchanged while the row keeps its place in the retained order. All of these are accepted on a row marked for art changes alone, with no change dropped. A scale multiplier of 2 by 0.5 on a row marked for picture transforms covers twice the width and half the height about the pivot. A picture with no change restores the extracted row while the tick holds, and a change in a discarded picture is absent from the next submission. A turn that is not finite drops its change and counts it. Guard: the small sprite_rows fixture reads the composed GPU draw, which alone shows the CPU-folded turn and mirror meeting the vertex stage's interpolation and the pixel filter.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --test sprite_rows -E 'test(=picture_turn_mirror_alpha)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "On both Metal recipes, a frame row that names a frame of a cooked sheet is placed by that frame's pivot through its trim, with its own rotation, a negative scale on either axis and an alpha: for a trimmed frame with an off-centre pivot and two different corner markings, submitted pixels show the pivot at the row's position and each marking where the rotation and the mirrors put it, and at alpha 0.5 over an opaque world row the linear-light blend within one code. Of three such frame rows at one place, the one on a layer below a world row is covered by it, the one on a layer above covers it, and the one on its layer falls where mechanism 4's rule for frame rows puts it. A frame row beyond the declared capacity is dropped and counted while the others draw. Guard: the cooked Metal fixture reads the submitted draw.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --test sprite_rows -E 'test(=frame_row_cooked_pivot_turn_mirror_alpha)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "On the Mac at 1920\u00d71080, release takes of the Crowd view on the packed Crowd replay at 10,000 bodies alternate three arms, twice each: plain; dressed, where every body's row takes a turn, a mirror on each axis, a scale of 1.25 by 0.8 and an alpha of 0.5 in every picture; and drawn, where the same bodies have no world row drawn and each is a frame row at the pose the picture shows. Each take matches the Crowd trace's retained digests at ticks 120 and 240, and its measurements come from the submissions between them. The dressed arm reports 10,000 changes applied in each picture and the drawn arm 10,000 frame rows. Every arm is one sprite draw in the same passes with the same pipeline, creates no GPU resource after its first pictures and drops no row and no change. The median CPU time to prepare a picture of the dressed arm and of the drawn arm, each against the plain arm's median over pictures that carry a new tick, and their median sprite-pass GPU time against the plain arm's over all pictures, are reported as ratios with shaded pixels, build, backing extent and load. A ratio above 1.25 is flagged for investigation. The check fails on a ratio above 2, a missing measurement or an unequal count. Record: the essentials beside the plain crowd, under load.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP8/check.py costs mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "In Chrome at 1920\u00d71080, release takes of the Crowd view on the packed Crowd replay at 10,000 bodies alternate three arms, twice each: plain; dressed, where every body's row takes a turn, a mirror on each axis, a scale of 1.25 by 0.8 and an alpha of 0.5 in every picture; and drawn, where the same bodies have no world row drawn and each is a frame row at the pose the picture shows. Each take matches the Crowd trace's retained digests at ticks 120 and 240, and its measurements come from the submissions between them. The dressed arm reports 10,000 changes applied in each picture and the drawn arm 10,000 frame rows. Every arm is one sprite draw in the same passes with the same pipeline and drops no row and no change. The median CPU time to prepare a picture of the dressed arm and of the drawn arm, each against the plain arm's median over pictures that carry a new tick, and their median sprite-pass GPU time against the plain arm's over all pictures, are reported as ratios with shaded pixels, build, backing extent and load. A ratio above 1.25 is flagged for investigation. The check fails on a ratio above 2, a missing measurement or an unequal count. Record: the essentials beside the plain crowd, under load.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP8/check.py costs chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.5",
+          "statement": "The essentials add nothing to what a sprite costs when it uses none of them: against the work package's merge base, the sprite pass has the same one pipeline, bindings and draw, the packed world-row and frame-row records are the same size, and a source that sets no turn and no mirror reaches the same packed values as before.",
+          "ask": "Diff the sprite pass, its shader and its packed records against the merge base. Did any packed record, binding, pipeline or pass change size or number? Where are the turn and the two mirrors folded into values the row already uploaded, and does a change with neither produce the bytes it produced before? Is there one path for a changed row and one for frame rows, with no second draw or buffer for dressed or drawn sprites? Does anything of a picture's changes or frame rows stay in the renderer after the picture, beyond what restores a changed row?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP9",
+      "name": "A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP3"
+      ],
+      "quality_bar": "Each call does in submitted pixels what the design's mechanism 9 says, on both targets, and sits beside flip_x, tint and scale as one more call of the same kind: one call, no setup, lasting one picture. The swarm game's ENGINE-FEEDBACK entries R18, R20, R21, R22 and R30 say what a game maker looked for.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "With no window, a game written against thrum's public API has frame functions that, with one call each, turn a sprite, scale it on each axis, mirror it on either axis and set its alpha, and draw a sprite that is no entity at a world place with its own turn, scale on each axis, mirrors, tint, alpha and layer. For the picture in which they are called the test screen reports every value as set. The next picture, made without the calls, reports the entity's own values and no drawn sprite. A drawn sprite given a lasting time of 0.4 seconds is reported in every picture from its first submitted picture until 0.4 seconds of the screen's clock have passed, through a pause, and in none after. An alpha on the entity's own Sprite colour is reported on every screen, and the alpha a frame function sets multiplies it. An alpha of 1.5 is reported as 1 and an alpha of minus 1 as 0. A draw past the scene's limit is dropped and named in the screen's diagnostics while the other draws stand. After 120 ticks the world's digest equals that of the same game run with no frame function. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^sprite_looks::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "On the Mac, a game written against thrum's public API alone submits these pixels, read at pictures between two ticks. (1) A sprite whose frame has two different corner markings, turned a quarter turn counterclockwise by a frame function, shows each marking at the corner a quarter turn moves it to about the sprite's pivot, and mirrored top to bottom shows both at the lower corners with left and right kept. (2) Scaled 2 by 0.5 it covers twice its width and half its height about its pivot. (3) An opaque white sprite at alpha 0.5 leaves code 188 over the black background and the linear-light blend over an opaque sprite of a known colour, each within one code, whether the alpha is the frame function's or the entity's own colour's. (4) Dressed with a turn, a mirror and an alpha in every picture, a sprite that moves 8 units between two ticks is drawn 2 units along at fraction 0.25 and 6 units along at fraction 0.75. (5) A sprite drawn in each picture at that entity's shown pose has its pivot within half an output pixel of the entity's at both fractions. (6) Of two sprites drawn at the entity's place, the one on a layer below the entity's is covered by the entity and the one on a layer above covers it. Guard: a short device test of the SDK's play host, which alone shows the SDK's dressing composed with GPU interpolation in a submitted frame.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-engine --lib --run-ignored all -E 'test(/sprite_looks_on_metal/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.3",
+          "statement": "In Chrome, the same game built for wasm submits readings (1), (2), (3) and (6) of WP9.2 at a fixed checkpoint, and at that checkpoint a sprite drawn at a moving entity's shown pose has its pivot within half an output pixel of the entity's. Record: submitted Chrome WebGPU frames of the SDK game, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP9/check.py sprites chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.4",
+          "statement": "Each kind of sprite state keeps its one owner: what a frame function sets on a sprite or draws is this screen's state in the SDK for one picture or its lasting time, the world's tick page is never written by it, and it reaches the renderer only through the picture callback as a change on a retained row or as a frame row.",
+          "ask": "Trace each new call from crates/thrum to the draw. Where is its value kept, and is it cleared at the start of the next picture unless a lasting time holds it? Does any call write a component, a resource or the tick page? Does a sprite dressed with a turn, a mirror or an alpha keep its GPU-interpolated pose, with the pose replaced on the CPU only for a predicted character as before? Does every drawn sprite become a frame row of the one sprite draw, with no second pass, buffer or sprite path? Does any thrum-render type appear in what a game writes? Does a game that makes none of the new calls build the same picture as before? Do the new public items carry doc comments with examples that compile, as their neighbours do?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP10",
+      "name": "A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide",
+      "status": "not_started",
+      "quality_bar": "Effects in a crowd as Halls of Torment and Vampire Survivors show them: a weapon sweep that turns with its wielder and fades over the bodies it crosses, death effects in the thick of the horde, a ring under the hero and marks that stay on their bodies, smooth at the display's refresh. The reference is for how the effects move, layer and blend. It is not for the art, which is the builder's own and simple. Judged in words, in the running scene, never against an image. Cost is the plain scene's, measured beside it in one run as the design's cost account defines.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "On the Mac at 1920\u00d71080. In a scene written against thrum's public API alone with 10,000 sprite entities, release takes alternate three arms, twice each: plain, where no frame function dresses or draws; dressed, where a frame function turns, mirrors, scales on each axis and fades every sprite in every picture; and drawn, where the same bodies carry no sprite and a frame function draws one at each body's shown pose. The two takes of an arm end at one world digest. The dressed arm reports 10,000 changes applied in each picture and the drawn arm 10,000 drawn sprites with none dropped. Every arm is one sprite draw in the same passes and creates no GPU resource after its first pictures. The median CPU time of a picture (the frame functions, the SDK's picture and the renderer's preparation) for the dressed arm and for the drawn arm, each against the plain arm's median over pictures that carry a new tick, and their median sprite-pass GPU time against the plain arm's over all pictures, are reported as ratios with shaded pixels, build, backing extent and load. A ratio above 1.25 is flagged for investigation. The check fails on a ratio above 2, a missing measurement or an unequal count. Record: the essentials through the SDK beside the plain scene, under load.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP10/check.py costs mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "In Chrome at 1920\u00d71080. In a scene written against thrum's public API alone with 10,000 sprite entities, release takes alternate three arms, twice each: plain, where no frame function dresses or draws; dressed, where a frame function turns, mirrors, scales on each axis and fades every sprite in every picture; and drawn, where the same bodies carry no sprite and a frame function draws one at each body's shown pose. The two takes of an arm end at one world digest. The dressed arm reports 10,000 changes applied in each picture and the drawn arm 10,000 drawn sprites with none dropped. Every arm is one sprite draw in the same passes. The median CPU time of a picture (the frame functions, the SDK's picture and the renderer's preparation) for the dressed arm and for the drawn arm, each against the plain arm's median over pictures that carry a new tick, and their median sprite-pass GPU time against the plain arm's over all pictures, are reported as ratios with shaded pixels, build, backing extent and load. A ratio above 1.25 is flagged for investigation. The check fails on a ratio above 2, a missing measurement or an unequal count. Record: the essentials through the SDK beside the plain scene, under load.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP10/check.py costs chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "In real time on the Mac the sweep scene shows the essentials as a shipped horde game shows its effects: a sweep from one picture that turns to the figure's heading and fades, a figure that squashes as it steps, motes that burst where bodies are removed, a ring under the figure and a mark over it, all drawn through the SDK's public calls, among at least 2,000 bodies.",
+          "inspect": "Capture the sweep scene with T2 engine capture: in `realtime` mode at 1920\u00d71080, at least twenty seconds in which the figure walks through all eight headings and sweeps at each, from the scene's own view and from a view close on the figure, and `fixed` stills of a sweep at its first, middle and last picture. Judge consecutive frames at 1x and the stills, whole and in native-size crops of the sweep over bodies, a burst of motes, and the figure with its ring and mark. 1. Seen whole at 1x, and setting aside how the art is drawn, do the sweep, the motes, the ring and the mark read as effects in a horde game's crowd, attached to their bodies, layered right and smooth, as in the reference? 2. The sweep points along the figure's heading at every heading shown, turning about the figure, with edges as clean turned as upright. 3. Over its life the sweep grows see-through: bodies under it show through it more and more, with no step and no pop at its first or last picture. 4. The figure's squash keeps its feet where they were, and it returns to its own shape. 5. Motes appear where a body was removed, in the picture it goes, move apart smoothly in consecutive frames with no stepping at the tick rate, fade and end cleanly, and a sweep that removes many bodies at once shows a burst for each. 6. The ring stays under the figure's feet and over the ground, and the mark stays over the figure, neither trailing nor leading it in any frame as it walks. 7. Nothing flickers where dressed sprites, drawn sprites and bodies overlap.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.4",
+          "statement": "In real time in Chrome the sweep scene shows the same: the sweep turns and fades, the figure squashes, motes burst where bodies are removed, and the ring and the mark stay on the figure, among at least 2,000 bodies.",
+          "inspect": "Capture the sweep scene in Chrome with T2 engine capture in `realtime` mode at 1920\u00d71080, at least twenty seconds in which the figure walks through all eight headings and sweeps at each, and `fixed` checkpoints of a sweep at its first, middle and last picture. Judge consecutive frames at 1x and the checkpoints, whole and in native-size crops of the sweep over bodies, a burst of motes, and the figure with its ring and mark. 1. Seen whole at 1x, and setting aside how the art is drawn, do the sweep, the motes, the ring and the mark read as effects in a horde game's crowd, attached to their bodies, layered right and smooth, as in the reference? 2. The sweep points along the figure's heading at every heading shown, turning about the figure, with edges as clean turned as upright. 3. Over its life the sweep grows see-through: bodies under it show through it more and more, with no step and no pop at its first or last picture. 4. The figure's squash keeps its feet where they were, and it returns to its own shape. 5. Motes appear where a body was removed, in the picture it goes, move apart smoothly in consecutive frames with no stepping at the tick rate, fade and end cleanly, and a sweep that removes many bodies at once shows a burst for each. 6. The ring stays under the figure's feet and over the ground, and the mark stays over the figure, neither trailing nor leading it in any frame as it walks. 7. Nothing flickers where dressed sprites, drawn sprites and bodies overlap.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.5",
+          "statement": "A fresh agent session commissioned by the lead, given the installed thrum tool and the SDK guides under docs/sdk and no other file of the engine, makes a 2D game with thrum new and adds each of the five from the guides alone, with no extra art drawn for a heading or a mirror and no entity kept for an effect: a sweep picture shown at eight headings that fades to see-through, a figure drawn wider and shorter about its feet, a picture mirrored top to bottom, twelve motes that burst, drift and fade with no entity, and a ring under the player and a mark over it. The game passes thrum check and its own headless test, and thrum shot shows the ring under the player and the mark over it. The sprites guide shows each call with an example, and says what lasts one picture, how alpha blends, how a drawn sprite is ordered and what happens past the scene's limit.",
+          "ask": "The fresh agent is a separate session commissioned by the lead with the task in the design's proof section, never the builder and not you. From its retained transcript and file-access log: did it stay within docs/sdk, the game thrum new made and the installed thrum commands, without opening crates/, tools/, examples/, docs/design/ or docs/plans/? Any outside read fails the item. Did it reach each of the five with the SDK's calls and no workaround, and what did it report guessing at? Then rerun thrum check, the game's test and thrum shot on the retained game yourself: do they pass and show what the task asked? If a call or a command the record used has changed since the run's commit, return could_not_judge and name it so the lead commissions a fresh run.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

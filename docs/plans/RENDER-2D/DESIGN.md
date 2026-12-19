@@ -50,6 +50,32 @@ in the same files at the same time. Whichever lands second builds on the first a
 particular a governor or a reconstructor that lands after WP1 gives a 2D scene no scale, no jitter and no
 history, as [C07's no-reconstruction form](#2-the-view-and-the-output-pixel) says.
 
+**Sprite essentials (19 December 2026).** The first game built on the SDK from outside the engine, the swarm
+game, worked round five gaps and reported them in its `ENGINE-FEEDBACK.md`. The lead's task, from the owner:
+
+> The owner wants 2D sprite essentials planned and built now. The swarm game […] asked for them in its
+> ENGINE-FEEDBACK.md (around entries R18 to R30): sprites that rotate, scale, flip and fade (alpha), and sprites
+> drawn without being entities, such as effects, decals and UI-like world marks. […] Write the work packages
+> that give a 2D game these through the SDK's public API on Mac and Chrome, at the 10,000-sprite crowd's cost or
+> better. Coordinate with GAME-SDK where the public API surface lives, keeping one authority per kind of state.
+> Done means a game maker, or an agent, can do each of these from the SDK without a workaround, proven in the
+> engine's own tests or kit games, never in the swarm game's repository.
+
+What the game wanted, and what it did instead because the SDK had no call:
+
+| Entry | Wanted | Did instead |
+|---|---|---|
+| R20 | Turn one swing picture to any of eight headings, and lean a figure into its run | Five pictures drawn by hand, three of them mirrored. Figures do not lean |
+| R18 | Squash a walking figure wider and shorter about its feet | One scale for both axes, and a lift |
+| R21 | Mirror a picture top to bottom | Two more pictures drawn by hand |
+| R30 | Fade a sweep from opaque to see-through | A darkening tint, so the bodies under the sweep stay hidden |
+| R22, and R1 for the interface | Draw motes, sparks, trails, a ring under the hunter and marks beside it with no entity | 96 world entities kept in reserve and moved each picture, a one-colour rectangle for anything past them, and about 260 entities for marks and text |
+
+[Mechanism 9](#9-what-a-game-reaches-through-the-sdk) and WP8 to WP10 answer it. The renderer already draws
+most of it: a row has a rotation, a signed scale on each axis and an alpha in its tint, and frame rows are
+sprites with no entity. What was missing is a turn and a vertical mirror on a picture's change, proof that
+frame rows hold at a crowd's count, and every call in the SDK.
+
 ## Purpose and scope
 
 A game declares a 2D scene, hands over sheets of sprites and maps its simulated entities to sprite rows. The
@@ -74,14 +100,19 @@ output is dithered.
 3D scene, or one run that switches between a 2D and a 3D scene. A view that rotates. Culling of rows that are off
 screen: every row is ordered and submitted, and the GPU clips. Snapping of positions to a pixel grid. Blend modes
 other than alpha and additive. Multisampling. Nine-slice panels, text layout and the interface stage, which are
-`GAME-UI`'s. An iOS app for a second game, which is
+`GAME-UI`'s. For the sprite essentials: emitters and particles that move themselves, which are
+`PARTICLES`' or a game's own frame function; a clip that plays on a drawn sprite; additive drawn sprites and
+the scene's sprite shader on drawn sprites; and what else the swarm game asked of sprites (R19, R23, R29, R31,
+R34 within one layer, R36), which is `GAME-SDK`'s to plan. An iOS app for a second game, which is
 [`GAME-UI` WP6](../ARCHITECTURE.md#seam-rulings-for-game-ui), and a one-command 2D starter, which nobody plans.
 Any change to the 3D scene's output.
 
 **Words used here.** A **scene kind** is 2D or 3D. A **sheet** is a set of sprite images cooked together: its
 **pages** are the layers of one array texture, and a **frame** is one named rectangle on a page. A **sprite row**
 is one sprite to draw: a **world row** comes from the tick page and a **frame row** from the game each frame. An
-**output pixel** is one pixel of the surface.
+**output pixel** is one pixel of the surface. To **dress** a sprite is to change how one screen shows an
+entity's sprite for one picture. A **drawn sprite** is a sprite a frame function draws at a place for one
+picture, with no entity behind it; it reaches the renderer as a frame row.
 
 ## What a player must see
 
@@ -96,6 +127,7 @@ is one sprite to draw: a **world row** comes from the tick page and a **frame ro
 | **C7 Art edits appear live.** Saving a sprite's source switches the art in one frame while the game keeps moving | A changed image; frames added, removed or repacked; a bad save | New pixels under old rectangles, or an atomic switch after a visible freeze. Rejected by all-old and all-new comparisons and elapsed-time motion through the edit |
 | **C8 It survives the lifecycle.** | Resize, a change of density, a discarded frame, a capture frame, a replaced device | A target left at the old size and scaled. Rejected by equality with a fresh scene at the new size |
 | **C9 A second game builds on it.** | The sprite scene in the V1 game and the crowd view | An engine crate that names a game's type. Rejected by a question on the code |
+| **C10 Sprites turn, squash, mirror and fade, and effects need no entity.** A sweep turns with its wielder and fades, a figure squashes on a step, motes burst where a body died, a ring lies under a figure and a mark floats over it | Any angle; a scale on each axis; a mirror on either axis; alpha from 0 to 1; on a sprite gliding between ticks; one sprite to all 10,000 in one picture; drawn sprites from one to a crowd's count, under, among and over the entities; Mac and Chrome | More art drawn by hand, entities kept in reserve for effects, or a second pass for effects. A dressed sprite that stops gliding and steps at the tick rate. A drawn mark that trails its body by a picture. A fade that darkens and never shows what is under it. Rejected by pixels read at pictures between ticks, by the one draw and its counts, and by the scene in motion |
 
 The bar is crowd legibility as in Vampire Survivors and Halls of Torment, and pixel stability as in Celeste. It is
 judged in words, in the running scenes.
@@ -253,9 +285,42 @@ changes and the rows whose prior appearance needs restoring. Upload only changed
 visible order when membership changes. Styling one row requires neither a new extraction nor a sort of the
 retained world order.
 
+**Turn, mirror and alpha for one picture (WP8).** A picture's change may also carry a turn and a mirror on
+each axis, and its tint already carries alpha.
+
+- *Turn.* An angle, counterclockwise, added to the row's rotation for this picture about the picture pivot.
+  On a row the GPU interpolates it adds to the rotation interpolated by the shorter arc, so the row still
+  glides and turns between ticks. On a row whose pose the picture replaced it adds to that pose's rotation.
+- *Mirror.* The art is reversed on the frame's own X or Y axis about the pivot, before the turn. Both
+  together are a half turn. The horizontal flip of WP7 is the X mirror.
+- *Alpha.* The tint's alpha multiplies the sprite's own coverage. At 1 the sprite is as authored, at 0 it
+  draws nothing, and between them it blends in linear light as [mechanism 7](#7-colour) says, so white at half
+  alpha over black is code 188. The row keeps its place in the retained order at any alpha. A flash colours
+  the silhouette first and alpha then fades it, and on an additive row alpha scales the light added.
+
+A turn, a mirror and an alpha need no mark for picture transforms. The circle [mechanism 4](#4-order) gives a
+marked row already covers any rotation and either mirror about the committed pivot, and alpha moves nothing.
+So a row marked for art changes alone takes all three and keeps its ordinary near test. A scale multiplier on
+each axis and a pivot offset still need the transform mark, as in WP7. A turn that is not finite drops the
+change and counts it, as the other fields do.
+
+They cost what a WP7 change costs. The turn and the mirrors are folded on the CPU into values the row already
+uploads for a picture: a turn into both rotation endpoints, a mirror into the sign of the final scale. So the
+packed row record does not grow, the pass keeps its one pipeline, its bindings and its one draw, and the next
+picture starts from the extracted base. A picture that changes N rows visits and uploads N rows, and a row
+nobody changed costs nothing.
+
 **Frame rows** are a list the game gives with each frame, for things that are not simulated: a cursor, a damage
 number, a mark. They have the same fields, no identity and no interpolation, and are drawn in the same pass and
 interleaved with world rows by [mechanism 4](#4-order).
+
+**Frame rows at a crowd's count (WP8).** A game's drawn sprites are frame rows
+([mechanism 9](#9-what-a-game-reaches-through-the-sdk)), so a picture may carry as many frame rows as a crowd
+has bodies. They stay in the one draw. For each picture the renderer orders the frame rows it was given, merges
+them into the kept world order and uploads them, and it keeps nothing of them afterwards. Up to the declared
+capacity it creates no buffer, texture or pipeline for them after the scene's first pictures, whatever their
+count. A frame row names a cooked frame by the handle a world row uses and is placed by that frame's pivot
+([mechanism 8](#8-sheets)), with its own rotation, signed scale on each axis, tint and alpha.
 
 Both capacities are declared when the scene is prepared. A row beyond capacity, and a row with a value that is
 not finite or a position the view's origin cannot represent, is dropped and counted, as a 3D instance is.
@@ -282,7 +347,7 @@ frame the picture can select from the scene's sheets, about the committed pivot.
 corner offsets on each axis across those frames in world units, using each frame's pivot, trim, sheet density
 and the draw's maximum filter margin. The two axis maxima, multiplied by the absolute committed scales, give
 the half-extents of a box whose half-diagonal is the circle radius. It covers either horizontal flip and any
-rotation. A large frame can therefore keep two neighbours inside the band even on a picture that selects the
+rotation, so a picture's turn and its mirror on either axis (WP8) need no wider bound. A large frame can therefore keep two neighbours inside the band even on a picture that selects the
 small base frame. Compute the maxima when preparing the sheets and
 refresh them with a changed sheet publication before settling order for its draw. With the same tick and sheets,
 changing, hiding or restoring art reuses the retained list.
@@ -556,6 +621,90 @@ or after device loss, is absent: its rows draw nothing, and they all appear in o
 same kinds, frames and names. Tests, tools and a fallback use this, and it is how WP1 to WP3 draw before the cooked
 product exists. An embedded sheet is rebuilt from its retained bytes after device loss.
 
+### 9. What a game reaches through the SDK
+
+A game maker never names a sprite row. They write against `thrum`, the SDK's crate, and
+[its design](../GAME-SDK/DESIGN.md#9-frame-functions-looks-and-the-interface) already says how a screen changes
+what it shows: a frame function dresses a look through `Shown<L>` and draws through `Draw2d`, for one picture,
+and can never change the world. The sprite essentials are more words on those two and on `Color`. They add no
+frame parameter, no look and no second way to draw.
+
+**One owner for each kind of state.**
+
+| State | Example | Owner | Lasts |
+|---|---|---|---|
+| The world's: which sprite an entity has, its base tint with its alpha, its layer, its transform | `Sprite`, `Transform2d` | The game's rules, on the tick page. The same on every machine, saved and replayed | Until a rule changes it |
+| This screen's dressing of a sprite: turn, scale on each axis, mirrors, tint, alpha, offset, hiding | `Shown<Sprite>` | The SDK's screen state in `thrum` (`GAME-SDK`) | One picture. The next starts from the world's values |
+| This screen's drawn sprites | `Draw2d` | The SDK's screen state in `thrum` | One picture, or the lasting time the call names, on the screen's clock |
+| Sprite rows, the kept order, a picture's changes as packed for the GPU | | This module (`thrum-render`) | It keeps nothing of a picture's dressing or frame rows once the picture is encoded, beyond what restores a changed row |
+| The public names a game writes | | `GAME-SDK`'s design, in its reference | |
+
+**Dressing a sprite.** Each call acts on one entity's sprite, on this screen, for the picture being made:
+
+| A frame function | Does | Swarm entry |
+|---|---|---|
+| Turns it by an angle | The sprite is drawn turned by that angle, counterclockwise, on top of the entity's own rotation, about its pivot, or about the pivot as the picture's offset moved it | R20 |
+| Scales it on each axis | The sprite's width and height are multiplied separately about the pivot, in the sprite's own axes. The existing one-number scale is the same on both | R18 |
+| Mirrors it on either axis | The art is reversed left to right or top to bottom about the pivot | R21 |
+| Sets its alpha | The sprite's opacity is multiplied by a number from 0 to 1, whatever its tint. The SDK clamps a number outside that range | R30 |
+
+They compose with each other and with the calls that exist (a clip, a tint, a flash, an offset, hiding), in
+one change for the row ([mechanism 3](#3-sprite-rows)). A dressed sprite still glides: the SDK hands the
+renderer the turn, the scales, the mirrors and the alpha, and the GPU goes on interpolating the pose between
+ticks. The SDK replaces a pose on the CPU only where it already did, for a predicted character in a match.
+
+A colour takes an alpha wherever a sprite takes a colour. On the entity's own `Sprite` it is world state: a
+rule sets it, every screen shows it and a save holds it. On a picture's tint it is this screen's. The alpha a
+frame function sets multiplies whichever tint the picture has.
+
+**Drawing a sprite that is no entity.** A frame function draws a named frame of the game's catalog at a world
+place, with its own turn, scale on each axis, mirrors, tint, alpha and layer. This is the `sprite` call
+`GAME-SDK`'s reference already gives `Draw2d`, built for the first time.
+
+- *It is a frame row.* The frame's pivot is put at the place. It is drawn in the one sprite draw, among the
+  world's sprites, and it has no identity, no history and no interpolation.
+- *It is where the function puts it, in every picture.* To follow an entity the function reads that entity's
+  pose, which is the pose this picture shows, between ticks and predicted. A sprite drawn there lies on the
+  entity's own sprite in that picture and never trails it. To move by itself it is drawn again at a new
+  place by the next run. An effect is therefore a few lines of a frame function that keep its start in a
+  `Screen<T>` value, and no emitter is built.
+- *It lasts one picture*, or the time the call names, as everything drawn does. A lasting sprite stays as
+  it was drawn, starts its time at the first picture that is submitted, and its time runs on the screen's
+  clock, through a pause.
+- *Its order is a sprite's order.* Its layer defaults to a `Sprite`'s default, and within a layer it sorts by
+  its place as [mechanism 4](#4-order) orders a frame row among world rows. A decal or a ring goes on a layer
+  below the bodies, and a mark that must cover a body goes on a layer above. Drawn sprites at one place and
+  layer keep the order they were drawn in.
+- *The scene's limit.* A scene can draw at least as many sprites in a picture as it can hold entities. A draw
+  past the scene's limit is dropped, counted in the frame's record and reported in the screen's diagnostics.
+  It never panics and never allocates in the frame.
+- *It is per-frame paint.* The scene's sprite shader shades retained rows only, so it leaves a drawn sprite
+  as drawn, as it leaves the background. The sprites guide says so.
+
+**Names.** `GAME-SDK`'s design is the authority for what a game writes, and its reference already has
+`shown.of(entity)` with `.flip_x(bool)`, `.tint(colour)` and `.scale(s)`, and `draw.sprite(asset, at)` with
+`.tint(c)`, `.scale(s)` and `.lasting(seconds)`. This design proposes the missing words to it, in the SDK's
+own vocabulary and close to what the swarm game looked for:
+
+| Proposed | On | The swarm game looked for |
+|---|---|---|
+| `.turn(angle)` | A dressed sprite and a drawn sprite. `Pose2d` and `Transform2d` already say "turn" | `rotate(..)` |
+| `.scale_xy(x, y)` | Both | `scale_xy([1.1, 0.9])` |
+| `.flip_y(bool)`, and `.flip_x(bool)` on a drawn sprite | Both | `flip_y` |
+| `.alpha(a)` | Both | "an alpha, as most 2D engines' tints do" |
+| `Color::rgba(r, g, b, a)` | Wherever a sprite takes a colour | `Color::rgba(1.0, 1.0, 1.0, 0.5)` |
+| `.layer(n)` | A drawn sprite, as `Sprite::layer` | |
+
+The builder uses these names unless `GAME-SDK`'s reference names the calls first, and the guide says
+"rotate", "squash" and "opacity" in its prose so a search finds them. The test screen answers what a picture
+dresses and draws, as it answers bursts today; those calls are the builder's to name.
+
+**Built in `GAME-SDK`'s crate, by this module's builder.** The calls, their play-host mapping, the test
+screen's answers, the sprites guide and the kit scene are built in WP9 and WP10 under
+[seam ruling 4](../ARCHITECTURE.md#seam-rulings-for-render-2d), and belong to `GAME-SDK` once built. No name
+or invariant of the SDK's core changes, no renderer type appears in what a game writes, and a game that makes
+none of the calls submits the same bytes as before.
+
 ### Check that it can work
 
 - **A second producer for the output half.** The tone stage already consumes "one explicitly bound scene-linear
@@ -579,6 +728,13 @@ product exists. An embedded sheet is rebuilt from its retained bytes after devic
   The device captures decide whether the retained detail and residual motion meet the visual bar.
 - **Lifecycle.** A 2D scene has no history, so a resize, a discarded frame and a capture frame have nothing to
   carry or roll back beyond what the host already does for uploads.
+- **The essentials.** Read at `4fe460209`. `SpriteRow` has `rotation`, `scale` on two axes and an RGBA `tint`,
+  for world rows and frame rows alike. `SpriteAppearanceChange` has a tint with alpha, a scale multiplier on
+  two axes, a pivot offset and `flip_x`, which is applied on the CPU as the sign of the multiplier; it lacks a
+  turn and a vertical mirror. The SDK's play host fills both axes of the multiplier from one number, hands
+  bursts over as frame rows, and declares a frame-row capacity of the world's capacity plus 2,048. `Color`
+  stores four components and offers only `rgb`. `Draw2d` has only `burst`. So the renderer's part is two
+  fields folded into values it already uploads, and the SDK's part is words on types that exist.
 
 ## The system as it runs
 
@@ -592,6 +748,7 @@ product exists. An embedded sheet is rebuilt from its retained bytes after devic
 | The contribution list and the tentative-frame protocol | `EFFECT-GRAPH`, extended under ruling 2 |
 | The sprite scene in the V1 game | `SHOWCASE`'s `examples/v1-game`, extended under ruling 3 |
 | The crowd view | This module (`examples/crowd-2d-view`, game content) |
+| A screen's dressing and its drawn sprites, the calls a game writes for them, the test screen's answers, the sprites guide and the kit scene | `GAME-SDK` (`crates/thrum`, `docs/sdk`, a kit game), extended under [ruling 4](#interfaces) in WP9 and WP10 |
 | The reference crowd, its rules and traces | `SIM-2D` |
 | The tick, committed state, the tick page | `thrum-core` |
 
@@ -620,7 +777,7 @@ Provided, as [the module list](../ARCHITECTURE.md#interfaces-track-3) names them
 
 | Interface | To | What it is |
 |---|---|---|
-| **Sprite rows** | `GAME-SDK`, 2D scenes | Mechanisms 2 to 5 cover the view, world rows, frame rows and their order. WP7 lets a source style a retained world row for one picture. |
+| **Sprite rows** | `GAME-SDK`, 2D scenes | Mechanisms 2 to 5 cover the view, world rows, frame rows and their order. WP7 lets a source style a retained world row for one picture, and WP8 adds a turn and a mirror on either axis to that change. Both are additions: a source that sets neither draws as before. |
 | **Sheets** | `GAME-SDK`, `GAME-UI` | Mechanisms 6 to 8: the source folder, the two kinds, frames by name, embedded sheets |
 | **The sprite pass at another stage** | `GAME-UI` | The pass takes its target, view and rows as inputs. `GAME-UI` runs a second instance at the interface stage with a view in output pixels and its paint list as rows. A glyph is a frame, so a font product cooks to a sheet. This module proves only the scene's instance |
 | **Crowd view** | `SESSION` | A program that draws `SIM-2D`'s reference crowd, as a diagnostic |
@@ -644,6 +801,11 @@ on what the owning module has landed by then, with the behaviour defined here, a
 3. **The V1 game and its shells** (`SHOWCASE`, `T2-CAPTURE`, `PLATFORM-RUNTIME-IOS`): a `sprites` scene
    selection, off by default, that the window, the page, the iOS shell and the capture scripts accept. Built in
    WP1, and for the simulator in WP5.
+4. **The SDK's sprite calls** (`GAME-SDK`): the words of
+   [mechanism 9](#9-what-a-game-reaches-through-the-sdk) on `Shown<Sprite>`, `Draw2d` and `Color`, their
+   mapping in the play host, the test screen's answers, the sprites guide and one kit scene. Built in WP9 and
+   WP10. `GAME-SDK`'s design keeps the authority for the names, and its reference is asked to carry them
+   ([log](LOG.md), 19 December 2026).
 
 **Contracts.** One contract changed for this design, on 13 November 2026, settled in the module list under
 ruling 1. C07 and [the hardware-native frame contract](../../design/decisions/HARDWARE-NATIVE-ENGINE.md#frame-contract)
@@ -676,6 +838,46 @@ No budget is set (brief, decision 3). Estimates, to be replaced by measurements:
 | A sheet | 16 MiB a 2048² page uncompressed, a third more with mips |
 | 3D work | None |
 
+**The essentials against the crowd's cost (WP8, WP10).** The owner's bar is "at the 10,000-sprite crowd's
+cost or better". The crowd's cost is what the Crowd view records for the packed Crowd replay at 10,000 bodies
+(WP5.4, WP5.5): one sprite draw, its upload bytes, its ordering time, the sprite pass's GPU time and the whole
+frame, at its shaded pixels. WP5's records went when its evidence was cleared, so the bar is measured afresh
+beside the work, in one run: a **plain arm**, the replay as WP5 drew it, and each arm under test, in takes
+that alternate so every arm meets the same load.
+
+| Arm | What it draws | What it costs by design |
+|---|---|---|
+| Plain | The 10,000 bodies as world rows, nothing dressed, no frame row of the game's | A tick's extraction, ordering and upload of the rows that changed. A picture between ticks uploads nothing |
+| Dressed | The same, and every body's row takes a change in every picture: a turn, a mirror on each axis, a scale of 1.25 by 0.8, which keeps its area, and an alpha of 0.5 | One visit and one row upload for each changed row in each picture: at most what a tick uploads. The same GPU work, because the pixels shaded are the plain arm's |
+| Drawn | The same bodies with no world row drawn, each given as a frame row at the pose the picture shows | One ordering of the frame rows and one upload of them in each picture. The same GPU work |
+
+*What must be equal, and fails the work if it is not.* Every arm is one sprite draw in the same passes with
+the same pipeline. It creates no GPU resource after its first pictures, drops no row and no change, and ends
+at the digests `SIM-2D` retained. The packed row record is the size it was before this work, so the plain arm
+uploads what it uploaded before.
+
+*What is timed.* No picture of an arm under test should cost more than the crowd's own dearest picture, the
+one that carries a new tick. So the median CPU time to prepare a picture of the arm is set against the plain
+arm's median over pictures that carry a new tick, and the median GPU time of the sprite pass against the plain
+arm's over all pictures. A ratio above 1.25 is flagged and investigated in the work package, which is decision
+3's measure of a comparable regression. A ratio above 2 fails, because that is a collapse and not the load of
+a shared machine, and so does a missing measurement. This follows
+[the settings' rule for timing](../../../ORCHESTRATE.md#targets): nobody is paused for it, and the figures are
+called taken under load.
+
+WP10 measures the same three arms one level up, in a scene written on the SDK with 10,000 sprite entities,
+because the SDK's own work in a picture is where a cost could hide: a frame function calls once for each
+sprite it dresses or draws, and the play host builds the changes and the rows from what it was told. That
+work has to stay in proportion to the calls made, with storage kept from picture to picture and nothing
+allocated for a call once the scene is warm. Today a dressing is an entry in an ordered map keyed by entity,
+which is right for tens of sprites and is the first thing to measure at 10,000.
+
+| Work | Estimate |
+|---|---|
+| A dressed row | No bytes added to the row record. One row upload in a picture that changes it |
+| 10,000 drawn sprites | About 640 KB uploaded in each picture, 77 MB a second at 120 Hz, against the crowd's 38 MB a second at 60 Hz ticks; one ordering of 10,000 rows a picture, about the 76 µs of an exact sort natively |
+| The SDK's picture at 10,000 calls | Not measured. WP10 records it |
+
 **Tripwires**, flagged in the record and investigated while building goes on; none is a pass condition:
 
 - a frame whose CPU and GPU time together exceed the display's refresh interval at 10,000 rows on the Mac;
@@ -706,6 +908,16 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
 9. **A convincing fake of C4:** frames captured at the tick rate. The proof reads positions at alphas between
    ticks.
 10. **Linear-light blending surprises an artist.** The guide describes how soft edges blend over dark backgrounds.
+11. **A convincing fake of C10:** dressing that replaces the row's pose on the CPU, so a dressed sprite steps
+    at the tick rate, or a drawn mark placed at the committed pose, which trails a gliding body. Both proofs
+    read pixels at pictures between ticks.
+12. **Two authorities for a sprite's look.** A turn or an alpha written into the world from a frame function,
+    a copy of the dressing kept in the renderer, or a renderer type in a game's code. WP9 asks a question on
+    the code, and compares the world's digest with and without the frame functions.
+13. **The SDK's picture is the cost, not the renderer's.** Early sign: WP10's dressed arm against its plain
+    arm. The storage a dressing uses is the builder's to change.
+14. **The names are not `GAME-SDK`'s yet.** Its reference lacks the proposed words until its planner adds
+    them. If it names them differently before WP9 lands, WP9 uses its names; after, a rename is `GAME-SDK`'s.
 
 ## Proof and builder handoff
 
@@ -764,6 +976,38 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
     and the observer's restart, a disable and an enable in one call, must still be accepted with frames in
     flight. Reuse the 8-bit mode's transfer pass and its point of capture for the stage. Convert nothing from
     the float target, because `GAME-UI:WP1` draws its interface between that transfer and that read.
+- **The essentials in the renderer (WP8).** The change's handling is `crates/thrum-render/src/sprite/pass/picture.rs`
+  and its fields are in `sprite.rs`. `flip_x` there shows how a mirror becomes a sign. The fixture to grow is
+  the one `appearance_on_retained_world_row` uses in the `sprite_rows` tests, and the cooked Metal fixture has
+  named frames with pivots. The three arms are launches of the Crowd view, off by default.
+- **Records (WP8 to WP10).** A check that closes with `Record:` runs a script kept in the work package's
+  evidence folder, as [the settings](../../../ORCHESTRATE.md#what-is-proved-and-how-hard) ask, so nothing is
+  tracked for a run that happens once. It may call the takes and the validation `scripts/render2d.py` already
+  has for `crowd-costs`, and it writes the game it needs into scratch space.
+- **The essentials in the SDK (WP9).** The looks are `crates/thrum/src/frame/look.rs`. The play host builds a
+  picture's changes and frame rows in `crates/thrum/src/game/play/hosted.rs`, and its Metal test of a dressed
+  sprite is `hosted/appearance_tests.rs`. The test screen is `crates/thrum/src/game/screen.rs`. Every public
+  item there carries a doc comment with an example that compiles, and the new words do too. `GAME-SDK`'s
+  builders work in the same crate: integrate on what has landed and keep their tests passing, as
+  [ruling 4](../ARCHITECTURE.md#seam-rulings-for-render-2d) says.
+- **The sweep scene (WP10).** One top-down scene of a kit game written on `thrum`'s public API alone: a figure
+  walks among a crowd, swings a sweep toward its heading about once a second from one picture turned to that
+  heading and fading over its life, bodies the sweep reaches are removed with a burst of motes drawn with no
+  entity, a ring is drawn under the figure and a mark over it, and the figure squashes as it steps. A setting
+  gives it 10,000 sprite entities and the three arms of [the cost account](#cost-account). Whether an
+  existing kit game gains the scene or a new one is registered in `.config/architecture.toml` is the
+  builder's. `examples/crowd-sdk` keeps its rules as they are, because its retained digests are `SIM-2D`'s
+  conformance. The art is the builder's own and simple.
+- **The fresh reader (WP10).** The lead commissions a new session, never the builder or the reviewer, with
+  this task and nothing else: "In an empty folder, with the installed `thrum` tool and the SDK guides under
+  `docs/sdk` and no other file of the engine, make a 2D game with `thrum new` and add, from the guides alone:
+  one sweep picture shown at each of eight headings, fading from opaque to see-through over half a second; a
+  figure that is drawn wider and shorter about its feet for the picture after it stops; a picture mirrored
+  top to bottom; twelve motes that burst from the place a body was removed, drift apart and fade, with no
+  entity for any of them; and a ring drawn under the player and a mark drawn over it, both following the
+  player. Add a headless test that checks each through the test screen, run `thrum check`, and take a
+  `thrum shot`. Report every place the guides left you guessing." The builder keeps the session's transcript,
+  its file-access log and the game as evidence.
 - **Capture.** Inspected items use T2 engine capture and name their mode. Motion is judged from `realtime`
   captures at 1920×1080 as consecutive frames at 1x; the display's full 3456×2234 is captured as `fixed` stills
   and timed in the cost records, because twenty seconds of it would not fit capture's output bound.
@@ -798,3 +1042,5 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
 | Is the widened filter sharp enough with no visible contrast pulse? | WP3.8–WP3.10 inspect the submitted images |
 | How much does `SIM-2D`'s crowd jitter, what band hides it, and how far out of order do chains leave overlapping rows? | WP5.3 measures all three and sets the band |
 | Does a packed crowd of 10,000 fit the refresh interval at the display's full size? | WP5 records it; a miss is a finding, not a stop |
+| What does it cost to dress every sprite of 10,000 in every picture, and to draw 10,000 sprites with no entity, in the renderer and through the SDK? | WP8 and WP10 record it beside the plain crowd |
+| Do the proposed words read naturally to someone who has only the guides? | WP10's fresh reader |

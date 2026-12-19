@@ -417,3 +417,51 @@
   from successive callbacks on the same pair, including endpoint capture, with one callback for a
   skipped encoding. View validation and the legacy sprite tests passed.
   [Metal results and call trace](../../../.orchestrate/evidence/RENDER-2D/WP7/picture-callback-proof.md)
+
+## WP8 to WP10 Sprite essentials
+
+- 2026-12-19 The lead's task, from the owner: "The owner wants 2D sprite essentials planned and built now. The
+  swarm game […] asked for them in its ENGINE-FEEDBACK.md (around entries R18 to R30): sprites that rotate,
+  scale, flip and fade (alpha), and sprites drawn without being entities, such as effects, decals and UI-like
+  world marks. […] Write the work packages that give a 2D game these through the SDK's public API on Mac and
+  Chrome, at the 10,000-sprite crowd's cost or better. Coordinate with GAME-SDK where the public API surface
+  lives, keeping one authority per kind of state. Done means a game maker, or an agent, can do each of these
+  from the SDK without a workaround, proven in the engine's own tests or kit games, never in the swarm game's
+  repository." The vision and scope document carried no line for it when this was planned.
+- 2026-12-19 Planner's reading of the swarm game's `ENGINE-FEEDBACK.md` and of the code at `4fe460209`. The
+  five entries are R18, R20, R21, R22 and R30, and nothing has been built for them since. The renderer
+  already has most of it: a row's rotation, signed scale on two axes and RGBA tint, frame rows, and on a
+  picture's change a tint with alpha, a two-axis scale multiplier and `flip_x` as a sign. It lacks a turn and
+  a vertical mirror on the change. The SDK has none of the calls: `Color` offers only `rgb`, `ShownSprite`
+  one scale and `flip_x`, and `Draw2d` only `burst`.
+- 2026-12-19 Planner's decisions. Three work packages: WP8 in `thrum-render` and the Crowd view, WP9 the
+  SDK's calls, WP10 a kit scene, the cost through the SDK, the look and a fresh reader. A turn, a mirror and
+  an alpha need no transform mark, because mechanism 4's circle already covers them, and they are folded on
+  the CPU into values a row already uploads, so no record grows. A drawn sprite is a frame row: no emitter is
+  built, and a moving effect is a frame function that draws it again. The scene's sprite shader leaves a
+  drawn sprite alone, as it leaves every frame row.
+- 2026-12-19 Planner's decision on the seam. `crates/thrum`, its guide and its kit games are `GAME-SDK`'s, so
+  WP9 and WP10 are built there by this module's builder under a new seam ruling 4 in the module list, as
+  WP6 was built in `APPLE-PRESENTATION`'s files under ruling 1. No file of `GAME-SDK`'s plan changed.
+  Rejected: a public sprite API of this module's own beside the SDK's, which would be a second authority for
+  what a game writes.
+- 2026-12-19 Proposal to `GAME-SDK`'s planner: add to its reference the words
+  [mechanism 9](DESIGN.md#9-what-a-game-reaches-through-the-sdk) proposes (`turn`, `scale_xy`, `flip_y` and
+  `alpha` on a dressed sprite; the same with `flip_x` and `layer` on `draw.sprite`; `Color::rgba`), or its own
+  names for them before WP9 starts, and the test screen's answers for a picture's dressing and drawn sprites.
+  Left for it to plan: R19, R23, R29, R31, R34 within one layer and R36.
+- 2026-12-19 Planner's reading of "at the 10,000-sprite crowd's cost or better", an assumption in the plan:
+  equal draws, passes and row record as pass conditions, and no picture dearer to prepare than a picture of
+  the plain crowd that carries a new tick, measured beside the plain crowd in one run because WP5's records
+  were cleared with its evidence. Timings follow the settings' rule: flagged above 1.25, failed above 2.
+- 2026-12-19 Reference for WP10's look: Halls of Torment and Vampire Survivors, which are this design's bar
+  for a crowd already, here for how weapon sweeps, death effects and ground rings move, layer and blend in a
+  horde. It is named and never an image, as the vision and scope document asks, and it is not a bar for the
+  art.
+- 2026-12-19 Checks: the documentation check passed. The script tried every new item check: the four test
+  selections found their binaries and no test of the new names, and the five record scripts are not written
+  yet, so each fails as it should before the work exists. The plan file now shows WP3 to WP7 as done, which
+  the record already said.
+- 2026-12-19 The changed design has not been reviewed. No builder starts WP8 until a design review returns
+  Design Approved. The reviewer should also read seam ruling 4 in the module list.
+
