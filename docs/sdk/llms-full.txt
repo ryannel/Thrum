@@ -541,8 +541,9 @@ fn arena(scene: &mut Scene) {
 
 Notice:
 
-- `Rules` is what `scene.rules` takes: a named function, a tuple of rules, or a configured rule. Tuples
-  nest.
+- `Rules` is what `scene.rules` takes: a named function, a tuple of rules, or a configured rule. A
+  tuple holds up to seven rules, and tuples nest, so group more than seven as
+  `((a, b, c, d), (e, f, g, h))`.
 - `.during(phase)` takes one phase or a tuple of phases. `.when(condition)` takes a read-only function
   that returns `bool`. `.every(seconds(2))` runs once at the end of each interval.
 - Each of these returns a `ConfiguredRules`, which can be configured again or returned from a function
@@ -1594,7 +1595,17 @@ fn spark(at: Vec2) -> impl Spawn {
 fn sparkle(mut entities: Entities<'_>) {
     entities.spawn(spark(vec2(1, 2)));
 }
+
+fn game() -> Game {
+    Game::new("Sparks")
+        .component::<Spark>()
+        .scene(|scene: &mut Scene| scene.on_enter(sparkle))
+}
 ```
+
+A component that no rule's signature names, such as `Spark` here, which is only spawned and never
+read, must be registered with `Game::component`. Without it the first spawn is refused with T0301.
+A component a rule reads, such as `&Spark` in a `Query`, is registered by that rule.
 
 Use a prefab when the same thing is spawned in more than one place, when it has parts, or when content
 records name it.
@@ -2374,13 +2385,19 @@ thrum run --offscreen
 thrum run --offscreen --scene Results
 ```
 
-It refuses `--replay`, `--host` and `--join`: it is always a fresh solo session.
+It refuses `--replay`, `--host` and `--join`: it is always a fresh solo session. It starts paused at its
+first tick and stays there until an agent steps or resumes it with `thrum mcp`'s `time` tool, so
+`thrum trace --live` finds only the ticks it has played. It keeps the game's cooked content open while it
+runs, so stop it before `thrum shot` or another `thrum run` in the same folder, or that command is refused
+with "store is locked by another cooker".
 
 ## Take a picture of the game
 
 `thrum shot frame.png` starts the game off the screen, plays three quarters of a second and saves that
-picture as `frame.png`. It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene
-or any moment of a recording.
+picture as `frame.png`. It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene,
+or a recording three quarters of a second in. To picture a later tick of a recording, such as one a
+test saved, use `thrum trace <recording> --tick <T> --pictures <folder>`, which
+[Look into a running game with an agent](agent.md) explains.
 
 ```sh
 thrum shot frame.png
@@ -2489,7 +2506,8 @@ refusal's message. A rule runs once for each tick, so the count follows the tick
 ## Press the player's controls
 
 A test plays the first player's controls on the next tick. `press` taps a button for one tick,
-`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a heading. Each field of
+`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a heading: a number for an
+axis, `Stick::RIGHT` or any `Vec2` for a stick, and an `Angle` for a heading. Each field of
 an action map has a constant named after it in capitals: the field `steer` of `Pilot` is
 `Pilot::STEER`.
 
@@ -16397,8 +16415,16 @@ pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, val
 
 Supply the first player's direction, axis or heading.
 
+An axis takes a number. A stick takes a `Stick` such as `Stick::RIGHT`, a `Vec2` or an
+`(x, y)` pair. A heading takes a `Heading` or an `Angle`.
+
 ```rust
 game.steer(Controls::MOVE_X, 1);
+```
+
+```rust
+game.steer(Pilot::WALK, Stick::RIGHT);
+game.steer(Pilot::WALK, vec2(0, 1));
 ```
 
 ### `TestGame::stall_input`

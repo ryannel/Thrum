@@ -75,7 +75,8 @@ refusal's message. A rule runs once for each tick, so the count follows the tick
 ## Press the player's controls
 
 A test plays the first player's controls on the next tick. `press` taps a button for one tick,
-`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a heading. Each field of
+`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a heading: a number for an
+axis, `Stick::RIGHT` or any `Vec2` for a stick, and an `Angle` for a heading. Each field of
 an action map has a constant named after it in capitals: the field `steer` of `Pilot` is
 `Pilot::STEER`.
 

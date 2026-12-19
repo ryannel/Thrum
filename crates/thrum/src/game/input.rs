@@ -226,6 +226,9 @@ impl TestGame {
 
     /// Supply the first player's direction, axis or heading.
     ///
+    /// An axis takes a number. A stick takes a `Stick` such as `Stick::RIGHT`, a `Vec2` or an
+    /// `(x, y)` pair. A heading takes a `Heading` or an `Angle`.
+    ///
     /// ```
     /// # use thrum::prelude::*;
     /// # #[derive(Actions)] struct Controls {
@@ -235,6 +238,17 @@ impl TestGame {
     /// # fn read(_: Inputs<'_, Controls>) {}
     /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
     /// game.steer(Controls::MOVE_X, 1);
+    /// ```
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Pilot {
+    /// #     #[bind(Keys::WASD)] walk: Stick,
+    /// # }
+    /// # fn read(_: Inputs<'_, Pilot>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// game.steer(Pilot::WALK, Stick::RIGHT);
+    /// game.steer(Pilot::WALK, vec2(0, 1));
     /// ```
     pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V) {
         if self.accepts_match_action() {
@@ -422,6 +436,12 @@ impl Steering<Vec2> for Stick {
     }
 }
 
+impl Steering<Self> for Stick {
+    fn steering(value: Self) -> Self {
+        value
+    }
+}
+
 impl<X: Into<Num>, Y: Into<Num>> Steering<(X, Y)> for Stick {
     fn steering((x, y): (X, Y)) -> Self {
         Self::toward(vec2(x, y))
@@ -431,5 +451,11 @@ impl<X: Into<Num>, Y: Into<Num>> Steering<(X, Y)> for Stick {
 impl Steering<Angle> for Heading {
     fn steering(value: Angle) -> Self {
         Self::of(value)
+    }
+}
+
+impl Steering<Self> for Heading {
+    fn steering(value: Self) -> Self {
+        value
     }
 }

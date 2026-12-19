@@ -75,7 +75,17 @@ fn spark(at: Vec2) -> impl Spawn {
 fn sparkle(mut entities: Entities<'_>) {
     entities.spawn(spark(vec2(1, 2)));
 }
+
+fn game() -> Game {
+    Game::new("Sparks")
+        .component::<Spark>()
+        .scene(|scene: &mut Scene| scene.on_enter(sparkle))
+}
 ```
+
+A component that no rule's signature names, such as `Spark` here, which is only spawned and never
+read, must be registered with `Game::component`. Without it the first spawn is refused with T0301.
+A component a rule reads, such as `&Spark` in a `Query`, is registered by that rule.
 
 Use a prefab when the same thing is spawned in more than one place, when it has parts, or when content
 records name it.

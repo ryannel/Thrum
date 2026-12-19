@@ -274,8 +274,9 @@ fn arena(scene: &mut Scene) {
 
 Notice:
 
-- `Rules` is what `scene.rules` takes: a named function, a tuple of rules, or a configured rule. Tuples
-  nest.
+- `Rules` is what `scene.rules` takes: a named function, a tuple of rules, or a configured rule. A
+  tuple holds up to seven rules, and tuples nest, so group more than seven as
+  `((a, b, c, d), (e, f, g, h))`.
 - `.during(phase)` takes one phase or a tuple of phases. `.when(condition)` takes a read-only function
   that returns `bool`. `.every(seconds(2))` runs once at the end of each interval.
 - Each of these returns a `ConfiguredRules`, which can be configured again or returned from a function
