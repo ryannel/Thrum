@@ -4143,7 +4143,7 @@
         {
           "verdict": "fail",
           "commit": "eb44845074e3e8675dc695d33211ec6968a9c313",
-          "review": ".orchestrate/evidence/GATE-TIME/WP41-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP41-review-1.md",
           "items": {
             "WP41.1": "pass",
             "WP41.2": "pass"
@@ -4171,6 +4171,33 @@
             "turns": 1
           },
           "at": "2026-12-18T11:15:51Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f59a29a1bef5a2cf3a38288e77637a0d3fa7af91",
+          "review": ".orchestrate/evidence/GATE-TIME/WP41-review.md",
+          "items": {
+            "WP41.1": "pass",
+            "WP41.2": "pass",
+            "WP41.3": "pass"
+          },
+          "summary": "All three items pass. The fixtures drive the real ordering code against a stand-in `lock` command. My own settings-line runs at f59a29a1bef5 both exited 0. `gpu-tests --workspace` took one 298.6 s hold, asked 0.2 s after the last build step. `long-tests` took 32 holds, one for each of the 26 long device cases and one for each of the 6 device feature lines. Every hold began after the build ended, the longest was 757 s and none was cut. The earlier review's Must Fix (a binary's hold outlasting the 30-minute hold limit) is resolved by per-case holds after WP50.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 154611,
+            "cached": 6440991,
+            "output": 30610,
+            "cost_usd": 3.136838,
+            "turns": 1
+          },
+          "at": "2026-12-19T02:06:27Z"
         }
       ],
       "authorised": {
@@ -4206,6 +4233,13 @@
           "turns": 4,
           "cost_usd": 4.780404
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f59a29a1bef5a2cf3a38288e77637a0d3fa7af91",
+        "review": ".orchestrate/evidence/GATE-TIME/WP41-review.md",
+        "checked": "9c923dc70ddb0e78b4b1a6e0f5fa07b01cf672e3",
+        "at": "2026-12-19T02:06:27Z"
       }
     },
     "WP42": {
