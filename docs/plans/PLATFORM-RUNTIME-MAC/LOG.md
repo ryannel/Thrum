@@ -537,14 +537,9 @@ loss after the present call. Times are relative to the measured arm's start.
   `HIDIdleTime`. Part 7 now compares the owner's front app while the panel is lit, because `loginwindow`'s shield
   is frontmost over any sleeping display. The running sleeper was started from this work package's checkout.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/README.md)
-- 2026-12-19 WP21 builder. A lease that finds the built-in panel asleep now wakes it itself inside the wake gate,
-  declaring user activity as `Thrum lease wake` (`scripts/background_launch.py`; the sleeper still holds no
-  assertion). It cycles the panel and wakes it once more when the first wake does not light it, and ends with exit 75 if
-  the panel stays dark. Leases that find the panel asleep gather (`await_panel` in `scripts/display_sleeper.py`): they
-  wait the gather time from the first asking, or until four wait or something else lights the panel, then start on
-  one wake. The status command lists `leases_waiting`.
-  Verified: WP21.1's faked cases and the whole test file (138), and the live `gather` arm with the owner away on
-  dc204c157. In that run two leases asked 3 s apart and started 5 ms apart, 61.1 s after the first asked, on one
-  turn-on and one Thrum declaration. Not audited: other modules' callers whose own timeout is shorter than the gather
-  time (60 s) plus their run. Every timeout this module's arms set allows it.
-  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/README.md)
+- 2026-12-19 WP21 builder. A lease that finds the panel asleep wakes it inside the wake gate as `Thrum lease wake`
+  (cycle and second wake, else exit 75); leases that find it asleep gather for the gather time, four of them, or a
+  panel lit by something else, and start on one wake; status lists `leases_waiting`. Verified: the faked cases, the
+  whole test file, and the live `gather` arm with the owner away on dc204c157 (two leases asked 3 s apart and started
+  5 ms apart, 61.1 s after the first asked, on one wake). Not audited: other modules' callers whose own timeout is
+  shorter than the 60 s gather plus their run. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/README.md)
