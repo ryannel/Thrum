@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-24 of 51 modules done · 25 in progress · 2 to come
+25 of 51 modules done · 24 in progress · 2 to come
 
 ### Needs you now
 
@@ -562,13 +562,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew (RENDER-2D WP12): Not Started · [plan](RENDER-2D/PLAN.md)
-- The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size (DEAD-TOOLS WP7): Ready for Review · [plan](DEAD-TOOLS/PLAN.md)
 - GAME-SDK's design: Design Ready for Review · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - Leaves stay lit as the viewer turns past either side (VEGETATION WP9): Not Started · [plan](VEGETATION/PLAN.md)
 
 ### Recently done
 
+- The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size (DEAD-TOOLS WP7), 19 Dec · [review](../../.orchestrate/evidence/DEAD-TOOLS/WP7-review.md)
 - Every documentation example in the engine passes when run, and the sprites guide's test example works as printed (RENDER-2D WP11), 19 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP11-review.md)
 - A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide (RENDER-2D WP10), 19 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP10-review.md)
 - The iPhone build lints clean again with SkyGame's ambient occlusion in the tree (CREATOR WP8), 19 Dec · [review](../../.orchestrate/evidence/CREATOR/WP8-review.md)
@@ -712,7 +712,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, props are grounded by ray-traced ambient occlusion, and a reflected ray sees the lit scene, which water uses for its reflections; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close | Done 19 Dec |
 | 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close | Done 13 Dec |
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP5 of 50 · Parked |
-| 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, each module's record of what it copied is tracked in Git, and the maturity ledger is one short row for each capability | Nothing to start; TEST-SUPPORT WP2 for its WP4 | WP7 of 7 · Ready for Review |
+| 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, each module's record of what it copied is tracked in Git, and the maturity ledger is one short row for each capability | Nothing to start; TEST-SUPPORT WP2 for its WP4 | Done 19 Dec |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, reloads, traces, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89, PLATFORM-RUNTIME-MAC WP21 for the watched-window wake record of WP98; RENDER-2D WP13 for the fade and the backdrops of WP101 and WP102 in a lit scene | Design Ready for Review |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 | Waiting: On Dependency, SHOWCASE:WP17 |
