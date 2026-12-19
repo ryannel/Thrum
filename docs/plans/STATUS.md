@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-25 of 51 modules done · 24 in progress · 2 to come
+24 of 51 modules done · 25 in progress · 2 to come
 
 ### Needs you now
 
@@ -165,6 +165,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RENDER-2D assumes: "At the 10,000-sprite crowd's cost or better" means the same one draw and the same row record, ([plan](RENDER-2D/PLAN.md))
 - RENDER-2D assumes: The new calls are named `turn`, `scale_xy`, `flip_y`, `alpha`, `Color::rgba` and `layer`, beside ([plan](RENDER-2D/PLAN.md))
 - RENDER-2D assumes: A turn, a squash or a fade set by a frame function is one screen's, for one picture. A fade ([plan](RENDER-2D/PLAN.md))
+- RENDER-2D assumes: Of what the story-led game asked of light, the engine builds lights with an ambient dark now, ([plan](RENDER-2D/PLAN.md))
+- RENDER-2D assumes: A lamp is world state, a `Light2d` a rule lights, the same on every machine and in a save. The ([plan](RENDER-2D/PLAN.md))
+- RENDER-2D assumes: The new calls are named `scene.lighting`, `Lighting2d`, `Light2d`, `.unlit()`, `.glow()`, ([plan](RENDER-2D/PLAN.md))
+- RENDER-2D assumes: The look of a lit 2D scene is judged against Hollow Knight's lamplit dark and the dark rooms ([plan](RENDER-2D/PLAN.md))
 - SESSION assumes: aim for about 2 s per fast test when run alone on a quiet Mac. The owner can revise this target. ([plan](SESSION/PLAN.md))
 - SESSION assumes: a world that steps when a match says is engine work, so it is built here (WP7) with the reference crowd in a window, and not later inside the game. It is the one work package of this module that needs the GPU, and it waits for `RENDER-2D` WP5. ([plan](SESSION/PLAN.md))
 - SESSION assumes: when a connection hiccups, the crowd on that player's screen holds still, then carries on from where it stopped, up to a tenth faster than normal until it has caught up. A player more than about half a second behind sees the crowd skip forward once instead, with a notice the game can show. Nothing is drawn ahead of what the host has confirmed. ([plan](SESSION/PLAN.md))
@@ -275,16 +279,17 @@ A planner or the lead chose each of these where your words left it open. Each st
 - DEAD-CODE assumes: the serial transaction visits are deleted, about 190 lines. They are not copies of the chunked visit: they give a callback a mutable context in slot order and can visit a query that is not indexed. Nothing uses either ability. The other choice keeps one ordered mutable visit. ([plan](DEAD-CODE/PLAN.md))
 - DEAD-CODE assumes: the game's state projection, about 650 lines, and the crate `thrum-content-runtime`, about 180, are deleted once `HOST` WP3 has removed the host they sit in. The projection copies every committed page's changes for a reader that was never built, and the crate has no producer. The other choice keeps either for a reader you still expect. ([plan](DEAD-CODE/PLAN.md))
 - GAME-SDK assumes: One to four repeating layers per surface plus independent wetness covers the first valley. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting remain the owner's decisions, and the checkout keeps its `cargo play` alias until WP10. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: `SIM-3D` and `AUDIO` back 3D space and sound; terrain shares one source for drawing and collision, solid-shape edits apply on restart while appearance edits redraw live, and pads run on Mac and Chrome while phones use touch. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: contract-launched `thrum serve` hosts keep saves in memory only, invite links require a configured game page (typed code entry waits for text fields), [code reload](GAME-SDK/DESIGN.md#code-that-reloads) preserves or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP25 and WP8. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a game's rules may not use atomics, locks, lazy statics, thread-locals or unsafe code at all, as `SIM-2D` WP4 refuses them for the engine's rule packages. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting stay the owner's, and the checkout keeps `cargo play` until WP10. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: `SIM-3D` and `AUDIO` back 3D space and sound; terrain draws and collides from one source, solid-shape edits apply on restart and appearance edits live, and pads run on Mac and Chrome, touch on phones. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: contract-launched `thrum serve` hosts keep saves in memory only, invite links need a configured game page (typed codes wait for text fields), [code reload](GAME-SDK/DESIGN.md#code-that-reloads) keeps or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP8. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a game's rules may use no atomics, locks, lazy statics, thread-locals or unsafe code, as `SIM-2D` WP4 refuses them for engine rule packages. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: WP51 changes every save, recording and join-image identity once; none made before it loads. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: WP56 refuses a level over its scene's declared tile limit; tile storage does not grow. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: rules can read the solved water sample. A plant’s unsigned variation seed selects an entry in the family’s declared order by remainder. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: local ground starts with disjoint rectangular patches at twice or four times base resolution, feathered to base heights at the perimeter. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: dev `.ron` edits keep the world unless solid level geometry changed; foreground Mac reload focus moves to WP93. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: frame inspection ships for today's 2D scene first, and the tool prints its own book offline. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: frame inspection ships for today's 2D scene first; the tool prints its book offline. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: the story-led game's WP99 and WP100 go ahead of WP79, and WP101 and WP102 after WP47; [its other choices](GAME-SDK/DESIGN.md#choices-the-owner-can-overturn) stand. ([plan](GAME-SDK/PLAN.md))
 - SIM-3D assumes: shapes are spheres, capsules and cuboids, and a level's fixed collision is models' triangles, terrain heights and boxes, as the game SDK's design names them. A cuboid can be turned and scaled, but nothing spins or is pushed: no rigid bodies. ([plan](SIM-3D/PLAN.md))
 - SIM-3D assumes: a model's triangles and a terrain stop a shape from both sides and have no inside. A box is solid through. ([plan](SIM-3D/PLAN.md))
 - SIM-3D assumes: the sizes proved are 10,000 colliders with up to 2,000 of them asking each tick, V1's representative scene, and worlds within 32,768 units of the origin, which holds the showcase's 36 km terrain. A question asked farther out is refused, because a contact there would be coarser than the game is told it is. ([plan](SIM-3D/PLAN.md))
@@ -545,11 +550,20 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Engine page (the builder of `GAME-SDK` WP25 chose the name)
 - A name in the glossary waits for your agreement: Maturity ledger (the planner wrote the entry for the existing word)
 - A name in the glossary waits for your agreement: Capability row (the planner chose the name)
+- A name in the glossary waits for your agreement: Lit scene (the planner chose the name)
+- A name in the glossary waits for your agreement: Ambient light (the planner chose "ambient light" over "canvas modulate" and "global light")
+- A name in the glossary waits for your agreement: Light buffer (the planner chose "light buffer" over "light texture")
+- A name in the glossary waits for your agreement: Unlit (the planner chose the name)
+- A name in the glossary waits for your agreement: Dead zone (the planner chose "dead zone" over "drag margin")
+- A name in the glossary waits for your agreement: Look-ahead (the planner chose the name)
+- A name in the glossary waits for your agreement: Backdrop layer (the planner chose "backdrop layer" over "parallax layer")
+- A name in the glossary waits for your agreement: Fade (the planner wrote the entry for the design's existing word)
 
 ### Now and next
 
+- RENDER-2D's design: Design Ready for Review · [design](RENDER-2D/DESIGN.md) · [plan](RENDER-2D/PLAN.md)
 - The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size (DEAD-TOOLS WP7): Ready for Review · [plan](DEAD-TOOLS/PLAN.md)
-- An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory (GAME-SDK WP85): Not Started · [plan](GAME-SDK/PLAN.md)
+- GAME-SDK's design: Design Ready for Review · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - Leaves stay lit as the viewer turns past either side (VEGETATION WP9): Not Started · [plan](VEGETATION/PLAN.md)
 
@@ -686,7 +700,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay | Done 16 Dec |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | Done 19 Dec |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, and a dark 2D scene lit by its lamps | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | Design Ready for Review |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
@@ -700,7 +714,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP5 of 50 · Parked |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, each module's record of what it copied is tracked in Git, and the maturity ledger is one short row for each capability | Nothing to start; TEST-SUPPORT WP2 for its WP4 | WP7 of 7 · Ready for Review |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, reloads, traces, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89, PLATFORM-RUNTIME-MAC WP21 for the watched-window wake record of WP98 | WP85 of 98 · Not Started |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, reloads, traces, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89, PLATFORM-RUNTIME-MAC WP21 for the watched-window wake record of WP98; RENDER-2D WP13 for the fade and the backdrops of WP101 and WP102 in a lit scene | Design Ready for Review |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 | Waiting: On Dependency, SHOWCASE:WP17 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 15 Dec |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | WP10 of 10 · Blocked: Needs Context |
