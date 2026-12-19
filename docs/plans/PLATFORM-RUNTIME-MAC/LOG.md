@@ -549,3 +549,12 @@ loss after the present call. Times are relative to the measured arm's start.
   0.03 s CPU a minute, front app unchanged, no new display creation. The arm now compares the put-back pointer
   within one point, because a warp lands on whole points, and retakes the front app when the panel slept at the
   start. Not verified: a live Screen Sharing session. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
+- 2026-12-19 WP19 builder, after the failed review (the guard went blind after its own placement). Verified live:
+  a process that has completed a display configuration keeps reading its own placement from `CGDisplayBounds`,
+  even with its run loop run; a process that never configured sees each move at once. The guard now places only
+  from a short-lived child, records a version so newer code replaces an older running guard, and retries an error
+  refusal after a minute. The faked world freezes a configuring process's view: the new re-placement case fails
+  with in-process placement and passes now. Live `pointer` arm on 4a6713c9b: another process moved the display to
+  the built-in's right edge, then its bottom edge, and the guard placed it back each time (0.65 s, 4.92 s);
+  `native` and `match` passed. Not verified: Screen Sharing, an external display, the cause inside CoreGraphics.
+  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)

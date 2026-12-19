@@ -681,8 +681,8 @@
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k pointer_guard",
           "target": "mac-metal",
           "ask": "Reading the guard: does it read the pointer, move it and place the display only with calls that need no Accessibility, Input Monitoring or Screen Recording grant, with no event tap, no Accessibility API, no screen capture and no call that asks for access? Does it share no process, lock or connection with the display host, hold no assertion and show no window, so that no fault in it can end the host, spend a display creation or keep the panel awake? Is there any path on which it moves a pointer that is on an owner's display, or moves an owner's display?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md"
         },
