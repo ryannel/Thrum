@@ -350,4 +350,36 @@ mod tests {
             );
         }
     }
+
+    /// `thrum serve` hands the match service's three launch-contract values to the game's
+    /// host as the options its contract reader takes (`live/contract.rs`), and nothing else.
+    #[test]
+    fn the_launch_contract_environment_becomes_the_hosts_launch_options() {
+        let contract = |settings: &[(&str, &str)]| {
+            ProcessEnvironment::from_vars(settings.iter().map(|&(k, v)| (k.into(), v.into())))
+                .launch_contract
+                .into_iter()
+                .map(|value| value.into_string().unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            contract(&[("THRUM_HOST", "x"), ("THRUM_MATCH_LISTEN", "y")]),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            contract(&[
+                ("THRUM_HOST_BIND", "127.0.0.1:47000"),
+                ("THRUM_HOST_EMPTY_SECONDS", "300"),
+                ("THRUM_HOST_LONGEST_SECONDS", "3600"),
+            ]),
+            [
+                "--thrum-host-bind",
+                "127.0.0.1:47000",
+                "--thrum-host-empty-seconds",
+                "300",
+                "--thrum-host-longest-seconds",
+                "3600",
+            ]
+        );
+    }
 }

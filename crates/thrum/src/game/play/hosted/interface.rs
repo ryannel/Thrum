@@ -1239,12 +1239,14 @@ mod tests {
         let lines = |value| text_lines(&display.font, value, false, width);
         assert_eq!(lines("Lobby"), 1);
         assert_eq!(lines("The match is full."), 1);
+        // The longest lobby lines name a next step, and still fit the centre panel in a few lines.
         for message in [
-            "This match runs a different build of the game.",
+            "This match runs a different version of the game. Update to the host's version to join.",
+            "This device does not trust the match service's certificate. Tell the game's makers.",
             "The match service is busy. Try again shortly.",
         ] {
             assert!(
-                (2..=3).contains(&lines(message)),
+                (2..=4).contains(&lines(message)),
                 "{message}: {}",
                 lines(message)
             );

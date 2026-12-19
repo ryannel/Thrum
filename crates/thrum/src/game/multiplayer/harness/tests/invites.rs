@@ -146,7 +146,8 @@ fn another_build_is_refused_before_a_link_opens() {
     assert!(table.refused.is_none());
     let machine = table.attempt().unwrap();
     assert!(machine.screen().has_text(BUILD_MISMATCH));
-    assert!(machine.screen().has_text("Join again"));
+    // Asking again cannot help another build; the lobby offers only the way back.
+    assert!(!machine.screen().has_text("Join again"));
     table.step_for(seconds(0.5)).unwrap();
     assert_eq!(table.host().players().count(), 1);
     println!("Another build was refused by the service before any link: {BUILD_MISMATCH}");
@@ -249,7 +250,11 @@ fn every_refusal_has_its_own_line_and_unreadable_answers_ask_again() {
         assert!(error.to_string().contains(word.line()), "{error}");
         let machine = table.attempt().unwrap();
         assert!(machine.screen().has_text(word.line()), "{word:?}");
-        assert!(machine.screen().has_text("Host again"));
+        assert_eq!(
+            machine.screen().has_text("Host again"),
+            crate::game::multiplayer::service::retry_helps(word.line()),
+            "{word:?}"
+        );
         assert!(lines.insert(word.line()));
         println!("{} -> {}", word.word(), word.line());
     }

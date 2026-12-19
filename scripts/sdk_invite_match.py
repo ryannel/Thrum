@@ -496,8 +496,14 @@ def three_target_relay(state, output):
         assert opened["url"] == link, opened
         seated = browser("until", name="tab", seated=True, text=code, timeout=180000)["row"]
         chrome_seat = seated["match"]["local_seat"]
-        mac_now = mac_rows(mac_folder)
-        mac_latest = mac_now[max(mac_now)]
+        # The Mac window's roster catches up with Chrome's within a few ticks.
+        seats = [entry["seat"] for entry in seated["match"]["roster"]]
+
+        def mac_with_chrome():
+            rows = mac_rows(mac_folder)
+            latest = rows[max(rows)] if rows else None
+            return latest if latest and [entry["seat"] for entry in latest["roster"]] == seats else None
+        mac_latest = wait_for(mac_with_chrome, "the Mac roster with Chrome's seat", timeout=30)
         (output / "chrome-joined.json").write_text(json.dumps({"code": code, "chrome": seated, "mac": mac_latest}, indent=2) + "\n")
         assert chrome_seat == 1, seated
         assert code in seated["ui_text"], seated["ui_text"]
@@ -541,8 +547,11 @@ def three_target_relay(state, output):
             reloaded_at = time.time()
             reload = browser("reload", name="tab")
             assert reload["url"] == link, reload
-            back = browser("until", name="tab", seat=chrome_seat, scene="::Arena", timeout=60000)["row"]
-            recovered = time.time()
+            # The reloaded document's first seated row in play: the driver dropped the old page's rows.
+            answer = browser("until", name="tab", seat=chrome_seat, scene="::Arena", timeout=60000)
+            assert answer["document"] == reload["document"], (answer["document"], reload)
+            back = answer["row"]
+            recovered = answer["wall_ms"] / 1000
             assert damage_of(back["ui_text"], chrome_seat) == damage_of(before["ui_text"], chrome_seat) == 2, back
             hero = lambda row: next(entry for entry in row["match"]["roster"] if entry["seat"] == chrome_seat)
             assert hero(back)["hero"] == hero(before)["hero"], (before, back)
@@ -551,7 +560,8 @@ def three_target_relay(state, output):
                 "seconds_to_seat": recovered - reloaded_at, "seat_before": before["match"]["local_seat"],
                 "seat_after": back["match"]["local_seat"], "hero_before": hero(before), "hero_after": hero(back),
                 "damage_before": damage_of(before["ui_text"], chrome_seat),
-                "damage_after": damage_of(back["ui_text"], chrome_seat), "before": before, "after": back,
+                "damage_after": damage_of(back["ui_text"], chrome_seat), "document_before": reload["document"] - 1,
+                "document_after": answer["document"], "page_ms_after": answer["page_ms"], "before": before, "after": back,
             }, indent=2) + "\n")
             while time.monotonic() - started < RUN_SECONDS:
                 time.sleep(1)
@@ -630,7 +640,7 @@ def lobby_and_busy(state, output):
         browser = Browser(stack, work, output)
         served["hold"].held.set()
         browser("open", name="friend", url=link, context="friend")
-        browser.picture("friend", "finding-chrome", until={"text": "Asking the match service"})
+        browser.picture("friend", "finding-chrome", until={"text": "Asking the match service…"})
         served["hold"].held.clear()
         joined = browser("until", name="friend", seated=True, text=code, timeout=120000)["row"]
         browser.picture("friend", "code-display-chrome")
@@ -649,8 +659,10 @@ def lobby_and_busy(state, output):
         other = mac_window(stack, state, output / "mac-other.log", other_folder, other_env)
         tap(other_folder, "J")
         paste(other_folder, code)
-        lobby_picture(other_folder, other, output, "build-mismatch-mac", "This match runs a different build of the game.",
-                      "Join again", "Back")
+        mismatch = lobby_picture(other_folder, other, output, "build-mismatch-mac",
+                                 "This match runs a different version of the game.", "Update to the host's version", "Back")
+        # Asking again cannot change another build's answer: the lobby offers only Back.
+        assert "Join again" not in mismatch["world"]["ui_text"], mismatch["world"]["ui_text"]
         tap(other_folder, "B")
         lobby_picture(other_folder, other, output, "other-back", "Host", "Join")
         tap(other_folder, "H")
@@ -670,7 +682,7 @@ def lobby_and_busy(state, output):
             busy = lobby_picture(other_folder, other, output, "busy-mac", "The match service is busy.", "Join again")
             trace.update(chrome_ui=unreadable["witness"]["ui_text"], mac_ui=busy["world"]["ui_text"],
                          service_log_busy=[line for line in (output / "match-service.log").read_text().splitlines()
-                                           if "busy" in line][-10:])
+                                           if "request busy" in line][-10:])
         trace["freed_wall_s"] = time.time()
         browser("key", name="friend", code="KeyJ")
         rejoined = browser("until", name="friend", seat=joined["match"]["local_seat"], timeout=120000)["row"]

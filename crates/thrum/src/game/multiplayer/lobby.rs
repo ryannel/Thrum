@@ -277,6 +277,7 @@ fn picture(
         ui.title("Lobby");
         ui.text(reason);
         if let Some(label) = session.retry_label()
+            && super::service::retry_helps(reason)
             && ui
                 .button(label)
                 .pressed_by(if label == "Host again" {
@@ -426,9 +427,9 @@ fn match_actions(ui: &mut Ui<'_>, panel: &mut Panel, session: &super::Session<'_
 
 pub(super) const fn refusal_message(reason: Refusal) -> &'static str {
     match reason {
-        Refusal::Full => "The match is full.",
+        Refusal::Full => "The match is full. Try again when a seat is free.",
         Refusal::RuleSet => super::service::BUILD_MISMATCH,
-        Refusal::Protocol => "Different match protocol.",
+        Refusal::Protocol => super::service::PROTOCOL_MISMATCH,
     }
 }
 

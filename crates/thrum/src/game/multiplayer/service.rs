@@ -8,10 +8,34 @@ use thrum_network::session::PlayerToken;
 const ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 /// The words the lobby shows for a match of another build of the game.
-pub(crate) const BUILD_MISMATCH: &str = "This match runs a different build of the game.";
+pub(crate) const BUILD_MISMATCH: &str =
+    "This match runs a different version of the game. Update to the host's version to join.";
+
+/// The words the lobby shows for a match that speaks another network protocol.
+pub(crate) const PROTOCOL_MISMATCH: &str =
+    "This match uses a different network protocol. Update the game to join.";
+
+const TOO_LARGE: &str =
+    "The game could not ask the match service (too_large). Update the game, or tell its makers.";
+const NOT_UNDERSTOOD: &str = "The game could not ask the match service (not_understood). Update the game, or tell its makers.";
+
+/// Whether asking again can change a closed lobby's outcome: not for another build of the game,
+/// nor for a request the service cannot read, which this build will send again unchanged.
+pub(crate) fn retry_helps(reason: &str) -> bool {
+    ![
+        BUILD_MISMATCH,
+        PROTOCOL_MISMATCH,
+        TOO_LARGE,
+        NOT_UNDERSTOOD,
+        UNTRUSTED,
+    ]
+    .contains(&reason)
+}
 
 /// The lobby's line for a request with no readable answer.
 pub(crate) const UNREADABLE: &str = "The match service could not be reached. Try again shortly.";
+pub(crate) const UNTRUSTED: &str =
+    "This device does not trust the match service's certificate. Tell the game's makers.";
 
 /// A match found through a match service: its code and the link that opens it.
 ///
@@ -219,17 +243,32 @@ impl Word {
             Self::TooManyRequests => {
                 "Too many requests reached the match service. Try again shortly."
             }
-            Self::HostDidNotStart => "The match service could not start a match.",
+            Self::HostDidNotStart => {
+                "The match service could not start a match. Try again shortly."
+            }
             Self::OtherBuild => BUILD_MISMATCH,
             Self::NoSuchMatch => "No match has that code. Check the code and try again.",
-            Self::TooLarge => "The game could not ask the match service (too_large).",
+            Self::TooLarge => TOO_LARGE,
             Self::TooSlow => {
                 "The request was too slow to reach the match service. Try again shortly."
             }
-            Self::NotUnderstood => "The game could not ask the match service (not_understood).",
+            Self::NotUnderstood => NOT_UNDERSTOOD,
             Self::Busy => "The match service is busy. Try again shortly.",
         }
     }
+}
+
+/// Why a request to the service came back with nothing to read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Unanswered {
+    /// No connection, no answer in time, or an answer cut short.
+    Unreachable,
+    /// The `https` service showed a certificate this device does not trust.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(dead_code, reason = "a browser's fetch does not say why it failed")
+    )]
+    Untrusted,
 }
 
 /// What a request to the service came to.
@@ -239,13 +278,16 @@ pub(crate) enum Answer {
     Resolved { ticket: String },
     Refused(Word),
     Unreadable,
+    Untrusted,
 }
 
 impl Answer {
-    /// Read what came back. `None` is a request that failed with nothing to read.
-    pub(crate) fn read(ask: &Ask, reply: Option<(u16, &[u8])>) -> Self {
-        let Some((status, body)) = reply else {
-            return Self::Unreadable;
+    /// Read what came back, or why nothing did.
+    pub(crate) fn read(ask: &Ask, reply: Result<(u16, &[u8]), Unanswered>) -> Self {
+        let (status, body) = match reply {
+            Ok(reply) => reply,
+            Err(Unanswered::Unreachable) => return Self::Unreadable,
+            Err(Unanswered::Untrusted) => return Self::Untrusted,
         };
         let Ok(serde_json::Value::Object(fields)) = serde_json::from_slice(body) else {
             return Self::Unreadable;
@@ -278,6 +320,7 @@ impl Answer {
         match self {
             Self::Refused(word) => Some(word.line()),
             Self::Unreadable => Some(UNREADABLE),
+            Self::Untrusted => Some(UNTRUSTED),
             Self::Created { .. } | Self::Resolved { .. } => None,
         }
     }
@@ -382,7 +425,7 @@ mod tests {
         let mut lines = std::collections::BTreeSet::new();
         for word in Word::ALL {
             let body = format!("{{\"reason\":\"{}\"}}", word.word());
-            let answer = Answer::read(&Ask::Create, Some((word.status(), body.as_bytes())));
+            let answer = Answer::read(&Ask::Create, Ok((word.status(), body.as_bytes())));
             assert_eq!(answer, Answer::Refused(word));
             assert!(lines.insert(word.line()), "{word:?} shares a line");
         }
@@ -394,11 +437,19 @@ mod tests {
             (200, b"{\"code\":\"K7QW3M9X\"}"),
         ] {
             assert_eq!(
-                Answer::read(&Ask::Create, Some((status, body))),
+                Answer::read(&Ask::Create, Ok((status, body))),
                 Answer::Unreadable
             );
         }
-        assert_eq!(Answer::read(&Ask::Create, None), Answer::Unreadable);
+        assert_eq!(
+            Answer::read(&Ask::Create, Err(Unanswered::Unreachable)),
+            Answer::Unreadable
+        );
+        assert_eq!(
+            Answer::read(&Ask::Create, Err(Unanswered::Untrusted)).line(),
+            Some(UNTRUSTED)
+        );
+        assert!(!retry_helps(UNTRUSTED));
     }
 
     #[test]
@@ -454,7 +505,7 @@ impl crate::TestGame {
         session.invite = None;
         session.hosted = false;
         session.state = super::SessionState::Joining {
-            progress: "Asking the match service",
+            progress: "Asking the match service…",
         };
         Some(asking)
     }
@@ -464,7 +515,7 @@ impl crate::TestGame {
     pub(in crate::game) fn service_answered(
         &mut self,
         asking: &Asking,
-        reply: Option<(u16, &[u8])>,
+        reply: Result<(u16, &[u8]), Unanswered>,
     ) -> Option<Found> {
         let answer = Answer::read(&asking.ask, reply);
         let (code, ticket, hosted) = match (answer, &asking.ask) {

@@ -286,18 +286,32 @@ mod tests {
         };
         let bridge = Bridge::default();
         let server = Server::start(current, Some(bridge.clone()), false)?;
-        let poll = |generation: u64| -> io::Result<String> {
+        let ask = |request: String| -> io::Result<String> {
             let address = &server.address;
             let mut socket = TcpStream::connect(address.trim_start_matches("http://"))?;
             socket.set_read_timeout(Some(Duration::from_secs(5)))?;
-            write!(
-                socket,
-                "POST /dev?generation={generation} HTTP/1.1\r\nOrigin: {address}\r\nContent-Length: 0\r\n\r\n"
-            )?;
+            socket.write_all(request.as_bytes())?;
             let mut reply = String::new();
             socket.read_to_string(&mut reply)?;
             Ok(reply)
         };
+        let address = server.address.clone();
+        let poll = |generation: u64| {
+            ask(format!(
+                "POST /dev?generation={generation} HTTP/1.1\r\nOrigin: {address}\r\nContent-Length: 0\r\n\r\n"
+            ))
+        };
+        // The page's empty poll is a GET with its own header; a GET without it is refused.
+        let get = |generation: u64, header: &str| {
+            ask(format!(
+                "GET /dev?generation={generation} HTTP/1.1\r\n{header}\r\n"
+            ))
+        };
+        assert!(get(6, "")?.starts_with("HTTP/1.1 400 Bad Request"));
+        assert!(!bridge.ready());
+        let stale = get(6, "X-Thrum-Dev: poll\r\n")?;
+        assert!(stale.starts_with("HTTP/1.1 409 Conflict"), "{stale}");
+        assert!(!bridge.ready());
         let stale = poll(6)?;
         assert!(stale.starts_with("HTTP/1.1 409 Conflict"));
         assert!(stale.contains("\r\nX-Thrum-Generation: 7\r\n"));

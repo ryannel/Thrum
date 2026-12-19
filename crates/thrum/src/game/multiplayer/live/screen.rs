@@ -60,7 +60,8 @@ impl RunningGame {
         let courier = self.screen.session.courier.take().expect("polled courier");
         let reply = reply
             .as_ref()
-            .map(|(status, body)| (*status, body.as_slice()));
+            .map(|(status, body)| (*status, body.as_slice()))
+            .map_err(|failure| *failure);
         let Some(found) = self.service_answered(&courier.asking, reply) else {
             self.screen.outbox_closed = true;
             return Ok(());

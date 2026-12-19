@@ -378,8 +378,14 @@ target_cost = "Native adapter only: one I/O runtime per host/client, bounded buf
 [external_dependencies.rustls]
 requirement = "=0.23.46"
 license = "MIT OR Apache-2.0 OR ISC"
-purpose = "QUIC TLS with a mandatory pinned SHA-256 certificate verifier"
+purpose = "QUIC TLS with a mandatory pinned SHA-256 certificate verifier, and the native lobby's https requests to the match service"
 target_cost = "Opt-in native handshake and per-packet crypto through ring; no default core dependency"
+
+[external_dependencies.rustls-platform-verifier]
+requirement = "=0.7.1"
+license = "MIT OR Apache-2.0"
+purpose = "Check an https match service's certificate against the system's trusted certificates"
+target_cost = "Native lobby requests only: one TLS handshake per request to the match service"
 
 [external_dependencies.rcgen]
 requirement = "=0.14.10"

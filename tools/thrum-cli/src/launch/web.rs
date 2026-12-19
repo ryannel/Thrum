@@ -435,11 +435,20 @@ fn respond(
     if method == Some("POST") && path == "/entry" {
         return receive_entry(reader, edition, &headers, generation);
     }
-    if method == Some("POST")
+    // The page polls an empty exchange by GET and sends a report by POST: Chrome keeps
+    // every POST's resource until the page closes, and a page that polled by POST for
+    // minutes lost its renderer when reloaded. A GET must carry the page's own header,
+    // which another site cannot send without a preflight this server never answers.
+    if matches!(method, Some("POST" | "GET"))
         && path == "/dev"
         && let Some(tools) = tools
     {
-        let Some(length) = headers.length.filter(|_| headers.local_origin) else {
+        let length = if method == Some("GET") {
+            headers.dev_poll.then_some(0)
+        } else {
+            headers.length.filter(|_| headers.local_origin)
+        };
+        let Some(length) = length else {
             return response(
                 reader.get_mut(),
                 "400 Bad Request",
@@ -564,6 +573,8 @@ fn respond(
 struct Headers {
     local_origin: bool,
     length: Option<usize>,
+    /// The page's own empty dev-link poll (`X-Thrum-Dev: poll`).
+    dev_poll: bool,
 }
 
 fn read_headers(
@@ -574,6 +585,7 @@ fn read_headers(
     let mut headers = Headers {
         local_origin: false,
         length: None,
+        dev_poll: false,
     };
     let mut line = String::new();
     for _ in 0..96 {
@@ -584,6 +596,8 @@ fn read_headers(
         if let Some((name, value)) = line.split_once(':') {
             if name.eq_ignore_ascii_case("origin") {
                 headers.local_origin = value.trim() == address;
+            } else if name.eq_ignore_ascii_case("x-thrum-dev") {
+                headers.dev_poll = value.trim() == "poll";
             } else if name.eq_ignore_ascii_case("content-length") {
                 headers.length = value
                     .trim()

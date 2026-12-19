@@ -126,10 +126,13 @@ if (window.thrumToolsUrl) {
                 if (incoming.split("\n").some(line => line && JSON.parse(line).request === "reload_content")) {
                     await syncContent();
                 }
-                const report = await fetch("./dev?generation=" + generation, {
-                    method: "POST",
-                    body: window.thrum.exchangeDev(incoming),
-                });
+                const outgoing = window.thrum.exchangeDev(incoming);
+                // Poll by GET while there is nothing to send. Chrome keeps every
+                // POST's resource until the page closes; minutes of POST polling
+                // made a reload lose the tab's renderer.
+                const report = await fetch("./dev?generation=" + generation, outgoing
+                    ? {method: "POST", body: outgoing}
+                    : {headers: {"X-Thrum-Dev": "poll"}, cache: "no-store"});
                 incoming = report.ok ? await report.text() : "";
                 const update = report.headers.get("X-Thrum-Generation");
                 if (update) {

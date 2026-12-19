@@ -413,9 +413,13 @@ impl TestMatch {
             .ok_or_else(|| session_error("the lobby's request needs no service"))?;
         let service = self.service.as_ref().expect("checked by machine()");
         let reply = service.call(&asking);
-        let Some(found) =
-            machine.service_answered(&asking, reply.as_ref().map(|(s, b)| (*s, b.as_slice())))
-        else {
+        let Some(found) = machine.service_answered(
+            &asking,
+            reply
+                .as_ref()
+                .map(|(s, b)| (*s, b.as_slice()))
+                .ok_or(service::Unanswered::Unreachable),
+        ) else {
             let line = match &machine.screen.session.state {
                 crate::SessionState::Closed { reason } => reason.clone(),
                 _ => service::UNREADABLE.to_owned(),

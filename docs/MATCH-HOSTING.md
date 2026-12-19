@@ -194,6 +194,8 @@ connect over IPv4 loopback. With Compose, keep the published HTTP port on loopba
 proxy, or point the proxy at `http://matches:8080` from the recipe's private bridge. Use the actual peer
 address on that platform or bridge, not necessarily `127.0.0.1`. Limit reachability to the proxy before
 trusting its address. Use a certificate valid for the HTTPS name your clients use, with a chain they trust.
+Browsers, the Mac and the iPhone all check it against the device's trusted certificates; a native game
+that does not trust it shows that the service's certificate is not trusted, and does not offer to retry.
 
 Run **one proxy process per service**. The proxy uses HTTP/1.1 at the client edge, so no client connection
 multiplexes streams. Its process-wide allowance is shared across all client connections. It reads a
@@ -249,6 +251,13 @@ python3 scripts/match_hosting_proxy.py proxy-admission --evidence /path/to/recor
 
 A game built with Thrum keeps this contract when the launcher runs `thrum serve` in the game's folder.
 `thrum serve` passes the three values to the game's windowless host as launch options.
+`thrum serve` checks and builds the game before every start, which can outlast a player's ten-second wait for
+the service's answer, so the player sees "could not be reached". For a local service, point
+`THRUM_MATCH_HOST` at the windowless host that `thrum serve` built, as an operator runs an exported host.
+
+A browser keeps a player's seat in its storage, so two tabs of one browser profile on one invite share a seat:
+the newer tab takes it and the older one leaves the match. That is what lets a reloaded tab come back. To play
+two seats from one machine, use a second browser profile or a private window.
 
 ## Reproduce the invite-code proofs
 

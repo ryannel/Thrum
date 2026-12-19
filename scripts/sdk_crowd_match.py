@@ -122,8 +122,9 @@ def wait_for_rows(folder, output, child, label, predicate, timeout):
         for row in rows.values():
             if predicate(row):
                 return True
-            for why in ("The match is full.", "Different rule set.", "Different match protocol."):
-                if why in row["ui_text"]:
+            # The lobby's refusal lines, read by their opening words.
+            for why in ("The match is full.", "This match runs a different version", "This match uses a different network"):
+                if any(text.startswith(why) for text in row["ui_text"]):
                     raise RuntimeError(f"{label}: {why}")
         return False
     try:

@@ -48,8 +48,22 @@ await new Promise((ok, fail) => {
 });
 const calls = new Map();
 let serial = 0;
+const driverLog = await fs.open(path.join(output, 'browser-driver.log'), 'a');
+const note = text => driverLog.write(`${new Date().toISOString()} ${text}\n`);
 socket.addEventListener('message', event => {
   const message = JSON.parse(event.data);
+  if (message.method) {
+    // A page whose renderer exits stops the proof with the reason, instead of a later timeout.
+    const page = [...pages.values()].find(entry => entry.sessionId === message.sessionId);
+    if (page && (message.method === 'Inspector.targetCrashed' || message.method === 'Inspector.detached')) {
+      page.gone = `${message.method} ${JSON.stringify(message.params ?? {})}`;
+      note(`${page.name}: ${page.gone}`);
+    }
+    if (page && message.method === 'Page.frameNavigated' && !message.params.frame.parentId) {
+      note(`${page.name}: navigated ${message.params.frame.url}`);
+    }
+    return;
+  }
   const call = calls.get(message.id);
   if (!call) return;
   clearTimeout(call.timer);
@@ -81,9 +95,9 @@ async function context(name) {
   return contexts.get(name);
 }
 
-function compact(row, time) {
+function compact(row, time, document) {
   return {
-    wall_ms: Date.now(), page_ms: time, tick: row.commit_tick, ui_text: row.ui_text,
+    wall_ms: Date.now(), page_ms: time, document, tick: row.commit_tick, ui_text: row.ui_text,
     match: row.match ?? null,
   };
 }
@@ -114,12 +128,17 @@ async function open(name, url, contextName) {
     origin, browserContextId, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
   });
   await run('Page.enable');
+  await run('Inspector.enable');
   await run('Page.bringToFront');
   await run('Emulation.setFocusEmulationEnabled', { enabled: true });
   await run('Page.addScriptToEvaluateOnNewDocument', { source: 'window.thrumManual = true;' });
   await run('Emulation.setDeviceMetricsOverride', { width: 640, height: 360, deviceScaleFactor: 1, mobile: false });
   const rows = await fs.open(path.join(output, `chrome-${name}.jsonl`), 'a');
-  const page = { name, targetId, run, evaluate, rows, ready: false, t: 0, latest: null, busy: null };
+  // `document` counts the page's documents: a reload starts the next, with no rows yet.
+  const page = {
+    name, targetId, sessionId, run, evaluate, rows, ready: false, t: 0, latest: null, busy: null,
+    document: 1, latestWall: 0, gone: null,
+  };
   pages.set(name, page);
   await run('Page.navigate', { url });
   await start(page);
@@ -131,8 +150,10 @@ async function step(page) {
   const submitted = await page.evaluate(`window.thrumManualTime = ${page.t}; window.thrum.frame(${page.t})`);
   if (!submitted) { page.t -= 1000 / 60; return; }
   const row = await page.evaluate('JSON.parse(window.thrum.witness())');
+  const line = compact(row, page.t, page.document);
   page.latest = row;
-  await page.rows.write(JSON.stringify(compact(row, page.t)) + '\n');
+  page.latestWall = line.wall_ms;
+  await page.rows.write(JSON.stringify(line) + '\n');
 }
 
 let pumping = true;
@@ -176,9 +197,10 @@ const handlers = {
     const page = pages.get(command.name);
     const row = await waitFor(async () => {
       if (pumpError) throw new Error(pumpError);
+      if (page.gone) throw new Error(`${page.name}: renderer gone (${page.gone})`);
       return matches(page.latest, command) && page.latest;
     }, JSON.stringify(command), command.timeout ?? 60000);
-    return { row };
+    return { row, document: page.document, wall_ms: page.latestWall, page_ms: page.t };
   },
   async key(command) {
     const page = pages.get(command.name);
@@ -221,11 +243,16 @@ const handlers = {
     return exclusive(page, async () => {
       page.ready = false;
       const before = page.latest;
+      // Rows after this are the next document's: nothing of the old page can answer for it.
+      page.document += 1;
+      page.latest = null;
+      note(`${page.name}: reload into document ${page.document}`);
       // Mark the old document, so only the reloaded one is started.
       await page.evaluate('window.thrumBeforeReload = true');
       await page.run('Page.reload', { ignoreCache: false });
       // The new document may be slow to answer while it loads and compiles the game.
       await waitFor(async () => {
+        if (page.gone) throw new Error(`${page.name}: renderer gone after the reload (${page.gone})`);
         try {
           return await page.evaluate('!window.thrumBeforeReload');
         } catch {
@@ -234,7 +261,7 @@ const handlers = {
       }, 'the reloaded document', 120000);
       await start(page);
       pumpError = null;
-      return { before, url: await page.evaluate('location.href') };
+      return { before, document: page.document, url: await page.evaluate('location.href') };
     });
   },
   async close(command) {
