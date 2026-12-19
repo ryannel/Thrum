@@ -1258,6 +1258,33 @@
         "by": "plan",
         "task": "The owner keeps losing their mouse pointer: Thrum Shared Display, the display host's virtual display, is an extended dis",
         "at": "2026-12-18T17:10:33Z"
+      },
+      "ready_for_review": {
+        "commit": "d17907c8243ae87f93b87b6668e884138aa9a638",
+        "checked": "d17907c8243ae87f93b87b6668e884138aa9a638",
+        "at": "2026-12-19T08:21:13Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 58487,
+          "cached": 1072120,
+          "output": 9326,
+          "cost_usd": 0.868672,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 58487,
+          "cached": 1072120,
+          "output": 9326,
+          "cost_usd": 0.868672,
+          "turns": 1
+        }
       }
     },
     "WP20": {
