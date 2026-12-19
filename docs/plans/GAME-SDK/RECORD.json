@@ -5897,7 +5897,35 @@
     },
     "WP85": {
       "definitions": "0abcbd80eddf2b75d2cc8de4c88504bcd4512c081fbc8145c725a4513152760b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "575e6ea2010c1d8b821939d5e3a02106a84e8b47",
+          "review": ".orchestrate/evidence/GAME-SDK/WP85-review.md",
+          "items": {
+            "WP85.1": "pass",
+            "WP85.2": "pass",
+            "WP85.3": "pass"
+          },
+          "summary": "PASS. I rebuilt the installed tool from this commit and ran the fixture game on offscreen Metal and in hardware Chrome WebGPU myself. The frame cost report joins its own submission, keeps host and GPU clocks apart, and splits the timed span at the measured pass endpoints into alone, shared and uncovered time that sum to the span. Every item's proof holds on my runs. Each missing measurement gives its reason. There is no Must Fix. Four Suggestions follow: a replay join the check never asserts, Chrome's coarse host clock, an unexplained tick count and a driver timeout.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 167209,
+            "cached": 9567402,
+            "output": 36729,
+            "cost_usd": 3.985092,
+            "turns": 1
+          },
+          "at": "2026-12-19T23:32:59Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "GAME-SDK WP85 is blocked on WP85.2: its rule that pass times plus the uncovered part equal the timed span assumes passes",
@@ -5936,6 +5964,13 @@
           "turns": 3,
           "cost_usd": 28.832171
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "575e6ea2010c1d8b821939d5e3a02106a84e8b47",
+        "review": ".orchestrate/evidence/GAME-SDK/WP85-review.md",
+        "checked": "80134e74f50a29ad9949dd4749e8c6d2a3b5813d",
+        "at": "2026-12-19T23:32:59Z"
       }
     },
     "WP86": {

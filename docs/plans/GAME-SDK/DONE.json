@@ -2292,7 +2292,7 @@
     {
       "id": "WP85",
       "name": "An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Chrome DevTools' performance panel and RenderDoc's per-event timings, for an agent: one submitted frame explains its own cost in numbers, each measured span is counted once, and a measurement that is missing gives its reason instead of a zero.",
       "items": [
         {
@@ -2302,8 +2302,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP85/wp85.1.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP85-review.md"
         },
         {
           "id": "WP85.2",
@@ -2314,8 +2314,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP85/check-mac.log",
           "lock": "gpu",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP85-review.md"
         },
         {
           "id": "WP85.3",
@@ -2325,8 +2325,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP85/check-chrome.log",
           "lock": "chrome",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP85-review.md"
         }
       ],
       "failed_reviews": 0,
