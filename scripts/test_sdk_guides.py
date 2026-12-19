@@ -123,6 +123,18 @@ def taught(text, name):
     return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text) is not None
 
 
+FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.M | re.S)
+
+
+def code_text(text):
+    """Only what a chapter writes as code: fenced blocks and inline code spans. A name counts as
+    taught only where it is written as code, so a public name that is also an English word, such as
+    the verb "Filter", cannot pass on prose."""
+    blocks = FENCE.findall(text)
+    prose = FENCE.sub("", text)
+    return "\n".join(blocks + re.findall(r"`([^`\n]+)`", prose))
+
+
 def untaught(names, text, listed, kind, check=taught):
     """Names no chapter teaches and the reference-only list leaves out, and listed names the
     surface lacks."""
@@ -313,6 +325,7 @@ class Coverage(unittest.TestCase):
     def setUpClass(cls):
         cls.pages = pages()
         cls.text = "\n".join(text for _, text in cls.pages)
+        cls.code = code_text(cls.text)
         cls.listed = sdk_book.reference_only()
         cls.lines, cls.inline = [], []
         for name, text in cls.pages:
@@ -324,7 +337,7 @@ class Coverage(unittest.TestCase):
 
     def test_sdk_names_are_taught(self):
         names = sdk_book.public_names(sdk_book.sdk_document())
-        self.assertEqual(untaught(names, self.text, self.listed.get("names", {}), "names"), [])
+        self.assertEqual(untaught(names, self.code, self.listed.get("names", {}), "names"), [])
         features = sdk_book.sdk_features()
         self.assertEqual(untaught(features, self.text, self.listed.get("features", {}), "features",
                                  lambda text, name: re.search(rf"[`\"]{re.escape(name)}[`\"]", text)), [])
@@ -370,7 +383,12 @@ class Coverage(unittest.TestCase):
         # A public item added to the SDK that no chapter names.
         names = sdk_book.public_names(sdk_book.sdk_document()) | {"PlantedItem"}
         self.assertIn("names PlantedItem is in no chapter", "\n".join(
-            untaught(names, self.text, self.listed.get("names", {}), "names")))
+            untaught(names, self.code, self.listed.get("names", {}), "names")))
+        # A public name written only as an English word in prose is not taught.
+        prose = self.text + "\nPlantedWord the list by prefab.\n"
+        self.assertIn("names PlantedWord is in no chapter", "\n".join(
+            untaught(names | {"PlantedWord"}, code_text(prose), self.listed.get("names", {}), "names")))
+        self.assertEqual(untaught({"PlantedWord"}, code_text(prose + "`PlantedWord`\n"), {}, "names"), [])
         self.assertIn("[names] GoneItem in docs/sdk/reference-only.toml names nothing", "\n".join(
             untaught(names, self.text, {"GoneItem": "planted"}, "names")))
         # A compiled block that uses a type the SDK no longer has.
@@ -532,7 +550,7 @@ if __name__ == "__main__":
         text = "\n".join(text for _, text in pages())
         names = sdk_book.public_names(sdk_book.sdk_document())
         print("compiled; names no chapter teaches yet:",
-              " ".join(sorted(name for name in names if not taught(text, name))))
+              " ".join(sorted(name for name in names if not taught(code_text(text), name))))
         raise SystemExit(0)
     loader = unittest.defaultTestLoader
     suite = unittest.TestSuite(loader.loadTestsFromTestCase(case) for case in (Book, Coverage, Llms))

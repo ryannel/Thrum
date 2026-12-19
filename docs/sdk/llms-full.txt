@@ -658,9 +658,12 @@ struct Sides {
 
 A `Query` names the components a rule reads or changes and which entities count. The first type is
 what each match gives: `&T` to read, `&mut T` to change, `Option<&T>` for a component some matches
-lack, `Entity` for the entity itself, or a tuple of these. The second type, if any, is a filter.
+lack, `Entity` for the entity itself, or a tuple of these. The second type, if any, is a `Filter`:
+`With<T>` or `Without<T>` for entities that have or lack a component, `Disabled` or `WithDisabled` for
+disabled entities, or a tuple of filters that must all hold.
 
 ```rust
+use thrum::Filter;
 use thrum::prelude::*;
 
 #[derive(Component)]
@@ -686,6 +689,14 @@ fn hurt_hero(mut hero: Single<'_, &mut Health, With<Hero>>) {
     hero.0 = hero.0.saturating_sub(1);
 }
 
+fn count_matches<F: Filter>(query: &Query<'_, Entity, F>) -> u32 {
+    query.count()
+}
+
+fn count_wounded(wounded: Query<'_, Entity, (With<Health>, Without<Shield>)>, mut total: ResMut<'_, Total>) {
+    total.0 = count_matches(&wounded);
+}
+
 fn swap(mut health: Query<'_, &mut Health>, pair: Res<'_, Pair>) {
     if let Some((a, b)) = health.pair_mut(pair.0, pair.1) {
         std::mem::swap(&mut a.0, &mut b.0);
@@ -705,6 +716,8 @@ Notice:
   `iter_mut` give the same. Matches come in spawn order.
 - `get(entity)` and `get_mut(entity)` reach one entity, and `pair_mut` two different ones at once.
   `count` and `is_empty` count matches.
+- A helper that takes a query with any filter names it with a `Filter` bound, as `count_matches` does.
+  `Filter` is not in the prelude, so import it with `use thrum::Filter;`. Only the SDK defines filters.
 - `Single` is a query that must match exactly one entity. The SDK checks before the rule runs and
   refuses the tick otherwise. Take `Option<Single<...>>` when there may be none.
 - A query takes one filter: `With<T>`, `Without<T>`, `Disabled` or `WithDisabled`.

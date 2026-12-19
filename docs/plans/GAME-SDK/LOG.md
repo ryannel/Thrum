@@ -1879,3 +1879,13 @@
   - Probably true and not shown: a fresh run on the fixed tool would hit none of the four. The recorded run
     predates the fixes.
   - [The record](../../../.orchestrate/evidence/GAME-SDK/WP25/wp25.4-record.md).
+
+- 2026-12-19 WP25 rework after the review.
+  - WP25.1: the coverage guard counted `thrum::Filter` as taught because agent.md begins a sentence with
+    the verb "Filter". Now a public name counts only where a chapter writes it as code, in a fenced
+    block or an inline code span.
+  - Verified: with that change alone the guard failed on exactly `Filter` (1 of 214 names, as the review
+    measured). rules.md now teaches `Filter` with a compiled generic helper, a new planted control
+    refuses a name that appears in prose only, and Coverage and `--compile` pass.
+  - WP25.4 stays open. It needs a lead-commissioned fresh run on a tool built at or after this merge
+    ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP25-handoff.md)).
