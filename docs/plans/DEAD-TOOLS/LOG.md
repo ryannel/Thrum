@@ -32,3 +32,19 @@
 - 2026-12-19 The plan file's six Done work packages shrank to a heading and a link to the review. Their builder notes described work that is built; the entries above and the design hold it.
 - 2026-12-19 WP7's design revised after its design review's one Must Fix: 80,000 bytes is not read whole in one call, and WP7.6 would have passed at any size. "Read whole" is now one call of Claude Code's Read tool with no offset and no limit, the host every role runs on. The planner measured it on made-up ledgers of real work package names: 64,153 bytes counted 27,654 tokens against the tool's 25,000 and came back as its first 48,334 bytes; 50,337 bytes came back whole. So the check's cap is 50,000 bytes where it was 100,000, and the landing 45,000 where it was 80,000 (mechanism 13, WP7.1, WP7.2, the plan's assumption, and the interface row of the module list). WP7.6 is written again: the agent opens the ledger with its own Read tool, and the transcript shows one unbounded call that returned the file to its last line.
   Suggestions taken: `RIVERS` WP11.7 joins mechanism 16's table, eleven open items in all, here and in ruling 19 of the module list (1); a row is one line with an empty line between rows, which takes an eighth fewer bytes for the same rows and still merges landings on neighbouring rows, tested with `git merge-file` (2). Not taken: naming renumbered `rests_on` ids in WP7.4's ask (3), because the check already refuses a pointer no done-when file has. Codex and Antigravity are left out of "read whole", as an assumption. Measurement: `.orchestrate/evidence/DEAD-TOOLS/planning/read-whole/`.
+- 2026-12-19 WP7 built from main `83f8e47fb`, the commit that last holds the long ledger. `docs/design/maturity.json`
+  is 75 capability rows, the 32 responsibilities and nine techniques in 44,284 bytes, one row a line. Each row's
+  correctness, visuals and device states were derived from the items of the work packages in its `rests_on` (an
+  inspection item for `inspected`, the item's target for a device, a cost item for `under_load`, Done records only);
+  implementation, names, pointers, waits and notes are written by hand. `scripts/ledger.py` holds the shape and the
+  layout command; `repo_check.py` runs it; the 45 digests moved to `docs/design/design-digests.json`. `MATURITY.md`
+  is the rules alone, and the guidance documents say what the compact ledger holds.
+  Verified: the checks of WP7.1, WP7.2, WP7.3 and WP7.5; three faults and a digest change in a scratch copy; a new
+  Claude Code agent read the ledger whole in one Read call and answered the six questions
+  ([evidence](../../../.orchestrate/evidence/DEAD-TOOLS/WP7/README.md)).
+  History, not carried into rows: the landing entries, slice entries, copies of the records, the paper reviews and
+  the old fields of the 32 responsibility rows, all at `83f8e47fb`. No change to the ledger reached main between
+  `83f8e47fb` and the landing. Judgement calls: `out_of_scope` is not used, since a device state names only a target
+  a proof ran on; Chrome's lack of ray tracing is a note. The waterfall row claims only the CPU fall path, since its
+  drawing is on the parked branch, and leaves room for `RIVERS` WP11.7's note. `fair_weather_cumulus` reads
+  `accepted` from `CLOUDS` WP26, the owner's acceptance.

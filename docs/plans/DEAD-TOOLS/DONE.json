@@ -276,7 +276,7 @@
     {
       "id": "WP7",
       "name": "The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As quick to read as the platform support page of the rustc book: a reader finds the row, knows in a word where the capability stands on each target, and follows one pointer to the proof. Nothing in it tells how the status was reached.",
       "items": [
         {
@@ -284,8 +284,8 @@
           "statement": "`docs/design/maturity.json` is at most 45,000 bytes, where it had 856,424 at main `b2d76f9f1`. Its top-level keys are the seven of the design's mechanism 9, and its state vocabulary is the design's. Every row of `capabilities` has the design's nine required fields and none beyond its eleven, states from the vocabulary, `device` targets from `targets`, a listed `responsibility` and an id no other row has, and is at most 800 characters on one line. Each of the 32 responsibilities has a row. Each planning module with a Done work package is named in a row's `modules`. A row with any status above where a row starts names a pointer, and every pointer names a work package that a done-when file has, or a commit. Each technique has the design's four fields, names a row and is at most 400 characters. The id `game_sdk_experiments` and the target `linux-host` are present.",
           "check": "python3 -c 'import json, glob, re; raw = open(\"docs/design/maturity.json\", encoding=\"utf-8\").read(); d = json.loads(raw); v = d[\"state_vocabulary\"]; rows = d[\"capabilities\"]; resp = [r[\"id\"] for r in d[\"responsibilities\"]]; need = {\"id\", \"name\", \"responsibility\", \"modules\", \"implementation\", \"correctness\", \"visuals\", \"device\", \"rests_on\"}; assert len(raw.encode()) <= 45000, \"the ledger is over 45,000 bytes\"; assert set(d) == {\"schema_version\", \"reading\", \"targets\", \"state_vocabulary\", \"responsibilities\", \"capabilities\", \"techniques\"}, sorted(d); assert v == {\"implementation\": [\"not_started\", \"partial\", \"feature_complete\"], \"correctness\": [\"not_run\", \"failing\", \"partial\", \"passed\"], \"visuals\": [\"not_reviewed\", \"not_applicable\", \"inspected\", \"changes_requested\", \"accepted\"], \"device\": [\"not_run\", \"function_only\", \"under_load\", \"qualified\", \"failing\", \"out_of_scope\"]}, v; assert len(resp) == len(set(resp)) == 32, \"32 responsibilities, each once\"; ids = [r[\"id\"] for r in rows]; assert len(ids) == len(set(ids)), \"a row id is used twice\"; bad = [r.get(\"id\") for r in rows if not (need <= set(r) <= need | {\"waits_on\", \"note\"}) or len(json.dumps(r, ensure_ascii=False)) > 800 or r[\"responsibility\"] not in resp or any(r[k] not in v[k] for k in (\"implementation\", \"correctness\", \"visuals\")) or not set(r[\"device\"]) <= set(d[\"targets\"]) or not set(r[\"device\"].values()) <= set(v[\"device\"])]; assert not bad, (\"rows out of shape\", bad); loose = [r[\"id\"] for r in rows if not r[\"rests_on\"] and (r[\"implementation\"] != \"not_started\" or r[\"correctness\"] != \"not_run\" or r[\"visuals\"] not in (\"not_applicable\", \"not_reviewed\") or r[\"device\"])]; assert not loose, (\"rows with a status and no pointer\", loose); empty = set(resp) - {r[\"responsibility\"] for r in rows}; assert not empty, (\"responsibilities with no row\", sorted(empty)); done = {f.split(\"/\")[2] for f in glob.glob(\"docs/plans/*/RECORD.json\") if any(w.get(\"done\") for w in json.load(open(f)).get(\"work_packages\", {}).values())}; unnamed = done - {m for r in rows for m in r[\"modules\"]}; assert not unnamed, (\"modules with Done work that no row names\", sorted(unnamed)); wps = {f.split(\"/\")[2] + \":\" + w[\"id\"] for f in glob.glob(\"docs/plans/*/DONE.json\") for w in json.load(open(f))[\"work_packages\"]}; lost = [p for r in rows for p in r[\"rests_on\"] + [w.split(\" \")[0] for w in r.get(\"waits_on\", [])] if p not in wps and not re.fullmatch(\"[0-9a-f]{7,40}\", p)]; assert not lost, (\"pointers that name no work package or commit\", lost); assert \"game_sdk_experiments\" in ids and \"linux-host\" in d[\"targets\"], \"the kept id or target is missing\"; stray = [t for t in d[\"techniques\"] if set(t) != {\"technique\", \"source\", \"owner\", \"capability\"} or t[\"capability\"] not in ids or len(json.dumps(t, ensure_ascii=False)) > 400]; assert not stray, (\"techniques out of shape\", stray)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
           "verdict": "",
           "review": ""
         },
@@ -295,8 +295,8 @@
           "check": "sh -c 'test \"$(grep -c \"def test_ledger_refuses_\" scripts/test_repo_check.py)\" -ge 11 && python3 scripts/test_repo_check.py'",
           "ask": "Each needs a yes. 1. Does `scripts/test_repo_check.py` hold a case named `test_ledger_refuses_...` for each of the eleven faults, each on a ledger that is right but for that one fault, and a case showing that the two printed notes do not fail the check? 2. In a scratch copy of the checkout, break the landed ledger in three of the eleven ways, of your choosing: does `./dev check-docs` fail each time with a message that names the row or key and what to write instead? 3. Is each row of the landed ledger one line, with an empty line before the next row, and does the layout command leave the file byte for byte as it is? 4. Is the check free of any failure that depends on a record file, a work package's status or the date?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
           "verdict": "",
           "review": ""
         },
@@ -306,8 +306,8 @@
           "check": "python3 -c 'import json, os; d = json.load(open(\"docs/design/maturity.json\", encoding=\"utf-8\")); waits = {w.split(\" \")[0] for r in d[\"capabilities\"] for w in r.get(\"waits_on\", [])}; owed = [\"APPLE-PRESENTATION:WP17\", \"CLOUDS:WP12\", \"CLOUDS:WP27\", \"GAME-SDK:WP19\", \"GAME-SDK:WP93\", \"GAME-SDK:WP98\", \"GATE-TIME:WP5\", \"PLATFORM-RUNTIME-MAC:WP13\", \"PLATFORM-RUNTIME-MAC:WP16\", \"PLATFORM-RUNTIME-MAC:WP19\", \"SPLIT-SCREEN:WP6\", \"V1-FRAME-COST:WP10\", \"WATERS:WP11\"]; record = lambda m: json.load(open(\"docs/plans/\" + m + \"/RECORD.json\")) if os.path.exists(\"docs/plans/\" + m + \"/RECORD.json\") else {}; done = lambda p: bool(record(p.split(\":\")[0]).get(\"work_packages\", {}).get(p.split(\":\")[1], {}).get(\"done\")); gone = [p for p in owed if not done(p) and p not in waits]; assert not gone, (\"waiting work that no row names\", gone)'",
           "ask": "For each of the thirteen that is not Done: is it named in the row whose status it will move, and do the words after it say what it will settle?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
           "verdict": "",
           "review": ""
         },
@@ -316,8 +316,8 @@
           "statement": "No row says more than its pointers prove, and nothing that reached main is lost. This holds in the rows of the six largest families, which are the responsibilities `E1.water`, `E1.clouds`, `V3`, `V4` and `N1` and the rows that name `GAME-SDK`: `correctness` is `passed` only where the check items of the work packages in `rests_on` cover what is implemented; `visuals` is `inspected` only where one of them has an inspection item; a `device` state is above `not_run` only for a target one of their items ran on, `under_load` only where an item records a cost, and `qualified` only where a sitting that a design names was held. No row claims the N1 and I1 code that `d1505b8ec` removed, or the headless release toolchain that WP1 deleted. `WATERS` WP30's gale crests stand as not reviewed, and `WATERS` WP11's presentation path as not measured on the built-in panel. Every change to the ledger that reached main between the commit the builder started from, which the log names, and the landing is in a row, or is named in the log as history.",
           "ask": "1. Read each row of the six families against the done-when and record files of the work packages it names. List the rows you read. Does every state pass the statement's tests? 2. Is every row free of code that is not on main? 3. Run `git log -p` on the ledger from the builder's starting commit to the landing: is each change in a row, or named in the log as history? 4. Open ten rows outside the six families, of your choosing: does each name work packages that exist, and is each of those Done or named in `waits_on`?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
           "verdict": "",
           "review": ""
         },
@@ -327,8 +327,8 @@
           "check": "sh -c 'test \"$(wc -c < docs/design/MATURITY.md)\" -le 12000 && python3 scripts/design_hashes.py && ! git grep -nE \"technique_register|work_package_records|records_reconciliation|v1_slices\" -- AGENTS.md ORCHESTRATE.md README.md CONTRIBUTING.md docs/README.md docs/REPOSITORY.md docs/design/README.md docs/design/MATURITY.md docs/design/AI-PERFORMANCE.md .agents/skills scripts tools'",
           "ask": "Each needs a yes. 1. Does `MATURITY.md` hold the seven things, with the five rules in the design's words? 2. Is each of the named documents free of an instruction the five rules do not allow, and of a field or key that is gone? 3. In a scratch copy, change one digested document: does `./dev check-docs` fail, and does `./dev refresh-design-hashes` then pass it by changing that document's digest line and no line of the ledger? 4. Are the documents digested the same 45 as at main `b2d76f9f1`?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
           "verdict": "",
           "review": ""
         },
@@ -337,8 +337,8 @@
           "statement": "A new Claude Code agent reads the ledger whole with one call and answers from it. It is given copies of `docs/design/maturity.json` and `docs/design/MATURITY.md` in a folder that holds nothing else, their two names and the six questions below, and no path into the repository. Its transcript shows one call of the Read tool on the ledger with no offset and no limit, whose result runs to the file's last line with no notice of a partial view. It answers these six, each rightly by the records: 1. where ray-traced shadows on the Mac stand in each of the four statuses, and which work packages prove it; 2. which capabilities wait on a measurement, a sitting or a person's judgement, and on which work package each; 3. which responsibilities have nothing built; 4. where the water stands in Chrome; 5. whether anything is claimed for a physical iPhone; 6. what a builder writes to the ledger after a landing that moves no status. The builder keeps the two copies, the prompt as sent and the transcript, with each tool call and its result, in the evidence folder.",
           "ask": "Read the prompt and the transcript. Each needs a yes. 1. Was the agent given only the two file names and the six questions, with no hint of the answers, and did it read no file but the two? 2. Does the transcript hold a Read call on the ledger with no offset and no limit, and does that call's result run to the file's last line with no notice of a partial view? 3. Is each of the six answers right by the done-when and record files, with the thirteen work packages of WP7.3 that are not Done among the second, and nothing as the sixth?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEAD-TOOLS/WP7/README.md",
           "verdict": "",
           "review": ""
         }
