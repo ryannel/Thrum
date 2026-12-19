@@ -2133,7 +2133,7 @@
     {
       "id": "WP27",
       "name": "A game is exported as a Mac app, a website folder, an Xcode project and a Linux host",
-      "status": "not_started",
+      "status": "done",
       "quality_bar": "Godot 4 export templates and itch.io web builds: each export runs standalone with the source folder and engine checkout unreachable, carries zero dev-link code, serves and plays audio cleanly from a non-root URL path, and drops its Linux host folder unedited into the match-hosting container package.",
       "depends_on": [
         "MATCH-HOSTING:WP2"

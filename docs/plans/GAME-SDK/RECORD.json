@@ -4944,6 +4944,47 @@
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
         "at": "2026-12-08T20:38:29Z"
+      },
+      "ready_for_review": {
+        "commit": "b7529a9377fc4c79b0e442036a5c5488166a8cd9",
+        "checked": "b7529a9377fc4c79b0e442036a5c5488166a8cd9",
+        "at": "2026-12-19T05:54:31Z",
+        "reused": [
+          "WP27.1",
+          "WP27.2",
+          "WP27.3",
+          "WP27.4"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 871104,
+          "cached": 92245209,
+          "output": 14609,
+          "incomplete_turns": 1,
+          "turns": 2,
+          "cost_usd": 32.097191
+        },
+        "session_usage": {
+          "input": 871104,
+          "cached": 92245209,
+          "output": 14609,
+          "incomplete_turns": 1,
+          "turns": 2,
+          "cost_usd": 32.097191
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "b7529a9377fc4c79b0e442036a5c5488166a8cd9",
+        "checked": "b7529a9377fc4c79b0e442036a5c5488166a8cd9",
+        "at": "2026-12-19T05:54:31Z"
       }
     },
     "WP25": {
