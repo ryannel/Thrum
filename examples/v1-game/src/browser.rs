@@ -16,6 +16,10 @@ mod interface_menu;
 #[cfg(feature = "proving")]
 pub use governor::{GovernorBrowser, create_governor_game};
 #[cfg(feature = "draw-probe")]
+mod draw_residency_probe;
+#[cfg(feature = "draw-probe")]
+pub use draw_residency_probe::qualify_draw_residency;
+#[cfg(feature = "draw-probe")]
 mod light_probe;
 #[cfg(feature = "draw-probe")]
 pub use light_probe::{BrowserLightProbe, create_light_list_probe};

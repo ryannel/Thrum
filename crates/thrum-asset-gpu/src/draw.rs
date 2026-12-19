@@ -1430,7 +1430,19 @@ impl Pipelines {
             .map(wgpu::Buffer::size)
             .sum::<u64>();
         sizes.visibility += readback.map_or(0, wgpu::Buffer::size);
-        sizes.sampled_textures = self
+        // The same resolved lease indices the foliage and crown batches were bound with.
+        let foliage_masks = self
+            .foliage_leases
+            .iter()
+            .take(set.meshes.len())
+            .flatten()
+            .copied();
+        let crown_atlases = self
+            .impostor
+            .iter()
+            .flat_map(|_| &self.impostor_leases)
+            .flat_map(|&(colour, data)| [colour, data]);
+        let textures = self
             .defaults
             .iter()
             .map(wgpu::TextureView::texture)
@@ -1441,6 +1453,11 @@ impl Pipelines {
                     .filter_map(|placed| placed.detail.as_ref())
                     .map(|detail| &detail.texture.texture),
             )
+            .chain(
+                foliage_masks
+                    .chain(crown_atlases)
+                    .map(|lease| &set.leased[lease].3.texture),
+            )
             .chain(set.volume.iter().map(|(_, volume)| &volume.texture))
             .chain(set.skins.iter().map(|placed| &placed.base_colour.texture))
             .chain(
@@ -1449,10 +1466,15 @@ impl Pipelines {
                     .filter_map(|placed| placed.detail.as_ref())
                     .map(|detail| &detail.texture.texture),
             )
-            .collect::<std::collections::HashSet<_>>()
-            .into_iter()
-            .map(crate::draw_probe::texture_bytes)
-            .sum();
+            .chain(
+                set.row_base_colours
+                    .iter()
+                    .flatten()
+                    .map(|row| &row.texture.texture),
+            );
+        sizes.sampled_textures = crate::draw_probe::distinct_bytes(textures, |texture| {
+            crate::draw_probe::texture_bytes(texture)
+        });
         sizes
     }
 

@@ -2,6 +2,8 @@
 
 mod error;
 pub use error::DrawProbeError;
+#[cfg(test)]
+mod tests;
 
 /// A deliberate defect in the mesh-stage Sun caster.
 #[derive(Clone, Copy, Debug)]
@@ -27,25 +29,66 @@ pub struct DrawResidency {
     pub visibility: u64,
     /// Bound volume uniform, if present.
     pub volume_uniform: u64,
-    /// Unpadded bytes of distinct sampled draw textures including material defaults.
+    /// Logical mip bytes of the distinct textures the submitted generation binds: material
+    /// defaults, rigid, foliage and skinned colours and details, foliage wind masks, crown colour
+    /// and data atlases, the volume and entity row colours. A texture bound in several roles,
+    /// views or batches counts once. Excludes unbound leases, heap overhead, upload alignment,
+    /// staging and other generations. Published with the drawn generation, including a restored
+    /// one; a discarded or failed edit leaves it unchanged.
     pub sampled_textures: u64,
 }
 
-pub(crate) fn texture_bytes(texture: &wgpu::Texture) -> u64 {
-    let format = texture.format();
+/// Unpadded bytes of every mip level of a sampled colour texture: each level's extent rounded up
+/// to whole format blocks, times its array layers, or its own shrinking depth for a volume.
+pub(crate) fn mip_chain_bytes(
+    format: wgpu::TextureFormat,
+    size: wgpu::Extent3d,
+    dimension: wgpu::TextureDimension,
+    mip_levels: u32,
+) -> u64 {
     let (block_width, block_height) = format.block_dimensions();
     let block_bytes = u64::from(
         format
             .block_copy_size(None)
             .expect("sampled colour texture"),
     );
-    (0..texture.mip_level_count())
+    (0..mip_levels)
         .map(|level| {
-            let extent = texture.size().mip_level_size(level, texture.dimension());
+            let extent = size.mip_level_size(level, dimension);
             u64::from(extent.width.div_ceil(block_width))
                 * u64::from(extent.height.div_ceil(block_height))
                 * u64::from(extent.depth_or_array_layers)
                 * block_bytes
+        })
+        .sum()
+}
+
+pub(crate) fn texture_bytes(texture: &wgpu::Texture) -> u64 {
+    mip_chain_bytes(
+        texture.format(),
+        texture.size(),
+        texture.dimension(),
+        texture.mip_level_count(),
+    )
+}
+
+/// Sum each distinct underlying texture once, however many roles, views or batches bind it.
+/// Equal-sized distinct identities each cost their full size. Linear in bindings plus the
+/// distinct textures' mip levels.
+pub(crate) fn distinct_bytes<K: std::hash::Hash + Eq>(
+    bindings: impl IntoIterator<Item = K>,
+    bytes: impl Fn(&K) -> u64,
+) -> u64 {
+    let mut counted = std::collections::HashSet::new();
+    bindings
+        .into_iter()
+        .filter_map(|binding| {
+            if counted.contains(&binding) {
+                return None;
+            }
+            let size = bytes(&binding);
+            counted.insert(binding);
+            Some(size)
         })
         .sum()
 }

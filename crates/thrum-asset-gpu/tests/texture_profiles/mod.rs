@@ -1,5 +1,7 @@
 //! WP24: textures chosen for the opened device, its replacement and named refusals, on Metal.
 //!
+//! COOKED-DRAW WP7.2 adds the submitted generation's sampled texture total, with `draw-probe`.
+//!
 //! One device case runs every part in turn, so the suite holds one slot of the device-test count.
 
 // Test modules, so their reports print as a test's would.
@@ -7,6 +9,8 @@
 mod errors;
 #[cfg(test)]
 mod recovery;
+#[cfg(all(test, feature = "draw-probe"))]
+mod residency;
 #[cfg(test)]
 mod selection;
 mod support;
@@ -14,6 +18,20 @@ mod support;
 /// Each part opens its own devices through the shared gate and skips without a GPU.
 #[test]
 fn texture_profiles_select_recover_and_refuse_on_metal() {
+    // `THRUM_TEXTURE_PARTS=residency` runs only COOKED-DRAW WP7.2's part.
+    let only = std::env::var("THRUM_TEXTURE_PARTS").ok();
+    #[cfg(feature = "draw-probe")]
+    {
+        residency::draw_residency_matches_independent_sums_on_metal();
+        println!("texture_profiles: residency passed");
+    }
+    if only.as_deref() == Some("residency") {
+        assert!(
+            cfg!(feature = "draw-probe"),
+            "the residency part needs draw-probe"
+        );
+        return;
+    }
     selection::texture_profiles_selection_binds_the_fetched_variant_for_every_offer();
     println!("texture_profiles: selection passed");
     for scene in [

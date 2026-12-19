@@ -91,7 +91,9 @@ pub use browser::{
     fetch_cooked_nav_store, fetch_cooked_valley,
 };
 #[cfg(all(target_arch = "wasm32", feature = "draw-probe"))]
-pub use browser::{BrowserLightProbe, create_light_list_probe, run_sun_shadow_probe};
+pub use browser::{
+    BrowserLightProbe, create_light_list_probe, qualify_draw_residency, run_sun_shadow_probe,
+};
 #[cfg(all(target_arch = "wasm32", feature = "proving"))]
 pub use browser::{
     GovernorBrowser, create_cooked_sprite_game, create_field_game, create_governor_game,

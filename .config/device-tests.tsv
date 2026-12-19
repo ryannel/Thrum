@@ -193,6 +193,9 @@ thrum-asset-gpu	draw::main_view::tests::off_camera_static_placements_skip_the_ma
 thrum-asset-gpu	draw::main_view::tests::off_camera_static_visibility_is_constant_across_halton_phases_and_keeps_jittered_edges	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
 thrum-asset-gpu	draw::main_view::tests::single_level_lod_scenes_keep_secondary_mirror_culling	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
 thrum-asset-gpu	draw_path_tests::only_known_indirect_support_selects_indirect	cpu	workspace	crates/thrum-asset-gpu/src/lib.rs
+thrum-asset-gpu	draw_probe::tests::an_identity_counts_once_across_roles_and_an_equal_sized_copy_counts_again	cpu	feature:thrum-asset-gpu:draw-probe	crates/thrum-asset-gpu/src/draw_probe/tests.rs
+thrum-asset-gpu	draw_probe::tests::generated_totals_compare_at_and_just_above_each_game_texture_limit	cpu	feature:thrum-asset-gpu:draw-probe	crates/thrum-asset-gpu/src/draw_probe/tests.rs
+thrum-asset-gpu	draw_probe::tests::mip_totals_match_hand_sums_with_partial_blocks_layers_and_volume_depth	cpu	feature:thrum-asset-gpu:draw-probe	crates/thrum-asset-gpu/src/draw_probe/tests.rs
 thrum-asset-gpu	drawn::tests::a_drawn_generation_other_than_the_wanted_one_keeps_drawing	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
 thrum-asset-gpu	drawn::tests::a_failed_probe_ends_the_wait_without_drawing	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
 thrum-asset-gpu	drawn::tests::a_probe_drawn_after_frames_returns_its_generation_after_drawing_them	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
