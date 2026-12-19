@@ -837,7 +837,9 @@ async function captureCloudView(view, extent) {
       const draws = JSON.parse(game.vegetation_report() ?? 'null')?.draws;
       const secondary = (draws?.secondary_views ?? [])
         .reduce((sum, view) => sum + (view.geometry_draws ?? 0) + (view.impostor_draws ?? 0), 0);
-      return draws && draws.resident_atlas_bytes > 0 && draws.forward + draws.impostor_draws + secondary > 0;
+      // The two-sided card row has no walking crowns, so it never makes a crown atlas resident.
+      const atlas = record.foliage.startsWith('two-sided-') || draws?.resident_atlas_bytes > 0;
+      return draws && atlas && draws.forward + draws.impostor_draws + secondary > 0;
     }, 'vegetation timing view never drew its foliage', 60000);
     for (let settle = 0; settle < 60; settle += 1) {
       await new Promise(requestAnimationFrame);
