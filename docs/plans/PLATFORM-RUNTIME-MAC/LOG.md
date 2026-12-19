@@ -558,3 +558,9 @@ loss after the present call. Times are relative to the measured arm's start.
   the built-in's right edge, then its bottom edge, and the guard placed it back each time (0.65 s, 4.92 s);
   `native` and `match` passed. Not verified: Screen Sharing, an external display, the cause inside CoreGraphics.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
+- 2026-12-19 WP19 builder, after the second review (a guard whose checkout is removed could not place). The
+  placement child now runs the guard's loaded source from `/`, not the checkout's file. Version 3 replaces running
+  version-2 guards. Verified: a new faked case (guard's checkout deleted, two re-placements) fails on the reviewed
+  code and passes now. Live, a guard started from a copy that was then deleted placed the display back from the
+  right and bottom edges (0.98 s, 5.36 s). The item check passed on 7486ec623 with that same guard running. Not
+  verified: Screen Sharing, an external display. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
