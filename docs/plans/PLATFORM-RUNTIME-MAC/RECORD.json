@@ -1333,7 +1333,34 @@
     },
     "WP21": {
       "definitions": "9a0dd44421db872717a53e8e03dc35b01f5ccf727817b9b585de15c112dcdcb4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "30ce366997509c3611adff71722ba12aa15b7caa",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21-review.md",
+          "items": {
+            "WP21.1": "pass",
+            "WP21.2": "pass"
+          },
+          "summary": "WP21 passes. A lease that finds the built-in panel asleep now gathers with the other leases, wakes the panel once under `Thrum lease wake` inside the wake gate, and starts only once the panel reads lit. All 13 faked `wake_gate` cases and the earlier WP9, WP10 and WP20 cases pass. My own live `gather` run, made with the owner away, found the panel lit and then asleep. It showed a lit-panel lease starting in 1.7 s with no wake, and two leases asked 3 s apart starting 21 ms apart, 61.7 s after the first asked, on one display turn-on and one Thrum declaration. I found no Must Fix, only three Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 98613,
+            "cached": 2695320,
+            "output": 22293,
+            "cost_usd": 1.773548,
+            "turns": 1
+          },
+          "at": "2026-12-19T07:42:12Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner found the Mac's built-in display on most of the night. pmset's log for 18 Dec 22:00 to 19 Dec 06:40 shows the ",
@@ -1365,6 +1392,13 @@
           "cost_usd": 4.478491,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "30ce366997509c3611adff71722ba12aa15b7caa",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21-review.md",
+        "checked": "d48f11c901ee1216ca7dda70c933ec112dfbcf1a",
+        "at": "2026-12-19T07:42:12Z"
       }
     },
     "WP22": {

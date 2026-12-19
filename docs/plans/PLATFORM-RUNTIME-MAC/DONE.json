@@ -640,7 +640,7 @@
     {
       "id": "WP21",
       "name": "A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As quiet as a print spooler that holds a job for a moment so the next can share its warm-up: a run that needs a window gets a lit panel without waking it itself, runs that arrive together share one wake, no run waits when the panel is already lit, and none waits longer than the gather time. Leased runs measure what they measured before.",
       "items": [
         {
@@ -649,7 +649,9 @@
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k wake_gate && python3 -m unittest discover -s scripts -p test_background_launch.py -k display_sleeper && python3 scripts/test_background_launch.py LeaseLifetimeTests VirtualDisplayPolicyTests SharedDisplayTests",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/README.md"
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/README.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21-review.md"
         },
         {
           "id": "WP21.2",
@@ -660,8 +662,8 @@
           "ask": "Does the retained record of the run taken with the owner away show the panel asleep before the first lease asked, both commands starting together with the panel lit, and one turning-on of the display for the two? Reading the lease's start: can a lease's command start while the built-in panel is online and asleep, and can a lease wait when the panel is already lit?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21-review.md"
         }
       ],
       "failed_reviews": 0,
