@@ -2260,7 +2260,7 @@
     {
       "id": "WP97",
       "name": "The book is a website with Rockfall and Skylark playable in their chapters",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The Rust Programming Language book and MDN's interactive pages: one static site folder that any plain server hosts, readable at desktop and phone widths, with Rockfall and Skylark playable right inside their chapters.",
       "items": [
         {
@@ -2268,16 +2268,16 @@
           "statement": "The book builds into one static site folder: every chapter as a page and as the Markdown file llms.txt links, the generated API reference beside them, and llms.txt and llms-full.txt at its root, byte-equal to the tracked files. No link in a built page points into the repository or to a file outside the folder, and the links to other websites are listed. The engine pages of docs/sdk/ are absent. Record: the site's manifest with each page's path and hash, and the link scan.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP97/check.py site",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP97/site/pass.json (manifest.json, links.json, leaks.json beside it; built at bbc2804a4)"
         },
         {
           "id": "WP97.2",
           "statement": "Served by a plain static server from an isolated copy of the built folder, the site opens in Chrome with working navigation across the chapters and the API reference, and the Rockfall and Skylark chapters embed those games' thrum export --web builds, where each starts, draws on hardware WebGPU and answers the player's keys. Record: the Chrome navigation check, and page and T2 captures of Rockfall and Skylark in play inside their pages.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP97/check.py playable-book",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP97/playable-book/pass.json (browser.json, page-* and t2-* captures beside it; Chrome 159 at bbc2804a4)",
           "lock": "chrome",
           "inspect": "Open the served site in Chrome at 1440 px and at 390 px wide, on the contents page, the Rockfall and Skylark chapters, one long chapter and one reference page, and play each game for a minute. First, of the whole: would this site pass beside The Rust Programming Language book and MDN's interactive guides as a place to learn an engine? 1. Do the contents, prose, code blocks and reference links read cleanly at both widths, with no clipped code and no overlapping navigation? 2. Does every link you follow stay in the site and arrive? 3. Do Rockfall and Skylark start inside their pages, draw, and answer the keys without the page scrolling under them? 4. Can you scroll past a running game and come back with the page still usable?",
           "verdict": "",

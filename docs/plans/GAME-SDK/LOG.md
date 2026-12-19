@@ -1903,3 +1903,28 @@
     could_not_judge.
   - Verified: the retained game reruns at both stages (check, build, test, shot, trace).
   - [The record](../../../.orchestrate/evidence/GAME-SDK/WP25/wp25.4-record-2.md).
+
+- 2026-12-19 WP97 the book's website, with Rockfall and Skylark playable in their chapters.
+  - `scripts/sdk_site.py --out <folder>` builds one static folder: the contents as `index.html`, each
+    chapter as a page beside its Markdown, `llms.txt` and `llms-full.txt` copied as tracked, the SDK's
+    rustdoc under `reference/` (built in a target of its own so no other crate's docs become links out of
+    the folder) and both kit games' web exports under `games/`. Rockfall plays in "Write your first rule",
+    whose ship it is; Skylark plays in "Levels and character moves in 2D". A Play button loads the game
+    in a frame; the page keeps scroll keys from moving the chapter while the game has the keyboard, and a
+    press in the game hands it the keyboard again (Skylark cancels its mousedown, which otherwise kept
+    the keys on the page).
+  - Verified at `bbc2804a4`: 813 files, 607 pages, 102,801 internal links all arriving, none outside the
+    folder; links to doc.rust-lang.org, docs.rs and github.com listed; no engine page. In headless
+    Chrome 159 on the M3 Max's Metal adapter, from an isolated copy under a plain static server: 30
+    navigation steps, no sideways overflow on 25 pages at 1440 and 390 px, both games start, move with
+    D and A, Skylark jumps, the page does not scroll under the keys, and after scrolling away both still
+    tick and play. [Site](../../../.orchestrate/evidence/GAME-SDK/WP97/site/pass.json),
+    [playable book](../../../.orchestrate/evidence/GAME-SDK/WP97/playable-book/pass.json).
+  - The exports come from the checkout's entry to the tool (`cargo play export --web`), the same
+    `export::run` the installed `thrum export --web` calls; an installed tool refuses an in-workspace
+    game's path source.
+  - The site drops 186 dependency intra-doc links rustdoc renders unresolved on blanket impls (tracing's
+    `Span`, `Subscriber`) and 7 implementor scripts for traits nothing implements; the list is written
+    beside the built folder.
+  - Probably true, not shown: at phone width Skylark's touch Jump button and the export's own "Game
+    settings" box sit close in the small frame; that is the export page's layout, not the book's.
