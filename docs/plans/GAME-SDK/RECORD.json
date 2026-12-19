@@ -5391,7 +5391,41 @@
     },
     "WP47": {
       "definitions": "a1f5dce7244dda4ca73f9b4b07645f18b44ef2936e61e726bedcaeca9205fc00",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "3741c769f722df9bdce1ff916d1c551bc45f2cf6",
+          "review": ".orchestrate/evidence/GAME-SDK/WP47-review.md",
+          "items": {
+            "WP47.1": "fail",
+            "WP47.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Control rule per-player loop skips the overlap check after a family edit with a staged world edit",
+              "item": "WP47.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP47 fails. Both fixes work for the cases the items list, and the tests catch their removal. But WP47.1's `ask` has a \"no\" answer: a control rule runs once per player inside a single step. If one player's call enables an entity and also stages a world edit, the next player's call of the same rule runs with `&mut T` and `&T` lent to one component before any overlap check. That is undefined behaviour from safe code, which the quality bar and the design (\"whatever kind of change it was, and before the next rule\") rule out. WP47.2 passes.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 98478,
+            "cached": 3071603,
+            "output": 23054,
+            "cost_usd": 1.862889,
+            "turns": 1
+          },
+          "at": "2026-12-19T06:47:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
