@@ -2077,7 +2077,7 @@
     {
       "id": "WP26",
       "name": "Friends play one match found by an invite code, and a player who drops comes back to their seat",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Among Us and Jackbox room codes paired with Steam one-click invite links: the eight-character code is large enough to read aloud across a room, opening a copied invite link drops a browser friend straight into the match, reloading a tab rejoins the same seat and score within grace, and every service failure states plain next steps.",
       "depends_on": [
         "MATCH-HOSTING:WP1"
@@ -2111,7 +2111,7 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP26/three-target-relay/ (pass.json, digest-log.json, chrome-reload-seat.json, clipboard-link.txt, host-trace.jsonl, relay-trace.json); reload cause: .orchestrate/evidence/GAME-SDK/WP26/reload-cause/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md"
         },
         {
@@ -2123,33 +2123,12 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP26/lobby-and-busy/ (pass.json, inspection.md and its captures)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Chrome reload mid-match loses the tab",
-          "item": "WP26.3",
-          "repeat": false
-        },
-        {
-          "name": "Reload record reads the old page",
-          "item": "WP26.3",
-          "repeat": false
-        },
-        {
-          "name": "Service failures without a next step",
-          "item": "WP26.4",
-          "repeat": false
-        },
-        {
-          "name": "Mac and iOS lobby cannot reach an HTTPS match service",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP27",

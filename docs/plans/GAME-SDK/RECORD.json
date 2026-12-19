@@ -4820,7 +4820,7 @@
         {
           "verdict": "fail",
           "commit": "f8d2b802a7385f51a572f65646a72f8baf1e3158",
-          "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP26-review-1.md",
           "items": {
             "WP26.1": "pass",
             "WP26.2": "pass",
@@ -4865,6 +4865,34 @@
             "turns": 1
           },
           "at": "2026-12-19T00:14:29Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "79975c944d6454dba4007ab41549e6f64a4db9d5",
+          "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass",
+            "WP26.3": "pass",
+            "WP26.4": "pass"
+          },
+          "summary": "WP26 passes. I ran both live proofs from this commit. In the ten-minute three-target run, the Chrome tab was reloaded 5.4 minutes in. The reloaded page took back seat 1 with the same hero and damage in 1.3 s, played the remaining 5.1 minutes, and every machine's digests stayed equal. The lobby-and-busy run passed too. All four earlier Must Fixes are resolved: the reload, the reload record, a next step on every service line, and HTTPS from Mac and iOS.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 103607,
+            "cached": 3181657,
+            "output": 19001,
+            "cost_usd": 1.844903,
+            "turns": 1
+          },
+          "at": "2026-12-19T03:23:37Z"
         }
       ],
       "authorised": {
@@ -4900,6 +4928,13 @@
           "turns": 30,
           "incomplete_turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "79975c944d6454dba4007ab41549e6f64a4db9d5",
+        "review": ".orchestrate/evidence/GAME-SDK/WP26-review.md",
+        "checked": "d5157f54780b3501a0f9e97cc6283c41df238bf6",
+        "at": "2026-12-19T03:23:37Z"
       }
     },
     "WP27": {
