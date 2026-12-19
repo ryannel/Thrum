@@ -531,3 +531,9 @@ loss after the present call. Times are relative to the measured arm's start.
   the owner or the lease, 0.02 s CPU a minute, no setting written). The sleeper's readings are all IOKit,
   CoreGraphics and libproc calls with no grant; Screen Sharing is read as a running `screensharingd`.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/README.md)
+- 2026-12-19 WP20 builder, the owner away. The `sleeper` arm's retained run passed in state `slept`: the arm woke
+  the sleeping panel once inside its lease, and 29.9 s after nothing held the display the sleeper's own call slept
+  it. Measured: the wake moved neither `CGEventSourceSecondsSinceLastEventType` (the sleeper's reading) nor
+  `HIDIdleTime`. Part 7 now compares the owner's front app while the panel is lit, because `loginwindow`'s shield
+  is frontmost over any sleeping display. The running sleeper was started from this work package's checkout.
+  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/README.md)

@@ -626,8 +626,8 @@
           "target": "mac-metal",
           "lock": "gpu",
           "ask": "Does the retained record of the run taken with the owner away show the owner's last input older than the owner-away time throughout, the panel lit while the arm's lease was live, and the panel asleep within 15 seconds of the first full margin in which nothing held the display, by the sleeper's call and not the arm's? Does it show the reading used for the owner's input unmoved by the arm's wake, or the other reading in use?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/README.md",
           "verdict": "",
           "review": ""
         }

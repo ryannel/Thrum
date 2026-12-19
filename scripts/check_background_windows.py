@@ -2259,6 +2259,7 @@ SLEEPER_FREE_WAIT = 10 * 60
 SLEEPER_LATE_S = 15.0
 SLEEPER_CPU_S = 0.6
 SLEEPER_SAMPLE_S = 0.5
+SHIELD = "com.apple.loginwindow"
 
 
 def _sleeper():
@@ -2417,6 +2418,8 @@ def sleeper_arm(output, observer, program, stage):
         wake = None
         if applicable and owner_away and live.panel()["asleep"]:
             wake = wake_once_in_lease(live, output)
+            # The owner's front app and window, which loginwindow's shield covered while the panel slept.
+            wake["front_after_wake"] = front(observer)
         samples = []
         cpu0 = cpu_seconds(sleeper_pid)
         cpu_from = time.time()
@@ -2433,6 +2436,7 @@ def sleeper_arm(output, observer, program, stage):
             lease.terminate()
             lease.wait(timeout=60)
     ended = time.time()
+    front_at_lease_end = front(observer)
     assert lease_rc == 0, (lease_rc, lease_log.read_text()[-2000:])
     (output / "lease-samples.json").write_text(json.dumps(samples, indent=1) + "\n")
     in_lease = [row for row in samples if row["unix"] >= (wake["after"]["unix"] if wake else leased_at)]
@@ -2484,17 +2488,28 @@ def sleeper_arm(output, observer, program, stage):
     # Part 7: nothing the arm leaves behind.
     custom_after = pmset_custom()
     assert custom_after == custom_before, (custom_before, custom_after)
+    # While the panel sleeps, loginwindow's shield is frontmost (as under macOS's own display sleep; the screen lock
+    # is off), so the owner's front app and window are compared while the panel is lit: at the start, or after the
+    # arm's wake when the panel slept at the start, against the lease's end, and at the arm's end when it is lit.
+    keys = ("front", "front_app", "front_window")
+    reference = wake["front_after_wake"] if wake and before["front_app"] == SHIELD else before
     after_front = front(observer)
-    same_front = {key: before[key] for key in ("front", "front_app", "front_window")} == \
-        {key: after_front[key] for key in ("front", "front_app", "front_window")}
-    assert same_front, (before, after_front)
+    panel_end = live.panel()
+    assert {key: reference[key] for key in keys} == {key: front_at_lease_end[key] for key in keys}, \
+        (reference, front_at_lease_end)
+    shielded = after_front["front_app"] == SHIELD and panel_end["asleep"]
+    if not shielded:
+        assert {key: reference[key] for key in keys} == {key: after_front[key] for key in keys}, \
+            (reference, after_front)
     creations_after = creation_count()
     rose = creations_after - creations_before
     assert rose <= (0 if host_at_start else 1), (creations_before, creations_after, host_at_start)
     return {"state_found": state_found, "screens": initial, "screen_sharing": screen_sharing,
             "owner_away_at_start": owner_away, "at_start": at_start, "part1": part1, "part2": part2, "part3": part3,
             "part4": part4, "part6": part6,
-            "part7": {"pmset_custom_same": True, "front_before": before, "front_after": after_front,
+            "part7": {"pmset_custom_same": True, "front_before": before, "front_compared": reference,
+                      "front_at_lease_end": front_at_lease_end, "front_after": after_front,
+                      "front_after_is_display_sleep_shield": shielded, "panel_at_end": panel_end,
                       "creations": [creations_before, creations_after], "host_running_at_start": host_at_start},
             "sleeper_report_after": sleeper.report(), "sleep_calls_by_arm": 0,
             "duration_s": round(time.time() - started, 1)}
