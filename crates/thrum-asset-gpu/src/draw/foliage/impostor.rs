@@ -464,8 +464,8 @@ impl ImpostorPipelines {
         let main = cascade.filter(|_| secondary.is_none());
         let runs = super::caster_runs(&batch.shadow_boxes.borrow(), count, |(caster, coarse)| {
             main.map_or(!coarse, |cascade| {
-                caster.reaches(cascade)
-                    && (!coarse || !super::geometry_casts(caster.crown_m, cascade))
+                caster.reaches(&cascade)
+                    && (!coarse || !super::geometry_casts(caster.crown_m, &cascade))
             })
         });
         if runs.is_empty() {
@@ -487,6 +487,22 @@ impl ImpostorPipelines {
         self.sun_draws.set(self.sun_draws.get() + 1);
         true
     }
+}
+
+/// Whether an impostor band topped at `max_proj_px` admits a crown of `proj_px`, keeping an
+/// already-active crown up to the hysteresis margin above it.
+pub(in crate::draw) fn impostor_admits(
+    proj_px: f32,
+    max_proj_px: f32,
+    hysteresis_px: f32,
+    was_active: bool,
+) -> bool {
+    let limit = if was_active {
+        max_proj_px + hysteresis_px
+    } else {
+        max_proj_px
+    };
+    proj_px <= limit
 }
 
 /// Pair each shadow-casting geometry detail batch with a shadow-casting impostor batch over
@@ -551,6 +567,12 @@ pub(in crate::draw) struct BoundImpostorBatch {
 }
 
 impl BoundImpostorBatch {
+    /// Whether a crown of `proj_px` stays within the impostor band. A pivot in the near guard
+    /// (infinite size) or an invalid projection never draws as an impostor.
+    fn admits(&self, proj_px: f32, was_active: bool) -> bool {
+        impostor_admits(proj_px, self.max_proj_px, self.hysteresis_px, was_active)
+    }
+
     pub(in crate::draw) fn caster_bounds(&self) -> Option<ShadowBounds> {
         self.active_bounds.get().filter(|_| self.casts_shadows)
     }
@@ -632,12 +654,7 @@ impl BoundImpostorBatch {
                     plant.scale,
                 );
                 let was_active = retained[i];
-                let limit = if was_active {
-                    self.max_proj_px + self.hysteresis_px
-                } else {
-                    self.max_proj_px
-                };
-                if proj_px > limit {
+                if !self.admits(proj_px, was_active) {
                     if self.coarse_for_geometry.get()
                         && let Some(admitted) = caster_admitted.get_mut(i)
                     {
@@ -801,12 +818,7 @@ impl BoundImpostorBatch {
                 let proj_px =
                     projected_height_px(vp, viewport_h, world_pivot, crown_height, plant.scale);
                 let was_active = retained_all[slot][i];
-                let limit = if was_active {
-                    self.max_proj_px + self.hysteresis_px
-                } else {
-                    self.max_proj_px
-                };
-                if proj_px > limit {
+                if !self.admits(proj_px, was_active) {
                     continue;
                 }
                 pending_all[slot][i] = true;

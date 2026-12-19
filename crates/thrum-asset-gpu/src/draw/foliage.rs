@@ -16,13 +16,17 @@ use wgpu::util::DeviceExt;
 
 use super::{Pipelines as CookedPipelines, caster_depth, cooked_vertex_source};
 use crate::foliage::{
-    FoliageDetailBand, FoliageInstance, FoliageViewDraws, plant_phase, projected_height_px,
-    wind_displacement_bound,
+    FoliageDetailBand, FoliageInstance, FoliageViewDraws, plant_phase, wind_displacement_bound,
 };
 use crate::{MeshPlacement, load::GpuMesh};
 
 mod coverage;
 pub(super) mod impostor;
+#[cfg(test)]
+mod near_plane_tests;
+mod select;
+
+use select::{BandedPlants, CasterVolume, StageView};
 
 const WIND: &str = include_str!("foliage/wind.wgsl");
 const FORWARD: &str = include_str!("foliage/forward.wgsl");
@@ -650,16 +654,12 @@ impl Pipelines {
         } else {
             batch.total_instances
         };
-        if count == 0 {
-            return false;
-        }
-        let runs = match cascade.filter(|_| batch.detail.is_some()) {
-            Some(cascade) => caster_runs(&batch.caster_boxes.borrow(), count, |caster| {
-                caster.reaches(cascade)
-                    && (!batch.coarse_by_impostor.get() || geometry_casts(caster.crown_m, cascade))
-            }),
-            None => std::iter::once(0..count).collect(),
-        };
+        let runs = select::sun_pass_runs(
+            &batch.caster_boxes.borrow(),
+            count,
+            batch.coarse_by_impostor.get(),
+            cascade.filter(|_| batch.detail.is_some()).as_ref(),
+        );
         if runs.is_empty() {
             return false;
         }
@@ -680,13 +680,13 @@ impl Pipelines {
         index: usize,
         cascade: SecondaryShadowCascade,
     ) -> bool {
-        if !batch.casts_shadows || !batch.in_caster_view(Some(cascade)) {
+        if !batch.casts_shadows {
             return false;
         }
         let Some(pipelines) = self.secondary_shadow.get(index).and_then(Option::as_ref) else {
             return false;
         };
-        let count = if batch.detail.is_some() {
+        let selected = if batch.detail.is_some() {
             batch
                 .secondary_active_counts
                 .get(index)
@@ -694,6 +694,7 @@ impl Pipelines {
         } else {
             batch.total_instances
         };
+        let count = select::view_shadow_count(batch.active_bounds.get(), selected, &cascade);
         if count == 0 {
             return false;
         }
@@ -714,7 +715,7 @@ impl Pipelines {
 pub(super) const GEOMETRY_CASTER_MIN_FRACTION: f32 = 256.0 / 2048.0;
 
 /// Whether a crown of `crown_m` metres casts with geometry into `cascade`.
-pub(super) fn geometry_casts(crown_m: f32, cascade: SecondaryShadowCascade) -> bool {
+pub(super) fn geometry_casts(crown_m: f32, cascade: &impl CasterVolume) -> bool {
     crown_m >= cascade.lateral_width_m() * GEOMETRY_CASTER_MIN_FRACTION
 }
 
@@ -727,7 +728,7 @@ pub(super) struct Caster {
 
 impl Caster {
     /// Conservative volume test; a caster without a box is kept.
-    pub(super) fn reaches(self, cascade: SecondaryShadowCascade) -> bool {
+    pub(super) fn reaches(self, cascade: &impl CasterVolume) -> bool {
         self.bounds.is_none_or(|bounds| cascade.overlaps(bounds))
     }
 }
@@ -756,6 +757,15 @@ fn caster_runs<T: Copy>(
 }
 
 impl Batch {
+    fn plants(&self, band: FoliageDetailBand) -> BandedPlants<'_> {
+        BandedPlants {
+            plants: &self.plants,
+            boxes: &self.plant_boxes,
+            band,
+            casts_shadows: self.casts_shadows,
+        }
+    }
+
     pub(super) fn in_caster_view(&self, view: Option<SecondaryShadowCascade>) -> bool {
         view.zip(self.active_bounds.get())
             .is_none_or(|(view, bounds)| view.overlaps(bounds))
@@ -779,8 +789,13 @@ impl Batch {
             .and_then(|bounds| bounds.expanded([pad, 0.0, pad]));
         self.active_bounds.set(expanded_bounds);
 
-        let cell_visible = bypass_culling
-            || expanded_bounds.is_none_or(|bounds| bounds.overlaps_clip(frame.view_proj));
+        let view = StageView {
+            view_proj: frame.view_proj,
+            viewport_h: frame.render_extent[1].max(1) as f32,
+            bypass_culling,
+            pad,
+        };
+        let cell_visible = view.sees_cell(expanded_bounds);
 
         let current = History::new(frame.time, wind);
         let previous = self
@@ -798,72 +813,25 @@ impl Batch {
         );
 
         let (active_count, caster_count) = if let Some(band) = self.detail {
-            let viewport_h = frame.render_extent[1].max(1) as f32;
-            let retained = self.main_retained_active.borrow();
-            let mut pending = self.main_pending_active.borrow_mut();
-            pending.fill(false);
-            // Camera-visible instances first, then Sun-only casters. Representation follows
-            // projected size alone, so an off-screen tree casts with the detail it would draw.
-            let mut staging = Vec::with_capacity(self.plants.len());
-            let mut casters = Vec::new();
-            let mut boxes = self.caster_boxes.borrow_mut();
-            boxes.clear();
-            let mut caster_boxes = Vec::new();
-            for (i, plant) in self.plants.iter().enumerate() {
-                let plant_box = self.plant_boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]));
-                let in_view = cell_visible
-                    && (bypass_culling
-                        || plant_box.is_none_or(|b| b.overlaps_clip(frame.view_proj)));
-                if !in_view && !self.casts_shadows {
-                    continue;
-                }
-                let pivot = [
-                    plant.root[0],
-                    plant.root[1] + band.crown_pivot_y_m * plant.scale,
-                    plant.root[2],
-                ];
-                let proj_px = projected_height_px(
-                    frame.view_proj,
-                    viewport_h,
-                    pivot,
-                    band.crown_height_m,
-                    plant.scale,
+            let selection = self.plants(band).select_main(
+                view,
+                cell_visible,
+                previous.is_some(),
+                &self.main_retained_active.borrow(),
+                &mut self.main_pending_active.borrow_mut(),
+            );
+            if !selection.instances.is_empty() {
+                queue.write_buffer(
+                    &self.instances,
+                    0,
+                    bytemuck::cast_slice(&selection.instances),
                 );
-                if !band.admits(proj_px, retained[i]) {
-                    continue;
-                }
-                let crown_m = band.crown_height_m * plant.scale;
-                let instance = Instance {
-                    model: plant.placement().transform,
-                    phase: plant_phase(plant.id),
-                    history_flag: if in_view && retained[i] && previous.is_some() {
-                        1.0
-                    } else {
-                        0.0
-                    },
-                };
-                if in_view {
-                    pending[i] = true;
-                    staging.push(instance);
-                    boxes.push(Caster {
-                        bounds: plant_box,
-                        crown_m,
-                    });
-                } else {
-                    casters.push(instance);
-                    caster_boxes.push(Caster {
-                        bounds: plant_box,
-                        crown_m,
-                    });
-                }
             }
-            let visible = u32::try_from(staging.len()).unwrap_or(0);
-            staging.extend(casters);
-            boxes.extend(caster_boxes);
-            if !staging.is_empty() {
-                queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&staging));
-            }
-            (visible, u32::try_from(staging.len()).unwrap_or(0))
+            *self.caster_boxes.borrow_mut() = selection.casters;
+            (
+                selection.visible,
+                u32::try_from(selection.instances.len()).unwrap_or(0),
+            )
         } else if cell_visible {
             (self.total_instances, self.total_instances)
         } else {
@@ -902,43 +870,22 @@ impl Batch {
             if slot >= self.secondary_instances.len() {
                 continue;
             }
-            let vp = view.record.view_proj;
-            let cell_visible =
-                bypass_culling || expanded_bounds.is_none_or(|bounds| bounds.overlaps_clip(vp));
+            let selection_view = StageView {
+                view_proj: view.record.view_proj,
+                viewport_h: view.record.extent[1].max(1.0),
+                bypass_culling,
+                pad,
+            };
             pending_all[slot].fill(false);
-            if !cell_visible {
+            if !selection_view.sees_cell(expanded_bounds) {
                 continue;
             }
             if let Some(band) = self.detail {
-                let viewport_h = view.record.extent[1].max(1.0);
-                let mut staging = Vec::with_capacity(self.plants.len());
-                for (i, plant) in self.plants.iter().enumerate() {
-                    let p_box = self.plant_boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]));
-                    if !bypass_culling && p_box.is_some_and(|b| !b.overlaps_clip(vp)) {
-                        continue;
-                    }
-                    let pivot = [
-                        plant.root[0],
-                        plant.root[1] + band.crown_pivot_y_m * plant.scale,
-                        plant.root[2],
-                    ];
-                    let proj_px = projected_height_px(
-                        vp,
-                        viewport_h,
-                        pivot,
-                        band.crown_height_m,
-                        plant.scale,
-                    );
-                    if !band.admits(proj_px, retained_all[slot][i]) {
-                        continue;
-                    }
-                    pending_all[slot][i] = true;
-                    staging.push(Instance {
-                        model: plant.placement().transform,
-                        phase: plant_phase(plant.id),
-                        history_flag: 0.0,
-                    });
-                }
+                let staging = self.plants(band).select_secondary(
+                    selection_view,
+                    &retained_all[slot],
+                    &mut pending_all[slot],
+                );
                 if !staging.is_empty() {
                     queue.write_buffer(
                         &self.secondary_instances[slot],
