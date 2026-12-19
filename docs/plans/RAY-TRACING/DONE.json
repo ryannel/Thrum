@@ -743,8 +743,8 @@
       "id": "WP6",
       "name": "A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps",
       "status": "in_progress",
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
       "depends_on": [
         "SHOWCASE:WP8",
         "ATMOSPHERE:WP14"
@@ -848,7 +848,8 @@
           "different": "WP6.3 failed in the second round on the drifting-balloon ring, a product defect that stays fixed. This is a missing record: the fifth round retook WP6.3's frames on cf5ec57d0 but never wrote WP6/captures/README.md, the evidence the item names, so nothing states each list's result under the capture's settings or that lamps cast no shadow and occlusion is screen-space.",
           "repeat": false
         }
-      ]
+      ],
+      "diagnoses": 1
     }
   ]
 }

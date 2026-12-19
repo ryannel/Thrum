@@ -1258,7 +1258,17 @@
           "turns": 11,
           "cost_usd": 17.431231
         }
-      }
+      },
+      "diagnoses": [
+        {
+          "who": "builder",
+          "why": "the plan is sound and every product defect is fixed and reviewer-verified; the sole remaining failure is that the builder never wrote WP6.3's record, `.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md`, for the final `cf5ec57d0` session. Write it from the existing frames and reports (each list's result under the report's settings, lamps cast no shadow, AO is screen-space), set WP6.3's evidence, and change no code and retake no capture.",
+          "host": "claude",
+          "at": "2026-12-19T06:15:04Z"
+        }
+      ],
+      "counted_from": "2026-12-19T06:15:04Z",
+      "counted_after": 4
     },
     "WP7": {
       "definitions": "b639094c39f6b52b08c576ef78a1b80a86ea3f772fd9e85cd7dd33da24d3a8c3",
