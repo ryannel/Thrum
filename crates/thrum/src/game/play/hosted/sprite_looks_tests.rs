@@ -1,18 +1,12 @@
 //! RENDER-2D WP9.2: the SDK's play host draws a frame function's turn, squash, mirror and
 //! alpha, and its sprites that are no entity, in submitted Metal pixels. The game is
 //! `sprite_looks_tests/proof.rs` with its rules in `sprite_looks_tests/rules.rs`, which the
-//! Chrome record builds too; its sheet is `tests/fixtures/sprite_looks/looks`. The test cooks
-//! its sheet with the workspace's `thrum-cook`. `THRUM_SPRITE_LOOKS_OUTPUT` names a folder
+//! Chrome record builds too; its sheet is `tests/fixtures/sprite_looks/looks`. Nextest's setup script
+//! `crates/thrum/tests/cook_sprite_looks.py` cooks its sheet with the workspace's `thrum-cook`. `THRUM_SPRITE_LOOKS_OUTPUT` names a folder
 //! for the pictures and the readings; without it they go to the system's temporary folder.
 
 #[cfg(target_os = "macos")]
-use std::{
-    error::Error,
-    fmt::Write as _,
-    path::{Path, PathBuf},
-    process::Command,
-    time::Duration,
-};
+use std::{error::Error, fmt::Write as _, path::PathBuf, time::Duration};
 
 #[cfg(target_os = "macos")]
 use thrum_app::offscreen::Offscreen;
@@ -51,42 +45,19 @@ const STRIDE: f32 = 8.0;
 #[cfg(target_os = "macos")]
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
-/// Cook the proof sheet with the workspace's cooker and read its catalog.
+/// Read the proof sheet that `crates/thrum/tests/cook_sprite_looks.py`, Nextest's setup script
+/// for this case, cooked with the workspace's cooker into `THRUM_SPRITE_LOOKS_COOKED`.
 #[cfg(target_os = "macos")]
-fn cooked(output: &Path) -> Outcome<Assets> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sprite_looks");
-    let store = output.join("store");
-    let cargo = option_env!("CARGO").unwrap_or("cargo");
-    let cook = |args: &[&std::ffi::OsStr]| -> Outcome<Vec<u8>> {
-        let result = Command::new(cargo)
-            .args([
-                "run",
-                "--locked",
-                "--offline",
-                "-q",
-                "-p",
-                "thrum-cook",
-                "--",
-            ])
-            .args(args)
-            .current_dir(manifest)
-            .output()?;
-        if !result.status.success() {
-            return Err(format!(
-                "thrum-cook {args:?} failed: {}",
-                String::from_utf8_lossy(&result.stderr)
-            )
-            .into());
-        }
-        Ok(result.stdout)
+fn cooked() -> Outcome<Assets> {
+    let Some(cooked) = std::env::var_os("THRUM_SPRITE_LOOKS_COOKED").map(PathBuf::from) else {
+        return Err(
+            "THRUM_SPRITE_LOOKS_COOKED is unset: run this case through cargo nextest, \
+                    whose setup script cooks its sheet"
+                .into(),
+        );
     };
-    let catalog = cook(&["sdk-catalog".as_ref(), fixture.as_os_str()])?;
-    if store.exists() {
-        std::fs::remove_dir_all(&store)?;
-    }
-    cook(&["cook".as_ref(), fixture.as_os_str(), store.as_os_str()])?;
-    Ok(Assets::read(std::str::from_utf8(&catalog)?, Some(store))?)
+    let catalog = std::fs::read_to_string(cooked.join("catalog.json"))?;
+    Ok(Assets::read(&catalog, Some(cooked.join("store")))?)
 }
 
 #[cfg(target_os = "macos")]
@@ -437,7 +408,7 @@ fn sprite_looks_on_metal() -> Outcome {
         PathBuf::from,
     );
     std::fs::create_dir_all(&output)?;
-    let assets = cooked(&output)?;
+    let assets = cooked()?;
     let game = proof::game(None).test()?;
     assets.verify(&game)?;
     let cooked = assets.store.clone().map(Into::into);
