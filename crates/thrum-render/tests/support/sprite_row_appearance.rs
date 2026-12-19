@@ -164,7 +164,9 @@ fn base_change() -> SpriteAppearanceChange {
         scale_multiplier: None,
         pose: None,
         pivot_offset: None,
+        turn: None,
         flip_x: false,
+        flip_y: false,
         hidden: false,
     }
 }

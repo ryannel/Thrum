@@ -334,8 +334,15 @@ pub struct SpriteAppearanceChange {
     /// World-axis displacement of the interpolated pivot. Defaults to zero.
     /// Requires the row to allow picture transforms.
     pub pivot_offset: Option<[f32; 2]>,
+    /// Counterclockwise turn in radians, added to the row's rotation about the picture
+    /// pivot. It adds to the interpolated rotation, or to a replacing pose's rotation.
+    /// `None` leaves the rotation as extracted. A value that is not finite drops the change.
+    pub turn: Option<f32>,
     /// Mirror the extracted art orientation horizontally about the pivot.
     pub flip_x: bool,
+    /// Mirror the extracted art orientation vertically about the pivot, before the turn.
+    /// Both mirrors together are a half turn.
+    pub flip_y: bool,
     /// Omit the draw while keeping the row's retained place.
     pub hidden: bool,
 }

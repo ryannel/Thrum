@@ -61,6 +61,8 @@ tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 thrum-cook = { path = "../thrum-cook" }
+# Writes the PNG sources a cooked-sheet test cooks.
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer", "CAMetalLayer"] }
 
 # Every test file here is a target of its own, not a module of one `it` target (GATE-TIME mechanism

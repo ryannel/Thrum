@@ -2018,7 +2018,9 @@ impl Source {
                 }),
                 scale_multiplier: None,
                 pivot_offset: None,
+                turn: None,
                 flip_x: false,
+                flip_y: false,
                 hidden: false,
             });
         }
@@ -2064,7 +2066,9 @@ impl Source {
                     .and_then(|value| value.scale)
                     .map(|scale| [scale; 2]),
                 pivot_offset: dressing.and_then(|value| value.offset),
+                turn: None,
                 flip_x: dressing.is_some_and(|value| value.flip),
+                flip_y: false,
                 hidden: dressing.is_some_and(|value| value.hidden),
             });
         }

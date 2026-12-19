@@ -28,6 +28,7 @@ pub(super) struct WorldArt {
     pose: Option<SpritePose>,
     scale: [f32; 2],
     offset: [f32; 2],
+    turn: Option<f32>,
 }
 
 impl WorldArt {
@@ -35,8 +36,20 @@ impl WorldArt {
         let mut gpu = pack(self.input.ok()?, self.row, self.pose.unwrap_or(previous));
         gpu.picture_scale = self.scale;
         gpu.picture_offset = self.offset;
+        if let Some(turn) = self.turn {
+            // Both endpoints turn together: the interpolated delta is unchanged.
+            gpu.rotation = add_turn(gpu.rotation, turn);
+        }
         Some(gpu)
     }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "one normalized turn fits in f32 GPU radians"
+)]
+fn add_turn(rotation: f32, turn: f32) -> f32 {
+    ((f64::from(rotation) + f64::from(turn)) % std::f64::consts::TAU) as f32
 }
 
 impl SpritePass {
@@ -55,6 +68,7 @@ impl SpritePass {
             pose: None,
             scale: [1.0; 2],
             offset: [0.0; 2],
+            turn: None,
         })
     }
 
@@ -76,6 +90,7 @@ impl SpritePass {
             let slot = change.slot as usize;
             let Some(base) = world.appearance_target(change).filter(|_| {
                 change.tint.is_none_or(valid_colour)
+                    && change.turn.is_none_or(f32::is_finite)
                     && change.flash.is_none_or(valid_colour)
                     && change.pose.is_none_or(|pose| {
                         pose.position.iter().all(|axis| axis.is_finite())
@@ -129,12 +144,16 @@ impl SpritePass {
                 if change.flip_x {
                     scale[0] = -scale[0];
                 }
+                if change.flip_y {
+                    scale[1] = -scale[1];
+                }
                 WorldArt {
                     input: self.resolve(scene, row),
                     row,
                     pose: change.pose,
                     scale,
                     offset: change.pivot_offset.unwrap_or([0.0; 2]),
+                    turn: change.turn,
                 }
             });
             self.picture.rows[slot] = Some(PictureRow { serial, art });

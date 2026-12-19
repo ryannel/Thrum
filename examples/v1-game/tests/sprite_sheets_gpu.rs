@@ -239,7 +239,9 @@ fn a_picture_selected_name_uses_the_repacked_frame_and_trim() {
         scale_multiplier: None,
         pose: None,
         pivot_offset: None,
+        turn: None,
         flip_x: true,
+        flip_y: false,
         hidden: false,
     });
     assert_eq!(

@@ -5,7 +5,10 @@
     reason = "each sprite proof uses a subset of the shared host fixture"
 )]
 mod support {
+    #[cfg(target_os = "macos")]
+    pub(super) mod sprite_cooked_frame_rows;
     pub(crate) mod sprite_fixture;
+    pub(super) mod sprite_picture_essentials;
     pub(super) mod sprite_row_appearance;
 }
 use support::sprite_fixture as fixture;
@@ -13,6 +16,17 @@ use support::sprite_fixture as fixture;
 #[test]
 fn appearance_on_retained_world_row() {
     support::sprite_row_appearance::check();
+}
+
+#[test]
+fn picture_turn_mirror_alpha() {
+    support::sprite_picture_essentials::check();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn frame_row_cooked_pivot_turn_mirror_alpha() {
+    support::sprite_cooked_frame_rows::check();
 }
 
 use thrum_render::{
