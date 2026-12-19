@@ -987,9 +987,16 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
 - **The essentials in the SDK (WP9).** The looks are `crates/thrum/src/frame/look.rs`. The play host builds a
   picture's changes and frame rows in `crates/thrum/src/game/play/hosted.rs`, and its Metal test of a dressed
   sprite is `hosted/appearance_tests.rs`. The test screen is `crates/thrum/src/game/screen.rs`. Every public
-  item there carries a doc comment with an example that compiles, and the new words do too. `GAME-SDK`'s
-  builders work in the same crate: integrate on what has landed and keep their tests passing, as
-  [ruling 4](../ARCHITECTURE.md#seam-rulings-for-render-2d) says.
+  item there carries a doc comment with an example that compiles and passes when run, and the new words do
+  too. `GAME-SDK`'s builders work in the same crate: integrate on what has landed and keep their tests
+  passing, as [ruling 4](../ARCHITECTURE.md#seam-rulings-for-render-2d) says.
+- **Documentation examples (WP11).** `./dev check` runs no documentation example: it compiles the guides'
+  Rust blocks and runs the changed packages' fast tests. `workspace-tests` on main runs them every four hours,
+  with `cargo test --workspace --doc`, which stops at the first package that fails. So a work package that
+  writes or changes a doc example in `crates/thrum` runs that package's doc tests itself before it merges. A
+  component that no rule or frame function names and the game did not register is refused at its first spawn
+  with T0301. That rule is `GAME-SDK`'s, and an example follows it. The record of the guide's example is a
+  script in the work package's evidence that runs the block as the guide prints it, in scratch space.
 - **The sweep scene (WP10).** One top-down scene of a kit game written on `thrum`'s public API alone: a figure
   walks among a crowd, swings a sweep toward its heading about once a second from one picture turned to that
   heading and fading over its life, bodies the sweep reaches are removed with a burst of motes drawn with no

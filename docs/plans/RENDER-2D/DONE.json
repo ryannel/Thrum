@@ -1036,6 +1036,32 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP11",
+      "name": "Every documentation example in the engine passes when run, and the sprites guide's test example works as printed",
+      "status": "not_started",
+      "quality_bar": "A game maker who copies a documented example gets what it shows, as with the examples in Rust's standard library, every one of which is run as a test. No look is judged here.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "With GPU acquisition forbidden, as on main, every documentation example in the workspace passes when run: the workspace's doc tests exit 0 across every package, not only up to thrum, where the failing workspace-tests run at b2d76f9f1 stopped. TestScreen::sprite_look's example is one of those that run and pass: it is not marked ignore, no_run or as text. Record: one run of the workspace's documentation examples at this work package's tip. They stay where they are, and workspace-tests on main keeps running them.",
+          "check": "THRUM_FORBID_GPU=1 cargo test --locked --offline --workspace --doc && THRUM_FORBID_GPU=1 cargo test --locked --offline -p thrum-engine --doc sprite_look 2>&1 | grep -Eq \"TestScreen<'_>::sprite_look \\(line [0-9]+\\) \\.\\.\\. ok\"",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "The guides show the same calls the way that works. TestScreen::sprite_look's example still spawns an entity with a sprite in a test game, takes a picture and reads that entity's look. The sprites guide's example that reads sprites in a test, run as a test exactly as the guide prints it at this work package's tip, passes. Every example in docs/sdk that spawns an entity with a Sprite in a test game or calls sprite_look or drawn_sprites spells those calls and their arguments as the passing example does, and makes Sprite known to the game in a way the SDK accepts. Record: the guide's example run once as a test, with its log in the work package's evidence.",
+          "ask": "Read TestScreen::sprite_look's example as it now stands, and each example in docs/sdk, llms-full.txt included, that spawns an entity with a Sprite in a test game or calls sprite_look or drawn_sprites. 1. Does the doc example still spawn a sprite, take a picture and read its look, rather than avoid the call that was refused? 2. Does the builder's record show the sprites guide's test example, copied from the guide without change at the work package's tip, running and passing? If the guide or crates/thrum changed after the record, run it again yourself. 3. Does each guide example spell these calls and their arguments as the passing doc example does, and make Sprite known to the game by registering it or by a rule or frame function that names it? 4. Did the fix leave the SDK's public names and its T0301 refusal as they were?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

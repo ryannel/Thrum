@@ -67,36 +67,27 @@ Before building, read the [module interfaces](DESIGN.md#interfaces),
 
 [Review](../../../.orchestrate/evidence/RENDER-2D/WP7-review.md)
 
-## WP8 A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost
+## WP8 A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost: done
 
-The renderer already draws most of this, so read
-[what exists](DESIGN.md#check-that-it-can-work) before adding anything: the work is a turn and a vertical
-mirror on a picture's change, folded on the CPU into values the row already uploads, and proof that frame rows
-hold at a crowd's count. The packed records, the pipeline and the bindings stay as they are, which WP8.5 asks
-of the diff. The three arms are launches of the Crowd view, off by default, and
-[the cost account](DESIGN.md#cost-account) defines them and what is compared. The record's script is this
-work package's evidence, as [the handoff](DESIGN.md#proof-and-builder-handoff) says. Investigate a
-ratio above 1.25 in this work package and write what you found in the log. Add the turn and the mirrors to
-[the sprite scenes guide](../../SPRITE-SCENES.md). [WP8 items](DONE.json)
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP8-review.md)
 
-## WP9 A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome
+## WP9 A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome: done
 
-Built in `GAME-SDK`'s crate under [seam ruling 4](../ARCHITECTURE.md#seam-rulings-for-render-2d):
-`crates/thrum` and its tests, with [mechanism 9](DESIGN.md#9-what-a-game-reaches-through-the-sdk) as the
-behaviour and [the handoff](DESIGN.md#proof-and-builder-handoff) for where the code is. Other builders work
-in that crate, so integrate on what has landed and keep their tests passing. Use the names mechanism 9
-proposes unless `GAME-SDK`'s reference names the calls by then, and say in the log which you used. The play
-host fills the picture's change from the dressing today and replaces a pose only for a predicted character;
-keep that, so a dressed sprite still glides. The game WP9.2 reads is the test's own. For WP9.3 the record's
-script builds the same game for wasm in scratch space, so the record leaves no tracked game behind.
-[WP9 items](DONE.json)
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP9-review.md)
 
-## WP10 A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide
+## WP10 A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide: done
 
-Write [the sweep scene](DESIGN.md#proof-and-builder-handoff) on `thrum`'s public API alone, and
-give [the sprites guide](../../sdk/sprites.md) a section for the essentials before asking for the fresh
-reader, because the reader has only the guides. For WP10.5, end the turn asking the lead to commission the
-reader with the task the design gives, and keep its transcript, its file-access log and its game as evidence.
-Record the essentials in the 2D rows of [the maturity ledger](../../design/maturity.json), with the cost
-figures called taken under load. Leave `examples/crowd-sdk`'s rules as they are: its retained digests are
-`SIM-2D`'s conformance. Investigate a ratio above 1.25 here and log the finding. [WP10 items](DONE.json)
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP10-review.md)
+
+## WP11 Every documentation example in the engine passes when run, and the sprites guide's test example works as printed
+
+Main's `workspace-tests` failed at `b2d76f9f1`: the example on `TestScreen::sprite_look`, which WP9 added,
+spawns a `Sprite` in a test game where no rule or frame function names `Sprite` and nothing registers it, so
+the spawn is refused with T0301. `./dev check` let it through because it runs no documentation example: it
+compiles the guides' Rust blocks and runs the changed packages' fast tests, doc tests run only in
+`workspace-tests` on main every four hours, and WP9.4 asked only that the examples compile. The refusal is the
+SDK's documented rule, which `GAME-SDK` owns, so it and the public names stay as they are and the example is
+what changes. The planner ran every package's doc tests at `21b621539` without stopping at the first failure:
+this example is the only one that fails, and it passes once the game registers `Sprite`. The sprites guide's
+own test example has only ever been compiled in this repository, which is why WP11.2 asks for it to be run.
+[WP11 items](DONE.json) · [handoff](DESIGN.md#proof-and-builder-handoff)

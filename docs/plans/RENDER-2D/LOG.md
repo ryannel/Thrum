@@ -526,3 +526,15 @@
   sweep example starts from an event, frame functions read each event once, the example's `Hero` no longer
   hides `Player`, there is a mote-burst example, and `vec2` takes `f32`. The new examples compile and pass
   against the game. Record: `.orchestrate/evidence/RENDER-2D/WP10/reader/judgement.md`.
+- 2026-12-19 Main regression, diagnosed by a planner on the lead's task. `workspace-tests` failed at
+  `b2d76f9f1` in doc tests: `TestScreen::sprite_look`'s example, added by WP9 (`e5aade265`), spawns a `Sprite`
+  in a test game where nothing registers `Sprite`, and is refused with T0301. Verified at `21b621539`: of the
+  57 packages' doc tests, run without stopping at the first failure, it is the only failure, and it passes
+  once the game registers `Sprite` (tried on a copy of the example, then restored). The fault was the plan's:
+  the design and WP9.4 asked only that doc examples compile, and `./dev check` runs none, so nothing ran the
+  example before `workspace-tests` did.
+- 2026-12-19 WP11 added for the fix, with no dependency, so it can start now. WP11.1 is the workspace's doc
+  tests passing with the example still run. WP11.2 is the guides' examples of the same calls matching it,
+  with the sprites guide's test example run once as printed, because it too has only been compiled here. The
+  design's handoff now asks for doc examples that pass when run. WP8 to WP10 are Done and shrink to their
+  headings in the plan file. No item of a Done work package changed.
