@@ -196,6 +196,149 @@ def replay(tool, game, env, output, tick):
             "load": list(load), "pictures": sorted(path.name for path in pictures.iterdir())}
 
 
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+# Hide the timestamp-query feature from the page's adapter and device requests, keeping a way
+# to read what the real adapter offered.
+HIDE = """(() => {
+  const real = Object.getOwnPropertyDescriptor(GPUAdapter.prototype, 'features').get;
+  globalThis.__wp85Offered = (adapter) => [...real.call(adapter)].sort();
+  Object.defineProperty(GPUAdapter.prototype, 'features', {get() {
+    return new Set([...real.call(this)].filter((name) => name !== 'timestamp-query'));
+  }});
+  const request = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = function (descriptor) {
+    if (descriptor && descriptor.requiredFeatures) {
+      descriptor = {...descriptor, requiredFeatures:
+        [...descriptor.requiredFeatures].filter((name) => name !== 'timestamp-query')};
+    }
+    return request.call(this, descriptor);
+  };
+})();"""
+ADAPTER = """navigator.gpu.requestAdapter().then((adapter) => ({
+  offered: __wp85Offered(adapter), shown: [...adapter.features].sort(),
+  info: adapter.info && {vendor: adapter.info.vendor, architecture: adapter.info.architecture,
+    device: adapter.info.device, description: adapter.info.description,
+    fallback: adapter.info.isFallbackAdapter}}))"""
+
+
+class Cdp:
+    """Chrome's DevTools protocol over --remote-debugging-pipe."""
+
+    def __init__(self, profile, log):
+        # Chrome reads commands on fd 3 and writes replies on fd 4.
+        read_end, self.writer = os.pipe()
+        self.replies, write_end = os.pipe()
+
+        def plumb():
+            os.dup2(read_end, 3)
+            os.dup2(write_end, 4)
+
+        self.process = subprocess.Popen(
+            [CHROME, f"--user-data-dir={profile}", "--remote-debugging-pipe", "--headless=new",
+             "--no-first-run", "--no-default-browser-check", "--window-size=960,640",
+             "--disable-backgrounding-occluded-windows", "about:blank"],
+            stdin=subprocess.DEVNULL, stdout=log, stderr=log, pass_fds=(read_end, write_end),
+            preexec_fn=plumb, start_new_session=True)
+        os.close(read_end)
+        os.close(write_end)
+        self.serial = 0
+        self.buffer = b""
+
+    def send(self, method, session=None, **params):
+        self.serial += 1
+        message = {"id": self.serial, "method": method, "params": params}
+        if session:
+            message["sessionId"] = session
+        os.write(self.writer, json.dumps(message).encode() + b"\0")
+        end = time.monotonic() + 60
+        while time.monotonic() < end:
+            while b"\0" in self.buffer:
+                raw, self.buffer = self.buffer.split(b"\0", 1)
+                reply = json.loads(raw)
+                if reply.get("id") == self.serial:
+                    assert "error" not in reply, reply
+                    return reply["result"]
+            chunk = os.read(self.replies, 65536)
+            if not chunk:
+                raise RuntimeError("Chrome closed its DevTools pipe")
+            self.buffer += chunk
+        raise RuntimeError(f"no DevTools reply to {method}")
+
+    def close(self):
+        if self.process.poll() is None:
+            os.killpg(self.process.pid, signal.SIGTERM)
+            self.process.wait(timeout=20)
+        os.close(self.writer)
+        os.close(self.replies)
+
+
+def hidden_timestamps(tool, game, env, output, folder):
+    """A watched web game in our own Chrome whose page cannot see timestamp queries."""
+    opened = folder / "opened.txt"
+    opened.unlink(missing_ok=True)
+    opener = folder / "opener"
+    opener.write_text('#!/bin/sh\nprintf "%s\\n" "$1" >> "$WP85_OPENED"\n')
+    opener.chmod(0o700)
+    env = {**env, "THRUM_BROWSER": str(opener), "WP85_OPENED": str(opened)}
+    profile = folder / "hidden-chrome"
+    shutil.rmtree(profile, ignore_errors=True)
+    result = {"reason": "Chrome on this Mac offers timestamp-query; a script the page loads first "
+                        "hides it from the adapter and the device request"}
+    with (output / "hidden-run.log").open("w") as run_log, \
+            (output / "hidden-chrome.log").open("w") as chrome_log:
+        server = subprocess.Popen([tool, "run", "--web"], cwd=game, env=env, stdin=subprocess.DEVNULL,
+                                  stdout=run_log, stderr=subprocess.STDOUT, start_new_session=True)
+        cdp = None
+        try:
+            end = time.monotonic() + 1200
+            while not (opened.exists() and opened.read_text().strip()):
+                assert server.poll() is None, (output / "hidden-run.log").read_text()[-3000:]
+                assert time.monotonic() < end, "thrum run --web opened no page"
+                time.sleep(1)
+            urls = opened.read_text().split()
+            result["opened"] = urls
+            cdp = Cdp(profile, chrome_log)
+            page = next(target for target in cdp.send("Target.getTargets")["targetInfos"]
+                        if target["type"] == "page")
+            session = cdp.send("Target.attachToTarget", targetId=page["targetId"],
+                               flatten=True)["sessionId"]
+            cdp.send("Page.enable", session)
+            cdp.send("Page.addScriptToEvaluateOnNewDocument", session, source=HIDE)
+            cdp.send("Page.navigate", session, url=urls[0])
+            time.sleep(5)
+            adapter = cdp.send("Runtime.evaluate", session, expression=ADAPTER, awaitPromise=True,
+                               returnByValue=True)["result"]["value"]
+            result["adapter"] = adapter
+            assert "timestamp-query" not in adapter["shown"], adapter
+            result["attached"] = serve(tool, game, env, output, "hidden",
+                                       lambda mcp: drive_hidden(mcp, output))
+        finally:
+            if cdp:
+                cdp.close()
+            if server.poll() is None:
+                os.killpg(server.pid, signal.SIGTERM)
+                server.wait(timeout=30)
+    result["reports"] = {label: row["reply"]["costs"]
+                         for label, row in result["attached"]["pictures"].items()}
+    return result
+
+
+def drive_hidden(mcp, output):
+    assert mcp.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                      "clientInfo": {"name": "wp85", "version": "1"}})
+    mcp.request("notifications/initialized", notify=True)
+    run = {"start": mcp.tool("start", target="attach", wait_ms=120000)}
+    mcp.tool("time", operation="pause")
+    session = Session(mcp, output, "hidden")
+    session.picture("hidden-baseline", costs=True, step=1)
+    run["veils"] = spawn(mcp, "veil", 3)
+    session.picture("hidden-veils", costs=True, step=1)
+    run["status"] = session.status()
+    assert mcp.tool("stop")
+    run["pictures"] = session.rows
+    return run
+
+
 def run_target(target):
     state = json.loads((work(target) / "state.json").read_text())
     tool, env, game = state["tool"], state["env"], Path(state["game"])
@@ -212,6 +355,8 @@ def run_target(target):
         held = result["main"]["pictures"]["held-costs"]["reply"]["result"]["newer_tick"]
         result["replay"] = replay(tool, game, env, output, held)
         result["replay"]["tick"] = held
+    if target == "chrome-webgpu":
+        result["without_timestamps"] = hidden_timestamps(tool, game, env, output, work(target))
     with_rocks(game)
     result["rocks"] = serve(tool, game, env, output, "rocks",
                             lambda mcp: drive_rocks(mcp, output, target))
