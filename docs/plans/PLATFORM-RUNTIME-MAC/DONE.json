@@ -672,7 +672,7 @@
     {
       "id": "WP19",
       "name": "The owner's pointer stays on their own screens while leased runs go on",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As unnoticeable as the edge of a single screen: while leased runs go on, the owner's pointer stops at the edges of their own screens as if no other display were there, and in the rare case it gets past, it is back before they look for it. Leased runs measure what they measured before, nothing appears in front of the owner's work, and nothing asks the owner for a setting or a permission.",
       "items": [
         {
