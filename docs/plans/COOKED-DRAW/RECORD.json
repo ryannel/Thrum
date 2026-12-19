@@ -322,7 +322,35 @@
     },
     "WP7": {
       "definitions": "f8695abc0f1d371d600ff1e4059af04c54497a45a0b31fe2f59259e5a4bff7b3",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "87daca11669ff28cae454b99a7eb64d660265ac8",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass"
+          },
+          "summary": "WP7 passes. `DrawResidency.sampled_textures` now walks the same resolved lease indices the foliage and crown batches bind, adds row colours, and counts each distinct `wgpu::Texture` once; I reran all three checks at 87daca116 (cpu 3/3; Metal 45 845 = independent sum through culling, a refused edit and a replacement; hardware Chrome 144 120 / 127 764 / 144 120 each equal to its independent sum), and a mutation that drops the masks and atlases fails the Metal check. No Must Fix; three Suggestions below.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 124845,
+            "cached": 3545969,
+            "output": 19597,
+            "cost_usd": 2.099582,
+            "turns": 1
+          },
+          "at": "2026-12-19T07:32:18Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).",
@@ -354,6 +382,13 @@
           "cost_usd": 9.356444,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "87daca11669ff28cae454b99a7eb64d660265ac8",
+        "review": ".orchestrate/evidence/COOKED-DRAW/WP7-review.md",
+        "checked": "59a12ff11eca35db75b730ac097a68d6472959a8",
+        "at": "2026-12-19T07:32:18Z"
       }
     },
     "WP8": {

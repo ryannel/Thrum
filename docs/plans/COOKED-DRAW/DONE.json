@@ -284,7 +284,7 @@
     {
       "id": "WP7",
       "name": "A game can read one sampled texture total across cooked draws",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CONTENT-LOOP:WP24"
       ],
@@ -298,8 +298,8 @@
           "builder_result": "pass",
           "evidence": "mac-metal, cb559bf79: python3 scripts/check_draw_residency.py cpu passes 3 of 3 sampled_bytes::tests (hand-derived RGBA8, BC1, BC7, ASTC 4x4/6x6 totals with partial blocks, array layers and shrinking volume depth; an identity across roles counts once, an equal-sized copy again; totals exactly at and 16 bytes above 48, 64 and 72 MiB). Log .orchestrate/evidence/COOKED-DRAW/WP7/cpu.log; ask answered in .orchestrate/evidence/COOKED-DRAW/WP7/summary.md",
           "ask": "Does the probe follow the actual bindings at publication and restoration without a second profile decision, per-frame scan or GPU readback?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -309,8 +309,8 @@
           "builder_result": "pass",
           "evidence": "mac-metal (Apple M3 Max), cb559bf79: python3 scripts/check_draw_residency.py mac passes. Submitted total 45845 equals the independent sum (12 defaults + 10 distinct products in 13 roles: rigid/skinned colours and shared detail, row colour, volume, foliage colour, shared and distinct masks, a mask aliasing the rigid colour, two crown batches sharing both atlases); unused lease excluded; atlas breakdown 27360 checked separately; unchanged when all draws are culled and after a refused edit; a replacement gives 45845 - 640 + 240. Log .orchestrate/evidence/COOKED-DRAW/WP7/mac.log",
           "lock": "gpu",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP7-review.md"
         },
         {
           "id": "WP7.3",
@@ -320,8 +320,8 @@
           "builder_result": "pass",
           "evidence": "chrome-webgpu (hardware Chrome 159, ANGLE Metal Apple M3 Max), cb559bf79: python3 scripts/check_draw_residency.py chrome passes. Portable 144120, WP24 ASTC placement beside portable maps 127764, forced Portable recovery on device 2 at unchanged HEAD 144120, each equal to the independent sum, with resident formats and lease hashes verified, a fresh swap and draws on each device, and total 0 with nothing drawn while the lost device restaged. .orchestrate/evidence/COOKED-DRAW/WP7/chrome.log, browser.json, chrome-fixture.json",
           "lock": "chrome",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP7-review.md"
         }
       ],
       "failed_reviews": 0,
