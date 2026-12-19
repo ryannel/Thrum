@@ -19,7 +19,10 @@
       "output": 35536,
       "turns": 1
     },
-    "at": "2026-12-15T23:03:36Z"
+    "at": "2026-12-15T23:03:36Z",
+    "items_owed": [
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -528,6 +531,15 @@
         "checked": "cb37653ab9377e9f3774225cf3c53a3037c67641",
         "at": "2026-12-19T06:52:55Z"
       }
+    },
+    "WP9": {
+      "definitions": "c3e78fdedddf043b70a1c133aa7e07b47c8ccd29944943bde5fbabe00f3ec46e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main regression. The gpu-tests main check bisects two water GPU failures to COOKED-DRAW WP5's landing 866d9617e (rigid m",
+        "at": "2026-12-19T10:41:38Z"
+      }
     }
   },
   "tasks": [
@@ -574,11 +586,15 @@
     {
       "task": "COOKED-DRAW WP8 is BLOCKED on WP8.2's cost tripwire; read .orchestrate/evidence/COOKED-DRAW/WP8-handoff.md and branch build/cooked-draw at 9b34fadba64e. Every other WP8.2 claim passes on Mac Metal and hardware Chrome WebGPU. Two long-drain quiet windows on this shared machine could not settle the whole-frame comparison: the balanced Mac pair passed GPU frame time and the forward pass on both paths but failed auto-path CPU wall time, 2.90 against 2.44 ms, within run-to-run noise. Chrome got no data because the display slept. The project's performance policy is a tripwire that catches a real regression, not a gate that a busy shared machine's noise can fail. Rewrite WP8.2's cost part so it can pass or fail on a real difference here, and say whether it still needs a quiet window; the form is your call. Keep WP8.2's other claims as they are.",
       "at": "2026-12-18T20:03:51Z"
+    },
+    {
+      "task": "Main regression. The gpu-tests main check bisects two water GPU failures to COOKED-DRAW WP5's landing 866d9617e (rigid material hooks scroll with world time); they passed on 49a8cb02a, and the lead reproduced both on main 174febf41 with: cargo nextest run --locked -p water-scene -E 'test(post_foams_downstream) | test(river_skips_and_splits)' --run-ignored all. channel_gpu post_foams_downstream_and_a_float_reaches_the_sea reads all zeros (mouth chart and sea levels 0/0, currents [0,0], post upstream=0 downstream=0; assertion downstream > 0.03 at examples/water/tests/channel_gpu.rs:150); lens_admission_gpu::river_skips_and_splits panics at lens_admission_gpu.rs:66 ('Metal timings') and times out. WP5 is Done, so the script won't run it again, and WP6 waits on Vegetation. Add a small fix work package to COOKED-DRAW that can start now (no dependency on WP6 or Vegetation), whose items are: both water tests pass on main and WP5's items still pass. Water code is the owner's: the fix belongs on the Cooked draw side unless the evidence shows the water side relied on a defect, in which case say so in the plan rather than planning edits to examples/water. Leave your work uncommitted.",
+      "at": "2026-12-19T10:41:38Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-18T20:03:51Z"
+    "at": "2026-12-19T10:41:38Z"
   },
   "design_history": [
     {
