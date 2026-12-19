@@ -405,7 +405,9 @@ fn rejects_each_3d_request_without_changing_the_sprite_scene() {
             late,
             ..Default::default()
         };
-        let error = host.set_scene_contribution(Box::new(entry)).unwrap_err();
+        let error = host
+            .set_scene_contribution(Box::new(entry))
+            .expect_err("a 3D contribution is refused by the 2D scene");
         assert!(error.to_string().contains(label), "{error}");
         assert_unchanged(&mut host, &device, &reference);
     }
@@ -433,6 +435,10 @@ fn assert_unchanged(host: &mut fixture::Host, device: &wgpu::Device, reference: 
     );
 }
 
+#[expect(
+    clippy::print_stdout,
+    reason = "the case reports what Metal saw, as it did when it ran alone"
+)]
 fn attaches_and_runs_only_upload_and_simulate_before_sprites() {
     let Some(thrum_test_support::Opened {
         device,
