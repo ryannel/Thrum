@@ -284,7 +284,7 @@
     {
       "id": "WP7",
       "name": "A game can read one sampled texture total across cooked draws",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CONTENT-LOOP:WP24"
       ],
