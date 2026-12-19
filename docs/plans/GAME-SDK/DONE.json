@@ -2206,7 +2206,9 @@
             "tools/",
             "Cargo.toml",
             "Cargo.lock"
-          ]
+          ],
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP25.2",
@@ -2222,7 +2224,9 @@
             "tools/",
             "Cargo.toml",
             "Cargo.lock"
-          ]
+          ],
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP25.3",
@@ -2235,7 +2239,9 @@
             "docs/",
             "scripts/",
             "README.md"
-          ]
+          ],
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP25.4",
@@ -2277,7 +2283,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP85",
@@ -2291,7 +2299,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^frame_costs::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^frame_costs_cli::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP85.2",
@@ -2300,7 +2310,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "lock": "gpu"
+          "lock": "gpu",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP85.3",
@@ -2309,7 +2321,9 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "lock": "chrome"
+          "lock": "chrome",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -2327,7 +2341,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^frame_layers::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^frame_layers_cli::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP79.2",
@@ -2348,7 +2364,9 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "lock": "chrome"
+          "lock": "chrome",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -2366,7 +2384,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^pixel_source::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^pixel_source_cli::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP80.2",
@@ -2375,7 +2395,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "lock": "gpu"
+          "lock": "gpu",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP80.3",
@@ -2384,7 +2406,9 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "lock": "chrome"
+          "lock": "chrome",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -3547,7 +3571,9 @@
       "park_reason": "Waits on WP73 and WP77 here, on COOKED-DRAW WP7 for sampled texture totals, and on deliveries no module has planned yet: begin and end times and a system owner for each pass from the frame timing feed, resident bytes by owner for meshes, terrain and instances, terrain tile and plant cell decisions for each view, and culled counts by kind. Already landed: pass durations with not-run, unmeasured and cleared passes, host steps, ordered delayed timing reports, camera culling counts with their mode and reason, and the drawn content's identity. Reopen with a depends_on on each provider work package once the lead has them planned.",
       "depends_on": [
         "COOKED-DRAW:WP7"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP78",
@@ -3744,7 +3770,9 @@
           "lock": "chrome"
         }
       ],
-      "park_reason": "Waits on WP77 here and on deliveries no module has planned yet: T2-CAPTURE readbacks of depth and identity layers tied to the submitted frame through discard, resize and device loss; visible identity, surface and normal outputs from COOKED-DRAW, TERRAIN and VEGETATION; and wet coverage and reflection contributions from WATERS. Already landed: submitted colour stages with frame identity, each frame's render scale and jitter, the ground selection reader (TERRAIN WP5) and Sun cascade coverage for main and mirror views (SCENE-VIEWS WP5). Reopen with a depends_on on each provider work package once the lead has them planned."
+      "park_reason": "Waits on WP77 here and on deliveries no module has planned yet: T2-CAPTURE readbacks of depth and identity layers tied to the submitted frame through discard, resize and device loss; visible identity, surface and normal outputs from COOKED-DRAW, TERRAIN and VEGETATION; and wet coverage and reflection contributions from WATERS. Already landed: submitted colour stages with frame identity, each frame's render scale and jitter, the ground selection reader (TERRAIN WP5) and Sun cascade coverage for main and mirror views (SCENE-VIEWS WP5). Reopen with a depends_on on each provider work package once the lead has them planned.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP95",
@@ -3801,7 +3829,9 @@
           "review": ""
         }
       ],
-      "park_reason": "Waits on WP94 and on deliveries no module has planned yet: VEGETATION's submitted primitive, detail and wind records for one instance with pinned selection, Sun depth and caster samples tied to the main submission (T2-CAPTURE and ATMOSPHERE), and motion validity from APPLE-PRESENTATION. Reopen with a depends_on on each provider work package once the lead has them planned."
+      "park_reason": "Waits on WP94 and on deliveries no module has planned yet: VEGETATION's submitted primitive, detail and wind records for one instance with pinned selection, Sun depth and caster samples tied to the main submission (T2-CAPTURE and ATMOSPHERE), and motion validity from APPLE-PRESENTATION. Reopen with a depends_on on each provider work package once the lead has them planned.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP81",

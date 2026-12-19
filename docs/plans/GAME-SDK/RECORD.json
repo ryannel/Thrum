@@ -21,7 +21,13 @@
       "cost_usd": 0.70283,
       "turns": 1
     },
-    "at": "2026-12-18T22:55:08Z"
+    "at": "2026-12-18T22:55:08Z",
+    "items_owed": [
+      "WP94",
+      "WP95",
+      "WP96",
+      "WP97"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4988,12 +4994,12 @@
       }
     },
     "WP25": {
-      "definitions": "284ce2fe948a4d8e98b437010cd35968fa85baea77a1ac4716a6d897e6b4f505",
+      "definitions": "74cab49eb72ac911ad3467bbdb4d7760ec6676cc9657f709c3a6e44cd23c3a87",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
-        "at": "2026-12-08T20:38:29Z"
+        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
+        "at": "2026-12-19T06:59:27Z"
       }
     },
     "WP30": {
@@ -5739,21 +5745,21 @@
       }
     },
     "WP79": {
-      "definitions": "01024243c79ee6f5543b76f2a0b1680bcf0d8c343c30615516326720251480ce",
+      "definitions": "5586ce4b5c8afcad08f329b8c216d1c29892c3b40ad69d4f6070d8ce37733853",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13",
-        "at": "2026-12-13T17:05:36Z"
+        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
+        "at": "2026-12-19T06:59:27Z"
       }
     },
     "WP80": {
-      "definitions": "8a2ebdb688c74fd42a795fe2bf7d226cb23db56f50fd0eeaba0527f00fdeda7e",
+      "definitions": "736f850f3066bc539e0c7c4ef4c66109dc75a32898e3e4b424217441bfb4443c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
-        "at": "2026-12-13T18:26:46Z"
+        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
+        "at": "2026-12-19T06:59:27Z"
       }
     },
     "WP81": {
@@ -5793,12 +5799,12 @@
       }
     },
     "WP85": {
-      "definitions": "6f2548b23c081bcf6aa6a505a85955b7932929f98c949819805e634fd65535b6",
+      "definitions": "603ca7d6bfc2f4ae86efa3ec3ab8fb919cd4450262ac6c34edaa28d62aaf11de",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) has a repeatable",
-        "at": "2026-12-13T21:56:55Z"
+        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
+        "at": "2026-12-19T06:59:27Z"
       }
     },
     "WP86": {
@@ -5977,6 +5983,42 @@
         "by": "plan",
         "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
         "at": "2026-12-15T20:31:35Z"
+      }
+    },
+    "WP97": {
+      "definitions": "43e59af5a594321362dbe3c1648a1e33d86e5c4e27e69f3a77572b951c9858fc",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
+        "at": "2026-12-19T06:59:27Z"
+      }
+    },
+    "WP96": {
+      "definitions": "7f835cbe4c02e2bc5ecb861a0f4f45aa64dc3f3a9d02eeb8c6df491b311fddaf",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
+        "at": "2026-12-19T06:59:27Z"
+      }
+    },
+    "WP94": {
+      "definitions": "01024243c79ee6f5543b76f2a0b1680bcf0d8c343c30615516326720251480ce",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
+        "at": "2026-12-19T06:59:27Z"
+      }
+    },
+    "WP95": {
+      "definitions": "8a2ebdb688c74fd42a795fe2bf7d226cb23db56f50fd0eeaba0527f00fdeda7e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for ",
+        "at": "2026-12-19T06:59:27Z"
       }
     }
   },
@@ -6273,11 +6315,15 @@
     {
       "task": "The owner (18 Dec): 'Let's get everything moving that we can, like the export.' GAME-SDK's queue has 55 open work packages and runs in order, and its head (WP86, outside projects painting ground) waits on ten dependencies, among them CLOUDS:WP48, which is held while the owner's sky session has clouds, so nothing in GAME-SDK can start. Export (WP27: a game exported as a Mac app, a website folder, an Xcode project and a Linux host) sits 48th, and invite-code matches (WP26) are near it. Reorder the open work so export comes first, then whatever else can start now, and move work that waits on held or parked modules (CLOUDS, ATMOSPHERE, WATERS other than WP41, RIVERS, SHOWCASE) behind it. Check that WP26 and WP27's dependencies (MATCH-HOSTING WP1 and WP2) are really done or needed. Keep items and their wording unless the reorder makes one untrue. Note for 3D: the owner says 3D games already use the SDK, in the valley built in the thrum-environments repository; don't add 3D work from this task.",
       "at": "2026-12-18T12:02:44Z"
+    },
+    {
+      "task": "The owner wants two things in GAME-SDK moving now, placed straight after WP27 (export), which is building. (1) Docs for AI developers: bring WP25 (one standalone SDK book, the kit games playable in it, and llms.txt) forward so it builds next. Make sure it lets an agent with no Thrum history build a game faster: llms.txt, SDK guides that match the public API as it is today, and a check that keeps docs and API from drifting. (2) Frame inspection for agents: WP79 (layers of a submitted frame), WP80 (a pixel back to its authored instance) and WP85 (which systems took time, held memory and culled work in a frame) are parked waiting on deliveries from other modules. Find which of those deliveries have already landed, link the work packages to the real remaining dependencies and unpark them, or cut them to what can ship now, so they build as soon as their inputs exist. Keep their release scope honest; don't promise inspection of producers that don't exist yet.\n\nYour last turn on this finished, but its files couldn't merge: couldn't merge the plan: it changes the same lines as work that landed meanwhile, in docs/plans/GAME-SDK/LOG.md. rebase onto origin/main failed: \nhint: \"git add/rm <conflicted_files>\", then run \"git rebase --continue\".\nhint: You can instead skip this commit: run \"git rebase --skip\".\nhint: To abort and get back to the state before \"git rebase\", run \"git rebase --abort\".\nhint: Disable this message w. They are kept in the latest stash, 'planner: The owner wants two things in GAME-SDK moving now, placed st'; start from the main branch's tip and reuse what holds up.\n\nTwo earlier planner turns on this task wrote the plan; neither merged. The latest full plan is commit 397ffb6c3 (order after WP27: WP25, WP97, WP85, WP79, WP80, then WP47 onward; WP94-WP96 new and parked; LOG.md entries for WP26 and WP27 shortened). Bring its file contents into your checkout on the current tip (for example git checkout 397ffb6c3 -- <files>, or git diff and apply), fix anything that main has changed since, and leave every change uncommitted: the script merges only uncommitted work and rejects a turn that commits.",
+      "at": "2026-12-19T06:59:27Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-18T12:02:44Z"
+    "at": "2026-12-19T06:59:27Z"
   },
   "design_history": [
     {
