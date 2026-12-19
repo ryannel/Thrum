@@ -4514,21 +4514,14 @@ the newer commit named by that picture or an earlier commit.
 A frame cost report explains one submitted picture of a 2D game in numbers.
 It names the picture's capture `session` and `submission`, and every number
 in it comes from that submission alone, even when several frames finish out
-of order. Ask for a picture with `costs`:
-
-```json
-{"name": "picture", "arguments": {"costs": true, "step": 1}}
-```
+of order. Call `picture` with the arguments `{"costs": true, "step": 1}`.
 
 `step` steps one tick in the same frame the picture captures, so the report
 holds the rules that tick ran. A picture of a held tick serves no tick, so its
 report has no rule time and says so: that is not a zero. The reply is the
-picture with a `costs` object beside its `result`. Read the same report again
-later, while the game keeps it (its last eight pictured submissions):
-
-```json
-{"name": "frame_costs", "arguments": {"session": 41, "submission": 212}}
-```
+picture with a `costs` object beside its `result`. To read the same report again
+later, while the game keeps it (its last eight pictured submissions), call
+`frame_costs` with the arguments `{"session": 41, "submission": 212}`.
 
 An unknown or expired session is refused. `frame_costs` with `operation` of
 `start` keeps costs for every later picture, `gpu: false` leaves GPU timing

@@ -102,3 +102,14 @@ them with the portable profile, and each product's bytes were copied from the st
 | `sounds-beep.sound` | `cdc9e9e71137f52784812d89af199b9d7f4f89fc12cbabb3a8d0a7308194ce11` |
 | `sounds-hum.sound` | `deea7759221a728a68408a278248e38fcc82c46d10d8cce8e832fd2c1f3fe470` |
 | `sounds-tick.sound` | `097e13902655eb35fea6283655983e38a8e2306f4200daa76b258da77b7f685f` |
+
+## Frame cost reports
+
+WP85's proof drives the installed tool on a small 2D game, the fixture in
+`tests/fixtures/game-sdk/frame-costs/` (a busy rule, dot and full-screen veil prefabs, and a rocks sheet
+for the second-sheet variant). [sdk_frame_costs.py](../../scripts/sdk_frame_costs.py) installs the
+tool from the checkout's HEAD and builds the game with `prepare offscreen|chrome-webgpu`, then
+`run offscreen` (under the gpu lock) or `run chrome-webgpu` (under the chrome lock) saves every MCP
+reply, picture and report in `.orchestrate/evidence/GAME-SDK/WP85/`, where `check.py` judges them
+offline. The Chrome run also opens its own headless Chrome over the DevTools pipe, whose page hides
+`timestamp-query`, for the report without GPU timestamps.

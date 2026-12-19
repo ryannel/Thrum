@@ -3441,6 +3441,13 @@ thrum-engine::it	sound_mix::mix_is_a_local_setting_that_reaches_the_mix_in_the_s
 thrum-engine::it	sound_mix::mix_starts_at_its_defaults_with_empty_storage	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
 thrum-engine::it	sound_mix::music_cross_fades_and_the_same_track_again_does_not_restart	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
 thrum-engine::it	sound_mix::the_compiler_keeps_the_mix_out_of_rules	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	frame_costs::reports_join_their_own_submission_when_three_complete_out_of_order	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::passes_and_missing_gpu_time_each_say_what_happened	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::each_sheet_counts_once_and_3d_sections_say_why_they_are_empty	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::unknown_expired_and_mismatched_submissions_are_refused	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::a_game_does_no_report_work_until_asked_and_times_the_ticks_a_call_committed	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::a_rule_given_more_work_takes_more_of_the_call	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_costs.rs
+thrum-engine::it	frame_costs::overlapping_passes_bound_the_uncovered_part_instead_of_going_negative	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_costs.rs
 thrum-nav::it	change::a_gate_a_fifth_of_the_radius_inside_a_tile_edge_changes_it_and_its_neighbour	cpu	workspace	crates/thrum-nav/tests/change.rs
 thrum-nav::it	change::a_gate_in_the_middle_of_a_tile_changes_that_tile_alone	cpu	workspace	crates/thrum-nav/tests/change.rs
 thrum-nav::it	change::the_tiles_of_a_level_cover_the_gates	cpu	workspace	crates/thrum-nav/tests/change.rs
@@ -4021,6 +4028,8 @@ thrum-cli::it	serve_contract::an_away_player_holds_the_match_and_closed_input_st
 thrum-cli::it	serve_contract::closed_input_stops_the_match_after_its_output_closed	cpu	workspace	tools/thrum-cli/tests/serve_contract.rs
 thrum-cli::it	serve_contract::the_longest_time_stops_the_match_with_input_open_and_a_player_seated	cpu	workspace	tools/thrum-cli/tests/serve_contract.rs
 thrum-cli::it	serve_contract::contract_hosts_keep_saves_in_memory_beside_a_hand_run_folder	cpu	workspace	tools/thrum-cli/tests/serve_contract.rs
+thrum-cli::it	frame_costs_cli::the_tool_offers_frame_costs_by_picture_and_by_replay	cpu	workspace	tools/thrum-cli/tests/frame_costs_cli.rs
+thrum-cli::it	frame_costs_cli::a_linked_game_keeps_no_costs_until_asked_and_refuses_unpictured_submissions	cpu	workspace	tools/thrum-cli/tests/frame_costs_cli.rs
 thrum-npc::it	known::known_target_go_to_and_pursue_follow_percept_and_fail_lost_at_last_seen	cpu	workspace	crates/thrum-npc/tests/known.rs
 thrum-npc::it	known::known_target_re_seen_before_arrival_carries_on_and_entity_target_uses_true_place	cpu	workspace	crates/thrum-npc/tests/known.rs
 thrum-npc::it	known::place_only_percept_go_to_and_pursue_succeed_on_arrival	cpu	workspace	crates/thrum-npc/tests/known.rs
