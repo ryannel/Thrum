@@ -32,7 +32,7 @@ fn sprite_abi_matches_wgsl_layout() {
                 offset_of!(GpuRow, tint),
                 offset_of!(GpuRow, flash),
                 offset_of!(GpuRow, additive),
-                offset_of!(GpuRow, padding0),
+                offset_of!(GpuRow, unlit),
                 offset_of!(GpuRow, trim_from_pivot),
                 offset_of!(GpuRow, picture_scale),
                 offset_of!(GpuRow, picture_offset),

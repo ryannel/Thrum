@@ -118,6 +118,7 @@ pub(super) fn describe(
         || !valid_colour(row.tint)
         || !valid_colour(row.flash)
         || !(0.0..=1.0).contains(&row.additive)
+        || !(0.0..=1.0).contains(&row.unlit)
     {
         return None;
     }

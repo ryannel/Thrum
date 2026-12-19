@@ -118,12 +118,8 @@ fn verify_scroll(recipe: &str) {
 }
 
 #[test]
-fn fractional_camera_scroll_on_portable() {
+fn fractional_camera_scroll_on_both_recipes() {
     verify_scroll("portable");
-}
-
-#[test]
-fn fractional_camera_scroll_on_apple_tile() {
     verify_scroll("apple-tile");
 }
 

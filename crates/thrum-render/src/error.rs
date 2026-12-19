@@ -32,6 +32,8 @@ pub enum RenderError {
     },
     /// Sprite order band is nonfinite or negative.
     InvalidSpriteOrderBand,
+    /// A lit 2D picture's ambient colour is not finite or is negative.
+    InvalidSpriteAmbient,
     /// A sprite sheet has invalid texture, texel density or frame data.
     InvalidSpriteSheet(String),
     /// 2D capture supports only SDR and scene-linear output.
@@ -163,6 +165,9 @@ impl fmt::Display for RenderError {
             }
             Self::InvalidSpriteOrderBand => {
                 f.write_str("Sprite order band is nonfinite or negative")
+            }
+            Self::InvalidSpriteAmbient => {
+                f.write_str("a lit 2D picture's ambient colour is nonfinite or negative")
             }
             Self::InvalidSpriteSheet(name) => write!(f, "invalid embedded sprite sheet '{name}'"),
             Self::UnsupportedSpriteCapture => {

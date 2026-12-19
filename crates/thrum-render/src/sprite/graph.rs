@@ -53,6 +53,7 @@ pub(crate) struct SpriteTarget {
     textures: GraphTextures,
     scene: ResourceId,
     sdr: ResourceId,
+    lights: Option<ResourceId>,
     scene_view: wgpu::TextureView,
     sdr_view: Option<wgpu::TextureView>,
     interface_view: Option<wgpu::TextureView>,
@@ -120,6 +121,11 @@ impl PreparedSprites {
         }
     }
 
+    /// Whether the scene declared lighting, so its graph has the light pass.
+    pub(crate) fn is_lit(&self) -> bool {
+        self.sprites.lights.is_some()
+    }
+
     pub(crate) fn target_inputs(&self) -> Self {
         Self {
             capabilities: self.capabilities.clone(),
@@ -150,7 +156,7 @@ impl PreparedSprites {
             SCENE_FORMAT,
             pass::PASS,
         )?;
-        let tone = DisplayReferredStage::new(device);
+        let tone = DisplayReferredStage::new(device, scene.lighting().is_some());
         if let Some(error) = scope.pop().await {
             return Err(RenderError::Gpu(error));
         }
@@ -317,8 +323,15 @@ impl PreparedSprites {
     }
 
     pub(crate) fn storage_report(&self) -> String {
+        let lights = self
+            .sprites
+            .lights
+            .as_ref()
+            .map_or_else(String::new, |lights| {
+                format!("\nsprite lights bytes={}", lights.bytes())
+            });
         format!(
-            "embedded sprite sheet {:?} {}x{}\nsprite frames bytes={}",
+            "embedded sprite sheet {:?} {}x{}\nsprite frames bytes={}{lights}",
             self.sprites.sheets[0].0.format(),
             self.sprites.sheets[0].0.width(),
             self.sprites.sheets[0].0.height(),
@@ -416,7 +429,28 @@ impl SpriteTarget {
         let tone = PipelineRole::Display.key(key);
         let mut keys = BTreeSet::from([key, tone]);
         let contributions = contribution_passes(prepared, &mut graph, &mut keys)?;
+        // A lit scene's light pass fills its light buffer, which the sprite pass reads.
+        let lights = prepared
+            .sprites
+            .lights
+            .as_ref()
+            .map(|lights| {
+                let buffer = graph.resource(
+                    attachment_descriptor(lights.extent(extent), SCENE_FORMAT),
+                    ResourceScope::Transient,
+                )?;
+                keys.insert(lights.key);
+                graph.declare(
+                    PassKey::SpriteLights,
+                    body(Some(lights.key), vec![store(&buffer)]),
+                );
+                Ok::<_, RenderError>(buffer)
+            })
+            .transpose()?;
         let mut accesses = SpriteInputs::new(&prepared.sprites).reads(&mut graph)?;
+        if let Some(buffer) = &lights {
+            accesses.push(Access::new(buffer.clone(), 0..1, AccessKind::SampledRead));
+        }
         accesses.push(store(&scene));
         let sprites = graph.declare(PassKey::Sprites, body(Some(key), accesses));
         for contribution in contributions {
@@ -513,6 +547,7 @@ impl SpriteTarget {
                 .ok_or(RenderError::GraphPassMismatch)
         };
         let scene_view = make_view(&scene)?;
+        let light_view = lights.as_ref().map(make_view).transpose()?;
         let sdr_view = if float { None } else { Some(make_view(&sdr)?) };
         let interface_view = sdr_view
             .as_ref()
@@ -526,13 +561,14 @@ impl SpriteTarget {
             textures,
             scene,
             sdr,
+            lights,
             scene_view,
             sdr_view,
             interface_view,
             has_interface,
             sprite_rows_bytes: prepared.sprites.rows.size(),
             sprite_order_bytes: prepared.sprites.order.size(),
-            sprites: prepared.sprites.bind(device),
+            sprites: prepared.sprites.bind(device, light_view),
             tone_input,
             output,
             float_sdr,
@@ -665,8 +701,21 @@ impl SpriteTarget {
                 pixels * 4
             )
         });
+        let light = self
+            .sprites
+            .light
+            .as_ref()
+            .map_or_else(String::new, |light| {
+                let texture = light.view.texture();
+                format!(
+                    "sprite light buffer {:?} {}x{}\n",
+                    texture.format(),
+                    texture.width(),
+                    texture.height()
+                )
+            });
         format!(
-            "sprite colour {:?} bytes={}\n{sdr}sprite view bytes={}\nsprite rows bytes={}\nsprite order bytes={}\nunique textures/nominal bytes={:?}",
+            "sprite colour {:?} bytes={}\n{sdr}{light}sprite view bytes={}\nsprite rows bytes={}\nsprite order bytes={}\nunique textures/nominal bytes={:?}",
             self.scene_view.texture().format(),
             pixels * 8,
             self.sprites.view.size(),
@@ -860,6 +909,7 @@ fn bind(plan: CompiledGraph) -> Result<ExecutableGraph<SpriteGraph>, RenderError
             type Callback = fn(&mut RecordContext<'_>, &CompiledPass) -> Result<(), RenderError>;
             let key = pass.key.ok_or(RenderError::GraphPassMismatch)?;
             let (kind, record): (PassKind, Callback) = match key {
+                PassKey::SpriteLights => (PassKind::Render, record_lights),
                 PassKey::Sprites => (PassKind::Render, record_sprites),
                 PassKey::DisplayReferred => (PassKind::Render, record_tone),
                 PassKey::Interface => (PassKind::Render, record_interface),
@@ -932,6 +982,26 @@ fn record_sprites(frame: &mut RecordContext<'_>, pass: &CompiledPass) -> Result<
         stats.draws += draws;
     }
     Ok(())
+}
+
+fn record_lights(frame: &mut RecordContext<'_>, pass: &CompiledPass) -> Result<(), RenderError> {
+    let lights = frame
+        .scene
+        .sprites
+        .lights
+        .as_ref()
+        .ok_or(RenderError::GraphPassMismatch)?;
+    let (Some(resource), Some(bindings)) = (&frame.target.lights, &frame.target.sprites.light)
+    else {
+        return Err(RenderError::GraphPassMismatch);
+    };
+    lights.draw(
+        frame.encoder,
+        pass,
+        resource,
+        bindings,
+        frame.timings.as_deref_mut(),
+    )
 }
 
 fn record_tone(frame: &mut RecordContext<'_>, pass: &CompiledPass) -> Result<(), RenderError> {

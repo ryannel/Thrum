@@ -546,13 +546,16 @@ macro_rules! shader_catalog {
 shader_catalog! {
     Present => wgsl!("present.wgsl");
     Sprite => format!(
-        "const SPRITE_MAX_MIP: f32 = {}.0;\nconst SPRITE_GUTTER: f32 = {}.0;\nconst SPRITE_PIXEL: u32 = {}u;\nconst SPRITE_PIXEL_FILTER_RADIUS: f32 = {:?};\n{}",
+        "const SPRITE_MAX_MIP: f32 = {}.0;\nconst SPRITE_GUTTER: f32 = {}.0;\nconst SPRITE_PIXEL: u32 = {}u;\nconst SPRITE_PIXEL_FILTER_RADIUS: f32 = {:?};\n{}{}",
         crate::sprite::SHEET_MAX_MIP,
         crate::sprite::SHEET_GUTTER,
         crate::sprite::SpriteSampling::Pixel as u32,
         crate::sprite::PIXEL_FILTER_RADIUS,
+        wgsl!("sprite/view.wgsl"),
         wgsl!("sprite/pass.wgsl")
     );
+    SpriteLit => format!("{}{}", Shader::Sprite.source(), wgsl!("sprite/lit.wgsl"));
+    SpriteLights => format!("{}{}", wgsl!("sprite/view.wgsl"), wgsl!("sprite/light.wgsl"));
     Exposure => crate::synthetic::exposure::SHADER;
     Temporal => wgsl!("synthetic/temporal.wgsl");
     History => wgsl!("synthetic/history_gpu.wgsl");
@@ -734,8 +737,13 @@ pub(crate) fn compile_sprite_hook(
     device: &impl ShaderDevice,
     label: &str,
     hook: &crate::sprite::SpriteShader,
+    lit: bool,
 ) -> PipelineInput<wgpu::ShaderModule> {
-    compile(device, label, hook.source().into())
+    if lit {
+        compile(device, label, hook.lit_source().into())
+    } else {
+        compile(device, label, hook.source().into())
+    }
 }
 
 pub(crate) fn compile_ray_reflection_view(
@@ -825,6 +833,13 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
     sources.push((
         "SpriteHook",
         crate::sprite::SpriteShader::compose(
+            "fn shade_sprite(sample: SpriteSample) -> vec4<f32> { return sample.color; }",
+        )
+        .into(),
+    ));
+    sources.push((
+        "SpriteHookLit",
+        crate::sprite::SpriteShader::compose_lit(
             "fn shade_sprite(sample: SpriteSample) -> vec4<f32> { return sample.color; }",
         )
         .into(),

@@ -92,7 +92,8 @@ pub(crate) struct DisplayReferredStage {
 }
 
 impl DisplayReferredStage {
-    pub(crate) fn new(device: &crate::runtime::DeviceSite) -> Self {
+    /// The 8-bit transfer, dithered by less than half a code for a lit 2D scene only.
+    pub(crate) fn new(device: &crate::runtime::DeviceSite, dither: bool) -> Self {
         let shader = crate::shaders::Shader::DisplayReferred.compile(device, DISPLAY_REFERRED_PASS);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(DISPLAY_REFERRED_PASS),
@@ -108,7 +109,17 @@ impl DisplayReferredStage {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let sdr = display_pipeline(device, &shader, &pipeline_layout, DISPLAY_REFERRED_PASS);
+        let sdr = display_pipeline_entry(
+            device,
+            &shader,
+            &pipeline_layout,
+            DISPLAY_REFERRED_PASS,
+            if dither {
+                "dithered_fragment"
+            } else {
+                "fragment"
+            },
+        );
         let edr = cfg!(target_os = "macos")
             .then(|| edr::EdrTone::prepare(device, &shader, &layout, "vertex", "float_fragment"));
         Self { sdr, edr }
@@ -495,6 +506,16 @@ fn display_pipeline(
     layout: &wgpu::PipelineLayout,
     label: &str,
 ) -> wgpu::RenderPipeline {
+    display_pipeline_entry(device, shader, layout, label, "fragment")
+}
+
+fn display_pipeline_entry(
+    device: &crate::runtime::DeviceSite,
+    shader: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    label: &str,
+    entry: &str,
+) -> wgpu::RenderPipeline {
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
@@ -509,7 +530,7 @@ fn display_pipeline(
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: shader,
-            entry_point: Some("fragment"),
+            entry_point: Some(entry),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format: OUTPUT_FORMAT,

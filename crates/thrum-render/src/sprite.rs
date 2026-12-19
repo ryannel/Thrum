@@ -7,11 +7,16 @@ mod hook;
 pub use hook::{SpriteShader, SpriteShaderError, SpriteShaderUpdate};
 pub(crate) mod graph;
 pub(crate) mod interface;
+mod light;
 mod pass;
 mod world;
 pub use cooked::{CookedSpriteSheet, SpriteSheetPage, SpriteSheetPublication, SpriteSheetSource};
 pub(crate) use graph::{PreparedSprites, SpriteTarget};
 pub use interface::{InterfaceConfig, InterfaceFrameStats, InterfaceSheets, PaintList, PaintStamp};
+pub use light::{
+    CONE_FULL_FRACTION, DEFAULT_LIGHT_CAPACITY, SpriteCone, SpriteLight, SpriteLighting,
+    SpritePictureLighting,
+};
 pub use world::{SpritePose, SpriteSink};
 
 pub(crate) use thrum_asset::layout::{SHEET_GUTTER, SHEET_MAX_MIP};
@@ -81,6 +86,7 @@ pub struct SpriteScene {
     pub row_capacity: u32,
     /// World-space tolerance for exchanges between nearby world rows.
     pub order_band: f64,
+    lighting: Option<SpriteLighting>,
     shaders: Vec<SpriteShader>,
     cooked: Vec<CookedSpriteSheet>,
     lease: Option<Arc<dyn SpriteSheetSource>>,
@@ -107,7 +113,20 @@ impl SpriteScene {
             world_capacity: 0,
             row_capacity,
             order_band: 0.0,
+            lighting: None,
         }
+    }
+
+    /// Declare the scene lit, or not. A lit scene prepares its light pass, light
+    /// buffer and lit pipelines here; one that is not lit prepares none of them.
+    pub fn set_lighting(&mut self, lighting: Option<SpriteLighting>) {
+        self.lighting = lighting;
+    }
+
+    /// The scene's lighting declaration, if it is lit.
+    #[must_use]
+    pub const fn lighting(&self) -> Option<SpriteLighting> {
+        self.lighting
     }
 
     /// Bind a read-only publication source for all cooked sheets in this scene.
@@ -239,6 +258,12 @@ pub struct SpriteFrameStats {
     pub shaded_pixels: f64,
     /// Draws recorded by the sprite pass.
     pub draws: u32,
+    /// Lights a lit scene packed for this picture.
+    pub lights: u32,
+    /// Lights past the scene's capacity, or not valid, that this picture dropped.
+    pub dropped_lights: u32,
+    /// Lights wholly outside the view, which cost nothing.
+    pub lights_out_of_view: u32,
 }
 
 /// One sprite row, with signed scale for flipping each axis.
@@ -254,6 +279,9 @@ pub struct SpriteRow {
     pub flash: [f32; 4],
     /// Fraction of source alpha suppressed after shading.
     pub additive: f32,
+    /// How far the row ignores a lit scene's light, from 0 (lit) to 1 (drawn at its own colours).
+    /// A scene that is not lit draws every row at its own colours.
+    pub unlit: f32,
     /// Embedded rectangle index or cooked frame name handle.
     pub frame: u32,
     /// World position of the authored pivot.
@@ -276,6 +304,7 @@ impl SpriteRow {
             sort: None,
             flash: [0.0; 4],
             additive: 0.0,
+            unlit: 0.0,
             frame,
             position,
             rotation: 0.0,
@@ -356,6 +385,8 @@ pub struct SpritePicture<'a> {
     pub frame: SpriteFrame<'a>,
     /// At most one change per marked world row in the draw's publication.
     pub changes: &'a [SpriteAppearanceChange],
+    /// The picture's ambient colour and lights. A scene that is not lit ignores them.
+    pub lighting: SpritePictureLighting<'a>,
 }
 
 impl<'a> From<SpriteFrame<'a>> for SpritePicture<'a> {
@@ -363,6 +394,7 @@ impl<'a> From<SpriteFrame<'a>> for SpritePicture<'a> {
         Self {
             frame,
             changes: &[],
+            lighting: SpritePictureLighting::default(),
         }
     }
 }

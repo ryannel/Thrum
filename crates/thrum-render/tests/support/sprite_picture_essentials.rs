@@ -82,6 +82,7 @@ impl SceneSource<SourceTick> for Scene {
                 rows: &[],
             },
             changes: &self.changes,
+            lighting: thrum_render::sprite::SpritePictureLighting::default(),
         })
     }
 }

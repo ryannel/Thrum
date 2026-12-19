@@ -31,7 +31,6 @@ fn row(frame: u32, x: f64, layer: i32, sort: f64) -> SpriteRow {
     }
 }
 
-#[test]
 fn explicit_keys_hold_in_readback_while_other_rows_upload_and_slots_change_owner() {
     let Some(thrum_test_support::Opened {
         device,
@@ -95,7 +94,6 @@ fn explicit_keys_hold_in_readback_while_other_rows_upload_and_slots_change_owner
     }
 }
 
-#[test]
 fn frame_rows_use_the_first_world_crossing_and_keep_input_ties() {
     let Some(thrum_test_support::Opened {
         device,
@@ -117,7 +115,7 @@ fn frame_rows_use_the_first_world_crossing_and_keep_input_ties() {
     config.world_capacity = 2;
     let pixel = |image: &thrum_render::runtime::SubmittedImage| {
         let address = (7 * 48 + 25) * 4;
-        <[u8; 4]>::try_from(&image.rgba[address..address + 4]).unwrap()
+        <[u8; 4]>::try_from(&image.rgba[address..address + 4]).expect("a pixel of four bytes")
     };
     let cases = [
         (1.0, 0, [2, 3, 0, 1]), // F, G, A, B
@@ -224,4 +222,11 @@ fn verify_hook(
     verify(&mut host, Some(1), [62, 78, 233, 255]);
     verify(&mut host, Some(0), [62, 233, 78, 255]);
     verify(&mut host, None, COLORS[0]);
+}
+
+/// Both ordering proofs run as one device case.
+#[test]
+fn explicit_keys_and_frame_row_crossings_hold_in_readback() {
+    explicit_keys_hold_in_readback_while_other_rows_upload_and_slots_change_owner();
+    frame_rows_use_the_first_world_crossing_and_keep_input_ties();
 }

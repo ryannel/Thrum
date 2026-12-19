@@ -17,19 +17,27 @@ const ENTRY: &str = r"
 override thrum_world_slots: u32 = 0u;
 
 @fragment fn shade_world_sprite(input: Vertex) -> @location(0) vec4<f32> {
-    let row = rows[input.row_index];
-    let frame = frames[row.frame];
-    let texel = source(row, frame, input);
-    let alpha = texel.a * row.tint.a;
-    let colour = mix(texel.rgb * row.tint.rgb * row.tint.a, row.flash.rgb * alpha, row.flash.a);
-    let base = vec4(colour, alpha * (1.0 - row.additive));
+    return shade_world(input);
+}
+
+fn shade_world(input: Vertex) -> vec4<f32> {
+    let base = sprite_colour(input);
     if input.row_index >= thrum_world_slots {
         return base;
     }
+    let row = rows[input.row_index];
+    let frame = frames[row.frame];
     let pixel = projected_pixels(input.clip.xy) / view.pixels_per_unit;
     let world_xy = (pixel + view.centre_low) + view.centre_high;
     return shade_sprite(SpriteSample(base,
         input.texel / vec2<f32>(frame.size), row.tint, world_xy));
+}
+";
+
+// A lit scene's variant multiplies the shader's colour by the light buffer.
+const LIT_ENTRY: &str = r"
+@fragment fn shade_world_sprite_lit(input: Vertex) -> @location(0) vec4<f32> {
+    return lit_colour(shade_world(input), input.row_index, input.clip);
 }
 ";
 
@@ -86,6 +94,7 @@ impl SpriteShader {
         {
             validate(name, hook, &format!("{SAMPLE}{hook}\n"), true)?;
             validate(name, hook, &module, false)?;
+            validate(name, hook, &Self::compose_lit(hook), false)?;
         }
         Ok(Self {
             source: module.into(),
@@ -118,8 +127,23 @@ impl SpriteShader {
     pub(crate) fn source(&self) -> &str {
         &self.source
     }
+    /// The module a lit scene submits: the same module with the light applied after the hook.
+    pub(crate) fn lit_source(&self) -> String {
+        format!(
+            "{}{}{LIT_ENTRY}",
+            self.source,
+            crate::shaders::wgsl!("sprite/lit.wgsl")
+        )
+    }
     pub(crate) fn compose(hook: &str) -> String {
         format!("{SAMPLE}{hook}\n{}\n{ENTRY}", Shader::Sprite.source())
+    }
+    pub(crate) fn compose_lit(hook: &str) -> String {
+        format!(
+            "{}{}{LIT_ENTRY}",
+            Self::compose(hook),
+            crate::shaders::wgsl!("sprite/lit.wgsl")
+        )
     }
 }
 
@@ -213,39 +237,49 @@ type Pipeline = wgpu::RenderPipeline;
 // Auto layouts bind inputs to one particular pipeline. Only scenes that
 // opt in need a common layout. Keep the resident textures and every frame
 // slot's bind group intact through changes and scene switches.
-fn shared_layout(device: &crate::runtime::DeviceSite) -> Layout {
+fn shared_layout(device: &crate::runtime::DeviceSite, lit: bool) -> Layout {
     use crate::{binding, records};
     use wgpu::ShaderStages as Stage;
-    let entries = std::array::from_fn::<_, 13, _>(|i| {
-        let binding = u32::try_from(i).expect("sprite input slot");
-        match binding {
-            0 => binding::uniform(binding, Stage::VERTEX_FRAGMENT, super::pass::VIEW_BYTES),
-            1 => binding::storage(
-                binding,
-                Stage::VERTEX_FRAGMENT,
-                true,
-                size_of::<records::SpriteRow>() as u64,
-            ),
-            2 => binding::storage(
-                binding,
-                Stage::VERTEX_FRAGMENT,
-                true,
-                size_of::<records::SpriteFrameRecord>() as u64,
-            ),
-            3 => binding::storage(binding, Stage::VERTEX, true, 4),
-            12 => binding::sampler(
-                binding,
-                Stage::FRAGMENT,
-                wgpu::SamplerBindingType::Filtering,
-            ),
-            _ => binding::texture(
-                binding,
-                Stage::FRAGMENT,
-                wgpu::TextureSampleType::Float { filterable: true },
-                wgpu::TextureViewDimension::D2Array,
-            ),
-        }
-    });
+    let mut entries: Vec<_> = (0..13)
+        .map(|i| {
+            let binding = u32::try_from(i).expect("sprite input slot");
+            match binding {
+                0 => binding::uniform(binding, Stage::VERTEX_FRAGMENT, super::pass::VIEW_BYTES),
+                1 => binding::storage(
+                    binding,
+                    Stage::VERTEX_FRAGMENT,
+                    true,
+                    size_of::<records::SpriteRow>() as u64,
+                ),
+                2 => binding::storage(
+                    binding,
+                    Stage::VERTEX_FRAGMENT,
+                    true,
+                    size_of::<records::SpriteFrameRecord>() as u64,
+                ),
+                3 => binding::storage(binding, Stage::VERTEX, true, 4),
+                12 => binding::sampler(
+                    binding,
+                    Stage::FRAGMENT,
+                    wgpu::SamplerBindingType::Filtering,
+                ),
+                _ => binding::texture(
+                    binding,
+                    Stage::FRAGMENT,
+                    wgpu::TextureSampleType::Float { filterable: true },
+                    wgpu::TextureViewDimension::D2Array,
+                ),
+            }
+        })
+        .collect();
+    if lit {
+        entries.push(binding::texture(
+            13,
+            Stage::FRAGMENT,
+            wgpu::TextureSampleType::Float { filterable: true },
+            wgpu::TextureViewDimension::D2,
+        ));
+    }
     let group = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("sprite hook inputs"),
         entries: &entries,
@@ -260,6 +294,7 @@ fn shared_layout(device: &crate::runtime::DeviceSite) -> Layout {
 pub(super) struct Pipelines {
     builtin: Pipeline,
     layout: Layout,
+    lit: bool,
     variants: Vec<Pipeline>,
     selected: Option<usize>,
 }
@@ -271,9 +306,10 @@ impl Pipelines {
         label: &str,
         scene: &SpriteScene,
     ) -> Self {
-        let layout = shared_layout(device);
+        let lit = scene.lighting.is_some();
+        let layout = shared_layout(device, lit);
         let prepare =
-            |hook| SpritePass::hook_pipeline(device, format, label, Some(&layout), hook).0;
+            |hook| SpritePass::hook_pipeline(device, format, label, Some(&layout), hook, lit).0;
         let builtin = prepare(None);
         let variants = scene
             .shaders
@@ -283,6 +319,7 @@ impl Pipelines {
         Self {
             builtin,
             layout,
+            lit,
             variants,
             selected: None,
         }
@@ -363,6 +400,7 @@ impl SpriteShaderUpdate {
                         super::pass::PASS,
                         Some(&hooks.layout),
                         Some((new, scene.world_capacity)),
+                        hooks.lit,
                     );
                     *variant = replacement;
                     changed.push((new.clone(), module));

@@ -219,7 +219,7 @@ impl PreparedInterface {
         );
         let result = sprites.map(|sprites| {
             sprites.initialize_paint_order(queue);
-            let bindings = sprites.bind(device);
+            let bindings = sprites.bind(device, None);
             let float = (cfg!(target_os = "macos")
                 && capabilities.adapter().backend == wgpu::Backend::Metal)
                 .then(|| {

@@ -1365,17 +1365,17 @@ async fn record(
             origin,
             haze_take,
         )?;
-        recovery
-            .checkpoint(
-                &instance,
-                &mut driver,
-                &mut trace,
-                writer.as_ref(),
-                origin,
-                opportunity.scenario_time,
-                source,
-            )
-            .await?;
+        // Boxed: the sprite frame statistics grew past Clippy's large-future bound.
+        Box::pin(recovery.checkpoint(
+            &instance,
+            &mut driver,
+            &mut trace,
+            writer.as_ref(),
+            origin,
+            opportunity.scenario_time,
+            source,
+        ))
+        .await?;
         let cloud_edit = match (&cloud_take, cloud_eye) {
             (Some(take), Some(eye)) => {
                 take.apply(&mut driver, eye, cloud_base_tick, t, &mut cloud_edit_done)?

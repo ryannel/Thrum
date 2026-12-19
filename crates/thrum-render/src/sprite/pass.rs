@@ -48,6 +48,7 @@ pub(super) struct SpritePass {
     pub(super) key: PipelineKey,
     pub(super) pipeline: wgpu::RenderPipeline,
     pub(super) hooks: Option<Box<super::hook::Pipelines>>,
+    pub(super) lights: Option<super::light::LightPass>,
     pub(super) rows: wgpu::Buffer,
     pub(super) order: wgpu::Buffer,
     pub(super) frames: wgpu::Buffer,
@@ -75,6 +76,8 @@ pub(super) struct SpriteBindings {
     pub(super) group: wgpu::BindGroup,
     pub(super) count: u32,
     sheet_revision: u64,
+    /// A lit scene's light buffer and its light pass inputs for this target.
+    pub(super) light: Option<super::light::LightBindings>,
 }
 
 pub(super) const VIEW_BYTES: u64 = size_of::<GpuView>() as u64;
@@ -86,6 +89,10 @@ impl SpritePass {
             key: self.key,
             pipeline: self.pipeline.clone(),
             hooks: None,
+            lights: self
+                .lights
+                .as_ref()
+                .map(super::light::LightPass::target_inputs),
             rows: self.rows.clone(),
             order: self.order.clone(),
             frames: self.frames.clone(),
@@ -233,14 +240,27 @@ impl SpritePass {
                 device, format, label, scene,
             ))
         });
+        let lit = scene.lighting.is_some();
         let pipeline = hooks.as_ref().map_or_else(
-            || Self::pipeline(device, format, label),
+            || Self::hook_pipeline(device, format, label, None, None, lit).0,
             |hooks| hooks.active().clone(),
         );
+        let lights = scene
+            .lighting
+            .map(|lighting| {
+                super::light::LightPass::prepare(
+                    device,
+                    lighting,
+                    crate::pass_key::PipelineRole::SpriteLights.key(key),
+                    max_binding,
+                )
+            })
+            .transpose()?;
         Ok(Self {
             key,
             pipeline,
             hooks,
+            lights,
             rows,
             order,
             frames,
@@ -269,7 +289,7 @@ impl SpritePass {
         format: wgpu::TextureFormat,
         label: &str,
     ) -> wgpu::RenderPipeline {
-        Self::hook_pipeline(device, format, label, None, None).0
+        Self::hook_pipeline(device, format, label, None, None, false).0
     }
 
     pub(super) fn hook_pipeline(
@@ -278,14 +298,18 @@ impl SpritePass {
         label: &str,
         layout: Option<&wgpu::PipelineLayout>,
         hook: Option<(&super::SpriteShader, u32)>,
+        lit: bool,
     ) -> (
         wgpu::RenderPipeline,
         crate::runtime::PipelineInput<wgpu::ShaderModule>,
     ) {
-        let shader = hook.map_or_else(
-            || crate::shaders::Shader::Sprite.compile(device, label),
-            |(hook, _)| crate::shaders::compile_sprite_hook(device, label, hook),
-        );
+        // A lit scene's variant adds an entry point and the light buffer's binding;
+        // a scene that is not lit compiles the module and entry it always did.
+        let shader = match (hook, lit) {
+            (None, false) => crate::shaders::Shader::Sprite.compile(device, label),
+            (None, true) => crate::shaders::Shader::SpriteLit.compile(device, label),
+            (Some((hook, _)), lit) => crate::shaders::compile_sprite_hook(device, label, hook, lit),
+        };
         // Retained world slots precede the per-frame rows even when their
         // draw order interleaves. Specialize only the optional hook pipeline.
         let constants = hook.map(|(_, slots)| ("thrum_world_slots", f64::from(slots)));
@@ -306,10 +330,11 @@ impl SpritePass {
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some(if hook.is_some() {
-                    "shade_world_sprite"
-                } else {
-                    "fragment"
+                entry_point: Some(match (hook.is_some(), lit) {
+                    (true, false) => "shade_world_sprite",
+                    (true, true) => "shade_world_sprite_lit",
+                    (false, false) => "fragment",
+                    (false, true) => "fragment_lit",
                 }),
                 compilation_options: wgpu::PipelineCompilationOptions {
                     constants: constants.as_slice(),
@@ -331,8 +356,20 @@ impl SpritePass {
         self.world_source = None;
     }
 
-    pub(super) fn bind(&self, device: &wgpu::Device) -> SpriteBindings {
-        self.bind_for_pipeline(device, &self.pipeline)
+    /// Bindings for one target. A lit scene's target supplies its light buffer.
+    pub(super) fn bind(
+        &self,
+        device: &wgpu::Device,
+        light_buffer: Option<wgpu::TextureView>,
+    ) -> SpriteBindings {
+        let mut bindings = self.bind_for_pipeline(device, &self.pipeline);
+        if let (Some(lights), Some(light_buffer)) = (&self.lights, light_buffer) {
+            let light = lights.bind(device, &bindings.view, light_buffer);
+            bindings.group =
+                self.bind_group(device, &bindings.view, Some(&light.view), 0, &self.pipeline);
+            bindings.light = Some(light);
+        }
+        bindings
     }
 
     pub(super) fn bind_for_pipeline(
@@ -347,10 +384,11 @@ impl SpritePass {
             wgpu::BufferUsages::UNIFORM,
         );
         SpriteBindings {
-            group: self.bind_group(device, &view, 0, pipeline),
+            group: self.bind_group(device, &view, None, 0, pipeline),
             view,
             count: 0,
             sheet_revision: 0,
+            light: None,
         }
     }
 
@@ -358,6 +396,7 @@ impl SpritePass {
         &self,
         device: &wgpu::Device,
         view: &wgpu::Buffer,
+        light_buffer: Option<&wgpu::TextureView>,
         cooked_slots: usize,
         pipeline: &wgpu::RenderPipeline,
     ) -> wgpu::BindGroup {
@@ -391,6 +430,12 @@ impl SpritePass {
             binding: 12,
             resource: wgpu::BindingResource::Sampler(&self.sampler),
         });
+        if let Some(light_buffer) = light_buffer {
+            entries.push(wgpu::BindGroupEntry {
+                binding: 13,
+                resource: wgpu::BindingResource::TextureView(light_buffer),
+            });
+        }
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("sprite inputs"),
             layout: &pipeline.get_bind_group_layout(0),
@@ -418,6 +463,7 @@ impl SpritePass {
             bindings.group = self.bind_group(
                 capabilities.site(),
                 &bindings.view,
+                bindings.light.as_ref().map(|light| &light.view),
                 scene.cooked.len(),
                 &self.pipeline,
             );
@@ -478,7 +524,8 @@ impl SpritePass {
         if bindings.sheet_revision == self.cooked.revision {
             return false;
         }
-        bindings.group = self.bind_group(device, &bindings.view, scene.cooked.len(), pipeline);
+        bindings.group =
+            self.bind_group(device, &bindings.view, None, scene.cooked.len(), pipeline);
         bindings.sheet_revision = self.cooked.revision;
         true
     }
@@ -689,6 +736,15 @@ impl SpritePass {
         }
         self.uploaded_order.clone_from(&self.current_order);
         Self::write_view(queue, bindings, frame.view, clip_scale, alpha);
+        let mut light_bytes = 0;
+        if let (Some(lights), Some(light)) = (&mut self.lights, &mut bindings.light) {
+            let (counts, bytes) =
+                lights.upload(queue, picture.lighting, frame.view, extent, light)?;
+            stats.lights = counts.packed;
+            stats.dropped_lights = counts.dropped;
+            stats.lights_out_of_view = counts.out_of_view;
+            light_bytes = bytes;
+        }
 
         bindings.count =
             u32::try_from(self.current_order.len()).map_err(|_| RenderError::SpriteRowCapacity)?;
@@ -699,6 +755,7 @@ impl SpritePass {
         Ok(crate::sprite::graph::SpriteUpload {
             rows: stats.world_upload_rows + uploaded_frame_rows,
             bytes: size_of::<GpuView>()
+                + light_bytes
                 + frame_bytes
                 + stats.world_upload_bytes
                 + stats.order_upload_bytes,
@@ -832,6 +889,7 @@ fn paint_row(mut row: SpriteRow) -> Option<SpriteRow> {
     row.tint = row.tint.map(|value| value.clamp(0.0, 1.0));
     row.flash = [0.0; 4];
     row.additive = 0.0;
+    row.unlit = 0.0;
     Some(row)
 }
 
@@ -936,7 +994,7 @@ fn pack(input: FrameInput, row: SpriteRow, previous: SpritePose) -> GpuRow {
         tint: row.tint,
         flash: row.flash,
         additive: row.additive,
-        padding0: 0,
+        unlit: row.unlit,
         trim_from_pivot: input.offset,
         picture_scale: [1.0; 2],
         picture_offset: [0.0; 2],

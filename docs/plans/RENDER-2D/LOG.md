@@ -568,3 +568,24 @@
   by lantern) for how light falls and glows with no cast shadows, and Celeste's Mirror Temple for pixel art
   that stays crisp inside the light. Sea of Stars and Dead Cells were set aside: their look rests on shadows
   or normal maps, which are not built.
+
+- 2026-12-20 WP12 built. A scene opts in with `SpriteScene::set_lighting(Some(SpriteLighting { sharp, capacity }))`,
+  and each picture gives its `SpritePicture::lighting` (an ambient colour and `SpriteLight`s, each round or with a
+  `SpriteCone`); a row's `unlit` amount skips the multiply. The light pass draws into a half-extent Rgba16Float
+  light buffer, or a full-extent one when `sharp`. The falloff I chose is (1 − t²)², with t running from the inner
+  radius to the radius. A cone uses the same curve on angle, from `CONE_FULL_FRACTION` = 0.5 of its half-angle to
+  the half-angle. The lit 8-bit transfer dithers by ±0.45 of a code. `SpriteView` moved into `sprite/view.wgsl`,
+  shared by both passes, because the one-declaration check refused the copy.
+- 2026-12-20 Verified on mac-metal, both recipes: WP12.1's CPU tests, WP12.2's nine readings and WP12.3, built
+  with and without `creation-counters`. The unlit 2D graph record equals the one taken at `1f83f22d3`, and
+  `./dev check` passes. At half scale the cone-axis reading starts 6 px out, because the buffer's texel centres
+  sit up to 1.5 px off the axis nearer the centre.
+- 2026-12-20 The workspace device count stays at its ratchet of 903. To fit, WP12.2's readings run as one device
+  case in `sprite_colour` and WP12.3 as one in `scene_2d`, because a new test target needs a check with
+  `--test`. Two pairs of device cases that no plan item names alone were also merged, with their assertions
+  unchanged: `sprite_crisp`'s fractional scroll pair and `sprite_order`'s pair. The v1-game capture checkpoint
+  future is boxed, because it grew past Clippy's `large_futures` bound.
+- 2026-12-20 For a planner: WP12.3's check runs without `--features creation-counters`, so as written it doesn't
+  run the creation-counter assertions. The evidence includes a run with the feature. The check should add it,
+  as the other creation-counter items in this plan do. Probably true, not proven: a light whose quad only
+  grazes the view's edge is packed, even when its falloff there rounds to nothing.

@@ -1991,6 +1991,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
                 rows: &picture.rows,
             },
             changes: &picture.changes,
+            lighting: thrum_render::sprite::SpritePictureLighting::default(),
         })
     }
 }

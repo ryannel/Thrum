@@ -153,6 +153,8 @@ pub(crate) enum PipelineRole {
     Sprites,
     /// The interface sprite draw on the 8-bit display image.
     Interface,
+    /// A lit 2D scene's light pass, into its light buffer.
+    SpriteLights,
     /// The display tone stage.
     Display,
     /// Near Sun cascade.
@@ -242,6 +244,7 @@ impl PipelineRole {
             Self::Atmosphere(stage) => ATMOSPHERE_BASE + atmosphere_slot(stage),
             Self::ContributionCompute => 1000,
             Self::Interface => 1001,
+            Self::SpriteLights => 1002,
             Self::Effect(index) => EFFECT_BASE + index,
             Self::AfterOpaque(index) => AFTER_OPAQUE_BASE + index,
             Self::Secondary { view, stage } => {
@@ -387,6 +390,8 @@ pub(crate) enum PassKey {
     NativeProviderBefore(&'static str),
     /// A native provider and its prepared twin, identified by their graph name.
     NativeProvider(&'static str),
+    /// A lit 2D scene's light pass, before the sprite draw.
+    SpriteLights,
     /// The 2D scene's sprite draw.
     Sprites,
     Interface,
@@ -512,6 +517,7 @@ impl PassKey {
             Self::RayStructureBuild => "ray structure build",
             Self::RayReflectionView => "ray traced reflection view",
             Self::NativeProviderBefore(name) | Self::NativeProvider(name) => name,
+            Self::SpriteLights => "sprite lights",
             Self::Sprites => "sprites",
             Self::Interface => "interface stage",
             Self::Readback => "output readback",
@@ -564,7 +570,7 @@ impl PassKey {
             | Self::CombinedVisibility
             | Self::RayReflectionView => TimingCategory::Effects,
             Self::Secondary { .. } => TimingCategory::SecondaryViews,
-            Self::Sprites | Self::Interface => TimingCategory::Sprites,
+            Self::SpriteLights | Self::Sprites | Self::Interface => TimingCategory::Sprites,
             Self::Surface => TimingCategory::Surface,
             Self::CullingStats
             | Self::ContributionUpload
@@ -581,6 +587,7 @@ impl PassKey {
     pub(crate) const fn pipeline_role(self) -> Option<PipelineRole> {
         Some(match self {
             Self::Opaque => PipelineRole::Opaque,
+            Self::SpriteLights => PipelineRole::SpriteLights,
             Self::Sprites => PipelineRole::Sprites,
             Self::Interface => PipelineRole::Interface,
             Self::Display | Self::DisplayReferred => PipelineRole::Display,

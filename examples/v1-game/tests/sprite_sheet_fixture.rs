@@ -449,6 +449,7 @@ impl SceneSource<SourceTick> for Scene {
         Ok(SpritePicture {
             frame: self.sprites(source, alpha, extent)?,
             changes: self.appearance.as_slice(),
+            lighting: thrum_render::sprite::SpritePictureLighting::default(),
         })
     }
 }

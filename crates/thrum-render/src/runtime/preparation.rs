@@ -238,6 +238,7 @@ impl PreparedRenderer {
             Self::ThreeD(_) => 0,
             Self::TwoD(scene) => {
                 2 + u32::from(scene.interface_inputs.is_some())
+                    + u32::from(scene.is_lit())
                     + u32::from(scene.contribution_passes.compute)
                     + u32::try_from(scene.effects.passes.len()).unwrap_or(u32::MAX - 3)
             }

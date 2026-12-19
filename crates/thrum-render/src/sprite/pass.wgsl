@@ -1,10 +1,3 @@
-struct SpriteView {
-    clip_per_world: vec2<f32>,
-    centre_high: vec2<f32>,
-    centre_low: vec2<f32>,
-    alpha: f32,
-    pixels_per_unit: f32,
-}
 struct SpriteRow {
     current: vec4<f32>,
     previous: vec4<f32>,
@@ -16,7 +9,7 @@ struct SpriteRow {
     tint: vec4<f32>,
     flash: vec4<f32>,
     additive: f32,
-    padding0: u32,
+    unlit: f32,
     trim_from_pivot: vec2<f32>,
     picture_scale: vec2<f32>,
     picture_offset: vec2<f32>,
@@ -295,6 +288,11 @@ fn source(row: SpriteRow, frame: SpriteFrameRecord, input: Vertex) -> vec4<f32> 
 }
 
 @fragment fn fragment(input: Vertex) -> @location(0) vec4<f32> {
+    return sprite_colour(input);
+}
+
+// The one sprite shading, shared by the unlit and lit entry points.
+fn sprite_colour(input: Vertex) -> vec4<f32> {
     let row = rows[input.row_index];
     let frame = frames[row.frame];
     let texel = source(row, frame, input);

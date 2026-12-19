@@ -1835,7 +1835,7 @@ impl super::SyntheticTargetInputs {
             PassKey::NativeProvider(_) => Self::bind_native(id, true),
             PassKey::Readback => B::new(id, PassKind::Copy, |frame, pass| frame.copy(pass)),
             PassKey::Surface => Self::surface_binding(graph, id)?,
-            PassKey::DisplayReferred | PassKey::Sprites => {
+            PassKey::DisplayReferred | PassKey::Sprites | PassKey::SpriteLights => {
                 return Err(RenderError::GraphPassMismatch);
             }
         })

@@ -1070,7 +1070,7 @@
     {
       "id": "WP12",
       "name": "A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Submitted pixels match CPU references built from the scene's own colours and the rules of the design's mechanism 10, within one 8-bit code, as the sprite_rows and blend fixtures do. No look is judged here: WP14 judges the lit scene in motion.",
       "items": [
         {
@@ -1078,8 +1078,8 @@
           "statement": "With GPU acquisition forbidden. Of 300 lights given for one picture of a scene that declares 256, the first 256 are packed in the order given and 44 are counted as dropped in the frame's record, and a second picture of 300 reuses the first's storage. A light whose quad lies wholly outside the view is counted as out of view and is not packed, and one that crosses the view's edge is. The record of a light that Rust shares with the shader has the size and offsets of the shader's struct. The lit variant of the sprite shader validates, alone and composed with a game's sprite shader. Guard: CPU tests in thrum-render.",
           "check": "THRUM_FORBID_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/lit_scene_cpu/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP12/wp12.1-cpu.log",
           "verdict": "",
           "review": ""
         },
@@ -1089,8 +1089,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --run-ignored all -E 'test(/lit_scene_on_metal/)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP12/wp12.2-metal.log",
           "verdict": "",
           "review": ""
         },
@@ -1101,8 +1101,8 @@
           "ask": "Read the light pass and the sprite pass. 1. Is light one pass before the sprite pass and one variant of the one sprite draw, with no second sprite path and no pass after it? 2. Does a scene that declares no lighting compile no light term, allocate no buffer and run no light work on the CPU? 3. Does the renderer keep any light, or the ambient colour, from one picture to the next, beyond reused storage? Answer no to this item if it does. 4. Is the dither only in a lit scene's 8-bit transfer, and inside the 0.46 of a code the design names? 5. Was any registered exact baseline, or any Done item's fixture, changed to make this pass?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP12/wp12.3-metal.log, .orchestrate/evidence/RENDER-2D/WP12/wp12.3-metal-creation-counters.log, .orchestrate/evidence/RENDER-2D/WP12/README.md#wp123-asks",
           "verdict": "",
           "review": ""
         }

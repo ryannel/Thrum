@@ -402,6 +402,7 @@ impl SceneSource<Arc<PublicationPage>> for CrowdScene {
                 rows: &self.rows,
             },
             changes: &self.changes,
+            lighting: thrum_render::sprite::SpritePictureLighting::default(),
         })
     }
 }

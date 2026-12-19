@@ -10,6 +10,11 @@
 mod support {
     pub(crate) mod sprite_fixture;
     pub(crate) mod sprite_graph_snapshot;
+    #[expect(
+        dead_code,
+        reason = "the cost case uses a subset of the lit scene fixture"
+    )]
+    pub(crate) mod sprite_lit_fixture;
 }
 use support::{sprite_fixture as fixture, sprite_graph_snapshot as graph_snapshot};
 
@@ -793,5 +798,289 @@ fn float_mode_retires_the_8_bit_attachment_and_only_runs_two_plain_passes() {
         println!(
             "{recipe}: float-only passes {FLOAT_PASSES:?}, 1 slot, HAL counts {counts:?} restored"
         );
+    }
+}
+
+/// WP12.3: a 2D scene that declares no lighting compiles, creates and submits what
+/// it did before lights existed; a lit scene adds one pass, the light pass before
+/// the sprite pass, and creates nothing after its first pictures. The creation
+/// counters need `--features creation-counters`; without it the case proves the
+/// pass lists, the resident storage and the submitted pixels. One device case.
+#[cfg(test)]
+mod lighting {
+    use crate::fixture;
+    use crate::support::sprite_lit_fixture as lit;
+    use std::fmt::Write as _;
+    use thrum_render::{
+        runtime::CaptureLimits,
+        sprite::{SpriteLight, SpriteLighting, SpriteRect, SpriteRow, SpriteScene},
+        synthetic::CaptureSource,
+    };
+
+    /// The unlit 2D graph record of `interface_absent`'s snapshot: pass list, order,
+    /// storage, lifetimes and resident storage for each recipe, display mode and capture.
+    fn snapshot_2d(
+        gpu: &thrum_test_support::Gpu,
+        lighting: Option<SpriteLighting>,
+    ) -> (String, Vec<Vec<String>>) {
+        let mut record = String::new();
+        let mut passes = Vec::new();
+        for recipe in fixture::RECIPES {
+            let (_device, queue, caps) = fixture::metal(gpu, recipe, 1);
+            for format in [fixture::FORMAT, fixture::FLOAT] {
+                let extent = [16, 12];
+                let sheet = fixture::sheet(
+                    [1, 1],
+                    &[255; 4],
+                    &[SpriteRect {
+                        origin: [0; 2],
+                        size: [1; 2],
+                    }],
+                );
+                let mut scene = SpriteScene::new(sheet, 1);
+                scene.set_lighting(lighting);
+                let source = fixture::Scene::new(vec![SpriteRow::new(0, [0.0; 2])], 1);
+                let mut host =
+                    fixture::host_for_format(&caps, &queue, extent, source, scene, format);
+                for capture in [
+                    None,
+                    Some(CaptureSource::Sdr),
+                    Some(CaptureSource::SceneLinear),
+                ] {
+                    if let Some(capture) = capture {
+                        host.enable_submitted_capture_from(1, CaptureLimits::default(), capture)
+                            .expect("prepare the captured graph");
+                    }
+                    let graph = host
+                        .scene_graph_variant(capture.is_some())
+                        .expect("prepared 2D graph");
+                    writeln!(record, "2D {recipe} {format:?} {capture:?}").expect("write");
+                    writeln!(
+                        record,
+                        "{:?} order={:?} slots={}",
+                        graph.pass_names().collect::<Vec<_>>(),
+                        graph.pass_order,
+                        graph.transient_slots
+                    )
+                    .expect("write");
+                    writeln!(
+                        record,
+                        "storage={:?}\nlifetimes={:?}",
+                        graph.attachment_storage, graph.lifetimes
+                    )
+                    .expect("write");
+                    writeln!(record, "{}", host.storage_report()).expect("write");
+                    passes.push(graph.pass_names().map(str::to_owned).collect());
+                    #[cfg(feature = "creation-counters")]
+                    {
+                        let counts = host.creation_report();
+                        let light = |label: &str| label.contains("light");
+                        assert_eq!(
+                            lighting.is_some(),
+                            counts.pipelines.iter().any(|row| light(row.label))
+                                || counts.named_pipelines.keys().any(|label| light(label)),
+                            "{recipe} {format:?}: a light pipeline exactly when the scene is lit"
+                        );
+                    }
+                    host.disable_submitted_capture();
+                }
+            }
+        }
+        (record, passes)
+    }
+
+    fn lighting_costs_nothing_unasked_in_the_pass_list_and_storage() {
+        let Some(gpu) = thrum_test_support::gpu("lighting absent", Some(wgpu::Backend::Metal))
+        else {
+            return;
+        };
+        let (revision, expected) = include_str!("fixtures/lighting_absent.txt")
+            .split_once('\n')
+            .expect("baseline revision and graph records");
+        // The commit before RENDER-2D WP12, in both display modes and every capture.
+        assert_eq!(revision, "1f83f22d3");
+        let (unlit, unlit_passes) = snapshot_2d(&gpu, None);
+        for (line, (before, after)) in expected.lines().zip(unlit.lines()).enumerate() {
+            assert_eq!(before, after, "an unlit 2D scene's record, line {line}");
+        }
+        assert_eq!(expected.lines().count(), unlit.lines().count());
+        assert!(
+            !unlit.contains("light"),
+            "no light buffer or storage unasked"
+        );
+
+        let (lit_record, lit_passes) = snapshot_2d(&gpu, Some(SpriteLighting::default()));
+        assert_eq!(lit_passes.len(), unlit_passes.len());
+        for (lit, unlit) in lit_passes.iter().zip(&unlit_passes) {
+            let mut expected = unlit.clone();
+            let sprites = expected
+                .iter()
+                .position(|pass| pass == "sprites")
+                .expect("a sprite pass");
+            expected.insert(sprites, "sprite lights".to_owned());
+            assert_eq!(
+                lit, &expected,
+                "one pass more, the light pass, before the sprite pass"
+            );
+        }
+        // The 16 by 12 view's light buffer is half its extent on each axis.
+        assert!(lit_record.contains("sprite light buffer Rgba16Float 8x6"));
+        assert!(lit_record.contains("sprite lights bytes=12288"));
+        println!(
+            "an unlit scene's record equals the record at {revision}; a lit scene adds the light pass"
+        );
+    }
+
+    fn lighting_costs_nothing_unasked_and_dithers_only_a_lit_scene() {
+        for recipe in fixture::RECIPES {
+            let Some(opened) = fixture::open("lighting absent dither", recipe) else {
+                return;
+            };
+            // A flat colour 0.4 of a code above code 100 shows a dither where there is one.
+            let tint = ((100.4_f32 / 255.0 + 0.055) / 1.055).powf(2.4);
+            let mut source = lit::Lit::new([1.0; 3], Vec::new());
+            let mut flat = lit::block(lit::WHITE_FRAME, [80, 8], [120, 56], 1);
+            flat.tint = [tint, tint, tint, 1.0];
+            source.base.rows.push(flat);
+            let mut codes = Vec::new();
+            for lighting in [None, lit::lighting(false)] {
+                let mut host = lit::host(
+                    &opened.capabilities,
+                    &opened.queue,
+                    source.clone(),
+                    lighting,
+                    fixture::FORMAT,
+                );
+                let image = lit::codes(&mut host, &opened.device);
+                // The aligned card and swatches still leave their source texels.
+                for i in 0..256 {
+                    let [x, y] = [
+                        lit::CARD_AT[0][0] + 2 * (i % 16),
+                        lit::CARD_AT[0][1] + 2 * (i / 16),
+                    ];
+                    assert_eq!(
+                        image.at([x, y]),
+                        lit::card_texel(i),
+                        "{recipe} {lighting:?}"
+                    );
+                }
+                let flat: Vec<_> = (10..54)
+                    .flat_map(|y| (82..118).map(move |x| [x, y]))
+                    .map(|pixel| image.at(pixel)[0])
+                    .collect();
+                codes.push(flat);
+            }
+            assert!(
+                codes[0].iter().all(|&code| code == 100),
+                "{recipe}: a scene with no lighting submits no dither"
+            );
+            let raised = codes[1].iter().copied().filter(|code| *code == 101).count();
+            assert!(
+                codes[1].iter().all(|&code| code == 100 || code == 101)
+                    && raised > codes[1].len() / 4,
+                "{recipe}: the lit scene's dither rounds some of the flat colour up ({raised})"
+            );
+            println!(
+                "{recipe}: unlit flat colour all code 100; lit {raised} of {} at 101",
+                codes[1].len()
+            );
+        }
+    }
+
+    #[cfg(feature = "creation-counters")]
+    #[derive(Debug, PartialEq, Eq)]
+    struct Live([isize; 8], u64);
+
+    #[cfg(feature = "creation-counters")]
+    fn live(host: &lit::LitHost, device: &wgpu::Device) -> Live {
+        let hal = device.get_internal_counters().hal;
+        let pipelines = host
+            .creation_report()
+            .pipelines
+            .iter()
+            .map(|row| row.render + row.compute + row.mesh)
+            .sum();
+        Live(
+            [
+                hal.buffers.read(),
+                hal.textures.read(),
+                hal.texture_views.read(),
+                hal.bind_groups.read(),
+                hal.render_pipelines.read(),
+                hal.compute_pipelines.read(),
+                hal.shader_modules.read(),
+                hal.samplers.read(),
+            ],
+            pipelines,
+        )
+    }
+
+    fn lighting_costs_nothing_unasked_when_lights_appear_multiply_or_change() {
+        for recipe in fixture::RECIPES {
+            let Some(opened) = fixture::open("lit scene creates nothing in play", recipe) else {
+                return;
+            };
+            let mut host = lit::host(
+                &opened.capabilities,
+                &opened.queue,
+                lit::Lit::new(lit::AMBIENT, Vec::new()),
+                lit::lighting(false),
+                fixture::FORMAT,
+            );
+            let output = fixture::drawable(&opened.device, lit::EXTENT);
+            let picture = |host: &mut lit::LitHost| {
+                fixture::submit(host, &output, lit::EXTENT);
+                let samples = fixture::drain(host);
+                samples
+                    .last()
+                    .and_then(|sample| sample.sprites)
+                    .expect("a sprite frame record")
+            };
+            for _ in 0..3 {
+                picture(&mut host);
+            }
+            #[cfg(feature = "creation-counters")]
+            let first = live(&host, &opened.device);
+            let storage = host.storage_report();
+            // The first light appears.
+            host.source_mut().lights = vec![lit::light_at(lit::LIGHT_PIXEL, [1.0; 3], 10.0, 2.0)];
+            assert_eq!(picture(&mut host).lights, 1);
+            // The lights go from 1 to 256, all in view.
+            host.source_mut().lights = (0..256)
+                .map(|index| {
+                    SpriteLight::point(
+                        [
+                            f64::from(index % 32) * 3.0 - 48.0,
+                            f64::from(index / 32) * 6.0 - 24.0,
+                        ],
+                        [0.1, 0.08, 0.05],
+                        4.0,
+                    )
+                })
+                .collect();
+            let stats = picture(&mut host);
+            assert_eq!((stats.lights, stats.dropped_lights), (256, 0));
+            // The ambient colour changes.
+            host.source_mut().ambient = [0.6, 0.1, 0.05];
+            picture(&mut host);
+            assert_eq!(host.storage_report(), storage);
+            #[cfg(feature = "creation-counters")]
+            {
+                assert_eq!(live(&host, &opened.device), first, "{recipe}");
+                let report = host.creation_report();
+                assert_eq!(
+                    report.violations, 0,
+                    "{recipe}: no pipeline after readiness"
+                );
+            }
+            println!("{recipe}: lights 0 → 1 → 256 and a new ambient colour created nothing");
+        }
+    }
+
+    #[test]
+    fn lighting_costs_nothing_unasked() {
+        lighting_costs_nothing_unasked_in_the_pass_list_and_storage();
+        lighting_costs_nothing_unasked_and_dithers_only_a_lit_scene();
+        lighting_costs_nothing_unasked_when_lights_appear_multiply_or_change();
     }
 }
