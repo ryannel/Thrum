@@ -2187,6 +2187,210 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP25",
+      "name": "An agent with no Thrum history builds a 2D game from one book that matches today's SDK, read through llms.txt from the installed tool",
+      "status": "not_started",
+      "quality_bar": "Stripe's llms.txt documentation and the tested examples of The Rust Programming Language: every public name and command of the installed SDK is taught in a chapter whose code compiles, the docs an agent reads are those of its own tool version, and nothing in them names a command or a type that does not exist.",
+      "items": [
+        {
+          "id": "WP25.1",
+          "statement": "Every public name of thrum (built with its play, ui, sound, multiplayer and dev features), every thrum command and flag, every thrum mcp tool and argument, every thrum new template and every Cargo feature of the SDK is named in a chapter of the book, or in the book's reference-only list with a reason, and that list holds no name the SDK lacks. Every Rust block in a chapter compiles against the SDK at HEAD, every thrum command line in a chapter is accepted by the tool's own argument parser, and every MCP call a chapter shows validates against the tool's schema. No chapter names an engine crate beneath the SDK: the only workspace packages a chapter names are the SDK's and the tool's. Four planted controls each fail and name the page or the name: a public item added to the SDK that no chapter names, a compiled block using a type the SDK no longer has, a command line with an unknown flag, and an MCP call with an unknown argument. Guard: coverage, compile, command and schema checks in test_sdk_guides.py, run by ./dev check-docs and by ./dev check when a change reaches the SDK crate, the tool or the book.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_sdk_guides.Coverage && python3 scripts/test_sdk_guides.py --compile",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "reads": [
+            "docs/",
+            "scripts/",
+            "crates/",
+            "tools/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ]
+        },
+        {
+          "id": "WP25.2",
+          "statement": "llms.txt and llms-full.txt are generated and tracked in the book's folder. llms.txt follows the llms.txt convention: a title, a one-paragraph summary, then every chapter once, in the book's order, with a one-line description and a link to its Markdown. llms-full.txt holds every chapter in that order, then the reference: each public item's signature, doc comment and example. ./dev check-docs refuses either file when it differs from a fresh generation, shown by three controls: an edited chapter, a renamed public item and a changed doc comment. The installed thrum tool prints llms.txt, any one chapter and llms-full.txt of its own version with no network and no engine checkout, byte-equal to the tracked files of the commit it was built from, and refuses an unknown chapter with the list of chapters. Every template's AGENTS.md opens by naming that command, then thrum check and thrum mcp. Guard: generation, staleness and template checks in test_sdk_guides.py and the tool's CPU tests. Record: both files' sizes in bytes and lines.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_sdk_guides.Llms && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^book::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::/)' --no-tests=fail && ./dev check-docs",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "reads": [
+            "docs/",
+            "scripts/",
+            "crates/",
+            "tools/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ]
+        },
+        {
+          "id": "WP25.3",
+          "statement": "The book is the chapters its contents page lists, and it stands on its own: no chapter links outside the book, shown by planted controls for a link into docs/plans/, a link into docs/design/ and a link to a repository path outside docs/sdk/. A page in docs/sdk/ that teaches engine crates (water.md and rain.md today) is no chapter: the contents, llms.txt and llms-full.txt leave it out, it is on the check's list of engine pages, and a page that is neither a chapter nor on that list fails with a message saying to add it to one. Each of seam ruling 15's engine guides (docs/SPRITE-SHEETS.md, docs/SPRITE-SCENES.md, docs/GAME-INTERFACE.md, docs/SOUND.md, docs/SIM3D.md, docs/SESSION.md, docs/SIM2D-RULES.md and docs/TRANSPORT.md) and docs/MATCH-HOSTING.md opens with the line sending a game maker to the book, and README.md's game-maker path goes to the book alone. Guard: Book.test_standalone_book in test_sdk_guides.py.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_sdk_guides.Book.test_standalone_book",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "reads": [
+            "docs/",
+            "scripts/",
+            "README.md"
+          ]
+        },
+        {
+          "id": "WP25.4",
+          "statement": "In an isolated folder with no engine checkout and no copy of the book, a fresh agent session commissioned by the lead, given only the installed thrum tool and a one-paragraph request, makes a new 2D game with thrum new (not Rockfall, Skylark or the crowd) and then makes a requested gameplay change. It reads Thrum's docs only through the game's AGENTS.md and the tool's own docs command. The game passes thrum check, builds, passes its headless TestGame test and gives an offscreen thrum shot picture, before the change and after it. The record lists every command the tool refused and every compile error, and none came from a command, name or signature used as the book gives it. Record: the transcript, the file-access log, the game at both stages, and the turns and elapsed time to the first passing thrum check, the first picture and the finished change, with no speed gate.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "The fresh agent is a separate session commissioned by the lead for this item, never the builder and not you. From the retained transcript and file-access log: did it read only the game thrum new made, the tool's own docs output and the tool's commands, with no read of the engine's source in a checkout or in Cargo's copy of it? Any such read fails the item. Did any refused command or compile error come from following the book as written? One that did fails the item. Then rerun thrum check, cargo test and thrum shot on the retained game yourself at both stages: do they pass and match the request? If a command or name the record used has changed since the run's commit, return could_not_judge and name it so the lead commissions a fresh run.",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP97",
+      "name": "The book is a website with Rockfall and Skylark playable in their chapters",
+      "status": "not_started",
+      "quality_bar": "The Rust Programming Language book and MDN's interactive pages: one static site folder that any plain server hosts, readable at desktop and phone widths, with Rockfall and Skylark playable right inside their chapters.",
+      "items": [
+        {
+          "id": "WP97.1",
+          "statement": "The book builds into one static site folder: every chapter as a page and as the Markdown file llms.txt links, the generated API reference beside them, and llms.txt and llms-full.txt at its root, byte-equal to the tracked files. No link in a built page points into the repository or to a file outside the folder, and the links to other websites are listed. The engine pages of docs/sdk/ are absent. Record: the site's manifest with each page's path and hash, and the link scan.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP97/check.py site",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP97.2",
+          "statement": "Served by a plain static server from an isolated copy of the built folder, the site opens in Chrome with working navigation across the chapters and the API reference, and the Rockfall and Skylark chapters embed those games' thrum export --web builds, where each starts, draws on hardware WebGPU and answers the player's keys. Record: the Chrome navigation check, and page and T2 captures of Rockfall and Skylark in play inside their pages.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP97/check.py playable-book",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Open the served site in Chrome at 1440 px and at 390 px wide, on the contents page, the Rockfall and Skylark chapters, one long chapter and one reference page, and play each game for a minute. First, of the whole: would this site pass beside The Rust Programming Language book and MDN's interactive guides as a place to learn an engine? 1. Do the contents, prose, code blocks and reference links read cleanly at both widths, with no clipped code and no overlapping navigation? 2. Does every link you follow stay in the site and arrive? 3. Do Rockfall and Skylark start inside their pages, draw, and answer the keys without the page scrolling under them? 4. Can you scroll past a running game and come back with the page still usable?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP85",
+      "name": "An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory",
+      "status": "not_started",
+      "quality_bar": "Chrome DevTools' performance panel and RenderDoc's per-event timings, for an agent: one submitted frame explains its own cost in numbers, each measured span is counted once, and a measurement that is missing gives its reason instead of a zero.",
+      "items": [
+        {
+          "id": "WP85.1",
+          "statement": "From recorded frame samples and rule profiles, the frame cost report reproduces each source number unrounded and joins it to its own submission: a report asked for by session and submission never carries another submission's numbers, shown with three submissions that complete out of order. Rule times and a named remainder sum to the tick's host time, and host steps are never added into GPU time. The report tells apart a pass that ran and was timed (zero included), a pass declared and not run, a pass run without a timer and a clear, and tells apart GPU time not requested, an adapter with no timestamp queries and a timing fault. A picture that served no tick reports no rule time. Each resident sheet page counts once however many sprites and interface nodes use it. Culling and every 3D section read inapplicable, with the reason. An unknown or expired submission is refused. With no report asked for the game does no report work, by a count of that work. Guard: CPU report tests in the SDK crate and the tool.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^frame_costs::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^frame_costs_cli::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP85.2",
+          "statement": "On a held tick of a small 2D fixture game on offscreen Metal, thrum mcp and the installed tool replaying a saved recording to the same tick each return the report for the submission whose picture they return, with GPU pass times present. Host steps sum to no more than the wall time, and pass times with the uncovered part sum to the timed span within timestamp precision. Three known changes each move the number that measures them: a rule given more work raises that rule's time, twice the sprites doubles the world rows, and a stack of full-screen sprites raises shaded pixels by the stack's area. A second sheet adds its pages' bytes once, and a second sprite on the same sheet adds none. Asking for the report changes no pixel of the picture, the tick or the world digest. Record: the reports, the report's own cost and the Mac's load, with no speed gate.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP85/check.py mac-costs",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP85.3",
+          "statement": "In hardware Chrome WebGPU through thrum mcp, the same fixture and tick give a report with the same sections and the same row and draw counts as the Mac's, and the same three known changes move the same numbers. Where Chrome grants no timestamp queries, GPU time reads unavailable with that reason and every other section is still filled. A software adapter is refused. Record: the reports and the adapter's capabilities.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP85/check.py chrome-costs",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP79",
+      "name": "An agent sees which entity and sprite layer drew each pixel of a 2D frame, with and without the interface",
+      "status": "not_started",
+      "quality_bar": "RenderDoc's texture viewer and Godot's 2D debug draw modes, for an agent: each layer is drawn by the GPU from the very rows the picture submitted and names the view and submission it belongs to, and a layer the scene cannot give says why.",
+      "items": [
+        {
+          "id": "WP79.1",
+          "statement": "The layer list names colour, world, interface and identity as available for a 2D scene, and depth, normals, shadow, motion, reflection and water as unavailable, each with its reason. Identity codes round-trip for every row up to the scene's row capacity, and the table kept for a submission names each row's author, sprite layer, sort value, sheet and frame. Layers are refused, each with its own code, for a session that is not held, for a match, for a submission whose table has expired, and for a view or device that changed since the picture. Asking for an unknown layer names the layers there are. With no layer asked for a picture keeps no table and does no layer work, by a count of that work. Guard: CPU layer tests in the SDK crate and the tool.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^frame_layers::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^frame_layers_cli::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP79.2",
+          "statement": "On a held tick of a 2D fixture on offscreen Metal, with the camera off-centre and zoomed and an output extent other than the default, thrum mcp and the installed tool on a saved recording each return the colour, world and identity pictures of one submission. Against the fixture's authored rectangles: inside the overlap of two sprites on different sprite layers identity names the upper, and outside it the lower; two sprites on one layer follow their sort value; a sprite's transparent hole names what lies behind it; a level tile names its level and cell; background names nothing; a pixel on a smooth sprite's soft edge is marked soft and a pixel inside it is not; a sprite drawn through the game's shader hook is marked; and world differs from colour exactly where the interface panel painted, with identity still naming the sprite under the panel. The colour picture read again afterwards is byte-identical, the tick and world digest are unchanged, and the frame function has not run again. A resize between the picture and its layers is refused as stale. Record: the pictures and tables, and the bytes and time the layers took.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP79/check.py mac-layers",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "ask": "Are the world and identity pictures drawn by the GPU's sprite pass from the rows the colour picture submitted, kept at submission, with no CPU replay of draw order and no second run of the rules or the frame function? Answer no if either is false, or if SpritePass, the T2 tap or the frame runtime was changed to do it, because no seam ruling allows that change.",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP79.3",
+          "statement": "In hardware Chrome WebGPU through thrum mcp, the same fixture, tick and view give colour, world and identity pictures that pass the same comparisons against the authored rectangles as WP79.2, and the identity table equals the Mac's row for row. A software adapter is refused. Record: the pictures and tables, and the bytes and time the layers took.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP79/check.py chrome-layers",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP80",
+      "name": "An agent follows a pixel of a 2D game back to the entity, prefab, sprite or tile that drew it, and finds an entity on screen",
+      "status": "not_started",
+      "quality_bar": "The browser inspector's element picker and Unity's scene picking: a pixel names what drew it and where that was authored, the answer survives the thing moving or the draw order changing, and a stale question is refused, never answered from another frame.",
+      "items": [
+        {
+          "id": "WP80.1",
+          "statement": "A pick maps a top-left output pixel through the submission's recorded view, zoom, extent and scale to a world point in the game's units, and that point projects back to the same pixel, for an off-centre zoomed camera at three output extents. Resolving an identity code through a submission's table gives, for an entity, its stable ID, prefab, sprite layer, sort value, sheet, frame and the sprite's source file under assets/; for a tile, its level file, cell and tile name; and for a burst, its effect and where it was emitted. Interface nodes whose drawn bounds hold the pixel are listed front first with kind, label and bounds. A pixel outside the picture, a pick on an expired table and a pick with another submission's table are each refused with their own code, the last even when the row's slot was reused. Guard: CPU pick tests in the SDK crate and the tool.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^pixel_source::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^pixel_source_cli::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP80.2",
+          "statement": "On offscreen Metal through thrum mcp and the installed tool on a saved recording, picks on WP79's fixture name the authored thing at each of its marked pixels: the upper and the lower sprite, the thing behind a transparent hole, a level tile, a burst, a sprite under the interface panel together with the panel's node, and background as nothing. Each pick's world point lies inside the authored rectangle it names. Asked by stable ID after the entity moves, after it changes sprite layer and after an earlier entity is spawned so the rows reorder, the tool returns the same entity with its new drawn bounds and its count of visible pixels, and a pick at the centre of those bounds names it again. Fully covered by another sprite it reports no visible pixel, outside the view it reports off screen, and despawned it reports removed. Record: the picks, pictures and tables.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP80/check.py mac-picks",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP80.3",
+          "statement": "In hardware Chrome WebGPU through thrum mcp, picks at the same marked pixels of the same fixture name the same authored things as WP80.2, and the same entity is followed by stable ID through the same move, layer change and reorder, and reported covered, off screen and removed. A software adapter is refused. Record: the picks, pictures and tables.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP80/check.py chrome-picks",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP47",
       "name": "A rule that only enables, disables or moves an entity cannot make the next rule alias a component, and a game steps again after a level callback is refused",
       "status": "in_progress",
@@ -2756,48 +2960,6 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP25",
-      "name": "A game maker reads one book that stands on its own, with the kit games playable in it and llms.txt",
-      "status": "not_started",
-      "quality_bar": "The Rust Programming Language book, MDN interactive pages and Stripe's llms.txt documentation: one standalone static site with zero links into internal engine plans or designs, Rockfall and Skylark playable right inside their tutorial chapters, and complete generated llms.txt / llms-full.txt files kept current by check-docs.",
-      "items": [
-        {
-          "id": "WP25.1",
-          "statement": "The book under docs/sdk/ builds into a standalone site folder with the generated API reference beside it; every chapter's code blocks compile and every command is an accepted thrum command; the link guard refuses any link into docs/plans/ or docs/design/ (with a planted control); each of seam ruling 15's engine guides (docs/SPRITE-SHEETS.md, docs/SPRITE-SCENES.md, docs/GAME-INTERFACE.md, docs/SOUND.md, docs/SIM3D.md, docs/SESSION.md, docs/SIM2D-RULES.md and docs/TRANSPORT.md) plus docs/MATCH-HOSTING.md opens with the line sending a game maker to the book and README.md's game-maker path goes to the book alone; llms.txt lists every book page once and llms-full.txt equals the generated reference with staleness refused in ./dev check-docs; and every template's AGENTS.md points to the book, llms.txt, llms-full.txt and thrum mcp. Guard: book build, compile, link, entry-point and staleness checks in test_sdk_guides.py and check-docs.",
-          "check": "PYTHONPATH=scripts python3 -m unittest test_sdk_guides.Book.test_standalone_book && python3 scripts/test_sdk_guides.py --compile && ./dev check-docs",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP25.2",
-          "statement": "Served by a plain static server from an isolated copy of the built book folder, the book site opens in Chrome with working navigation across chapters and the API reference, and embeds the --web exports of Rockfall and Skylark directly inside their pages where both start, render on hardware WebGPU and respond to player input. Record: static book build manifest, Chrome navigation check, and page + T2 captures of embedded Rockfall and Skylark in play.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP25/check.py playable-book",
-          "lock": "chrome",
-          "inspect": "First, of the whole: would the built book site and its embedded playable games pass alongside The Rust Book and MDN's interactive guides? 1. Are the table of contents, prose, code blocks and API reference links clean and readable at desktop and narrow widths, with zero broken links or references to internal engine plans? 2. Do Rockfall and Skylark load cleanly inside their book pages and steer smoothly in Chrome without layout clipping or page-scroll capture bugs?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP25.3",
-          "statement": "In an isolated folder with no engine checkout, a separate fresh agent session commissioned by the lead reads only the built book folder (including llms.txt and llms-full.txt) and uses the installed thrum tool to create a new 2D game (not Rockfall, Skylark or the crowd) and then implement a requested gameplay change from the book alone; the resulting game passes thrum check, builds, passes its headless TestGame test and produces an offscreen thrum shot image.",
-          "ask": "The fresh agent is a separate session commissioned by the lead for this item, never the builder and not you. From the retained lead-commissioned transcript and file-access log: did the agent stay strictly within the built book site, the template generated by thrum new and the installed thrum commands, without opening crates/, tools/, docs/design/ or docs/plans/? Any outside read fails the item. Then rerun thrum check, cargo test and thrum shot on the retained game yourself: do both the initial game and the requested change pass and match the prompt? If a book command or API the record used has changed since the run's commit, return could_not_judge and name it so the lead commissions a fresh run.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
       "id": "WP4",
       "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
       "status": "not_started",
@@ -3350,13 +3512,13 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP85",
-      "name": "A maker sees which systems took time, held memory and culled work in one frame",
+      "id": "WP96",
+      "name": "A maker sees which terrain, plant, water, sky and shadow systems took time, held memory and culled work on the walk",
       "status": "parked",
       "quality_bar": "The same submitted frame explains its costs in game code and replay JSON. Each measured span and each allocation reconciles once.",
       "items": [
         {
-          "id": "WP85.1",
+          "id": "WP96.1",
           "statement": "Independently recompute the report for nested same-system passes, cross-system overlap, touching intervals, a fused pass, a gap and an unknown owner. Check exclusive ranking and span conservation separately on host and GPU. Reject reversed endpoints, stale generations and swapped submissions. Distinguish missing timing, skipped work, measured zero and unavailable queue delay. Verify shared mips, terrain components and retiring allocations count once through eviction.",
           "check": "python3 scripts/sdk_landscape.py frame_costs cpu",
           "target": "mac-metal",
@@ -3364,7 +3526,7 @@
           "evidence": ""
         },
         {
-          "id": "WP85.2",
+          "id": "WP96.2",
           "statement": "Use the documented game reader and installed replay JSON on the same small moving route with terrain, plants, water, sky and shadows. Reconcile submissions, exclusive and shared costs against raw intervals, residency against distinct live resources and per-view candidate, kept and rejected counts against known in-view and outside groups. Change camera without eviction, then replace a resident product. Check Direct, a culled view, transition overlap and an inactive reflection. Compare timing-only and image runs, quality, bounded storage, lag and disabled work. Record load without a speed gate. Require Portable Metal timestamps and two outstanding submissions with delayed completion.",
           "check": "python3 scripts/sdk_landscape.py frame_costs mac",
           "target": "mac-metal",
@@ -3373,7 +3535,7 @@
           "lock": "gpu"
         },
         {
-          "id": "WP85.3",
+          "id": "WP96.3",
           "statement": "Use the documented game reader and installed replay JSON on the same small moving route with terrain, plants, water, sky and shadows. Reconcile submissions, exclusive and shared costs against raw intervals, residency against distinct live resources and per-view candidate, kept and rejected counts against known in-view and outside groups. Change camera without eviction, then replace a resident product. Check Direct, a culled view, transition overlap and an inactive reflection. Compare timing-only and image runs, quality, bounded storage, lag and disabled work. Record load without a speed gate. Check hardware WebGPU capability reasons when timestamps are unavailable.",
           "check": "python3 scripts/sdk_landscape.py frame_costs web",
           "target": "chrome-webgpu",
@@ -3382,9 +3544,10 @@
           "lock": "chrome"
         }
       ],
-      "park_reason": "Link the frame runtime, CREATOR, CONTENT-LOOP, COOKED-DRAW, TERRAIN, VEGETATION and CULLING deliveries listed under WP85 before release.",
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "park_reason": "Waits on WP73 and WP77 here, on COOKED-DRAW WP7 for sampled texture totals, and on deliveries no module has planned yet: begin and end times and a system owner for each pass from the frame timing feed, resident bytes by owner for meshes, terrain and instances, terrain tile and plant cell decisions for each view, and culled counts by kind. Already landed: pass durations with not-run, unmeasured and cleared passes, host steps, ordered delayed timing reports, camera culling counts with their mode and reason, and the drawn content's identity. Reopen with a depends_on on each provider work package once the lead has them planned.",
+      "depends_on": [
+        "COOKED-DRAW:WP7"
+      ]
     },
     {
       "id": "WP78",
@@ -3557,13 +3720,13 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP79",
-      "name": "An agent inspects the layers of a submitted frame",
+      "id": "WP94",
+      "name": "An agent inspects the depth, identity, surface, shadow, motion and reflection layers of a 3D frame on the walk",
       "status": "parked",
       "quality_bar": "Layer contents identify the actual sample and view. Missing observations have an explicit cause.",
       "items": [
         {
-          "id": "WP79.1",
+          "id": "WP94.1",
           "statement": "Request depth, object IDs, surface and water masks, normals, shadow, motion and reflection contributions on the timed walk. Require depth and IDs. Match advertised supported layers to provider records, units, validity and dimensions. Test sloping ground, a dry and wet probe, moving caster and reflected-only object for applicable layers. Verify unavailable reasons against effective capabilities. Reject swapped view and discarded frame. Measure staging and disabled capture work.",
           "check": "python3 scripts/sdk_landscape.py layers mac",
           "target": "mac-metal",
@@ -3572,7 +3735,7 @@
           "lock": "gpu"
         },
         {
-          "id": "WP79.2",
+          "id": "WP94.2",
           "statement": "Request depth, object IDs, surface and water masks, normals, shadow, motion and reflection contributions on the timed walk. Require depth and IDs. Match advertised supported layers to provider records, units, validity and dimensions. Test sloping ground, a dry and wet probe, moving caster and reflected-only object for applicable layers. Verify unavailable reasons against effective capabilities. Reject swapped view and discarded frame. Measure staging and disabled capture work.",
           "check": "python3 scripts/sdk_landscape.py layers web",
           "target": "chrome-webgpu",
@@ -3581,18 +3744,16 @@
           "lock": "chrome"
         }
       ],
-      "park_reason": "Link T2-CAPTURE layer delivery and visible sample producers listed in the design before release.",
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "park_reason": "Waits on WP77 here and on deliveries no module has planned yet: T2-CAPTURE readbacks of depth and identity layers tied to the submitted frame through discard, resize and device loss; visible identity, surface and normal outputs from COOKED-DRAW, TERRAIN and VEGETATION; and wet coverage and reflection contributions from WATERS. Already landed: submitted colour stages with frame identity, each frame's render scale and jitter, the ground selection reader (TERRAIN WP5) and Sun cascade coverage for main and mirror views (SCENE-VIEWS WP5). Reopen with a depends_on on each provider work package once the lead has them planned."
     },
     {
-      "id": "WP80",
-      "name": "An agent follows a pixel back to the authored instance",
+      "id": "WP95",
+      "name": "An agent follows a pixel of the valley back to its plant, river reach or ground cell, and inspects a join up close",
       "status": "parked",
       "quality_bar": "Identity survives draw reordering, streaming and distance changes. World points reproject to the recorded samples. The valley\u2019s sections.jpg middle view exposes daylight at a separated join that the flanking views hide. neck.jpg shows continuous contact. Use independent split and attached controls.",
       "items": [
         {
-          "id": "WP80.1",
+          "id": "WP95.1",
           "statement": "At both Trail samples verify pixel, sample, world ray origin, hit, winning primitive, actual LOD and ambiguity against submitted records. Use the public pick at an interior pool pixel above a known submerged cell and on nearby exposed gravel. Require the water surface point with the authored reach key and source hash, and the gravel point with its terrain cell, respectively. Check a refined cell resolves to its patch and subcell. Pick overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check points against known surface landmarks and reprojection with origin and jitter. Match instance author ID, source hash, mesh, material, residency, tier and fallback to actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
           "check": "python3 scripts/sdk_landscape.py pixel_source mac",
           "target": "mac-metal",
@@ -3604,7 +3765,7 @@
           "review": ""
         },
         {
-          "id": "WP80.2",
+          "id": "WP95.2",
           "statement": "At both Trail samples verify pixel, sample, world ray origin, hit, winning primitive, actual LOD and ambiguity against submitted records. Use the public pick at an interior pool pixel above a known submerged cell and on nearby exposed gravel. Require the water surface point with the authored reach key and source hash, and the gravel point with its terrain cell, respectively. Check a refined cell resolves to its patch and subcell. Pick overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check points against known surface landmarks and reprojection with origin and jitter. Match instance author ID, source hash, mesh, material, residency, tier and fallback to actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
           "check": "python3 scripts/sdk_landscape.py pixel_source web",
           "target": "chrome-webgpu",
@@ -3616,7 +3777,7 @@
           "review": ""
         },
         {
-          "id": "WP80.3",
+          "id": "WP95.3",
           "statement": "Restore the trial canopy by ID under translation, yaw and scale with local eye and target, 0.51 m grazing distance and 0.01 m near plane. Reopen after reorder and a root move. Compare actual projections and paired context and isolated crops across two distinct wind phases and a detail switch including transition. Independently tally winning primitive samples against main and Sun depth and IDs, actual LOD contributions and wind records. Include a context occluder, hidden primitive, attached control and resolvable split in both projections. Refuse missing ID, coincident points and clipping near plane.",
           "check": "python3 scripts/sdk_landscape.py close_join mac",
           "target": "mac-metal",
@@ -3628,7 +3789,7 @@
           "review": ""
         },
         {
-          "id": "WP80.4",
+          "id": "WP95.4",
           "statement": "Restore the trial canopy by ID under translation, yaw and scale with local eye and target, 0.51 m grazing distance and 0.01 m near plane. Reopen after reorder and a root move. Compare actual projections and paired context and isolated crops across two distinct wind phases and a detail switch including transition. Independently tally winning primitive samples against main and Sun depth and IDs, actual LOD contributions and wind records. Include a context occluder, hidden primitive, attached control and resolvable split in both projections. Refuse missing ID, coincident points and clipping near plane.",
           "check": "python3 scripts/sdk_landscape.py close_join web",
           "target": "chrome-webgpu",
@@ -3640,9 +3801,7 @@
           "review": ""
         }
       ],
-      "park_reason": "Link WP79, APPLE-PRESENTATION sample mapping and the VEGETATION and Sun close inspection deliveries in the design before release.",
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "park_reason": "Waits on WP94 and on deliveries no module has planned yet: VEGETATION's submitted primitive, detail and wind records for one instance with pinned selection, Sun depth and caster samples tied to the main submission (T2-CAPTURE and ATMOSPHERE), and motion validity from APPLE-PRESENTATION. Reopen with a depends_on on each provider work package once the lead has them planned."
     },
     {
       "id": "WP81",
@@ -3702,7 +3861,7 @@
         "CONTENT-LOOP:WP18",
         "CONTENT-LOOP:WP19"
       ],
-      "park_reason": "Release after WP79\u2013WP81 and linked VEGETATION, shadow and reflected-view invalidation deliveries.",
+      "park_reason": "Release after WP94, WP95 and WP81, and linked VEGETATION, shadow and reflected-view invalidation deliveries.",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
     },

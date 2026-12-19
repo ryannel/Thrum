@@ -1776,3 +1776,35 @@ renderer it is a frame row. Defined in
   (Godot's `_draw`, MonoGame's `SpriteBatch.Draw`).
 
 Proposed: the planner chose the name.
+
+### Frame cost report
+
+What one submitted frame of a game cost, for an agent: host time by rule and by step, GPU time by pass, sprite
+work, uploads and the memory the scene holds, each joined to that frame's session and submission. A
+measurement that is missing gives its reason and is never a zero. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#what-a-frame-cost-wp85).
+
+- **Source** — the field's terms (frame timings in RenderDoc; the performance panel in Chrome DevTools).
+
+Proposed: the planner chose the name.
+
+### Identity picture
+
+A second picture of a held frame in which each thing is drawn in a flat code in place of its colour, by the same
+GPU pass and with the same coverage and order, so a pixel names what drew it. It comes with a table from each
+code to its entity, tile or burst. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#the-layers-of-a-2d-frame-wp79).
+
+- **Source** — the field's term is an ID buffer or picking buffer (Unity's scene picking, RenderDoc's pixel history); "picture" is the game SDK's word for a submitted image.
+
+Proposed: the planner chose "identity picture" over "ID buffer", because it is a submitted picture and no extra render target.
+
+### Reference-only list
+
+The names of the game SDK's public surface that no chapter of the book teaches, each with a reason, kept in the
+book's folder. The docs guard accepts a public name that a chapter names or that is on this list, and refuses
+an entry that names nothing. Defined in [the game SDK's design](GAME-SDK/DESIGN.md#the-book).
+
+- **Source** — coined for the game SDK's docs guard.
+
+Proposed: the planner chose the name.

@@ -15,8 +15,9 @@
 - Assumption: rules can read the solved water sample. A plant’s unsigned variation seed selects an entry in the family’s declared order by remainder.
 - Assumption: local ground starts with disjoint rectangular patches at twice or four times base resolution, feathered to base heights at the perimeter.
 - Assumption: dev `.ron` edits keep the world unless solid level geometry changed; foreground Mac reload focus moves to WP93.
+- Assumption: frame inspection ships for today's 2D scene first, and the tool prints its own book offline.
 
-## WP1 Scenes, phases and rules in plain Rust against one crate: done
+## WP1 Scenes, phases and rules in plain Rust: done
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
 
@@ -28,11 +29,11 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
 
-## WP2 Identical 10,000-agent simulation on Mac, Chrome and iPhone simulator: done
+## WP2 Identical 10,000-agent simulation on three targets: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
-## WP21 Linked game fixtures run within the fast test budget: done
+## WP21 Fast linked game fixtures: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP21-review.md)
 
@@ -40,15 +41,15 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
 
-## WP22 Compile-error fixtures keep reporting as the build directory grows: done
+## WP22 Compile-error fixtures keep reporting: done
 
 [Design](DESIGN.md#compiler-arguments-for-compile-error-fixtures-wp22)
 
-## WP3 One-command 2D game and capture on Mac and Chrome: done
+## WP3 One-command 2D game and capture: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 
-## WP23 A game in its own repository runs from a template: done
+## WP23 A template game in its own repository: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP23-review.md)
 
@@ -56,7 +57,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP33-review.md)
 
-## WP6 A status display, a menu and a modal choice: done
+## WP6 Status display, menu and modal choice: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP6-review.md)
 
@@ -84,7 +85,7 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md)
 
-## WP5 Mac-hosted crowd with Chrome and Mac guests: done
+## WP5 Mac-hosted crowd with guests: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 
@@ -104,7 +105,7 @@
 
 [Items](DONE.json)
 
-## WP42 The workspace type-checks on Linux and Windows with sound: done
+## WP42 Sound type-checks on Linux and Windows: done
 
 [Items](DONE.json)
 
@@ -115,19 +116,19 @@
 ## WP45 A second `thrum run` compiles nothing: done
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
 
-## WP46 Checks reject persistent rule state and test each refusal: done
+## WP46 Checks reject persistent rule state: done
 
 [Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
 
-## WP30 Code changes reload within seconds while preserving the world: done
+## WP30 Code reloads in seconds, keeping the world: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP30-review.md)
 
-## WP90 Agents see code, shader, content and asset edits in seconds: done
+## WP90 Agents see edits in seconds: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP90-review.md)
 
-## WP91 Replays trace one input across UI, rules and screen state: done
+## WP91 Replays trace one input: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP91/README.md)
 
@@ -135,9 +136,27 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP92-review.md)
 
-## WP26 Friends join by invite code and reclaim dropped seats
+## WP26 Invite codes and reclaimed seats: done
 
-## WP27 Export Mac, web, Xcode and Linux host builds
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP26-review.md)
+
+## WP27 Export Mac, web, Xcode and Linux host builds: done
+
+[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP27/check.py)
+
+## WP25 Guides match today's SDK, with llms.txt from the tool
+
+[The book](DESIGN.md#the-book). Leave `docs/sdk/water.md` and `rain.md` alone. Ask the lead to commission WP25.4's fresh agent.
+
+## WP97 The book's website plays Rockfall and Skylark
+
+## WP85 An agent reads what one 2D frame cost
+
+[Design](DESIGN.md#frame-inspection-for-todays-games-wp85-wp79-and-wp80)
+
+## WP79 An agent sees what drew each pixel of a 2D frame
+
+## WP80 An agent follows a 2D pixel to what was authored
 
 ## WP47 Structural edits cannot alias components in the next rule
 
@@ -187,15 +206,11 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP74 Two outside agents try the inspection and edit commands
 
-[Inspect, replay and change an external scene](DESIGN.md#inspect-replay-and-change-an-external-scene) governs WP74–WP82. Extend WP57’s driver.
+[Design](DESIGN.md#inspect-replay-and-change-an-external-scene). Extend WP57’s driver.
 
 ## WP75 A clean project discovers what each target accepts
 
 ## WP76 A maker previews a cook and finds what a material changes
-
-## WP25 A standalone SDK book includes playable games and llms.txt
-
-Ask the lead to commission WP25.3’s fresh reader.
 
 ## WP4 A 3D game runs with sky, moving models and sliders on Mac and Chrome
 
@@ -235,10 +250,9 @@ Reuse WP59.
 
 Reuse WP73’s walk and profiles.
 
-## WP85 A maker sees which systems took time, held memory and culled work in one frame
+## WP96 A maker sees which valley systems cost time and memory
 
-Extend WP73 and WP77 in [V11–V13](DESIGN.md#inspect-replay-and-change-an-external-scene).
-Link WP85’s providers before release.
+Parked with WP94 and WP95: [what they wait for](DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96).
 
 ## WP78 A maker previews a change by ID, family or region
 
@@ -256,9 +270,9 @@ Link WP85’s providers before release.
 
 Repeat [the crossing](DESIGN.md#grounded-instances-on-return) on real WP84 admission after WP88. Publish the installed examples and report the revision to the lead.
 
-## WP79 An agent inspects the layers of a submitted frame
+## WP94 An agent inspects the layers of a 3D frame
 
-## WP80 An agent follows a pixel back to the authored instance
+## WP95 An agent follows a valley pixel to its source
 
 ## WP81 A game applies and reverses one committed change
 

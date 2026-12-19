@@ -4939,8 +4939,9 @@ The book's playable examples are the kit games' `--web` exports.
 ### The book
 
 *Each chapter is written by the work package that builds what it teaches, from WP23, and stands on its own
-from that work package. WP25 makes it a book, with its site. WP8 judges it whole, with fresh agents.
-Publishing its site is the owner's step.*
+from that work package. WP25 makes it a book that matches the SDK as it is and gives it to an agent through
+the installed tool. WP97 builds its site. WP8 judges it whole, with fresh agents. Publishing its site is the
+owner's step.*
 
 The game's session read the user guides and was sent into internal designs for the rules a networked game
 must obey, and was told to register its game in the engine's own workspace. So:
@@ -4956,6 +4957,29 @@ must obey, and was told to register its game in the engine's own workspace. So:
   repairs, what a ticket is. **The first outside game is its first reader** (O12): the chapters of WP23,
   WP6 and WP29 are what that game's session builds its next milestone from, and what it cannot find
   there comes back as a finding. A reader who has seen nothing judges the book in WP25 and WP8.
+- **It is the chapters its contents page lists.** A page in `docs/sdk/` that teaches engine crates is the
+  engine's reference and no chapter: `water.md` and `rain.md` today, which `WATERS`' open items name where
+  they are. The contents, `llms.txt`, `llms-full.txt` and the site leave such a page out, the guard lists it
+  as an engine page, and a page that is neither a chapter nor listed fails the docs check. No chapter names
+  an engine crate beneath the SDK, only the SDK's and the tool's own packages, and no chapter links outside
+  the book.
+- **It matches the SDK as it is, and a guard keeps it so** (WP25; the owner, 19 December 2026). The docs
+  check reads the SDK's surface from the code: every public name of `thrum` from its rustdoc output, as
+  `scripts/sdk_surface.py` already reads it, every command and flag from the tool's own argument parser,
+  every `thrum mcp` tool and argument from its schema, every template and every Cargo feature. It fails in
+  both directions. *The book names what is gone*: a Rust block that no longer compiles, a command line the
+  parser refuses, an MCP call the schema refuses. *The SDK has what the book does not name*: a public name,
+  command, flag, tool, argument, template or feature that no chapter names. A name the reference alone
+  should carry goes on a reference-only list in the book's folder, with a reason, and the guard refuses an
+  entry that names nothing. The failure names the page or the name and what to do. The guard runs in
+  `./dev check-docs`, and in `./dev check` when a change reaches the SDK crate, the tool or the book, so a
+  work package that adds to the surface writes its chapter in the same merge. That holds for another
+  module's builder who adds to the SDK under a seam ruling, as `RENDER-2D:WP9` will with its sprite calls
+  under [ruling 4](../ARCHITECTURE.md#seam-rulings-for-render-2d): it names them in
+  [the sprites chapter](../../sdk/sprites.md), a file that ruling lists. The chapters WP25 writes are
+  the ones today's surface lacks: input from keys, the pointer, pads and touch; prefabs and families; saves,
+  progress and replays; testing a game with no window; effects; invite codes; and the answers by task and
+  by error code. It teaches no 3D until WP4 builds it.
 - **The other modules' guides are the engine's own reference**: `docs/SESSION.md`, `docs/TRANSPORT.md`,
   `docs/GAME-INTERFACE.md`, `docs/SOUND.md`, `docs/SPRITE-SCENES.md`, `docs/SPRITE-SHEETS.md`,
   `docs/SIM2D-RULES.md` and `docs/SIM3D.md` describe what is beneath the SDK, for someone working on the
@@ -4967,12 +4991,22 @@ must obey, and was told to register its game in the engine's own workspace. So:
 - **A chapter arrives with its surface**, as reference documentation already does, so an outside game that
   pins a new revision finds the page for what it can now use. A code block in the book compiles, and a
   command in it is the tool's.
-- **It builds to a site**, a folder of static pages with the reference beside it and the kit games playable
-  in the page, each a web export.
-- **For agents.** The site's root has `llms.txt`, an index of the pages with a line for each, and
-  `llms-full.txt`, which is the one file [section 14](#14-running-a-game-documentation-and-templates)
-  already asks for. Both are generated, and the docs check fails a stale one. A template's `AGENTS.md`
-  points at them and at [`thrum mcp`](#an-agents-connection).
+- **It builds to a site** (WP97), a folder of static pages with the reference beside it and the kit games
+  playable in the page, each a web export. Each chapter is there as a page and as the Markdown `llms.txt`
+  links.
+- **For agents** (WP25). `llms.txt` follows the llms.txt convention (llmstxt.org): a title, a
+  summary, and each chapter once, in order, with a line and a link to its Markdown. `llms-full.txt` is the
+  one file [section 14](#14-running-a-game-documentation-and-templates) already asks for: every chapter,
+  then the reference with each public item's signature, doc comment and example. Both are generated,
+  tracked in the book's folder, and refused by the docs check when stale, so a change to the public surface
+  shows in a diff of the one file.
+- **The tool carries the book of its own version.** A game pins one revision of the SDK, and a published
+  site describes the newest. So the installed tool prints `llms.txt`, a chapter or `llms-full.txt` as they
+  stood at the commit it was built from, with no network and no engine checkout. A template's `AGENTS.md`
+  opens with that command, then `thrum check` and [`thrum mcp`](#an-agents-connection). The command's
+  spelling is the builder's. WP25's fresh agent starts from the tool and a new game alone, with no copy of
+  the book handed to it, and its record keeps the turns and time to a first passing check, a first picture
+  and a finished change as the figure WP8 compares with.
 
 ### Hosted play and invite codes
 
@@ -6791,13 +6825,23 @@ measurement or a collapse:
 
 ## The work packages
 
-The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. [The plan](PLAN.md) names each in build order, last changed on 18 December 2026 as set out below, and [the done-when file](DONE.json) holds
+The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. [The plan](PLAN.md) names each in build order, last changed on 19 December 2026 as set out below, and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
 [the extension map](#the-extension-map), or a part of
 [what the first outside game asked for](#what-the-first-outside-game-asked-for), only where this table gives
 it one.
+
+**Reordered on 19 December 2026, for agents.** The owner, through the lead, wants two things moving straight
+after the export: the docs an agent builds from, and frame inspection for agents. So after WP27 come the
+book, WP25 and WP97, then [frame inspection for today's games](#frame-inspection-for-todays-games-wp85-wp79-and-wp80),
+WP85, WP79 and WP80, each needing nothing unfinished. They stand ahead of the review fixes, WP47–WP56, whose
+items are unchanged. WP25 was split: it keeps the chapters, the guard, `llms.txt` and the fresh agent, and
+WP97 builds the site. WP79, WP80 and WP85 were cut to the 2D scene an SDK game can draw today, and what they
+held for the valley walk moved, items unchanged, to WP94, WP95 and WP96, which stay parked where the old
+three stood, on deliveries [named with what has landed](#what-the-3d-observations-wait-for-wp94-to-wp96).
+The rest of the order is as set on 18 December.
 
 **Reordered on 18 December 2026, so that work which can start is not queued behind work that waits.** The
 owner: "Let's get everything moving that we can, like the export." A module builds its work packages in order,
@@ -6904,7 +6948,8 @@ each capture by its own two ticks and fraction.
 | WP17 | 3D space on screen: a terrain drawn from the source that is stood on, what a level adds and places drawn, [`Aim` and a rig that pitches](#camera-pitch-and-rigs) with the pitch's inversion and a boom that avoids the level, the 3D starter given ground and a rock that stops the ball, and [a solid shape's edit held for the next start](#10-content-assets-saves-and-settings), on the Mac and in Chrome | Its own WP4 and WP16 |
 | WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. The exported web game plays WP18's sound from a relative path | Its own WP7, WP18 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
-| WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, WP23's guard held over every page of it, the opening line of the guides WP23 and WP6 left, the README's path to the book alone, and `llms.txt` | Its own WP27, for the playable examples |
+| WP25 | [The book](#the-book) as a book that matches the SDK: a chapter for every part of today's surface, the guard that fails when the book and the SDK drift, WP23's link guard held over every chapter, the opening line of the guides WP23 and WP6 left, the README's path to the book alone, `llms.txt` and `llms-full.txt`, the tool's command that prints them, and a fresh agent that builds from them | Nothing unfinished |
+| WP97 | [The book](#the-book)'s site: static pages with the reference beside them, and Rockfall and Skylark playable in their chapters | Its own WP25 and WP27 |
 | WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac (in a leased background window), drawn whole at the rebuilt game's capacity and beside a controls panel that shows the rebuilt game's settings, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not. Moved ahead of WP86 on 15 December 2026, with its attended foreground OS-window focus check split to WP93 | Its own WP5, WP7 and WP28 (all Done) |
 | WP90 | [An agent's change-and-see loop](#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93): warm-cache reload in seconds across Rust game code, 2D WGSL shader hooks (`ShaderAsset`, `Scene::shader` `shade_sprite` on `SpritePass`; 3D `cooked_surface` wires in WP4), dynamic `.ron` scenes and content, and `CONTENT-LOOP` cooked assets in `thrum run` and in `thrum mcp` (`offscreen` with no window, `mac-metal` and `chrome-webgpu`), with `thrum mcp`'s `reload` barrier and warm step-time tripwires | Its own WP30, WP32 and WP45 (WP32 and WP45 Done) |
 | WP91 | [Tracing one input through a replay](#tracing-one-input-through-a-replay-wp91-and-wp92), in `crates/thrum` and `crates/thrum-ui`: optional backward-compatible `screen_events` in `Recording` plus hypothetical input probes at tick `T`, uninstrumented replay to `T - 1`, single-tick Stage 1 UI/handler/action routing, Stage 2 rule execution and `dev_read` world diffs (`LevelMut2d`), and Stage 3 CPU 2D/UI semantic presentation diffs (`Camera2d`, sprites, 2D shapes, tiles, UI, audio/rumble; 3D `Camera3d`/`Model` and `LevelMut3d` wire in WP4 and WP16) with zero idle cost and bit-identical tick digests | Its own WP13 and WP28 (both Done) |
@@ -7410,14 +7455,17 @@ first work package that has everything it uses, so no item waits on a later one.
   of a game that `thrum run` builds with `dev`, whose closure holds none of the dev link's code. With the game's
   folder out of reach, the exported web game served under a non-root path plays a cooked sound through
   the Chrome device.
-- **WP25:** the site built from `docs/sdk/` into a folder, with every chapter's code compiled and every
-  command the tool's; a page that links into `docs/plans/` or `docs/design/` refused by the guard, with a
-  control beside it; each of the other modules' guides opening with the line that sends a game maker to the
-  book, the three WP23 and WP6 wrote among them, and the README's path for a game maker going to the book
-  alone; `llms.txt` listing every page once and `llms-full.txt` equal to the generated reference, a stale one
-  refused; Rockfall and Skylark playable in their pages in Chrome, from their web exports; and a fresh agent,
-  commissioned by the lead, that makes and changes a 2D game in a folder of its own from the book alone, with
-  no engine checkout to read.
+- **WP25:** every public name, command, flag, MCP tool, template and feature of today's SDK named in a
+  chapter, with every chapter's code compiled and every command the tool's, and a guard that fails when
+  either side drifts; a chapter that links outside the book refused, with controls beside it; each of the
+  other modules' guides opening with the line that sends a game maker to the book, the three WP23 and WP6
+  wrote among them, and the README's path for a game maker going to the book alone; `llms.txt` listing
+  every chapter once and `llms-full.txt` holding the chapters and the generated reference, a stale one
+  refused; the installed tool printing both for its own version; and a fresh agent, commissioned by the
+  lead, that makes and changes a 2D game in a folder of its own from the tool's docs alone, with no engine
+  checkout to read.
+- **WP97:** the site built from the book into a folder, and Rockfall and Skylark playable in their pages
+  in Chrome, from their web exports.
 - **WP28:** WP4.2, moved here as WP28.1 with its statement and check as approved, which builds local
   settings with it. Then, with no window: a game built without `dev` whose closure holds none of the link's
   code and which, started with the link's address given as the tool gives it, never connects to it; a
@@ -8090,7 +8138,15 @@ advanced explicitly, and captures and timing records stay in the work package's 
   seam ruling 14. **WP27** keeps `export_guards::` offline and fast for refusals and `--no-dev`
   closure checks. Build, scan and measure all four release exports in `WP27/check.py`.
 - **WP25** covers seam ruling 15’s guides and `docs/MATCH-HOSTING.md` in
-  `scripts/test_sdk_guides.py` through `Book.test_standalone_book`.
+  `scripts/test_sdk_guides.py` through `Book.test_standalone_book`, the surface guard through
+  `test_sdk_guides.Coverage` and the generated files through `test_sdk_guides.Llms`. The guard reuses
+  `scripts/sdk_surface.py`'s rustdoc reading. The tool's docs command is tested in `book::` in
+  `thrum-cli::it`. **WP97** builds and serves the site in `WP97/check.py`. The program that builds it is
+  not a dependency of `./dev check`.
+- **WP85, WP79 and WP80** keep CPU guards offline (`frame_costs::`, `frame_layers::` and `pixel_source::`
+  in `thrum-engine::it` with `--features dev`, and their `_cli` twins in `thrum-cli::it`) and prove the
+  Mac offscreen and hardware Chrome records in their own `check.py`. Each adds its tool and its schema to
+  the agent chapter, which WP25's guard then requires.
 - **WP30 and WP93** precompile separate library variants for `code_reload_world::` and
   `code_reload_recordings::` in a `.config/nextest.toml` setup script outside the ten-second timer.
   WP30.3 stays unattended. WP93.1 (split from WP30.6) uses `THRUM_BACKGROUND=0`: check the unlocked console,
@@ -8305,7 +8361,7 @@ Do not require the valley checkout, prescribe limits for other projects or adver
 - WP77 starts Trail at x/z (23,18) m, eye 1.65 m above ground, yaw −16°, pitch −4°, linear exposure
   1.09 with auto off. Terrain, habitat and environment seeds are 731, 17971 and 409. Hold local
   forward/right m/s and yaw degrees/s (positive −Z toward +X) at (1.8,0,0) from tick 0 and
-  (0,0,18) from tick 60 at 60 Hz. Sample after both listed ticks. WP80 picks the visible surface
+  (0,0,18) from tick 60 at 60 Hz. Sample after both listed ticks. WP95 picks the visible surface
   first. Return pixel, sample, world ray origin and hit, instance, primitive, actual LOD and ambiguity.
   A second pick through water can wait.
 - WP78 and WP81–WP82 use string IDs preserving all decimal digits. Protect crown, pool, rim,
@@ -8362,7 +8418,9 @@ Use a matched uninstrumented timing pass within the command when inspection alte
 report last, listing artifact hashes and omissions. Fail on missing requested frames or mismatched
 evidence. Report unavailable optional observations individually with reasons.
 
-**Frame costs (WP85, V11–V13 after WP77).** A game reads WP73's public profile for a completed
+**Frame costs (WP96, V11–V13 after WP77).** WP85 ships the part of this a 2D game has today, as
+[frame inspection for today's games](#frame-inspection-for-todays-games-wp85-wp79-and-wp80) sets out, and
+WP96 extends the same report, by the same submission identity, to the walk. A game reads WP73's public profile for a completed
 submission. An agent requests the same data in WP77's versioned JSON with images optional. Give both
 a worked example finding the largest exclusive costs, shared time and resident owners on a moving
 view. The proposed `--observe frame-costs` selects counters alone without image readback. Reuse WP29's CREATOR rows for live display. Rounded strings and rolling windows lose frame
@@ -8406,8 +8464,9 @@ Measure retained bytes, observation cost and report lag with the same trace on a
   show the selections actually made, including CPU tile and plant tests. Mark bypassed GPU lists
   inapplicable. A missing readback has a reason. Neither state is a measured zero.
 
-**Provider requests before WP85 can start.** These identify missing evidence for the lead to plan
+**Provider requests before WP96 can start.** These identify missing evidence for the lead to plan
 across modules. They make no change here to the shared frame timing feed or provider interfaces.
+[What has landed of each](#what-the-3d-observations-wait-for-wp94-to-wp96) was checked on 19 December 2026.
 
 | Owner | What the existing observations lack |
 |---|---|
@@ -8419,7 +8478,8 @@ across modules. They make no change here to the shared frame timing feed or prov
 Use independent generated content only. Private consumer files, measurements and footage stay outside
 source control and qualification. No frame-rate threshold follows from a contended diagnostic.
 
-**Inspection and identity (WP79–WP80).** T2 already taps submitted output on both targets.
+**Inspection and identity (WP94–WP95).** WP79 and WP80 ship the layers and the pick of a 2D frame first.
+What follows is the 3D scope, which waits. T2 already taps submitted output on both targets.
 SCENE-VIEWS supplies clipped secondary colour, coverage, depth and a view record for a consumer.
 That mirror can see a different tree. Neither result identifies the main visible instance. Request
 opt-in observations of the submitted main view, retaining the stage, units, encoding, dimensions,
@@ -8441,7 +8501,7 @@ family, representation, residency, effective tier and fallback. Ground resolves 
 Keep notes by author ID with original world point and revision. Re-query by ID after a layout change,
 report removal, and reject mismatched image, table or generation even if draw slots have been reused.
 
-**Close inspection (WP74, WP79–WP80).** A saved shot can name an instance, eye and target in
+**Close inspection (WP74, WP94–WP95).** A saved shot can name an instance, eye and target in
 asset-local metres, world near distance in metres, vertical FOV, extent and a bounded pixel rectangle
 around the projected target. Resolve the committed root, pivot, scale and yaw once per sample. Transform
 both points by the actual model matrix before wind, use world up and record both spaces. Reject missing
@@ -9459,3 +9519,135 @@ The trace produces one structured JSON report (and concise human summary on the 
      fraction `1.0` through `T2-CAPTURE`, returning both PNG paths (or MCP image attachments), their T2
      submission IDs, `changed_pixels`, `changed_fraction`, `max_channel_delta`, and the tight screen-space
      bounding box `[min_x, min_y, max_x, max_y]` of changed pixels alongside the semantic diff.
+
+## Frame inspection for today's games (WP85, WP79 and WP80)
+
+*The owner, 19 December 2026, through the lead: frame inspection for agents moves now, straight after the
+export, with its release scope kept honest and no inspection promised of producers that do not exist yet.*
+
+[Inspect, replay and change an external scene](#inspect-replay-and-change-an-external-scene) designed three
+observations for the valley walk: what a submitted frame cost, its layers, and a pixel followed back to what
+was authored. All three were parked on deliveries from other modules. Most of those deliveries have not
+landed and none is planned ([the table below](#what-the-3d-observations-wait-for-wp94-to-wp96)), and the
+walk itself, with its terrain, plants, water and sky, is this module's WP57–WP77, not yet built.
+
+What a game written on `thrum` can draw today is a 2D scene: sprite rows for entities, tiles, shapes and
+bursts, and the interface over them. The 3D games that exist, the valley among them, are written on the
+engine's own kit (`thrum_app`), which the tool and its dev link do not reach until WP4 and WP57–WP73. Every row of such a frame is built by the SDK's own extraction, drawn by `RENDER-2D`'s
+sprite pass and read back by `T2-CAPTURE`'s submitted-image tap, all as built. So the three observations ship
+now for that scene and ask nothing of another module. An agent making a 2D game gets them at once. The 3D
+scope keeps its design and its items as WP94, WP95 and WP96, and the report shapes below are the ones those
+extend, so nothing built now is thrown away.
+
+### What holds for all three
+
+- **One submission.** Every answer names the session and submission T2 gave the picture, the committed ticks
+  and fraction, the view, extent and scale, the device generation and the world digest. No answer is put
+  together from a newer or an older frame. Asked about a submission the game no longer holds, the tool
+  refuses and says so.
+- **Two ways in, one report.** `thrum mcp`, for a session on `offscreen`, `mac-metal` or `chrome-webgpu`, and
+  the installed tool replaying a saved recording to a tick, as `thrum trace` does. Both give the same
+  versioned JSON. The spellings are the builder's, and each tool, its schema and a worked example go into the
+  book's agent chapter in the same work package, which [the book's guard](#the-book) requires.
+- **Only in a `dev` build, and free when unused.** With nothing asked for, a picture keeps no table, makes no
+  copy and reads no timer, held by a count of that work, as WP28.4 holds idle profiling.
+- **Solo.** Layers and picks need a held game: a paused solo session, or a replay stopped at a tick. A match
+  is refused. Frame costs need no hold.
+- **Nothing of another module changes.** `SpritePass`, the T2 tap and the frame runtime stay as built,
+  because no [seam ruling](../ARCHITECTURE.md#seam-rulings-for-track-8) allows a change there for this. A
+  builder who finds one is needed stops and writes the proposal in the log.
+
+### What a frame cost (WP85)
+
+One report for one submission, from two sources that already exist: the completed frame sample the frame
+host hands the SDK for each submission (`thrum_render::runtime::FrameSample`), and the SDK's own rule
+profile for the ticks that submission served. Today the dev link sends the pass times as rounded strings
+with no reasons, and the rule times apart from them. The report carries the numbers themselves.
+
+- **Host time.** The tick, split by rule in the order the scene writes them, with what the rules do not
+  cover as a named remainder; then extract, upload, and encode with submit; and the wall time of the call.
+  A rule's time belongs to the ticks that call committed, so a picture that served no tick has no rule
+  time, which is not a zero. Host time and GPU time are different clocks and are never added.
+- **GPU time.** Each pass that ran, with its name, its category and its nanoseconds; the passes the graph
+  declared and did not run; the passes that ran without a timer; the clears; and the timed span with the
+  part of it no pass covers. When there is no GPU time the report says which of three things happened:
+  timing was not asked for, the adapter has no timestamp queries, or the timing readback failed. A report
+  asked for before its submission's times arrive says pending.
+- **Sprite work.** World rows and frame rows accepted, draws, shaded pixels with the output's pixel count
+  beside them so overdraw reads directly, rows waiting on a sheet, rows naming a frame the sheet lacks, and
+  rows the interface dropped. Uploads for the frame in rows and bytes.
+- **Memory the scene holds.** Each sheet page the scene binds from the publication that frame drew, once,
+  by sheet name, with its extent, format and logical bytes, and the rows' storage at its capacity. These
+  are logical bytes of the game's own 2D content. A driver total or a process peak is a different thing
+  and is not reported.
+- **What it does not hold.** The sprite pass has no culling stage, so culling reads inapplicable with that
+  reason, as does every 3D section. WP96 fills them when their producers exist.
+
+Three submissions can be outstanding at once and complete out of order, so the report is joined by
+submission and never by arrival.
+
+### The layers of a 2D frame (WP79)
+
+A layers request, in a held game, makes one extraction and submits it up to three times through the same
+sprite pass and the same tap. Rules and the frame function run for none of the extra pictures, and the
+tick, the world digest and the next ordinary picture are what they would have been.
+
+| Layer | What it is |
+|---|---|
+| `colour` | The picture as `picture` returns it |
+| `world` | The same rows with the interface's paint list left out |
+| `interface` | Where `colour` and `world` differ, with the drawn bounds of each interface node |
+| `identity` | Each row drawn in a flat code in place of its colour, with the row's own coverage, order and clipping |
+
+With the identity picture comes its **table**: for each code the row's author (an entity by stable ID, a
+level tile by level and cell, or a burst by effect), its sprite layer, sort value, sheet and frame. The
+sprite layer and draw order of a pixel are read from the table, so they need no picture of their own.
+Those three are every author a row has today. `RENDER-2D:WP9`, planned on 19 December 2026 and not built,
+will let a frame function draw sprites that are no entity. Nothing is promised of them here: a row the SDK
+recorded no author for keeps its own code, and the table gives its sprite layer, sort value, sheet and frame
+and says its author was not recorded. It is never given a neighbour's.
+
+- **Identity comes from the GPU.** The pass that drew the colours draws the codes, from the same kept rows.
+  A row's flash at full replacement already draws a flat colour with the sheet's own coverage, and WP90's
+  shader hook gives a hard edge where one is needed, both through interfaces this module already uses. The
+  SDK never replays the painter's order on the CPU to guess who won.
+- **A pixel has one owner or says it has not.** Identity names the front-most row covering at least half
+  the pixel and marks the pixel soft where that coverage is not whole. Background is nothing. A row drawn
+  through the game's own shader hook is marked, because its coverage is the built-in pass's and the game's
+  hook may differ.
+- **Layers a 2D scene cannot give are listed as unavailable, each with its reason**: depth, normals,
+  shadow, motion, reflection and water. They are WP94's, and the same list grows there.
+- **Stale is refused.** A table is kept for a bounded number of replies and belongs to one view, extent and
+  device generation. A resize or a device replacement between a picture and its layers is refused, as is a
+  table that has expired.
+
+### A pixel back to what was authored (WP80)
+
+- **Pick.** A top-left output pixel of a layers reply is mapped through that reply's recorded view, zoom,
+  extent and scale to a world point in the game's units, and its identity code is resolved through that
+  reply's table. For an entity the answer gives its stable ID, prefab, sprite layer, sort value, sheet and
+  frame, and the sprite's source file under `assets/`. For a tile it gives the level file, cell and tile
+  name. For a burst it gives the effect and where it was emitted. For a row with no recorded author it
+  gives what the table has and says so. The interface nodes whose drawn bounds
+  hold the pixel are listed front first, with whether the interface painted there. Background is nothing,
+  and a pixel outside the picture is an error.
+- **Follow.** An agent keeps the stable ID. Asked by ID later, the tool gives the entity's drawn bounds in
+  the current picture and how many pixels of it are visible, after it has moved, changed sprite layer or
+  been reordered by a spawn. Fully covered, off screen and despawned are three different answers.
+- **Never from the wrong frame.** A pick resolves through the table of the reply it names. A table from
+  another reply is refused even where a row's slot has been reused.
+
+### What the 3D observations wait for (WP94 to WP96)
+
+Checked against the code on 19 December 2026. Each also waits on this module's own walk and measured
+replay, WP73 and WP77, and on the 3D scene they draw.
+
+| Observation | Landed | Still needed, and from whom | Planned |
+|---|---|---|---|
+| Frame costs on the walk (WP96) | Pass durations by name and category with not-run, unmeasured and cleared passes and the timed span; host time for tick, extract, upload and encode; three ordered delayed timing reports (`APPLE-PRESENTATION` WP21); camera culling counts with their mode and the reason it was selected; the drawn content's generation and manifest hash (`CONTENT-LOOP` WP6) | Begin and end times and a system owner for each pass, fused work included, from the frame timing feed, and `CREATOR`'s rows for exclusive, shared and missing cost. Distinct allocations by owner for meshes, terrain and instances (`CONTENT-LOOP`, `COOKED-DRAW`, `TERRAIN`). Tile and plant decisions for each view (`TERRAIN`, `VEGETATION`). Culled counts by kind (`CULLING`) | `COOKED-DRAW` WP7, the sampled texture total, which WP96 names in `depends_on`. Nothing else |
+| Layers of a 3D frame (WP94) | Submitted colour stages with session, submission and device generation (`T2-CAPTURE`); render extent, output scale and jitter phase on every frame sample; the ground selection reader (`TERRAIN` WP5); Sun cascade coverage and texel size for the main and mirror views (`SCENE-VIEWS` WP5) | Depth and identity readbacks tied to the submitted frame through discard, resize and device loss (`T2-CAPTURE`). Visible identity, surface and normal outputs (`COOKED-DRAW`, `TERRAIN`, `VEGETATION`). Wet coverage and reflection contributions (`WATERS`, `SCENE-VIEWS`). Motion validity (`APPLE-PRESENTATION`) | Nothing |
+| A valley pixel and the close join (WP95) | What WP94 has | WP94 itself. Submitted primitive, detail and wind records for one instance, with pinned selection (`VEGETATION`). Sun depth, caster identity and coverage tied to the main submission (`T2-CAPTURE`, `ATMOSPHERE`) | Nothing |
+
+The three stay parked, each with these needs as its reason. They reopen, with a `depends_on` on each
+provider's work package, when a planner for the whole project has planned those deliveries. This module's
+planner cannot write another module's work packages.
