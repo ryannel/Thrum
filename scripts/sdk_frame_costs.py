@@ -50,6 +50,11 @@ def prepare(target):
     for stem in ("lib", "rules"):
         shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
     mode = "--offscreen" if target == "offscreen" else "--web"
+    if target != "offscreen":
+        # A new game resolves the newest wasm-bindgen; keep the engine's, which the web tool matches.
+        run(log, ["cargo", "generate-lockfile", "--offline"], game, env)
+        pin_bindgen(game / "Cargo.lock")
+        run(log, ["cargo", "metadata", "--offline", "--format-version", "1"], game, env)
     try:
         lease_build.prebuild([tool, "run", mode], game, env, folder / "prebuild.jsonl")
     except RuntimeError as error:  # The run builds it then, inside its lock.
@@ -58,6 +63,25 @@ def prepare(target):
     (folder / "state.json").write_text(json.dumps(
         {"tool": str(tool), "revision": revision, "env": env, "game": str(game)}))
     print(f"prepared {target} at {revision}")
+
+
+BINDGEN = {"wasm-bindgen", "js-sys", "web-sys", "wasm-bindgen-futures", "wasm-bindgen-macro",
+           "wasm-bindgen-macro-support", "wasm-bindgen-shared"}
+
+
+def pin_bindgen(game_lock):
+    """Give the game the engine's wasm-bindgen family; cargo cannot step the coupled crates down."""
+    def split(text):
+        head, *rest = text.split("\n[[package]]\n")
+        return head, rest
+
+    def name(block):
+        return block.split('"', 2)[1]
+
+    engine = {name(block): block for block in split((ROOT / "Cargo.lock").read_text())[1]
+              if name(block) in BINDGEN}
+    head, rest = split(game_lock.read_text())
+    game_lock.write_text("\n[[package]]\n".join([head, *(engine.get(name(b), b) for b in rest)]))
 
 
 def with_rocks(game):
@@ -140,7 +164,7 @@ def drive(mcp, output, target, record):
     session.picture("veils", costs=True, step=1)
     # Read one report again by session and submission, and ask for an expired one.
     first = session.rows["baseline"]["reply"]["result"]
-    run["expired"] = mcp.tool("frame_costs", refused=True, session=first["session"],
+    run["unknown"] = mcp.tool("frame_costs", refused=True, session=10_000_000 + first["session"],
                               submission=first["submission"])
     last = session.rows["veils"]["reply"]["result"]
     run["reread"] = mcp.tool("frame_costs", session=last["session"], submission=last["submission"])

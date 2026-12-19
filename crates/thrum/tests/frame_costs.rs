@@ -186,11 +186,13 @@ fn reports_join_their_own_submission_when_three_complete_out_of_order() {
         let timed_ns = sprite_ns[offset];
         assert_eq!(gpu["passes"][0]["ns"].as_f64(), Some(timed_ns), "unrounded");
         assert_eq!(gpu["timed_span_ns"].as_f64(), Some(timed_ns + 1_234.5));
-        // Pass times and the uncovered part make up the timed span.
-        assert_eq!(
-            gpu["timed_ns"].as_f64().unwrap() + gpu["uncovered_ns"].as_f64().unwrap(),
-            timed_ns + 1_234.5
-        );
+        // Pass durations place nothing in the span, so the uncovered part is a bound: at least
+        // the span less every pass, at most the span less the longest.
+        let uncovered = &gpu["uncovered"];
+        assert_eq!(uncovered["state"], "bounded");
+        assert_eq!(uncovered["at_least_ns"].as_f64(), Some(1_234.5));
+        assert_eq!(uncovered["at_most_ns"].as_f64(), Some(1_234.5));
+        assert_eq!(uncovered["overlap_at_least_ns"].as_f64(), Some(0.0));
         // Rule times and the named remainder sum to the tick's host time exactly.
         if call.ticks == 0 {
             assert_eq!(host["tick"]["rules"], Value::Null);
@@ -479,4 +481,23 @@ fn a_rule_given_more_work_takes_more_of_the_call() {
     let light = (0..5).map(|_| time(1_000)).min().unwrap();
     let heavy = (0..5).map(|_| time(2_000_000)).min().unwrap();
     assert!(heavy > light * 4, "light {light} ns, heavy {heavy} ns");
+}
+
+#[test]
+fn overlapping_passes_bound_the_uncovered_part_instead_of_going_negative() {
+    let mut recorder = armed();
+    recorder.bind(bound(1, 1, Call::default()));
+    let mut gpu = timed(1, 4_000.0);
+    if let Gpu::Timed { passes, span, .. } = &mut gpu {
+        passes[1] = pass("tone", PassState::Timed(3_000.0));
+        *span = Some(5_000.0);
+    }
+    recorder.complete(completed(1, Some(gpu)));
+    let report = recorder.report(1, 1).unwrap();
+    let uncovered = &report["gpu"]["uncovered"];
+    assert_eq!(report["gpu"]["timed_ns"].as_f64(), Some(7_000.0));
+    assert_eq!(uncovered["at_least_ns"].as_f64(), Some(0.0));
+    assert_eq!(uncovered["at_most_ns"].as_f64(), Some(1_000.0));
+    assert_eq!(uncovered["overlap_at_least_ns"].as_f64(), Some(2_000.0));
+    assert!(uncovered["reason"].as_str().unwrap().contains("overlap"));
 }

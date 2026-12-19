@@ -497,10 +497,40 @@ fn gpu(bound: &Bound, completed: &Completed) -> Value {
                 "passes": rows,
                 "timed_ns": timed,
                 "timed_span_ns": span,
-                "uncovered_ns": span.map(|span| span - timed),
+                "uncovered": span.map(|span| uncovered(passes, timed, span)),
             })
         }
     }
+}
+
+/// The part of the span no timed pass covers, bounded from the pass durations.
+///
+/// The runtime gives each pass's duration, not where in the span it began, and passes may
+/// overlap (a tile-based GPU runs neighbouring passes at once), so the sum of pass times places
+/// nothing: the uncovered part lies between the span less that sum and the span less the longest
+/// pass.
+fn uncovered(passes: &[Pass], timed: f64, span: f64) -> Value {
+    let longest = passes
+        .iter()
+        .filter_map(|pass| match pass.state {
+            PassState::Timed(ns) => Some(ns),
+            _ => None,
+        })
+        .fold(0.0_f64, f64::max);
+    let reason = if timed > span {
+        "the timed passes overlap: their times add to more than the span. Pass times carry no \
+         endpoints, so the part of the span no pass covers is bounded, not measured"
+    } else {
+        "pass times carry no endpoints and passes may overlap, so the part of the span no pass \
+         covers is bounded, not measured"
+    };
+    json!({
+        "state": "bounded",
+        "at_least_ns": (span - timed).max(0.0),
+        "at_most_ns": (span - longest).max(0.0),
+        "overlap_at_least_ns": (timed - span).max(0.0),
+        "reason": reason,
+    })
 }
 
 fn sprites(completed: &Completed) -> Value {
