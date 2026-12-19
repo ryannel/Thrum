@@ -331,7 +331,36 @@
     },
     "WP8": {
       "definitions": "b987456bf68d0e0e14c0ea083e828166904e46d9d706de30bfdbe7e9bddac9a2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "054aec8ca9f1dc9bc0dfb5aac6e27e8fecea7fd1",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass"
+          },
+          "summary": "WP8 passes. Off-camera rigid placements and single-level `MeshLod` surfaces cost no main-view draws or main meshlet culls on Mac Metal and hardware Chrome WebGPU, on both Auto/Indirect and Direct. I re-captured both targets from 054aec8ca. Every still and every frame of a jittered temporal walk, at normal speed and at four times camera speed, is byte-identical to the unculled control. Off-screen pillars and rocks keep their Sun shadows and pool reflections, and history stays valid across 39\u201363 frustum crossings. There are no Must Fixes. I have four Suggestions, the main one being a light seam inside overlapping Sun shadows that is already in the control, so it comes from the shadow filter and not from this work.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 195329,
+            "cached": 13071589,
+            "output": 44989,
+            "cost_usd": 5.07597,
+            "turns": 1
+          },
+          "at": "2026-12-19T06:52:55Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "COOKED-DRAW WP8 is BLOCKED on WP8.2's cost tripwire; read .orchestrate/evidence/COOKED-DRAW/WP8-handoff.md and branch bu",
@@ -365,6 +394,13 @@
           "turns": 4,
           "incomplete_turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "054aec8ca9f1dc9bc0dfb5aac6e27e8fecea7fd1",
+        "review": ".orchestrate/evidence/COOKED-DRAW/WP8-review.md",
+        "checked": "cb37653ab9377e9f3774225cf3c53a3037c67641",
+        "at": "2026-12-19T06:52:55Z"
       }
     }
   },
