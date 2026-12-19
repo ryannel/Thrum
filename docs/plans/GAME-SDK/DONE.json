@@ -2189,7 +2189,7 @@
     {
       "id": "WP47",
       "name": "A rule that only enables, disables or moves an entity cannot make the next rule alias a component, and a game steps again after a level callback is refused",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As sound as Bevy's check of conflicting queries: no safe game code reaches undefined behaviour, and a refusal is reported once, in its own words.",
       "items": [
         {
