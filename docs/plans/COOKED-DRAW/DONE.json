@@ -330,7 +330,7 @@
     {
       "id": "WP5",
       "name": "Rigid material hooks scroll with world time",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
