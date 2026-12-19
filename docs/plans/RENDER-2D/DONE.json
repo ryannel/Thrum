@@ -923,7 +923,7 @@
     {
       "id": "WP9",
       "name": "A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "GAME-SDK:WP3"
       ],
