@@ -318,3 +318,10 @@
   [evidence](../../../.orchestrate/evidence/CREATOR/WP7/README.md).
 
 - 2026-12-19 Main regression, from the lead: the `cross-target` main check fails on `b37f0fe18`. WP7's `9cefe8412` added `crates/thrum-app/src/sky/ambient.rs`, whose `TRACED_HARDWARE`, `TRACED_APPLE_TILE`, `prefers_traced` and `AmbientOcclusionObserver::prepared` and `completed` have callers only under macOS, wasm32 or tests, so the iPhone lint (warnings denied, both iOS targets) reports them as dead code and `thrum-app` does not compile there. The same four errors on both targets and nothing else failing make it the code, not load. No merge check compiles the iPhone configuration, which is why WP7 merged. Added WP8, with no dependency: WP8.1 is the cross-target script passing, WP8.2 is WP7.1's tests passing and a reviewer's reading that the Mac and Chrome builds compile the same ambient-occlusion code, so WP7's device records stand. No design change and no change to WP1 to WP7.
+
+- 2026-12-19 WP8 put the five iPhone-dead items in `crates/thrum-app/src/sky/ambient.rs` behind the configurations that call them:
+  `TRACED_HARDWARE`, `TRACED_APPLE_TILE`, `prefers_traced` and their `HardwareFeature`/`HardwareRequest` import under macOS or wasm32,
+  `AmbientOcclusionObserver::prepared` and `completed` under tests, macOS or wasm32. No body, test or assertion changed.
+  Verified: `scripts/check_cross_target.sh` exits 0 (both iPhone lints included), WP7.1's eight ambient- and material-occlusion tests pass,
+  and `thrum-app` lints clean for wasm32 with warnings denied. Mac and wasm32 compile the same code as at `b37f0fe18`, so WP7's device records stand.
+  [Evidence](../../../.orchestrate/evidence/CREATOR/WP8/README.md).

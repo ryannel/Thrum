@@ -4,9 +4,10 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use thrum_render::capabilities::{
-    AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection, HardwareFeature,
-    HardwareRequest,
+    AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
 };
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
 use thrum_render::runtime::FrameSample;
 
 use crate::GameError;
@@ -28,12 +29,14 @@ pub(super) const TRACED_PASSES: [&str; 3] = [
 ];
 
 /// Optional ray queries asked for when a game prefers traced ambient occlusion.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 pub(super) const TRACED_HARDWARE: [HardwareRequest; 1] = [HardwareRequest {
     feature: HardwareFeature::RayQuery,
     required: false,
 }];
 
 /// The feature whose presence states a preference for the Apple tile recipe.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 pub(super) const TRACED_APPLE_TILE: [HardwareFeature; 1] = [HardwareFeature::RayQuery];
 
 /// Refuse an enabled request whose radius is not a positive finite distance.
@@ -49,6 +52,7 @@ pub(super) fn check(request: AmbientOcclusionRequest) -> Result<(), GameError> {
 }
 
 /// Whether `request` prefers the traced method, which asks for ray queries on Metal.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 pub(super) fn prefers_traced(request: AmbientOcclusionRequest) -> bool {
     matches!(
         request,
@@ -122,6 +126,7 @@ impl AmbientOcclusionObserver {
     }
 
     /// Note a prepared scene's selection, before any of its frames complete.
+    #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn prepared(&self, selection: AmbientOcclusionSelection) {
         let mut report = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         report.selection = selection;
@@ -131,6 +136,7 @@ impl AmbientOcclusionObserver {
     }
 
     /// Note one completed frame.
+    #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn completed(&self, sample: &FrameSample) {
         let mut report = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         report.selection = sample.ambient_occlusion;
