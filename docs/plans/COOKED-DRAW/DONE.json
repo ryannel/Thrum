@@ -7,7 +7,7 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "The capability record captured from a real adapter carries its downlevel execution flags, SceneSurface lends them, and CookedAssets selects its draw path at every rebuild from that record alone: indirect only when adapter-read flags include INDIRECT_EXECUTION, direct otherwise. A record built without an adapter (capture_device) holds unknown downlevel facts and never selects indirect: the public FrameHost::new \u2192 attach_cooked_scene route draws through the direct path and creates no INDIRECT-usage buffer on any device. A diagnostic mask that clears INDIRECT_EXECUTION in a captured record is opt-in only and recorded whenever used.",
+          "statement": "The capability record captured from a real adapter carries its downlevel execution flags, SceneSurface lends them, and CookedAssets selects its draw path at every rebuild from that record alone: indirect only when adapter-read flags include INDIRECT_EXECUTION, direct otherwise. A record built without an adapter (capture_device) holds unknown downlevel facts and never selects indirect: the public FrameHost::new → attach_cooked_scene route draws through the direct path and creates no INDIRECT-usage buffer on any device. A diagnostic mask that clears INDIRECT_EXECUTION in a captured record is opt-in only and recorded whenever used.",
           "check": "./dev check",
           "lock": "gpu",
           "ask": "Read the diff. Is the cooked draw path chosen only from the record lent through SceneSurface, never from cfg(target_os), adapter or device name, backend, or a private adapter/device query? Can any record not built from an adapter report INDIRECT_EXECUTION, by default, assumption or provenance marker? Does a test build a host through FrameHost::new (capture_device), attach cooked content and prove the direct path is selected with no INDIRECT-usage buffer or indirect draw recorded, alongside the adapter-backed and masked-record arms? Do the Mac app, Chrome and iOS routes build their record with the adapter-backed capture? Is the diagnostic mask unreachable without explicit opt-in, applied to the record (not inside thrum-asset-gpu), and recorded in evidence when used? Do unit tests cover selection with the flag, without it, with unknown facts, and re-selection on a new device generation?",
@@ -31,7 +31,7 @@
         },
         {
           "id": "WP1.3",
-          "statement": "On this Mac, with the same build and cooked store, production direct D (selected through the indirect-masked record) has byte-identical final submitted output to an opt-in diagnostic full-range indirect reference R: one whole-range indexed indirect command per placed mesh with independently derived and validated cooked-range/placement arguments, and the same shaders, pipelines, bindings, buffers, placement order and state. This holds for every existing view: valley noon pan at 0\u00b0, 18\u00b0 and 36\u00b0; a low-sun valley view; and the diagnostic scene with its volume, mirrored node and edge-straddling mesh. The selected production meshlet-indirect arm I is also captured for every view. Same-arm reruns of D, R and I are byte-identical. A D-only negative control omitting a visibly covered placed mesh must fail exact D/R comparison while R stays unchanged, and restored D must match R exactly again. Each arm records source/binary/store identity, adapter facts, capability mask, actual selected path, diagnostic mode, command arguments and submitted-frame identity. I/D full images, unthresholded difference maps, changed-pixel counts and maximum channel deltas are retained and inspected for the same correct scene; cross-partition byte equality is not required. Differences must be assessed, with partition controls where attribution is uncertain; no geometry/culling discrepancy, visible quality failure or unclassified scene discrepancy may pass. No pixel threshold, ignored-edge mask, production shader change, production indirect change or selection change is permitted.",
+          "statement": "On this Mac, with the same build and cooked store, production direct D (selected through the indirect-masked record) has byte-identical final submitted output to an opt-in diagnostic full-range indirect reference R: one whole-range indexed indirect command per placed mesh with independently derived and validated cooked-range/placement arguments, and the same shaders, pipelines, bindings, buffers, placement order and state. This holds for every existing view: valley noon pan at 0°, 18° and 36°; a low-sun valley view; and the diagnostic scene with its volume, mirrored node and edge-straddling mesh. The selected production meshlet-indirect arm I is also captured for every view. Same-arm reruns of D, R and I are byte-identical. A D-only negative control omitting a visibly covered placed mesh must fail exact D/R comparison while R stays unchanged, and restored D must match R exactly again. Each arm records source/binary/store identity, adapter facts, capability mask, actual selected path, diagnostic mode, command arguments and submitted-frame identity. I/D full images, unthresholded difference maps, changed-pixel counts and maximum channel deltas are retained and inspected for the same correct scene; cross-partition byte equality is not required. Differences must be assessed, with partition controls where attribution is uncertain; no geometry/culling discrepancy, visible quality failure or unclassified scene discrepancy may pass. No pixel threshold, ignored-edge mask, production shader change, production indirect change or selection change is permitted.",
           "check": "python3 scripts/cooked_draw_parity.py paths --target mac-metal --output tmp/cooked-draw/paths-$(date +%s)",
           "lock": "gpu",
           "target": "mac-metal",
@@ -55,7 +55,7 @@
         },
         {
           "id": "WP1.5",
-          "statement": "Chrome WebGPU's record reports INDIRECT_EXECUTION and selects the indirect path, and its cooked valley output through the T2 browser tap is byte-identical between the recorded base and the claimed commit at fixed times (pan 0\u00b0, 18\u00b0, 36\u00b0 and a low-sun view), with a same-build rerun control, in one Chrome session on real hardware WebGPU.",
+          "statement": "Chrome WebGPU's record reports INDIRECT_EXECUTION and selects the indirect path, and its cooked valley output through the T2 browser tap is byte-identical between the recorded base and the claimed commit at fixed times (pan 0°, 18°, 36° and a low-sun view), with a same-build rerun control, in one Chrome session on real hardware WebGPU.",
           "check": "python3 scripts/cooked_draw_parity.py indirect --base \"$(cat docs/evidence/render/cooked-draw/BASE)\" --target chrome-webgpu --output tmp/cooked-draw/indirect-chrome-$(date +%s)",
           "lock": "gpu",
           "target": "chrome-webgpu",
@@ -102,7 +102,7 @@
         },
         {
           "id": "WP1.9",
-          "statement": "With cooked content attached on the simulator, the route's portrait \u2192 landscape \u2192 portrait rotation row (the existing XCUITest orientation gesture in examples/v1-game-ios/ios/route.py) presents at each new current extent on the same process, window, lease and device generation, with the cooked set still drawn through the direct path, cooked submitted frames advancing after each transition, and no validation error.",
+          "statement": "With cooked content attached on the simulator, the route's portrait → landscape → portrait rotation row (the existing XCUITest orientation gesture in examples/v1-game-ios/ios/route.py) presents at each new current extent on the same process, window, lease and device generation, with the cooked set still drawn through the direct path, cooked submitted frames advancing after each transition, and no validation error.",
           "check": "python3 scripts/cooked_draw_ios_sim.py --rotation --output tmp/cooked-draw/ios-sim-rotation-$(date +%s)",
           "lock": "simulator",
           "ask": "Do the state records before and after each orientation show the presented extent, surface epoch, unchanged process/generation, selected path, drawn set and advancing cooked submitted frames? If the XCUITest gesture needed an unlocked console or an OS grant, is that reason recorded for this row alone, with the engine-state rows (WP1.7, WP1.8) proved separately under their denied Screen Recording preflights and console state recorded only as a witness?",
@@ -115,7 +115,7 @@
         {
           "id": "WP1.10",
           "statement": "The cooked valley reads as complete, textured, lit and shadowed on the simulator.",
-          "inspect": "Native-size simctl screenshots of the valley start view, the 36\u00b0 pan end, a low-sun view, the diagnostic scene, and the valley in landscape after rotation and back in portrait, each judged whole and in full-resolution crops of the frame edges, horizon and objects. Inspection list: (1) terrain complete to the horizon and frame edges, with no missing patches, meshlet-shaped gaps, cracks or holes; (2) terrain reads as textured ground with its base colour, not default white, black or magenta, and no channel swap; (3) sphere reads metallic with sky reflection, rock matte, both facing outward; the mirrored diagnostic node faces and lights like its plain twin; (4) Sun direction and sky ambient read the same as the Mac indirect capture of that view (content presence only, not an image target); (5) sphere and rock cast Sun shadows onto the terrain; (6) the diagnostic volume is present and not clipped or blacked out; (7) after each rotation the image fills the new extent with the scene at the correct aspect, not stretched, letterboxed by stale content or missing cooked meshes; (8) no z-fighting, flicker or differences between two successive stills of a held view. Label simulator function only.",
+          "inspect": "Native-size simctl screenshots of the valley start view, the 36° pan end, a low-sun view, the diagnostic scene, and the valley in landscape after rotation and back in portrait, each judged whole and in full-resolution crops of the frame edges, horizon and objects. Inspection list: (1) terrain complete to the horizon and frame edges, with no missing patches, meshlet-shaped gaps, cracks or holes; (2) terrain reads as textured ground with its base colour, not default white, black or magenta, and no channel swap; (3) sphere reads metallic with sky reflection, rock matte, both facing outward; the mirrored diagnostic node faces and lights like its plain twin; (4) Sun direction and sky ambient read the same as the Mac indirect capture of that view (content presence only, not an image target); (5) sphere and rock cast Sun shadows onto the terrain; (6) the diagnostic volume is present and not clipped or blacked out; (7) after each rotation the image fills the new extent with the scene at the correct aspect, not stretched, letterboxed by stale content or missing cooked meshes; (8) no z-fighting, flicker or differences between two successive stills of a held view. Label simulator function only.",
           "target": "ios-sim",
           "evidence": ".orchestrate/evidence/render/cooked-draw/ios-visuals/inspection.json, run.json.gz, six native *-a.png views and native crops, held-comparison.json. Final --visuals run covers valley start, yaw36, low sun, mirrored/edge-straddling diagnostic with volume, landscape and restored portrait. Builder inspected all eight required points whole/native: complete textured terrain, outward metallic sphere/matte rock and mirrored twins, matching Mac content/Sun direction, shadows and visible translucent volume; no missing patches, holes, flicker or z-fighting. Accepted M7 fills each oriented extent with full viewport and matching projection/aspect. Held scene pairs are exact; only restored portrait differs in compositor UI at x=0..745/y=0..152, with all scene pixels identical. Simulator function only; prior letterboxing failure is superseded. Fresh --visuals run has attributed denied preflights before/after and observed console witnesses without an admission gate.",
           "verdict": "pass",
@@ -386,7 +386,7 @@
     {
       "id": "WP9",
       "name": "The water example's floats draw again after a cooked island",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Main's gpu-tests check passes both water cases as it did on 49a8cb02a, with WP5's clock results unchanged on Mac Metal and hardware Chrome.",
       "items": [
         {
@@ -395,8 +395,8 @@
           "check": "./dev gpu-tests --case 'water-scene::channel_gpu post_foams_downstream_and_a_float_reaches_the_sea' --case 'water-scene::it lens_admission_gpu::river_skips_and_splits'",
           "ask": "Does the change leave every file under examples/water, crates/thrum-water and crates/thrum-render as it was, and does a cooked draw that bound group 2 in a main forward, ambient-receiver or secondary view pass end with a group of that pass's scene material layout at index 2, made when the pipelines are prepared and not while a frame is recorded?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP9/summary.md (repro-before.log, wp9.1-after.log, check-70b55a45d.log)",
           "verdict": "",
           "review": "",
           "lock": "gpu"
@@ -406,8 +406,8 @@
           "statement": "The documented cooked_simulation_seconds() example and legacy constructor still compile in hooked variants, and the clock still matches committed seconds at zero, two tick rates at equal elapsed time, a repeated tick with changed alpha and display phase, skipped and discarded frames, rewind and timeline replacement. Unhooked source stays unchanged.",
           "check": "python3 scripts/cooked_material_time.py cpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP9/check-70b55a45d.log",
           "verdict": "",
           "review": ""
         },
@@ -416,8 +416,8 @@
           "statement": "On Mac Metal, rigid Direct and indirect draws in main and reflected views still show the quarter-to-half UV scroll at ticks 100 and 200 in locked T2 fixed submissions, with identical seconds bits and band masks across fresh paused draws at 100, resume and different-cadence replay, the stationary control and coverage unchanged, zero asset publications, hook requests, shader and pipeline creations during the warmed sequence, and a passing capture-off timing tripwire.",
           "check": "python3 scripts/cooked_material_time.py rigid mac",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP9/check-70b55a45d.log",
           "verdict": "",
           "review": "",
           "lock": "gpu"
@@ -427,8 +427,8 @@
           "statement": "In hardware Chrome WebGPU, rigid Direct and indirect draws in main and reflected views still show the quarter-to-half UV scroll at ticks 100 and 200 in locked T2 fixed submissions, with identical seconds bits and band masks across fresh paused draws at 100, resume and different-cadence replay, the stationary control and coverage unchanged, zero asset publications, hook requests, shader and pipeline creations during the warmed sequence, and a passing capture-off timing tripwire.",
           "check": "python3 scripts/cooked_material_time.py rigid web",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP9/check-70b55a45d.log",
           "verdict": "",
           "review": "",
           "lock": "chrome"

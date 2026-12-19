@@ -177,3 +177,9 @@
   binds none; the seam never promised that group, so WP5 broke no contract. Planned WP9 ahead of WP6:
   cooked draw leaves a scene-layout group there. WP5 untouched. [Design](DESIGN.md#group-2-after-a-cooked-draw-wp9) ·
   [diagnosis](../../../.orchestrate/evidence/COOKED-DRAW/WP9-diagnosis.md)
+- 2026-12-19 WP9 built (70b55a45d), in `crates/thrum-asset-gpu` only. After its last draw in a main
+  forward, ambient-receiver or secondary view pass, cooked draw binds one group of that pass's scene
+  material layout at index 2, made in `Pipelines::new`. Verified on Mac Metal: both water cases failed
+  with the binding 12 validation error before and pass after; WP5's clock proofs pass unchanged on
+  Metal and hardware Chrome; `./dev check` passes. Not measured: the extra bind's cost, expected
+  negligible (one `set_bind_group` per pass). [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP9/summary.md)
