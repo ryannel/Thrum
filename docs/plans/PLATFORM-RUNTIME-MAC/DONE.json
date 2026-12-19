@@ -593,7 +593,7 @@
     {
       "id": "WP20",
       "name": "The display goes back to sleep as soon as no run needs it and the owner is away",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As unnoticeable as macOS's own display sleep: an owner at the Mac never sees the screen go dark sooner than macOS itself would darken it, and an owner who comes back in the morning finds a power log in which the display was lit only while something held it, plus the margin. Leased runs measure what they measured before, no system setting is written, and a fault in the sleeper leaves the display to macOS's own timer.",
       "items": [
         {
@@ -604,8 +604,8 @@
           "ask": "Reading the sleeper: is there any path on which it makes the sleep call while the system reports display sleep prevented or user activity declared, while the owner's last input is newer than the owner-away time, while the wake gate is held, or on a pass where a reading failed? Does it write any system setting, or call anything that needs root or asks for a permission? Does it share no process, connection or lock with the display host or the pointer guard, hold no assertion and show no window, so that no fault in it can end the host, spend a display creation or keep the panel awake?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/logs/wp20.1-check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-review.md"
         },
         {
           "id": "WP20.2",
@@ -617,7 +617,9 @@
             "tests/fixtures/platform-runtime-mac/"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/logs/wp20.2-check.log"
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/logs/wp20.2-check.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-review.md"
         },
         {
           "id": "WP20.3",
@@ -628,8 +630,8 @@
           "ask": "Does the retained record of the run taken with the owner away show the owner's last input older than the owner-away time throughout, the panel lit while the arm's lease was live, and the panel asleep within 15 seconds of the first full margin in which nothing held the display, by the sleeper's call and not the arm's? Does it show the reading used for the owner's input unmoved by the arm's wake, or the other reading in use?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-review.md"
         }
       ],
       "failed_reviews": 0,

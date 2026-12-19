@@ -1262,7 +1262,35 @@
     },
     "WP20": {
       "definitions": "f90576c73152303e92679389f321bf7f8950a8ea1bd96d62bb597d8919da8359",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "bfdffe55c3a9e080d8e31781c426be7e32c22042",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "pass",
+            "WP20.3": "pass"
+          },
+          "summary": "WP20 passes. The display sleeper, the wake gate and the night report do what the design and the three items say. I ran each check again at bfdffe55c. I read the sleeper on every path to its one sleep call. I ran the night report on the tracked night and on this morning's live power log, which holds. I also ran the live `sleeper` arm myself with the owner away: it found the state `slept`, the sleep was the sleeper's own call 0.18 s before the margin's end, and the arm's wake did not move the reading the sleeper uses for the owner's input. Only Suggestions remain.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 129036,
+            "cached": 3389984,
+            "output": 19947,
+            "cost_usd": 2.108937,
+            "turns": 1
+          },
+          "at": "2026-12-19T07:04:12Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner found the Mac's built-in display on most of the night. pmset's log for 18 Dec 22:00 to 19 Dec 06:40 shows the ",
@@ -1294,6 +1322,13 @@
           "cost_usd": 6.479143,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "bfdffe55c3a9e080d8e31781c426be7e32c22042",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-review.md",
+        "checked": "d668b8e5eec49e3b0cd71dbd574a05bf21e7f769",
+        "at": "2026-12-19T07:04:12Z"
       }
     },
     "WP21": {
