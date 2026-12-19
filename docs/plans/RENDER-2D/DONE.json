@@ -859,7 +859,7 @@
     {
       "id": "WP8",
       "name": "A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Submitted pixels match CPU references built from the source texels and the design's rules, as the existing sprite_rows and blend fixtures do. Cost is the plain crowd's, measured beside it in one run as the design's cost account defines: equal counts always, and timings as tripwires taken under load.",
       "items": [
         {
@@ -869,7 +869,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/picture_turn_mirror_alpha.log"
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/picture_turn_mirror_alpha.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP8-review.md"
         },
         {
           "id": "WP8.2",
@@ -878,7 +880,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/frame_row_cooked_pivot_turn_mirror_alpha.log"
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/frame_row_cooked_pivot_turn_mirror_alpha.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP8-review.md"
         },
         {
           "id": "WP8.3",
@@ -887,7 +891,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/costs-mac-metal-73e744ee7499.json"
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/costs-mac-metal-73e744ee7499.json",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP8-review.md"
         },
         {
           "id": "WP8.4",
@@ -896,7 +902,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/costs-chrome-webgpu-73e744ee7499.json"
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP8/costs-chrome-webgpu-73e744ee7499.json",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP8-review.md"
         },
         {
           "id": "WP8.5",
@@ -905,8 +913,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP8/wp8.5-diff-answer.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP8-review.md"
         }
       ],
       "failed_reviews": 0,
