@@ -2292,7 +2292,7 @@
     {
       "id": "WP85",
       "name": "An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "Chrome DevTools' performance panel and RenderDoc's per-event timings, for an agent: one submitted frame explains its own cost in numbers, each measured span is counted once, and a measurement that is missing gives its reason instead of a zero.",
       "items": [
         {
@@ -2329,7 +2329,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "WP85.2's rule that pass times plus the uncovered part equal the timed span needs thrum-render's `SceneGpuTimings` to give each timed pass its start and end within the span, because on Metal the passes overlap. A planner could instead restate WP85.2 to accept the measured limits, which the evidence already meets.",
+        "work": {
+          "commit": "45ba3e3b8a9d7988117f78a086de1de32aea6421",
+          "branch": "build/game-sdk-2f51581b",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/GAME-SDK/WP85-handoff.md"
+      }
     },
     {
       "id": "WP79",
