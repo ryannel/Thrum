@@ -135,7 +135,13 @@ fn a_dressed_sprite_reports_every_value_for_its_picture_and_its_own_after() -> R
     let mut game = game(16)?;
     let body = game.single::<With<Dressed>>()?;
     let ghost = game.single::<With<Ghost>>()?;
-    plan(&mut game, Plan { dress: true, ..Plan::default() })?;
+    plan(
+        &mut game,
+        Plan {
+            dress: true,
+            ..Plan::default()
+        },
+    )?;
     game.screen().picture(true)?;
     let dressed = game.screen().sprite_look(body).expect("a sprite");
     assert_eq!(
@@ -156,7 +162,10 @@ fn a_dressed_sprite_reports_every_value_for_its_picture_and_its_own_after() -> R
     game.screen().picture(true)?;
     assert_eq!(
         game.screen().sprite_look(body),
-        Some(SpriteLook { layer: 3, ..own(1.0) })
+        Some(SpriteLook {
+            layer: 3,
+            ..own(1.0)
+        })
     );
     assert_eq!(game.screen().sprite_look(ghost), Some(own(0.5)));
     Ok(())
@@ -165,7 +174,13 @@ fn a_dressed_sprite_reports_every_value_for_its_picture_and_its_own_after() -> R
 #[test]
 fn a_drawn_sprite_reports_every_value_and_lasts_one_picture() -> Result {
     let mut game = game(16)?;
-    plan(&mut game, Plan { draws: 2, ..Plan::default() })?;
+    plan(
+        &mut game,
+        Plan {
+            draws: 2,
+            ..Plan::default()
+        },
+    )?;
     game.screen().picture(true)?;
     let drawn = game.screen().drawn_sprites();
     let look = SpriteLook {
@@ -178,14 +193,23 @@ fn a_drawn_sprite_reports_every_value_and_lasts_one_picture() -> Result {
         alpha: 0.5,
         layer: -1,
     };
-    let at = |x: i32| DrawnSprite { at: vec2(x, 1), look };
+    let at = |x: i32| DrawnSprite {
+        at: vec2(x, 1),
+        look,
+    };
     assert_eq!(drawn, [at(0), at(1)]);
 
     plan(&mut game, Plan::default())?;
     game.screen().picture(true)?;
     assert!(game.screen().drawn_sprites().is_empty());
     // A discarded picture's draw is not carried into the next one.
-    plan(&mut game, Plan { draws: 1, ..Plan::default() })?;
+    plan(
+        &mut game,
+        Plan {
+            draws: 1,
+            ..Plan::default()
+        },
+    )?;
     game.screen().picture(false)?;
     plan(&mut game, Plan::default())?;
     game.screen().picture(true)?;
@@ -196,7 +220,14 @@ fn a_drawn_sprite_reports_every_value_and_lasts_one_picture() -> Result {
 #[test]
 fn a_lasting_drawn_sprite_runs_from_its_first_submitted_picture_through_a_pause() -> Result {
     let mut game = game(16)?;
-    plan(&mut game, Plan { draws: 1, lasting: true, ..Plan::default() })?;
+    plan(
+        &mut game,
+        Plan {
+            draws: 1,
+            lasting: true,
+            ..Plan::default()
+        },
+    )?;
     // Drawn into a picture that is discarded: its time has not started.
     game.screen().picture(false)?;
     assert_eq!(game.screen().drawn_sprites().len(), 1);
@@ -206,11 +237,25 @@ fn a_lasting_drawn_sprite_runs_from_its_first_submitted_picture_through_a_pause(
     game.screen().picture(true)?;
     game.pause();
     game.step()?;
-    for (step, shown) in [(0.1, true), (0.2, true), (0.09, true), (0.02, false), (0.5, false)] {
+    for (step, shown) in [
+        (0.1, true),
+        (0.2, true),
+        (0.09, true),
+        (0.02, false),
+        (0.5, false),
+    ] {
         game.screen().advance(seconds(step))?;
-        assert_eq!(game.screen().drawn_sprites().len(), usize::from(shown), "after {step}");
+        assert_eq!(
+            game.screen().drawn_sprites().len(),
+            usize::from(shown),
+            "after {step}"
+        );
         game.screen().picture(true)?;
-        assert_eq!(game.screen().drawn_sprites().len(), usize::from(shown), "after {step}");
+        assert_eq!(
+            game.screen().drawn_sprites().len(),
+            usize::from(shown),
+            "after {step}"
+        );
     }
     Ok(())
 }
@@ -220,10 +265,19 @@ fn the_alpha_a_frame_function_sets_multiplies_the_entity_colour_and_is_clamped()
     let mut game = game(16)?;
     let body = game.single::<With<Dressed>>()?;
     let ghost = game.single::<With<Ghost>>()?;
-    for (alpha, body_alpha, ghost_alpha) in
-        [(0.5, 0.5, 0.25), (1.5, 1.0, 0.5), (-1.0, 0.0, 0.0), (f32::NAN, 1.0, 0.5)]
-    {
-        plan(&mut game, Plan { alpha: Some(alpha), ..Plan::default() })?;
+    for (alpha, body_alpha, ghost_alpha) in [
+        (0.5, 0.5, 0.25),
+        (1.5, 1.0, 0.5),
+        (-1.0, 0.0, 0.0),
+        (f32::NAN, 1.0, 0.5),
+    ] {
+        plan(
+            &mut game,
+            Plan {
+                alpha: Some(alpha),
+                ..Plan::default()
+            },
+        )?;
         game.screen().picture(true)?;
         let mut shown = |entity| game.screen().sprite_look(entity).expect("a sprite").alpha;
         let pair = (shown(body), shown(ghost));
@@ -231,14 +285,23 @@ fn the_alpha_a_frame_function_sets_multiplies_the_entity_colour_and_is_clamped()
     }
     // A colour's own opacity is clamped too.
     assert_eq!(Color::rgba(1.0, 1.0, 1.0, 1.5), Color::WHITE);
-    assert_eq!(Color::rgba(1.0, 1.0, 1.0, -1.0), Color::rgba(1.0, 1.0, 1.0, 0.0));
+    assert_eq!(
+        Color::rgba(1.0, 1.0, 1.0, -1.0),
+        Color::rgba(1.0, 1.0, 1.0, 0.0)
+    );
     Ok(())
 }
 
 #[test]
 fn a_draw_past_the_scene_limit_is_dropped_and_named_while_the_others_stand() -> Result {
     let mut game = game(4)?;
-    plan(&mut game, Plan { draws: 6, ..Plan::default() })?;
+    plan(
+        &mut game,
+        Plan {
+            draws: 6,
+            ..Plan::default()
+        },
+    )?;
     game.screen().picture(true)?;
     let drawn = game.screen().drawn_sprites();
     assert_eq!(
@@ -256,10 +319,22 @@ fn a_draw_past_the_scene_limit_is_dropped_and_named_while_the_others_stand() -> 
     // Named once for a run of refusals, and again after a picture that refused none.
     game.screen().picture(true)?;
     assert_eq!(named(&mut game), 1);
-    plan(&mut game, Plan { draws: 4, ..Plan::default() })?;
+    plan(
+        &mut game,
+        Plan {
+            draws: 4,
+            ..Plan::default()
+        },
+    )?;
     game.screen().picture(true)?;
     assert_eq!(game.screen().drawn_sprites().len(), 4);
-    plan(&mut game, Plan { draws: 5, ..Plan::default() })?;
+    plan(
+        &mut game,
+        Plan {
+            draws: 5,
+            ..Plan::default()
+        },
+    )?;
     game.screen().picture(true)?;
     assert_eq!(named(&mut game), 2);
     Ok(())
@@ -280,7 +355,12 @@ fn the_world_after_120_ticks_is_the_same_without_the_frame_functions() -> Result
         .test()?;
     plan(
         &mut dressed,
-        Plan { dress: true, alpha: Some(0.3), draws: 3, lasting: false },
+        Plan {
+            dress: true,
+            alpha: Some(0.3),
+            draws: 3,
+            lasting: false,
+        },
     )?;
     for _ in 0..120 {
         dressed.step()?;

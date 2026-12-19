@@ -157,7 +157,12 @@ impl Color {
     /// let _ghost = thrum::Sprite::named("hero/idle").tint(half_seen);
     /// ```
     pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self {
-        Self([crate::num(r), crate::num(g), crate::num(b), crate::num(opacity(a))])
+        Self([
+            crate::num(r),
+            crate::num(g),
+            crate::num(b),
+            crate::num(opacity(a)),
+        ])
     }
 
     pub(crate) fn alpha(self) -> f32 {

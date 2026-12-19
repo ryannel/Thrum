@@ -1105,6 +1105,7 @@ thrum-engine	game::play::hosted::interface::tests::reload_keeps_window_points_an
 thrum-engine	game::play::hosted::interface::tests::a_long_message_wraps_onto_lines_and_a_short_one_keeps_one	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/interface.rs
 thrum-engine	game::play::hosted::pictures::tests::png_wire_encoding_keeps_the_standard_alphabet_and_padding	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
 thrum-engine	game::play::hosted::pictures::tests::submitted_picture_preserves_pixels_including_transparent_rgb	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
+thrum-engine	game::play::hosted::sprite_looks_tests::sprite_looks_on_metal	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/sprite_looks_tests.rs
 thrum-engine	game::recording::live::active_assets::inspect_replays_the_running_catalog_after_a_refused_save	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::active_assets::one_input_range_matches_detailed_ticks_across_a_segment_boundary	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::clock_control::only_a_profile_subscription_reads_the_rule_clock	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
@@ -1398,6 +1399,12 @@ thrum-engine::it	space::current_and_tick_start_find_exact_rectangle_vertices	cpu
 thrum-engine::it	space::failed_layer_rebuild_does_not_leak_positions_into_a_retry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
 thrum-engine::it	space::previous_edits_and_tick_start_are_visible_and_unchanged_layers_share_the_grid	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
 thrum-engine::it	space::spatial_results_use_layers_shapes_and_spawn_order	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
+thrum-engine::it	sprite_looks::a_draw_past_the_scene_limit_is_dropped_and_named_while_the_others_stand	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sprite_looks.rs
+thrum-engine::it	sprite_looks::a_drawn_sprite_reports_every_value_and_lasts_one_picture	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sprite_looks.rs
+thrum-engine::it	sprite_looks::a_dressed_sprite_reports_every_value_for_its_picture_and_its_own_after	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sprite_looks.rs
+thrum-engine::it	sprite_looks::a_lasting_drawn_sprite_runs_from_its_first_submitted_picture_through_a_pause	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sprite_looks.rs
+thrum-engine::it	sprite_looks::the_alpha_a_frame_function_sets_multiplies_the_entity_colour_and_is_clamped	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sprite_looks.rs
+thrum-engine::it	sprite_looks::the_world_after_120_ticks_is_the_same_without_the_frame_functions	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sprite_looks.rs
 thrum-engine::it	sweeps::a_stomp_uses_the_remaining_motion_to_leave_the_target_clear	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sweeps.rs
 thrum-engine::it	sweeps::contacts_follow_both_paths_and_report_closing_speed	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sweeps.rs
 thrum-engine::it	sweeps::explicit_circle_sweep_reports_mover_centre_and_its_remaining_path	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sweeps.rs

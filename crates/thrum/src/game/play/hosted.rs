@@ -2473,3 +2473,5 @@ fn install_program(
 
 #[cfg(test)]
 mod appearance_tests;
+#[cfg(test)]
+mod sprite_looks_tests;
