@@ -978,7 +978,7 @@
     {
       "id": "WP10",
       "name": "A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Effects in a crowd as Halls of Torment and Vampire Survivors show them: a weapon sweep that turns with its wielder and fades over the bodies it crosses, death effects in the thick of the horde, a ring under the hero and marks that stay on their bodies, smooth at the display's refresh. The reference is for how the effects move, layer and blend. It is not for the art, which is the builder's own and simple. Judged in words, in the running scene, never against an image. Cost is the plain scene's, measured beside it in one run as the design's cost account defines.",
       "items": [
         {
@@ -988,7 +988,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP10/costs-mac-metal-a604ef791728.json (log costs-mac-metal.log; investigation notes.md)"
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP10/costs-mac-metal-a604ef791728.json (log costs-mac-metal.log; investigation notes.md)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP10-review.md"
         },
         {
           "id": "WP10.2",
@@ -997,7 +999,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP10/costs-chrome-webgpu-a604ef791728.json (log costs-chrome-webgpu.log; notes.md)"
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP10/costs-chrome-webgpu-a604ef791728.json (log costs-chrome-webgpu.log; notes.md)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP10-review.md"
         },
         {
           "id": "WP10.3",
@@ -1006,8 +1010,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP10/inspection.md (captures capture-mac-a604ef791728/, sheets review-mac/)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP10-review.md"
         },
         {
           "id": "WP10.4",
@@ -1016,8 +1020,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP10/inspection.md (captures capture-chrome-a604ef791728/, sheets review-chrome/)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP10-review.md"
         },
         {
           "id": "WP10.5",
@@ -1026,8 +1030,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP10/reader/judgement.md (reader record README.md, file-access-log.tsv, session.jsonl, game/; rerun rerun/check.log, rerun/test.log, rerun/shot.png)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP10-review.md"
         }
       ],
       "failed_reviews": 0,

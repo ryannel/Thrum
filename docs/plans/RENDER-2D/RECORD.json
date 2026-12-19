@@ -1350,7 +1350,37 @@
     },
     "WP10": {
       "definitions": "098cdd37aa8ba24b4e956c53ab5c93952b6f082407125765d9771f0f0114208d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "835cac82a5f2149dfb6891dceb2b6661010153ee",
+          "review": ".orchestrate/evidence/RENDER-2D/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass"
+          },
+          "summary": "PASS. The horde-sweep kit game draws all five essentials through `thrum`'s public calls. My own T2 captures, on the Mac and in Chrome, show the sweep turning to all eight headings and fading with no pop. They also show the squash held about the feet, a burst of motes from each removed body in the picture it goes, and the ring and mark locked to the figure: within 2 px across 477 unobstructed realtime pictures on the Mac. The cost checks measure what the items say, and passed at the builder's tip. The fresh reader stayed inside `docs/sdk` and reached all five. Its game passes `thrum check`, its six tests and `thrum shot` when I rerun them. No Must Fix; the Suggestions below are taste and evidence-tooling points.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 205195,
+            "cached": 13460266,
+            "output": 54115,
+            "cost_usd": 5.415169,
+            "turns": 1
+          },
+          "at": "2026-12-19T13:50:43Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants 2D sprite essentials planned and built now. The swarm game, built in /Users/ryannel/Workspace/swarm-game",
@@ -1387,6 +1417,13 @@
           "cost_usd": 1.941366,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "835cac82a5f2149dfb6891dceb2b6661010153ee",
+        "review": ".orchestrate/evidence/RENDER-2D/WP10-review.md",
+        "checked": "0ab2257f131ba3e05f35f97670d9f3473a8672e1",
+        "at": "2026-12-19T13:50:43Z"
       }
     }
   },
