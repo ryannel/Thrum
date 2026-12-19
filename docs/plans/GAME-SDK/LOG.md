@@ -1885,3 +1885,8 @@
   - [The full entry](../../../.orchestrate/evidence/GAME-SDK/log-detail-2026-12-19.md#wp85-what-one-2d-frame-cost).
   - Probably true, not shown: Metal's overlap is tile-based pipelining of neighbouring passes;
     Chrome's quantized 65.5 us timestamps make its per-pass numbers coarse.
+
+- 2026-12-19 WP85 the timed span split at recorded pass endpoints (seam ruling 20); all three items pass.
+  - `thrum-render`: `SceneGpuTimings::pass_endpoints` gives each timed pass's begin and end from the counters its duration comes from; no new query, readback or per-frame allocation.
+  - The report sweeps them into alone, shared (passes named) and uncovered time, replacing the bounds.
+  - Verified at `6f56b26b9` (`./dev check` at `242bf5d05`): 13 SDK and 2 CLI tests, offscreen Metal (177.0 us span = 47.1 alone + 129.9 shared) and hardware Chrome, each within 1 ns of check.py's own sweep. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP85/README.md).
