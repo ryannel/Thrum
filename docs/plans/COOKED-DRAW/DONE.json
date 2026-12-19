@@ -386,7 +386,7 @@
     {
       "id": "WP9",
       "name": "The water example's floats draw again after a cooked island",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Main's gpu-tests check passes both water cases as it did on 49a8cb02a, with WP5's clock results unchanged on Mac Metal and hardware Chrome.",
       "items": [
         {

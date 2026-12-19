@@ -539,6 +539,39 @@
         "by": "plan",
         "task": "Main regression. The gpu-tests main check bisects two water GPU failures to COOKED-DRAW WP5's landing 866d9617e (rigid m",
         "at": "2026-12-19T10:41:38Z"
+      },
+      "ready_for_review": {
+        "commit": "9983fe595f3038f93397dfccacb11136a9567597",
+        "checked": "9983fe595f3038f93397dfccacb11136a9567597",
+        "at": "2026-12-19T11:02:47Z",
+        "reused": [
+          "WP9.1",
+          "WP9.2",
+          "WP9.3",
+          "WP9.4"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 72549,
+          "cached": 1801536,
+          "output": 13329,
+          "cost_usd": 1.207055,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 72549,
+          "cached": 1801536,
+          "output": 13329,
+          "cost_usd": 1.207055,
+          "turns": 1
+        }
       }
     }
   },
