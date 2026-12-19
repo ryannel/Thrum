@@ -440,7 +440,6 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
         )
         .into());
     }
-    let program_bytes = fs::metadata(&program)?.len();
     // An ad-hoc signature over the whole bundle, as the linker gives the program alone: the
     // bundle verifies and opens on this Mac. Signing for other Macs needs the maker's identity.
     let signed = std::process::Command::new("codesign")
@@ -454,6 +453,8 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
         )
         .into());
     }
+    // Measured as shipped: stripped and sealed.
+    let program_bytes = fs::metadata(&program)?.len();
     Ok(json!({
         "app": format!("{package}.app"),
         "artifacts": {

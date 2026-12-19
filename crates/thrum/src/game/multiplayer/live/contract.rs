@@ -153,3 +153,33 @@ pub(super) fn report(ticket: &thrum_transport::Ticket, rule_set: &str) {
     drop(writeln!(stdout, "{line}"));
     drop(stdout.flush());
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{EMPTY, LONGEST, LaunchContract, environment};
+    use std::time::Duration;
+
+    /// An exported host has no `thrum serve` in front of it: it reads the names MATCH-HOSTING's
+    /// launcher sets.
+    #[test]
+    fn an_exported_host_reads_the_launchers_names() {
+        let given = [
+            ("THRUM_HOST_BIND", "127.0.0.1:47000"),
+            ("THRUM_HOST_EMPTY_SECONDS", "60"),
+            ("THRUM_HOST_LONGEST_SECONDS", "600"),
+        ];
+        let read = |name: &str| {
+            given
+                .iter()
+                .find(|(key, _)| *key == environment(name))
+                .map(|(_, value)| (*value).into())
+        };
+        let contract = LaunchContract::read(read)
+            .expect("a whole contract")
+            .expect("the contract's values");
+        assert_eq!(contract.bind.port(), 47000);
+        assert_eq!(contract.empty, Duration::from_secs(60));
+        assert_eq!(contract.longest, Duration::from_secs(600));
+        assert_ne!(environment(EMPTY), environment(LONGEST));
+    }
+}

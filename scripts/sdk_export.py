@@ -229,7 +229,10 @@ def scan(path, forbidden):
 
 def load_state():
     state = json.loads((WORK / "state.json").read_text())
-    assert state["revision"] == revision(), f"run `artifacts` again at this revision ({state['revision']})"
+    # The exports stand for this tree while no engine or tool source changed since they were made.
+    changed = subprocess.run(["git", "diff", "--quiet", state["revision"], "HEAD", "--", "crates", "tools", "vendor",
+                              "Cargo.lock"], cwd=ROOT).returncode
+    assert changed == 0, f"engine or tool source changed since the exports ({state['revision']}): run `artifacts` again"
     return state
 
 
@@ -455,8 +458,7 @@ def ios_live(state, output, built):
                              and row["pose"] is not None and row, "the arena on the simulator", timeout=60)
             first = simulator_capture(script, run_folder, output, "ios-arena")
             start = arena["pose"]
-            width = lobby["interface"]["viewport"][0] if lobby.get("interface") else 390
-            height = lobby["interface"]["viewport"][1] if lobby.get("interface") else 844
+            width, height = viewport(lobby)
             sx, sy = width * 0.2, height * 0.7
             touch(script, [f"down 2 {sx} {sy}"])
             for step in range(1, 9):
@@ -474,20 +476,19 @@ def ios_live(state, output, built):
 
 
 def button_centre(row, label):
-    """The centre, in points, of the interface's control with this label."""
-    def walk(node):
-        if isinstance(node, dict):
-            if node.get("label") == label and "rect" in node:
-                yield node["rect"]
-            for value in node.values():
-                yield from walk(value)
-        elif isinstance(node, list):
-            for value in node:
-                yield from walk(value)
-    rect = next(walk(row.get("interface")), None)
-    assert rect is not None, f"no control labelled {label}: {json.dumps(row.get('interface'))[:2000]}"
-    x, y, w, h = rect
+    """The centre, in points, of the interface's laid-out control keyed by this label."""
+    layout = (row.get("interface") or {}).get("layout") or []
+    found = [entry for entry in layout if label in entry["key"]]
+    assert found, f"no control keyed {label}: {json.dumps(layout)[:3000]}"
+    (x, y), (w, h) = found[0]["origin"], found[0]["size"]
     return x + w / 2, y + h / 2
+
+
+def viewport(row):
+    """The interface's size in points."""
+    extent = row["interface"]["viewport"]["extent"]
+    scale = row["interface"]["viewport"].get("scale") or 1
+    return extent[0] / scale, extent[1] / scale
 
 
 def simulator_capture(script, folder, output, label):
