@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/RENDER-2D/design-review.md",
-    "commit": "18b492689ef3a6d6421ac0a047aec8811c6665fd",
-    "hash": "29179c8c8600bb08d766a3adcb47704f0961a449a039ab4f6b740502ac7dfbfc",
+    "commit": "fa1609eb938d6dfeeb14894dc6eeedb2018785c9",
+    "hash": "cfdc61ebf2541115f8cc8d9b2ca9ee5bb750cad7ef7b357174a2b35828280711",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,19 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 52147,
-      "cached": 503413,
-      "output": 6831,
-      "cost_usd": 0.654391,
+      "input": 86600,
+      "cached": 1203609,
+      "output": 12061,
+      "cost_usd": 1.174598,
       "turns": 1
     },
-    "at": "2026-12-19T21:04:32Z",
-    "items_owed": [
-      "WP12",
-      "WP13",
-      "WP14",
-      "WP15"
-    ]
+    "at": "2026-12-19T22:23:29Z"
   },
   "work_packages": {
     "WP1": {
@@ -1995,6 +1989,35 @@
       "at": "2026-12-19T06:45:51Z",
       "items_owed": [
         "WP11"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/RENDER-2D/design-review-2.md",
+      "commit": "18b492689ef3a6d6421ac0a047aec8811c6665fd",
+      "hash": "29179c8c8600bb08d766a3adcb47704f0961a449a039ab4f6b740502ac7dfbfc",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 52147,
+        "cached": 503413,
+        "output": 6831,
+        "cost_usd": 0.654391,
+        "turns": 1
+      },
+      "at": "2026-12-19T21:04:32Z",
+      "items_owed": [
+        "WP12",
+        "WP13",
+        "WP14",
+        "WP15"
       ]
     }
   ]
