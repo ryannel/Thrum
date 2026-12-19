@@ -1843,3 +1843,19 @@
   the lobby. The proof window's input also names only D, A, F, C, H, J, Y and B
   (`crates/thrum/src/game/play/scene_entry.rs`). WP3 steered and pressed its game's own keys from Chrome
   instead. Not investigated further: whether a real key held in the Mac app steers in a match.
+
+- 2026-12-19 WP25 built the book: `docs/sdk/` holds 22 chapters in making order, generated `llms.txt` and `llms-full.txt` (chapters plus the rustdoc reference), and `thrum docs [<chapter>|--full]` prints them from text compiled into the tool. `scripts/test_sdk_guides.py` guards that every public name, command, flag, MCP argument, template and feature is taught or reference-only, that every Rust block compiles, every command line parses and every MCP call validates, and that the book stands alone. Template AGENTS.md opens with the book.
+  - Verified on the merged tip `03d373f15cb9`: WP25.1 to WP25.3, each with its planted controls. `llms.txt` is 3066 bytes and 28 lines; `llms-full.txt` is 492599 bytes and 19820 lines.
+  - Fixed on the way: `thrum serve --record` was accepted and then refused by the windowless host, so `serve` no longer lists it. agent.md's checkout-only 400 ms walkthrough left the book, and its links here and in provenance now point at `scripts/sdk_docking.py`.
+  - Probably true, read in the code and not run, so proposals for the SDK:
+    - `#[sent]` has no setter.
+    - `Place`, `Pose` and `SpawnEdits` are hidden but appear in signatures.
+    - `Found::count()` returns `usize`.
+    - A query takes one filter.
+    - `EffectAsset` is not cooked.
+    - `--ios` ignores `--record` and `--replay`.
+    - `--offscreen --record` is not refused.
+    - A test cannot read an invite code.
+    - A component cannot hold a `List`.
+    - `Pausing::Host` cannot pause under `thrum serve`.
+  - WP25.4 waits for the lead to commission a fresh agent ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP25-handoff.md)). [The full entry](../../../.orchestrate/evidence/GAME-SDK/WP25/build-log.md).
