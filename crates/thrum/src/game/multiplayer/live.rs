@@ -668,8 +668,11 @@ impl Game {
         {
             host.report = Some(super::service::rule_set_hex(mode_identity(identity, false)));
         }
+        // An exported host, started with no arguments, takes its match trace's file from
+        // `THRUM_HOST_TRACE`, which an operator sets to diagnose a match.
         let mut trace = options
             .trace
+            .or_else(|| std::env::var_os("THRUM_HOST_TRACE").map(std::path::PathBuf::from))
             .map(std::fs::File::create)
             .transpose()
             .map_err(drive::link_error)?;

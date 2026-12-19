@@ -7,7 +7,7 @@
 //
 // Commands: {"do":"open","name","url","context"?} {"do":"until","name","text"?|"seat"?|"scene"?,
 // "timeout"?} {"do":"key","name","code"} {"do":"capture","name","file"} {"do":"clipboard","name"}
-// {"do":"reload","name"} {"do":"close","name"} {"do":"quit"}
+// {"do":"reload","name"} {"do":"eval","name","expression"} {"do":"close","name"} {"do":"quit"}
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -276,6 +276,10 @@ const handlers = {
       pumpError = null;
       return { before, document: page.document, url: await page.evaluate('location.href') };
     });
+  },
+  async eval(command) {
+    const page = pages.get(command.name);
+    return { value: await page.evaluate(command.expression) };
   },
   async close(command) {
     const page = pages.get(command.name);

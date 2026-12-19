@@ -427,6 +427,19 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
             ("NSPrincipalClass", "NSApplication"),
         ]),
     )?;
+    // An ad-hoc signature over the whole bundle, as the linker gives the program alone: the
+    // bundle verifies and opens on this Mac. Signing for other Macs needs the maker's identity.
+    let signed = std::process::Command::new("codesign")
+        .args(["--force", "--sign", "-"])
+        .arg(&app)
+        .output()?;
+    if !signed.status.success() {
+        return Err(format!(
+            "codesign could not seal the app bundle: {}",
+            String::from_utf8_lossy(&signed.stderr)
+        )
+        .into());
+    }
     Ok(json!({
         "app": format!("{package}.app"),
         "artifacts": {
