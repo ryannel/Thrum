@@ -2366,6 +2366,35 @@ class PointerGuardTests(unittest.TestCase):
         # Every placement ran in a child, never in the guard's process.
         self.assertNotIn(os.getpid(), {row["pid"] for row in self.events(state, "place")})
 
+    def test_pointer_guard_3_places_again_after_its_checkout_is_removed(self):
+        """Builder and reviewer worktrees are removed while a guard they started runs on: the guard still places
+        the display again after a reconfiguration, and still returns the pointer."""
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        state, system = self.world(owners, at)
+        checkout = state.parent / "checkout"
+        (checkout / "scripts").mkdir(parents=True)
+        shutil.copy2(SCRIPTS_DIR / "pointer_guard.py", checkout / "scripts/pointer_guard.py")
+        # Started from inside the checkout, as a lease run there starts it.
+        guard = subprocess.Popen([sys.executable, "-I", str(checkout / "scripts/pointer_guard.py"), "run", "--state",
+                                  str(state)], cwd=checkout, stdin=subprocess.DEVNULL, start_new_session=True)
+        self.addCleanup(lambda: guard.poll() is None and guard.kill())
+        until(lambda: self.events(state, "place"), "the first placement")
+        shutil.rmtree(checkout)
+        for number, edge in enumerate(((0, 1117), (1728, 0)), start=2):
+            self.edit(state, displays=[BUILTIN, SHARED_AT(*edge)])
+            until(lambda: len(self.events(state, "place")) == number, f"placement {number} with the checkout gone",
+                  seconds=8)
+            until(lambda: pointer_guard.arrangement(system.displays()[-1]["rect"], [BUILTIN["rect"]])["touch"] ==
+                  "corner", "the display at the corner again")
+        record = json.loads(pointer_guard.paths(state)["status"].read_text())
+        self.assertIsNone(record["refusal"])
+        self.assertEqual(len(record["placed"]), 3)
+        self.edit(state, pointer=[2600, 1500])
+        until(lambda: pointer_guard.inside(system.pointer(), BUILTIN["rect"]), "the pointer back", seconds=1.0)
+        self.assertIsNone(guard.poll())
+        guard.terminate()
+        guard.wait(timeout=10)
+
     def test_pointer_guard_4_an_error_refusal_is_tried_again_after_a_minute(self):
         owners, at = GUARD_CONFIGS["built-in screen alone"]
         state, system = self.world(owners, at, place="refuse")

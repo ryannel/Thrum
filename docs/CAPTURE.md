@@ -82,7 +82,8 @@ shares no length of edge with any of them; it chooses the main display's bottom-
 one of bottom-left, top-right and top-left, and places the display only while no leased run's window is on it and
 again after a reconfiguration leaves an edge shared. macOS keeps that corner-only arrangement (measured on 18
 December 2026). Each placement runs in a short-lived child process, because a process that has configured a
-display stops seeing later display changes (measured on 19 December 2026), and the guard must keep seeing them. A
+display stops seeing later display changes (measured on 19 December 2026), and the guard must keep seeing them;
+the child runs the source the guard loaded, so it still works after the checkout that started the guard is removed. A
 placement macOS refuses is recorded and left alone until the arrangement changes, or for a minute when the
 configuration returned an error, as it does while the displays sleep. A lease or the status command from newer
 guard code ends a running guard from older code and starts its own. And a pointer

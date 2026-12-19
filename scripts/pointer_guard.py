@@ -21,7 +21,8 @@ The guard never configures a display in its own process. A process that has comp
 seeing display bounds that change afterwards (measured on 19 December 2026: its ``CGDisplayBounds`` kept its own
 placement through later moves by other processes, with or without its run loop run, while a process that had never
 configured one saw each move at once). So each placement runs in a short-lived child (``place``), and the guard's own
-reads stay true for the whole boot.
+reads stay true for the whole boot. The child runs the guard's own source, read into memory when the guard started,
+from ``/``, so it needs nothing of the checkout that started the guard, which may be removed while the guard runs.
 - **It returns a pointer that gets there.** A pointer on the shared display is moved to the nearest point of the
   owner's displays within a second, whether or not a button is held. A pointer on an owner's display is never moved.
 
@@ -63,10 +64,14 @@ LOST_RACE_EXIT = 3
 # Raised when a guard's behaviour changes, so a lease or the status command from newer code replaces a running guard
 # from older code (a guard otherwise keeps the code it started with for as long as the display is online).
 # 2: placements run in a child, so the guard keeps seeing reconfigurations after its own first placement.
-VERSION = 2
+# 3: the placement child runs the guard's in-memory source from /, so it outlives the guard's checkout.
+VERSION = 3
 # A placement the configuration refused with an error is tried again after this long even if nothing changed.
 ERROR_RETRY = 60.0
 PLACE_TIMEOUT = 10.0
+# This file's source as it was when the module loaded: what the placement child runs, so a guard whose checkout is
+# removed still places. None in that child itself, which runs from ``-c`` and has no file.
+SOURCE = Path(__file__).read_text() if "__file__" in globals() else None
 HISTORY = 10
 
 
@@ -516,6 +521,12 @@ class Guard:
         if shared is None or not owners:
             return
         point = self.system.pointer()
+        if not any(inside(point, row["rect"]) for row in [shared, *owners]):
+            # Outside every display as last read: the displays have moved since, so read them now rather than at
+            # the next display poll.
+            shared, owners = self.read_displays()
+            if shared is None or not owners:
+                return
         if not inside(point, shared["rect"]) or any(inside(point, row["rect"]) for row in owners):
             return
         # Read the arrangement afresh before any move, so a moment-old one never moves a pointer on the owner's
@@ -536,9 +547,10 @@ def place_in_child(state, display, origin):
     """Place the shared display from a short-lived child, so the guard's own view of display bounds stays live.
     Returns the configuration's error code, or a negative number when the child gave none."""
     try:
-        done = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "place", "--state", str(state),
+        done = subprocess.run([sys.executable, "-I", "-c", SOURCE, "place", "--state", str(Path(state).resolve()),
                                "--display", str(display), "--x", str(int(origin[0])), "--y", str(int(origin[1]))],
-                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=PLACE_TIMEOUT)
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=PLACE_TIMEOUT,
+                              cwd="/")
     except (OSError, subprocess.TimeoutExpired):
         return -1
     text = done.stdout.strip()
@@ -578,11 +590,16 @@ def run(state, checkout="", sleep=time.sleep):
     if not shared_online(system):
         return 0
     fd = os.open(paths(state)["lock"], os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        os.close(fd)
-        return LOST_RACE_EXIT
+    for attempt in range(5):
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            # A status probe holds a shared lock for an instant; only a running guard holds it for longer.
+            if attempt == 4:
+                os.close(fd)
+                return LOST_RACE_EXIT
+            time.sleep(0.05)
     os.ftruncate(fd, 0)
     os.pwrite(fd, f"{os.getpid()}\n".encode(), 0)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
@@ -606,7 +623,7 @@ def run(state, checkout="", sleep=time.sleep):
 
 
 def command(state):
-    return [sys.executable, "-I", str(Path(__file__).resolve()), "run", "--state", str(state),
+    return [sys.executable, "-I", str(Path(__file__).resolve()), "run", "--state", str(Path(state).resolve()),
             "--checkout", str(Path(__file__).resolve().parent.parent)]
 
 
@@ -645,7 +662,7 @@ def ensure(state=None, spawn=None):
         state.mkdir(parents=True, exist_ok=True, mode=0o700)
         with paths(state)["log"].open("a") as log:
             child = (spawn or subprocess.Popen)(command(state), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                                stderr=log, start_new_session=True, close_fds=True)
+                                                stderr=log, start_new_session=True, close_fds=True, cwd="/")
     except OSError as failure:
         return {"pointer_guard": "failed", "reason": f"could not start the pointer guard: {failure}",
                 "log": str(paths(state)["log"])}
