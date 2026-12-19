@@ -64,7 +64,7 @@
     {
       "id": "WP3",
       "name": "Chrome keeps feeding GPU time to the governor when Sun shadows drop out",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Real GPU observations continue across changes in Sun visibility and caster membership at unchanged timing demand, with strict validation of work that ran.",
       "items": [
@@ -96,23 +96,12 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/proof/summary.json: check.py passes at f48c16d75 (clean tree, Chrome 159 headless, apple metal-3) on three hosts. Direct: full, partial, zero, restored, shade, unshaded, understory and distant (cards culled per Sun layer), restored. Omitted: omitted. Culled (GPU frustum compaction, indirect draws): full, zero, understory, restored. Each half of every case has at least 40 fresh admitted GPU observations. The ledger reconciles, with no layout refusals and every observation carrying its own submission's sum. One exact cross-batch duplicate was excluded (culled host). The check names this exclusion and caps it at 2%. Repeats at f48c16d75 also pass (.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/repeat1, repeat2); in repeat1 the direct host crossed a 59.46 s step back in Chrome's timestamps (review MF1) and lost no feedback. Detail: .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3-handoff.md.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Counter floor latches ahead; Chrome GPU feedback stops for about a minute",
-          "item": "WP3.3",
-          "repeat": false
-        },
-        {
-          "name": "Layer-culled contribution casters still refuse every batch",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",

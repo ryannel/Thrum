@@ -104,7 +104,7 @@
         {
           "verdict": "fail",
           "commit": "4d43d266d1951e728032c6d3a55df23fe4830146",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3-review-1.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -138,6 +138,33 @@
             "turns": 1
           },
           "at": "2026-12-18T22:51:50Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "96f7e9d6eda36828de3cae05b6d5e6503946398e",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass"
+          },
+          "summary": "PASS. Both Must Fixes from the last review are repaired. I ran the WP3.3 check unchanged four times in a row on hardware Chrome, and all four passed. One run crossed the same ~59.6 s step back in Chrome's timestamps that broke every run last time, and lost no feedback. A Sun layer that a contribution culls now runs as cleared and is measured, including the case where every layer is culled, which I built and ran myself. WP3.2's eight CPU tests pass.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 124305,
+            "cached": 4454281,
+            "output": 29018,
+            "cost_usd": 2.46528,
+            "turns": 1
+          },
+          "at": "2026-12-19T00:20:31Z"
         }
       ],
       "authorised": {
@@ -173,6 +200,13 @@
           "turns": 13,
           "cost_usd": 22.538417
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "96f7e9d6eda36828de3cae05b6d5e6503946398e",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3-review.md",
+        "checked": "7fc555cd1b13a2a0ac55d27e4dfaf2dd4f463fb5",
+        "at": "2026-12-19T00:20:31Z"
       }
     },
     "WP4": {
