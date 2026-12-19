@@ -454,7 +454,10 @@ def ios_live(state, output, built):
     run_folder.mkdir()
     witness, script = run_folder / "witness.json", run_folder / "touch.txt"
     log = output / "simulator.log"
-    with simulator_lifecycle.supervise(seconds=1500) as turn:
+    wake_display(log)
+    # The simulator draws no frames while the display sleeps; hold it awake for this run only.
+    with simulator_lifecycle.supervise(seconds=1500) as turn, \
+            process(output / "display-hold.log", ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], ROOT, os.environ):
         udid = turn.udid
         run(log, ["xcrun", "simctl", "install", udid, app], ROOT)
         run(log, ["xcrun", "simctl", "launch", "--terminate-running-process", udid, bundle,
