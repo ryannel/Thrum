@@ -21,7 +21,19 @@
       "cost_usd": 0.940457,
       "turns": 1
     },
-    "at": "2026-12-19T22:45:58Z"
+    "at": "2026-12-19T22:45:58Z",
+    "items_owed": [
+      "WP103",
+      "WP104",
+      "WP105",
+      "WP106",
+      "WP107",
+      "WP108",
+      "WP109",
+      "WP110",
+      "WP111",
+      "WP112"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5599,12 +5611,12 @@
       }
     },
     "WP52": {
-      "definitions": "b8b42c6d68e707a57ab095934547d2297093f73b8f37b8cc59ad3a1ca2110ffe",
+      "definitions": "95dd55f7016ab1942f1429682c41d7f1adb262c0f602fad083a133d1b6f6c846",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:35:33Z"
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
       }
     },
     "WP53": {
@@ -5635,12 +5647,12 @@
       }
     },
     "WP56": {
-      "definitions": "094fed48c3b9d3a09b74c0a1f4368a2e82c06d8e2b5640c401576fc88474c59a",
+      "definitions": "600e1d06d4cf80e4a7ad7333845d156f8fc7ec04daf95112921742e6e4ca518d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
-        "at": "2026-12-13T12:01:01Z"
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
       }
     },
     "WP57": {
@@ -6258,12 +6270,12 @@
       }
     },
     "WP99": {
-      "definitions": "c79de1c9393a39b26a34ea2e92d0ac348f0bdf935ebadbf0a1f091d91a65b946",
+      "definitions": "1cb7ae8625c0f8520dbb0bbb6b8291915117bd82efe3451af5ac8d96e93e5825",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
-        "at": "2026-12-19T22:20:43Z"
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
       }
     },
     "WP100": {
@@ -6291,6 +6303,96 @@
         "by": "plan",
         "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
         "at": "2026-12-19T22:20:43Z"
+      }
+    },
+    "WP103": {
+      "definitions": "72426700654c7b9287e4b21c4ba5452a6f6c6fe117ef44eaf6f64de662175e2f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP104": {
+      "definitions": "b03c57ebce5a1911e9d8af8f364e6ff000be8f45ff105f0dfc1e7c72e41eef14",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP105": {
+      "definitions": "d7e64cca03fa6c5612941a0f9f4d97f9f90cf38e09d6fdb2c4ede55b0c84a42f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP106": {
+      "definitions": "5c5bb7e2a3c46df3e6512744a926433f4ba95cc354dc5e2a556fcb51b1f8c98c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP107": {
+      "definitions": "7f5e3dc58a101aca816512c1234d6fda73b68f9a9cd84a04bf864ca01d781ff9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP108": {
+      "definitions": "fe437e54e7903559466a707784579f88f7074e9860ec04441e6dd1a0a7dbf084",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP109": {
+      "definitions": "5c07458fa0aa40b40899dd4f2c5f4f516752b07f6712dadf12d4fdad3e47a41a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP110": {
+      "definitions": "2c7e644596eaa04afda25479025e6e3d972321ec0eaa06d3ecf0bba4be9f7fd1",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP111": {
+      "definitions": "a42aa90daa5dd430dc5bd4517aa3e3256505478f903202b0a0da645b5a889f3f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP112": {
+      "definitions": "0b2cca66a824cd6575daa9e0518c562f0c7022b70d8826ab582f436c9bedfbbb",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
       }
     }
   },
@@ -6603,11 +6705,15 @@
     {
       "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside users, to find what Thrum lacks, and said: 'be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call.' The first batch comes from the story-led 2D game, pinned at 08d8d3124. The full entries, with reproductions and workarounds, are in /Users/ryannel/Workspace/thrum-demos/story-2d/ENGINE-FEEDBACK.md (read it; don't edit it). In short: (1) a game gets only 7 cooked sprite sheets, the 8th fails at startup and thrum check doesn't report it; (2) Camera2d has no bounds, dead zone, look-ahead or shake; (3) no 2D lighting or darkness (lights, light masks, blend modes or a shader hook); (4) no screen-space overlay, fade or flash; (5) no parallax or backdrop layers tied to the camera. For each, decide engine or game by how Godot, Unity, Unreal and Bevy treat it, and write the call and its reason in the owning module's plan. Plan each engine one as work packages in the module that owns it, sized and ordered so the most blocking (lighting and darkness, then camera) can start soon, with items checked from an outside game's point of view (thrum new, public API, the SDK guides). Leave your work uncommitted.",
       "at": "2026-12-19T22:20:43Z"
+    },
+    {
+      "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside users, to find what Thrum lacks, and said: 'be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call.' Batch 1 (f918d3f64) already planned 2D lighting and a sprite-shader hook (RENDER-2D WP12 to WP15), camera bounds, dead zone, look-ahead and shake (GAME-SDK WP99), any number of sprite sheets with a thrum check report (WP100), a screen fade and flash (WP101) and parallax layers (WP102). Don't plan those again; extend them only where a request below adds something they miss, such as camera zoom. The requests are in each game's ENGINE-FEEDBACK.md; read them, don't edit them. All three games are pinned at 08d8d3124 and work around every gap. The files are /Users/ryannel/Workspace/thrum-demos/story-2d/ENGINE-FEEDBACK.md (#2 addendum, #6 to #17), /Users/ryannel/Workspace/thrum-demos/systems-2d/ENGINE-FEEDBACK.md (#1 to #11) and /Users/ryannel/Workspace/thrum-demos/swarm-redux/ENGINE-FEEDBACK.md (E1 to E14). Themes several games share: 2D rigid bodies with contact events (systems #1, high); UI text style, fonts, images in UI and world text (story #6, systems #6, swarm E2, high for the short-film bar); a 2D particle emitter and shape, line and filled-rect drawing (story #15 and #16, systems #7); tiles drawn by visible chunk, not from the sprite budget (swarm E9, high); trace pictures at many ticks from one replay, and recordings that fail across scene changes or when they start with TestGame::go_to (story #17, systems #11, swarm E12, which looks like a real bug); Phase and parameter bundles in frame functions (story #7, swarm E7 and E11); rules that can't use helper modules (story #8, systems #4); Num to f32 (all three); a bug where Camera2d centre() stays at its start under follow (story #2 addendum); TestGame steer ignored once a test uses the screen (story #13); couch co-op with several seats (swarm E13); and smaller items. For each, decide engine or game by how Godot, Unity, Unreal and Bevy treat it, and record the call and its reason in the owning module's plan. Answer any that belong in the game, or in a docs fix, there. Plan the engine ones as work packages in their owning modules: bugs first, then the high ones, each with items checked from an outside game's point of view (thrum new, public API, the SDK guides). Leave your work uncommitted.",
+      "at": "2026-12-19T23:46:14Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-19T22:20:43Z"
+    "at": "2026-12-19T23:46:14Z"
   },
   "design_history": [
     {

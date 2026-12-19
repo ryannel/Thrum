@@ -18,7 +18,12 @@
       "output": 12110,
       "turns": 2
     },
-    "at": "2026-12-13T11:54:32Z"
+    "at": "2026-12-13T11:54:32Z",
+    "items_owed": [
+      "WP10",
+      "WP11",
+      "WP12"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -952,6 +957,34 @@
         "checked": "01362ccdc4581e8edf7c96c2f7446bd58d62dfa2",
         "at": "2026-12-16T05:50:23Z"
       }
+    },
+    "WP10": {
+      "definitions": "a2854d564a808aa0851f816cdc1629a83951f1f9ee75b3966aece3a18af8ada4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP11": {
+      "definitions": "8b85df494a345f546fc20bfe3176d71564477eb8c0e4d27c4d94586cf36c7cd4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      }
+    },
+    "WP12": {
+      "definitions": "d7799dbeae3a4822337a3118859746d873bfcb8bddfd142d3761b712b83bf92c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
+        "at": "2026-12-19T23:46:14Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -994,11 +1027,15 @@
     {
       "task": "SIM-2D WP8 is blocked because its item WP8.5 asks for a main-branch check (python3 scripts/exact_baselines.py verify), which orchestrate 3.14.8 refuses as a done-when check. The builder's handoff is .orchestrate/evidence/SIM-2D/WP8-handoff.md. Change WP8.5 so a builder can prove it on its own branch, keeping what it was meant to prove, and leave the main-branch run to the main checks.",
       "at": "2026-12-15T16:16:09Z"
+    },
+    {
+      "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside users, to find what Thrum lacks, and said: 'be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call.' Batch 1 (f918d3f64) already planned 2D lighting and a sprite-shader hook (RENDER-2D WP12 to WP15), camera bounds, dead zone, look-ahead and shake (GAME-SDK WP99), any number of sprite sheets with a thrum check report (WP100), a screen fade and flash (WP101) and parallax layers (WP102). Don't plan those again; extend them only where a request below adds something they miss, such as camera zoom. The requests are in each game's ENGINE-FEEDBACK.md; read them, don't edit them. All three games are pinned at 08d8d3124 and work around every gap. The files are /Users/ryannel/Workspace/thrum-demos/story-2d/ENGINE-FEEDBACK.md (#2 addendum, #6 to #17), /Users/ryannel/Workspace/thrum-demos/systems-2d/ENGINE-FEEDBACK.md (#1 to #11) and /Users/ryannel/Workspace/thrum-demos/swarm-redux/ENGINE-FEEDBACK.md (E1 to E14). Themes several games share: 2D rigid bodies with contact events (systems #1, high); UI text style, fonts, images in UI and world text (story #6, systems #6, swarm E2, high for the short-film bar); a 2D particle emitter and shape, line and filled-rect drawing (story #15 and #16, systems #7); tiles drawn by visible chunk, not from the sprite budget (swarm E9, high); trace pictures at many ticks from one replay, and recordings that fail across scene changes or when they start with TestGame::go_to (story #17, systems #11, swarm E12, which looks like a real bug); Phase and parameter bundles in frame functions (story #7, swarm E7 and E11); rules that can't use helper modules (story #8, systems #4); Num to f32 (all three); a bug where Camera2d centre() stays at its start under follow (story #2 addendum); TestGame steer ignored once a test uses the screen (story #13); couch co-op with several seats (swarm E13); and smaller items. For each, decide engine or game by how Godot, Unity, Unreal and Bevy treat it, and record the call and its reason in the owning module's plan. Answer any that belong in the game, or in a docs fix, there. Plan the engine ones as work packages in their owning modules: bugs first, then the high ones, each with items checked from an outside game's point of view (thrum new, public API, the SDK guides). Leave your work uncommitted.",
+      "at": "2026-12-19T23:46:14Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-15T16:16:09Z"
+    "host": "claude",
+    "at": "2026-12-19T23:46:14Z"
   },
   "design_history": [
     {
