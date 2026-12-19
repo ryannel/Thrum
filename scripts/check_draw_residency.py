@@ -67,7 +67,7 @@ def main():
     parser.add_argument("--output", default="tmp/wp7-chrome")
     args = parser.parse_args()
     if args.suite == "cpu":
-        nextest(["--lib"], "test(/^sampled_bytes::tests::/)")
+        nextest(["--features", "draw-probe", "--lib"], "test(/^sampled_bytes::tests::/)")
     elif args.suite == "mac":
         nextest(["--features", "draw-probe", "--test", "it"], "test(=texture_profiles::texture_profiles_select_recover_and_refuse_on_metal)",
                 {"THRUM_TEXTURE_PARTS": "residency"})
