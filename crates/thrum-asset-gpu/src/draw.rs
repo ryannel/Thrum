@@ -475,7 +475,10 @@ pub(crate) const OCCLUSION_ONLY: u32 = 1;
 
 /// `record` with the placement's material occlusion: the factor in `surface[0]`, and the
 /// occlusion-only flag when it binds an occlusion texture. Other flags are kept.
-fn occluded(mut record: crate::records::Material, placement: &MeshPlacement) -> crate::records::Material {
+fn occluded(
+    mut record: crate::records::Material,
+    placement: &MeshPlacement,
+) -> crate::records::Material {
     record.surface[0] = placement.occlusion;
     if placement.occlusion_texture.is_some() {
         record.flags[0] |= OCCLUSION_ONLY;
@@ -863,7 +866,10 @@ impl Pipelines {
                     .detail
                     .as_ref()
                     .map_or(&self.defaults[0], |detail| &detail.array_view);
-                let orm = placed.occlusion.as_ref().map(|occlusion| &occlusion.array_view);
+                let orm = placed
+                    .occlusion
+                    .as_ref()
+                    .map(|occlusion| &occlusion.array_view);
                 let material = self.material_entries(&material_buffer, &base, normal, orm);
                 if let Some(lease) = self.foliage_leases[placement_index] {
                     let mask = &set.leased[lease].3.view;
@@ -1095,7 +1101,10 @@ impl Pipelines {
                         .detail
                         .as_ref()
                         .map_or(&self.defaults[0], |detail| &detail.array_view);
-                    let orm = placed.occlusion.as_ref().map(|occlusion| &occlusion.array_view);
+                    let orm = placed
+                        .occlusion
+                        .as_ref()
+                        .map(|occlusion| &occlusion.array_view);
                     let (material, _) = self.bind_material_record(
                         &placed.base_colour,
                         normal,

@@ -125,8 +125,9 @@ fn render(
     scene.view = view;
     scene.instances[0].deactivate();
     if wet {
-        scene.wetness =
-            Some(WetnessProvider::new(WET, 1, vec![[1.0, 0.0, 0.0, 0.0]], Vec::new()).expect("wet"));
+        scene.wetness = Some(
+            WetnessProvider::new(WET, 1, vec![[1.0, 0.0, 0.0, 0.0]], Vec::new()).expect("wet"),
+        );
     }
     let mut host = pollster::block_on(FrameHost::new(
         caps,
@@ -259,9 +260,19 @@ pub(super) fn an_ordinary_greyscale_occlusion_map_dims_ambient_light_alone() {
         None,
     );
     let plain = render(&queue, &caps, &store, rock(), false, None);
-    let mapped = render(&queue, &caps, &store, rock().occlusion_texture(AO), false, None);
+    let mapped = render(
+        &queue,
+        &caps,
+        &store,
+        rock().occlusion_texture(AO),
+        false,
+        None,
+    );
     let (_, sun_loss) = compare(&plain[0], &albedo[0]);
-    assert!(sun_loss > 10.0, "albedo darkening dims sunlight: {sun_loss:.2}");
+    assert!(
+        sun_loss > 10.0,
+        "albedo darkening dims sunlight: {sun_loss:.2}"
+    );
     assert!(
         mean(&mapped[2]) > mean(&albedo[2]) + 10.0,
         "material occlusion keeps sunlit contacts bright: {:.2} vs {:.2}",

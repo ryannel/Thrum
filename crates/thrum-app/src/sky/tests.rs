@@ -667,8 +667,8 @@ fn ambient_occlusion_asks_for_ray_queries_and_apple_tile_only_when_traced() {
         },
     ] {
         let game = with(request);
-        assert!(game.hardware_requests().is_empty());
-        assert!(game.prefer_apple_tile_with().is_empty());
+        assert_eq!(game.hardware_requests(), []);
+        assert_eq!(game.prefer_apple_tile_with(), []);
     }
     let traced = with(AmbientOcclusionRequest::Radius {
         metres: 0.5,
@@ -681,7 +681,10 @@ fn ambient_occlusion_asks_for_ray_queries_and_apple_tile_only_when_traced() {
             required: false,
         }]
     );
-    assert_eq!(traced.prefer_apple_tile_with(), &[HardwareFeature::RayQuery]);
+    assert_eq!(
+        traced.prefer_apple_tile_with(),
+        &[HardwareFeature::RayQuery]
+    );
 }
 
 #[test]
@@ -715,7 +718,7 @@ fn ambient_occlusion_gpu_duration_sums_only_the_active_methods_passes() {
         300.0
     );
     // Untimed and faulted frames report no duration.
-    let mut sample = crate::profile::test_sample(4);
+    let mut sample = crate::profile::test_frames::sample(4);
     assert_eq!(ambient_occlusion_gpu_ns(&sample), None);
     sample.timing_fault = true;
     assert_eq!(ambient_occlusion_gpu_ns(&sample), None);
@@ -743,11 +746,16 @@ fn ambient_occlusion_observer_reports_prepared_then_completed_frames() {
     let report = observer.report();
     assert!(report.prepared);
     assert_eq!(report.selection, selection);
-    assert_eq!((report.completed, report.ao_gpu_ns, report.frames), (None, None, 0));
-    let mut sample = crate::profile::test_sample(7);
+    assert_eq!(
+        (report.completed, report.ao_gpu_ns, report.frames),
+        (None, None, 0)
+    );
+    let mut sample = crate::profile::test_frames::sample(7);
     sample.ambient_occlusion = selection;
     game.ambient_observer.completed(&sample);
     let report = observer.report();
-    assert_eq!((report.completed, report.ao_gpu_ns, report.frames), (Some(7), None, 1));
+    assert_eq!(
+        (report.completed, report.ao_gpu_ns, report.frames),
+        (Some(7), None, 1)
+    );
 }
-

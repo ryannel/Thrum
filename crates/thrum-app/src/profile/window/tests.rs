@@ -202,7 +202,10 @@ fn transitions_clear_samples_and_refresh_immediately_then_at_four_hz() {
 fn ambient_occlusion_row_follows_encode_and_names_method_radius_and_fallback() {
     let row = |window: &ProfileWindow, now| {
         let rows = window.rows(now, 2, 1, true);
-        let encode = rows.iter().position(|(n, _)| n == "Encode + submit").unwrap();
+        let encode = rows
+            .iter()
+            .position(|(n, _)| n == "Encode + submit")
+            .unwrap();
         assert_eq!(rows[encode + 1].0, "Ambient occlusion");
         assert!(rows[encode + 2].0.starts_with("GPU "));
         assert_eq!(encode, 6, "existing row indices are preserved");

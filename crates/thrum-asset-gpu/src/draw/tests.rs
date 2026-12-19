@@ -265,7 +265,10 @@ fn material_occlusion_encodes_its_factor_and_occlusion_only_flag_on_every_placem
 
     let factor = super::material_record(&rock.clone().occlusion(0.4));
     assert_eq!(factor.surface, [0.4, 0.71, 0.13, 1.0]);
-    assert_eq!(factor.flags, [0; 4], "a factor alone binds no occlusion texture");
+    assert_eq!(
+        factor.flags, [0; 4],
+        "a factor alone binds no occlusion texture"
+    );
 
     let mapped = rock
         .clone()
@@ -275,10 +278,16 @@ fn material_occlusion_encodes_its_factor_and_occlusion_only_flag_on_every_placem
         .detail_relief(4.0, 0.6);
     let record = super::material_record(&mapped);
     assert_eq!(record.surface, [0.8, 0.71, 0.13, 0.6]);
-    assert_eq!(record.flags, [1, 4.0_f32.to_bits(), 0, 0], "detail lanes are kept");
+    assert_eq!(
+        record.flags,
+        [1, 4.0_f32.to_bits(), 0, 0],
+        "detail lanes are kept"
+    );
 
     let skin = SkinnedPlacement::new(
-        rock.clone().occlusion(0.5).occlusion_texture("textures/hide_ao.linear"),
+        rock.clone()
+            .occlusion(0.5)
+            .occlusion_texture("textures/hide_ao.linear"),
         "skeletons/deer",
         "clips/walk",
     );
@@ -325,7 +334,10 @@ fn material_occlusion_factors_outside_zero_to_one_are_refused_by_name() {
             .expect_err("a factor outside 0–1");
         assert_eq!(refused.index, 3);
         assert!(matches!(refused.fault, PlacementFault::Occlusion(_)));
-        assert!(refused.to_string().contains("material occlusion"), "{refused}");
+        assert!(
+            refused.to_string().contains("material occlusion"),
+            "{refused}"
+        );
     }
 }
 
