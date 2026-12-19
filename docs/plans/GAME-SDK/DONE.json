@@ -2189,7 +2189,7 @@
     {
       "id": "WP25",
       "name": "An agent with no Thrum history builds a 2D game from one book that matches today's SDK, read through llms.txt from the installed tool",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Stripe's llms.txt documentation and the tested examples of The Rust Programming Language: every public name and command of the installed SDK is taught in a chapter whose code compiles, the docs an agent reads are those of its own tool version, and nothing in them names a command or a type that does not exist.",
       "items": [
         {
