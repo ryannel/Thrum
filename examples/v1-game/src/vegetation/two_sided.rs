@@ -109,7 +109,11 @@ pub(crate) fn route(name: &str, seconds: f64) -> Option<([f32; 3], f32, f32)> {
             Some((eye, pitch, yaw))
         }
         "white-orbit" => {
-            let centre = [(ROW[0][0] + ROW[3][0]) * 0.5, ROW[1][1] + 0.7, ROW[0][2]];
+            let centre = [
+                f32::midpoint(ROW[0][0], ROW[3][0]),
+                ROW[1][1] + 0.7,
+                ROW[0][2],
+            ];
             // Start square to the fronts, then one full turn in twelve seconds.
             let azimuth = ((s - 1.0) / 12.0).max(0.0) * std::f32::consts::TAU;
             let radius = 3.4;
