@@ -34,8 +34,8 @@ def run(command, extra=None, wasm=False, **kwargs):
 
 
 def nextest(selector, filter_, extra=None):
-    run(["cargo", "nextest", "run", "--locked", "--offline", "-p", "thrum-asset-gpu", "--features", "draw-probe",
-         *selector, "--no-capture", "--no-tests=fail", "-E", filter_], extra)
+    run(["cargo", "nextest", "run", "--locked", "--offline", "-p", "thrum-asset-gpu", *selector,
+         "--no-capture", "--no-tests=fail", "-E", filter_], extra)
 
 
 def chrome(output):
@@ -67,9 +67,9 @@ def main():
     parser.add_argument("--output", default="tmp/wp7-chrome")
     args = parser.parse_args()
     if args.suite == "cpu":
-        nextest(["--lib"], "test(/^draw_probe::tests::/)")
+        nextest(["--lib"], "test(/^sampled_bytes::tests::/)")
     elif args.suite == "mac":
-        nextest(["--test", "it"], "test(=texture_profiles::texture_profiles_select_recover_and_refuse_on_metal)",
+        nextest(["--features", "draw-probe", "--test", "it"], "test(=texture_profiles::texture_profiles_select_recover_and_refuse_on_metal)",
                 {"THRUM_TEXTURE_PARTS": "residency"})
     else:
         chrome(args.output)

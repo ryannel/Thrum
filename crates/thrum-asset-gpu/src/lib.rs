@@ -1064,6 +1064,8 @@ impl Live {
 /// This module is absent from ordinary builds.
 #[cfg(feature = "draw-probe")]
 pub mod draw_probe;
+#[cfg(any(test, feature = "draw-probe"))]
+mod sampled_bytes;
 
 struct PreparedCooked {
     target: material::Target,

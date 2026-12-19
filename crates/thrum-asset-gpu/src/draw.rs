@@ -1472,8 +1472,8 @@ impl Pipelines {
                     .flatten()
                     .map(|row| &row.texture.texture),
             );
-        sizes.sampled_textures = crate::draw_probe::distinct_bytes(textures, |texture| {
-            crate::draw_probe::texture_bytes(texture)
+        sizes.sampled_textures = crate::sampled_bytes::distinct_bytes(textures, |texture| {
+            crate::sampled_bytes::texture_bytes(texture)
         });
         sizes
     }
