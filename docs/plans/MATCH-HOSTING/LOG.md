@@ -114,3 +114,13 @@
   spawns. Host fixtures sharing a process now take turns. The original 503's cause remains unknown.
   All 15 passed five loaded runs, the quiet control, both concurrent runs and ten shared-process pairs.
   See .orchestrate/evidence/MATCH-HOSTING/WP8/repair/summary.md.
+- 2026-12-19 WP3. A multiplayer-template game with a saved mark was exported as a Linux host, a website and a
+  Mac app; its host/ went byte for byte into the package and ran under `docker compose up --build -d` from a
+  copy outside the repository. Verified on Linux arm64 in Docker on this Mac: two matches at once on ports
+  47600 and 47601 with different certificate hashes, each held by its own host process; Chrome joined from
+  the copied link and two app copies from the code; every player agreed with its own host over 2,000+ ticks;
+  a Chrome reload kept seat 1; `docker compose stop` showed all four players the stopped line. With two
+  places and two ports, marks 1 and 3 stayed apart, a third match on the reused port read 0 and offered no
+  Continue, and docker diff was empty. The guide gains a section on hosting a game made with the SDK.
+  Steering was from Chrome: the Mac proof window's keys did not steer a seated player (GAME-SDK log).
+  See .orchestrate/evidence/MATCH-HOSTING/WP3/verification.md.

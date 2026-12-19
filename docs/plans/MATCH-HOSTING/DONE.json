@@ -327,7 +327,7 @@
     {
       "id": "WP3",
       "name": "A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GAME-SDK:WP26",
         "GAME-SDK:WP27"
@@ -341,8 +341,8 @@
           "ask": "Read the run's record beside docs/MATCH-HOSTING.md. Did bringing the exported game up need any step, setting or file that the guide does not give an operator, or any edit to the exported host or website folders? Did anything the container ran come from the game's source folder or the engine's checkout?",
           "target": "stand_in:linux-host",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP3/exported-game/ (verification.md beside it)",
           "verdict": "",
           "review": ""
         },
@@ -351,8 +351,8 @@
           "statement": "Under the same package and recipe, with the service given two places and a range of two ports, two matches of the exported host run together and each saves a different value under the same slot name. Each match reads back its own value and never the other's. After the first match ends, a new match that is given the port the first held starts with every saved value at its default, and its lowest seat is offered Start alone. Afterwards every file of the container's host/ folder is byte for byte what the package held, and the container's listing of created and changed files names none written by a host. Record: the slot name, the three matches' ports and saved values, the third match's lobby offer, and the two file listings.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP3/check.py saves-apart",
           "target": "stand_in:linux-host",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP3/saves-apart/ (verification.md beside it)"
         }
       ],
       "failed_reviews": 0,
