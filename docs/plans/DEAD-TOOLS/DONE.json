@@ -272,6 +272,75 @@
           "review": ".orchestrate/evidence/DEAD-TOOLS/WP4-review.md"
         }
       ]
+    },
+    {
+      "id": "WP7",
+      "name": "The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size",
+      "status": "not_started",
+      "quality_bar": "As quick to read as the platform support page of the rustc book: a reader finds the row, knows in a word where the capability stands on each target, and follows one pointer to the proof. Nothing in it tells how the status was reached.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "`docs/design/maturity.json` is at most 80,000 bytes, where it had 856,424 at main `b2d76f9f1`. Its top-level keys are the seven of the design's mechanism 9, and its state vocabulary is the design's. Every row of `capabilities` has the design's nine required fields and none beyond its eleven, states from the vocabulary, `device` targets from `targets`, a listed `responsibility` and an id no other row has, and is at most 800 characters on one line. Each of the 32 responsibilities has a row. Each planning module with a Done work package is named in a row's `modules`. A row with any status above where a row starts names a pointer, and every pointer names a work package that a done-when file has, or a commit. Each technique has the design's four fields, names a row and is at most 400 characters. The id `game_sdk_experiments` and the target `linux-host` are present.",
+          "check": "python3 -c 'import json, glob, re; raw = open(\"docs/design/maturity.json\", encoding=\"utf-8\").read(); d = json.loads(raw); v = d[\"state_vocabulary\"]; rows = d[\"capabilities\"]; resp = [r[\"id\"] for r in d[\"responsibilities\"]]; need = {\"id\", \"name\", \"responsibility\", \"modules\", \"implementation\", \"correctness\", \"visuals\", \"device\", \"rests_on\"}; assert len(raw.encode()) <= 80000, \"the ledger is over 80,000 bytes\"; assert set(d) == {\"schema_version\", \"reading\", \"targets\", \"state_vocabulary\", \"responsibilities\", \"capabilities\", \"techniques\"}, sorted(d); assert v == {\"implementation\": [\"not_started\", \"partial\", \"feature_complete\"], \"correctness\": [\"not_run\", \"failing\", \"partial\", \"passed\"], \"visuals\": [\"not_reviewed\", \"not_applicable\", \"inspected\", \"changes_requested\", \"accepted\"], \"device\": [\"not_run\", \"function_only\", \"under_load\", \"qualified\", \"failing\", \"out_of_scope\"]}, v; assert len(resp) == len(set(resp)) == 32, \"32 responsibilities, each once\"; ids = [r[\"id\"] for r in rows]; assert len(ids) == len(set(ids)), \"a row id is used twice\"; bad = [r.get(\"id\") for r in rows if not (need <= set(r) <= need | {\"waits_on\", \"note\"}) or len(json.dumps(r, ensure_ascii=False)) > 800 or r[\"responsibility\"] not in resp or any(r[k] not in v[k] for k in (\"implementation\", \"correctness\", \"visuals\")) or not set(r[\"device\"]) <= set(d[\"targets\"]) or not set(r[\"device\"].values()) <= set(v[\"device\"])]; assert not bad, (\"rows out of shape\", bad); loose = [r[\"id\"] for r in rows if not r[\"rests_on\"] and (r[\"implementation\"] != \"not_started\" or r[\"correctness\"] != \"not_run\" or r[\"visuals\"] not in (\"not_applicable\", \"not_reviewed\") or r[\"device\"])]; assert not loose, (\"rows with a status and no pointer\", loose); empty = set(resp) - {r[\"responsibility\"] for r in rows}; assert not empty, (\"responsibilities with no row\", sorted(empty)); done = {f.split(\"/\")[2] for f in glob.glob(\"docs/plans/*/RECORD.json\") if any(w.get(\"done\") for w in json.load(open(f)).get(\"work_packages\", {}).values())}; unnamed = done - {m for r in rows for m in r[\"modules\"]}; assert not unnamed, (\"modules with Done work that no row names\", sorted(unnamed)); wps = {f.split(\"/\")[2] + \":\" + w[\"id\"] for f in glob.glob(\"docs/plans/*/DONE.json\") for w in json.load(open(f))[\"work_packages\"]}; lost = [p for r in rows for p in r[\"rests_on\"] + [w.split(\" \")[0] for w in r.get(\"waits_on\", [])] if p not in wps and not re.fullmatch(\"[0-9a-f]{7,40}\", p)]; assert not lost, (\"pointers that name no work package or commit\", lost); assert \"game_sdk_experiments\" in ids and \"linux-host\" in d[\"targets\"], \"the kept id or target is missing\"; stray = [t for t in d[\"techniques\"] if set(t) != {\"technique\", \"source\", \"owner\", \"capability\"} or t[\"capability\"] not in ids or len(json.dumps(t, ensure_ascii=False)) > 400]; assert not stray, (\"techniques out of shape\", stray)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "From this landing `./dev check-docs` and the repository guards of `./dev check` refuse a ledger with any of these eleven faults, each with a message that names the row or key and says what to write instead: a top-level key outside the seven; a row field outside the eleven, or a required one missing; a state outside the vocabulary; a `device` target outside `targets`; a row over 800 characters; a technique over 400 characters or naming no row; a file over 100,000 bytes; an id used twice; a `responsibility` that is not listed; a `rests_on` or `waits_on` entry naming a work package that no done-when file has; a layout other than the check's one layout. A key of the old shape gets a message that points at the five rules for what a landing writes. The suite `scripts/test_repo_check.py` has a case for each fault, named `test_ledger_refuses_` and then the fault. One command rewrites the file into the layout, and leaves a file already in it byte for byte as it was. The check prints, and does not fail on, a `waits_on` entry whose work package is Done and a row that rests on a parked or blocked work package. Nothing it fails on changes without an edit to the ledger or to a done-when file.",
+          "check": "sh -c 'test \"$(grep -c \"def test_ledger_refuses_\" scripts/test_repo_check.py)\" -ge 11 && python3 scripts/test_repo_check.py'",
+          "ask": "Each needs a yes. 1. Does `scripts/test_repo_check.py` hold a case named `test_ledger_refuses_...` for each of the eleven faults, each on a ledger that is right but for that one fault, and a case showing that the two printed notes do not fail the check? 2. In a scratch copy of the checkout, break the landed ledger in three of the eleven ways, of your choosing: does `./dev check-docs` fail each time with a message that names the row or key and what to write instead? 3. Does the layout command leave the landed ledger byte for byte as it is? 4. Is the check free of any failure that depends on a record file, a work package's status or the date?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "Every status that waits on a measurement, a sitting or a person's judgement is still in the ledger. Each of these thirteen work packages, unless its record says Done, is named in the `waits_on` of the row it will settle: the open work packages that had an item marked `needs` at main `b2d76f9f1`, and the ones the reconciliation of 19 December listed. They are `APPLE-PRESENTATION` WP17, `CLOUDS` WP12 and WP27, `GAME-SDK` WP19, WP93 and WP98, `GATE-TIME` WP5, `PLATFORM-RUNTIME-MAC` WP13, WP16 and WP19, `SPLIT-SCREEN` WP6, `V1-FRAME-COST` WP10 and `WATERS` WP11.",
+          "check": "python3 -c 'import json, os; d = json.load(open(\"docs/design/maturity.json\", encoding=\"utf-8\")); waits = {w.split(\" \")[0] for r in d[\"capabilities\"] for w in r.get(\"waits_on\", [])}; owed = [\"APPLE-PRESENTATION:WP17\", \"CLOUDS:WP12\", \"CLOUDS:WP27\", \"GAME-SDK:WP19\", \"GAME-SDK:WP93\", \"GAME-SDK:WP98\", \"GATE-TIME:WP5\", \"PLATFORM-RUNTIME-MAC:WP13\", \"PLATFORM-RUNTIME-MAC:WP16\", \"PLATFORM-RUNTIME-MAC:WP19\", \"SPLIT-SCREEN:WP6\", \"V1-FRAME-COST:WP10\", \"WATERS:WP11\"]; record = lambda m: json.load(open(\"docs/plans/\" + m + \"/RECORD.json\")) if os.path.exists(\"docs/plans/\" + m + \"/RECORD.json\") else {}; done = lambda p: bool(record(p.split(\":\")[0]).get(\"work_packages\", {}).get(p.split(\":\")[1], {}).get(\"done\")); gone = [p for p in owed if not done(p) and p not in waits]; assert not gone, (\"waiting work that no row names\", gone)'",
+          "ask": "For each of the thirteen that is not Done: is it named in the row whose status it will move, and do the words after it say what it will settle?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.4",
+          "statement": "No row says more than its pointers prove, and nothing that reached main is lost. This holds in the rows of the six largest families, which are the responsibilities `E1.water`, `E1.clouds`, `V3`, `V4` and `N1` and the rows that name `GAME-SDK`: `correctness` is `passed` only where the check items of the work packages in `rests_on` cover what is implemented; `visuals` is `inspected` only where one of them has an inspection item; a `device` state is above `not_run` only for a target one of their items ran on, `under_load` only where an item records a cost, and `qualified` only where a sitting that a design names was held. No row claims the N1 and I1 code that `d1505b8ec` removed, or the headless release toolchain that WP1 deleted. `WATERS` WP30's gale crests stand as not reviewed, and `WATERS` WP11's presentation path as not measured on the built-in panel. Every change to the ledger that reached main between the commit the builder started from, which the log names, and the landing is in a row, or is named in the log as history.",
+          "ask": "1. Read each row of the six families against the done-when and record files of the work packages it names. List the rows you read. Does every state pass the statement's tests? 2. Is every row free of code that is not on main? 3. Run `git log -p` on the ledger from the builder's starting commit to the landing: is each change in a row, or named in the log as history? 4. Open ten rows outside the six families, of your choosing: does each name work packages that exist, and is each of those Done or named in `waits_on`?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.5",
+          "statement": "`docs/design/MATURITY.md` is the ledger's rules and nothing else, in at most 12,000 bytes. It holds seven things: what a row is; each field and state with what it means; the five rules for what a landing writes, in the design's words; how a row is read against the record it names; how an item written before 19 December 2026 is read; what the check refuses; and the commit that last held the long ledger and the dated sections. `ORCHESTRATE.md` carries the reading of earlier items and points at the five rules. `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `docs/design/README.md`, the technique register paragraph of `docs/design/AI-PERFORMANCE.md`, and the engineering skill's `SKILL.md`, `references/building.md` and `references/performance.md` say what the compact ledger holds; none tells a builder to add an entry for a landing, and none names a key the ledger no longer has. The digests of the 45 design documents are in a file beside the ledger, and `python3 scripts/design_hashes.py`, its `--write` and `./dev refresh-design-hashes` do what they did.",
+          "check": "sh -c 'test \"$(wc -c < docs/design/MATURITY.md)\" -le 12000 && python3 scripts/design_hashes.py && ! git grep -nE \"technique_register|work_package_records|records_reconciliation|v1_slices\" -- AGENTS.md ORCHESTRATE.md README.md CONTRIBUTING.md docs/README.md docs/REPOSITORY.md docs/design/README.md docs/design/MATURITY.md docs/design/AI-PERFORMANCE.md .agents/skills scripts tools'",
+          "ask": "Each needs a yes. 1. Does `MATURITY.md` hold the seven things, with the five rules in the design's words? 2. Is each of the named documents free of an instruction the five rules do not allow, and of a field or key that is gone? 3. In a scratch copy, change one digested document: does `./dev check-docs` fail, and does `./dev refresh-design-hashes` then pass it by changing that document's digest line and no line of the ledger? 4. Are the documents digested the same 45 as at main `b2d76f9f1`?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.6",
+          "statement": "A new agent, given `docs/design/maturity.json` and `docs/design/MATURITY.md` and nothing else, reads the ledger whole in one read and answers these six from it, each rightly by the records: 1. where ray-traced shadows on the Mac stand in each of the four statuses, and which work packages prove it; 2. which capabilities wait on a measurement, a sitting or a person's judgement, and on which work package each; 3. which responsibilities have nothing built; 4. where the water stands in Chrome; 5. whether anything is claimed for a physical iPhone; 6. what a builder writes to the ledger after a landing that moves no status. The builder keeps what the agent was given, the questions as asked and its answers in the evidence folder.",
+          "ask": "Read what the new agent was given and what it answered. Each needs a yes. 1. Was it given the two files only, with no hint of the answers? 2. Is each of the six answers right by the done-when and record files, with the thirteen work packages of WP7.3 that are not Done among the second, and nothing as the sixth? 3. Did it read the ledger in one read, without searching it in parts?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

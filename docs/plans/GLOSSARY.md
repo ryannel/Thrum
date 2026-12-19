@@ -1841,3 +1841,27 @@ the contents, `llms.txt` and `llms-full.txt` leave it out and the docs guard lis
 - **Source** — coined for the game SDK's docs guard.
 
 Proposed: the builder of `GAME-SDK` WP25 chose the name.
+
+### Maturity ledger
+
+The one file that says where each of the engine's capabilities stands, `docs/design/maturity.json`, with its rules
+in `docs/design/MATURITY.md`. It keeps implementation, correctness, visuals and device status apart. From
+`DEAD-TOOLS` WP7 it holds one [capability row](#capability-row) for each capability and no history. Write "the
+ledger" once the full name has been given. Defined in
+[DEAD-TOOLS' design](DEAD-TOOLS/DESIGN.md#the-compact-maturity-ledger-wp7).
+
+- **Source** — the name `AGENTS.md` and the designs already use.
+
+Proposed: the planner wrote the entry for the existing word.
+
+### Capability row
+
+One row of the maturity ledger: one thing a game or a contributor can use, with one word for each of its four
+statuses, the work packages or commit those rest on, and the open work packages a status waits on. It is not a
+row for a work package, a landing or a review. Each row names its responsibility, one of the 32 parts of the
+engine that [the engine requirements](../design/ARCHITECTURE-BRIEF.md) list. Write "row" where the ledger is the
+subject. Defined in [DEAD-TOOLS' design](DEAD-TOOLS/DESIGN.md#mechanisms-of-the-compact-ledger).
+
+- **Source** — coined for the compact ledger; "capability" is the ledger's own word for what it tracks.
+
+Proposed: the planner chose the name.
