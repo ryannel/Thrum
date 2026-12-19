@@ -791,7 +791,11 @@ impl TestScreen<'_> {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// let mut game = Game::new("Room")
+    ///     .component::<Sprite>()
+    ///     .scene(|_: &mut Scene| {})
+    ///     .test()
+    ///     .unwrap();
     /// let hero = game
     ///     .spawn((Transform2d::ORIGIN, Sprite::named("hero/idle")))
     ///     .unwrap();

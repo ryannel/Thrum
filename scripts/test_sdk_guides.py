@@ -477,8 +477,10 @@ class CompileFailure(Exception):
     pass
 
 
-def compile_blocks(chapter_pages=None):
+def compile_blocks(chapter_pages=None, run=False):
     """Compile each chapter's Rust blocks against the SDK at HEAD with the book's features.
+
+    With `run`, run the blocks' tests instead of only compiling them, and print their output.
 
     A block labelled `// src/lib.rs` or `// src/rules.rs` joins its chapter's example crate. A
     failure names the page of each block the compiler refused.
@@ -518,10 +520,13 @@ def compile_blocks(chapter_pages=None):
         (work / "Cargo.toml").write_text(manifest)
         (work / "src").mkdir()
         (work / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + "\n".join(modules))
+        command = (["cargo", "test", "--offline"] if run else
+                   ["cargo", "check", "--tests", "--offline", "--message-format", "short"])
         result = subprocess.run(
-            ["cargo", "check", "--tests", "--offline", "--message-format", "short",
-             "--target-dir", ROOT / "target", "--manifest-path", work / "Cargo.toml"],
+            command + ["--target-dir", ROOT / "target", "--manifest-path", work / "Cargo.toml"],
             cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if run:
+            print(result.stdout)
         if result.returncode:
             errors = []
             for found in re.finditer(r"^(\S+?):(\d+):\d+: (error.*)$", result.stdout, re.M):
@@ -541,7 +546,15 @@ if __name__ == "__main__":
     parser.add_argument("--compile", action="store_true", help="also compile every Rust block")
     parser.add_argument("--page", action="append", default=[],
                         help="compile just this chapter's blocks and list the SDK names no chapter teaches yet")
+    parser.add_argument("--run", action="append", default=[], metavar="PAGE",
+                        help="run this chapter's blocks as tests, exactly as the page prints them")
     args = parser.parse_args()
+    if args.run:
+        try:
+            compile_blocks([(name, (BOOK / name).read_text()) for name in args.run], run=True)
+        except CompileFailure as failure:
+            raise SystemExit(str(failure))
+        raise SystemExit(0)
     if args.page:
         try:
             compile_blocks([(name, (BOOK / name).read_text()) for name in args.page])
