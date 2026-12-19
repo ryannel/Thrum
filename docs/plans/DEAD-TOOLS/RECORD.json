@@ -1,30 +1,27 @@
 {
   "module": "DEAD-TOOLS",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/DEAD-TOOLS/design-review.md",
-    "commit": "d8094d1b01c7eb4333734cb47d6f4451de569ccc",
-    "hash": "8e6babd3b62c462b1549e896508dc4c3b488fb34bda3dc3fa480f5d70cbf96c3",
+    "commit": "21b6215390f8cc4bfdc03db49b7b06bec87bf832",
+    "hash": "eb381a2b0787de30ee67daef2c34334ab31160a083abbba231db01e2128a1d58",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
-    "effort": "high",
+    "effort": "medium",
     "observed": {
       "model": "claude-opus-5-5"
     },
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 80561,
-      "cached": 1362686,
-      "output": 25913,
-      "cost_usd": 1.435101,
+      "input": 127881,
+      "cached": 2305540,
+      "output": 17498,
+      "cost_usd": 1.833876,
       "turns": 1
     },
-    "at": "2026-11-20T13:03:27Z",
-    "items_owed": [
-      "WP7"
-    ]
+    "at": "2026-12-19T20:52:33Z"
   },
   "work_packages": {
     "WP1": {
@@ -685,6 +682,32 @@
         "turns": 1
       },
       "at": "2026-11-20T12:25:33Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/DEAD-TOOLS/design-review.md",
+      "commit": "d8094d1b01c7eb4333734cb47d6f4451de569ccc",
+      "hash": "8e6babd3b62c462b1549e896508dc4c3b488fb34bda3dc3fa480f5d70cbf96c3",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 80561,
+        "cached": 1362686,
+        "output": 25913,
+        "cost_usd": 1.435101,
+        "turns": 1
+      },
+      "at": "2026-11-20T13:03:27Z",
+      "items_owed": [
+        "WP7"
+      ]
     }
   ]
 }
