@@ -6,18 +6,19 @@
 ## Open for the user
 
 - Assumption: One to four repeating layers per surface plus independent wetness covers the first valley.
-- Assumption: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting remain the owner's decisions, and the checkout keeps its `cargo play` alias until WP10.
-- Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain shares one source for drawing and collision, solid-shape edits apply on restart while appearance edits redraw live, and pads run on Mac and Chrome while phones use touch.
-- Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links require a configured game page (typed code entry waits for text fields), [code reload](DESIGN.md#code-that-reloads) preserves or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP25 and WP8.
-- Assumption: a game's rules may not use atomics, locks, lazy statics, thread-locals or unsafe code at all, as `SIM-2D` WP4 refuses them for the engine's rule packages.
+- Assumption: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting stay the owner's, and the checkout keeps `cargo play` until WP10.
+- Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain draws and collides from one source, solid-shape edits apply on restart and appearance edits live, and pads run on Mac and Chrome, touch on phones.
+- Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links need a configured game page (typed codes wait for text fields), [code reload](DESIGN.md#code-that-reloads) keeps or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP8.
+- Assumption: a game's rules may use no atomics, locks, lazy statics, thread-locals or unsafe code, as `SIM-2D` WP4 refuses them for engine rule packages.
 - Assumption: WP51 changes every save, recording and join-image identity once; none made before it loads.
 - Assumption: WP56 refuses a level over its scene's declared tile limit; tile storage does not grow.
 - Assumption: rules can read the solved water sample. A plant’s unsigned variation seed selects an entry in the family’s declared order by remainder.
 - Assumption: local ground starts with disjoint rectangular patches at twice or four times base resolution, feathered to base heights at the perimeter.
 - Assumption: dev `.ron` edits keep the world unless solid level geometry changed; foreground Mac reload focus moves to WP93.
-- Assumption: frame inspection ships for today's 2D scene first, and the tool prints its own book offline.
+- Assumption: frame inspection ships for today's 2D scene first; the tool prints its book offline.
+- Assumption: the story-led game's WP99 and WP100 go ahead of WP79, and WP101 and WP102 after WP47; [its other choices](DESIGN.md#choices-the-owner-can-overturn) stand.
 
-## WP1 Scenes, phases and rules in plain Rust: done
+## WP1 Scenes, phases and rules in Rust: done
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
 
@@ -25,11 +26,11 @@
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
 
-## WP20 Reliable rules checks and cached test builds: done
+## WP20 Reliable rules checks, cached test builds: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
 
-## WP2 Identical 10,000-agent simulation on three targets: done
+## WP2 Identical 10,000-agent simulation, three targets: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
@@ -37,7 +38,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP21-review.md)
 
-## WP12 Headless platformer with a level file: done
+## WP12 Headless platformer with level file: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
 
@@ -49,7 +50,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 
-## WP23 A template game in its own repository: done
+## WP23 Template game in its own repository: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP23-review.md)
 
@@ -73,15 +74,15 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP32/index.md)
 
-## WP24 `thrum` is ready to publish: done
+## WP24 `thrum` ready to publish: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP24-review.md)
 
-## WP34 The workspace checks on Linux and Windows: done
+## WP34 Linux and Windows checks: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP34-review.md)
 
-## WP13 Saves, resumes, player progress and replays: done
+## WP13 Saves, progress and replays: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md)
 
@@ -89,38 +90,38 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 
-## WP31 A game's tools work in a match: done
+## WP31 Tools work in a match: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP31-review.md)
 
-## WP7 Touch controls on the iPhone simulator: done
+## WP7 Touch on the iPhone simulator: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP7-review.md)
 
-## WP15 Gamepads on Mac and Chrome: done
+## WP15 Gamepads: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP15-review.md)
 
-## WP43 The guest's in-game panel test passes: done
+## WP43 Guest panel test passes: done
 
 [Items](DONE.json)
 
-## WP42 Sound type-checks on Linux and Windows: done
+## WP42 Sound type-checks cross-platform: done
 
 [Items](DONE.json)
 
-## WP18 Sound on Mac and Chrome, with layered music: done
+## WP18 Sound and layered music: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP18-review.md)
 
-## WP45 A second `thrum run` compiles nothing: done
+## WP45 Second `thrum run` compiles nothing: done
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
 
 ## WP46 Checks reject persistent rule state: done
 
 [Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
 
-## WP30 Code reloads in seconds, keeping the world: done
+## WP30 Code reloads keep the world: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP30-review.md)
 
@@ -132,7 +133,7 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP91/README.md)
 
-## WP92 CLI and MCP trace inputs with submitted pixel diffs: done
+## WP92 CLI and MCP input traces with pixel diffs: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP92-review.md)
 
@@ -140,11 +141,11 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP26-review.md)
 
-## WP27 Export Mac, web, Xcode and Linux host builds: done
+## WP27 Mac, web, Xcode and Linux exports: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP27/check.py)
 
-## WP25 Guides match today's SDK, with llms.txt from the tool: done
+## WP25 Guides match today's SDK: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP25-review.md)
 
@@ -157,6 +158,12 @@
 Built but for the GPU split ([handoff](../../../.orchestrate/evidence/GAME-SDK/WP85-handoff.md),
 [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8)). CPU cases go under `frame_costs::span_split`.
 
+## WP99 A 2D camera keeps to its level
+
+[Design](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102) for WP99–WP102.
+
+## WP100 Any number of sprite sheets
+
 ## WP79 An agent sees what drew each pixel of a 2D frame
 
 ## WP80 An agent follows a 2D pixel to what was authored
@@ -164,6 +171,10 @@ Built but for the GPU split ([handoff](../../../.orchestrate/evidence/GAME-SDK/W
 ## WP47 Structural edits cannot alias components in the next rule
 
 WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56).
+
+## WP101 A fade over the whole screen
+
+## WP102 Backdrop layers behind the level
 
 ## WP98 A watched game started with the display asleep still draws
 
@@ -287,8 +298,7 @@ Repeat [the crossing](DESIGN.md#grounded-instances-on-return) on real WP84 admis
 
 ## WP35 Three games demonstrate navigation, herd movement and foot planting
 
-WP35 to WP41 and WP44 get items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai).
-[What each needs](DESIGN.md#the-work-packages).
+[What WP35 to WP41 and WP44 need](DESIGN.md#the-work-packages).
 
 ## WP36 Three games demonstrate decisions, memory, turn-taking and distant sleep
 

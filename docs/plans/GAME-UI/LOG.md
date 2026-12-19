@@ -229,3 +229,7 @@
   All 12 capture cases and the inherited platform, cooked-draw, sprite, layout and touch checks passed.
   Crowd matched the retained simulator digest and passed the Mac and Chrome runs.
   [Target proofs](../../../.orchestrate/evidence/GAME-UI/WP6/rotation-retirement/README.md)
+- 2026-12-19 [Ruling 21 of track 8](../ARCHITECTURE.md#seam-rulings-for-track-8): `GAME-SDK` WP101 may add to
+  the tree a fill that covers the whole output, safe-area margins and camera bars included, painted before
+  or after every other node, if the tree as built cannot do it. It takes no event. No item or design text of
+  this module changed.

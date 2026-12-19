@@ -546,3 +546,18 @@
   function's `Shown<Sprite>` names `Sprite`). The only other examples of these calls in `docs/sdk` are that
   guide example and the reference copies in `llms-full.txt`. SDK public names and T0301 are unchanged.
   Records: `.orchestrate/evidence/RENDER-2D/WP11/`.
+- 2026-12-19 Owner, of the demo games' engine requests, as the lead gave it: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." The story-led 2D game's
+  entry 3, light and darkness, is this module's. Judged by Godot, Unity, Unreal and Bevy: 2D lights with an
+  ambient dark, and values a game gives its shader, are engine work and are planned as WP12 to WP15
+  (mechanisms 10 and 11, cues C11 and C12, seam rulings 5 and 6). Cast shadows, normal maps, lights by layer,
+  more blend modes and a whole-screen shader are engine work that waits for a game to ask. What light means
+  in play is the game's. Entry 1's seven-sheet limit is answered by `GAME-SDK` WP100's packing, so the eight
+  slots stay. No item of a Done work package changed.
+- 2026-12-19 Planning check for mechanism 10's dither, with the standard library: every 8-bit code survives the
+  half-float target and a dither of plus or minus 0.45 of a code (the half-float's own error is 0.037 of a
+  code), and on a dark ramp from code 1.6 to 12.9 the error of a 64-pixel average falls from 0.42 of a code
+  with no dither to 0.19 with it. So a lit scene can dither without moving an authored colour under white light.
+- 2026-12-19 References chosen for C11: Hollow Knight's lamplit dark (the Forgotten Crossroads' lamps, Deepnest
+  by lantern) for how light falls and glows with no cast shadows, and Celeste's Mirror Temple for pixel art
+  that stays crisp inside the light. Sea of Stars and Dead Cells were set aside: their look rests on shadows
+  or normal maps, which are not built.

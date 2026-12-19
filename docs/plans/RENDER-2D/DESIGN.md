@@ -76,6 +76,35 @@ most of it: a row has a rotation, a signed scale on each axis and an alpha in it
 sprites with no entity. What was missing is a turn and a vertical mirror on a picture's change, proof that
 frame rows hold at a crowd's count, and every call in the SDK.
 
+<a id="what-the-story-led-game-asked-for"></a>
+
+**Light and darkness (19 December 2026).** The second game built on the SDK from outside the engine is a
+story-led 2D platformer, "Last Light at Gull Point", pinned at `08d8d3124`. Its `ENGINE-FEEDBACK.md` lists
+twelve gaps, and the lead's task carried the first five with the owner's words of that day:
+
+> be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against
+> whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide
+> and lean on a planner to help you make the call.
+
+[The module list](../ARCHITECTURE.md#track-13-what-the-story-led-2d-game-asked-for) says which module answers
+each of the five. Entry 3 is this module's: "the whole game is a dark storm night lit by lamps and a small
+ember. Light must fall off around each light source and change as lamps are lit." The game found no lights, and
+a scene shader that "cannot be given light positions, a time or any value from the game" and "shades only
+sprites, one at a time, so it cannot darken empty sky between them". It drew "a grid of half-unit black sprites
+over the view, each given an alpha from the nearest lights", which "costs hundreds of sprite draws a frame and
+gives a blocky edge". Each part of the entry is put to the test the owner set: engine or game, by what Godot,
+Unity, Unreal and Bevy do.
+
+| Asked | Godot 4 | Unity | Unreal | Bevy | The call |
+|---|---|---|---|---|---|
+| 2D lights with an ambient level | `PointLight2D`, `DirectionalLight2D`, and `CanvasModulate` for the ambient colour | The 2D renderer's `Light2D` and its Sprite-Lit material | Paper2D sprites take a lit material under the engine's lights | None in the engine at 0.18; a game takes a crate such as `bevy_light_2d` or writes a `Material2d` | **Engine.** Three of the four ship it and the fourth's users reach for a crate. Darkness with moving holes of light needs a pass before the sprites and a term in the sprite draw, and a game can add neither. [Mechanism 10](#10-light-and-darkness), WP12 to WP14 |
+| Values the game gives its shader, and the time | Shader uniforms set from script, and `TIME` | `Material.SetFloat` and `SetVector`, and `_Time` | Material parameters and the time node | `Material2d` uniforms and `Globals` | **Engine.** All four. [Mechanism 11](#11-values-a-game-gives-its-shader), WP15 |
+| Which lamps are lit, and what light means in play | A script | A script | A blueprint | The game | **Game.** No engine answers a rule that asks how bright a place is. A rule that needs it reads its own lights and measures the distance; what is drawn is for show |
+| Shadows cast by walls, sprites lit by a normal map, a light that reaches only named layers (a "light mask") | `LightOccluder2D`, normal maps, light masks | `ShadowCaster2D`, normal maps, target sorting layers | Through its 3D lights | None | **Engine, and not planned now.** The game asked for none of them: falloff and an ambient level light its night. Each is an addition to mechanism 10's light buffer, designed here when a game asks |
+| Blend modes beyond alpha and additive | `CanvasItemMaterial` blend modes | A shader's blend state | A material's blend mode | A custom material | **Engine, and not planned now.** The game wanted multiply so it could cut darkness by hand, which ambient light now does. Additive, which the pass has had since WP1, gets its SDK call in WP13 |
+| A shader or a colour grade over the whole screen (the title of entry 4) | A full-screen `ColorRect` with a shader | Renderer features and volumes | Post-process materials | A post-process node, written by hand | **Engine, and not planned now.** Lights, [the fade](../GAME-SDK/DESIGN.md#a-fill-over-the-whole-screen-wp101) and shader values cover what the game reported. A stage over the whole picture is designed here when a game shows what it cannot reach without one |
+| More than seven sheets (entry 1) | No count | Sprite Atlas packs sprites into shared pages | No count | No count | **Engine.** [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) packs a game's sheets into shared products, so the eight slots of [mechanism 5](#5-one-pass-one-draw) stay and no longer count a game's images |
+
 ## Purpose and scope
 
 A game declares a 2D scene, hands over sheets of sprites and maps its simulated entities to sprite rows. The
@@ -96,13 +125,18 @@ output is dithered.
 **Commissioned.** The eight mechanisms below, proved by a sprite scene inside the V1 game on `mac-metal`,
 `chrome-webgpu` and `ios-sim`, and by a view of `SIM-2D`'s reference crowd on `mac-metal` and `chrome-webgpu`.
 
-**Not built.** 2D lights and shadows. Tile-map tools. Skeletal 2D animation. A particle system. Sprites inside a
+**Commissioned on 19 December 2026.** [Light and darkness](#10-light-and-darkness) and
+[values a game gives its shader](#11-values-a-game-gives-its-shader), mechanisms 10 and 11, proved by an SDK
+game on `mac-metal` and `chrome-webgpu`.
+
+**Not built.** Shadows cast in 2D, sprites lit by a normal map, and a light that reaches only named layers
+([why not now](#what-the-story-led-game-asked-for)). Tile-map tools. Skeletal 2D animation. A particle system. Sprites inside a
 3D scene, or one run that switches between a 2D and a 3D scene. A view that rotates. Culling of rows that are off
 screen: every row is ordered and submitted, and the GPU clips. Snapping of positions to a pixel grid. Blend modes
 other than alpha and additive. Multisampling. Nine-slice panels, text layout and the interface stage, which are
 `GAME-UI`'s. For the sprite essentials: emitters and particles that move themselves, which are
-`PARTICLES`' or a game's own frame function; a clip that plays on a drawn sprite; additive drawn sprites and
-the scene's sprite shader on drawn sprites; and what else the swarm game asked of sprites (R19, R23, R29, R31,
+`PARTICLES`' or a game's own frame function; a clip that plays on a drawn sprite; the scene's sprite shader on drawn sprites (additive drawn sprites
+came with [WP13's `glow`](#10-light-and-darkness)); and what else the swarm game asked of sprites (R19, R23, R29, R31,
 R34 within one layer, R36), which is `GAME-SDK`'s to plan. An iOS app for a second game, which is
 [`GAME-UI` WP6](../ARCHITECTURE.md#seam-rulings-for-game-ui), and a one-command 2D starter, which nobody plans.
 Any change to the 3D scene's output.
@@ -112,7 +146,9 @@ Any change to the 3D scene's output.
 is one sprite to draw: a **world row** comes from the tick page and a **frame row** from the game each frame. An
 **output pixel** is one pixel of the surface. To **dress** a sprite is to change how one screen shows an
 entity's sprite for one picture. A **drawn sprite** is a sprite a frame function draws at a place for one
-picture, with no entity behind it; it reaches the renderer as a frame row.
+picture, with no entity behind it; it reaches the renderer as a frame row. A **lit scene** is a 2D scene that
+declares an **ambient light**, the light that falls everywhere. Its **light buffer** is the image of the light
+reaching each place in view for one picture. An **unlit** sprite is drawn at its own colours in a lit scene.
 
 ## What a player must see
 
@@ -129,8 +165,15 @@ picture, with no entity behind it; it reaches the renderer as a frame row.
 | **C9 A second game builds on it.** | The sprite scene in the V1 game and the crowd view | An engine crate that names a game's type. Rejected by a question on the code |
 | **C10 Sprites turn, squash, mirror and fade, and effects need no entity.** A sweep turns with its wielder and fades, a figure squashes on a step, motes burst where a body died, a ring lies under a figure and a mark floats over it | Any angle; a scale on each axis; a mirror on either axis; alpha from 0 to 1; on a sprite gliding between ticks; one sprite to all 10,000 in one picture; drawn sprites from one to a crowd's count, under, among and over the entities; Mac and Chrome | More art drawn by hand, entities kept in reserve for effects, or a second pass for effects. A dressed sprite that stops gliding and steps at the tick rate. A drawn mark that trails its body by a picture. A fade that darkens and never shows what is under it. Rejected by pixels read at pictures between ticks, by the one draw and its counts, and by the scene in motion |
 
-The bar is crowd legibility as in Vampire Survivors and Halls of Torment, and pixel stability as in Celeste. It is
-judged in words, in the running scenes.
+| **C11 A dark scene lit by its lamps.** A night is dark everywhere, the sky and the empty ground between sprites included. Each lamp, and the ember the player carries, lights what is round it: brightest at the source and fading smoothly into the dark, with no edge and no bands. A lamp a rule lights comes on for every player. A light glides with whatever carries it. The flame and its halo stay bright in the dark | Ambient light from black to white; 1, 16 and 256 lights in one picture; a radius from one tile to wider than the view; lights that overlap, and that enter and leave the view; a light on a sprite gliding between ticks; light colours above white; pixel and smooth sheets; a cone as well as a round light; both display modes on the Mac, and Chrome; a resize and a replaced device | The game's own workaround: dark sprites laid in a grid over the view, blocky and hundreds of rows. A dark tint that leaves the background or the gaps between sprites bright. A vignette fixed to the screen. A light that steps at the tick rate or trails its lamp. Bands along a falloff in the 8-bit mode. Rejected by pixels read on the background and between sprites, at pictures between ticks and along a falloff, by the pass list of a scene that is not lit, and by the scene in motion |
+| **C12 A shader that follows the game.** A game's sprite shader changes with the time and with numbers the game sets: a pulse that quickens as health falls, a tint that follows the chapter | A time that runs through a pause and one that stands in it; values set in one picture and kept until set again; scalars and vectors; a shader file saved while the game runs; Mac and Chrome | A shader recompiled for each value. A value that arrives a picture late. Rejected by pixels read in the picture that set the value, with the pipeline creations counted |
+
+The bar is crowd legibility as in Vampire Survivors and Halls of Torment, and pixel stability as in Celeste. For
+C11 it is the lamplit dark of Hollow Knight (the lumafly lamps of the Forgotten Crossroads, and Deepnest by
+lantern) for how light falls and glows: darkness that reads as night and not as a grey filter, pools of light
+with soft edges and no cast shadows, and sources that glow. For pixel art under light it is the dark rooms of
+Celeste's Mirror Temple, where the art stays crisp inside the light. It is judged in words, in the running
+scenes.
 
 ## Research and selection
 
@@ -172,6 +215,15 @@ judged in words, in the running scenes.
   13 November). That cures equal keys and does nothing for neighbours pushed back and forth across each other. No
   source was found for hysteresis in sprite order, so the band of [mechanism 4](#4-order) is this design's own,
   with its argument written there and [a probe](../../../.orchestrate/evidence/RENDER-2D/planning-probe.md#4-does-a-kept-order-with-a-band-stop-reversals-and-what-does-it-cost) behind it.
+- **2D light is drawn into a buffer and multiplied in.** Unity's 2D renderer draws its lights into light
+  textures at a fraction of the screen, half by default, and its lit sprites sample them. Godot gives a scene
+  its ambient colour with `CanvasModulate`, "the final lighting color in areas that are not reached by any 2D
+  light", and warns that "larger lights have a higher performance cost as they affect more pixels on screen"
+  ([2D lights and shadows](https://docs.godotengine.org/en/stable/tutorials/2d/2d_lights_and_shadows.html)).
+  Bevy has no 2D light of its own at 0.18, and its users take a crate such as
+  [`bevy_light_2d`](https://docs.rs/bevy_light_2d/). All read 19 December 2026.
+  [Mechanism 10](#10-light-and-darkness) takes the buffer, because its cost does not multiply with a crowd's
+  overdraw.
 - **Limits.** WebGPU's defaults allow 16 sampled textures and 8 storage buffers in a stage, 256 array layers and
   8192 texels a side ([limits](https://www.w3.org/TR/webgpu/#limits), read 13 November). The capability record is
   the authority; WP1 records what Chrome reports.
@@ -428,6 +480,14 @@ pages, with its frame table. The count is a design constant, half of WebGPU's de
 ninth sheet is refused at preparation. Every row of the frame, whatever its sheet, layer and blend, is drawn by
 one instanced draw that walks the order list. Unused slots hold a placeholder, so the pipeline and its layouts
 never change when a sheet arrives, changes or leaves.
+
+The eight count sheet products, not a game's images. A game written on the SDK had one product for each
+image, so it could hold seven beside the SDK's own, and its eighth stopped it at startup
+([what the story-led game asked for](#what-the-story-led-game-asked-for)). From `GAME-SDK` WP100 the SDK's
+cook [packs a game's sheets](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) of one kind and density
+into one product, which the source form of [mechanism 8](#8-sheets) already allows: many images, each with
+its own grid. So the count, the pass and its layouts stay as they are, and a lit scene has room for
+[its ninth texture](#10-light-and-darkness).
 
 ### 6. Sampling: two kinds of sheet
 
@@ -705,6 +765,126 @@ screen's answers, the sprites guide and the kit scene are built in WP9 and WP10 
 or invariant of the SDK's core changes, no renderer type appears in what a game writes, and a game that makes
 none of the calls submits the same bytes as before.
 
+### 10. Light and darkness
+
+**A lit scene.** A scene that declares an ambient light is a lit scene. The declaration is part of what is
+prepared: the pass, the target and the pipelines below are made when the scene is prepared, and nothing is
+compiled or created when a light first appears. A scene that declares none is what it was: the same passes,
+the same resources and the same submitted bytes, with no light work on the CPU or the GPU.
+
+**The light buffer.** A lit scene holds one colour target, scene-linear half-float, at the view's extent times
+a scale. In each picture a **light pass**, before the sprite pass, clears it to this screen's ambient colour and
+adds every light in view into it, as one instanced draw of quads with additive blending. So the buffer holds,
+for each place in view, the ambient light plus every light that reaches it. The sprite pass then multiplies
+what it draws by the buffer at that pixel.
+
+This is the technique Unity's 2D renderer ships: lights drawn into light textures, which its lit sprites
+sample ([2D renderer reference](https://docs.unity.com/en-us/engine/current/manual/unity2d/2d-urp/2drenderer-data-overview),
+read 19 December 2026). It is chosen over a loop over the lights in each sprite's own fragment, because the
+buffer's cost is the pixels the lights cover, once, whatever the crowd's overdraw, where a loop pays for every
+light again at each layer of overdraw. Shadows, if a game asks for them, are drawn into the same buffer for
+each light, so this choice does not have to be made again.
+
+The scale is a quality setting of the scene, never a cut: one half of the view's extent on each axis by
+default, which is the default of Unity's light textures, and the view's own extent for a scene that wants a
+cone's edge as sharp as its pixels. Light is smooth, so the buffer is sampled with linear filtering. Sprite
+texels are sampled exactly as before and only multiplied, so pixel art stays as crisp lit as unlit at either
+scale.
+
+**A light** is given for one picture: a place in the world, a colour whose channels may be above white, a
+radius in world units, an inner radius inside which it has its full colour, and for a cone a direction and an
+angle. Its brightness falls smoothly, never rising, from the inner radius to exactly zero at the radius, and
+a cone's sides are as soft. So a light has no visible edge and a quad of its radius bounds it. The renderer
+keeps no light between pictures. Lights are few beside sprites, so whoever supplies the picture gives each
+light where that picture shows it, and a light carried by a gliding sprite lies on that sprite in every
+picture. A scene declares how many lights one picture may hold, 256 unless it says otherwise. A light past
+that count is dropped, counted in the frame's record and reported, and it never panics or allocates in the
+frame. A light whose quad is wholly outside the view costs no pixels.
+
+**What is lit.** Everything the scene's sprite pass draws: the background, tiles, world rows and frame rows.
+The background of a lit scene is drawn as a fill that reads the buffer, so the empty sky between sprites
+darkens with the rest. A row carries an **unlit** amount, and a row that is unlit is drawn at its own colours
+whatever the buffer holds, so a flame, a glow or a mark over a character stays bright in the dark. A row's
+additive value works as before, lit or unlit. Light is applied after
+[the game's sprite shader](#11-values-a-game-gives-its-shader), to the colour it returns, so a shader needs
+to know nothing of light. The interface is drawn at its own stage afterwards and is never lit, and the bars
+beside a camera's exact rectangle are no part of the scene and stay as they were.
+
+**Colour.** The multiplication is in scene-linear light, and a lit value above 1 is kept as a tint's is
+([mechanism 7](#7-colour)). In the float mode the frame leaves in floats. In the 8-bit mode a falloff across
+a dark floor would show bands, so a lit scene's transfer adds a dither of less than half a code before it
+rounds. A value that is exactly a code, which is every opaque aligned texel that is unlit or under white
+light, still leaves as that code: the half-float target leaves 0.46 of a code to spare
+([probe](../../../.orchestrate/evidence/RENDER-2D/planning-probe.md#3-do-authored-8-bit-colours-survive-the-half-float-scene-target)),
+and the dither stays inside it. So mechanism 7's promise holds wherever the light is white, and a scene that
+is not lit has no dither, as before.
+
+**Lifecycle and cost.** The light pass is a named, timed pass. The buffer follows the view's extent through a
+resize and a change of density, and is rebuilt with the generation after a replaced device. It has no
+history, so a discarded frame has nothing to roll back. A lit scene binds nine textures in the sprite pass,
+the eight sheet slots and the buffer, inside WebGPU's default of sixteen.
+
+**What a game writes.** `GAME-SDK`'s design is the authority for the names, as for the sprite calls, and
+[its reference](../GAME-SDK/DESIGN.md#r5-looks-cameras-the-interface-and-assets) carries them from
+19 December 2026. Each kind of state keeps one owner:
+
+| State | The call | Owner | Lasts |
+|---|---|---|---|
+| That the scene is lit, its ambient colour as the scene starts, and the buffer's scale | `scene.lighting(Lighting2d::ambient(Color::NIGHT))`, which takes `.sharp()` for a buffer at the view's own extent and `.lights(n)` for the count a picture may hold | The scene's description | The scene |
+| This screen's ambient colour | `Screen<Lighting2d>`, as `Screen<Sky>` is: a frame function sets `lighting.ambient`, for a flash of lightning or a dawn | The SDK's screen state | Until set again, or the scene is entered again |
+| A light in the world | `Light2d`, a look: `Light2d::point(colour, radius)`, `::cone(colour, radius, angle)`, with `.strength(s)` and `.inner(radius)`. It is at its entity's transform, and a cone points along the entity's turn | The game's rules, on the tick page: lit, moved and put out by a rule, the same on every machine, saved and replayed | Until a rule changes it |
+| This screen's dressing of a light | `Shown<Light2d>`: `.strength(s)`, `.radius(r)`, `.hide()`, for a flicker | The SDK's screen state | One picture |
+| A light with no entity | `draw.light(light, at)`, with `.lasting(seconds)`, for a muzzle flash or a strike of lightning | The SDK's screen state | One picture, or the time named |
+| A sprite that light does not touch | `.unlit()` on `Sprite`, on a drawn sprite and on a burst | With the sprite: the world's on an entity, the screen's on a drawn sprite | As its sprite |
+| A sprite that adds its colour, for a halo | `.glow(amount)` on `Sprite` and on a drawn sprite, which is the additive value the pass has had since WP1 and the name the SDK's reference already gave it | With the sprite | As its sprite |
+
+The SDK gives the renderer each picture's lights at the pose that picture shows, between ticks and
+predicted, as a frame function reads a `Pose2d`. The test screen answers a picture's ambient colour and its
+lights. In a scene that is not lit, a `Light2d` draws nothing, the first one is reported once in the screen's
+diagnostics with the scene's name, and `.unlit()` changes nothing.
+
+What a light means in play stays the game's. A rule that asks whether a place is lit reads its own `Light2d`
+entities and measures, and the SDK offers no query of the buffer, which is this screen's picture and not the
+world.
+
+**Built in `GAME-SDK`'s crate, by this module's builder.** The calls, their play-host mapping, the test
+screen's answers, a chapter of the book and the lit kit scene are built in WP13 and WP14 under
+[seam ruling 5](../ARCHITECTURE.md#seam-rulings-for-render-2d), and belong to `GAME-SDK` once built. A game
+that declares no lighting submits the same bytes as before.
+
+### 11. Values a game gives its shader
+
+[The sprite shader](../GAME-SDK/DESIGN.md#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93) is one
+WGSL function of the game's, `shade_sprite`, which `GAME-SDK` WP90 added to this module's pass under
+[ruling 19 of track 8](../ARCHITECTURE.md#seam-rulings-for-track-8). It could read a sprite's colour, its
+place on the sprite, its tint and its place in the world, and nothing the game knows. Two additions.
+
+- **The time, with no declaration.** Every shader can read `thrum.time`, this screen's clock in seconds,
+  which runs through a pause, and `thrum.scene_time`, the scene's clock at the picture's own moment, which
+  stands in a pause. They are the two clocks a frame function reads from `Frame`.
+- **The game's own values.** A shader file may declare one struct named `Inputs`, of up to sixteen fields,
+  each an `f32`, a `vec2<f32>`, a `vec3<f32>` or a `vec4<f32>`, and reads them as `inputs.pulse`. The engine
+  gives the struct its binding: a file that declares a binding of its own is still refused. The tool writes
+  a typed constant for each field into the game's catalog, beside the shader's own, so a misspelt field or
+  a value of the wrong type is a compile error in the game and never a silent zero.
+
+A value is this screen's state. A frame function sets it through `Screen<ShaderInputs>`, as
+`inputs.set(art::dusk::PULSE, 0.4)`, and it stays until it is set again or the scene is entered again. A
+field never set is zero. The values a picture's frame functions leave are the values that picture is drawn
+with. They reach the GPU as one small uniform written whole when a value has changed, so setting a value
+compiles nothing and creates nothing, and a scene with no shader, or a shader with no `Inputs`, pays nothing.
+`thrum check` refuses a field of another type, a seventeenth field and a second struct, each with its file,
+line and column, as it refuses a bad shader today. When a saved shader changes its `Inputs`, the reload keeps
+the value of every field that kept its name and type.
+
+The shader still shades retained rows only. It leaves drawn sprites and the background as drawn, and in a
+lit scene [light is applied after it](#10-light-and-darkness). The sixteen fields are a design constant, as
+the eight sheet slots are, and unlike them it is reported before the game runs.
+
+**Built under [seam ruling 6](../ARCHITECTURE.md#seam-rulings-for-render-2d)** in WP15: the binding and the
+time are this module's, in the pass; the catalog's constants, `Screen<ShaderInputs>`, the check, the reload
+and the chapter are `GAME-SDK`'s, in its crate and tool, built by this module's builder.
+
 ### Check that it can work
 
 - **A second producer for the output half.** The tone stage already consumes "one explicitly bound scene-linear
@@ -749,8 +929,14 @@ none of the calls submits the same bytes as before.
 | The sprite scene in the V1 game | `SHOWCASE`'s `examples/v1-game`, extended under ruling 3 |
 | The crowd view | This module (`examples/crowd-2d-view`, game content) |
 | A screen's dressing and its drawn sprites, the calls a game writes for them, the test screen's answers, the sprites guide and the kit scene | `GAME-SDK` (`crates/thrum`, `docs/sdk`, a kit game), extended under [ruling 4](#interfaces) in WP9 and WP10 |
+| The light pass, the light buffer, a picture's lights as packed for the GPU, the unlit amount on a row, the dither of a lit scene's 8-bit transfer; the shader's `Inputs` binding and its two clocks | This module (`thrum-render`), from WP12 and WP15 |
+| That a scene is lit, a screen's ambient colour, `Light2d` on the tick page, a screen's dressing of a light and its drawn lights, the calls a game writes for them, the test screen's answers, the lights chapter and the lit kit scene; a screen's shader values, their catalog constants, their check and their reload | `GAME-SDK` (`crates/thrum`, `tools/thrum-cli`, `docs/sdk`, a kit game), extended under [rulings 5 and 6](#interfaces) in WP13 to WP15 |
 | The reference crowd, its rules and traces | `SIM-2D` |
 | The tick, committed state, the tick page | `thrum-core` |
+
+**A lit frame.** In a lit scene the game also supplies the picture's ambient colour and its lights in that
+one call, the light pass draws the buffer before the sprite pass, and the sprite pass reads it. Nothing else
+in the order below changes.
 
 **A frame, in order.** The host reads the tick page. On a new tick the game's scene source extracts world rows.
 The game supplies the view, frame rows and appearance changes in one call for this picture's pair and alpha.
@@ -781,6 +967,8 @@ Provided, as [the module list](../ARCHITECTURE.md#interfaces-track-3) names them
 | **Sheets** | `GAME-SDK`, `GAME-UI` | Mechanisms 6 to 8: the source folder, the two kinds, frames by name, embedded sheets |
 | **The sprite pass at another stage** | `GAME-UI` | The pass takes its target, view and rows as inputs. `GAME-UI` runs a second instance at the interface stage with a view in output pixels and its paint list as rows. A glyph is a frame, so a font product cooks to a sheet. This module proves only the scene's instance |
 | **Crowd view** | `SESSION` | A program that draws `SIM-2D`'s reference crowd, as a diagnostic |
+| **2D light** | `GAME-SDK`, 2D scenes | [Mechanism 10](#10-light-and-darkness): a scene prepared as lit, and for each picture an ambient colour and a list of lights, with an unlit amount on any row. An addition: a scene that is not lit prepares, draws and costs what it did |
+| **Shader values** | `GAME-SDK` | [Mechanism 11](#11-values-a-game-gives-its-shader): the two clocks every sprite shader reads, and one block of the game's own values for each picture. An addition: a shader that declares no `Inputs` is composed as before |
 
 Asked of other modules. Each is new work inside state another module owns, settled as a
 [seam ruling in the module list](../ARCHITECTURE.md#seam-rulings-for-render-2d): this module's builder builds it,
@@ -806,6 +994,14 @@ on what the owning module has landed by then, with the behaviour defined here, a
    mapping in the play host, the test screen's answers, the sprites guide and one kit scene. Built in WP9 and
    WP10. `GAME-SDK`'s design keeps the authority for the names, and its reference is asked to carry them
    ([log](LOG.md), 19 December 2026).
+5. **The SDK's light calls** (`GAME-SDK`): the calls of [mechanism 10](#10-light-and-darkness) on the scene,
+   `Screen<Lighting2d>`, `Light2d`, `Shown<Light2d>`, `Draw2d`, `Sprite` and a burst, their mapping in the
+   play host, the test screen's answers, the report of a light in a scene that is not lit, a chapter of the
+   book and one lit kit scene. Built in WP13 and WP14. `GAME-SDK`'s reference carries the
+   names.
+6. **The SDK's shader values** (`GAME-SDK`): the catalog's constants for a shader's `Inputs`,
+   `Screen<ShaderInputs>`, the check of the struct, the reload that keeps values, and the chapter's section.
+   Built in WP15, on the hook `GAME-SDK` WP90 built in this module's pass.
 
 **Contracts.** One contract changed for this design, on 13 November 2026, settled in the module list under
 ruling 1. C07 and [the hardware-native frame contract](../../design/decisions/HARDWARE-NATIVE-ENGINE.md#frame-contract)
@@ -878,6 +1074,24 @@ which is right for tens of sprites and is the first thing to measure at 10,000.
 | 10,000 drawn sprites | About 640 KB uploaded in each picture, 77 MB a second at 120 Hz, against the crowd's 38 MB a second at 60 Hz ticks; one ordering of 10,000 rows a picture, about the 76 µs of an exact sort natively |
 | The SDK's picture at 10,000 calls | Not measured. WP10 records it |
 
+**Light (WP12, WP14).** Estimates, to be replaced by measurements:
+
+| Work | Estimate |
+|---|---|
+| The light buffer | At half the built-in display's 3456×2234 on each axis, 1.9 million pixels: 15 MB as half-float. At the view's own extent, 62 MB |
+| The light pass | One draw. It shades the pixels its lights cover at the buffer's scale, summed over the lights, so 256 small lamps cost less than four lights that each fill the view |
+| The sprite pass in a lit scene | One more texture sample for each fragment it already shades, and one fill of the view for the background |
+| A picture's lights | 256 small records gathered and written whole each picture, with storage kept from picture to picture |
+| A scene that is not lit | Nothing: the same passes, pipelines, resources and bytes |
+
+WP14 measures a lit scene beside the same scene not lit, in takes that alternate, at 1, 16 and 256 lights.
+Light is work the plain scene does not do, so no ratio to the plain arm is a pass mark. What must hold: equal
+digests and counts, no light dropped, one light pass and one sprite draw, and no GPU resource created after
+the first pictures. What is flagged and investigated: a lit arm whose frame, CPU and GPU together, is longer
+than the display's refresh interval, and a light pass that grows faster than the pixels its lights cover.
+What fails: a missing measurement, or a lit arm whose median frame is longer than two refresh intervals of
+the 120 Hz display, which is a collapse and not the load of a shared machine.
+
 **Tripwires**, flagged in the record and investigated while building goes on; none is a pass condition:
 
 - a frame whose CPU and GPU time together exceed the display's refresh interval at 10,000 rows on the Mac;
@@ -918,6 +1132,21 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
     arm. The storage a dressing uses is the builder's to change.
 14. **The names are not `GAME-SDK`'s yet.** Its reference lacks the proposed words until its planner adds
     them. If it names them differently before WP9 lands, WP9 uses its names; after, a rename is `GAME-SDK`'s.
+
+15. **A convincing fake of C11:** a dark tint on sprites that leaves the background bright, a vignette
+    fixed to the screen, or a light placed at the committed pose, which trails a gliding lamp. The proofs read
+    the background and the gaps between sprites, move the view under a light that stands still, and read
+    pictures between ticks.
+16. **Lighting costs a game that has none.** A light term compiled into every scene's sprite shader, or a
+    buffer every 2D host allocates. WP12 compares the pass list, the creation counts and the submitted bytes
+    of a scene that is not lit with main's.
+17. **The dither moves an authored colour.** Early sign: WP12.2's exact-code reading under white light. The
+    amplitude stays inside the 0.46 of a code the half-float leaves.
+18. **Light bands or shimmers at half scale**, on a cone's edge or as the view scrolls. Early sign: WP14's
+    inspection in motion. The scene's `.sharp()` is the answer a game has, and the default scale is this
+    design's to change.
+19. **The dark is a grey filter.** Ambient light multiplied in display space, or applied to the interface.
+    Early sign: WP14's whole-look question.
 
 ## Proof and builder handoff
 
@@ -1015,6 +1244,42 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
   player. Add a headless test that checks each through the test screen, run `thrum check`, and take a
   `thrum shot`. Report every place the guides left you guessing." The builder keeps the session's transcript,
   its file-access log and the game as evidence.
+- **Light in the renderer (WP12).** The pass is `crates/thrum-render/src/sprite/pass.rs` with
+  `pass.wgsl`, the 2D graph is `sprite/graph.rs`, and `sprite/hook.rs` shows how a second entry point left
+  the built-in shader and its pipeline byte for byte as they were: a lit scene is a variant in the same way.
+  The picture callback of WP7 is where a source gives a picture's frame rows and changes, and where it gives
+  the ambient colour and the lights. Data shared with WGSL follows the adopted shape, a `Pod` struct with a
+  naga test of its layout. The 8-bit transfer is the display-referred transfer of mechanism 7. New device
+  tests go in the sprite test binaries that exist, on the smallest scene that shows the behaviour, and what
+  a CPU can decide (which lights are in view, the count, the packing) is tested with no device. No registered
+  exact baseline moves, because no scene that exists is lit.
+- **Light in the SDK (WP13).** Looks are `crates/thrum/src/frame/look.rs`, the scene's description is
+  `crates/thrum/src/scene.rs`, the play host builds a picture in `crates/thrum/src/game/play/hosted.rs` and
+  the test screen is `crates/thrum/src/game/screen.rs`. `Screen<Camera2d>` is the built example of a value
+  the scene's description sets and a frame function then changes, which `Screen<Lighting2d>` follows. The chapter is a new page of the book, listed in `docs/sdk/README.md`, and the docs guard
+  (`scripts/test_sdk_guides.py`) holds it to the built crate. Every new public item carries a doc comment
+  with an example that passes when run. `GAME-SDK`'s builders work in the same crate: integrate on what has
+  landed and keep their tests passing, as [ruling 5](../ARCHITECTURE.md#seam-rulings-for-render-2d) says.
+- **The lit scene (WP14).** One side-on scene of a kit game written on `thrum`'s public API alone, in the
+  engine's own repository and never in the story game's: a night street of tiles under a dark sky, lamps on
+  posts that a rule lights as a figure carrying an ember reaches them, each lit lamp with a halo that is an
+  unlit glow, a cone that sweeps like a lighthouse beam, a flicker on the ember from a frame function, and a
+  strike of lightning that raises the ambient light for a few pictures and draws one light with no entity. A
+  setting gives it 1, 16 or 256 lights and the arm that is not lit, for the cost record. Whether an existing
+  kit game gains the scene or a new one is registered in `.config/architecture.toml` is the builder's. The
+  art is the builder's own and simple.
+- **The fresh reader (WP14).** The lead commissions a new session, never the builder or the reviewer, with
+  this task and nothing else: "In an empty folder, with the installed `thrum` tool and the SDK guides under
+  `docs/sdk` and no other file of the engine, make a 2D game with `thrum new --template platformer` and make
+  its level a dark night, from the guides alone: the whole picture dark, the sky included; three lamps that
+  each light the ground round them and come on one at a time as the player touches them; a small light the
+  player carries, which flickers; a halo on each lit lamp that stays bright in the dark; and one flash of
+  lightning that lights the whole level for a moment. Add a headless test that checks each through the test
+  screen, run `thrum check`, and take a `thrum shot` with one lamp lit. Report every place the guides left
+  you guessing." The builder keeps the session's transcript, its file-access log and the game as evidence.
+- **Shader values (WP15).** The hook's composition and its naga check are `sprite/hook.rs`. The catalog the
+  tool writes is `tools/thrum-cli/src/catalog.rs`, the shader's reload is the dev link's `reload_shader`,
+  and the effects chapter (`docs/sdk/effects.md`) teaches the shader today.
 - **Capture.** Inspected items use T2 engine capture and name their mode. Motion is judged from `realtime`
   captures at 1920×1080 as consecutive frames at 1x; the display's full 3456×2234 is captured as `fixed` stills
   and timed in the cost records, because twenty seconds of it would not fit capture's output bound.
@@ -1051,3 +1316,6 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
 | Does a packed crowd of 10,000 fit the refresh interval at the display's full size? | WP5 records it; a miss is a finding, not a stop |
 | What does it cost to dress every sprite of 10,000 in every picture, and to draw 10,000 sprites with no entity, in the renderer and through the SDK? | WP8 and WP10 record it beside the plain crowd |
 | Do the proposed words read naturally to someone who has only the guides? | WP10's fresh reader |
+| What does a lit scene cost beside the same scene not lit, at 1, 16 and 256 lights, on the Mac and in Chrome? | WP14 records it |
+| Is light at half the view's extent soft enough to pass and sharp enough on a cone's edge? | WP14's inspection; the default scale is this design's to change |
+| Do the light calls read naturally to someone who has only the guides? | WP14's fresh reader |

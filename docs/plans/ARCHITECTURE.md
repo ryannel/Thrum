@@ -29,7 +29,7 @@ still consume WP10. Their own schedules are unchanged.
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser | |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, and a dark 2D scene lit by its lamps | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up |
@@ -43,7 +43,7 @@ still consume WP10. Their own schedules are unchanged.
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, each module's record of what it copied is tracked in Git, and the maturity ledger is one short row for each capability | Nothing to start; TEST-SUPPORT WP2 for its WP4 |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, reloads, traces, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89, PLATFORM-RUNTIME-MAC WP21 for the watched-window wake record of WP98 |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, reloads, traces, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89, PLATFORM-RUNTIME-MAC WP21 for the watched-window wake record of WP98; RENDER-2D WP13 for the fade and the backdrops of WP101 and WP102 in a lit scene |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
@@ -2211,7 +2211,7 @@ built.
 
 <a id="seam-rulings-for-render-2d"></a>
 
-**Seam rulings for `RENDER-2D`.** `RENDER-2D` needs four changes inside state other modules own, which no
+**Seam rulings for `RENDER-2D`.** `RENDER-2D` needs six changes inside state other modules own, which no
 interface offered. Each is built by the `RENDER-2D` builder of the work package named, on what the owning modules
 have landed by then, with the behaviour [RENDER-2D](RENDER-2D/DESIGN.md#mechanisms) defines. No item of
 the owning module changes, its exact comparisons are not loosened, and a scene that asks for none of it compiles
@@ -2269,6 +2269,25 @@ work package there, and ruling 2 replaces that for the sheet product.
    reference gives them if it names them first, and they belong to `GAME-SDK` once built. No item, test
    assertion or retained reference of `GAME-SDK` changes, its builders who land in the same files afterwards
    keep these tests passing, and a game that makes none of the calls submits the same bytes.
+5. **The SDK's light calls, in `RENDER-2D:WP13` and, for the lit kit scene, `WP14`** (`GAME-SDK`;
+   `crates/thrum`'s scene description, looks, play host and test screen, a new chapter under `docs/sdk`, and
+   one scene among the SDK's kit games). Added on 19 December 2026 for
+   [what the story-led game asked for](#track-13-what-the-story-led-2d-game-asked-for). A scene declares
+   itself lit with an ambient colour, a `Light2d` is a look on an entity, a frame function dresses a light,
+   draws one with no entity and sets this screen's ambient colour, and a sprite is marked unlit or given a
+   glow, as [RENDER-2D's mechanism 10](RENDER-2D/DESIGN.md#10-light-and-darkness) defines. `Light2d` is world
+   state, as `Sprite` is. Everything else is this screen's and reaches the renderer only through the picture
+   callback. The names are those `GAME-SDK`'s reference gives, and the calls belong to `GAME-SDK` once built.
+   No item, test assertion or retained reference of `GAME-SDK` changes, and a game that declares no lighting
+   submits the same bytes.
+6. **The SDK's shader values, in `RENDER-2D:WP15`** (`GAME-SDK`; the catalog `tools/thrum-cli` writes, its
+   shader check and reload, `crates/thrum`'s screen values and `docs/sdk/effects.md`). The sprite shader that
+   `GAME-SDK:WP90` added to the pass under [ruling 19 of track 8](#seam-rulings-for-track-8) reads two clocks
+   and one block of the game's values, as
+   [RENDER-2D's mechanism 11](RENDER-2D/DESIGN.md#11-values-a-game-gives-its-shader) defines. The binding is
+   `RENDER-2D`'s. The catalog's typed constants, `Screen<ShaderInputs>`, the check and the reload that keeps
+   values are `GAME-SDK`'s once built. A shader that declares no values is composed, checked and reloaded as
+   before.
 
 <a id="seam-rulings-for-session"></a>
 
@@ -2358,7 +2377,7 @@ review passes. Changes to a numbered contract are settled with its producers and
 | **World digest**: one value for each committed tick over all authority state, computed on request. A baseline must restore everything it covers | `SIM-2D` → `SESSION` | [SIM-2D](SIM-2D/DESIGN.md#4-the-world-digest) |
 | **2D queries**: overlap, nearest and neighbours, with results in a fixed order that depends on the index's cell size, which is a constant of the rule set and never a quality setting | `SIM-2D` → `GAME-SDK` | [SIM-2D](SIM-2D/DESIGN.md#5-the-index-and-its-queries); C03 |
 | **Sprite rows**: a game's read-model components map to sheet frame, layer, sort value, tint, flash and transform, interpolated between tick endpoints on the GPU; a source can change a retained row’s appearance for one picture from WP7. Rows the game gives each frame are drawn among them. One total order: layer, sort value, stable identity, kept from tick to tick so that two rows near each other exchange places only when one has passed the other by more than the scene's band | `RENDER-2D` → `GAME-SDK`, 2D scenes | [RENDER-2D](RENDER-2D/DESIGN.md#3-sprite-rows); C07 |
-| **Sheets**: a folder of images cooks to pages and a frame table; a sheet is pixel or smooth; a game names frames by name, and a scene shows at most eight sheets. A glyph is a frame, so a font cooks to sheets | `RENDER-2D` → `GAME-SDK`, `GAME-UI` | [RENDER-2D](RENDER-2D/DESIGN.md#8-sheets); C05 |
+| **Sheets**: a folder of images cooks to pages and a frame table; a sheet is pixel or smooth; a game names frames by name, and a scene shows at most eight sheets. A game written on the SDK has its sheets packed into shared products by kind and density from `GAME-SDK` WP100, so the eight do not count its images. A glyph is a frame, so a font cooks to sheets | `RENDER-2D` → `GAME-SDK`, `GAME-UI` | [RENDER-2D](RENDER-2D/DESIGN.md#8-sheets); C05 |
 | **The sprite pass at another stage**: the pass takes its target, view and rows as inputs, so a second instance draws a paint list at the interface stage | `RENDER-2D` → `GAME-UI`, wired by [ruling 2](#seam-rulings-for-game-ui) | [RENDER-2D](RENDER-2D/DESIGN.md#interfaces) |
 | **2D scene half**: a host created for the 2D scene kind compiles only that scene's pass and the output half's, writing the pre-tone scene-linear input at the surface's pixel extent | `APPLE-TILE` → `RENDER-2D`, by [ruling 1](#seam-rulings-for-render-2d) | [RENDER-2D](RENDER-2D/DESIGN.md#1-the-scene-kind); [APPLE-TILE](APPLE-TILE/DESIGN.md), C06, C07's no-reconstruction form |
 | Sprite-sheet and font products. A **font product** is a table of metrics and one pixel-kind sheet for each scale, rasterised when it is cooked at the sizes a game names | `CONTENT-LOOP` → `RENDER-2D`, `GAME-UI`, games. The sheet product by [ruling 2](#seam-rulings-for-render-2d), the font product by [ruling 3](#seam-rulings-for-game-ui) | [RENDER-2D](RENDER-2D/DESIGN.md#8-sheets); [GAME-UI](GAME-UI/DESIGN.md#4-fonts); C05 |
@@ -3664,6 +3683,12 @@ exact. Once built, each belongs to its owner.
     read as built, so the profiler, the frames reports, qualification and capture change nothing
     ([GAME-SDK](GAME-SDK/DESIGN.md#what-a-frame-cost-wp85)). The system owner of a pass, which `GAME-SDK`
     WP96 also waits for, is not part of this ruling.
+21. **A fill that reaches the whole output** (`GAME-UI`'s interface tree in `crates/thrum-ui`, Done with no
+    open work package). Built in `GAME-SDK` WP101, and only if the tree as built cannot do it. An addition:
+    a fill may cover the output's whole extent, the safe-area margins and the bars beside a camera's exact
+    rectangle included, and may be painted before or after every other node of the frame's tree. It takes no
+    event, so routing and focus are as they were, and a tree with no such fill lays out and paints as today
+    ([GAME-SDK](GAME-SDK/DESIGN.md#a-fill-over-the-whole-screen-wp101)).
 
 ### Interfaces (track 8)
 
@@ -4589,6 +4614,61 @@ qualification and Git:
   `water.gather_resolution_divisor = 2` (`Preset::Medium` and `Preset::Low`) while shading submerged
   radiance once from the furthest valid sub-pixel, eliminating the moving dotted rim where flowing
   water meets an emergent rock without giving up the current or Medium's reduced gather shading cost.
+
+## Track 13: what the story-led 2D game asked for
+
+Added 19 December 2026. The owner asked that day for three demo games built on the SDK from outside the
+engine, to find what Thrum lacks, and said of what they send back: "be careful to assess each feature request
+and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the
+engine, use leading game engines as your reference for how to decide and lean on a planner to help you make
+the call." The first batch is from the story-led 2D game, "Last Light at Gull Point", pinned at `08d8d3124`:
+the first five of the twelve entries in its `ENGINE-FEEDBACK.md`.
+
+### Where each request goes
+
+A request is engine work when the leading engines ship it, or when it needs state that only the engine holds.
+Each owning design gives the call beside what Godot, Unity, Unreal and Bevy do. No module is new.
+
+| Entry | The request | The call | Answered by |
+|---|---|---|---|
+| 3 | 2D lights and darkness | **Engine.** Godot, Unity and Unreal ship 2D lights, and a game cannot add a pass before its sprites. Which lamps are lit, and what light means in play, stay the game's | `RENDER-2D` WP12 to WP14, with the SDK's calls under [ruling 5](#seam-rulings-for-render-2d) ([the call](RENDER-2D/DESIGN.md#what-the-story-led-game-asked-for)) |
+| 3 | Values a game gives its shader, and the time | **Engine.** All four ship it | `RENDER-2D` WP15, under [ruling 6](#seam-rulings-for-render-2d) |
+| 3, 4 | Cast shadows, normal maps, lights by layer, more blend modes, a shader or grade over the whole screen | **Engine, and not planned now.** The game asked for none of them once it has lights and a fade | `RENDER-2D`'s design names each and waits for a game to ask |
+| 2 | Camera bounds, a dead zone, a lead and a shake | **Engine.** Godot's `Camera2D` and Unity's Cinemachine ship the rig, and it is state between pictures that the SDK already owns. How hard a shake is stays the game's | `GAME-SDK` WP99 ([the call](GAME-SDK/DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102)) |
+| 1 | More than seven sprite sheets, and a report before the game starts | **Engine.** No leading engine counts a game's images. The SDK's cook packs a game's sheets, as Unity's Sprite Atlas does, and `RENDER-2D`'s eight slots stay | `GAME-SDK` WP100 |
+| 4 | A fade and a flash over the whole screen | **Engine** for the fill, which all four give a game. **Game** for its timing, which a frame function sets from a clock | `GAME-SDK` WP101, over `GAME-UI`'s fill under [ruling 21](#seam-rulings-for-track-8) |
+| 5 | Backdrop layers with parallax | **Engine**, narrowly: only Godot ships it. A layer must be placed from the view its picture is drawn with, which the rig settles after a game's frame functions have run. The layers and their art stay the game's | `GAME-SDK` WP102 |
+
+Entries 6 to 12 (interface text styles and images, frame-function parameters, sibling modules in the rules
+module, enums in content records, a name shared by a frame and a clip, more keys, and `Num` to `f32`) were not
+in the task. They are `GAME-SDK`'s to weigh when the lead sends them.
+
+### Order, and what the game can use
+
+`RENDER-2D` has no other open work package, so light starts as soon as its design is reviewed and is built
+beside `GAME-SDK`'s queue. In `GAME-SDK` the camera and the sheets stand straight after the running WP85, and
+the fill and the backdrops after frame inspection (WP79 and WP80) and WP47, which is part built. No running
+work package's items changed.
+
+| When this is Done | The game can |
+|---|---|
+| `RENDER-2D` WP13 | Make its storm night with one line and its lamps and ember with a component each, in place of a grid of dark sprites |
+| `GAME-SDK` WP99 | Keep its camera inside the level, lead the ember and shake on thunder, in place of a `Focus` entity |
+| `GAME-SDK` WP100 | Keep one sheet for each size of art, in place of merged sheets |
+| `RENDER-2D` WP15 | Drive its scene shader from the game |
+| `GAME-SDK` WP101 | Fade between chapters and flash for lightning, in place of a scaled black sprite |
+| `GAME-SDK` WP102 | List its sky, headland and village as layers, in place of drawing them from the camera's centre |
+
+### Interfaces (track 13)
+
+| Interface | Provider → consumers | Defined in |
+|---|---|---|
+| **2D light**: a 2D scene prepared as lit, and for each picture an ambient colour and a list of lights, with an unlit amount on any sprite row. A scene that is not lit prepares, draws and costs what it did | `RENDER-2D` → `GAME-SDK` | [RENDER-2D](RENDER-2D/DESIGN.md#10-light-and-darkness) |
+| **Shader values**: two clocks, and one block of a game's own values for each picture, read by its sprite shader | `RENDER-2D` → `GAME-SDK` | [RENDER-2D](RENDER-2D/DESIGN.md#11-values-a-game-gives-its-shader) |
+| **A fill over the whole output** | `GAME-UI`, by [ruling 21](#seam-rulings-for-track-8) → `GAME-SDK` | [GAME-SDK](GAME-SDK/DESIGN.md#a-fill-over-the-whole-screen-wp101) |
+
+The camera rig, the packed sheets and the backdrop layers are inside `GAME-SDK`, over the 2D view, the sheet
+product and the frame rows `RENDER-2D` already provides, and change none of them.
 
 ## Owner decisions
 
@@ -5576,3 +5656,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-19 `GAME-SDK` moved the docs an agent builds from, and frame inspection for agents, straight after its export, on the owner's request through the lead ([the order and its reasons](GAME-SDK/DESIGN.md#the-work-packages)). WP25 now holds the chapters for today's surface, a guard against the book and the SDK drifting, `llms.txt` and a fresh agent, and a new WP97 builds the site. WP85, WP79 and WP80 were cut to the 2D scene an SDK game draws today and unparked, since that needs nothing from another module. Their valley scope is WP96, WP94 and WP95, parked on deliveries that no module has planned: depth and identity layer readbacks (`T2-CAPTURE`), visible identity and surface outputs (`COOKED-DRAW`, `TERRAIN`, `VEGETATION`), pass begin and end times with owners (the frame timing feed, `CREATOR`), resident bytes by owner, tile and plant decisions per view, culled counts by kind (`CULLING`) and `VEGETATION`'s close-pair records ([what has landed and what has not](GAME-SDK/DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96)). No interface, seam ruling or other module's work package changed.
 - 2026-12-19 `GAME-SDK` WP85 stopped on its item that pass times and the uncovered part sum to the timed span: on Metal the passes overlap, and the frame timing feed gave durations with no endpoints. [Ruling 20 of track 8](#seam-rulings-for-track-8) lets WP85 add each timed pass's begin and end to the feed, which the timing collection already holds, and [the feed's row](#interfaces) names them. WP85's items now ask for the span split into time one pass covers, time several share and time none covers ([the design](GAME-SDK/DESIGN.md#what-a-frame-cost-wp85)). No item, test assertion or reference of another module changed.
 - 2026-12-19 `DEAD-TOOLS` gained WP7, the maturity ledger compacted to one row for each capability, from the owner's answer to the lead that day, "Yes, compact it." [Ruling 19 of track 6](#seam-rulings-for-track-6) and one row of [its interfaces](#interfaces-track-6) say what every module's landing writes to the ledger from then on. No other module's design or item changed: the ten open items that ask something of the ledger are read as the ruling says.
+- 2026-12-19 Added [track 13](#track-13-what-the-story-led-2d-game-asked-for) from the lead's task on the story-led 2D game's first five engine requests, with the owner's words: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." All five are engine work, each with a part left to the game. `RENDER-2D` gains WP12 to WP15 (2D light, and values for a game's shader) with rulings 5 and 6; `GAME-SDK` gains WP99 and WP100 after WP85 (the camera rig, packed sheets) and WP101 and WP102 after WP47 (a whole-screen fill, backdrop layers), with ruling 21 of track 8 for `GAME-UI`'s fill. No module is new, and no item of a running or Done work package changed.

@@ -2333,6 +2333,85 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP99",
+      "name": "A 2D camera stays inside its level, lets the player move in a dead zone, leads the way they run and shakes on a hit",
+      "status": "not_started",
+      "quality_bar": "Celeste's room cameras for a view that never shows outside its level, and Hollow Knight's for a view that leads the run and shakes on a hit. Godot's Camera2D limits and drag margins and Cinemachine's confiner, dead zone, lookahead and impulse say what a game maker expects to write: one word on the camera's line for each. The story game's ENGINE-FEEDBACK entry 2 says what one looked for. Motion is judged in the running template; how the camera feels in the hand is the owner's in WP19.",
+      "items": [
+        {
+          "id": "WP99.1",
+          "statement": "With no window, in games written against thrum's public API, the test screen's view of each picture shows: (1) with .inside(rect), for a followed entity anywhere inside the rectangle and up to ten units outside it, the view lies inside the rectangle in every picture, for fit, fit_height and exactly cameras in a wide, a square and a tall window; on an axis where the rectangle is narrower than the view, the view is centred on the rectangle. (2) .inside_level() takes Level2d's bounds, and a scene with no level that says it is refused at startup with an error that names the scene. (3) With .dead_zone(4, 2) and no damping, an entity moving within 2 units either side of the view's centre and 1 above or below leaves the view where it was, and beyond that the view moves so the entity stays on the zone's edge. (4) With .look_ahead(seconds(0.5)), an entity moving right at 4 units a second has the view settle 2 units ahead of it; after it turns the view settles 2 units ahead the other way without passing that place; after it stops the view settles on it. (5) After camera.shake(0.5) the view is displaced from the rig's place by at most 0.5 units on each axis, differently in consecutive pictures, and not at all once the rig's shake time has passed, 0.4 seconds unless set; a shake of 0.2 asked for during it leaves the bound at 0.5; when it ends the view is where the same run with no shake has it; and two runs at the same screen times shake alike. (6) With bounds, a lead and a shake together at a level's corner, no picture's view leaves the bounds. (7) After at.teleport(point) and after camera.cut(), the next picture's view is at its followed point inside its bounds with no lead. (8) A frame function that sets the rig's bounds, dead zone, look-ahead and shake time through Screen<Camera2d> changes them from that picture on, and camera.view() returns the rectangle the last picture showed. (9) After 120 ticks the world's digest equals that of the same game with a plain camera. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^camera_rig::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP99.2",
+          "statement": "From outside the checkout. A game the installed tool makes with thrum new --template platformer in an empty folder, unchanged, passes thrum check, and its own headless test walks the figure to each end of the level and reads a view inside the level's bounds in every picture. The same game with a dead zone, a look-ahead and a shake added as the book prints them passes thrum check and a test that reads each from the test screen. The tool's own template tests pass, and so does the book's guard: bounds, dead zone, look-ahead and shake are each taught with an example that compiles. Record: the outside game and its commands. Guard: the template tests and the book's guard, which already run.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP99/outside_game.py camera && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP99.3",
+          "statement": "In real time on the Mac, the platformer template's view moves as a shipped side-on platformer's does: it leads the run, holds still through a jump in place, stops at the level's edges and shakes briefly on a landing.",
+          "inspect": "Capture a game made from the platformer template with T2 engine capture in `realtime` mode at 1920\u00d71080, from a scripted run of at least twenty seconds: the figure runs right across the level, stops, runs left to the level's left edge, jumps in place inside the dead zone, and lands three times with a shake. Judge consecutive frames at 1x. 1. Seen whole, does the view move as a shipped side-on platformer's does, as in the reference: steady, leading the run, and never showing outside the level? 2. While the figure runs, the view settles ahead of it, and after it turns the lead crosses to the other side smoothly, with no jump between two frames. 3. While the figure jumps in place the view stays still. 4. At the level's edge the view slows to a stop with no snap, and no frame shows anything outside the level. 5. Tiles do not jitter against the figure in any pair of consecutive frames while the view follows. 6. Each shake is brief and irregular, moves the level and not the status display, and leaves the view exactly where it was.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP100",
+      "name": "A game uses as many sprite sheets as it needs, and thrum check says how its sheets fill a scene's slots before the game starts",
+      "status": "not_started",
+      "quality_bar": "Unity's Sprite Atlas: a game maker adds images and never counts textures, and the packing is the tool's. Where a real limit is left it is named before launch with what to change, as the Rust compiler names an error. The story game's ENGINE-FEEDBACK entry 1 says what one met.",
+      "items": [
+        {
+          "id": "WP100.1",
+          "statement": "With no device. A game with 24 sheets of one sampling kind and one unit, among them cells of 16\u00d716, 16\u00d732, 64\u00d764, 256\u00d732 and 320\u00d7180, three origins, clips and tile sheets, cooks to one sheet product. Its catalog is the catalog the same sheets gave before this work package, name for name. Every frame's packed rectangle holds its source texels with the gutter, pivot and tile mark that its sheet cooked alone gives it. The same sheets split across two kinds and two units cook to four products. Sheets whose pages pass the cooker's size limit cook to two products of one kind and unit. For a game whose sheets need more products than a scene has slots, thrum check fails before anything is launched with one message that names each group by kind, unit and sheets and gives the count against the slots, and thrum run, thrum shot and thrum export stop with the same message. For a game within the slots thrum check passes and says how many of the slots its sheets fill, in each of its message formats. A changed image recooks its group and leaves the catalog as it was. Guard: CPU tests of the cook and the tool.",
+          "check": "cargo nextest run --locked --offline -p thrum-cook -E 'test(/sheet_groups/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^sheet_groups_cli::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP100.2",
+          "statement": "From outside the checkout, on offscreen Metal. A game the installed tool makes with thrum new, given the 24 sheets of WP100.1 as the book's sprites chapter describes a sheet, passes thrum check and starts. thrum shot at a whole-number scale on the pixel grid shows one named frame from each of the 24 sheets as its source texels, with each sprite's pivot where its sheet's origin puts it, a clip on its first frame and a tile sheet's tiles joined with no seam. Under thrum mcp, a saved change to one sheet's image is in the first picture after the reload, the other 23 frames read as before, and the cook's time for that save is recorded with the group's size and the load. The book's guard passes with the sprites chapter saying how sheets share a slot and what thrum check reports. Record: the outside game, its pictures and the save's timings.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP100/outside_game.py sheets mac-metal && python3 scripts/test_sdk_guides.py",
+          "ask": "Does a game's sheet keep its name, its folder and its catalog constants, with the packing wholly inside the cook? Were RENDER-2D's eight slots, its pass, the sheet product's format and every Done item's fixture left as they were? Answer no if any changed.",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP100.3",
+          "statement": "In hardware Chrome WebGPU, the same outside game shows one named frame from each of its 24 sheets as its source texels at a fixed checkpoint. Record: the submitted picture, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP100/outside_game.py sheets chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP79",
       "name": "An agent sees which entity and sprite layer drew each pixel of a 2D frame, with and without the interface",
       "status": "not_started",
@@ -2452,6 +2531,103 @@
           "name": "Control rule per-player loop skips the overlap check after a family edit with a staged world edit",
           "item": "WP47.1",
           "repeat": false
+        }
+      ]
+    },
+    {
+      "id": "WP101",
+      "name": "A game fades to black between chapters and flashes white, over the whole screen",
+      "status": "not_started",
+      "depends_on": [
+        "RENDER-2D:WP13"
+      ],
+      "quality_bar": "Godot's ColorRect on a CanvasLayer and Unreal's camera fade: one call covers the whole screen at an opacity, a chapter title can stand over it, and the game times it with a clock it already reads. The story game's ENGINE-FEEDBACK entry 4 says what one looked for.",
+      "items": [
+        {
+          "id": "WP101.1",
+          "statement": "With no window, in a game written against thrum's public API with a status display, a button and a modal: the test screen reports a fade with its colour and amount in the picture whose frame function described it, and none in the next picture, which did not. An amount of 1.5 is reported as 1 and one of minus 1 as 0, and an amount of 0 adds nothing to the picture's paint. The fade's rectangle is the whole output, the bars of an exactly camera and safe-area margins of 64 points included, in a wide, a square and a tall window at densities 1, 2 and 3. It is painted before every control, whichever frame function describes it and in whatever order, and with .over_interface() after every control, an open modal included. A click on the button under a fade chooses it, and a key the game binds still reaches the game. A frame function that sets the amount from a timer's fraction reports 0, 0.5 and 1 at the timer's start, middle and end. After 120 ticks the world's digest equals that of the same game with no fade. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^screen_fade::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP101.2",
+          "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new, with an exactly camera in a window wider than its rectangle and a status display, and a fade added as the book prints it: thrum shot with a black fade at 1 reads black at every pixel of the output but the status display's, bars included; with white at 0.5 over a black background it reads code 188 within one code; with .over_interface() at 1 the status display's pixels are black too; and in a lit scene with a dark ambient colour the white fade reads as it does in a scene with no lighting. The book's guard passes with the interface chapter teaching a fade, a fade over time and a flash. Record: the outside game and its pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP101/outside_game.py fade mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP101.3",
+          "statement": "In hardware Chrome WebGPU, the same outside game submits the four readings of WP101.2 at fixed checkpoints. Record: the submitted pictures, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP101/outside_game.py fade chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP102",
+      "name": "Far layers of sky, hills and a village scroll more slowly than the level in front of them",
+      "status": "not_started",
+      "depends_on": [
+        "RENDER-2D:WP13"
+      ],
+      "quality_bar": "The layered backdrops of Celeste and Hollow Knight: depth read from layers that move at their own speeds, with no seam where a layer repeats and no layer swimming against the level. Godot's Parallax2D says what a game maker expects to write: a scroll scale and a repeat for each layer. The references are for how the layers move. They are not for the art, which is the builder's own and simple. The story game's ENGINE-FEEDBACK entry 5 says what one looked for.",
+      "items": [
+        {
+          "id": "WP102.1",
+          "statement": "With no window, in a game written against thrum's public API whose scene lists three backdrop layers at parallax 0, 0.3 and 1: for view centres of 0, 10 and 25 units the test screen reports each layer at its own place plus the centre times one minus its parallax, so the first keeps its place on the screen and the third its place in the world; parallax_xy moves a layer at one fraction across and another up. A repeating layer's copies cover the view from edge to edge for fit, fit_height and exactly cameras in a wide and a tall window, with no gap between copies. The layers are painted behind every sprite layer of the world, in the order the scene lists them. In pictures where the camera eases, is held at its bounds and shakes, each layer's place is computed from the view that picture reports. A frame function that tints, offsets and hides a layer through Screen<Backdrops> changes it from that picture on. After 120 ticks the world's digest equals that of the same game with no backdrop. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^backdrops::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP102.2",
+          "statement": "From outside the checkout, on offscreen Metal. A game the installed tool makes with thrum new --template platformer, given a sky fixed to the screen, hills at parallax 0.3 that repeat across and a village at parallax 0.6 as the book prints them, passes thrum check. In two thrum mcp pictures whose views are 10 units apart at a whole-number scale on the pixel grid, the sky's marked texel is at the same output pixel, the hills' has moved 3 units at the view's scale and the village's 6, each within one output pixel; every layer is behind the level's tiles; the columns either side of a join of the repeating layer are its source's last and first columns; and with the scene lit, a layer marked unlit reads its own colours. The book's guard passes with a chapter teaching backdrop layers. Record: the outside game and its pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP102/outside_game.py backdrops mac-metal && python3 scripts/test_sdk_guides.py",
+          "ask": "Is a layer placed from the view the picture is drawn with, after the rig's follow, bounds and shake, and drawn as frame rows of the one sprite draw? Was anything of RENDER-2D's pass or its sheet product changed? Answer no to the item if it was.",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP102.3",
+          "statement": "In hardware Chrome WebGPU, the same outside game submits two checkpoints whose views are 10 units apart with the sky, the hills and the village placed as WP102.2 reads them. Record: the submitted pictures, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP102/outside_game.py backdrops chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP102.4",
+          "statement": "In real time on the Mac, the outside game's sky, hills and village read as depth behind the level: each moves at its own speed as the figure runs, nothing swims against the level and no join shows.",
+          "inspect": "Capture the outside game of WP102.2 with T2 engine capture in `realtime` mode at 1920\u00d71080, at least fifteen seconds in which the figure runs the length of the level and back and the camera shakes twice, and `fixed` stills at the level's two ends. Judge consecutive frames at 1x and the stills. 1. Seen whole, do the sky, the hills and the village read as depth behind the level, as in the reference? 2. Each layer moves more slowly the farther it is, in the same direction as the level, with no layer standing still that should move. 3. No layer jitters or trails against the level in any pair of consecutive frames, while the camera eases and while it shakes. 4. The repeating layer shows no seam, gap or doubled column at its joins as it scrolls. 5. At the level's two ends every layer still covers the whole view.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ]
     },

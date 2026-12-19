@@ -2420,13 +2420,13 @@ does not guess one (K10). [The core](#the-core) says what each means and what al
 
 **Index.** The group that holds each type:
 
-`Actions` R1 · `Angle` R2 · `Answer` R3 · `Asked` R3 · `Away` R1 · `Axis` R2 · `Backdrop` R5 · `Bindings` R4 ·
+`Actions` R1 · `Angle` R2 · `Answer` R3 · `Asked` R3 · `Away` R1 · `Axis` R2 · `Backdrop` R5 · `Backdrops` R5 · `Bindings` R4 ·
 `BotInputs` R3 · `Bundle` R3 · `Button` R2 · `Camera2d` R5 · `Camera3d` R5 · `Collider2d` R2 · `Color` R5 · `Commands` R3 ·
 `Content` R3 · `Cooldown` R2 · `Delivery` R4 · `Disabled` R3 · `Draw2d` R4 · `Draw3d` R4 · `Emit` R3 ·
 `Entities` R3 · `Entity` R2 · `Error` R6 · `Events` R3 · `Family` R3 · `Found` R3 · `FoundTiles` R3 ·
 `Frame` R4 · `Game` R1 · `Ground` R5 · `Heading` R2 · `Hit` R3 · `Id` R2 · `InputContext` R1 · `Inputs` R3 ·
 `Joined` R3 · `Keep` R3 · `Kept` R2 · `Key` R1 · `Keys` R1 · `Layer` R2 · `Layers` R2 · `Level2d` R3 · `LevelMut2d` R3 ·
-`LevelPiece` R2 · `Light` R5 · `Link` R6 · `List` R2 ·
+`LevelPiece` R2 · `Light` R5 · `Light2d` R5 · `Lighting2d` R5 · `Link` R6 · `List` R2 ·
 `Loaded` R4 · `Lobby` R1 · `LocalActions` R1 · `Mark` R1 · `Material` R5 · `Me` R4 · `Model` R5 · `Mouse` R1 · `Move2d` R3 ·
 `Moved2d` R3 · `Multiplayer` R1 · `MyInput` R4 · `MyOffer` R4 · `Near` R3 · `Num` R2 · `Offer` R3 ·
 `OfferId` R2 · `Offers` R3 · `Outbox` R4 · `Params` R1 · `Part` R1 · `Pause` R4 · `Pausing` R1 · `Peer` R6 ·
@@ -2434,7 +2434,7 @@ does not guess one (K10). [The core](#the-core) says what each means and what al
 `PlayersMut` R3 · `PlayerStatus` R3 · `Pointer` R4 · `Pose2d` R4 · `Pose3d` R4 · `Prefab` R2 · `PrefabDef` R2 ·
 `Query` R3 · `Random` R3 · `Rect` R2 · `Request` R4 · `Res` R3 · `ResMut` R3 · `Restored` R3 · `Result` R6 ·
 `Rot3` R2 · `Save` R1 · `Saves` R4 · `SaveStatus` R4 · `Saving` R3 · `Scene` R1 · `Scenes` R3 · `Screen` R4 ·
-`Seconds` R2 · `Session` R4 · `Settings` R1 · `Shape2d` R5 · `Shown` R4 · `Side` R2 · `Single` R3 · `Sky` R5 ·
+`Seconds` R2 · `Session` R4 · `Settings` R1 · `ShaderInputs` R5 · `Shape2d` R5 · `Shown` R4 · `Side` R2 · `Single` R3 · `Sky` R5 ·
 `Slot` R1 · `Space2d` R3 · `Spawn` R3 · `Sprite` R5 · `Stick` R2 · `SunAngle` R5 · `Swept` R3 · `Tally` R3 · `TestGame` R6 · `TestMatch` R6 ·
 `TestMatchSetup` R6 · `TestScreen` R6 · `TestSetup` R6 · `Text` R2 · `Tick` R3 · `TickNumber` R2 · `Tile` R3 · `Tilemap` R3 ·
 `Tileset` R1 · `Timer` R2 · `Touch` R1 · `Transform2d` R2 · `Transform3d` R2 · `Ui` R5 · `Vec2` R2 · `Vec3` R2 · `With` R3 ·
@@ -2479,7 +2479,8 @@ scene.tiles(Tileset::new(art::TILES)                       // how this scene rea
     .draws(':', art::tiles::VINE)                          // drawn and not solid; a space is nothing
     .tile_size(1.0))
 // The lines that describe a screen:
-scene.camera(..)  .background(colour)  .backdrop(Backdrop::new(art::SKYLINE).parallax(0.3))
+scene.camera(..)  .background(colour)  .backdrop(Backdrop::new(art::SKYLINE).parallax(0.3))   // once a layer
+scene.lighting(Lighting2d::ambient(Color::NIGHT))          // a lit 2D scene; .sharp()  .lights(n)
 scene.sky(Sky::clear())  .ground(Ground::flat())  .place(model).at(x, y, z).turned(angle).scaled(s)
 scene.each_frame((animate_hero, status, pause_menu))  .on_show(f)  .screen(value)  .input_context(NAME)
 
@@ -2790,13 +2791,14 @@ Events<T>:    read(): the events of every tick since this function last ran, eac
 Frame:        dt() and seconds(): this screen's own clock, in f32.  And the tick's clock at the picture's own
               moment, between its two ticks, in f32 and standing through a pause:  in_scene(),  in_phase(),
               left(&timer),  fraction(&timer), each for a Timer or a Cooldown;  seconds_until(tick_number)
-Screen<T>:    one value for this screen, used as its value: Camera2d, Camera3d, Sky, Backdrop, InputContext,
-              a local setting, the game's own menu state
+Screen<T>:    one value for this screen, used as its value: Camera2d, Camera3d, Sky, Backdrops, Lighting2d,
+              ShaderInputs, InputContext, a local setting, the game's own menu state
 Shown<L>:     how this screen dresses a look.  shown.of(entity)  .play(clip)  .play_once(clip), whose
               .finished() says it has ended;  .flip_x(bool)  .tint(colour)  .flash(seconds)  .scale(s)
               .turn_y(angle)  .offset(vec3f(0.0, bob, 0.0))  .hide()
 Ui:           the interface for this frame (R5)
-Draw2d, Draw3d:  things drawn among the world's.  sprite(asset, at) .tint(c) .scale(s);  shape(shape, at);
+Draw2d, Draw3d:  things drawn among the world's.  sprite(asset, at) .tint(c) .scale(s) .unlit() .glow(a);
+              light(Light2d, at), on a Draw2d;  shape(shape, at);
               line(a, b) .width(w) .color(c);  marker(at);  label(at, text);  burst(effect, at);
               each takes .lasting(seconds) and a place of either kind of number
 MyInput<A>:   this player's map as sampled this frame, read as its fields;  `&mut` to set a #[sent] field.
@@ -2824,11 +2826,18 @@ Session:      state() -> Alone | Hosting { ticket, players } | Joining { progres
 ```rust
 // Looks, each a component:
 Sprite:       Sprite::new(art::enemies::BAT), ::named("enemies/bat")  .layer(1) .tint(colour) .glow(0.5) .looping(clip)
+              .unlit(): drawn at its own colours in a lit scene.  .glow(a): adds its colour, for a halo
+Light2d:      Light2d::point(colour, radius), ::cone(colour, radius, angle)  .strength(s) .inner(radius);
+              at its entity's transform, a cone along its turn.  Shown<Light2d>: .strength(s) .radius(r) .hide()
+Lighting2d:   Lighting2d::ambient(colour)  .sharp()  .lights(n).  Through Screen<Lighting2d>: `lighting.ambient = ..`
 Shape2d:      Shape2d::circle(r), ::rect(w, h), ::triangle(size), ::line(a, b)   .color(colour)
 Model:        Model::new(art::meshes::ROCK), ::cube(), ::sphere()   .material(m) .origin_at_base()
 Material:     Material::rough(colour), ::metal(colour), ::textured(art::materials::GRANITE)   .glowing(colour, strength)
 Light:        Light::point(colour, strength), ::spot(colour, strength, angle)
 Sky, Ground, Backdrop:  Sky::clear();  Ground::flat();  Backdrop::new(art::SKYLINE).parallax(0.3)
+              Backdrop: .parallax_xy(x, y) .at(point) .repeat_x() .repeat_y() .scale(s) .tint(c) .unlit().
+              Through Screen<Backdrops>: backdrops.layer(i) .tint(c) .offset(v) .hide()
+ShaderInputs: through Screen<ShaderInputs>: inputs.set(art::dusk::PULSE, 0.4), a field of the shader's `Inputs`
 SunAngle:     where the Sun stands, for this screen, in f32.  SunAngle::degrees(elevation, azimuth).  Through
               Screen<Sky> a frame function sets it: `sky.sun = SunAngle::degrees(25.0, 150.0)`
 Color:        Color::rgb(r, g, b), and named ones such as Color::GOLD, GREY, RED, NIGHT
@@ -2838,13 +2847,15 @@ Camera2d:     Camera2d::fit(24.0, 18.0): at least this rectangle is in view, wha
               ::fit_height(14.0): this height, and as much width as the window gives;
               .centered_on(point) | .following_my_character() | .following(entity)
               .damping(seconds(0.15))  .inside_level() | .inside(rect)
+              .dead_zone(width, height)  .look_ahead(seconds(0.3))
 Camera3d:     Camera3d::looking_at(eye, target).fov(35.0);
               ::following_my_character().offset(0.0, 1.5, 4.0).damping(seconds(0.2));
               ::orbiting_my_character().yaw(Walk::LOOK).distance(6.5).height(1.5)
 // Through Screen<Camera2d> or Screen<Camera3d>:
-camera.rig()                // the rig's numbers, to change: distance, height, offset, damping, fov, follow(entity)
+camera.rig()                // the rig's numbers, to change: distance, height, offset, damping, fov, follow(entity);
+                            // on a Camera2d also bounds, dead_zone, look_ahead, shake_time
 camera.ease_to(other, seconds(1.2))   // asked again for the same view it carries on, and does not start again
-camera.cut();  camera.shake(amount);  // a shake plays out on top of the rig
+camera.cut();  camera.shake(amount);  // a shake plays out on top of the rig, inside its bounds
 camera.view() -> Rectf;  camera.screen_point(world) -> Option<Vec2f>      // None behind the camera
 
 // src/art.rs, the asset catalog: written by `cargo play`, never by hand. The kind is in the type.
@@ -2859,7 +2870,7 @@ pub mod meshes  { pub const ROCK: MeshAsset = MeshAsset::new("meshes/rock"); }
 |---|---|
 | Places | `top_left`, `top_center`, `top_right`, `left`, `center`, `right`, `bottom_left`, `bottom_center`, `bottom_right`; `ui.modal(title, ..)`, which takes `.pausing()`; `ui.at_world(point, ..)`, a place that follows a point in the world, and `.pinned_to_edge()` keeps it on screen when the point is not |
 | Layout | `ui.row(..)`, `ui.column(..)`, `ui.grid(columns, ..)`, `ui.space(..)` |
-| Showing | `text` (wrapped to its place), `title`, `bar(fraction)`, which takes `.mine(bool)` to mark this player's own, `ring(fraction)`, `image`, `time(seconds)`, `status(..)`, `prompt(Controls::JUMP)` (the key or button a player has bound), `toast(text, seconds(2))`, `fade(colour, amount)` over the whole screen |
+| Showing | `text` (wrapped to its place), `title`, `bar(fraction)`, which takes `.mine(bool)` to mark this player's own, `ring(fraction)`, `image`, `time(seconds)`, `status(..)`, `prompt(Controls::JUMP)` (the key or button a player has bound), `toast(text, seconds(2))`, `fade(colour, amount)` over the whole screen and under the controls, which takes `.over_interface()` |
 | Doing | `button(label).clicked()`, `card(title, text).chosen()`, `toggle`, `stepper(label, value, range)`, `copyable(text)`; `.enabled(false)`, `.locked()`, `.key(k)` and `.pressed_by(action)` on any of them |
 
 ### R6. Tests, and errors
@@ -6843,6 +6854,12 @@ held for the valley walk moved, items unchanged, to WP94, WP95 and WP96, which s
 three stood, on deliveries [named with what has landed](#what-the-3d-observations-wait-for-wp94-to-wp96).
 The rest of the order is as set on 18 December.
 
+**Added on 19 December 2026, for the story-led 2D game.** WP99 to WP102 are
+[what the second outside game asked for](#what-the-story-led-2d-game-asked-for-wp99-to-wp102), on the owner's
+words through the lead. WP99, the camera, and WP100, the sheets, stand straight after WP85, ahead of WP79.
+WP101, the fill, and WP102, the backdrops, stand after WP47, which is part built, ahead of WP98. No item, bar
+or `depends_on` of another work package changed.
+
 **Added on 19 December 2026.** WP98 stands after WP47 and changes nothing before or after it. It takes the one
 measurement the maturity ledger still called unmeasured for the SDK, the natural wake of a watched Mac window,
 and starts once `PLATFORM-RUNTIME-MAC` WP21 is Done.
@@ -6960,6 +6977,10 @@ each capture by its own two ticks and fraction.
 | WP92 | [Tracing one input from the CLI and MCP](#tracing-one-input-through-a-replay-wp91-and-wp92): `thrum trace` and `thrum mcp`'s `trace_input` over saved recordings and a live `dev` session's retained recording buffer, paired `T - 1` and `T` T2 submitted frames and pixel-diff bounding boxes on Mac offscreen Metal and Chrome WebGPU, and the book and `AGENTS.md` updates | Its own WP91 and WP32 (WP32 Done) |
 | WP93 | Foreground Mac OS-window and controls-panel focus sitting across a live code reload (`THRUM_BACKGROUND=0`), split from WP30 so unattended reload and input tracing land without waiting on a panel sitting | Its own WP30 |
 | WP98 | One [watched launch begun while the display is asleep](#docking-experiment-handoff-for-game-sdk), kept as a tracked record of whether the game drew in its first window, with the maturity ledger stating the result | `PLATFORM-RUNTIME-MAC` WP21 |
+| WP99 | [The 2D camera rig](#the-2d-camera-rig-wp99): bounds, a dead zone, a lead and a shake, with the `platformer` template inside its level | Nothing unfinished |
+| WP100 | [A game's sheets are packed](#a-games-sheets-are-packed-wp100) by kind and `unit` into shared sheet products, and the tool reports how they fill a scene's slots before launch | Nothing unfinished |
+| WP101 | [A fill over the whole screen](#a-fill-over-the-whole-screen-wp101), `ui.fade`, under the interface or over it | `RENDER-2D` WP13, for its reading in a lit scene |
+| WP102 | [Backdrop layers](#backdrop-layers-wp102) with parallax and repeats, placed from the picture's own view | Its own WP99; `RENDER-2D` WP13, for an unlit layer |
 | WP8 | The book judged whole: every chapter against what is built, the content reference, [the guard](#1-a-game-one-crate-one-package-one-value), and three fresh agents | Its own WP1 to WP7, WP15 to WP18 and WP23 to WP32 |
 | WP19 | The owner's sitting: the owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong | Its own WP15, WP17 and WP18 |
 | WP9 | The showcase on the SDK, in the games repository | `GAME-SPLIT:WP4`, which follows the V1 exit |
@@ -9692,3 +9713,175 @@ replay, WP73 and WP77, and on the 3D scene they draw.
 The three stay parked, each with these needs as its reason. They reopen, with a `depends_on` on each
 provider's work package, when a planner for the whole project has planned those deliveries. This module's
 planner cannot write another module's work packages.
+
+## What the story-led 2D game asked for (WP99 to WP102)
+
+19 December 2026. The second game built on the SDK from outside the engine is a story-led 2D platformer, "Last
+Light at Gull Point", pinned at `08d8d3124`. Its `ENGINE-FEEDBACK.md` lists twelve gaps. The lead's task
+carried the first five with the owner's words of that day:
+
+> be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against
+> whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide
+> and lean on a planner to help you make the call.
+
+Entry 3, light and darkness, is [`RENDER-2D`'s](../RENDER-2D/DESIGN.md#what-the-story-led-game-asked-for), with
+its names in [R5](#r5-looks-cameras-the-interface-and-assets). The other four are this module's. Each is put to
+the owner's test: engine or game, by what Godot, Unity, Unreal and Bevy do.
+
+| Entry | Asked | Godot 4 | Unity | Unreal | Bevy | The call |
+|---|---|---|---|---|---|---|
+| 2 | A camera that stops at the level's edges | `Camera2D.limit_*` | Cinemachine's Confiner 2D | By hand in 2D | By hand | **Engine.** The two engines with a 2D camera rig both ship it, and the game's words hold: "every side-scroller needs bounds". This design named `.inside_level()` and `.inside(rect)` on 27 November and no work package built them. WP99 |
+| 2 | A dead zone the player moves in without moving the view | `drag_*_margin` | Cinemachine's dead zone | Camera lag on a spring arm | By hand | **Engine.** It is state of the rig between pictures, and the rig is the SDK's. WP99 |
+| 2 | A view that leads the way the player runs | By script, through `offset` | Cinemachine's lookahead | By hand | By hand | **Engine.** One of four ships it, so the test is close. It is taken because the rig already owns the follow and its damping, a lead computed outside the rig fights both, and it costs one number on the camera's line. WP99 |
+| 2 | A shake on thunder | By script, through `offset` | Cinemachine Impulse | Camera shake classes | By hand | **Engine.** Two of four, and this design already named `camera.shake(amount)`. A shake must sit on top of the rig and inside its bounds, which only the rig can do. What shakes, when and how hard is the game's. WP99 |
+| 1 | More than seven sprite sheets, and a report before the game starts | No count: a texture for each image, with batches that break | Sprite Atlas packs sprites into shared pages | No count | No count; `TextureAtlasBuilder` | **Engine.** No leading engine counts a game's images. The limit is the renderer's eight texture slots, which keep its one draw unbroken, so the answer is Unity's: pack. WP100 |
+| 4 | A fade between chapters and a flash, over the whole screen | A `ColorRect` on a `CanvasLayer` | A UI `Image` | `StartCameraFade`, or a UMG image | A full-screen UI node | **Engine**, for the fill: all four give a game a rectangle over everything. **Game**, for the fade's timing: three of the four leave it to a tween or a script, and a frame function already reads every clock. This design named `ui.fade(colour, amount)` and no work package built it. WP101 |
+| 5 | Backdrop layers that move more slowly than the level | `Parallax2D` | By script | By hand | By hand | **Engine**, by a narrow margin: one of four ships it. It is taken for two reasons. A layer has to be placed from the view the picture is drawn with, after the rig's follow, its bounds and its shake, and a frame function runs before the rig settles (at `83f8e47fb` the play host runs a picture's frame functions and then `camera_for_picture`), so the game's own layers, drawn from the camera's centre, trail the level by a picture. And this design named `scene.backdrop(Backdrop::new(..).parallax(0.3))` on 27 November. Which layers a level has, and their art, are the game's. WP102 |
+
+Entries 6 to 12 of the game's file were not in the task and are not planned here.
+
+**The order** is by how much each blocked the game, and by the lead's task: the camera first, then the sheets,
+both of which the game called moderate blocks, straight after WP85. The fill and the backdrops, which the
+game worked round, follow frame inspection (WP79 and WP80) and WP47, which is part built. All four are 2D, need nothing unfinished, and
+change no item of another work package. Each is proved as an outside game meets it: a game made with
+`thrum new` outside the checkout, the public API alone, and the book.
+
+### Choices the owner can overturn
+
+The plan file carries the order as its assumption. These are the planner's other readings of the owner's
+words, each settled in the section named:
+
+- A camera's dead zone, lead and shake are in world units and seconds. A shake stays inside the camera's
+  bounds, and two shakes take the larger, never the sum ([the rig](#the-2d-camera-rig-wp99)).
+- A game's sheets share one of a scene's eight slots when they share a sampling kind and a `unit`, so the
+  count that is left is of kinds and densities, and `thrum check` reports it
+  ([packing](#a-games-sheets-are-packed-wp100)).
+- A fade lies under the interface unless it says `.over_interface()`
+  ([the fill](#a-fill-over-the-whole-screen-wp101)).
+- Backdrop layers sit behind the level only ([backdrops](#backdrop-layers-wp102)).
+- The game's entries 6 to 12 are not planned yet.
+
+**Where a builder starts.** WP99: the rig is `crates/thrum/src/frame/camera.rs`. WP100: the SDK's sheet cook
+is `crates/thrum-cook/src/sheet/sdk.rs` and the catalog is `tools/thrum-cli/src/catalog.rs`; `RENDER-2D`'s
+pass, slots and sheet product stay as they are. WP101: `thrum-ui`'s tree has a fill, and the adapter is
+`crates/thrum/src/frame/ui.rs`. WP102 reads the view WP99's rig settles, and takes `.unlit()` from
+`RENDER-2D` WP13.
+
+### The 2D camera rig (WP99)
+
+The rig of [section 9](#9-frame-functions-looks-and-the-interface) gains four things. Each is a word on the
+camera's line in the scene, and a number a frame function changes through `Screen<Camera2d>`.
+
+| A game writes | The rig does |
+|---|---|
+| `.inside_level()`, or `.inside(rect)` | No picture shows anything outside the rectangle: the level's bounds, as `Level2d::bounds()` gives them, or the one named. Where the rectangle is narrower than the view on an axis, the view is centred on it on that axis. A scene with no level that says `.inside_level()` is refused at startup by name |
+| `.dead_zone(width, height)` | A rectangle of the world, centred in the view. While the followed point is inside it the view does not move for it. When the point leaves, the view moves so the point stays on the rectangle's edge |
+| `.look_ahead(seconds)` | The view leads the followed entity by where it will be in that time at the velocity this picture shows, so a figure running right sees more of what is to its right. The lead eases in and out with the rig's damping, and returns to nothing when the entity stops |
+| `camera.shake(amount)` | The view is displaced by up to `amount` world units on each axis, differently in each picture, dying away over the rig's `shake_time`, 0.4 seconds unless the game sets it. A shake asked for while one plays takes the larger of the two and starts its time again; shakes do not add |
+
+- **One order, in every picture.** The followed point as this picture shows it, between ticks and predicted;
+  the lead; the dead zone; the damping; an ease, if one is playing; the bounds; then the shake, held inside
+  the bounds. So bounds are never broken by a lead or a shake, and at a level's corner a shake moves only the
+  way it can.
+- **A shake is on top of the rig and never changes it.** When it ends, the view is where it would have been
+  with no shake. It plays on this screen's clock, in a pattern that depends only on that clock, so a replayed
+  capture shakes the same way. It moves the world's picture and not the interface.
+- **A cut is a cut.** After `at.teleport(point)` or `camera.cut()` the view is at its followed point, inside
+  its bounds, with no lead carried over.
+- **Everything is this screen's.** Two players of one match have two rigs. A rule still cannot read a camera,
+  the world's digest does not depend on one, and `Camera2d::exactly` still shows its rectangle and no more.
+- **Reading it back.** `camera.view()` is the rectangle the last picture showed, which the reference already
+  named and a backdrop or a culling frame function needs. The test screen answers it.
+- `rig().bounds`, `rig().dead_zone`, `rig().look_ahead` and `rig().shake_time` are the rig's numbers, changed
+  as `rig().damping` is: a new room sets new bounds and the rig goes on working.
+
+The amounts are world units and seconds, as `Camera2d::fit(24.0, 18.0)` and `.damping(seconds(0.15))` are,
+where Godot and Cinemachine use fractions of the screen: a game's rules and levels are in world units, and a
+dead zone that is a fraction of the screen changes size with the window on a `fit` camera.
+
+How hard a shake is, and whether a player may turn shakes down, are the game's: it scales `amount` by a
+setting of its own. The 3D rig's shake is [`SPLIT-SCREEN` WP5's](#the-work-packages), with the same call.
+
+The `platformer` template says `.inside_level()`, so a game made from it never shows the void the story game
+found at "the left edge of the level".
+
+### A game's sheets are packed (WP100)
+
+A sheet, to a game maker, stays what [it was](#sprites-clips-and-tiles-from-source-images): an image and a
+file beside it. What changes is what the cook makes of them. It made one sheet product for each sheet, each
+product takes one of [the renderer's eight slots](../RENDER-2D/DESIGN.md#5-one-pass-one-draw), and the SDK's
+own sheet takes one, so a game's eighth sheet stopped it at startup with "sprite sheet 'words' exceeds the 8
+sheet slots", and `thrum check` had said nothing.
+
+- **The cook packs.** All of a game's sheets of one sampling kind and one `unit` are cooked into one product:
+  their frames packed together into its pages, each frame with its own grid cell, origin, gutter and tile
+  mark, exactly as a sheet cooked alone gives them. `RENDER-2D`'s source form already holds many images with
+  a grid each, so the product, the pass and its slots do not change. Sheets differ in kind or `unit` only
+  where a game mixes pixel art with painted art, or art drawn at two densities, so most games fill one or
+  two slots however many sheets they have.
+- **Nothing a game writes changes.** A sheet keeps its name, its folder and its catalog module, and
+  `art::hero::RUN` is the constant it was. A frame's name inside a product is its sheet's name and its own.
+- **A product that grows past the cooker's size limit is split** into two of the same kind and `unit`, and
+  each takes a slot.
+- **The count is reported before the game runs.** `thrum check`, and `thrum run`, `thrum shot` and
+  `thrum export` before they launch anything, count the products a game's sheets need against the slots a
+  scene has. Over the count, one message names each group with its kind, its `unit` and its sheets, and says
+  which sheets to give one `unit` to bring it under. Within it, `thrum check` says how many of the slots
+  the game's sheets fill, in each of its message formats.
+- **A saved image recooks its group.** The save is still shown in the running game in one frame, with the
+  catalog unchanged. The cook's time for that save is recorded with the group's size. If a real game's
+  save-to-see time grows with its art, keeping each sheet's packed frames between cooks is designed here
+  before anyone builds it.
+
+The engine's own limit and its message stay, for a program written on the engine's kit.
+
+### A fill over the whole screen (WP101)
+
+`ui.fade(colour, amount)` draws one colour over the whole output at an opacity from 0 to 1, which the SDK
+clamps. It is [GAME-UI](../GAME-UI/DESIGN.md#interfaces)'s fill, placed by the SDK's adapter.
+
+- **Whole means whole:** the world's picture, the bars beside an `exactly` camera and the safe-area margins,
+  at every window size and density.
+- **Under the interface, unless it says otherwise.** A fade lies over the world and under every control,
+  however the frame functions that describe them are ordered, so a chapter's title shows over a black
+  screen. `.over_interface()` puts it over the controls too, for a fade of everything.
+- **It takes no input.** A press passes through a fade to the control or the game beneath. A screen that
+  must hold input is a modal.
+- **It lasts one picture,** as everything a frame function describes does. A fade over time is a frame
+  function that reads a clock and sets the amount: `ui.fade(Color::BLACK, frame.fraction(&leaving))`. A
+  flash is the same with white and an amount that falls. An amount of 0 draws nothing and costs nothing.
+- **It blends as the interface does,** in linear light, with white at SDR white. It is not lit by
+  [a lit scene](../RENDER-2D/DESIGN.md#10-light-and-darkness) and not shaded by the scene's shader.
+- The test screen answers a picture's fades with their colour, amount and place.
+
+If `thrum-ui`'s tree cannot give a fill the whole output, margins included, the builder adds that to the
+fill under [ruling 21 of track 8](../ARCHITECTURE.md#seam-rulings-for-track-8), as an addition.
+
+A colour grade over the whole picture is [not planned](../RENDER-2D/DESIGN.md#what-the-story-led-game-asked-for).
+
+### Backdrop layers (WP102)
+
+`scene.backdrop(Backdrop::new(art::sky::DUSK).parallax(0.1))` adds one layer behind the level. A scene says
+it once for each layer, from the farthest to the nearest.
+
+| A game writes | The layer |
+|---|---|
+| `Backdrop::new(sprite)` | Is one frame of a sheet, drawn behind every sprite layer of the world, over the background colour, in the order the scene lists its layers |
+| `.parallax(f)`, or `.parallax_xy(x, y)` | Moves across the screen at that fraction of the level's speed: at 0 it is fixed to the screen, at 1 it moves with the level. Without the call a layer is fixed to the screen |
+| `.at(point)` | Has its pivot at that world place when the view is centred on the world's origin |
+| `.repeat_x()`, `.repeat_y()` | Is repeated on that axis to cover the view, however wide the window, with joins that show no seam |
+| `.scale(s)`, `.tint(colour)`, `.unlit()` | As a drawn sprite takes them |
+
+- **A layer is placed from the picture's own view:** its place is its `at` plus the view's centre times one
+  minus its parallax, with the centre the picture is drawn with, after the rig's follow, bounds and shake.
+  So a layer at parallax 1 stays on the level's tiles to within half an output pixel in every picture, and
+  no layer trails the level by a picture while the camera eases or shakes.
+- **It is this screen's.** `Screen<Backdrops>` lets a frame function change a layer's tint and offset and
+  hide it, for a dusk that deepens. No rule reads a backdrop and the world's digest does not depend on one.
+- **It is drawn as sprites are,** as frame rows of the one sprite draw, so it needs nothing new of
+  `RENDER-2D`. A repeating layer's frame is cooked as a tile frame, which is how adjacent copies share their
+  edge. In a lit scene a layer is lit unless it says `.unlit()`.
+- A layer scales with the view as the level does. The test screen answers each layer's place in a picture.
+
+Layers in front of the level, a layer that scrolls by itself, and a change of scale with depth are not
+built: the game asked for "a far sky, a headland and the village moving more slowly than the playfield".

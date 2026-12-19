@@ -1865,3 +1865,83 @@ subject. Defined in [DEAD-TOOLS' design](DEAD-TOOLS/DESIGN.md#mechanisms-of-the-
 - **Source** — coined for the compact ledger; "capability" is the ledger's own word for what it tracks.
 
 Proposed: the planner chose the name.
+
+### Lit scene
+
+A 2D scene that declares an ambient light. Only a lit scene has a light buffer and draws lights; a scene that
+declares none draws and costs what it did before lights existed. Defined in
+[RENDER-2D's design](RENDER-2D/DESIGN.md#10-light-and-darkness).
+
+- **Source** — the field's terms (Unity's Sprite-Lit and Sprite-Unlit materials; Godot's unshaded light mode).
+
+Proposed: the planner chose the name.
+
+### Ambient light
+
+The light that falls everywhere in a lit scene, as a colour: what a place shows where no light reaches it. A
+dark ambient colour makes a night. It belongs to each screen, as the sky does. Defined in
+[RENDER-2D's design](RENDER-2D/DESIGN.md#10-light-and-darkness).
+
+- **Source** — the field's term (Godot's `CanvasModulate` sets it; Unity's global `Light2D`).
+
+Proposed: the planner chose "ambient light" over "canvas modulate" and "global light".
+
+### Light buffer
+
+The image, made again for each picture of a lit scene, that holds the light reaching each place in view: the
+ambient light plus every light drawn into it. The sprite pass multiplies what it draws by it. Defined in
+[RENDER-2D's design](RENDER-2D/DESIGN.md#10-light-and-darkness).
+
+- **Source** — the field's term is a light texture (Unity's 2D renderer) or a light map; "buffer" because it
+  is made again for each picture and never authored.
+
+Proposed: the planner chose "light buffer" over "light texture".
+
+### Unlit
+
+Of a sprite in a lit scene: drawn at its own colours, whatever light reaches it. A flame, a halo and a mark
+over a character are unlit. Defined in [RENDER-2D's design](RENDER-2D/DESIGN.md#10-light-and-darkness).
+
+- **Source** — the field's term (Unity's Sprite-Unlit; Godot's unshaded).
+
+Proposed: the planner chose the name.
+
+### Dead zone
+
+A rectangle of the world, centred in a 2D camera's view, in which the followed thing moves without moving the
+view. Defined in [the game SDK's design](GAME-SDK/DESIGN.md#the-2d-camera-rig-wp99).
+
+- **Source** — the field's term (Cinemachine's dead zone; Godot calls it the drag margin).
+
+Proposed: the planner chose "dead zone" over "drag margin".
+
+### Look-ahead
+
+How far a 2D camera's view leads the thing it follows, in the direction that thing is moving, given as a time.
+Write "the lead" where the camera is the subject. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#the-2d-camera-rig-wp99).
+
+- **Source** — the field's term (Cinemachine's lookahead time).
+
+Proposed: the planner chose the name.
+
+### Backdrop layer
+
+One picture drawn behind a 2D level, which moves across the screen at a fraction of the level's speed, its
+parallax: 0 is fixed to the screen and 1 moves with the level. A scene lists its layers from the farthest to
+the nearest. Defined in [the game SDK's design](GAME-SDK/DESIGN.md#backdrop-layers-wp102).
+
+- **Source** — the field's terms (Godot's `Parallax2D` and its scroll scale); "backdrop" is the name the game
+  SDK's design gave it on 27 November 2026.
+
+Proposed: the planner chose "backdrop layer" over "parallax layer".
+
+### Fade
+
+One colour drawn over the whole screen at an opacity, for one picture, by `ui.fade`. A fade over time, and a
+flash, are a frame function setting the opacity from a clock. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#a-fill-over-the-whole-screen-wp101).
+
+- **Source** — the field's term (Unreal's camera fade); the game SDK's design named the call on 27 November 2026.
+
+Proposed: the planner wrote the entry for the design's existing word.

@@ -1066,6 +1066,209 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP12",
+      "name": "A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew",
+      "status": "not_started",
+      "quality_bar": "Submitted pixels match CPU references built from the scene's own colours and the rules of the design's mechanism 10, within one 8-bit code, as the sprite_rows and blend fixtures do. No look is judged here: WP14 judges the lit scene in motion.",
+      "items": [
+        {
+          "id": "WP12.1",
+          "statement": "With GPU acquisition forbidden. Of 300 lights given for one picture of a scene that declares 256, the first 256 are packed in the order given and 44 are counted as dropped in the frame's record, and a second picture of 300 reuses the first's storage. A light whose quad lies wholly outside the view is counted as out of view and is not packed, and one that crosses the view's edge is. The record of a light that Rust shares with the shader has the size and offsets of the shader's struct. The lit variant of the sprite shader validates, alone and composed with a game's sprite shader. Guard: CPU tests in thrum-render.",
+          "check": "THRUM_FORBID_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/lit_scene_cpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.2",
+          "statement": "On the Mac, a lit scene of an embedded test sheet submits these pixels, each within one 8-bit code of what mechanism 10 gives, in the 8-bit display mode unless a reading names the float mode. The scene has a background of a known colour, opaque sprites of known colours with gaps between them, and a dark ambient colour. (1) With no light, a background pixel, a pixel in a gap between sprites and a sprite's pixel each read their own colour multiplied by the ambient colour in linear light. (2) With a black ambient colour and one white light, an opaque aligned texel inside the light's inner radius leaves as its authored code exactly; with a white ambient colour and no light, every opaque aligned texel of the sheet does. (3) Along a line outward from a light's centre, readings on the background are equal inside the inner radius, never rise from there to the radius, and from the radius outward equal reading (1)'s. A cone reads as the round light does along its axis, and as reading (1) at a place inside its radius and outside its angle. (4) Where two lights overlap, a pixel reads its colour multiplied by the ambient colour plus both lights' values at that place. (5) An unlit row reads its own colour with no light, under one light and under two, and an additive unlit row adds its colour to what is under it. (6) A light stands in the world: after the view's centre moves three world units, the light's brightest pixel has moved three units at the view's scale the other way. (7) With the buffer at half the view's extent and at the view's own, readings (1), (2) and (5) agree within one code, and under a light a sprite's texel edges fall on the same output pixels as they do with no lighting. (8) In the float display mode, a light of twice white over a white sprite leaves a value above 1 and at most the stored ceiling. (9) After a resize and after a replaced device, the frame equals a fresh lit scene's at that extent within one code. Guard: short device tests on the smallest scene that shows each reading, which alone show the light pass and the sprite pass composed in a submitted frame.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --run-ignored all -E 'test(/lit_scene_on_metal/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.3",
+          "statement": "On the Mac, a 2D scene that declares no lighting compiles the pass list it compiled before this work package in both display modes, creates no target, buffer or pipeline for light by the creation counters, and submits no dither: the aligned-image fixture still leaves its source texels. A lit scene's pass list has one pass more, the light pass, before the sprite pass. After its first pictures a lit scene creates no GPU resource when its first light appears, when its lights go from 1 to 256, or when its ambient colour changes. Guard: a short device test, which alone counts what a prepared scene creates and compiles.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --run-ignored all -E 'test(/lighting_costs_nothing_unasked/)' --no-tests=fail",
+          "ask": "Read the light pass and the sprite pass. 1. Is light one pass before the sprite pass and one variant of the one sprite draw, with no second sprite path and no pass after it? 2. Does a scene that declares no lighting compile no light term, allocate no buffer and run no light work on the CPU? 3. Does the renderer keep any light, or the ambient colour, from one picture to the next, beyond reused storage? Answer no to this item if it does. 4. Is the dither only in a lit scene's 8-bit transfer, and inside the 0.46 of a code the design names? 5. Was any registered exact baseline, or any Done item's fixture, changed to make this pass?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP13",
+      "name": "A game maker makes a scene night with one line and a lamp with one component: lamps a rule lights, a flicker, a flash and a glow that stays bright, on the Mac and in Chrome, taught by a chapter of the book",
+      "status": "not_started",
+      "quality_bar": "Each call does in submitted pixels what the design's mechanism 10 says, on both targets, and reads as one more look beside Sprite: one line on the scene for the dark, one component for a lamp. Godot's PointLight2D with CanvasModulate and Unity's Light2D say what a game maker expects to write. The story game's ENGINE-FEEDBACK entry 3 says what one looked for.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "With no window, a game written against thrum's public API declares a lit scene with one line and has: an entity with a Light2d that a rule adds, changes and removes; a frame function that sets that light's strength and radius for a picture and hides it; a light drawn with no entity, for one picture and for a lasting time of 0.4 seconds; a frame function that sets this screen's ambient colour; and sprites marked unlit and given a glow. For each picture the test screen reports the ambient colour and every light with its place, colour, radius and inner radius, and a cone's direction and angle. The entity's light is at the pose that picture shows, at fractions 0.25 and 0.75 between two ticks, and a cone points along its entity's turn. A dressing is reported in the picture that set it, and the light's own values in the next. The drawn light is reported for its one picture, and the lasting one from its first submitted picture until 0.4 seconds of the screen's clock have passed, through a pause, and in none after. The ambient colour a frame function set stays until it is set again, and is the scene's own after the scene is entered again. A light past the scene's declared count is dropped and named in the screen's diagnostics while the others stand. In a scene that declares no lighting the test screen reports no light, and the first Light2d is named once in the diagnostics with the scene. After 120 ticks the world's digest equals that of the same game with no frame function, and differs from that of the same game whose rule never lights its lamp. Guard: tests of the SDK's own test target that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^lights::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.2",
+          "statement": "On the Mac, a game written against thrum's public API alone submits these pixels, each within one 8-bit code, read at pictures between two ticks. (1) In a lit scene with a dark ambient colour and no light, the background, a gap between sprites and a sprite each read their own colour under the ambient colour. (2) A Light2d on an entity that moves 8 units between two ticks has its brightest pixel 2 units along at fraction 0.25 and 6 units along at fraction 0.75, within two output pixels of its entity's sprite pivot. (3) A sprite marked unlit reads its own colour in the dark, and a sprite given a glow adds its colour to what is under it. (4) In the picture whose frame function sets the ambient colour to white, a sprite far from every light reads its authored code, and in the next picture, with the ambient colour set back, its dark value. (5) A light drawn with no entity lights the background at its place in the picture that draws it and not in the next. (6) A scene that declares no lighting submits the same frame with a Light2d entity in it as without one. Guard: a short device test of the SDK's play host, which alone shows the SDK's lights at the poses a submitted frame shows.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-engine --lib --run-ignored all -E 'test(/lights_on_metal/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.3",
+          "statement": "In Chrome, the same game built for wasm submits readings (1), (3), (4), (5) and (6) of WP13.2 at fixed checkpoints, and at one checkpoint a moving entity's Light2d has its brightest pixel within two output pixels of that entity's sprite pivot. Record: submitted Chrome WebGPU frames of the SDK game, read through engine capture.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP13/check.py lights chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.4",
+          "statement": "From outside the checkout. A game the installed tool makes with thrum new --template platformer in an empty folder, changed only as the book's lights chapter prints (the scene's lighting line, a lamp with a Light2d and a light the player carries), passes thrum check; its own headless test reads the ambient colour and both lights from the test screen; and thrum shot on offscreen Metal gives a picture in which a background pixel far from both lights reads the background under the ambient colour and one beside the lamp reads brighter. The book's guard passes: every public name this work package adds is taught in a chapter or listed with its reason, and the chapter's examples compile. Record: the outside game, its commands and its picture. The book's guard already runs with the check.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP13/outside_game.py lights && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.5",
+          "statement": "Each kind of light state keeps its one owner: Light2d is the world's, on the tick page; a screen's ambient colour, its dressing of a light and its drawn lights are that screen's state in the SDK; and all of it reaches the renderer only through the picture callback, as that picture's ambient colour and lights.",
+          "ask": "Trace each new call from crates/thrum to the light pass. 1. Is Light2d a component like Sprite, written only by rules, in saves and in the digest? 2. Where are a dressing, a drawn light and the screen's ambient colour kept, and is each cleared or kept as the design's table says? 3. Does any frame-function call write a component, a resource or the tick page? 4. Does any thrum-render type appear in what a game writes? 5. Does a game that declares no lighting build the same picture as before, with no light work? 6. Do the new public items carry doc comments with examples that pass when run, and does the lights chapter say what lasts one picture, what a rule owns, how a glow differs from a light and what a scene that is not lit does with a Light2d?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP14",
+      "name": "A night street reads as night: lamps come on as an ember passes, a beam sweeps and lightning flashes, at a recorded cost, and a newcomer lights a level from the book alone",
+      "status": "not_started",
+      "quality_bar": "The lamplit dark of Hollow Knight (the lumafly lamps of the Forgotten Crossroads, and Deepnest by lantern) for how light falls and glows: a dark that reads as night and not as a grey filter, pools of light with soft edges and no cast shadows, and sources that glow. The dark rooms of Celeste's Mirror Temple for pixel art that stays crisp inside the light. The references are for the light. They are not for the art, which is the builder's own and simple, and no shadow or normal map is asked. Judged in words, in the running scene, never against an image. Cost is recorded beside the same scene not lit, as the design's cost account defines.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "On the Mac at 1920\u00d71080. In the lit scene, written against thrum's public API alone, release takes alternate four arms, twice each: not lit; lit with 1 light; with 16; and with 256, every light in view with a radius of four tiles. The two takes of an arm end at one world digest. Each lit arm reports its count of lights with none dropped, one light pass and one sprite draw in each picture, and creates no GPU resource after its first pictures, by the creation counters. The arm that is not lit has the pass list of a scene with no lighting. For each arm the median CPU time of a picture, the median GPU time of the light pass and of the sprite pass, and the median of the whole frame are reported with the pixels the lights cover, the buffer's scale, build, backing extent and load. A lit arm whose median frame is longer than the 120 Hz refresh interval, or a light pass that grows faster from 16 lights to 256 than the pixels its lights cover, is flagged for investigation. The check fails on an unequal digest or count, a dropped light, a missing measurement, or a lit arm whose median frame is longer than two refresh intervals. Record: a lit scene through the SDK beside the same scene not lit, under load.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP14/check.py costs mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.2",
+          "statement": "In Chrome at 1920\u00d71080. In the lit scene, written against thrum's public API alone, release takes alternate four arms, twice each: not lit; lit with 1 light; with 16; and with 256, every light in view with a radius of four tiles. The two takes of an arm end at one world digest. Each lit arm reports its count of lights with none dropped, one light pass and one sprite draw in each picture, and creates no GPU resource after its first pictures. The arm that is not lit has the pass list of a scene with no lighting. For each arm the median CPU time of a picture, the median GPU time of the light pass and of the sprite pass, and the median of the whole frame are reported with the pixels the lights cover, the buffer's scale, build, backing extent and load. A lit arm whose median frame is longer than the 120 Hz refresh interval, or a light pass that grows faster from 16 lights to 256 than the pixels its lights cover, is flagged for investigation. The check fails on an unequal digest or count, a dropped light, a missing measurement, or a lit arm whose median frame is longer than two refresh intervals. Record: a lit scene through the SDK beside the same scene not lit, under load.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP14/check.py costs chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.3",
+          "statement": "In real time on the Mac the lit scene reads as a night street lit by its lamps, as a shipped side-on game lights its dark places: the whole picture dark, a pool of light round each lamp that a rule lit, an ember's light that stays on the figure and flickers, a beam that sweeps, halos that stay bright and a flash of lightning, all through the SDK's public calls.",
+          "inspect": "Capture the lit scene with T2 engine capture: in `realtime` mode at 1920\u00d71080, at least twenty seconds in which the figure walks the street, three lamps come on as it reaches them, the beam sweeps across the street twice and lightning strikes once; and `fixed` stills of the street before any lamp is lit, with every lamp lit, in the middle of the flash, and close on one lit lamp. Judge consecutive frames at 1x and the stills, whole and in native-size crops of one lamp's pool of light on the ground, an edge of the beam, the figure with its ember, and the dark sky. 1. Seen whole at 1x, and setting aside how the art is drawn, does the street read as a night lit by its lamps, as in the reference: dark and not grey, with pools of light and sources that glow? 2. The dark covers everything: the sky, the ground and the gaps between tiles and sprites, with no bright rectangle, seam or strip that the dark missed, also at the view's edges while it scrolls. 3. Each pool of light is brightest at its lamp and fades smoothly into the dark, with no visible edge, ring or band. 4. Tiles and sprites inside a pool are as crisp as the same art not lit, and nothing shimmers as the view scrolls. 5. A lamp comes on when the figure reaches it, its flame and halo stay bright in the dark, and its post is lit only by the pool. 6. The ember's light stays on the figure in every frame as it walks and jumps, neither trailing nor leading it, and its flicker is smooth, with no stepping at the tick rate. 7. The beam's edges are soft and steady as it sweeps, with no steps crawling along them. 8. The lightning lights the whole street for a moment and falls back with no pop, and nothing that was bright goes dark in it. 9. Where two pools overlap the light adds smoothly, with no seam.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.4",
+          "statement": "In real time in Chrome the lit scene reads the same: the whole picture dark, a pool of light round each lit lamp, the ember's light on the figure, the sweeping beam, bright halos and the flash of lightning.",
+          "inspect": "Capture the lit scene in Chrome with T2 engine capture: in `realtime` mode at 1920\u00d71080, at least twenty seconds in which the figure walks the street, three lamps come on as it reaches them, the beam sweeps across the street twice and lightning strikes once; and `fixed` checkpoints of the street before any lamp is lit, with every lamp lit, in the middle of the flash, and close on one lit lamp. Judge consecutive frames at 1x and the stills, whole and in native-size crops of one lamp's pool of light on the ground, an edge of the beam, the figure with its ember, and the dark sky. 1. Seen whole at 1x, and setting aside how the art is drawn, does the street read as a night lit by its lamps, as in the reference: dark and not grey, with pools of light and sources that glow? 2. The dark covers everything: the sky, the ground and the gaps between tiles and sprites, with no bright rectangle, seam or strip that the dark missed, also at the view's edges while it scrolls. 3. Each pool of light is brightest at its lamp and fades smoothly into the dark, with no visible edge, ring or band. 4. Tiles and sprites inside a pool are as crisp as the same art not lit, and nothing shimmers as the view scrolls. 5. A lamp comes on when the figure reaches it, its flame and halo stay bright in the dark, and its post is lit only by the pool. 6. The ember's light stays on the figure in every frame as it walks and jumps, neither trailing nor leading it, and its flicker is smooth, with no stepping at the tick rate. 7. The beam's edges are soft and steady as it sweeps, with no steps crawling along them. 8. The lightning lights the whole street for a moment and falls back with no pop, and nothing that was bright goes dark in it. 9. Where two pools overlap the light adds smoothly, with no seam.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.5",
+          "statement": "A fresh agent session commissioned by the lead, given the installed thrum tool and the SDK guides under docs/sdk and no other file of the engine, makes a 2D game with thrum new --template platformer and makes its level a dark night from the guides alone, with no dark sprite laid over the view: the whole picture dark, the sky included; three lamps that each light the ground round them and come on one at a time as the player touches them; a small light the player carries, which flickers; a halo on each lit lamp that stays bright in the dark; and one flash of lightning that lights the whole level for a moment. The game passes thrum check and its own headless test, and thrum shot shows the level dark with one lamp lit.",
+          "ask": "The fresh agent is a separate session commissioned by the lead with the task in the design's proof section, never the builder and not you. From its retained transcript and file-access log: did it stay within docs/sdk, the game thrum new made and the installed thrum commands, without opening crates/, tools/, examples/, docs/design/ or docs/plans/? Any outside read fails the item. Did it reach each of the five with the SDK's calls and no workaround, and what did it report guessing at? Then rerun thrum check, the game's test and thrum shot on the retained game yourself: do they pass and show what the task asked? If a call or a command the record used has changed since the run's commit, return could_not_judge and name it so the lead commissions a fresh run.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP15",
+      "name": "A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome",
+      "status": "not_started",
+      "quality_bar": "Godot's shader uniforms set from script and its TIME, with what a Rust SDK adds: a misspelt value or a value of the wrong type is a compile error in the game. A value set in a picture is in that picture's pixels, and setting one compiles and creates nothing.",
+      "items": [
+        {
+          "id": "WP15.1",
+          "statement": "With no device. A shader file whose Inputs struct has an f32, a vec2, a vec3 and a vec4 field passes thrum check, and the game's catalog gains one typed constant for each field beside the shader's own. A field of another type, a seventeenth field, a second struct named Inputs and a binding of the file's own are each refused with the file, line and column. A game that sets a field with a value of another type, and one that names a field the shader lacks, do not compile. The test screen reports each value in the picture that set it and in every later picture until it is set again, zero for a field never set, and zero again after the scene is entered again. A reload of a shader whose Inputs gained one field and lost another keeps the value of every field that kept its name and type. After 120 ticks the world's digest equals that of the same game with no shader. The book's guard passes with the effects chapter teaching the two clocks and the values, with examples that compile. Guard: CPU tests in the SDK crate and the tool, and the book's guard.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^shader_values::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^shader_values_cli::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP15.2",
+          "statement": "Under thrum mcp on offscreen Metal, in an SDK game whose shader multiplies a retained sprite's colour by inputs.level, and brightens a second sprite with thrum.time and a third with thrum.scene_time. (1) In the picture whose frame function sets level to 0.5 an opaque white sprite reads code 188, and in the picture that sets it to 1 it reads 255. (2) Two pictures at different screen times differ at the second sprite and are equal at a drawn sprite and on the background. (3) With the game paused, two pictures differ at the second sprite and are equal at the third. (4) Setting a value in each of 100 pictures creates no pipeline, bind group layout or buffer after the first, by the creation counters. (5) A saved edit that adds a field to Inputs is promoted with 0 Cargo units compiled, and level keeps its value. (6) In a lit scene with a grey ambient colour the first sprite reads the shader's colour under that ambient colour. Record: the pictures, the counters and the reload receipt.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP15/check.py mac-values",
+          "ask": "Is the block of values one binding the engine owns, written whole when a value changed, with the two clocks beside it, and is a shader with no Inputs composed as it was before this work package? Are the values this screen's state in the SDK, never the world's? Does the catalog give each field a typed constant, so a misspelt field cannot compile?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP15.3",
+          "statement": "In hardware Chrome WebGPU under thrum mcp, the same game submits readings (1), (2), (3) and (4) of WP15.2, and a saved edit that adds a field to Inputs is promoted with 0 Rust or wasm units compiled. A software adapter is refused. Record: the pictures and the reload receipt.",
+          "check": "python3 .orchestrate/evidence/RENDER-2D/WP15/check.py chrome-values",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

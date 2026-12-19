@@ -38,6 +38,18 @@ Before building, read the [module interfaces](DESIGN.md#interfaces),
   and its reference does not carry them yet.
 - Assumption: A turn, a squash or a fade set by a frame function is one screen's, for one picture. A fade
   every player must see is the alpha of the entity's own sprite colour, which a rule sets.
+- Assumption: Of what the story-led game asked of light, the engine builds lights with an ambient dark now,
+  and values a game gives its shader. Shadows cast by walls, sprites lit by a normal map, lights that reach
+  only named layers, more blend modes and a shader over the whole screen are engine work that waits for a
+  game to ask. Whether a place counts as lit in play stays the game's own rule.
+- Assumption: A lamp is world state, a `Light2d` a rule lights, the same on every machine and in a save. The
+  ambient dark is each screen's, as the sky is, so a frame function can flash it. A picture holds 256 lights
+  unless the scene says otherwise, and light is drawn at half the view's size on each axis unless the scene
+  says `.sharp()`.
+- Assumption: The new calls are named `scene.lighting`, `Lighting2d`, `Light2d`, `.unlit()`, `.glow()`,
+  `draw.light` and `Screen<ShaderInputs>`, in `GAME-SDK`'s reference.
+- Assumption: The look of a lit 2D scene is judged against Hollow Knight's lamplit dark and the dark rooms
+  of Celeste's Mirror Temple.
 
 ## WP1 A game selects a 2D scene, and sprites reach the screen through the game's own frame with no sky, shadow or light work, on the Mac and in Chrome: done
 
@@ -91,3 +103,28 @@ what changes. The planner ran every package's doc tests at `21b621539` without s
 this example is the only one that fails, and it passes once the game registers `Sprite`. The sprites guide's
 own test example has only ever been compiled in this repository, which is why WP11.2 asks for it to be run.
 [WP11 items](DONE.json) · [handoff](DESIGN.md#proof-and-builder-handoff)
+
+## WP12 A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew
+
+WP12 to WP15 answer [the story-led game](DESIGN.md#what-the-story-led-game-asked-for). WP12 is
+`thrum-render`'s alone: [mechanism 10](DESIGN.md#10-light-and-darkness) as far as a picture's ambient colour
+and lights given to the renderer, with no SDK call yet. `GAME-SDK` WP79 and WP80, which read the sprite pass's
+rows as they are submitted, may be built at the same time: keep what a row submits for a scene with no
+lighting as it is. [WP12 items](DONE.json) · [handoff](DESIGN.md#proof-and-builder-handoff)
+
+## WP13 A game maker makes a scene night with one line and a lamp with one component: lamps a rule lights, a flicker, a flash and a glow that stays bright, on the Mac and in Chrome, taught by a chapter of the book
+
+Built in `GAME-SDK`'s crate under [seam ruling 5](../ARCHITECTURE.md#seam-rulings-for-render-2d), with the
+names [its reference](../GAME-SDK/DESIGN.md#r5-looks-cameras-the-interface-and-assets) gives. The story game
+moves its pin here, so the chapter lands with the calls. [WP13 items](DONE.json)
+
+## WP14 A night street reads as night: lamps come on as an ember passes, a beam sweeps and lightning flashes, at a recorded cost, and a newcomer lights a level from the book alone
+
+Ask the lead to commission the fresh reader once the scene is built, with
+[the task in the handoff](DESIGN.md#proof-and-builder-handoff). The landing writes the capability's row in the
+maturity ledger. [WP14 items](DONE.json)
+
+## WP15 A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome
+
+[Mechanism 11](DESIGN.md#11-values-a-game-gives-its-shader), on the hook `GAME-SDK` WP90 built, under
+[seam ruling 6](../ARCHITECTURE.md#seam-rulings-for-render-2d). [WP15 items](DONE.json)
