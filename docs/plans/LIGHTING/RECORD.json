@@ -34,12 +34,12 @@
       }
     },
     "WP2": {
-      "definitions": "3bf4de43be1c8b5272c3a9b0e52be9858bfe72ba0cb188dd37c69c5b49834b5d",
+      "definitions": "6517b4230d5b13d91dd0fd2ddd04b3974bee42e57b0132e4dbc69d8239e25ece",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we",
-        "at": "2026-12-20T10:12:12Z"
+        "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 1 Must Fix ",
+        "at": "2026-12-20T11:48:32Z"
       }
     },
     "WP3": {
@@ -61,12 +61,12 @@
       }
     },
     "WP5": {
-      "definitions": "38e4f4f4180e803339fbf025e33bec6237124b38514408085b51c1f8ae83f4a7",
+      "definitions": "8161c849805a7cc1ca6f62e1e06d0475e0881abc13f8ae734cb22ccdc1cf8b7b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we",
-        "at": "2026-12-20T10:12:12Z"
+        "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 1 Must Fix ",
+        "at": "2026-12-20T11:48:32Z"
       }
     },
     "WP6": {
@@ -84,10 +84,14 @@
     {
       "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we're post V1 already. Let's get GI in now and just start fleshing out and polishing up Thrum. Please look at each of these feature requests holistically. Assess what fits in a modern powerful game engine, compare it to how unreal and unity or other major engines implement it and build in a cohesive design. Rejecting a feature as something the game will need to develop is a viable answer.\"\n\nSo POST-V1-FOUNDATIONS' deferral of GI is lifted: plan GI now. Record the owner's decision where the decision and the vision and scope document need it, so the plans agree that V1 is behind us.\n\nThe requests came from a Codex session working on water, air and weather (branches codex/crossing-*, worktrees .orchestrate/worktrees/crossing-light*). Its goal: a moving, physically coherent outdoor scene on Mac Metal and Chrome WebGPU, including bright water against moving mist; each expensive effect a selectable quality setting; 120 Hz aimed for with a 30 fps floor; proofs that use an unprocessed control, motion comparisons, and GPU, submission and presentation times measured separately. What it found missing from the general 3D renderer:\n1. local diffuse bounce or probe GI behind C08's position-aware indirect light query;\n2. HDR lens bloom, a 3D colour-grading LUT with an identity path, photographic depth of field, object and camera motion blur, and subtle optional chromatic aberration and vignette;\n3. a general subsurface or thin-translucent material model, leaves included;\n4. scene-luminance eye adaptation for interior and exterior changes, beside the current incident-light meter;\n5. screen-space glossy reflections on wet surfaces and smooth metals (water's depth trace, planar reflections and the Metal hit-radiance path exist).\nIt also asked for coverage to be checked against current main for: linear HDR and sRGB, metallic/roughness lighting, diffuse SH and prefiltered sky, cascade filters, clustered lights, volumetric air, AO, temporal reconstruction and tone mapping. Starting points it named: docs/design/CONTRACTS.md C08, docs/design/RENDER-SPEC.md, docs/design/decisions/POST-V1-FOUNDATIONS.md, crates/thrum-render/src/synthetic/exposure.wgsl, crates/thrum-water/src/optics, and its filmic review at .orchestrate/evidence/CLOUDS/crossing-light/filmic/README.md (its opt-in V4 filmic response is in the merge queue).\n\nWhat the owner wants is one cohesive lighting and camera design, not five additions. For each item, and for the coverage list, compare how Unreal, Unity (HDRP/URP) and other leading engines do it, decide what belongs in a modern, powerful engine and what a game should build itself (a rejection with its reason is a good answer), and fit what stays into one design: how GI, exposure, the post-process chain, materials and reflections share their inputs and order, which module owns each, and which quality settings select them. Follow the hardware-native decision (registry-selected recipes, portable fallback) and the performance policy. Preserve C4 contracts, single state ownership and deterministic simulation. Plan the engine work as work packages in their owning modules, or a new module if the design calls for one, in an order that gives visible results early.\n\nThe Codex session holds water, air and weather files and asked that WATERS WP41 and its consumers be preserved, module holds kept, and file overlap coordinated with it before building. Record any work package whose files overlap those areas and make it wait on a hold the lead lifts. Record every decision and work package reference in the owning modules' logs. Leave your work uncommitted.",
       "at": "2026-12-20T10:12:12Z"
+    },
+    {
+      "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-20T11:48:32Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-20T10:12:12Z"
+    "at": "2026-12-20T11:48:32Z"
   }
 }
