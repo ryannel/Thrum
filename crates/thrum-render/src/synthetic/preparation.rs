@@ -647,8 +647,8 @@ impl PreparedSynthetic {
         let prepare_shader = |wetness| {
             scene_source::prepare(
                 device,
-                if view_volume {
-                    crate::shaders::AtmosphereVariant::ViewVolume
+                if let Some(volume) = atmosphere.as_ref().and_then(|air| air.view_volume.as_ref()) {
+                    crate::shaders::AtmosphereVariant::ViewVolume(volume.grid())
                 } else {
                     crate::shaders::AtmosphereVariant::new(
                         atmosphere.is_some(),

@@ -35,7 +35,14 @@ fn volume_sun_weight(d: f32, ray: vec3<f32>) -> f32 {
     // Three Sun samples per near interval. The fixed forward banks
     // determine the comparison even during a double-depth diagnostic.
     let cell = 2.0 / (3.0 * f32(VOLUME_RESOLVE_INTERVALS / 2u));
-    let span = angular + sideways * cell * cell * VOLUME_NEAR_DISTANCE / d;
+    var span = angular + sideways * cell * cell * VOLUME_NEAR_DISTANCE / d;
+    if VOLUME_PARTICIPATING {
+        // Do not lower the opaque blocker guard when the density grid
+        // gets finer. A neighbouring column can still see beyond the
+        // receiver. Increase the guard where the new spacing is wider.
+        let stride = (0.5 * log(2.0) * VOLUME_OCTAVES) * (1.0 + VOLUME_OFFSET / d);
+        span = max(span, angular + sideways * cell * cell * stride * stride);
+    }
     return smoothstep(4.0, 16.0, sideways * pixel * pixel / max(1e-12, span));
 }
 

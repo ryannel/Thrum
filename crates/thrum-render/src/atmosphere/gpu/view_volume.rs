@@ -29,29 +29,40 @@ pub(super) fn extent(depth_factor: u8) -> [u32; 3] {
     ]
 }
 
-pub(crate) fn grid_source() -> String {
-    grid_source_with_near(NEAR_INTERVALS)
+/// The producer, resolve banks and all receivers must agree on slice positions.
+/// Keep the dry atmosphere's original quadratic spacing.
+#[derive(Clone, Copy)]
+pub(crate) enum DepthGrid {
+    Clear,
+    Medium,
 }
 
-pub(super) fn grid_source_with_near(near: u32) -> String {
-    let layers = near * 2;
-    format!(
-        "const VOLUME_INTERVALS = {layers}u;\nconst VOLUME_NEAR_LAYERS = {near}u;\n\
+impl DepthGrid {
+    fn from_medium(medium: bool) -> Self {
+        if medium { Self::Medium } else { Self::Clear }
+    }
+
+    pub(in crate::atmosphere) fn source(self, near: u32) -> String {
+        let layers = near * 2;
+        let medium = matches!(self, Self::Medium);
+        format!(
+            "const VOLUME_PARTICIPATING = {medium};\nconst VOLUME_INTERVALS = {layers}u;\nconst VOLUME_NEAR_LAYERS = {near}u;\n\
          const VOLUME_RESOLVE_INTERVALS = {RESOLVE_INTERVALS}u;\n\
          const VOLUME_RESOLVE_BANK_LAYERS = {RESOLVE_BANK_LAYERS}u;\n\
          const VOLUME_NEAR_DISTANCE = {NEAR_DISTANCE:?};\nconst VOLUME_HISTORY_GAIN = {HISTORY_GAIN:?};\n{}",
-        wgsl!("atmosphere/volume_grid.wgsl")
-    )
+            wgsl!("atmosphere/volume_grid.wgsl")
+        )
+    }
 }
 
-pub(crate) fn aerial_source() -> String {
+pub(crate) fn aerial_source(grid: DepthGrid) -> String {
     format!(
         "{}{}{}{}{}",
         wgsl!("records/observer.wgsl"),
         wgsl!(@bytes "synthetic_aerial.wgsl"),
         wgsl!(@bytes "atmosphere/volume_sample.wgsl"),
         wgsl!(@bytes "synthetic_aerial_decode.wgsl"),
-        grid_source(),
+        grid.source(NEAR_INTERVALS),
     )
 }
 
@@ -317,11 +328,15 @@ pub(crate) fn source(cascades: bool, cloud: CloudVariant, medium: bool, near: u3
         "{}\n{}{}\n{cascade}\n{cloud}\n{exchange}\n{surface}\nconst VOLUME_HAS_MEDIUM = {medium};\n{medium_code}",
         super::aerosol::aerial_source(wgsl!("atmosphere/view_volume.wgsl")),
         wgsl!("atmosphere/volume_history.wgsl"),
-        grid_source_with_near(near),
+        DepthGrid::from_medium(medium).source(near),
     )
 }
 
 impl ViewVolume {
+    pub(crate) fn grid(&self) -> DepthGrid {
+        DepthGrid::from_medium(self.medium.is_some())
+    }
+
     pub(in crate::atmosphere) fn medium_read(
         &self,
         graph: &mut FrameGraph,
@@ -860,12 +875,22 @@ mod tests {
 
     #[test]
     fn view_volume_receiver_sun_resolve_telescopes_blocks_thin_and_keeps_foreground() {
+        for grid in [DepthGrid::Clear, DepthGrid::Medium] {
+            check_forward_resolve(grid);
+        }
+    }
+
+    fn check_forward_resolve(grid: DepthGrid) {
         const FORWARD_INTERVALS: u32 = 8;
+        const OFFSET: f32 = NEAR_DISTANCE / 255.0;
         let grid_distance = |layer: u32, layers: u32| -> f32 {
             let near = layers / 2;
             if layer <= near {
                 let t = layer as f32 / near as f32;
-                NEAR_DISTANCE * t * t
+                match grid {
+                    DepthGrid::Clear => NEAR_DISTANCE * t * t,
+                    DepthGrid::Medium => OFFSET * ((8.0 * t).exp2() - 1.0),
+                }
             } else {
                 let t = (layer - near) as f32 / (layers - near) as f32;
                 NEAR_DISTANCE + (32000.0 - NEAR_DISTANCE) * t * t
@@ -874,12 +899,32 @@ mod tests {
         let grid_coordinate = |distance: f32, layers: u32| -> f32 {
             let near = layers / 2;
             if distance <= NEAR_DISTANCE {
-                (distance / NEAR_DISTANCE).sqrt() * near as f32
+                let t = match grid {
+                    DepthGrid::Clear => (distance / NEAR_DISTANCE).sqrt(),
+                    DepthGrid::Medium => (1.0 + distance / OFFSET).log2() / 8.0,
+                };
+                t * near as f32
             } else {
                 let t = ((distance - NEAR_DISTANCE) / (32000.0 - NEAR_DISTANCE)).sqrt();
                 near as f32 + t * (layers - near) as f32
             }
         };
+        // A medium writer can use twice the base count. Every reader
+        // has to recover the same physical distances at the join.
+        for layers in [RESOLVE_INTERVALS, 2 * RESOLVE_INTERVALS] {
+            let at = |i| grid_distance(i, layers);
+            assert_eq!(at(0), 0.);
+            assert_eq!(at(layers / 2), NEAR_DISTANCE);
+            assert_eq!(at(layers), 32_000.);
+            for i in 0..layers {
+                assert!(at(i) < at(i + 1));
+                assert!((grid_coordinate(at(i), layers) - i as f32).abs() < 0.0001);
+            }
+            if matches!(grid, DepthGrid::Medium) {
+                // A 10 m ray crosses at least twelve whole intervals.
+                assert!(at(layers * 12 / RESOLVE_INTERVALS) < 10.);
+            }
+        }
         // Distinct warm direct-Sun chromaticity U(z) vs cool multiple-scattered base M(z).
         let warm = [1.0_f32, 0.42, 0.10];
         let cool = [0.16_f32, 0.36, 0.88];
@@ -967,7 +1012,7 @@ mod tests {
         //    across slice-straddling depths while sunlit air continues behind it.
         let mut pre_repair_leaks = 0u32;
         for step in 0..16 {
-            let d = 1.4 + step as f32 * 0.4; // spans slices [1.25, 2.81], [2.81, 5.00], [5.00, 7.81]
+            let d = 1.4 + step as f32 * 0.4;
             let d_back = d + 0.35;
             let vis = |t: f32| if t < d_back { 0.0 } else { 1.0 };
             let slice_low = floor_slice(grid_coordinate(d, RESOLVE_INTERVALS));
@@ -1049,7 +1094,7 @@ mod tests {
                         } else {
                             Lighting::Clear
                         },
-                        atmosphere: AtmosphereVariant::ViewVolume,
+                        atmosphere: AtmosphereVariant::ViewVolume(DepthGrid::Medium),
                         cloud,
                         wetness: None,
                         sun_path: None,

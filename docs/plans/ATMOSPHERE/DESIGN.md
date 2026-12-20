@@ -3575,13 +3575,30 @@ finer than eight checks along a pixel ray. When looking into the Sun a
 neighbouring column may see past a thin branch. The two estimates have
 different useful angles.
 
-At distance `s` on a quadratic grid of range `D` with `N` steps the
-local spacing is `2 sqrt(s D)/N`. Project onto the plane normal to the
-light by multiplying by the sine of the angle between the two rays.
-Compare the pixel grid (`D = d`, the distance to the hit, `N = 8`)
-with the volume (`D = 500 m`, `N = 40 × 3`). Add the square of the
-column width to the squared volume spacing, using the vertical angular
-pitch at the centre of the view. Relative to the pixel spacing the
+Across a participating layer, concentrate near intervals on short rays where
+the air moves around bodies, vegetation and terrain. For layer fraction `t`,
+distance is `s = a (2^(8t) − 1)` with `a = 500 m / 255`. The finite offset
+keeps the first cell at 29 cm. Five intervals per doubling give 1.66 m
+local spacing at 10 m (previously 3.54 m). The last cell grows from 24.7 to
+65.0 m. Compensate with [more samples in long intervals](../CLOUDS/DESIGN.md#mist-under-a-moving-front).
+The two banks still join at 500 m. Keep the far field and the clear-air
+grid unchanged. The presence of a medium selects the grid once for the view.
+Bind its inverse and forward mapping to every consumer, including clouds,
+water, reprojected history and opaque receivers. Reconstruct in metres
+between bracketing layers. Preserve the existing counts and memory layout.
+
+At distance `s` with `N` steps the local spacing is `2 sqrt(s D)/N` for
+a quadratic grid of range `D` and `8 ln(2) (s + a)/N` for the medium grid.
+Project onto the plane normal to the light by multiplying by the sine of
+the angle between the two rays. Compare the pixel grid (quadratic, `D = d`
+to the hit, `N = 8`) with the volume (`D = 500 m`, `N = 40 × 3`).
+Use the larger of the two volume spacings for the decision. Retain the
+quadratic guard near solid surfaces, even when the air density is better
+resolved. A neighbouring column can still see beyond a thin blocker.
+In a thin-blocker crossing at 3.2 m the finer density spacing on its own
+admitted direct Sun at the flank. At long range use the wider spacing of
+the medium. Add the square of the column width to the squared volume
+spacing, using the vertical angular pitch at the centre of the view. Relative to the pixel spacing the
 angular error grows with distance, so compare at the hit. Keep the
 reference spacing during a double-depth diagnostic. From a twofold to
 a fourfold advantage in spacing, blend smoothly in the squared ratio

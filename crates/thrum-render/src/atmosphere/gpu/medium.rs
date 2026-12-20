@@ -28,7 +28,7 @@ impl ViewVolumeMediumTarget {
             "{}{}{}{}",
             wgsl!("records/observer.wgsl"),
             wgsl!("atmosphere/volume_history.wgsl"),
-            super::view_volume::grid_source_with_near(self.coefficients.depth_or_array_layers()),
+            super::view_volume::DepthGrid::Medium.source(self.coefficients.depth_or_array_layers()),
             wgsl!("atmosphere/volume_medium_target.wgsl"),
         )
     }

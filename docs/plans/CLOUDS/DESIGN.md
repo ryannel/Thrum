@@ -4877,8 +4877,13 @@ bed needs a single source allocation across the overlap.
 
 Across a near view interval, take evenly spaced samples of local extinction,
 direct scattering and sky light. Use the same weights throughout. Low,
-Medium and High allow up to 2, 4 and 7 samples respectively and take up to
-4, 7 and 11 steps towards the Sun. Every path uses the same phase table,
+Medium and High allow up to 2, 5 and 10 samples respectively and take up to
+4, 7 and 11 steps towards the Sun. With five intervals per doubling of
+offset distance, the front cells need few samples. Spend the difference in
+the long cells toward the back. A full forty-interval column then takes at
+most 74, 153 and 252 view samples, down from 79, 154 and 259 on the old
+quadratic grid. The upper bounds precede empty-space skipping.
+Every path uses the same phase table,
 weather and wake. The common air integral applies extinction and in-scatter
 once up to each visible surface, including water. Always write the band
 and view coefficients, including empty cells after a bank has passed.

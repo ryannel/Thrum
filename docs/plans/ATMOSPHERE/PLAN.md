@@ -133,6 +133,13 @@ Extend the replay checks. Keep trace and Sun scheduling with CLOUDS.
 Use [mist at play speed](DESIGN.md#mist-at-play-speed-wp28). Measure the visibility term
 before adding a cheaper integration setting. Repeat the hidden-Sun review.
 
+For the near view, compare the paired boat crossing with the same run
+without body stirring. Check transmission against fine integration both
+in front of the hull and out to the 500 m join. Include the drifting bank
+and moving hollow in sunlight. Keep the empty, dry grid and the forward
+shadow check. Count the maximum samples down a full column at each setting
+and time the change on moving views.
+
 ## WP24 Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome
 
 Code-review finding R5b-1. Retain the old counts as a selectable full-quality setting on both

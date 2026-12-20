@@ -494,7 +494,7 @@ pub(crate) enum AtmosphereVariant {
     Absent,
     Clear,
     Shadowed,
-    ViewVolume,
+    ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid),
 }
 
 impl AtmosphereVariant {
@@ -928,7 +928,8 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
         AtmosphereVariant::Absent,
         AtmosphereVariant::Clear,
         AtmosphereVariant::Shadowed,
-        AtmosphereVariant::ViewVolume,
+        AtmosphereVariant::ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid::Clear),
+        AtmosphereVariant::ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid::Medium),
     ] {
         for cloud in [
             CloudVariant::Absent,

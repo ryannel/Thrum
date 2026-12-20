@@ -488,10 +488,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     } else {
         surface_source(ambient, path)
     };
-    let source = if matches!(
-        variant.atmosphere,
-        crate::shaders::AtmosphereVariant::ViewVolume
-    ) {
+    let source = if let crate::shaders::AtmosphereVariant::ViewVolume(grid) = variant.atmosphere {
         let resolve = if variant.shadows == SunShadows::Enabled {
             crate::atmosphere::gpu::view_volume::forward_resolve_source(
                 variant.mapped_sun,
@@ -503,7 +500,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         };
         let aerial = format!(
             "{}{resolve}",
-            crate::atmosphere::gpu::view_volume::aerial_source(),
+            crate::atmosphere::gpu::view_volume::aerial_source(grid),
         );
         compose_aerial(true, &aerial, surface, variant.lighting)
     } else if !variant.bounce && variant.sun_path.is_none() && variant.lighting == Lighting::Clear {
@@ -558,7 +555,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         variant.shadows == SunShadows::Enabled,
         matches!(
             variant.atmosphere,
-            crate::shaders::AtmosphereVariant::ViewVolume
+            crate::shaders::AtmosphereVariant::ViewVolume(_)
         ),
     );
     let source = if variant.lighting == Lighting::Clear {

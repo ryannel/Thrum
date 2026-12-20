@@ -113,10 +113,13 @@ impl Mist {
                 self.active = self.field.has_active_rows();
             }
         }
+        // The near cells get shorter. Reinvest the saved samples in
+        // longer intervals at the back of the layer. With 40 cells
+        // over 500 m these limits cost at most 74, 153 or 252 samples.
         let [light, view] = match quality {
             0 => [4u32, 2],
-            1 => [7, 4],
-            _ => [11, 7],
+            1 => [7, 5],
+            _ => [11, 10],
         };
         let params = [u32::from(self.active), light, view, 0];
         let level = self.level.filter(|&h| self.active && frame.camera[1] > h);

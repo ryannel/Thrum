@@ -253,7 +253,7 @@ pub(crate) fn create(
         if atmosphere.view_volume.is_some() || lighting != super::overlay::Lighting::Clear {
             library_with_volume(
                 far_aerial,
-                atmosphere.view_volume.is_some(),
+                atmosphere.view_volume.as_ref().map(|volume| volume.grid()),
                 lighting,
                 charts,
                 surface_sky,
@@ -289,7 +289,7 @@ pub(crate) fn create(
 pub(crate) fn library(far_aerial: bool) -> String {
     library_with_volume(
         far_aerial,
-        false,
+        None,
         super::overlay::Lighting::Clear,
         ChartBindings::Uniform,
         false,
@@ -298,12 +298,12 @@ pub(crate) fn library(far_aerial: bool) -> String {
 
 fn library_with_volume(
     far_aerial: bool,
-    view_volume: bool,
+    grid: Option<super::gpu::view_volume::DepthGrid>,
     lighting: super::overlay::Lighting,
     charts: ChartBindings,
     surface_sky: bool,
 ) -> String {
-    let far_sky = if view_volume {
+    let far_sky = if grid.is_some() {
         wgsl!("atmosphere/products_terminal.wgsl")
     } else if lighting == super::overlay::Lighting::OverlayAndHaze {
         wgsl!("atmosphere/overlay_aerial_terminal.wgsl")
@@ -335,7 +335,7 @@ fn library_with_volume(
         .expect("Sun declarations followed by function")
         .1
         .replace("aerial_frame", "atmosphere");
-    let aerial = if view_volume {
+    let aerial = if grid.is_some() {
         concat!(
             wgsl!(@bytes "synthetic_aerial.wgsl"),
             wgsl!(@bytes "atmosphere/volume_sample.wgsl"),
@@ -355,11 +355,7 @@ fn library_with_volume(
         .split_once("// Decode")
         .expect("aerial decode marker")
         .1;
-    let grid = if view_volume {
-        super::gpu::view_volume::grid_source()
-    } else {
-        String::new()
-    };
+    let grid = grid.map_or_default(|depth| depth.source(super::gpu::view_volume::NEAR_INTERVALS));
     let source = format!(
         "{}\n{}\n{}\n{}\n{}\n{}\n// Cumulative{}\n// Decode{}\n{}",
         wgsl!("atmosphere/storage.wgsl"),
