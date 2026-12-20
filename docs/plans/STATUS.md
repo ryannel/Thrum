@@ -573,7 +573,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew (RENDER-2D WP12): In Progress · [plan](RENDER-2D/PLAN.md) · [latest review](../../.orchestrate/evidence/RENDER-2D/WP12-review.md)
+- A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew (RENDER-2D WP12): Ready for Review · [plan](RENDER-2D/PLAN.md) · [latest review](../../.orchestrate/evidence/RENDER-2D/WP12-review.md)
 - A game gives its interface text a colour, an opacity, an alignment and no panel, so a story line fades in over the scene (GAME-UI WP7): Not Started · [plan](GAME-UI/PLAN.md)
 - GAME-SDK's design: Design Ready for Review · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
@@ -689,7 +689,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A background window never outlives its run or keeps the display awake (PLATFORM-RUNTIME-MAC WP9), 13 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md` (cleared)
 - Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache (CLOUDS WP46), 13 Dec · review `.orchestrate/evidence/CLOUDS/WP46-review.md` (cleared)
 - A second `thrum run` of an unchanged game starts without compiling anything again (GAME-SDK WP45), 13 Dec
-- Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome (NPC WP3), 13 Dec · review `.orchestrate/evidence/NPC/WP3-review.md` (cleared)
 
 ## All modules
 
@@ -716,7 +715,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; rigid bodies that fall, collide and rest are planned and parked for the owner | NPC WP13 for WP8’s bank replay | WP10 of 13 · Parked |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP12 of 17 · In Progress |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP12 of 17 · Ready for Review |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, text in a game's own style and font, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6; GAME-SDK WP100 for WP8 and WP9, and RENDER-2D WP13 for WP9 | WP7 of 9 · Not Started |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
