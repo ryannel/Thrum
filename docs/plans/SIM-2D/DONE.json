@@ -421,7 +421,7 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "`thrum_core::profile::random_u64(seed, tick, entity, stream)` is the first output word of Philox4x64-10 with the key laid out as the design's table gives it. Tests in `thrum-core` whose names contain `keyed_draw` show: (a) the block function reproduces all four words of each of Random123's three published Philox4x64-10 vectors, and `random_u64(0, 0, 0, 0)` is the first word of the all-zero one; (b) from each of three base keys, all zero, all ones and one mixed key the test names, flipping each of the 288 key bits alone changes the draw, 864 flips in all; (c) the 1,000 keys (one seed, tick c, entity c, stream 0) for c from 0 to 999 give 1,000 different draws; (d) for every pair of different ticks t and u below 64 and every entity e below 64, (t, e) and (u, e XOR t XOR u) draw differently; (e) seeds 1 and 2^32 draw differently, and so do seeds 0 and 2^32 + 1; (f) for x from 1 to 64, (entity x\u00b72^32, stream 0) and (entity 0, stream x) draw differently, and so do entity x and entity x\u00b72^64; (g) 256 draws asked in reverse order on another thread equal the same draws asked in order.",
+          "statement": "`thrum_core::profile::random_u64(seed, tick, entity, stream)` is the first output word of Philox4x64-10 with the key laid out as the design's table gives it. Tests in `thrum-core` whose names contain `keyed_draw` show: (a) the block function reproduces all four words of each of Random123's three published Philox4x64-10 vectors, and `random_u64(0, 0, 0, 0)` is the first word of the all-zero one; (b) from each of three base keys, all zero, all ones and one mixed key the test names, flipping each of the 288 key bits alone changes the draw, 864 flips in all; (c) the 1,000 keys (one seed, tick c, entity c, stream 0) for c from 0 to 999 give 1,000 different draws; (d) for every pair of different ticks t and u below 64 and every entity e below 64, (t, e) and (u, e XOR t XOR u) draw differently; (e) seeds 1 and 2^32 draw differently, and so do seeds 0 and 2^32 + 1; (f) for x from 1 to 64, (entity x·2^32, stream 0) and (entity 0, stream x) draw differently, and so do entity x and entity x·2^64; (g) 256 draws asked in reverse order on another thread equal the same draws asked in order.",
           "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/keyed_draw/)' --no-tests=fail",
           "ask": "Read the function. Does each of seed, tick, entity and stream reach the generator's counter or key whole, in the places the design's table gives, with no XOR, addition, truncation or hash of one value into another's place? Are the published vectors in the test the ones in Random123's `kat_vectors` file for philox4x64 with 10 rounds? Is anything stored between calls?",
           "target": "mac-metal",
@@ -750,7 +750,7 @@
     {
       "id": "WP12",
       "name": "Stacks stand and piles sleep, capsules and polygons collide, and a fast body does not pass through a wall",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Box2D 3's samples: a pyramid that stands still, a pile that settles and goes quiet, a bullet that stops at a thin wall. A pile at rest costs a tick nothing.",
       "items": [
         {
@@ -758,8 +758,8 @@
           "statement": "With no device, in tests of thrum-sim2d's step. (1) A stack of 10 unit boxes stands for ten seconds with no box more than 0.01 units from where it was set, and a pyramid 10 boxes wide does the same. (2) 2,000 circles poured into a box settle; within ten seconds of the last one landing every body sleeps; and from then a tick solves no contact. (3) Of two sleeping piles that rest on static shapes and do not touch each other, a ball dropped on one wakes every body joined to the body it lands on through contacts between dynamic bodies, and no body of the other pile. (4) A sleeping body moves when a rule applies an impulse to it, and a sleeping stack falls when the box under it is removed. (5) A circle, a box, a capsule and a convex polygon of eight points each rest on, bounce off and slide along each of the four, with no pair sinking more than 0.02 units into the other at rest. (6) A ball of radius 0.1 at 500 units a second is stopped by a static wall 0.1 units thick, and so is a box and a capsule. (7) A polygon whose points are not convex, or number more than eight, is refused by name when its body is made. (8) Each of these worlds rewound eight ticks and stepped again has the digest of the straight run. Guard: CPU tests of thrum-sim2d, with the 2,000-circle pile in the main tier, since only its size shows that a pile sleeps.",
           "check": "cargo nextest run --locked --offline -p thrum-sim2d -E 'test(/^piles::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP12/WP12.1.md",
           "verdict": "",
           "review": ""
         },
@@ -768,8 +768,8 @@
           "statement": "On the Mac, the bodies package steps a second recorded trace, registered as piles, to its retained digest at every tick, straight and after rewinds: a pyramid struck by a ball at 500 units a second, and a pile of capsules and convex polygons that settles and sleeps. The run's record has a row whose trace is piles in which four witnesses are each more than nothing: capsule_contacts, the contacts begun with a capsule in the pair; polygon_contacts, those begun with a convex polygon in the pair; fast_contacts, those begun at a speed of approach above 100 units a second; and slept, the bodies that slept. Record: the conformance run's record.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target mac-metal --output tmp/sim2d/bodies-2d-run-mac-metal.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/sim2d/bodies-2d-run-mac-metal.json'))['rows'] if r.get('trace') == 'piles']; assert any(all(r.get(w, 0) > 0 for w in ('capsule_contacts', 'polygon_contacts', 'fast_contacts', 'slept')) for r in rows), 'no piles row with every witness'\"",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP12/WP12.2-4.md",
           "verdict": "",
           "review": ""
         },
@@ -778,8 +778,8 @@
           "statement": "In Chrome, the bodies package gives the retained digest at every tick of both its traces, and the run's record has a row whose trace is piles in which the four witnesses WP12.2 names are each more than nothing.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target chrome-webgpu --output tmp/sim2d/bodies-2d-run-chrome-webgpu.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/sim2d/bodies-2d-run-chrome-webgpu.json'))['rows'] if r.get('trace') == 'piles']; assert any(all(r.get(w, 0) > 0 for w in ('capsule_contacts', 'polygon_contacts', 'fast_contacts', 'slept')) for r in rows), 'no piles row with every witness'\"",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP12/WP12.2-4.md",
           "verdict": "",
           "review": ""
         },
@@ -788,8 +788,8 @@
           "statement": "On the iPhone simulator, the bodies package gives the retained digest at every tick of both its traces, and the run's record has a row whose trace is piles in which the four witnesses WP12.2 names are each more than nothing.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target ios-sim --output tmp/sim2d/bodies-2d-run-ios-sim.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/sim2d/bodies-2d-run-ios-sim.json'))['rows'] if r.get('trace') == 'piles']; assert any(all(r.get(w, 0) > 0 for w in ('capsule_contacts', 'polygon_contacts', 'fast_contacts', 'slept')) for r in rows), 'no piles row with every witness'\"",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP12/WP12.2-4.md",
           "verdict": "",
           "review": ""
         },
@@ -798,8 +798,8 @@
           "statement": "The time a tick takes is recorded on the Mac for 500, 2,000 and 5,000 awake circles in a box and for the settled pile of WP12.1, with the build, the revision and the machine's load. Record: the cost record, which is a baseline and a tripwire and no pass condition.",
           "check": "python3 scripts/sim2d_conformance.py costs --package bodies-2d --target mac-metal",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP12/WP12.5-6.md",
           "verdict": "",
           "review": ""
         },
@@ -808,8 +808,8 @@
           "statement": "The same times are recorded in Chrome. Record: the cost record, a baseline and a tripwire and no pass condition.",
           "check": "python3 scripts/sim2d_conformance.py costs --package bodies-2d --target chrome-webgpu",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP12/WP12.5-6.md",
           "verdict": "",
           "review": ""
         }
@@ -878,7 +878,7 @@
         {
           "id": "WP13.6",
           "statement": "In real time on the Mac, the bodies of bodies-sdk read as solid things with weight: a stack stands still, a struck pile tumbles and comes to rest, a pushed crate and a carried crate stay with what moves them, and a rolling rock turns as it travels.",
-          "inspect": "Capture bodies-sdk with T2 engine capture in `realtime` mode at 1920\u00d71080, from a scripted run of at least thirty seconds that shows, in turn: the stack of crates standing untouched for five seconds; the character pushing a crate across the yard; the lift carrying a crate up and down; a ball striking the stack; the pile coming to rest; and rocks falling round the well, rolling and shattering. Judge consecutive frames at 1x. 1. Seen whole, do the crates and rocks move as solid things with weight, as the blocks of an Angry Birds tower do when they are struck and when they are left alone? 2. Before it is struck, the stack shows no shimmer, drift or lean. 3. Struck, the pile tumbles, every crate comes to rest within a few seconds, and none creeps or twitches afterwards. 4. No body is seen inside another or inside the floor by more than a line's width. 5. The pushed crate moves with the character, with no gap opening and no overlap, and the crate on the lift rides it without sliding off or bouncing. 6. A rolling rock turns at the rate it travels, with no slip and no stutter between frames. 7. A rock that is struck hard shatters on the frame it is struck, and a rock that is only touched does not.",
+          "inspect": "Capture bodies-sdk with T2 engine capture in `realtime` mode at 1920×1080, from a scripted run of at least thirty seconds that shows, in turn: the stack of crates standing untouched for five seconds; the character pushing a crate across the yard; the lift carrying a crate up and down; a ball striking the stack; the pile coming to rest; and rocks falling round the well, rolling and shattering. Judge consecutive frames at 1x. 1. Seen whole, do the crates and rocks move as solid things with weight, as the blocks of an Angry Birds tower do when they are struck and when they are left alone? 2. Before it is struck, the stack shows no shimmer, drift or lean. 3. Struck, the pile tumbles, every crate comes to rest within a few seconds, and none creeps or twitches afterwards. 4. No body is seen inside another or inside the floor by more than a line's width. 5. The pushed crate moves with the character, with no gap opening and no overlap, and the crate on the lift rides it without sliding off or bouncing. 6. A rolling rock turns at the rate it travels, with no slip and no stutter between frames. 7. A rock that is struck hard shatters on the frame it is struck, and a rock that is only touched does not.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

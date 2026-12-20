@@ -62,4 +62,4 @@ thrum-clouds features=thrum-render/creation-counters capabilities_gpu
 thrum-transport features=native,conditioner lib it # Conditioner timing and loss, and ticket pinning on loopback.
 
 thrum-engine features=multiplayer,dev lib it
-thrum-sim2d it release # piles::sleep::two_thousand_* and piles::rewind::a_rewound_pile_of_two_thousand_*: SIM-2D WP12.1 (2) and (8), a pile of 2,000 poured circles that never sleeps as one island, keeps solving contacts once asleep, or steps differently after a rewind; only a pile that size shows it, and the 200- and 120-circle piles in the merge tier prove the behaviour
+thrum-sim2d it release # piles::sleep::two_thousand_*: SIM-2D WP12.1 (2), with (8) for the same pile, a pile of 2,000 poured circles that never sleeps as one island, keeps solving contacts once asleep, or steps differently after a rewind; only a pile that size shows it, and the 200- and 120-circle piles in the merge tier prove the behaviour

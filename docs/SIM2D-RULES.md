@@ -105,7 +105,9 @@ bodies with bounded work and the same order.
 
 ## Rigid bodies
 
-`thrum_sim2d::bodies` steps circles and boxes that fall, bounce, slide, roll and rest.
+`thrum_sim2d::bodies` steps circles, boxes, capsules and convex polygons that fall,
+bounce, slide, roll, stack and rest. `BodyShape::polygon` and `Body::try_new` refuse,
+by name, a polygon that is not convex or has more than eight points.
 Register `Body` as a profile component and keep `Contacts`, each touching pair's points
 and impulses, in the game's authority resources, so the digest, the undo journal and a
 baseline cover it. A rule applies forces and impulses, then calls `BodyStep::step` with
@@ -115,7 +117,18 @@ end `ContactEvent`s in that order, with the impulse each pair exchanged in the t
 `Settings` holds the tick, four sub-steps, gravity and the report threshold; the
 sub-step count is part of the rule set. The step rebuilds its index every tick, calls
 no sine or cosine, and does nothing for a world with no body. Its constants assume
-units near a metre. `examples/bodies-2d` is the registered reference and
+units near a metre. A pair that will meet within the tick gets a contact with its gap,
+so a fast body stops at a thin static wall; two small dynamic bodies that cross within
+one tick may still pass through each other.
+
+Dynamic bodies joined by contacts form an island, which sleeps when all of them have
+been still for half a second; sleep is part of `Body`, so it is digested and rewound.
+An island wakes whole when a rule applies an impulse or force to one of its bodies or
+calls `Body::wake`, when an awake or moving body reaches it, or when a body it touches
+is removed. A settled pile solves no contact. A sleeping body given a velocity wakes
+its island; a rule that moves one by its position must call `wake`. `BodyStep::stats` reports how many bodies are
+awake, asleep, slept and woke this tick, and the contact points solved.
+`examples/bodies-2d` registers the `bodies` and `piles` traces and is the reference;
 [the design](plans/SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) says how it works.
 
 ## Record and reproduce

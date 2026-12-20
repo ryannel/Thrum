@@ -4,6 +4,7 @@
 crowd-2d-run::it	input_route::every_wire_value_and_both_sides_of_every_rounding_boundary	cpu	workspace	examples/crowd-2d-run/tests/input_route.rs
 crowd-2d-run::it	input_route::local_and_codec_frames_commit_the_retained_slice	cpu	workspace	examples/crowd-2d-run/tests/input_route.rs
 bodies-2d::it	retained::the_bodies_match_the_retained_corrected_timeline	cpu	workspace	examples/bodies-2d/tests/retained.rs
+bodies-2d::it	retained::the_piles_match_the_retained_corrected_timeline	cpu	workspace	examples/bodies-2d/tests/retained.rs
 crowd-2d::it	swept_hit::crossing_whole_enemy_hits_while_endpoint_misses	cpu	workspace	examples/crowd-2d/tests/swept_hit.rs
 crowd-2d::retained_slice	the_crowd_matches_the_retained_corrected_timeline	cpu	workspace	examples/crowd-2d/tests/retained_slice.rs
 crowd-sdk::it	retained::trace_slice_and_witnesses	cpu	workspace	examples/crowd-sdk/tests/retained.rs
@@ -2464,6 +2465,24 @@ thrum-sim2d::it	oracle::generated_sequences_match_full_enumeration	cpu	workspace
 thrum-sim2d::it	predicates::hand_worked_closed_geometry	cpu	workspace	crates/thrum-sim2d/tests/predicates.rs
 thrum-sim2d::it	predicates::nearest_hand_worked_ties_and_cutoff	cpu	workspace	crates/thrum-sim2d/tests/predicates.rs
 thrum-sim2d::it	predicates::tiny_shapes_do_not_gain_hits_when_squares_underflow	cpu	workspace	crates/thrum-sim2d/tests/predicates.rs
+thrum-sim2d	bodies::collide::tests::a_box_resting_on_a_box_has_two_points_and_an_upward_normal	cpu	workspace	crates/thrum-sim2d/src/bodies/collide.rs
+thrum-sim2d	bodies::collide::tests::a_capsule_lying_on_a_box_has_two_points	cpu	workspace	crates/thrum-sim2d/src/bodies/collide.rs
+thrum-sim2d	bodies::collide::tests::corners_apart_meet_along_the_line_between_them	cpu	workspace	crates/thrum-sim2d/src/bodies/collide.rs
+thrum-sim2d::it	piles::fast::a_ball_a_box_and_a_capsule_at_500_units_a_second_stop_at_a_thin_wall	cpu	workspace	crates/thrum-sim2d/tests/piles/fast.rs
+thrum-sim2d::it	piles::rewind::a_rewound_pile_steps_as_the_straight_run	cpu	workspace	crates/thrum-sim2d/tests/piles/rewind.rs
+thrum-sim2d::it	piles::rewind::a_rewound_stack_and_pyramid_step_as_the_straight_run	cpu	workspace	crates/thrum-sim2d/tests/piles/rewind.rs
+thrum-sim2d::it	piles::rewind::rewound_piles_woken_by_a_ball_a_strike_and_a_removal_step_as_the_straight_run	cpu	workspace	crates/thrum-sim2d/tests/piles/rewind.rs
+thrum-sim2d::it	piles::rewind::rewound_shapes_and_fast_bodies_step_as_the_straight_run	cpu	workspace	crates/thrum-sim2d/tests/piles/rewind.rs
+thrum-sim2d::it	piles::shapes::a_polygon_that_is_not_convex_or_has_more_than_eight_points_is_refused	cpu	workspace	crates/thrum-sim2d/tests/piles/shapes.rs
+thrum-sim2d::it	piles::shapes::every_shape_bounces_off_every_shape	cpu	workspace	crates/thrum-sim2d/tests/piles/shapes.rs
+thrum-sim2d::it	piles::shapes::every_shape_rests_on_every_shape_without_sinking	cpu	workspace	crates/thrum-sim2d/tests/piles/shapes.rs
+thrum-sim2d::it	piles::shapes::every_shape_slides_along_every_shape	cpu	workspace	crates/thrum-sim2d/tests/piles/shapes.rs
+thrum-sim2d::it	piles::sleep::a_ball_wakes_the_pile_it_lands_on_and_not_the_other	cpu	workspace	crates/thrum-sim2d/tests/piles/sleep.rs
+thrum-sim2d::it	piles::sleep::a_struck_sleeper_moves_and_a_stack_falls_when_its_base_is_removed	cpu	workspace	crates/thrum-sim2d/tests/piles/sleep.rs
+thrum-sim2d::it	piles::sleep::two_hundred_circles_poured_into_a_box_settle_and_sleep	cpu	workspace	crates/thrum-sim2d/tests/piles/sleep.rs
+thrum-sim2d::it	piles::sleep::two_thousand_circles_poured_into_a_box_settle_and_sleep	cpu	ignored:workspace, long:thrum-sim2d:it:release	crates/thrum-sim2d/tests/piles/sleep.rs
+thrum-sim2d::it	piles::stacks::a_pyramid_ten_boxes_wide_stands_for_ten_seconds	cpu	workspace	crates/thrum-sim2d/tests/piles/stacks.rs
+thrum-sim2d::it	piles::stacks::a_stack_of_ten_unit_boxes_stands_for_ten_seconds	cpu	workspace	crates/thrum-sim2d/tests/piles/stacks.rs
 thrum-sim3d	movement::path::tests::move_path_joins_travel_when_two_times_round_together	cpu	workspace	crates/thrum-sim3d/src/movement/path.rs
 thrum-sim3d::it	conformance::hand_worked_inputs	cpu	workspace	crates/thrum-sim3d/tests/conformance.rs
 thrum-sim3d::it	conformance::index_inputs	cpu	workspace	crates/thrum-sim3d/tests/conformance.rs

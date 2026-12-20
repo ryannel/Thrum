@@ -1,7 +1,10 @@
 //! WP12.1 (2) to (4): a pile settles and sleeps and then costs no contact; a dropped ball
 //! wakes the pile it lands on and not the other; a rule's impulse and a removed body wake
 //! what they touch.
-use super::{BALL, FIRST_POURED, Run, began, pour, struck_and_removed, two_piles};
+use super::{
+    BALL, FIRST_POURED, Run, began, pour, rewind::rewound_as_straight, struck_and_removed,
+    two_piles,
+};
 
 /// Pour, then require every body asleep within ten seconds of the last one landing, and
 /// no contact solved for a second after that.
@@ -50,9 +53,14 @@ fn two_hundred_circles_poured_into_a_box_settle_and_sleep() {
 }
 
 #[test]
-#[ignore = "long: 2,000 circles stepped for about forty seconds of simulated time"]
+#[ignore = "long: 2,000 circles stepped for about forty seconds of simulated time, three times"]
 fn two_thousand_circles_poured_into_a_box_settle_and_sleep() {
     settles_and_sleeps(2_000, Run::new(pour(2_000, 10)));
+    // WP12.1 (8) for the same pile: rewound eight ticks it steps as the straight run.
+    assert!(
+        rewound_as_straight(&pour(2_000, 10), 113) > 0,
+        "the pile slept"
+    );
 }
 
 #[test]

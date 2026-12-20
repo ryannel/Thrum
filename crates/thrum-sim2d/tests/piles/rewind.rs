@@ -290,7 +290,7 @@ impl World {
 
 /// Step `plan` straight, then again with an eight-tick rewind and replay every `every`
 /// ticks, and require the same digest at every tick. Returns the bodies that slept.
-fn rewound_as_straight(plan: &Plan, every: u64) -> u64 {
+pub(super) fn rewound_as_straight(plan: &Plan, every: u64) -> u64 {
     let mut straight = World::new(plan);
     let mut timeline = Vec::new();
     for _ in 0..plan.ticks {
@@ -342,13 +342,6 @@ fn a_rewound_pile_steps_as_the_straight_run() {
     let mut plan = pour(120, 4);
     plan.ticks = plan.ticks.min(900);
     assert!(rewound_as_straight(&plan, 41) > 0, "the pile slept");
-}
-
-#[test]
-#[ignore = "long: 2,000 circles stepped twice for about forty seconds of simulated time"]
-fn a_rewound_pile_of_two_thousand_steps_as_the_straight_run() {
-    let plan = pour(2_000, 10);
-    assert!(rewound_as_straight(&plan, 113) > 0, "the pile slept");
 }
 
 #[test]
