@@ -2150,6 +2150,29 @@ set out with, its ageing neither frozen nor applied twice. WP7 tests a hitch tha
   through the band where waves die, up to the top of the swash. There is no threshold: a lake's small waves
   lose little power and make little foam, in that proportion, and a calm makes none.
 
+**Propeller wash.** A powered hull can post its actual horizontal thrust and a submerged hub depth
+with the same tick's hull input. The example uses the governor force in newtons, the mean waterline at
+the two aft stations and a hub a quarter draft above their origin. An unpowered or moored hull, a dry
+hub and an absent page impart no jet. A current can still shed foam from a post or a drifting hull.
+
+Take a round Gaussian jet and its image above the surface. At distance `s` astern along the reaction
+to the thrust, its radius `b` grows from a quarter of the half-beam by `0.14 s`. Let `U` be the positive
+axial through-water speed, `h` hub depth and `c = exp(−2 h²/b²)`. Integrating both jets over the wet
+half-plane gives the equation for the positive peak speed `q` of one jet.
+
+```text
+|thrust| / (ρ π b²) = U q + (1 + c) q² / 2
+```
+
+The cross term accounts for the two jets overlapping. Sample their sum at the free surface, matching
+the cell footprint's transverse variance and preserving the line integral. That velocity carries the
+existing foam stocks. Use the loss per metre of the slip power estimate `|thrust| q / 2` for entrainment.
+The same Gaussian weights the birth across the trail. The 320 J/m² conversion to a rate, the split into
+air, fresh film and slick, and the 3.5–5 m taper are near-field approximations. The ordinary material
+step owns saturation, diffusion, transport limits and decay. The pressure solver still owns water height.
+This is a local model for the surface manifestation of a propeller. It does not resolve blade swirl,
+the return current or reaction on the hull a second time.
+
 **Shore births with surf.** Book each layer's loss across the depth limit on wet support as in WP7.5, using
 the transformed long-wave power as the long layer's input to the limit. The short layers keep their
 distributed births. Long-wave loss also feeds distributed births at its wet source cells wherever that wave

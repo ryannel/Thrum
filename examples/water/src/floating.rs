@@ -85,6 +85,8 @@ pub struct Body {
     pub water_reaction: f64,
     /// Latest horizontal drag dissipation in watts per kilogram.
     pub drag_power: f64,
+    // The governor supplies the force. The aft waterline supplies hub depth.
+    propeller: Option<thrum_water::foam::Propeller>,
     query_slope_limit: f64,
 }
 
@@ -133,6 +135,7 @@ impl Body {
             propulsion: DVec3::ZERO,
             water_reaction: GRAVITY,
             drag_power: 0.0,
+            propeller: None,
             query_slope_limit: f64::INFINITY,
         }
     }
@@ -210,6 +213,18 @@ impl Body {
             + hydrostatic
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded scene metres and newtons fit the foam record"
+    )]
+    fn drive(&self, thrust: DVec3, depth: f64) -> thrum_water::foam::Propeller {
+        let force = self.hull.mass() * thrust;
+        thrum_water::foam::Propeller {
+            thrust: [force.x as f32, force.z as f32],
+            depth: depth as f32,
+        }
+    }
+
     /// Integrate the body's force and torque from the water supplied by the game.
     /// The sampler returns water at the body point for this tick.
     pub fn advance(
@@ -229,6 +244,8 @@ impl Body {
         let mut work = Work::default();
         self.water_reaction = 0.0;
         self.drag_power = 0.0;
+        self.propeller = None;
+        let mut stern_waterline = 0.0;
         for i in 0..SAMPLES {
             let lever = self.rotation * self.hull.lever(i);
             let position = self.position + lever;
@@ -237,6 +254,9 @@ impl Body {
             let mut reaction = DVec3::ZERO;
             if surface.wet {
                 let immersion = surface.sample.height - position.y;
+                if i < 2 {
+                    stern_waterline += 0.5 * immersion;
+                }
                 if immersion > -keel {
                     let flow = DVec3::from_array(surface.sample.velocity);
                     let slope = DVec3::new(surface.sample.slope[0], 0.0, surface.sample.slope[1]);
@@ -324,6 +344,12 @@ impl Body {
                     -2.2 * self.angular.y,
                 )
             };
+            if self.propulsion != DVec3::ZERO {
+                let depth = stern_waterline - 0.25 * draft;
+                if depth > 0.0 {
+                    self.propeller = Some(self.drive(thrust, depth));
+                }
+            }
             force += thrust;
             work.motor =
                 (thrust.dot(self.velocity) + (yaw_torque * self.angular.y).max(0.0)).max(0.0) * dt;
@@ -456,4 +482,42 @@ fn advance_fleet(
         }
     }
     answers
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_driven_submerged_shaft_posts_its_actual_thrust() {
+        let water = Surface {
+            wet: true,
+            ..Surface::default()
+        };
+        let mut boat = Body::new(1, Hull::Craft, [0.0; 2], 0.0, 0.0);
+        let dt = 1.0 / 60.0;
+        boat.propulsion = DVec3::X;
+        boat.advance(dt, |_, _| (water, None));
+        let drive = boat.propeller.expect("a wet start");
+        assert!((f64::from(drive.depth) - 0.75 * boat.draft()).abs() < 1e-6);
+        let force = boat.hull.mass() * boat.velocity / dt;
+        assert!((f64::from(drive.thrust[0]) - force.x).abs() < 1e-4);
+        assert!(force.x > 0.0 && drive.thrust[1].abs() < 1e-6);
+
+        // Only the two aft stations miss the water.
+        boat.advance(dt, |i, _| {
+            (
+                Surface {
+                    wet: i >= 2,
+                    ..water
+                },
+                None,
+            )
+        });
+        assert!(boat.propeller.is_none());
+        // Mooring can apply a force to stop a moving boat.
+        boat.propulsion = DVec3::ZERO;
+        boat.advance(dt, |_, _| (water, None));
+        assert!(boat.propeller.is_none());
+    }
 }

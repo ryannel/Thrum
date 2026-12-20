@@ -1,7 +1,7 @@
 struct FoamHull {
     location_axis: vec4<f32>,
-    extent_rate: vec4<f32>,
-    velocity: vec4<f32>,
+    extent_rate: vec4<f32>, // half extents, drag power (W), propeller depth (m)
+    velocity: vec4<f32>, // velocity x/z (m/s), applied thrust x/z (N)
 }
 struct FoamSettings {
     origins: array<vec4<i32>, 4>,

@@ -1,4 +1,4 @@
-use super::{Budget, Hull, Report, Whitewater, Witness};
+use super::{Budget, Contact, Report, Whitewater, Witness};
 use crate::{
     column::{COMPONENT_LIMIT, Component},
     surf::SurfGpu,
@@ -58,15 +58,19 @@ struct HullRecord {
     velocity: [f32; 4],
 }
 
-impl From<&Hull> for HullRecord {
-    fn from(hull: &Hull) -> Self {
+impl From<&Contact> for HullRecord {
+    fn from(contact: &Contact) -> Self {
+        let hull = contact.hull;
+        let (depth, [fx, fz]) = contact
+            .propeller
+            .map_or((0.0, [0.0; 2]), |p| (p.depth, p.thrust));
         let [x, z] = hull.place;
         let [dx, dz] = hull.forward;
         let [length, width] = hull.extent;
         Self {
             location_axis: [x, z, dx, dz],
-            extent_rate: [length, width, hull.drag_power, 0.0],
-            velocity: [hull.velocity[0], hull.velocity[1], 0.0, 0.0],
+            extent_rate: [length, width, hull.drag_power, depth],
+            velocity: [hull.velocity[0], hull.velocity[1], fx, fz],
         }
     }
 }
@@ -793,7 +797,8 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 self.staged_impacts
                     .release(&mut settings, time.tick, seconds as f32, tick_seconds);
             active_contact = self.contact.is_some()
-                && (used > 0 || page.0 == time.tick && page.1.iter().any(|b| b.drag_power > 0.0));
+                && (used > 0
+                    || page.0 == time.tick && page.1.iter().any(|b| b.hull.drag_power > 0.0));
             if active_contact && let Some(f) = &mut self.recorded {
                 f.spray_until = seconds + 1.1;
             }

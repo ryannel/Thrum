@@ -220,6 +220,7 @@ pub(super) struct Fixture {
     target: wgpu::TextureView,
     tap: WitnessTap,
     foam: Option<foam::Tap>,
+    pub(super) contacts: Option<foam::Input>,
     mailbox: Option<Mailbox>,
     query: Option<QueryMailbox>,
     pub report: Arc<Mutex<WaterReport>>,
@@ -342,10 +343,8 @@ impl Fixture {
             Water::mapped(Arc::clone(&map), spectrum, profile)
         }
         .expect("interaction contribution");
-        let foam = foam.map(|(_, wind)| {
-            water.enable_foam(wind).expect("foam fixture");
-            water.tap_foam()
-        });
+        let contacts = foam.map(|(_, wind)| water.enable_foam(wind).expect("foam fixture"));
+        let foam = contacts.as_ref().map(|_| water.tap_foam());
         let mailbox = water.interaction_mailbox();
         let query = water.query_mailbox();
         let tap = water.tap_interaction();
@@ -361,6 +360,7 @@ impl Fixture {
             target,
             tap,
             foam,
+            contacts,
             mailbox,
             query,
             report,

@@ -214,6 +214,78 @@ fn foam_cadence_defers_the_step_and_integrates_the_elapsed_ticks() {
     assert!(deposited > 0.1, "deposited {deposited}");
     fixture.draw(7);
     assert!(bank(&fixture) < 1.1 * deposited);
+    propeller_cadence(&mut fixture);
+}
+
+// Read the shader's own source parcels at the same held cadence. An
+// otherwise stationary launch under thrust stirs only the downstream
+// side. Without a fresh page that extra drift must be gone next step.
+fn propeller_cadence(fixture: &mut Fixture) {
+    use thrum_water::foam::{Hull, Propeller};
+    let contacts = fixture.contacts.clone().expect("driven hull fixture");
+    let hull = Hull {
+        place: [4., 4.],
+        forward: [1., 0.],
+        extent: [2., 0.8],
+        velocity: [0.; 2],
+        drag_power: 0.,
+    };
+    let shaft = Propeller {
+        thrust: [9000., 0.],
+        depth: 0.4,
+    };
+    let sample = |f: &Fixture| {
+        let (w, cells) = f.foam_parcels();
+        let [x0, z0] = w.origins[0][0].map(f64::from);
+        let spacing = f64::from(w.spacing[0]);
+        let mut shifts = [0.; 2];
+        let mut air = 0.;
+        let mut count = 0;
+        for j in 0..w.active_side {
+            let z = z0 + (f64::from(j) + 0.5) * spacing;
+            if (z - 4.0).abs() >= 0.25 {
+                continue;
+            }
+            for i in 0..w.active_side {
+                let x = x0 + (f64::from(i) + 0.5) * spacing;
+                if ((x - 2.).abs() - 2.).abs() >= 0.25 {
+                    continue;
+                }
+                let [stocks, movement] = cells[(j * w.side + i) as usize];
+                shifts[usize::from(x > 2.)] += movement[0];
+                if x < 2. {
+                    air += stocks[0];
+                }
+                count += 1;
+            }
+        }
+        assert_eq!(count, 8);
+        (shifts, air)
+    };
+    contacts.post_with_propellers(8, [(hull, Some(shaft))]);
+    fixture.draw(8);
+    assert_eq!(fixture.foam().0.report.ticks, [5, 7]);
+    contacts.post(9, [hull]);
+    fixture.draw(9);
+    let (still, before) = sample(fixture);
+    assert!((still[0] - still[1]).abs() < 1e-5);
+    contacts.post_with_propellers(11, [(hull, Some(shaft))]);
+    fixture.draw(11);
+    let (running, after) = sample(fixture);
+    assert!(
+        running[0] < still[0] - 0.1 && (running[1] - still[1]).abs() < 1e-5,
+        "downstream and forward shifts {running:?}, held {still:?}"
+    );
+    assert!(
+        after > before + 0.1,
+        "no entrainment at the stern, {before} to {after}"
+    );
+    fixture.draw(13);
+    let (coasting, _) = sample(fixture);
+    assert!(
+        (coasting[0] - still[0]).abs() < 1e-5,
+        "retained stale thrust {coasting:?}"
+    );
 }
 
 #[test]

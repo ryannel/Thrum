@@ -9,11 +9,9 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
 [the scene controls](../../../examples/water/README.md#walks-and-the-dock).
 
 1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
-   The [waterline comparison](../CLOUDS/PLAN.md#next-session-on-water-air-and-light)
-   separates the travelling trough from static displacement and holds launch speed.
-   [Light in a wake](DESIGN.md#optics) follows the transported air, film and slick.
-   Check the turn under a moving shadow as well as against the Sun. Keep a
-   straight run and an unpowered hull as controls for propeller wash.
+   [Trim](../CLOUDS/PLAN.md#next-session-on-water-air-and-light) follows dynamic pressure.
+   Thrust carries and aerates the [wake](DESIGN.md#optics). Compare stern spray
+   and film in sun and shadow. Keep speed, straight, moored and dry-hub controls.
 2. Compare tap flight and drain stops at several heights on both devices.
    Check asymmetric flooding through bottom contact, exposed ports, wake, moving
    reflection and submerged pilings during a slow pan.

@@ -2,7 +2,7 @@
 //! stations drive heave, roll, pitch, propeller load and the displaced air.
 mod radiation;
 
-use super::{Body, CraftAndFloats, Hull, foam_hull};
+use super::{Body, CraftAndFloats, Hull, foam_contact};
 use glam::DVec3;
 use thrum_cloud_model::AirMotion;
 use thrum_water::{foam, interaction};
@@ -145,7 +145,8 @@ impl Launch {
             Vec::new(),
             &planes[..bodies.len()],
         );
-        self.foam.post(tick, bodies.iter().map(foam_hull));
+        self.foam
+            .post_with_propellers(tick, bodies.iter().map(foam_contact));
         sweeps
     }
 }

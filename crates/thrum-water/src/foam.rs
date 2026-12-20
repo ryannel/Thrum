@@ -80,9 +80,25 @@ pub struct Hull {
     pub drag_power: f32,
 }
 
+/// A single submerged propeller at the middle of the transom.
+/// The jet model takes the propeller radius as a quarter of the half-beam.
+#[derive(Clone, Copy, Debug)]
+pub struct Propeller {
+    /// Force the motor applied to the hull this tick, in world x/z newtons.
+    pub thrust: [f32; 2],
+    /// Positive distance from the local waterline to the hub in metres.
+    pub depth: f32,
+}
+
+#[derive(Clone, Copy)]
+struct Contact {
+    hull: Hull,
+    propeller: Option<Propeller>,
+}
+
 /// The latest authored hull input. A missing page supplies no births.
 #[derive(Clone, Default)]
-pub struct Input(Arc<Mutex<(u64, Vec<Hull>)>>, Arc<AtomicBool>);
+pub struct Input(Arc<Mutex<(u64, Vec<Contact>)>>, Arc<AtomicBool>);
 impl Input {
     /// Switch births from chart loss off or on. Existing foam continues to age and travel.
     pub fn set_chart_loss_births(&self, enabled: bool) {
@@ -97,13 +113,25 @@ impl Input {
     /// # Panics
     /// Panics if another thread poisoned the hull input lock.
     pub fn post(&self, tick: u64, hulls: impl IntoIterator<Item = Hull>) {
+        self.post_with_propellers(tick, hulls.into_iter().map(|hull| (hull, None)));
+    }
+
+    /// Replace the tick's contacts, including driven hulls. Zero thrust, a
+    /// dry hub or invalid drive data leaves only the ordinary hull sources.
+    /// # Panics
+    /// Panics if another thread poisoned the hull input lock.
+    pub fn post_with_propellers(
+        &self,
+        tick: u64,
+        hulls: impl IntoIterator<Item = (Hull, Option<Propeller>)>,
+    ) {
         let mut page = self.0.lock().expect("foam input");
         page.0 = tick;
         page.1.clear();
         page.1.extend(
             hulls
                 .into_iter()
-                .filter(|body| {
+                .filter(|(body, _)| {
                     body.place
                         .into_iter()
                         .chain(body.velocity)
@@ -113,7 +141,15 @@ impl Input {
                         && body.drag_power.is_finite()
                         && body.drag_power >= 0.0
                 })
-                .take(gpu::HULL_LIMIT),
+                .take(gpu::HULL_LIMIT)
+                .map(|(hull, propeller)| Contact {
+                    hull,
+                    propeller: propeller.filter(|p| {
+                        let [x, z] = p.thrust;
+                        let force_squared = x * x + z * z;
+                        p.depth.is_finite() && p.depth > 0.0 && force_squared.is_normal()
+                    }),
+                }),
         );
     }
 }

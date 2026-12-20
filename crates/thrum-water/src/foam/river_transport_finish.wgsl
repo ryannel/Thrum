@@ -1,4 +1,4 @@
-            var drift = row.row.water.yz + 0.027 * wind;
+            var drift = row.row.water.yz + 0.027 * wind + wash;
             let swash = min(map.swash.x * length(energy_before), map.origin_spacing_margin.w);
             var plain = vec2(0.0);
             if state==0u && level == 0u && row.has_bed && swash > 0.0 && depth < 0.27 * swash {

@@ -578,7 +578,7 @@ fn build_scene(
             fleet.observe.as_deref_mut(),
         );
         if let Some(foam) = &foam_input {
-            foam.post(number, active.iter().map(foam_hull));
+            foam.post_with_propellers(number, active.iter().map(foam_contact));
         }
         if let Some(interaction) = &interaction {
             let reactions = active.iter().map(pressure).collect();
@@ -768,17 +768,23 @@ fn keep_camera_above_swell(
     clippy::cast_possible_truncation,
     reason = "the bounded example course fits GPU metres and watts"
 )]
-fn foam_hull(body: &Body) -> thrum_water::foam::Hull {
+fn foam_contact(
+    body: &Body,
+) -> (
+    thrum_water::foam::Hull,
+    Option<thrum_water::foam::Propeller>,
+) {
     let forward = (body.rotation * DVec3::X).with_y(0.0).normalize_or_zero();
     let (length, width, _) = body.hull.dimensions();
     let mass = body.hull.mass();
-    thrum_water::foam::Hull {
+    let hull = thrum_water::foam::Hull {
         place: [body.position.x as f32, body.position.z as f32],
         forward: [forward.x as f32, forward.z as f32],
         extent: [length as f32, width as f32],
         velocity: [body.velocity.x as f32, body.velocity.z as f32],
         drag_power: (mass * body.drag_power) as f32,
-    }
+    };
+    (hull, body.propeller)
 }
 
 fn pressure(body: &Body) -> BodyPressure {
