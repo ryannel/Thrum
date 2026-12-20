@@ -7,7 +7,7 @@ use thrum_core::{
     profile::{Number as N, Vector},
 };
 use thrum_sim2d::bodies::{
-    Body, BodyEntry, BodyShape, BodyStep, ContactEvent, Contacts, Rotation, Settings,
+    Body, BodyEntry, BodyShape, BodyStep, ContactEvent, Contacts, Rotation, Settings, StepStats,
 };
 
 pub(crate) fn n(value: f32) -> N {
@@ -62,6 +62,17 @@ impl Scene {
                 &mut self.events,
             )
             .expect("valid step");
+    }
+    pub(crate) fn stats(&self) -> StepStats {
+        self.step.stats()
+    }
+    pub(crate) fn body_mut(&mut self, id: u128) -> &mut Body {
+        &mut self
+            .bodies
+            .iter_mut()
+            .find(|entry| entry.id == StableId(id))
+            .expect("body present")
+            .body
     }
     pub(crate) fn body(&self, id: u128) -> &Body {
         &self

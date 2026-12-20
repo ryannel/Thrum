@@ -1,8 +1,18 @@
-//! Contact manifolds for circles and boxes: up to two points, each with its separation
-//! and the features that touch. The normal points from the first body toward the second.
+//! Contact manifolds for every pair of shapes, after Box2D 3's collider: up to two points,
+//! each with its separation and the features that touch. The normal points from the first
+//! body toward the second.
+//!
+//! A box, a capsule and a convex polygon are each a hull: points with a rounding radius
+//! (a capsule is two points rounded by its radius). So there are three routines: two
+//! circles, a hull and a circle, and two hulls.
 use super::math::{add, dot, half, length, neg, scale, sub, vector};
-use super::{Body, BodyShape, Rotation};
+use super::shape::{BodyShape, Hull};
+use super::Body;
 use thrum_core::profile::{Number as N, Vector};
+
+/// Below this separation two hulls are treated as overlapping and clipped; above it the
+/// closest features are found first, so a corner meeting a corner gets its own normal.
+const CLIP_SLOP: N = N::literal(0.0005);
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct ManifoldPoint {
@@ -22,7 +32,7 @@ pub(super) struct Manifold {
 }
 
 impl Manifold {
-    fn one(normal: Vector, point: Vector, separation: N) -> Self {
+    fn one(normal: Vector, point: Vector, separation: N, feature: u32) -> Self {
         Self {
             normal,
             count: 1,
@@ -30,7 +40,7 @@ impl Manifold {
                 ManifoldPoint {
                     point,
                     separation,
-                    feature: 0,
+                    feature,
                 },
                 ManifoldPoint::default(),
             ],
@@ -40,28 +50,46 @@ impl Manifold {
         self.normal = neg(self.normal);
         self
     }
+    fn moved(mut self, origin: Vector) -> Self {
+        for point in &mut self.points[..self.count] {
+            point.point = add(point.point, origin);
+        }
+        self
+    }
+}
+
+fn hull(body: &Body, origin: Vector) -> Option<Hull> {
+    Hull::of(&body.shape, body.position, body.rotation, origin)
 }
 
 /// The manifold of two bodies, keeping points whose gap is at most `margin`.
 pub(super) fn collide(a: &Body, b: &Body, margin: N) -> Manifold {
-    match (a.shape, b.shape) {
+    // Work about the first body's centre, so far from the origin nothing is lost.
+    let origin = a.position;
+    let manifold = match (a.shape, b.shape) {
         (BodyShape::Circle { radius: ra }, BodyShape::Circle { radius: rb }) => {
-            circles(a.position, ra, b.position, rb, margin)
+            circles(Vector::default(), ra, sub(b.position, origin), rb, margin)
         }
-        (BodyShape::Box { half }, BodyShape::Circle { radius }) => {
-            box_circle(a.position, a.rotation, half, b.position, radius, margin)
-        }
-        (BodyShape::Circle { radius }, BodyShape::Box { half }) => {
-            box_circle(b.position, b.rotation, half, a.position, radius, margin).flipped()
-        }
-        (BodyShape::Box { half: ha }, BodyShape::Box { half: hb }) => boxes(
-            &corners(a.position, a.rotation, ha),
-            &corners(b.position, b.rotation, hb),
-            a.rotation,
-            b.rotation,
+        (_, BodyShape::Circle { radius }) => hull_circle(
+            &hull(a, origin).expect("a hull"),
+            sub(b.position, origin),
+            radius,
             margin,
         ),
-    }
+        (BodyShape::Circle { radius }, _) => hull_circle(
+            &hull(b, origin).expect("a hull"),
+            Vector::default(),
+            radius,
+            margin,
+        )
+        .flipped(),
+        _ => hulls(
+            &hull(a, origin).expect("a hull"),
+            &hull(b, origin).expect("a hull"),
+            margin,
+        ),
+    };
+    manifold.moved(origin)
 }
 
 fn circles(a: Vector, ra: N, b: Vector, rb: N, margin: N) -> Manifold {
@@ -77,90 +105,69 @@ fn circles(a: Vector, ra: N, b: Vector, rb: N, margin: N) -> Manifold {
         vector(N::ZERO, N::ONE)
     };
     let point = add(a, scale(normal, ra + separation * half()));
-    Manifold::one(normal, point, separation)
+    Manifold::one(normal, point, separation, 0)
 }
 
-fn box_circle(
-    position: Vector,
-    rotation: Rotation,
-    extent: Vector,
-    centre: Vector,
-    radius: N,
-    margin: N,
-) -> Manifold {
-    let local = rotation.unrotate(sub(centre, position));
-    // Faces in a fixed order, so ties resolve the same on every device.
-    let faces = [
-        (local.x - extent.x, vector(N::ONE, N::ZERO)),
-        (local.y - extent.y, vector(N::ZERO, N::ONE)),
-        (-local.x - extent.x, vector(-N::ONE, N::ZERO)),
-        (-local.y - extent.y, vector(N::ZERO, -N::ONE)),
-    ];
-    let mut best = faces[0];
-    for face in &faces[1..] {
-        if face.0 > best.0 {
-            best = *face;
+/// A hull against a circle at `centre`; the normal points from the hull to the circle.
+fn hull_circle(hull: &Hull, centre: Vector, radius: N, margin: N) -> Manifold {
+    let count = hull.count;
+    let mut edge = 0;
+    let mut separation = dot(hull.normals[0], sub(centre, hull.points[0]));
+    for i in 1..count {
+        let s = dot(hull.normals[i], sub(centre, hull.points[i]));
+        if s > separation {
+            separation = s;
+            edge = i;
         }
     }
-    if best.0 > radius + margin {
+    if separation - hull.radius - radius > margin {
         return Manifold::default();
     }
-    let (normal, separation) = if best.0 <= N::ZERO {
-        (best.1, best.0 - radius)
+    let v1 = hull.points[edge];
+    let v2 = hull.points[(edge + 1) % count];
+    let u1 = dot(sub(centre, v1), sub(v2, v1));
+    let u2 = dot(sub(centre, v2), sub(v1, v2));
+    let corner = if u1 < N::ZERO && separation > N::ZERO {
+        Some(v1)
+    } else if u2 < N::ZERO && separation > N::ZERO {
+        Some(v2)
     } else {
-        let closest = vector(
-            local.x.clamp(-extent.x, extent.x),
-            local.y.clamp(-extent.y, extent.y),
-        );
-        let d = sub(local, closest);
-        let distance = length(d);
-        if distance > N::ZERO {
-            (scale(d, N::ONE / distance), distance - radius)
-        } else {
-            (best.1, best.0 - radius)
+        None
+    };
+    let (normal, on_hull) = match corner {
+        Some(vertex) => {
+            let d = sub(centre, vertex);
+            let distance = length(d);
+            if distance - hull.radius - radius > margin || distance == N::ZERO {
+                return Manifold::default();
+            }
+            let normal = scale(d, N::ONE / distance);
+            (normal, add(vertex, scale(normal, hull.radius)))
+        }
+        None => {
+            let normal = hull.normals[edge];
+            let depth = dot(sub(centre, v1), normal);
+            (normal, add(centre, scale(normal, hull.radius - depth)))
         }
     };
-    if separation > margin {
+    let on_circle = sub(centre, scale(normal, radius));
+    let gap = dot(sub(on_circle, on_hull), normal);
+    if gap > margin {
         return Manifold::default();
     }
-    let point = sub(local, scale(normal, radius + separation * half()));
-    Manifold::one(
-        rotation.rotate(normal),
-        add(position, rotation.rotate(point)),
-        separation,
-    )
-}
-
-/// A box's corners anticlockwise from its lower left, in the world.
-fn corners(position: Vector, rotation: Rotation, extent: Vector) -> [Vector; 4] {
-    [
-        vector(-extent.x, -extent.y),
-        vector(extent.x, -extent.y),
-        vector(extent.x, extent.y),
-        vector(-extent.x, extent.y),
-    ]
-    .map(|corner| add(position, rotation.rotate(corner)))
-}
-
-/// The outward normal of edge `i`, from corner `i` to corner `i + 1`, in the world.
-fn edge_normal(rotation: Rotation, edge: usize) -> Vector {
-    let local = match edge {
-        0 => vector(N::ZERO, -N::ONE),
-        1 => vector(N::ONE, N::ZERO),
-        2 => vector(N::ZERO, N::ONE),
-        _ => vector(-N::ONE, N::ZERO),
-    };
-    rotation.rotate(local)
+    let point = scale(add(on_hull, on_circle), half());
+    Manifold::one(normal, point, gap, 0)
 }
 
 /// The edge of `one` along which `other` lies farthest out, and how far.
-fn farthest_edge(one: &[Vector; 4], rotation: Rotation, other: &[Vector; 4]) -> (usize, N) {
+fn farthest_edge(one: &Hull, other: &Hull) -> (usize, N) {
     let mut best = (0, N::ZERO);
-    for (edge, start) in one.iter().enumerate() {
-        let normal = edge_normal(rotation, edge);
-        let mut deepest = dot(normal, sub(other[0], *start));
-        for corner in &other[1..] {
-            deepest = deepest.min(dot(normal, sub(*corner, *start)));
+    for edge in 0..one.count {
+        let normal = one.normals[edge];
+        let start = one.points[edge];
+        let mut deepest = dot(normal, sub(other.points[0], start));
+        for point in &other.points[1..other.count] {
+            deepest = deepest.min(dot(normal, sub(*point, start)));
         }
         if edge == 0 || deepest > best.1 {
             best = (edge, deepest);
@@ -169,110 +176,268 @@ fn farthest_edge(one: &[Vector; 4], rotation: Rotation, other: &[Vector; 4]) -> 
     best
 }
 
-#[derive(Clone, Copy)]
-struct Clipped {
-    point: Vector,
-    id: u32,
+/// The edge of `hull` whose normal points most against `direction`.
+fn incident_edge(hull: &Hull, direction: Vector) -> usize {
+    let mut edge = 0;
+    let mut least = dot(direction, hull.normals[0]);
+    for i in 1..hull.count {
+        let along = dot(direction, hull.normals[i]);
+        if along < least {
+            least = along;
+            edge = i;
+        }
+    }
+    edge
 }
 
-/// Keep the part of a segment on the inner side of a line, `dot(normal, v) <= offset`.
-fn clip(segment: [Clipped; 2], normal: Vector, offset: N, id: u32) -> Option<[Clipped; 2]> {
-    let d0 = dot(normal, segment[0].point) - offset;
-    let d1 = dot(normal, segment[1].point) - offset;
-    let mut out = [segment[0]; 2];
-    let mut count = 0;
-    if d0 <= N::ZERO {
-        out[count] = segment[0];
-        count += 1;
-    }
-    if d1 <= N::ZERO {
-        out[count] = segment[1];
-        count += 1;
-    }
-    if count == 1 && d0 != d1 {
-        let t = d0 / (d0 - d1);
-        out[count] = Clipped {
-            point: add(
-                segment[0].point,
-                scale(sub(segment[1].point, segment[0].point), t),
-            ),
-            id,
+fn feature(first: usize, second: usize, flip: bool) -> u32 {
+    let first = u32::try_from(first).expect("edge index");
+    let second = u32::try_from(second).expect("edge index");
+    first | (second << 4) | (u32::from(flip) << 12)
+}
+
+/// The closest points of two segments and where along each they lie, after Box2D 3.
+struct Closest {
+    first: Vector,
+    second: Vector,
+    along_first: N,
+    along_second: N,
+}
+
+fn closest(p1: Vector, q1: Vector, p2: Vector, q2: Vector) -> Closest {
+    let d1 = sub(q1, p1);
+    let d2 = sub(q2, p2);
+    let r = sub(p1, p2);
+    let dd1 = dot(d1, d1);
+    let dd2 = dot(d2, d2);
+    let rd1 = dot(r, d1);
+    let rd2 = dot(r, d2);
+    let tiny = N::literal(f32::EPSILON) * N::literal(f32::EPSILON);
+    let (f1, f2) = if dd1 < tiny || dd2 < tiny {
+        if dd1 >= tiny {
+            ((-rd1 / dd1).clamp(N::ZERO, N::ONE), N::ZERO)
+        } else if dd2 >= tiny {
+            (N::ZERO, (rd2 / dd2).clamp(N::ZERO, N::ONE))
+        } else {
+            (N::ZERO, N::ZERO)
+        }
+    } else {
+        let d12 = dot(d1, d2);
+        let denominator = dd1 * dd2 - d12 * d12;
+        let mut f1 = if denominator == N::ZERO {
+            N::ZERO
+        } else {
+            ((d12 * rd2 - rd1 * dd2) / denominator).clamp(N::ZERO, N::ONE)
         };
-        count += 1;
+        let mut f2 = (d12 * f1 + rd2) / dd2;
+        if f2 < N::ZERO {
+            f2 = N::ZERO;
+            f1 = (-rd1 / dd1).clamp(N::ZERO, N::ONE);
+        } else if f2 > N::ONE {
+            f2 = N::ONE;
+            f1 = ((d12 - rd1) / dd1).clamp(N::ZERO, N::ONE);
+        }
+        (f1, f2)
+    };
+    Closest {
+        first: add(p1, scale(d1, f1)),
+        second: add(p2, scale(d2, f2)),
+        along_first: f1,
+        along_second: f2,
     }
-    (count == 2).then_some(out)
 }
 
-fn boxes(
-    a: &[Vector; 4],
-    b: &[Vector; 4],
-    rotation_a: Rotation,
-    rotation_b: Rotation,
-    margin: N,
-) -> Manifold {
-    let (edge_a, gap_a) = farthest_edge(a, rotation_a, b);
-    if gap_a > margin {
+/// Two hulls, after Box2D 3's polygon collider: the axis of least overlap names a
+/// reference edge on one and an incident edge on the other; apart, a corner against a
+/// corner gets a normal between the two, and otherwise the incident edge is clipped to
+/// the reference edge's sides.
+fn hulls(a: &Hull, b: &Hull, margin: N) -> Manifold {
+    let radius = a.radius + b.radius;
+    let (edge_a, gap_a) = farthest_edge(a, b);
+    if gap_a > margin + radius {
         return Manifold::default();
     }
-    let (edge_b, gap_b) = farthest_edge(b, rotation_b, a);
-    if gap_b > margin {
+    let (edge_b, gap_b) = farthest_edge(b, a);
+    if gap_b > margin + radius {
         return Manifold::default();
     }
     // Prefer the first body's face unless the second's is clearly better.
-    let flip = gap_b > gap_a + N::literal(0.0005);
-    let (reference, rotation_r, edge, incident, rotation_i) = if flip {
-        (b, rotation_b, edge_b, a, rotation_a)
-    } else {
-        (a, rotation_a, edge_a, b, rotation_b)
-    };
-    let normal = edge_normal(rotation_r, edge);
-    let mut incident_edge = 0;
-    let mut least = dot(normal, edge_normal(rotation_i, 0));
-    for candidate in 1..4 {
-        let along = dot(normal, edge_normal(rotation_i, candidate));
-        if along < least {
-            least = along;
-            incident_edge = candidate;
+    let flip = gap_b > gap_a + CLIP_SLOP;
+    let (reference, edge, incident) = if flip { (b, edge_b, a) } else { (a, edge_a, b) };
+    let other_edge = incident_edge(incident, reference.normals[edge]);
+    let gap = gap_a.max(gap_b);
+    if gap > CLIP_SLOP {
+        let v11 = reference.points[edge];
+        let v12 = reference.points[(edge + 1) % reference.count];
+        let v21 = incident.points[other_edge];
+        let v22 = incident.points[(other_edge + 1) % incident.count];
+        let near = closest(v11, v12, v21, v22);
+        let ends = |f: N| f == N::ZERO || f == N::ONE;
+        if ends(near.along_first) && ends(near.along_second) {
+            // A corner against a corner.
+            let d = sub(near.second, near.first);
+            let distance = length(d);
+            if distance - radius > margin || distance == N::ZERO {
+                return Manifold::default();
+            }
+            let normal = scale(d, N::ONE / distance);
+            let on_reference = add(near.first, scale(normal, reference.radius));
+            let on_incident = sub(near.second, scale(normal, incident.radius));
+            let corner_first = usize::from(near.along_first == N::ONE);
+            let corner_second = usize::from(near.along_second == N::ONE);
+            let manifold = Manifold::one(
+                normal,
+                scale(add(on_reference, on_incident), half()),
+                distance - radius,
+                feature(
+                    (edge + corner_first) % reference.count,
+                    (other_edge + corner_second) % incident.count,
+                    flip,
+                ) | (1 << 13),
+            );
+            return if flip { manifold.flipped() } else { manifold };
         }
     }
-    let segment = [
-        Clipped {
-            point: incident[incident_edge],
-            id: 0,
-        },
-        Clipped {
-            point: incident[(incident_edge + 1) % 4],
-            id: 1,
-        },
-    ];
-    let start = reference[edge];
-    let end = reference[(edge + 1) % 4];
+    clip(reference, edge, incident, other_edge, flip, margin)
+}
+
+fn clip(
+    reference: &Hull,
+    edge: usize,
+    incident: &Hull,
+    other_edge: usize,
+    flip: bool,
+    margin: N,
+) -> Manifold {
+    let i11 = edge;
+    let i12 = (edge + 1) % reference.count;
+    let i21 = other_edge;
+    let i22 = (other_edge + 1) % incident.count;
+    let normal = reference.normals[i11];
+    let v11 = reference.points[i11];
+    let v12 = reference.points[i12];
+    let v21 = incident.points[i21];
+    let v22 = incident.points[i22];
     let tangent = vector(-normal.y, normal.x);
-    let Some(segment) = clip(segment, neg(tangent), -dot(tangent, start), 2) else {
-        return Manifold::default();
+    let lower1 = N::ZERO;
+    let upper1 = dot(sub(v12, v11), tangent);
+    // The incident edge runs against the tangent, since both hulls wind anticlockwise.
+    let upper2 = dot(sub(v21, v11), tangent);
+    let lower2 = dot(sub(v22, v11), tangent);
+    let span = upper2 - lower2;
+    let tiny = N::literal(f32::EPSILON);
+    if upper2 < lower1 || upper1 < lower2 || span <= tiny {
+        // The edges do not face each other: keep one point between their closest points.
+        let near = closest(v11, v12, v21, v22);
+        let separation = dot(sub(near.second, near.first), normal);
+        let gap = separation - reference.radius - incident.radius;
+        if gap > margin {
+            return Manifold::default();
+        }
+        let point = add(
+            near.second,
+            scale(normal, (reference.radius - incident.radius - separation) * half()),
+        );
+        let manifold = Manifold::one(normal, point, gap, feature(i11, i21, flip) | (1 << 14));
+        return if flip { manifold.flipped() } else { manifold };
+    }
+    let lerp = |from: Vector, to: Vector, t: N| add(from, scale(sub(to, from), t));
+    let lower = if lower2 < lower1 {
+        lerp(v22, v21, (lower1 - lower2) / span)
+    } else {
+        v22
     };
-    let Some(segment) = clip(segment, tangent, dot(tangent, end), 3) else {
-        return Manifold::default();
+    let upper = if upper2 > upper1 {
+        lerp(v22, v21, (upper1 - lower2) / span)
+    } else {
+        v21
     };
-    let front = dot(normal, start);
+    let separation_lower = dot(sub(lower, v11), normal);
+    let separation_upper = dot(sub(upper, v11), normal);
+    let r1 = reference.radius;
+    let r2 = incident.radius;
+    let radius = r1 + r2;
+    // Each point midway between the two surfaces.
+    let lower = add(lower, scale(normal, (r1 - r2 - separation_lower) * half()));
+    let upper = add(upper, scale(normal, (r1 - r2 - separation_upper) * half()));
+    let candidates = if flip {
+        [
+            (upper, separation_upper - radius, feature(i21, i12, true)),
+            (lower, separation_lower - radius, feature(i22, i11, true)),
+        ]
+    } else {
+        [
+            (lower, separation_lower - radius, feature(i11, i22, false)),
+            (upper, separation_upper - radius, feature(i12, i21, false)),
+        ]
+    };
     let mut manifold = Manifold {
         normal: if flip { neg(normal) } else { normal },
         ..Manifold::default()
     };
-    for clipped in segment {
-        let separation = dot(normal, clipped.point) - front;
+    for (point, separation, id) in candidates {
         if separation <= margin {
-            let feature = u32::try_from(edge).expect("edge index")
-                | (u32::try_from(incident_edge).expect("edge index") << 4)
-                | (clipped.id << 8)
-                | (u32::from(flip) << 12);
             manifold.points[manifold.count] = ManifoldPoint {
-                point: sub(clipped.point, scale(normal, separation * half())),
+                point,
                 separation,
-                feature,
+                feature: id | (1 << 15),
             };
             manifold.count += 1;
         }
     }
     manifold
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn n(value: f32) -> N {
+        N::literal(value)
+    }
+    fn v(x: f32, y: f32) -> Vector {
+        vector(n(x), n(y))
+    }
+    fn at(shape: BodyShape, x: f32, y: f32) -> Body {
+        Body::dynamic(shape, N::ONE).at(v(x, y))
+    }
+
+    #[test]
+    fn a_box_resting_on_a_box_has_two_points_and_an_upward_normal() {
+        let floor = at(BodyShape::Box { half: v(5.0, 0.5) }, 0.0, -0.5);
+        let block = at(BodyShape::Box { half: v(0.5, 0.5) }, 0.0, 0.49);
+        let m = collide(&floor, &block, n(0.02));
+        assert_eq!(m.count, 2);
+        assert_eq!(m.normal, v(0.0, 1.0));
+        for p in &m.points[..2] {
+            assert!((p.separation + n(0.01)).abs() < n(1e-5), "{:?}", p.separation);
+        }
+    }
+
+    #[test]
+    fn a_capsule_lying_on_a_box_has_two_points() {
+        let floor = at(BodyShape::Box { half: v(5.0, 0.5) }, 0.0, -0.5);
+        let capsule = at(
+            BodyShape::Capsule {
+                half_length: n(0.5),
+                radius: n(0.25),
+            },
+            0.0,
+            0.25,
+        );
+        let m = collide(&floor, &capsule, n(0.02));
+        assert_eq!(m.count, 2);
+        assert_eq!(m.normal, v(0.0, 1.0));
+        assert!(m.points[0].separation.abs() < n(1e-5));
+    }
+
+    #[test]
+    fn corners_apart_meet_along_the_line_between_them() {
+        let a = at(BodyShape::Box { half: v(0.5, 0.5) }, 0.0, 0.0);
+        let b = at(BodyShape::Box { half: v(0.5, 0.5) }, 1.5, 1.5);
+        let m = collide(&a, &b, n(1.0));
+        assert_eq!(m.count, 1);
+        assert!((m.normal.x - m.normal.y).abs() < n(1e-6));
+        assert!((m.points[0].separation - n(std::f32::consts::SQRT_2 * 0.5)).abs() < n(1e-5));
+    }
 }

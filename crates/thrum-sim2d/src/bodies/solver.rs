@@ -20,13 +20,17 @@ const SLOP: N = N::literal(0.005);
 /// Gap within which a pair keeps contact points before either moves.
 const SPECULATIVE: N = N::literal(0.02);
 /// Stiffness of a contact between two moving bodies, capped at a quarter of the sub-step rate.
-const CONTACT_HERTZ: N = N::literal(30.0);
+const CONTACT_HERTZ: N = N::literal(60.0);
 /// Damping ratio of a contact.
-const DAMPING_RATIO: N = N::literal(10.0);
+const DAMPING_RATIO: N = N::literal(20.0);
 /// Fastest an overlap is pushed apart, in units a second.
 const PUSH_OUT: N = N::literal(3.0);
 /// Below this speed of approach a pair does not bounce.
 const RESTITUTION_THRESHOLD: N = N::ONE;
+/// A body slower than this, in units a second at its rim, counts as still.
+const SLEEP_SPEED: N = N::literal(0.05);
+/// An island whose every body has been still this many seconds sleeps.
+const TIME_TO_SLEEP: N = N::literal(0.5);
 
 /// A step refused before it changed anything.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -108,9 +112,34 @@ struct Constraint {
     points: [Point; 2],
 }
 
+/// What the last step did, for tests, witnesses and costs. Not world state.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StepStats {
+    /// Dynamic bodies the step moved.
+    pub awake: usize,
+    /// Dynamic bodies that slept through it.
+    pub asleep: usize,
+    /// Contacts the solver solved.
+    pub solved: usize,
+    /// Bodies that fell asleep at its end.
+    pub slept: usize,
+    /// The deepest overlap of any solved contact at the end of the step, in units.
+    pub deepest: N,
+    /// Sleeping bodies it woke.
+    pub woke: usize,
+}
+
 /// Reusable work for [`BodyStep::step`]. Holds nothing a later tick depends on.
 pub struct BodyStep {
     order: Vec<usize>,
+    ids: Vec<StableId>,
+    /// Whether each body, by rank, moves this tick and so looks for pairs.
+    active: Vec<bool>,
+    /// Island parents, by rank.
+    parents: Vec<usize>,
+    /// Least time still in each island, by root rank.
+    least: Vec<N>,
+    stats: StepStats,
     circles: Vec<Circle>,
     margins: Vec<N>,
     index: Option<(N, CircleIndex)>,
@@ -144,6 +173,36 @@ fn relative(motion: &[Motion], (ra, rb): (usize, usize), point: &Point) -> Vecto
     )
 }
 
+fn root(parents: &mut [usize], mut rank: usize) -> usize {
+    while parents[rank] != rank {
+        let parent = parents[rank];
+        parents[rank] = parents[parent];
+        rank = parent;
+    }
+    rank
+}
+
+/// Join two islands. The lesser rank is the root, so islands do not depend on the order
+/// of joins.
+fn join(parents: &mut [usize], a: usize, b: usize) {
+    let (a, b) = (root(parents, a), root(parents, b));
+    if a != b {
+        parents[a.max(b)] = a.min(b);
+    }
+}
+
+/// A contact point's separation after the bodies have moved and turned by `a` and `b`.
+fn separation(a: &Motion, b: &Motion, normal: Vector, point: &Point) -> N {
+    let d = add(
+        sub(b.moved, a.moved),
+        sub(
+            b.turned.rotate(point.anchor_b),
+            a.turned.rotate(point.anchor_a),
+        ),
+    );
+    dot(d, normal) + point.base_separation
+}
+
 fn tangent(normal: Vector) -> Vector {
     vector(normal.y, -normal.x)
 }
@@ -153,6 +212,11 @@ impl BodyStep {
     pub fn new() -> Self {
         Self {
             order: Vec::new(),
+            ids: Vec::new(),
+            active: Vec::new(),
+            parents: Vec::new(),
+            least: Vec::new(),
+            stats: StepStats::default(),
             circles: Vec::new(),
             margins: Vec::new(),
             index: None,
@@ -211,19 +275,25 @@ impl BodyStep {
                 return Err(StepError::Duplicate(bodies[pair[0]].id));
             }
         }
+        for &index in &self.order {
+            if !bodies[index].body.is_finite() {
+                return Err(StepError::Body(bodies[index].id));
+            }
+        }
+        self.stats = StepStats::default();
+        self.ids.clear();
+        self.ids.extend(self.order.iter().map(|&index| bodies[index].id));
+        self.wake(bodies, contacts);
         let dt = settings.tick;
         self.circles.clear();
         self.margins.clear();
         for (rank, &index) in self.order.iter().enumerate() {
             let body = &bodies[index].body;
-            if !body.is_finite() {
-                return Err(StepError::Body(bodies[index].id));
-            }
             let bound = body.shape.bound();
-            let travel = if body.kind == BodyKind::Static {
-                N::ZERO
-            } else {
+            let travel = if self.active[rank] {
                 (length(body.linear) + body.angular.abs() * bound) * dt
+            } else {
+                N::ZERO
             };
             self.margins.push(travel);
             self.circles.push(Circle {
@@ -232,12 +302,20 @@ impl BodyStep {
                 radius: bound + travel + SPECULATIVE * half(),
             });
         }
-        let (_, index) = self.index.as_mut().expect("index made above");
-        index.build(&self.circles).map_err(|error| match error {
-            crate::QueryError::Body(slot) => StepError::Body(bodies[self.order[slot as usize]].id),
-            _ => StepError::Settings,
-        })?;
-        self.find_pairs(bodies);
+        self.candidates.clear();
+        if self.active.contains(&true) {
+            let (_, index) = self.index.as_mut().expect("index made above");
+            index.build(&self.circles).map_err(|error| match error {
+                crate::QueryError::Body(slot) => {
+                    StepError::Body(bodies[self.order[slot as usize]].id)
+                }
+                _ => StepError::Settings,
+            })?;
+            if bodies.iter().any(|entry| entry.body.asleep) {
+                self.wake_touched(bodies);
+            }
+            self.find_pairs(bodies);
+        }
         self.prepare(settings, bodies, contacts);
         self.solve(settings, bodies);
         self.report(settings, bodies, contacts, events);
@@ -245,7 +323,7 @@ impl BodyStep {
         for (rank, &index) in self.order.iter().enumerate() {
             let body = &mut bodies[index].body;
             let motion = &self.motions[rank];
-            if body.kind != BodyKind::Static {
+            if self.active[rank] {
                 body.position = add(body.position, motion.moved);
                 body.rotation = body.rotation.then(motion.turned);
                 body.linear = motion.linear;
@@ -254,19 +332,210 @@ impl BodyStep {
             body.force = Vector::default();
             body.torque = N::ZERO;
         }
+        self.sleep(settings, bodies, contacts);
         Ok(())
+    }
+
+    /// What the last step did.
+    pub fn stats(&self) -> StepStats {
+        self.stats
+    }
+
+    fn root(&mut self, rank: usize) -> usize {
+        root(&mut self.parents, rank)
+    }
+
+    /// Mark which bodies move this tick. A sleeping island wakes whole when a rule stirs
+    /// one of its bodies or a body one of them touched is gone.
+    fn wake(&mut self, bodies: &mut [BodyEntry], contacts: &Contacts) {
+        let count = self.order.len();
+        self.parents.clear();
+        self.parents.extend(0..count);
+        self.active.clear();
+        let mut sleepers = false;
+        for &index in &self.order {
+            let body = &bodies[index].body;
+            let moving = match body.kind {
+                BodyKind::Static => false,
+                BodyKind::Kinematic => body.linear != Vector::default() || body.angular != N::ZERO,
+                BodyKind::Dynamic => !body.asleep,
+            };
+            sleepers |= body.asleep;
+            self.active.push(moving);
+        }
+        if !sleepers {
+            return;
+        }
+        // Sleeping islands, from the pairs they kept: every pair two sleeping bodies keep
+        // had contact points when they fell asleep.
+        let order = &self.order;
+        let sleeping = |rank: usize| bodies[order[rank]].body.asleep;
+        let mut stirred = Vec::new();
+        for pair in &contacts.pairs {
+            let ids = &self.ids;
+            let rank = |id| ids.binary_search(&id).ok();
+            match (rank(pair.a), rank(pair.b)) {
+                (Some(a), Some(b)) => {
+                    if sleeping(a) && sleeping(b) {
+                        join(&mut self.parents, a, b);
+                    }
+                }
+                (Some(left), None) | (None, Some(left)) => {
+                    if sleeping(left) {
+                        stirred.push(left);
+                    }
+                }
+                (None, None) => {}
+            }
+        }
+        for (rank, &index) in self.order.iter().enumerate() {
+            if bodies[index].body.asleep && bodies[index].body.stirred() {
+                stirred.push(rank);
+            }
+        }
+        self.wake_islands(bodies, &stirred);
+    }
+
+    /// Wake every sleeping body in the islands of `ranks`.
+    fn wake_islands(&mut self, bodies: &mut [BodyEntry], ranks: &[usize]) {
+        if ranks.is_empty() {
+            return;
+        }
+        let mut roots: Vec<usize> = ranks.iter().map(|&rank| self.root(rank)).collect();
+        roots.sort_unstable();
+        roots.dedup();
+        for rank in 0..self.order.len() {
+            let body = &mut bodies[self.order[rank]].body;
+            if !body.asleep {
+                continue;
+            }
+            let root = self.root(rank);
+            if roots.binary_search(&root).is_ok() {
+                let body = &mut bodies[self.order[rank]].body;
+                body.wake();
+                self.active[rank] = true;
+                self.stats.woke += 1;
+            }
+        }
+    }
+
+    /// Wake each sleeping island a moving body reaches this tick.
+    fn wake_touched(&mut self, bodies: &mut [BodyEntry]) {
+        let (_, index) = self.index.as_ref().expect("index built");
+        let mut touched = Vec::new();
+        for rank in 0..self.order.len() {
+            if !self.active[rank] {
+                continue;
+            }
+            let body = &bodies[self.order[rank]].body;
+            let circle = self.circles[rank];
+            let order = &self.order;
+            let margins = &self.margins;
+            index
+                .overlap(circle.centre, circle.radius, |other| {
+                    let other_rank = other.slot as usize;
+                    let other_body = &bodies[order[other_rank]].body;
+                    if other_body.asleep {
+                        let margin = SPECULATIVE + margins[rank] + margins[other_rank];
+                        if collide(body, other_body, margin).count > 0 {
+                            touched.push(other_rank);
+                        }
+                    }
+                })
+                .expect("validated circles");
+        }
+        self.wake_islands(bodies, &touched);
+    }
+
+    /// Count each awake body's time still, and put to sleep each island whose every body
+    /// has been still long enough. Islands join dynamic bodies through touching pairs.
+    fn sleep(&mut self, settings: &Settings, bodies: &mut [BodyEntry], contacts: &Contacts) {
+        let count = self.order.len();
+        self.parents.clear();
+        self.parents.extend(0..count);
+        let dt = settings.tick;
+        let mut awake = 0;
+        for (rank, &index) in self.order.iter().enumerate() {
+            let body = &mut bodies[index].body;
+            if body.kind != BodyKind::Dynamic {
+                continue;
+            }
+            if body.asleep {
+                self.stats.asleep += 1;
+                continue;
+            }
+            awake += 1;
+            let bound = body.shape.bound();
+            let motion = &self.motions[rank];
+            let speed = length(body.linear) + bound * body.angular.abs();
+            let shift = (length(motion.moved) + bound * motion.turned.sin.abs()) / dt * half();
+            let still = speed.max(shift) < SLEEP_SPEED;
+            body.set_still_for(if still {
+                (body.still_for() + dt).min(TIME_TO_SLEEP)
+            } else {
+                N::ZERO
+            });
+        }
+        self.stats.awake = awake;
+        if awake == 0 {
+            return;
+        }
+        // A pair with contact points, touching or about to, joins two dynamic bodies into one
+        // island, as Box2D 3's speculative contacts do: a body resting a hair from a pile
+        // sleeps and wakes with it.
+        for c in &self.constraints {
+            let (a, b) = (c.a, c.b);
+            let kind = |rank: usize| bodies[self.order[rank]].body.kind;
+            let touching = || {
+                contacts
+                    .pairs
+                    .binary_search_by_key(&(self.ids[a], self.ids[b]), |pair| (pair.a, pair.b))
+                    .is_ok_and(|at| contacts.pairs[at].touching)
+            };
+            match (kind(a), kind(b)) {
+                (BodyKind::Dynamic, BodyKind::Dynamic) => join(&mut self.parents, a, b),
+                // A body a moving kinematic body touches is kept awake.
+                (BodyKind::Kinematic, BodyKind::Dynamic) if self.active[a] && touching() => {
+                    bodies[self.order[b]].body.set_still_for(N::ZERO);
+                }
+                (BodyKind::Dynamic, BodyKind::Kinematic) if self.active[b] && touching() => {
+                    bodies[self.order[a]].body.set_still_for(N::ZERO);
+                }
+                _ => {}
+            }
+        }
+        self.least.clear();
+        self.least.resize(count, TIME_TO_SLEEP);
+        for rank in 0..count {
+            let body = &bodies[self.order[rank]].body;
+            if body.kind == BodyKind::Dynamic && !body.asleep {
+                let root = self.root(rank);
+                self.least[root] = self.least[root].min(body.still_for());
+            }
+        }
+        for rank in 0..count {
+            let body = &bodies[self.order[rank]].body;
+            if body.kind != BodyKind::Dynamic || body.asleep {
+                continue;
+            }
+            let root = self.root(rank);
+            if self.least[root] >= TIME_TO_SLEEP {
+                bodies[self.order[rank]].body.fall_asleep();
+                self.stats.slept += 1;
+            }
+        }
     }
 
     fn find_pairs(&mut self, bodies: &[BodyEntry]) {
         let (_, index) = self.index.as_ref().expect("index built");
-        self.candidates.clear();
         for (rank, &body_index) in self.order.iter().enumerate() {
-            let body = &bodies[body_index].body;
-            if body.kind == BodyKind::Static {
+            if !self.active[rank] {
                 continue;
             }
+            let body = &bodies[body_index].body;
             let circle = self.circles[rank];
             let order = &self.order;
+            let active = &self.active;
             let candidates = &mut self.candidates;
             index
                 .overlap(circle.centre, circle.radius, |other| {
@@ -276,7 +545,7 @@ impl BodyStep {
                     }
                     let other_kind = bodies[order[other_rank]].body.kind;
                     let dynamic = body.kind == BodyKind::Dynamic || other_kind == BodyKind::Dynamic;
-                    let once = other_kind == BodyKind::Static || other_rank > rank;
+                    let once = !active[other_rank] || other_rank > rank;
                     if dynamic && once {
                         candidates.push((rank.min(other_rank), rank.max(other_rank)));
                     }
@@ -293,9 +562,9 @@ impl BodyStep {
         let moving_soft = Soft::new(hertz, DAMPING_RATIO, h);
         let fixed_soft = Soft::new(hertz * N::from_i32(2), DAMPING_RATIO, h);
         self.motions.clear();
-        for &index in &self.order {
+        for (rank, &index) in self.order.iter().enumerate() {
             let body = &bodies[index].body;
-            let still = body.kind == BodyKind::Static;
+            let still = !self.active[rank];
             self.motions.push(Motion {
                 linear: if still {
                     Vector::default()
@@ -314,6 +583,9 @@ impl BodyStep {
         for &(rank_a, rank_b) in &self.candidates {
             let entry_a = &bodies[self.order[rank_a]];
             let entry_b = &bodies[self.order[rank_b]];
+            if entry_a.body.asleep || entry_b.body.asleep {
+                continue;
+            }
             let margin = SPECULATIVE + self.margins[rank_a] + self.margins[rank_b];
             let manifold: Manifold = collide(&entry_a.body, &entry_b.body, margin);
             if manifold.count == 0 {
@@ -426,10 +698,15 @@ impl BodyStep {
         let h = settings.tick / substeps;
         let inverse_h = substeps / settings.tick;
         let gravity = settings.gravity;
-        for _ in 0..settings.substeps {
+        self.stats.solved = self
+            .constraints
+            .iter()
+            .map(|constraint| constraint.count)
+            .sum();
+        for substep in 0..settings.substeps {
             for (rank, &index) in self.order.iter().enumerate() {
                 let body = &bodies[index].body;
-                if body.kind != BodyKind::Dynamic {
+                if body.kind != BodyKind::Dynamic || !self.active[rank] {
                     continue;
                 }
                 let motion = &mut self.motions[rank];
@@ -453,16 +730,16 @@ impl BodyStep {
                     apply(&mut self.motions, (c.a, c.b), point, impulse);
                 }
             }
-            self.solve_contacts(inverse_h, true);
-            for (rank, &index) in self.order.iter().enumerate() {
-                if bodies[index].body.kind == BodyKind::Static {
+            self.solve_contacts(inverse_h, true, substep % 2 == 1);
+            for rank in 0..self.order.len() {
+                if !self.active[rank] {
                     continue;
                 }
                 let motion = &mut self.motions[rank];
                 motion.moved = add(motion.moved, scale(motion.linear, h));
                 motion.turned = motion.turned.advance(h * motion.angular);
             }
-            self.solve_contacts(inverse_h, false);
+            self.solve_contacts(inverse_h, false, substep % 2 == 1);
             for c in &mut self.constraints {
                 for point in &mut c.points[..c.count] {
                     point.total_impulse = point.total_impulse + point.normal_impulse;
@@ -472,19 +749,16 @@ impl BodyStep {
         self.restitution();
     }
 
-    fn solve_contacts(&mut self, inverse_h: N, bias: bool) {
+    /// Solve each contact once. `turn` alternates the order of a pair's two points from
+    /// one sub-step to the next, so a box on two points does not lean toward the first.
+    fn solve_contacts(&mut self, inverse_h: N, bias: bool, turn: bool) {
         let motions = &mut self.motions;
         for c in &mut self.constraints {
             let (a, b) = (motions[c.a], motions[c.b]);
-            for point in &mut c.points[..c.count] {
-                let d = add(
-                    sub(b.moved, a.moved),
-                    sub(
-                        b.turned.rotate(point.anchor_b),
-                        a.turned.rotate(point.anchor_a),
-                    ),
-                );
-                let separation = dot(d, c.normal) + point.base_separation;
+            let order: [usize; 2] = if turn && c.count == 2 { [1, 0] } else { [0, 1] };
+            for &slot in &order[..c.count] {
+                let point = &mut c.points[slot];
+                let separation = separation(&a, &b, c.normal, point);
                 let (velocity_bias, mass_scale, impulse_scale) = if separation > N::ZERO {
                     (separation * inverse_h, N::ONE, N::ZERO)
                 } else if bias {
@@ -506,7 +780,8 @@ impl BodyStep {
                 apply(motions, (c.a, c.b), point, scale(c.normal, applied));
             }
             let t = tangent(c.normal);
-            for point in &mut c.points[..c.count] {
+            for &slot in &order[..c.count] {
+                let point = &mut c.points[slot];
                 let speed = dot(relative(motions, (c.a, c.b), point), t);
                 let limit = c.friction * point.normal_impulse;
                 let total =
@@ -552,7 +827,21 @@ impl BodyStep {
     ) {
         self.pairs.clear();
         let mut old = contacts.pairs.iter().peekable();
-        let end = |pair: &Pair, events: &mut Vec<ContactEvent>| {
+        // A pair neither of whose bodies moves this tick is kept as it was.
+        let mut kept_pairs = std::mem::take(&mut self.pairs);
+        let (ids, active) = (&self.ids, &self.active);
+        let dormant = |pair: &Pair| {
+            let rank = |id| ids.binary_search(&id).ok();
+            match (rank(pair.a), rank(pair.b)) {
+                (Some(a), Some(b)) => !active[a] && !active[b],
+                _ => false,
+            }
+        };
+        let end = |pair: &Pair, events: &mut Vec<ContactEvent>, kept: &mut Vec<Pair>| {
+            if dormant(pair) {
+                kept.push(*pair);
+                return;
+            }
             if pair.touching {
                 events.push(ContactEvent {
                     kind: ContactEventKind::End,
@@ -573,10 +862,14 @@ impl BodyStep {
                 if (pair.a, pair.b) == (a, b) {
                     was = pair.touching;
                 } else {
-                    end(pair, events);
+                    end(pair, events, &mut kept_pairs);
                 }
             }
             let points = &c.points[..c.count];
+            for point in points {
+                let overlap = -separation(&self.motions[c.a], &self.motions[c.b], c.normal, point);
+                self.stats.deepest = self.stats.deepest.max(overlap);
+            }
             let impulse = points
                 .iter()
                 .fold(N::ZERO, |sum, point| sum + point.total_impulse);
@@ -612,7 +905,7 @@ impl BodyStep {
                     tangent_impulse: point.tangent_impulse,
                 };
             }
-            self.pairs.push(Pair {
+            kept_pairs.push(Pair {
                 a,
                 b,
                 touching,
@@ -621,7 +914,8 @@ impl BodyStep {
             });
         }
         for pair in old {
-            end(pair, events);
+            end(pair, events, &mut kept_pairs);
         }
+        self.pairs = kept_pairs;
     }
 }

@@ -285,7 +285,12 @@ fn each_pair_reports_begin_presses_and_end_in_pair_order() {
     }
     assert!(begins >= 6 && ends >= 3, "begins {begins}, ends {ends}");
     assert_eq!(begins - ends, 3, "every ball rests on the floor at the end");
-    assert!(presses > 300);
+    // The balls press each tick until they rest; a pile that sleeps presses nothing (WP12).
+    assert!(presses > 60, "presses {presses}");
+    assert!(
+        (2..=4).all(|id| scene.body(id).is_asleep()),
+        "the resting balls sleep"
+    );
 }
 
 #[test]

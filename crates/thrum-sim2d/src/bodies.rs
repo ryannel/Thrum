@@ -1,4 +1,5 @@
-//! Rigid bodies in 2D: circles and boxes that fall, bounce, slide, roll and rest.
+//! Rigid bodies in 2D: circles, boxes, capsules and convex polygons that fall, bounce,
+//! slide, roll, rest and sleep.
 //!
 //! [`BodyStep::step`] advances every body one tick with a soft-constraint solver after
 //! Box2D 3's soft step. Every operation on a body's state is the profile's, so the step
@@ -23,9 +24,11 @@ use thrum_core::{
 mod collide;
 mod contacts;
 mod math;
+mod shape;
 mod solver;
 pub use contacts::{ContactEvent, ContactEventKind, Contacts};
-pub use solver::{BodyStep, StepError};
+pub use shape::{BodyShape, MAX_POLYGON_POINTS, Polygon, ShapeError};
+pub use solver::{BodyStep, StepError, StepStats};
 
 use math::{add, cross, dot, length, scale, sub, vector};
 
@@ -38,54 +41,6 @@ pub enum BodyKind {
     Kinematic,
     /// Has mass and moves under gravity, forces and contacts.
     Dynamic,
-}
-
-/// A body's one shape, centred on its position.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum BodyShape {
-    /// A circle of a positive radius.
-    Circle {
-        /// Radius.
-        radius: N,
-    },
-    /// A box with positive half extents along the body's own axes.
-    Box {
-        /// Half width and half height.
-        half: Vector,
-    },
-}
-
-impl BodyShape {
-    /// The radius of the circle about the centre that holds the shape.
-    pub fn bound(self) -> N {
-        match self {
-            Self::Circle { radius } => radius,
-            Self::Box { half } => length(half),
-        }
-    }
-    fn valid(self) -> bool {
-        let fine = |n: N| n.is_finite() && n > N::ZERO && n <= N::from_i32(1 << 20);
-        match self {
-            Self::Circle { radius } => fine(radius),
-            Self::Box { half } => fine(half.x) && fine(half.y),
-        }
-    }
-    /// Mass and rotational inertia about the centre for a density.
-    fn mass(self, density: N) -> (N, N) {
-        match self {
-            Self::Circle { radius } => {
-                let mass = density * N::literal(std::f32::consts::PI) * radius * radius;
-                (mass, mass * radius * radius * math::half())
-            }
-            Self::Box { half } => {
-                let mass = density * N::from_i32(4) * half.x * half.y;
-                (
-                    mass,
-                    mass * (half.x * half.x + half.y * half.y) / N::from_i32(3),
-                )
-            }
-        }
-    }
 }
 
 /// A body's turn as a unit pair: the cosine and sine of its angle.
@@ -192,6 +147,10 @@ pub struct Body {
     pub force: Vector,
     /// Torque to apply in the next step, cleared by it.
     pub torque: N,
+    /// Whether the body sleeps: the step skips it until something wakes its island.
+    asleep: bool,
+    /// Seconds the body has moved slowly enough to sleep.
+    still_for: N,
 }
 
 impl Body {
@@ -218,35 +177,42 @@ impl Body {
             gravity_scale: N::ONE,
             force: Vector::default(),
             torque: N::ZERO,
+            asleep: false,
+            still_for: N::ZERO,
         }
+    }
+    /// A body of a kind, refused by name if its shape or density cannot make one.
+    ///
+    /// # Errors
+    /// A size or the density is not positive and finite. A polygon is refused when it is
+    /// made, by [`BodyShape::polygon`].
+    pub fn try_new(kind: BodyKind, shape: BodyShape, density: N) -> Result<Self, ShapeError> {
+        shape.check()?;
+        if !(density.is_finite() && density > N::ZERO) {
+            return Err(ShapeError::NotPositive);
+        }
+        Ok(Self::new(kind, shape, density))
     }
     /// A dynamic body whose mass and inertia follow from its shape and a positive density.
     ///
     /// # Panics
-    /// The shape or the density is not positive and finite.
+    /// The shape or the density is not positive and finite; [`Body::try_new`] refuses instead.
     pub fn dynamic(shape: BodyShape, density: N) -> Self {
-        assert!(shape.valid(), "body shape must be positive and finite");
-        assert!(
-            density.is_finite() && density > N::ZERO,
-            "density must be positive"
-        );
-        Self::new(BodyKind::Dynamic, shape, density)
+        Self::try_new(BodyKind::Dynamic, shape, density).expect("a dynamic body")
     }
     /// A body that never moves.
     ///
     /// # Panics
-    /// The shape is not positive and finite.
+    /// The shape is not positive and finite; [`Body::try_new`] refuses instead.
     pub fn fixed(shape: BodyShape) -> Self {
-        assert!(shape.valid(), "body shape must be positive and finite");
-        Self::new(BodyKind::Static, shape, N::ONE)
+        Self::try_new(BodyKind::Static, shape, N::ONE).expect("a static body")
     }
     /// A body a rule moves by its velocity, which pushes and is never pushed.
     ///
     /// # Panics
-    /// The shape is not positive and finite.
+    /// The shape is not positive and finite; [`Body::try_new`] refuses instead.
     pub fn kinematic(shape: BodyShape) -> Self {
-        assert!(shape.valid(), "body shape must be positive and finite");
-        Self::new(BodyKind::Kinematic, shape, N::ONE)
+        Self::try_new(BodyKind::Kinematic, shape, N::ONE).expect("a kinematic body")
     }
     /// Place the body.
     pub fn at(mut self, position: Vector) -> Self {
@@ -303,8 +269,40 @@ impl Body {
     pub(crate) fn inverse_inertia(&self) -> N {
         self.inverse_inertia
     }
-    /// Change velocity at once by an impulse through the centre. A dynamic body only.
+    /// Whether the body sleeps. A sleeping body has no velocity and the step skips it.
+    pub fn is_asleep(&self) -> bool {
+        self.asleep
+    }
+    /// Wake the body, and with it in the next step every body its island holds. A rule
+    /// that moves or turns a sleeping body itself calls this; applying an impulse or a
+    /// force, or giving it a velocity, wakes it without.
+    pub fn wake(&mut self) {
+        self.asleep = false;
+        self.still_for = N::ZERO;
+    }
+    pub(crate) fn fall_asleep(&mut self) {
+        self.asleep = true;
+        self.linear = Vector::default();
+        self.angular = N::ZERO;
+    }
+    pub(crate) fn still_for(&self) -> N {
+        self.still_for
+    }
+    pub(crate) fn set_still_for(&mut self, seconds: N) {
+        self.still_for = seconds;
+    }
+    /// Whether a rule changed a sleeping body in a way the step can see: a velocity, a
+    /// force or a torque.
+    pub(crate) fn stirred(&self) -> bool {
+        self.linear != Vector::default()
+            || self.angular != N::ZERO
+            || self.force != Vector::default()
+            || self.torque != N::ZERO
+    }
+    /// Change velocity at once by an impulse through the centre, and wake the body. A
+    /// dynamic body only.
     pub fn apply_impulse(&mut self, impulse: Vector) {
+        self.wake();
         self.linear = add(self.linear, scale(impulse, self.inverse_mass));
     }
     /// Change velocity at once by an impulse at a world point, which also turns the body.
@@ -315,6 +313,7 @@ impl Body {
     }
     /// Add a force through the centre for the next step.
     pub fn apply_force(&mut self, force: Vector) {
+        self.wake();
         self.force = add(self.force, force);
     }
     /// Add a force at a world point for the next step.
@@ -385,16 +384,7 @@ fn kind_code(kind: BodyKind) -> u8 {
 impl StateEncode for Body {
     fn encode(&self, digest: &mut Digest<'_>) {
         kind_code(self.kind).encode(digest);
-        match self.shape {
-            BodyShape::Circle { radius } => {
-                0_u8.encode(digest);
-                radius.encode(digest);
-            }
-            BodyShape::Box { half } => {
-                1_u8.encode(digest);
-                half.encode(digest);
-            }
-        }
+        self.shape.encode(digest);
         self.inverse_mass.encode(digest);
         self.inverse_inertia.encode(digest);
         self.position.encode(digest);
@@ -409,6 +399,8 @@ impl StateEncode for Body {
         self.gravity_scale.encode(digest);
         self.force.encode(digest);
         self.torque.encode(digest);
+        self.asleep.encode(digest);
+        self.still_for.encode(digest);
     }
 }
 
@@ -420,15 +412,7 @@ impl StateDecode for Body {
             2 => BodyKind::Dynamic,
             _ => return Err(StateDecodeError::Invalid),
         };
-        let shape = match u8::decode(reader)? {
-            0 => BodyShape::Circle {
-                radius: N::decode(reader)?,
-            },
-            1 => BodyShape::Box {
-                half: Vector::decode(reader)?,
-            },
-            _ => return Err(StateDecodeError::Invalid),
-        };
+        let shape = BodyShape::decode(reader)?;
         let body = Self {
             kind,
             shape,
@@ -448,11 +432,14 @@ impl StateDecode for Body {
             gravity_scale: N::decode(reader)?,
             force: Vector::decode(reader)?,
             torque: N::decode(reader)?,
+            asleep: bool::decode(reader)?,
+            still_for: N::decode(reader)?,
         };
         let turn = body.rotation.cos * body.rotation.cos + body.rotation.sin * body.rotation.sin;
         let moving = kind == BodyKind::Dynamic;
-        if !shape.valid()
-            || !body.is_finite()
+        if !body.is_finite()
+            || (body.asleep && !moving)
+            || body.still_for < N::ZERO
             || (turn - N::ONE).abs() > N::ONE / N::from_i32(1024)
             || (moving != (body.inverse_mass > N::ZERO))
             || body.inverse_mass < N::ZERO
