@@ -200,7 +200,14 @@ fn undrawable_skies_are_refused_by_field() {
 #[test]
 fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
     use super::{DisplayOverlay, FrameLighting, Reconstruction, STILL, SceneSource, SkyScene};
+    let samples = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&samples);
     let game = SkyGame::new(Controls::new(), CAMERA, |_, _| {})
+        .with_endpoint_aerosol(move |source, phase| {
+            assert_eq!(source.tick, 8);
+            recorded.lock().unwrap().push(phase);
+            thrum_render::atmosphere::Aerosol::new(0.0001, phase).unwrap()
+        })
         .with_endpoint_sky(|source, phase, sky| {
             assert_eq!(source.tick, 8);
             sky.camera.position[1] += phase;
@@ -218,6 +225,7 @@ fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
     let scene = SkyScene {
         stars: game.stars,
         sky: sky(0.0, 0.0),
+        presentation_aerosol: game.presentation_aerosol,
         presentation_sky: game.presentation_sky,
         render_control: None,
         scene_controls: None,
@@ -246,6 +254,7 @@ fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
     let FrameLighting::Atmosphere(world) = view.lighting else {
         panic!("expected daylight")
     };
+    assert_eq!(*samples.lock().unwrap(), [0.25, 0.75, 1.0]);
     assert!(close(world.toward_sun(), [0., 1., 0.]));
 }
 

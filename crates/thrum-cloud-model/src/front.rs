@@ -4,6 +4,7 @@
 mod ascent;
 mod cirrus;
 mod deck;
+mod haze;
 mod ice;
 mod mixed;
 mod outflow;

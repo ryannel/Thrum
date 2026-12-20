@@ -67,6 +67,22 @@ struct PublishedWeather {
 }
 
 impl WeatherPublisher {
+    /// Read the clear-air aerosol of the last published weather. The
+    /// atmosphere supplies the gas extinction at 550 nm, in inverse metres.
+    /// Returns none before publication or for an incompatible gas profile.
+    #[must_use]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded by the committed range and slope"
+    )]
+    pub fn aerosol(&self, gas: f64) -> Option<thrum_render::atmosphere::Aerosol> {
+        let publication = self.0.lock().ok()?;
+        let air = publication.state.as_ref()?.ground();
+        let extinction = thrum_cloud_model::aerosol_extinction(air.visual_range(), gas).ok()?;
+        thrum_render::atmosphere::Aerosol::new(extinction as f32, air.angstrom_exponent() as f32)
+            .ok()
+    }
+
     /// Publish the weather from one committed tick.
     /// # Errors
     /// Refuses an unavailable mailbox.

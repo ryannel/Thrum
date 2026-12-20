@@ -538,6 +538,7 @@ enum OverlayAir {
 pub struct SkyScene {
     sky: Sky,
     stars: Option<Stars>,
+    presentation_aerosol: Option<PresentationAerosol>,
     presentation_sky: Option<PresentationSky>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     render_control: Option<(f32, RenderControlUpdate)>,
@@ -563,6 +564,17 @@ impl std::fmt::Debug for Stars {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Stars")
             .field("count", &self.catalogue.len())
+            .finish_non_exhaustive()
+    }
+}
+
+struct PresentationAerosol(
+    Box<dyn Fn(SourceTick, f32) -> thrum_render::atmosphere::Aerosol + Send>,
+);
+
+impl std::fmt::Debug for PresentationAerosol {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PresentationAerosol")
             .finish_non_exhaustive()
     }
 }
@@ -640,22 +652,7 @@ impl SceneSource<SourceTick> for SkyScene {
             Some(published) => published,
             None => sky.lighting(self.nightglow)?,
         };
-        let lighting = match (lighting, self.sky_overlay) {
-            (FrameLighting::Atmosphere(frame), Some(OverlayAir::Spatial)) => {
-                FrameLighting::Atmosphere(
-                    frame.with_view_volume().with_overlay_exposure_adaptation(),
-                )
-            }
-            (FrameLighting::Atmosphere(frame), Some(OverlayAir::Medium(aerosol))) => {
-                FrameLighting::Atmosphere(
-                    frame
-                        .with_aerosol(aerosol)
-                        .with_view_volume_medium(1)
-                        .with_overlay_exposure_adaptation(),
-                )
-            }
-            (lighting, _) => lighting,
-        };
+        let lighting = self.air(lighting, source, alpha);
         let view = match lighting {
             // A flat incident-light meter, darkened below daylight so twilight reads dim.
             FrameLighting::Atmosphere(_) => view
@@ -695,6 +692,28 @@ impl SceneSource<SourceTick> for SkyScene {
             _ => view,
         };
         Ok(SceneFrame { view, lighting })
+    }
+}
+
+impl SkyScene {
+    fn air(&self, lighting: FrameLighting, source: SourceTick, alpha: f32) -> FrameLighting {
+        let FrameLighting::Atmosphere(mut frame) = lighting else {
+            return lighting;
+        };
+        if let Some(sample) = &self.presentation_aerosol {
+            frame = frame.with_aerosol((sample.0)(source, alpha));
+        } else if let Some(OverlayAir::Medium(fixed)) = self.sky_overlay {
+            frame = frame.with_aerosol(fixed);
+        }
+        FrameLighting::Atmosphere(match self.sky_overlay {
+            Some(OverlayAir::Spatial) => {
+                frame.with_view_volume().with_overlay_exposure_adaptation()
+            }
+            Some(OverlayAir::Medium(_)) => frame
+                .with_view_volume_medium(1)
+                .with_overlay_exposure_adaptation(),
+            Some(OverlayAir::Average) | None => frame,
+        })
     }
 }
 
@@ -784,6 +803,7 @@ pub struct SkyGame {
     stars: Option<Stars>,
     tick_duration: Option<Duration>,
     fixed_update: Option<FixedUpdate>,
+    presentation_aerosol: Option<PresentationAerosol>,
     presentation_sky: Option<PresentationSky>,
     meter_medium: Option<MeterMedium>,
     sampling: SkySampling,
@@ -986,6 +1006,7 @@ impl SkyGame {
             stars: None,
             tick_duration: None,
             fixed_update: None,
+            presentation_aerosol: None,
             presentation_sky: None,
             meter_medium: None,
             sampling: SkySampling::Spatial,
@@ -1281,6 +1302,18 @@ impl SkyGame {
         sample: impl Fn(SourceTick, f32, &mut Sky) + Send + 'static,
     ) -> Self {
         self.presentation_sky = Some(PresentationSky(Box::new(sample)));
+        self
+    }
+
+    /// Sample clear air at the same endpoint as the camera. This replaces
+    /// the fixed aerosol, leaving the published Sun and any local medium
+    /// provider intact. The sampler must be ready at scene preparation.
+    #[must_use]
+    pub fn with_endpoint_aerosol(
+        mut self,
+        sample: impl Fn(SourceTick, f32) -> thrum_render::atmosphere::Aerosol + Send + 'static,
+    ) -> Self {
+        self.presentation_aerosol = Some(PresentationAerosol(Box::new(sample)));
         self
     }
 
@@ -1743,6 +1776,7 @@ impl SkyGame {
             SkyScene {
                 sky: self.sky,
                 stars: self.stars.take(),
+                presentation_aerosol: self.presentation_aerosol.take(),
                 presentation_sky: self.presentation_sky.take(),
                 render_control,
                 scene_controls,

@@ -4,6 +4,7 @@
 
 use super::{Scene, Selection, front_contribution};
 use crate::shore::Site;
+mod haze;
 mod mist;
 mod night;
 pub(crate) mod pass;
@@ -549,6 +550,7 @@ impl Passage {
             f64::from(self.start)
         };
         let mut state = State::new(forcing.parameters, 2.0, 0)?.with_steady_history(age)?;
+        state.set_ground(haze::initial(forcing.air)?);
         if self.local_mist() {
             self.start_air(&mut state, surface)?;
         }
@@ -700,10 +702,15 @@ impl Passage {
             let input = shade.input();
             let contribution = front_contribution(shade, source)?;
             let publish = input.publisher();
+            publish.publish(Arc::new(state.clone()))?;
+            let air = publish.clone();
             scene.game = scene
                 .game
                 .with_overcast_adaptation()
                 .with_shadowed_sky_overlay()
+                .with_endpoint_aerosol(move |_, _| {
+                    air.aerosol(haze::GAS).expect("published clear air")
+                })
                 .with_sun_optical_depth(provider)
                 .and_fixed_update(move |tick, step| {
                     if tick != 0 {

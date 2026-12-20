@@ -1289,6 +1289,11 @@ visual range is defined at 550 nm, so it depends on the amount alone. The defaul
 lag the profile declares; at the defaults their bytes are today's. Changing either is a recomputation of
 contents, like the Sun moving, and does not move the environment epoch. A weather provider supplies both;
 without one a scene sets them.
+`SkyGame::with_endpoint_aerosol` takes these from the weather publication as the camera is
+sampled, including at preparation. The aerosol replaces any fixed pair before the frame
+declares the view volume. It updates incident irradiance while retaining the published
+Sun, local medium and exposure policy. The water passages exercise this with the same
+incoming air that feeds mist, including the dry and damp controls of `drift`.
 
 What the kind does was measured before WP7 was built, with the module's own f64 reference sky in all orders of
 scattering ([the haze-kind check](../../../.orchestrate/evidence/ATMOSPHERE/haze-kind-check.md)). At a fixed visual range,

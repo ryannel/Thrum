@@ -345,6 +345,7 @@ impl Passage {
             wind,
             ..state.parameters()
         })?;
+        super::haze::change(state, air)?;
         let (source, fetch) = forcing.surface.ok_or(WeatherError::Invalid)?;
         state
             .ground_mut()
@@ -410,9 +411,14 @@ impl Passage {
         let provider = shade.provider()?;
         let input = shade.input();
         let publish = input.publisher();
+        publish.publish(Arc::new(state.clone()))?;
+        let air = publish.clone();
         let game = scene
             .game
             .with_sky_overlay(Some(Aerosol::default()))
+            .with_endpoint_aerosol(move |_, _| {
+                air.aerosol(super::haze::GAS).expect("published clear air")
+            })
             .with_sun_optical_depth(provider)
             .and_fixed_update_endpoint(move |endpoint, step| {
                 let tick = endpoint.tick;

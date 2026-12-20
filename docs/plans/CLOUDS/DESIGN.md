@@ -5017,6 +5017,17 @@ near the camera and this module's trace beyond it.
   extinction at 550 nm that module takes, and passes the exponent as it is. The visual range is defined at
   550 nm, so the exponent does not change it or any answer of the query. Tying the exponent to the state's
   moisture is the game's choice; the model does not tie them.
+  The water passages opt in. `Sounding::aerosol_growth` solves the
+  [κ-Köhler equilibrium](https://acp.copernicus.org/articles/7/1961/2007/) for the incoming
+  temperature and dew point using the parcel vapour curve. Keeping curvature bounds the wet
+  radius at saturation. The passages prescribe one background population across the lake and
+  coast, dry radius 100 nm and κ = 0.3. Approximate dry extinction by the sum of mean scattering
+  and absorption at [Hyytiälä](https://acp.copernicus.org/articles/11/4445/2011/), 20.1 per
+  million metres at 550 nm. Scale by the square of the radius ratio and divide the dry
+  exponent 1.5 by that ratio. These are optical approximations for a mixed population.
+  Local condensate stays in the volume. A wind shift changes both clear-air targets through
+  the existing ramp. `WeatherPublisher::aerosol` reads the committed values for the same
+  [sky, light and reflections](../ATMOSPHERE/DESIGN.md#the-view-volume-haze-fog-and-light-near-the-camera) at each endpoint.
 - **The query.** A point query also answers, for any world point at any height: the condensate's extinction in
   m⁻¹, the visual range there (3.912 over the extinction of condensate and haze together), and through the
   model's f64 reference the optical depth between any two points, which is the integral of that extinction

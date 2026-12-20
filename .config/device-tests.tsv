@@ -588,6 +588,7 @@ thrum-cloud-model	front::ascent::tests::entraining_wind_follows_the_parcel_below
 thrum-cloud-model	front::deck::rolls::tests::a_rising_centre_returns_its_air_on_the_flanks	cpu	workspace	crates/thrum-cloud-model/src/front/deck/rolls.rs
 thrum-cloud-model	front::deck::rolls::tests::transported_rolls_turn_around_their_own_centres	cpu	workspace	crates/thrum-cloud-model/src/front/deck/rolls.rs
 thrum-cloud-model	front::deck::tests::the_last_wet_column_spans_a_whole_slant_path	cpu	workspace	crates/thrum-cloud-model/src/front/deck.rs
+thrum-cloud-model	front::haze::tests::growth_is_bounded_at_saturation_and_changes_with_the_inflow	cpu	workspace	crates/thrum-cloud-model/src/front/haze.rs
 thrum-cloud-model	front::ice::tests::the_analytic_anvil_matches_a_search_over_release_age	cpu	workspace	crates/thrum-cloud-model/src/front/ice.rs
 thrum-cloud-model	front::moisture::tests::only_excess_condensate_falls_out_and_saturated_air_cannot_evaporate_more	cpu	workspace	crates/thrum-cloud-model/src/front/moisture.rs
 thrum-cloud-model	front::moisture::tests::saturation_spans_water_and_ice	cpu	workspace	crates/thrum-cloud-model/src/front/moisture.rs
@@ -3137,6 +3138,7 @@ v1-game::view_volume_sky_gpu	metal_medium_corrects_sky_and_sun_and_attenuates_ad
 v1-game::view_volume_sky_gpu	metal_sky_applies_the_sampled_terminal_pair_exactly_once	device	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/tests/view_volume/view_volume_sky_gpu.rs
 v1-game::wet_provider_gpu	registered_dry_wetness_preserves_default_game_pixels	device	workspace	examples/v1-game/tests/wet_provider_gpu.rs
 water-scene	channel::tests::chart_connects_the_authored_island	cpu	workspace	examples/water/src/channel.rs
+water-scene	clouds::passage::haze::tests::drier_inflow_changes_the_published_range_without_a_camera_or_a_condensate_count	cpu	workspace	examples/water/src/clouds/passage/haze.rs
 water-scene	clouds::passage::mist::broken::tests::overhead_parcels_disperse_in_live_weather_and_the_sky_opens	cpu	workspace	examples/water/src/clouds/passage/mist/broken/tests.rs
 water-scene	clouds::passage::mist::broken::tests::the_sun_and_thermal_window_match_after_a_late_join	cpu	workspace	examples/water/src/clouds/passage/mist/broken/tests.rs
 water-scene	clouds::passage::tests::a_change_of_wind_advects_both_trials_but_only_the_drier_air_clears_the_lake	cpu	workspace	examples/water/src/clouds/passage/tests.rs

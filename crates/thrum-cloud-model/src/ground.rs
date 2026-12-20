@@ -667,6 +667,15 @@ impl GroundState {
         self.angstrom_exponent
     }
 
+    /// Start the clear air at its prescribed spectral slope without a ramp.
+    /// # Errors
+    /// Rejects values outside 0..=2, including nonfinite values.
+    pub fn with_angstrom_exponent(mut self, exponent: f64) -> Result<Self, Error> {
+        self.set_angstrom_target(exponent)?;
+        self.angstrom_exponent = exponent;
+        Ok(self)
+    }
+
     /// Set the clear-air aerosol's spectral target.
     /// # Errors
     /// Rejects values outside 0..=2, including nonfinite values.
