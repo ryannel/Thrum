@@ -2059,7 +2059,9 @@ Proposed: the planner chose the two levels' names.
 ### Screen-space bounce
 
 The bounced light a surface takes from surfaces near it that are on screen, found by the same search of the
-depth buffer that finds ambient occlusion. It answers the directions a nearby surface blocks. Called
+depth buffer that finds ambient occlusion. It answers the directions a nearby surface blocks, within the
+occlusion radius, so it shows as colour near where surfaces meet; light carried across metres is the
+[probe volume](#probe-volume)'s. Called
 screen-space global illumination or screen-space indirect lighting in the field. Defined in
 [the lighting design](LIGHTING/DESIGN.md#the-screen-space-bounce-wp1).
 

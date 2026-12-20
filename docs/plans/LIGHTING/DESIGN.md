@@ -32,7 +32,7 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 
 | User | Needs | What that requires |
 |---|---|---|
-| A scene with shade, a room or a forest | Shade tinted by what the Sun strikes nearby; a room lit through its door and darker at the back; nothing glowing through a wall | The indirect-light query answered by a screen-space bounce and a probe volume |
+| A scene with shade, a room or a forest | Shade tinted where it meets what the Sun strikes; a roof lit from the sunlit ground below; a room lit through its door and darker at the back; nothing glowing through a wall | The indirect-light query answered by a screen-space bounce and a probe volume |
 | A scene with wet ground, polished floors or smooth metal | The scene mirrored in them, sharper as they get smoother | The query's glossy answer traced against the scene's own image |
 | A scene with leaves, cloth, paper or sails | Light through them when the Sun is behind | A second closure of the light step |
 | A person choosing quality for a machine | Less of it on a weak machine, all of it on a strong one | Quality settings, presets and governed runtime values |
@@ -40,7 +40,7 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 
 **Commissioned**, on `mac-metal` and `chrome-webgpu`:
 
-1. The global illumination request and the screen-space bounce (WP1).
+1. The global illumination request and the screen-space bounce, at contact range (WP1).
 2. The probe volume, lit by hardware rays on Metal (WP2) and by `RAY-TRACING`'s compute tracer in Chrome (WP5).
 3. The thin translucent closure (WP3).
 4. Screen-space reflection (WP4).
@@ -66,8 +66,9 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 
 ## Cues
 
-- **Shade has colour.** Ground in the shade of a red wall is warmer than ground in the shade of a grey one. The
-  underside of a roof over sunlit ground is lit from below.
+- **Shade has colour.** Where a shaded surface meets a sunlit one, the sunlit one's colour bleeds onto it: shaded
+  ground at the foot of a red wall is warmer than at the foot of a grey one (the screen-space bounce). The
+  underside of a roof over sunlit ground is lit from below (the probe volume).
 - **A room is a room.** Indoors is darker than outdoors, darkest away from the door, and lit by the door's
   light on the floor. Nothing inside is lit by a sky it cannot see, and no light comes through a wall.
 - **Smooth things mirror the scene.** A wet road shows the hills above it and the post standing in it; a
@@ -88,7 +89,7 @@ selects, and what was weighed against each:
 
 | Need | Selected | Weighed and left |
 |---|---|---|
-| Bounce from what is on screen | The horizon search that finds ambient occlusion also reads the lit colour of what blocks each direction (Therrien, Levesque and Gilet 2023; Unity's screen-space GI and Godot's SSIL are the same family) | A separate screen-space ray march with its own denoiser: a second pass over the same depth for the same directions |
+| Bounce from what is on screen, near where surfaces meet | The horizon search that finds ambient occlusion also reads the lit colour of what blocks each direction (Therrien, Levesque and Gilet 2023; Unity's screen-space GI and Godot's SSIL are the same family) | A separate screen-space ray march with its own denoiser: a second pass over the same depth for the same directions |
 | Bounce from what is off screen, and the sky's light indoors | A camera-centred volume of irradiance probes, each lit by a few rays a frame and each holding how far it sees, which keeps light from leaking through walls (Majercik and others 2019 and 2021). Shipped in several games on hardware rays | A surface cache with a final gather (Lumen): the tier above, and not a first step. Baked probes: see the decision. Voxel cones and propagation volumes: older, and they leak |
 | Rays where the device has none | A compute tracer over a bounding-volume hierarchy of the scene's ray instances (`RAY-TRACING` WP11), as Snowdrop falls back for Avatar: Frontiers of Pandora | Distance fields cooked for each mesh (Lumen's software path, Godot's SDFGI): a second scene representation with its own cook and its own artefacts. No probes in Chrome: leaves rooms lit by the sky |
 | Glossy reflection of the scene | The light step marches the reflected ray through the last submitted frame's depth and takes its colour, as id Tech 6 did in a clustered forward renderer | A pass after opaque with a spatial and temporal resolve (HDRP, Unreal's SSR): it needs normals and roughness for each pixel, which is the guide prepass this design does not build |
@@ -206,11 +207,22 @@ as it reads occlusion.
 - **One gather.** With screen-space occlusion and the bounce both selected, one pass makes both. With the
   bounce and traced or no occlusion, the pass runs for the bounce alone. Neither output changes the other: the
   occlusion value with the bounce on is the value with it off.
-- **The reach** is the occlusion radius where the scene gave one, and the request's own reach otherwise.
+- **The reach is contact range.** The gather's taps go at most 96 pixels along the screen and drop blockers
+  further than the radius in 3D, so the bounce lives where contact occlusion lives: a soft fringe of colour
+  near where two surfaces meet, such as the floor at a sunlit wall's foot or the ground round a prop's base.
+  The radius is the occlusion radius where the scene gave one, and the request's own reach otherwise, under the
+  same pixel cap. Light carried across metres, such as the underside of a roof lit by the sunlit ground three
+  metres below or a room lit through its door, is [the probe volume](#the-probe-volume-wp2-and-wp5-in-chrome)'s.
+  Shipped engines split it the same way: Unity's and Unreal's short-range screen-space bounce sits beside probes
+  or Lumen for bounce at the scale of a room, and Godot's SSIL beside its probe GI. Longer taps or a second,
+  longer search were weighed and left, because the first changes the occlusion value, which must not change with
+  the bounce on, and the second searches the same depth twice for the same directions. WP1's builder measured
+  the reach on 20 December 2026: about 40 pixels of tinted floor at a red wall's foot from 5 m, the same at a
+  reach of 1 m and 2 m.
 - **What it reads** is the frame's scene colour after opaque geometry, in the storage scale it was written
   with. A history sample rescales by the ratio of storage scales or resets (RENDER-SPEC section 4).
-- **What it cannot see** it does not answer: a blocker off screen or behind another surface contributes
-  occlusion as today and no colour. That is the level `Screen` is, and why `Probes` exists.
+- **What it cannot see** it does not answer: a blocker off screen, behind another surface or beyond the reach
+  contributes occlusion as today, if any, and no colour. That is the level `Screen` is, and why `Probes` exists.
 
 `ATMOSPHERE` keeps the pass, the occlusion value and its method
 ([ruling 1 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14)).
@@ -430,7 +442,8 @@ Each work package records its cost under load as a tripwire. No budget is invent
 ## Proof and builder handoff
 
 - **The lighting example** is new, small and this module's: a walled courtyard under the engine's sky with a
-  red wall, a white wall and a grey one, a roofed room with a doorway and a 0.2 m wall, a strip of polished
+  red wall, a white wall and a grey one, a roofed room with a doorway and a 0.2 m wall under a roof that runs on
+  over a porch, a strip of polished
   floor and a strip of wet ground, a metal sphere, a row of thin leaf cards and a cloth panel, and a mover.
   `examples/mirror` shows how an example takes the sky, the typed controls and T2 capture. WP1 creates it and
   later work packages add to it. `POST-PROCESS` uses it too.

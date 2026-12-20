@@ -26,7 +26,8 @@ Waits on the lead's build hold `crossing-frame`:
 Creates [the lighting example](DESIGN.md#proof-and-builder-handoff). The gather is `ATMOSPHERE`'s pass, edited
 under ruling 1: `synthetic/screen_occlusion` and its history show how occlusion is filtered and how the next
 frame's light step reads it. `ATMOSPHERE` WP14.2's test shows how a preparation failure is injected. The bounce
-joins `AmbientResponse.indirect` and never its `loss`.
+joins `AmbientResponse.indirect` and never its `loss`. It reaches [contact range](DESIGN.md#the-screen-space-bounce-wp1)
+and no further: colour near where surfaces meet. A roof lit from the ground below is WP2's.
 
 ## WP2 A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac
 
@@ -34,7 +35,8 @@ The hit's indirect term is edited in `RAY-TRACING`'s `raytrace/hit_radiance.wgsl
 else of that module's. The far field replaces the environment's diffuse product inside the one environment
 evaluation, so `AmbientResponse`'s two values read the same probes. `WATERS` is not a caller yet, so no water
 reference moves. Majercik and others' [2021 paper](https://jcgt.org/published/0010/02/01/) covers probe
-relocation, states and scrolling grids.
+relocation, states and scrolling grids. The porch roof's underside lit from the sunlit ground below is this work
+package's, because WP1's bounce reaches only contact range.
 
 ## WP3 Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome
 
