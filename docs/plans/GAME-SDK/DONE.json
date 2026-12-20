@@ -2335,7 +2335,7 @@
     {
       "id": "WP103",
       "name": "A camera that follows shows what it follows in every picture: in a test, a shot, an MCP picture and a trace",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Godot's Camera2D and Unity's Cinemachine: a following camera is on its target in the first frame, and a script that reads its position reads where this frame looks. The story game's ENGINE-FEEDBACK entry 2 (its addendum), the systems game's entry 3 and the swarm game's E12 say what three makers met.",
       "items": [
         {
