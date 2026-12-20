@@ -151,7 +151,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/camera_shutter/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.2",
@@ -192,7 +194,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.6",
@@ -201,7 +205,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -221,7 +227,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/scene_meter/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.2",
@@ -273,7 +281,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/camera_grade/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.2",
