@@ -160,6 +160,10 @@
 [WP99–WP102](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102);
 [WP114–WP116](DESIGN.md#what-the-swarm-game-asked-next-wp114-to-wp116).
 
+## WP117 Traces keep a recorded camera
+
+[Design](DESIGN.md#a-camera-that-follows-in-every-picture-wp103)
+
 ## WP114 Modal pause holds
 
 ## WP104 Whole-game recordings trace

@@ -2365,6 +2365,38 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP117",
+      "name": "A trace of a run that drew pictures shows the camera where its last picture left it, and a following camera is still on its target in a test, a shot, an MCP picture and a windowless trace",
+      "status": "not_started",
+      "quality_bar": "Talos causal input tracing and deterministic replay debugging, as WP91 took them: a trace shows what the traced tick changed on screen, and no camera move the run never showed. Godot's Camera2D and Unity's Cinemachine, as WP103 took them: a following camera is on its target in the first frame.",
+      "items": [
+        {
+          "id": "WP117.1",
+          "statement": "With no window, in games written against thrum's public API. (1) At 4 ticks a second, with a camera that follows the player's character with a damping of 0.8 seconds in a view of 40 pixels to the unit, a test records four ticks: the character moves one unit a tick, except that tick 2 teleports it; the test submits a picture after tick 1, draws one after tick 2 and does not submit it, and submits one after tick 3 with 0.25 seconds of screen time. A trace of tick 4 with no device reports the character's shape, before the tick, at the centre of the screen, so the teleport shown in no submitted picture cut the camera in the first one submitted after it; and after the tick 40 pixels further across, so the camera stands where the recording's last picture left it. The trace commits the digest the run had. (2) WP103.1's parts (1) to (7) hold as WP103.1 states them, among them the trace of a recording with no picture of its own, which reports the camera centred on the followed entity before and after its tick. Guard: input_trace_rules::the_camera_keeps_a_cut_until_the_first_submission_after_a_dropped_picture, asserting what it asserted at dc8b7adfd, with the other input_trace_rules tests and the camera_follow tests of the SDK's own test target, which need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev --test it -E 'test(/^input_trace_rules::/) | test(/^camera_follow::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^camera_follow::/)' --no-tests=fail",
+          "ask": "Read where a picture's camera is settled in crates/thrum, and where a trace draws its pictures. 1. Do the test screen's picture, the window's draw and every picture of a trace, the one after its tick among them, still settle the rig through one function, with no second copy of the follow? Answer no if there are two. 2. Does git diff dc8b7adfd -- crates/thrum/tests/input_trace_rules.rs leave every assertion of the_camera_keeps_a_cut_until_the_first_submission_after_a_dropped_picture, and the recording it makes, as they were? Each answer must be yes.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP117.2",
+          "statement": "From outside the checkout, on offscreen Metal, WP103.2 holds as WP103.2 states it. In a game the installed tool makes with thrum new --template platformer in an empty folder, changed only so that its figure starts 300 units from the origin and its camera follows it with a damping of 0.3 seconds: the picture thrum shot writes, a picture taken through thrum mcp after 200 paused steps, and both pictures thrum trace --pictures writes for tick 200 of a recording the game's own test wrote each show the figure's sprite pivot within two output pixels of the centre of the world's picture. Record: the outside game, its commands and the four pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP117/outside_game.py follow mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP114",
       "name": "A match stays paused while any player's pausing modal is open, and plays on when the last one closes",
       "status": "not_started",

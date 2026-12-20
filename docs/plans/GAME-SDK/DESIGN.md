@@ -10026,7 +10026,12 @@ The plan file carries the order as its assumption. These are the planner's other
 **Where a builder starts.** WP103 to WP105 are bugs. WP103: the follow is `camera_for_picture` in
 `crates/thrum/src/game/play/hosted/camera.rs`. WP104: the tool's wait is `DEADLINE` in
 `tools/thrum-cli/src/mcp.rs`. WP56: no file of `thrum-render` changes. WP109 uses WP104.3's outside game and
-its recording. WP112 proves call shape only and writes its friction in the log, for a planner.
+its recording. WP112 proves call shape only and writes its friction in the log, for a planner. WP117: the
+settle is `settle` in `crates/thrum/src/game/camera.rs`, where `930c39fd6` lands the rig in every picture
+with no screen time (`dt <= 0.0`), the trace's picture after its tick among them. Reversing that commit is
+not the fix: it is also what lands a shot's picture and a paused session's, which only the outside game of
+WP103.2 proves. WP117.2's record script starts from WP103's,
+`.orchestrate/evidence/GAME-SDK/WP103/outside_game.py`.
 
 ### A camera that follows, in every picture (WP103)
 
@@ -10043,7 +10048,16 @@ a picture's frame functions before it.
   made the call, as now. Read by a test after a picture, both are what that picture showed.
 - **The first picture is on its target.** The first picture of a scene, the first after the followed thing
   changes, and a picture with no picture before it in its run (a shot, an MCP picture after paused steps, a
-  trace's) are at the followed point with no ease from where the scene's camera started.
+  trace's of a recording that holds no picture) are at the followed point with no ease from where the scene's
+  camera started.
+- **A trace of a recording that holds pictures keeps the camera they left (WP117).** Such a recording has a
+  screen clock of its own. The trace replays its pictures as they were drawn, each with its recorded screen
+  time, so the rig stands where the run's last picture left it. The picture the trace itself takes after the
+  tick has no screen time since that one, so the rig does not ease in it: what the report says moved on
+  screen is what the tick moved, as [WP91](#tracing-one-input-through-a-replay-wp91-and-wp92) reports it.
+  A cut is still a cut: a teleport of the tick, or a followed character it replaced, lands the rig in that
+  picture. A recording with no picture of its own, such as a windowless test's, has no rig to keep, and both
+  of the trace's pictures are on the followed point, as the bullet above says.
 - Nothing of the world changes: a rule still cannot read a camera and the digest does not depend on one.
 - [Backdrop layers](#backdrop-layers-wp102) are still placed by the engine. A frame function now reads
   this picture's view, but before its shake, and a layer must be placed after it.
