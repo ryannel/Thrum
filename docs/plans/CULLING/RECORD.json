@@ -21,7 +21,10 @@
       "output": 6249,
       "turns": 1
     },
-    "at": "2026-12-01T18:34:04Z"
+    "at": "2026-12-01T18:34:04Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -488,6 +491,16 @@
         "checked": "c7e5316ef24add53f0b9888866017b8cabc9221e",
         "at": "2026-12-02T21:15:17Z"
       }
+    },
+    "WP5": {
+      "definitions": "54cd7eabdca6b79e9f6ee651e56d517172bcf4367946fc9f6b22a2305f7a3415",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module CULLING, up to WP5: write their items in its done-when file. Its plan names them a",
+        "at": "2026-12-20T17:57:26Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -538,11 +551,15 @@
     {
       "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in .git/orchestrate/main-checks/workspace-tests/logs/, 1 Dec): sprite_sheets_gpu::sheet_that_exceeds_the_device_layers_keeps_the_last_good_sheet (20261201-191738-5fe0414f0bdc-37840-629) and host::tests::recovery_gpu::mixed_mesh_field_keeps_its_meshes_through_gpu_replacement (20261201-182746-1c9a11128aaf-37840-719), besides the cooked-uploads, field-occlusion and running-world tests already being fixed. Treat this as one pattern: find the shared cause in v1-game's GPU tests and their support (wall-clock GPU waits, frame budgets that read real time, overload rules) and plan one fix that makes the GPU tests deterministic on a busy machine without weakening what they prove, in the module that owns that support, coordinated with the fixes already planned for the other three.",
       "at": "2026-12-01T18:35:33Z"
+    },
+    {
+      "task": "Plan the next work packages of module CULLING, up to WP5: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-20T17:57:26Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T18:35:33Z"
+    "at": "2026-12-20T17:57:26Z"
   },
   "design_history": [
     {
