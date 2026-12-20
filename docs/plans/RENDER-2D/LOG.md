@@ -696,3 +696,9 @@
   is the workspace's doc tests passing with `TestScreen::lights`'s example still run and still spawning a
   lamp, by a check and a reviewer's three questions. The design is unchanged. WP12 to WP14 are Done and
   shrink to their headings in the plan file. No item of another work package changed.
+- 2026-12-20 WP18 built. `TestScreen::lights`'s example now declares a camera. Verified at `7b9cc4d99` with
+  GPU acquisition forbidden: the workspace's doc tests exit 0 across every package, the example runs and passes,
+  and llms-full.txt is fresh. Cause, verified by a scratch test: a scene with neither a camera nor a frame function
+  counts as not shown, so `Light2d` is neither registered (T0301) nor published to pictures. Registering it by
+  hand only turned the refusal into an empty `lights()`. Probably worth a planner's look: a lit scene with no
+  camera reads lights as empty with no diagnostic. Evidence: `.orchestrate/evidence/RENDER-2D/WP18/WP18.1.md`.

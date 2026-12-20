@@ -1247,8 +1247,8 @@
           "check": "THRUM_FORBID_GPU=1 cargo test --locked --offline --workspace --doc && THRUM_FORBID_GPU=1 cargo test --locked --offline -p thrum-engine --doc lights 2>&1 | grep -Eq \"TestScreen<'_>::lights \\(line [0-9]+\\) \\.\\.\\. ok\"",
           "ask": "Read TestScreen::lights's example as it now stands and its copy in docs/sdk/llms-full.txt. 1. Does the example still spawn an entity with a Light2d, take a picture and assert that light's entity and place as lights() returns them, rather than avoid the spawn that was refused? 2. Does the copy in llms-full.txt read as the example does? 3. Did the fix leave the SDK's public names and its T0301 refusal as they were?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP18/WP18.1.md",
           "verdict": "",
           "review": ""
         }
