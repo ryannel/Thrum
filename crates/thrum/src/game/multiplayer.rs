@@ -420,14 +420,16 @@ impl super::TestGame {
                     continue;
                 }
                 for action in &frame.actions {
-                    if let Some(pause) = action.admitted_pause() {
+                    if let Some(ask) = action.admitted_pause() {
                         let may_pause = pausing == Pausing::Anyone
                             || (pausing == Pausing::Host && windowed_host && seat == 0);
-                        if may_pause
-                            && pause != input.pause.unwrap_or_else(|| self.authority.state.paused())
-                        {
-                            input.pause = Some(pause);
-                            input.pause_by = Some(entry.player);
+                        // Each request says its sender's own part, and is applied to
+                        // the record as it stands, in the order admitted.
+                        if may_pause {
+                            input.pause.push(crate::runtime::PauseRequest {
+                                player: entry.player,
+                                ask,
+                            });
                         }
                     } else if let Some(ready) = action.admits_ready() {
                         self.admit_ready(ready, entry.player, &mut input);

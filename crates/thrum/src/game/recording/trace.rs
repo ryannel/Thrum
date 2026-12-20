@@ -179,7 +179,7 @@ impl Prepared {
                 game.screen.outbox.get_mut().pop_front();
             }
             game.screen.replies.get_mut().clear();
-            game.inputs.pause = None;
+            game.inputs.pause.clear();
         }
         Err(invalid_tick(tick))
     }
@@ -444,7 +444,7 @@ impl Screen {
             "profile_work":game.authority.profile.as_ref().map_or(0,crate::dev::Profile::work),
             "tick":tick,"digest":format!("{:016x}",game.digest()),"recorded_digest":format!("{expected:016x}"),
             "routing":{"source":source,"events":self.routes,"handlers":handlers,"commands":commands,"replies":replies,
-                "pause":input.pause,"scene":input.scene.as_ref().map(|s|s.name()),"actions":actions},
+                "pause":(!input.pause.is_empty()).then(|| input.pause.iter().map(|request| request.describe()).collect::<Vec<_>>()),"scene":input.scene.as_ref().map(|s|s.name()),"actions":actions},
             "rules":trace.rows,"screen":{"fraction":1.0,"extent":self.extent,"changes":changes(before,&after)}
         }))
     }
@@ -477,11 +477,11 @@ impl Screen {
     fn inject(game: &mut TestGame, input: &mut TickInputs, prior_replies: usize) {
         if game.screen.input.physical
             && (input.time_step
-                || !game
-                    .inputs
-                    .pause
-                    .or(input.pause)
-                    .unwrap_or_else(|| game.authority.state.paused()))
+                || !game.authority.state.paused_after(if game.inputs.pause.is_empty() {
+                    &input.pause
+                } else {
+                    &game.inputs.pause
+                }))
         {
             game.sampler.poll_devices(&game.screen.input);
             input.frames[0] = game.sampler.frames(&game.input_roster())[0];
@@ -499,7 +499,9 @@ impl Screen {
                 .skip(prior_replies)
                 .cloned(),
         );
-        input.pause = game.inputs.pause.or(input.pause);
+        if !game.inputs.pause.is_empty() {
+            input.pause.clone_from(&game.inputs.pause);
+        }
         if let Some(scene) = game.screen.requested_scene.get_mut().take() {
             input.scene = Some(scene);
         }

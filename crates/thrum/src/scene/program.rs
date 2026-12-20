@@ -1107,11 +1107,22 @@ impl Program {
                     if let Some(player) = departing {
                         state.offers.player_left(player);
                     }
+                    // A hold ends without its screen when its player leaves, is
+                    // away or is replaced by a bot.
+                    if let (Some(player), Some(pause)) = (
+                        departing.or(match command {
+                            RosterChange::Away(player) => Some(player),
+                            _ => None,
+                        }),
+                        state.pause.as_mut(),
+                    ) {
+                        pause.release(player);
+                    }
                     let tick_number = state.tick_number(call.tick);
                     let waiting_joins = state
                         .pause
                         .as_mut()
-                        .filter(|pause| pause.by.is_some())
+                        .filter(|pause| pause.on())
                         .map(|pause| &mut pause.waiting_joins);
                     if let Some(entity) = command.apply(
                         &mut state.roster,
@@ -1282,6 +1293,7 @@ impl Program {
                 candidate.state.scene_entered = candidate.state.tick_number(call.tick);
                 if let Some(pause) = &mut candidate.state.pause {
                     pause.by = None;
+                    pause.holds.clear();
                 }
                 candidate.state.resources.remove_scene();
                 for resource in &self.scenes[*index].resources {
@@ -1660,14 +1672,16 @@ impl Program {
             self.admit_dev_edit(call, edit)?;
         }
         let state = &mut call.candidate.state;
-        if let Some(request) = authority.inputs.pause {
+        if !authority.inputs.pause.is_empty() {
             let pause = state
                 .pause
                 .get_or_insert_with(|| crate::runtime::PauseState {
                     game_tick: call.tick.saturating_sub(1),
                     ..crate::runtime::PauseState::default()
                 });
-            pause.by = request.then(|| authority.inputs.pause_by.unwrap_or(crate::Player::FIRST));
+            for request in &authority.inputs.pause {
+                pause.apply(*request);
+            }
         }
         for setting in &authority.inputs.settings {
             state.resources.admit_setting(setting.as_ref())?;
@@ -1676,7 +1690,8 @@ impl Program {
         if authority.inputs.time_step
             && let Some(pause) = &mut state.pause
         {
-            pause.by = None;
+            call.candidate.stepped_pause =
+                Some((pause.by.take(), std::mem::take(&mut pause.holds)));
         }
         let paused = state.paused();
         call.candidate.admission_paused = Some(paused);
@@ -1690,7 +1705,7 @@ impl Program {
         );
         if paused
             && !has_roster_edits
-            && authority.inputs.pause.is_none()
+            && authority.inputs.pause.is_empty()
             && authority.inputs.commands.is_empty()
             && authority.inputs.scene.is_none()
             && authority.inputs.replies.is_empty()
@@ -1809,7 +1824,7 @@ impl Program {
         let scene = call.candidate.state.scene;
         let phase = call.candidate.state.phase;
         let paused = call.candidate.state.paused();
-        let paused_admits = authority.inputs.pause.is_some()
+        let paused_admits = !authority.inputs.pause.is_empty()
             || authority.inputs.scene.is_some()
             || !authority.inputs.commands.is_empty()
             || !authority.inputs.replies.is_empty()
@@ -2000,7 +2015,9 @@ impl Program {
                 if authority.inputs.time_step
                     && let Some(pause) = &mut call.candidate.state.pause
                 {
-                    pause.by = Some(crate::Player::FIRST);
+                    let (by, holds) = call.candidate.stepped_pause.take().unwrap_or_default();
+                    pause.by = by.or(holds.is_empty().then_some(crate::Player::FIRST));
+                    pause.holds = holds;
                 }
             }
             _ => {}

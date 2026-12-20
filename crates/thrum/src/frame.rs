@@ -216,7 +216,7 @@ impl<T> DerefMut for Screen<'_, T> {
     }
 }
 
-/// The solo pause control supplied to a frame function.
+/// The pause switch supplied to a frame function.
 ///
 /// ```
 /// fn toggle(pause: thrum::Pause) { pause.toggle(); }
@@ -227,7 +227,7 @@ pub struct Pause<'t> {
 }
 
 impl Pause<'_> {
-    /// Request a pause at the next committed tick.
+    /// Turn the pause switch on at the next committed tick.
     ///
     /// ```
     /// fn menu(pause: thrum::Pause) { pause.on(); }
@@ -236,7 +236,8 @@ impl Pause<'_> {
         self.requested.set(Some(true));
     }
 
-    /// Request the next game tick.
+    /// Turn the pause switch off at the next committed tick. The game stays
+    /// paused until the last pausing modal closes.
     ///
     /// ```
     /// fn play(pause: thrum::Pause) { pause.off(); }
@@ -255,7 +256,7 @@ impl Pause<'_> {
             .set(Some(!self.requested.get().unwrap_or_else(|| self.is_on())));
     }
 
-    /// Whether the sampled world is paused.
+    /// Whether the sampled world is paused, by the switch or any pausing modal.
     ///
     /// ```
     /// fn paused(pause: thrum::Pause) -> bool { pause.is_on() }
@@ -264,7 +265,8 @@ impl Pause<'_> {
         self.current.is_some()
     }
 
-    /// The player whose pause is in force.
+    /// The player who turned the switch on, or else the player whose pausing
+    /// modal has held longest.
     ///
     /// ```
     /// fn who(pause: thrum::Pause) -> Option<thrum::Player> { pause.by() }
@@ -579,7 +581,11 @@ impl FrameArgument for Pause<'_> {
         _: &EventCursor,
     ) -> Result<Pause<'a>> {
         Ok(Pause {
-            current: context.world.pause.as_ref().and_then(|pause| pause.by),
+            current: context
+                .world
+                .pause
+                .as_ref()
+                .and_then(crate::runtime::PauseState::who),
             requested: context.requested_pause,
         })
     }

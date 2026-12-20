@@ -515,11 +515,77 @@ impl PartialEq for SceneValue {
     }
 }
 
+/// What one admitted pause request says: its sender's own part of the pause.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PauseAsk {
+    /// The switch `Pause`, `TestGame::pause` and the dev link work.
+    Switch(bool),
+    /// The sender's pausing modal holds, or has let go.
+    Hold(bool),
+}
+
+/// One pause request with the player it is admitted for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PauseRequest {
+    pub(crate) player: crate::Player,
+    pub(crate) ask: PauseAsk,
+}
+
+impl PauseRequest {
+    /// How a trace names this request.
+    pub(crate) fn describe(self) -> String {
+        let ask = match self.ask {
+            PauseAsk::Switch(true) => "switch on",
+            PauseAsk::Switch(false) => "switch off",
+            PauseAsk::Hold(true) => "modal holds",
+            PauseAsk::Hold(false) => "modal lets go",
+        };
+        format!("{ask} by player {}", self.player.index())
+    }
+}
+
 #[derive(Clone, Default, PartialEq)]
 pub(crate) struct PauseState {
     pub(crate) game_tick: u64,
+    /// Who turned the switch on, while it is on.
     pub(crate) by: Option<crate::Player>,
+    /// Each player whose pausing modal is open, in the order they took hold.
+    pub(crate) holds: Vec<crate::Player>,
     pub(crate) waiting_joins: Vec<crate::Player>,
+}
+
+impl PauseState {
+    /// Whether the switch is on or any player holds.
+    pub(crate) fn on(&self) -> bool {
+        self.by.is_some() || !self.holds.is_empty()
+    }
+
+    /// Who turned the switch on, or else the player whose modal has held longest.
+    pub(crate) fn who(&self) -> Option<crate::Player> {
+        self.by.or_else(|| self.holds.first().copied())
+    }
+
+    /// Apply one admitted request to the record as it stands. A request that
+    /// says what the record already says changes nothing.
+    pub(crate) fn apply(&mut self, request: PauseRequest) {
+        match request.ask {
+            PauseAsk::Switch(true) => {
+                self.by.get_or_insert(request.player);
+            }
+            PauseAsk::Switch(false) => self.by = None,
+            PauseAsk::Hold(true) => {
+                if !self.holds.contains(&request.player) {
+                    self.holds.push(request.player);
+                }
+            }
+            PauseAsk::Hold(false) => self.release(request.player),
+        }
+    }
+
+    /// End a player's hold without its screen.
+    pub(crate) fn release(&mut self, player: crate::Player) {
+        self.holds.retain(|holder| *holder != player);
+    }
 }
 
 #[derive(Default, PartialEq)]
@@ -593,7 +659,26 @@ impl Clone for State {
 
 impl State {
     pub(crate) fn paused(&self) -> bool {
-        self.pause.as_ref().is_some_and(|pause| pause.by.is_some())
+        self.pause.as_ref().is_some_and(PauseState::on)
+    }
+
+    /// Whether the game would be paused once these requests are applied.
+    pub(crate) fn paused_after(&self, requests: &[PauseRequest]) -> bool {
+        if requests.is_empty() {
+            return self.paused();
+        }
+        let mut pause = self.pause.clone().unwrap_or_default();
+        for request in requests {
+            pause.apply(*request);
+        }
+        pause.on()
+    }
+
+    /// Whether the world's record holds the pause for this player's modal.
+    pub(crate) fn holds_pause(&self, player: crate::Player) -> bool {
+        self.pause
+            .as_ref()
+            .is_some_and(|pause| pause.holds.contains(&player))
     }
 
     pub(crate) fn tick_number(&self, committed: u64) -> u64 {
@@ -684,6 +769,15 @@ impl StateEncode for State {
             (pause.waiting_joins.len() as u64).write(&mut writer);
             for player in &pause.waiting_joins {
                 player.write(&mut writer);
+            }
+            // A record with no modal hold digests as a record from before holds.
+            if !pause.holds.is_empty() {
+                digest.bytes(b"thrum pause holds");
+                let mut writer = DataWriter::new(digest);
+                (pause.holds.len() as u64).write(&mut writer);
+                for player in &pause.holds {
+                    player.write(&mut writer);
+                }
             }
         }
         if !self.commands.is_empty() {
@@ -787,6 +881,9 @@ pub(crate) struct Candidate {
     // The pause under which this tick admitted input, even if a scene
     // transition releases it before all the tick's rules have run.
     pub(crate) admission_paused: Option<bool>,
+    // The switch and holds a dev step set aside to run its tick.
+    #[cfg(feature = "dev")]
+    pub(crate) stepped_pause: Option<(Option<crate::Player>, Vec<crate::Player>)>,
     pub(crate) requests: Arc<Mutex<Requests>>,
     pub(crate) transition: Option<Transition>,
     pub(crate) resumed: bool,
@@ -886,6 +983,10 @@ impl TickGame for Authority {
         candidate.outgoing_events.clear();
         candidate.offer_notices.clear();
         candidate.admission_paused = None;
+        #[cfg(feature = "dev")]
+        {
+            candidate.stepped_pause = None;
+        }
         *candidate.requests.lock().expect("requests lock") = Requests {
             next: if matches!(*self.operation.lock().expect("operation"), Operation::Tick) {
                 candidate.state.held.take()

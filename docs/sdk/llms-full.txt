@@ -3269,7 +3269,9 @@ fn cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, Upgrade>) {
 Notice:
 
 - `ui.modal` returns a `Modal`. Its one option, `.pausing()`, holds the game clock while the modal
-  is shown. A modal takes the keys and the pad for itself: the play action map reads idle, the D-pad
+  is shown. In a match every player's pausing modal holds it, and the match plays on when the last
+  closes ([Let players pause a match](multiplayer.md#let-players-pause-a-match)). `Pause::off()` ends
+  no modal's hold. A modal takes the keys and the pad for itself: the play action map reads idle, the D-pad
   moves the focus, `Pad::SOUTH` activates and `Pad::EAST` cancels.
 - `ui.button` and `ui.card` return a `ButtonView`. Configure it before you read it:
   `.key(value)` gives the control a stable identity in its group, `.enabled(false)` greys it out, and
@@ -5418,8 +5420,23 @@ fn menu(mut ui: Ui<'_>, pause: Pause<'_>) {
 ```
 
 A pausing modal or `Pause::on` asks for the pause as in solo play. In a match the host admits it only from
-a player the game allows, and `pause.by()` names who paused. The pause setting is part of the game's
-rules, so two builds that differ in it do not play together.
+a player the game allows. The pause setting is part of the game's rules, so two builds that differ in
+it do not play together.
+
+- **A match stays paused until the last pausing modal closes.** Each player whose pausing modal is open
+  holds the pause, so when every player picks from a hand of cards, the match plays on once the last
+  has picked. A player who is away or has left holds nothing; if they come back with the modal still
+  open, it holds again.
+- **`Pause::on()` is a switch.** Any player who may pause can turn it off with `Pause::off()`, whoever
+  turned it on. Turning it off ends no player's pausing modal: the match stays paused until the last
+  one closes. `TestGame::pause` and `TestGame::unpause` work the same switch.
+- `pause.is_on()` is true while the switch is on or any modal holds. `pause.by()` is who turned the
+  switch on, or else the player whose modal has held longest, so a player who has picked can be shown
+  who the match is waiting for.
+- **A modal shown because the game is paused must not be `.pausing()`.** It would hold the pause it
+  shows, on every screen, and the match could never resume. Keep whether your pause menu is open in a
+  `Screen<bool>`, as [the interface chapter's](interface.md#pause-and-resume) does, or show an ordinary
+  modal while `pause.is_on()`.
 
 ## What rules may not use
 
@@ -11141,7 +11158,10 @@ fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }
 pub fn pausing(self)
 ```
 
-Hold the game clock while this modal is shown.
+Hold the game clock while this modal is shown. In a match the game stays
+paused until the last pausing modal on any screen closes, and `Pause::off()`
+ends none of them. A modal shown because the game is paused must not be
+pausing: it would hold the pause it shows.
 
 ```rust
 fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }
@@ -12698,7 +12718,7 @@ pub struct Pause<'t> {
 }
 ```
 
-The solo pause control supplied to a frame function.
+The pause switch supplied to a frame function.
 
 ```rust
 fn toggle(pause: thrum::Pause) { pause.toggle(); }
@@ -12710,7 +12730,7 @@ fn toggle(pause: thrum::Pause) { pause.toggle(); }
 pub fn on(&self)
 ```
 
-Request a pause at the next committed tick.
+Turn the pause switch on at the next committed tick.
 
 ```rust
 fn menu(pause: thrum::Pause) { pause.on(); }
@@ -12722,7 +12742,8 @@ fn menu(pause: thrum::Pause) { pause.on(); }
 pub fn off(&self)
 ```
 
-Request the next game tick.
+Turn the pause switch off at the next committed tick. The game stays
+paused until the last pausing modal closes.
 
 ```rust
 fn play(pause: thrum::Pause) { pause.off(); }
@@ -12746,7 +12767,7 @@ fn menu(pause: thrum::Pause) { pause.toggle(); }
 pub fn is_on(&self) -> bool
 ```
 
-Whether the sampled world is paused.
+Whether the sampled world is paused, by the switch or any pausing modal.
 
 ```rust
 fn paused(pause: thrum::Pause) -> bool { pause.is_on() }
@@ -12758,7 +12779,8 @@ fn paused(pause: thrum::Pause) -> bool { pause.is_on() }
 pub fn by(&self) -> Option<Player>
 ```
 
-The player whose pause is in force.
+The player who turned the switch on, or else the player whose pausing
+modal has held longest.
 
 ```rust
 fn who(pause: thrum::Pause) -> Option<thrum::Player> { pause.by() }
@@ -18055,7 +18077,7 @@ game.set_settings(Feel { assist: true }).unwrap();
 pub fn pause(&mut self)
 ```
 
-Request a solo pause at the next step.
+Turn the pause switch on at the next step.
 
 ```rust
 use thrum::{Game, Scene};
@@ -18070,7 +18092,8 @@ game.step().unwrap();
 pub fn unpause(&mut self)
 ```
 
-Resume the game's clock at the next step.
+Turn the pause switch off at the next step. The game's clock resumes
+unless a pausing modal is still open.
 
 ```rust
 use thrum::{Game, Scene};

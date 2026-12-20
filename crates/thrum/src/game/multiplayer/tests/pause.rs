@@ -130,7 +130,7 @@ fn a_guest_pause_preserves_the_clock_and_reads_the_queued_command_once_after_res
         while client.result().is_some() {}
         if tick == 70 {
             assert_eq!(client.state(), &ClientState::Playing);
-            client.command(&Sample::pause(true)).unwrap();
+            client.command(&Sample::pause(crate::runtime::PauseAsk::Switch(true))).unwrap();
         }
         if tick == 90 {
             let guest = &client.world().game;
@@ -142,7 +142,7 @@ fn a_guest_pause_preserves_the_clock_and_reads_the_queued_command_once_after_res
             client.command(&action).unwrap();
         }
         if tick == 110 {
-            client.command(&Sample::pause(false)).unwrap();
+            client.command(&Sample::pause(crate::runtime::PauseAsk::Switch(false))).unwrap();
         }
     }
     assert!(guest_paused);
@@ -238,9 +238,9 @@ fn a_marked_command_run_replays_solo_and_matches_live_play_after_empty_paused_ti
     host.start(0);
     for tick in 1..=8 {
         let action = match tick {
-            2 => Some(Sample::pause(true)),
+            2 => Some(Sample::pause(crate::runtime::PauseAsk::Switch(true))),
             5 => Some(adjust.clone()),
-            7 => Some(Sample::pause(false)),
+            7 => Some(Sample::pause(crate::runtime::PauseAsk::Switch(false))),
             _ => None,
         };
         host.stage_local(tick, [0.0; 3], action).unwrap();

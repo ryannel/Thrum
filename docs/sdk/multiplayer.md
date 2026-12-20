@@ -454,8 +454,23 @@ fn menu(mut ui: Ui<'_>, pause: Pause<'_>) {
 ```
 
 A pausing modal or `Pause::on` asks for the pause as in solo play. In a match the host admits it only from
-a player the game allows, and `pause.by()` names who paused. The pause setting is part of the game's
-rules, so two builds that differ in it do not play together.
+a player the game allows. The pause setting is part of the game's rules, so two builds that differ in
+it do not play together.
+
+- **A match stays paused until the last pausing modal closes.** Each player whose pausing modal is open
+  holds the pause, so when every player picks from a hand of cards, the match plays on once the last
+  has picked. A player who is away or has left holds nothing; if they come back with the modal still
+  open, it holds again.
+- **`Pause::on()` is a switch.** Any player who may pause can turn it off with `Pause::off()`, whoever
+  turned it on. Turning it off ends no player's pausing modal: the match stays paused until the last
+  one closes. `TestGame::pause` and `TestGame::unpause` work the same switch.
+- `pause.is_on()` is true while the switch is on or any modal holds. `pause.by()` is who turned the
+  switch on, or else the player whose modal has held longest, so a player who has picked can be shown
+  who the match is waiting for.
+- **A modal shown because the game is paused must not be `.pausing()`.** It would hold the pause it
+  shows, on every screen, and the match could never resume. Keep whether your pause menu is open in a
+  `Screen<bool>`, as [the interface chapter's](interface.md#pause-and-resume) does, or show an ordinary
+  modal while `pause.is_on()`.
 
 ## What rules may not use
 

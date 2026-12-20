@@ -431,9 +431,9 @@ impl TestGame {
             self.sampler.poll_devices(screen);
         }
         if self
-            .inputs
-            .pause
-            .unwrap_or_else(|| self.authority.state.paused())
+            .authority
+            .state
+            .paused_after(&self.inputs.pause)
             && !self.inputs.time_step
         {
             return Ok(());
@@ -878,8 +878,10 @@ impl TestGame {
         if !self.authority.state.paused() {
             self.pause();
             self.step()?;
-        } else if self.inputs.pause == Some(false) {
-            self.inputs.pause = None;
+        } else {
+            self.inputs
+                .pause
+                .retain(|request| request.ask != crate::runtime::PauseAsk::Switch(false));
         }
         Ok(())
     }
@@ -914,7 +916,7 @@ impl TestGame {
             ));
         }
         for _ in 0..ticks {
-            self.inputs.time_step = self.authority.state.paused() && self.inputs.pause.is_none();
+            self.inputs.time_step = self.authority.state.paused() && self.inputs.pause.is_empty();
             self.step()?;
         }
         Ok(())

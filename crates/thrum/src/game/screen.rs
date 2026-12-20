@@ -117,13 +117,12 @@ impl TestGame {
     fn apply_screen_interface(&mut self) {
         let screen = &mut self.screen;
         let interface = screen.interface.get_mut();
-        let pause = interface.draft_pause;
+        let wish = interface.draft_pause;
         interface.submit();
-        let changed = pause != interface.owns_pause;
+        let changed = wish != interface.owns_pause;
         if changed {
-            interface.owns_pause = pause;
-            self.inputs.pause = Some(pause);
-            screen.input.paused(pause);
+            interface.owns_pause = wish;
+            screen.input.paused(wish);
         }
         let context = if interface.modal() {
             crate::InputContext::MODAL
@@ -132,14 +131,62 @@ impl TestGame {
         };
         screen.input.context(context);
         self.sync_touch_bindings();
-        if changed {
+        if self.ask_hold(wish, changed) {
             self.observe_input(|| Raw::Queued {
                 command: None,
                 replies: 0..0,
                 scene: false,
-                pause: Some(pause),
+                pause: None,
+                hold: Some(wish),
             });
         }
+    }
+
+    /// The player whose modal this screen's hold is, where that player may pause.
+    fn hold_player(&self) -> Option<crate::Player> {
+        #[cfg(feature = "multiplayer")]
+        if self.match_screen.is_some() {
+            use super::multiplayer::Pausing;
+            let player = self.my_player().ok()?;
+            let pausing = self
+                .multiplayer
+                .as_ref()
+                .map_or(Pausing::Nobody, |options| options.pausing);
+            let may = pausing == Pausing::Anyone
+                || (pausing == Pausing::Host && player.seat() == 0);
+            return may.then_some(player);
+        }
+        Some(crate::Player::FIRST)
+    }
+
+    /// Ask for this screen's modal hold while the world's record of it differs
+    /// from what the picture shows: at once on a change, and again every
+    /// `HOLD_ASK_TICKS` committed ticks, so a request lost to a reset or a
+    /// reconnect, or a hold ended by a scene change, is made good.
+    fn ask_hold(&mut self, wish: bool, changed: bool) -> bool {
+        const HOLD_ASK_TICKS: u64 = 20;
+        let Some(player) = self.hold_player() else {
+            return false;
+        };
+        let held = self.authority.state.holds_pause(player);
+        let tick = self.committed_tick();
+        let ask = crate::runtime::PauseAsk::Hold(wish);
+        let queued = self.inputs.pause.iter().any(|request| request.ask == ask);
+        let interface = self.screen.interface.get_mut();
+        if wish == held {
+            interface.asked_hold = None;
+            return false;
+        }
+        let due = changed
+            || interface
+                .asked_hold
+                .is_none_or(|(asked, at)| asked != wish || tick >= at.saturating_add(HOLD_ASK_TICKS));
+        if !due || queued {
+            return false;
+        }
+        interface.asked_hold = Some((wish, tick));
+        self.request_pause(ask);
+        true
     }
 
     pub(super) fn draw(&mut self, dt: f32) -> Result {
@@ -362,8 +409,8 @@ impl TestGame {
         }
         let requested = screen.requested_pause.take();
         if let Some(pause) = requested {
-            self.inputs.pause = Some(pause);
             screen.input.paused(pause);
+            self.request_pause(crate::runtime::PauseAsk::Switch(pause));
         }
         if let Some(queues) = queues {
             self.observe_frame_outputs(&queues, requested);

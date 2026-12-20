@@ -60,7 +60,11 @@ pub(super) enum ScreenEvent {
         command: Option<usize>,
         replies: std::ops::Range<usize>,
         scene: bool,
+        /// A switch request from `Pause`.
         pause: Option<bool>,
+        /// A modal hold request.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hold: Option<bool>,
     },
 }
 
@@ -98,6 +102,7 @@ impl TestGame {
                 replies,
                 scene,
                 pause,
+                hold: None,
             });
         }
     }

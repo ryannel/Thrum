@@ -150,6 +150,8 @@ pub(crate) struct Interface {
     pub(crate) submitted: Vec<Group>,
     pub(crate) draft_pause: bool,
     pub(crate) owns_pause: bool,
+    /// The modal hold this screen last asked for, and the committed tick it asked at.
+    pub(crate) asked_hold: Option<(bool, u64)>,
     pub(crate) activation: Option<u64>,
     pub(crate) test_activation: Option<TestActivation>,
     pub(crate) focus: Option<u64>,
@@ -586,7 +588,10 @@ impl PromptView<'_> {
 pub struct Modal<'a>(&'a RefCell<Interface>);
 
 impl Modal<'_> {
-    /// Hold the game clock while this modal is shown.
+    /// Hold the game clock while this modal is shown. In a match the game stays
+    /// paused until the last pausing modal on any screen closes, and `Pause::off()`
+    /// ends none of them. A modal shown because the game is paused must not be
+    /// pausing: it would hold the pause it shows.
     ///
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }

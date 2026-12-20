@@ -929,8 +929,8 @@ pub(crate) struct TickInputs {
     pub(crate) recorded_edit: Option<crate::game::recording::DevEdit>,
     #[cfg(feature = "dev")]
     pub(crate) time_step: bool,
-    pub(crate) pause: Option<bool>,
-    pub(crate) pause_by: Option<Player>,
+    /// Pause requests in the order admitted, each applied to the record as it stands.
+    pub(crate) pause: Vec<crate::runtime::PauseRequest>,
     pub(crate) scene: Option<crate::runtime::ValueRef>,
     pub(crate) restore: Option<crate::game::save::Piece>,
     pub(crate) cancel_restore: bool,
@@ -964,8 +964,7 @@ impl Clone for TickInputs {
             recorded_edit: self.recorded_edit.clone(),
             #[cfg(feature = "dev")]
             time_step: self.time_step,
-            pause: self.pause,
-            pause_by: self.pause_by,
+            pause: self.pause.clone(),
             scene: self.scene.clone(),
             restore: self.restore.clone(),
             cancel_restore: self.cancel_restore,
@@ -981,8 +980,7 @@ impl Clone for TickInputs {
     }
 
     fn clone_from(&mut self, source: &Self) {
-        self.pause = source.pause;
-        self.pause_by = source.pause_by;
+        self.pause.clone_from(&source.pause);
         self.settings.clone_from(&source.settings);
         #[cfg(feature = "dev")]
         {

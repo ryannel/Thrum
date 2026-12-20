@@ -190,10 +190,9 @@ pub(super) fn link_error(error: impl std::fmt::Display) -> Error {
 
 fn screen_orders(game: &mut TestGame, max_orders: usize) -> Result<Vec<Sample>> {
     let mut orders = Vec::new();
-    if orders.len() < max_orders
-        && let Some(pause) = game.inputs.pause.take()
-    {
-        orders.push(Sample::pause(pause));
+    while orders.len() < max_orders && !game.inputs.pause.is_empty() {
+        let request = game.inputs.pause.remove(0);
+        orders.push(Sample::pause(request.ask));
     }
     while orders.len() < max_orders && !game.inputs.settings.is_empty() {
         let setting = game.inputs.settings.remove(0);

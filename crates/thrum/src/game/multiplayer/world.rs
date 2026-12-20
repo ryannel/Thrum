@@ -282,6 +282,8 @@ impl TestGame {
         self.screen.outbox.get_mut().clear();
         self.screen.replies.get_mut().clear();
         self.screen.requested_pause.take();
+        // A hold asked for and lost with the inputs is asked for again at once.
+        self.screen.interface.get_mut().asked_hold = None;
         self.screen.requested_restore.get_mut().take();
         self.screen.last_page = None;
         self.screen.reset_pose_cuts();

@@ -20,6 +20,8 @@ mod numbers;
 mod offer_answers;
 mod offer_hands;
 mod pad_input;
+#[cfg(feature = "multiplayer")]
+mod pause_holds;
 mod queued_offers;
 mod replay;
 mod rules;

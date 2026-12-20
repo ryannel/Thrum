@@ -364,6 +364,16 @@ without one is their own screen's and stops nothing.
 
 Proposed: the planner chose this meaning, to keep a paused game apart from one player's open menu.
 
+### Pause hold
+
+In a game written on the game SDK, one player's part in a pause while their pausing modal is open, kept in the
+world's pause record beside the pause switch (what `Pause::on()` and `off()` work). The game is paused while
+the switch is on or any player holds, so a match plays on only when the last pausing modal closes.
+
+- **Source** — Unreal's list of pausers, each of which says whether it may be cleared.
+
+Proposed: the GAME-SDK WP114 builder chose it, after the design's own words "who holds the pause".
+
 ### Game's tick
 
 In a game written on the game SDK, the count of ticks the game's rules have lived through, which is what `Tick`

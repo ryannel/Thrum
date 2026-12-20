@@ -174,12 +174,43 @@ pub(crate) enum DevEdit {
     },
 }
 
+/// A recorded pause request: the switch, or the sender's modal hold.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum RecordedPause {
+    Switch(bool),
+    Hold(bool),
+}
+
+impl From<crate::runtime::PauseAsk> for RecordedPause {
+    fn from(ask: crate::runtime::PauseAsk) -> Self {
+        match ask {
+            crate::runtime::PauseAsk::Switch(on) => Self::Switch(on),
+            crate::runtime::PauseAsk::Hold(held) => Self::Hold(held),
+        }
+    }
+}
+
+impl From<RecordedPause> for crate::runtime::PauseAsk {
+    fn from(ask: RecordedPause) -> Self {
+        match ask {
+            RecordedPause::Switch(on) => Self::Switch(on),
+            RecordedPause::Hold(held) => Self::Hold(held),
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Input {
     frames: [crate::input::frame::RecordedFrame; SEAT_COUNT],
+    // A recording from before modal holds keeps one switch request here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pause: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pause_by: Option<RecordedPlayer>,
+    // Pause requests in the order admitted (GAME-SDK WP114).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pauses: Vec<(RecordedPlayer, RecordedPause)>,
     roster: Vec<RosterChange>,
     restore: Option<super::save::Piece>,
     cancel_restore: bool,
@@ -201,8 +232,13 @@ impl Input {
     pub(super) fn capture(input: &TickInputs) -> Result<Self> {
         Ok(Self {
             frames: input.frames.map(OfferedFrame::record),
-            pause: input.pause,
-            pause_by: input.pause_by.map(RecordedPlayer),
+            pause: None,
+            pause_by: None,
+            pauses: input
+                .pause
+                .iter()
+                .map(|request| (RecordedPlayer(request.player), RecordedPause::from(request.ask)))
+                .collect(),
             roster: input.roster.clone(),
             restore: input.restore.clone(),
             cancel_restore: input.cancel_restore,
@@ -273,6 +309,12 @@ impl Input {
                 .pause_by
                 .as_ref()
                 .is_some_and(|player| self.pause.is_none() || player.0.seat() >= SEAT_COUNT)
+            || (self.pause.is_some() && !self.pauses.is_empty())
+            || self.pauses.len() > 4 * SEAT_COUNT
+            || self
+                .pauses
+                .iter()
+                .any(|(player, _)| player.0.seat() >= SEAT_COUNT)
             || self.roster.iter().any(|edit| !edit.valid_seat())
         {
             return Err(Error::invalid(
@@ -361,8 +403,22 @@ impl Input {
         }
         Ok(TickInputs {
             frames,
-            pause: self.pause,
-            pause_by: self.pause_by.map(|RecordedPlayer(player)| player),
+            // An older recording's one request is read as the switch, worked by
+            // the player it names.
+            pause: self
+                .pause
+                .map(|on| crate::runtime::PauseRequest {
+                    player: self.pause_by.map_or(Player::FIRST, |RecordedPlayer(p)| p),
+                    ask: crate::runtime::PauseAsk::Switch(on),
+                })
+                .into_iter()
+                .chain(self.pauses.into_iter().map(|(RecordedPlayer(player), ask)| {
+                    crate::runtime::PauseRequest {
+                        player,
+                        ask: ask.into(),
+                    }
+                }))
+                .collect(),
             roster: self.roster,
             restore: self.restore,
             cancel_restore: self.cancel_restore,

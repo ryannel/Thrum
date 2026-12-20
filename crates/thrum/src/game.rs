@@ -1192,7 +1192,7 @@ impl TestGame {
         self.set_resource(value)
     }
 
-    /// Request a solo pause at the next step.
+    /// Turn the pause switch on at the next step.
     ///
     /// ```
     /// use thrum::{Game, Scene};
@@ -1201,10 +1201,11 @@ impl TestGame {
     /// game.step().unwrap();
     /// ```
     pub fn pause(&mut self) {
-        self.inputs.pause = Some(true);
+        self.request_pause(crate::runtime::PauseAsk::Switch(true));
     }
 
-    /// Resume the game's clock at the next step.
+    /// Turn the pause switch off at the next step. The game's clock resumes
+    /// unless a pausing modal is still open.
     ///
     /// ```
     /// use thrum::{Game, Scene};
@@ -1215,7 +1216,16 @@ impl TestGame {
     /// game.step().unwrap();
     /// ```
     pub fn unpause(&mut self) {
-        self.inputs.pause = Some(false);
+        self.request_pause(crate::runtime::PauseAsk::Switch(false));
+    }
+
+    /// Queue a local pause request. Alone it is the first player's; in a match
+    /// the host admits it for the seat it came from.
+    pub(crate) fn request_pause(&mut self, ask: crate::runtime::PauseAsk) {
+        self.inputs.pause.push(crate::runtime::PauseRequest {
+            player: crate::Player::FIRST,
+            ask,
+        });
     }
 
     #[doc = harness_example!("Advance the game by one tick.", "game.step().unwrap();", "assert_eq!(game.events::<Point>(), [Point]);")]
@@ -1228,14 +1238,14 @@ impl TestGame {
         #[cfg(feature = "dev")]
         let samples_dev_actions = self.inputs.time_step
             || !self
-                .inputs
-                .pause
-                .unwrap_or_else(|| self.authority.state.paused());
+                .authority
+                .state
+                .paused_after(&self.inputs.pause);
         let poll = self.screen.input.physical
             && !self
-                .inputs
-                .pause
-                .unwrap_or_else(|| self.authority.state.paused());
+                .authority
+                .state
+                .paused_after(&self.inputs.pause);
         #[cfg(feature = "dev")]
         let poll = poll || (self.screen.input.physical && self.inputs.time_step);
         #[cfg(not(feature = "dev"))]
@@ -1323,7 +1333,7 @@ impl TestGame {
         self.inputs.replies.clear();
         self.collect_step_events();
         self.inputs.roster.clear();
-        self.inputs.pause = None;
+        self.inputs.pause.clear();
         self.inputs.scene = None;
         self.sampler.finish();
         self.sync_input_state();
@@ -1701,7 +1711,7 @@ impl TestGame {
             }
         }
         self.inputs.roster.clear();
-        self.inputs.pause = None;
+        self.inputs.pause.clear();
         self.inputs.scene = None;
         *self.screen.requested_scene.get_mut() = None;
         self.sampler.resume(&self.authority.state.input);
@@ -2042,7 +2052,7 @@ impl TestGame {
         if matches!(self.candidate.transition, Some(Transition::Scene(..))) {
             *self.screen.requested_scene.get_mut() = None;
             self.screen.requested_pause.set(None);
-            self.inputs.pause = None;
+            self.inputs.pause.clear();
             self.collect_frame_events();
         }
         self.authority.events.collect(&mut self.candidate.events);

@@ -149,6 +149,9 @@ fn id(game: &TestGame) -> Result<OfferId> {
 }
 
 fn resume(game: &mut TestGame) -> Result {
+    // Closing the pausing modal ends its hold; `TestGame::pause`'s switch is turned off
+    // on its own (GAME-SDK WP114).
+    game.unpause();
     game.screen().key(Key::Escape, true);
     game.screen().key(Key::Escape, false);
     game.screen().picture(true)?;

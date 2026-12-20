@@ -66,7 +66,7 @@ impl TestGame {
         if self.trace_live.is_none() || self.playback.is_some() || self.replay_finished {
             return Err(Error::invalid("rewind", "start a solo development game"));
         }
-        if !self.authority.state.paused() || self.inputs.pause.is_some() {
+        if !self.authority.state.paused() || !self.inputs.pause.is_empty() {
             return Err(Error::invalid(
                 "rewind",
                 "pause before marking or rewinding",

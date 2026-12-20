@@ -164,11 +164,21 @@ impl super::State {
 
     fn write_pending(&self, sink: &mut Digest<'_>) {
         use crate::{Data, data::DataWriter};
-        self.pause.is_some().encode(sink);
+        // 0: no pause record; 1: a record with no modal hold, as before holds;
+        // 2: a record whose modal holds follow it.
+        let tag: u8 = match &self.pause {
+            None => 0,
+            Some(pause) if pause.holds.is_empty() => 1,
+            Some(_) => 2,
+        };
+        tag.encode(sink);
         if let Some(pause) = &self.pause {
             pause.game_tick.encode(sink);
             pause.by.write(&mut DataWriter::new(sink));
             write_list(sink, &pause.waiting_joins);
+            if tag == 2 {
+                write_list(sink, &pause.holds);
+            }
         }
         self.held.is_some().encode(sink);
         if let Some(held) = &self.held {
@@ -332,18 +342,37 @@ fn read_pause(
     reader: &mut StateReader<'_>,
     tick: u64,
 ) -> Result<Option<super::PauseState>, StateDecodeError> {
-    if !bool::decode(reader)? {
-        return Ok(None);
-    }
+    let holds = match u8::decode(reader)? {
+        0 => return Ok(None),
+        1 => false,
+        2 => true,
+        _ => return Err(StateDecodeError::Invalid),
+    };
     let game_tick = u64::decode(reader)?;
     if game_tick > tick {
         return Err(StateDecodeError::Invalid);
     }
-    Ok(Some(super::PauseState {
+    let mut pause = super::PauseState {
         game_tick,
         by: read_data(reader)?,
         waiting_joins: read_list(reader, crate::player::SEAT_COUNT)?,
-    }))
+        holds: Vec::new(),
+    };
+    if holds {
+        pause.holds = read_list(reader, crate::player::SEAT_COUNT)?;
+        let mut seen = 0_u64;
+        for player in &pause.holds {
+            let bit = 1_u64 << player.seat().min(63);
+            if player.seat() >= crate::player::SEAT_COUNT || seen & bit != 0 {
+                return Err(StateDecodeError::Invalid);
+            }
+            seen |= bit;
+        }
+        if pause.holds.is_empty() {
+            return Err(StateDecodeError::Invalid);
+        }
+    }
+    Ok(Some(pause))
 }
 
 fn write_list<T: crate::Data>(sink: &mut Digest<'_>, list: &[T]) {

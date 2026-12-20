@@ -96,7 +96,7 @@ impl ActionWire<Sample> for Wire {
         }
         let value = match view.schema_id {
             SAMPLE if view.payload.last() != Some(&0) => None,
-            PAUSE if matches!(view.payload, [0 | 1]) => None,
+            PAUSE if matches!(view.payload, [0..=3]) => None,
             LOBBY_START | LOBBY_CONTINUE if view.payload.is_empty() => None,
             LOBBY_READY if matches!(view.payload, [0 | 1]) => None,
             RESTORE_PIECE | RESTORE_SCENE => None,
@@ -204,10 +204,17 @@ impl Sample {
         self.schema != SAMPLE
     }
 
-    pub(crate) fn pause(paused: bool) -> Self {
+    /// A pause request on the wire: 0 and 1 work the switch, 2 and 3 are the
+    /// sender's modal letting go and holding.
+    pub(crate) fn pause(ask: crate::runtime::PauseAsk) -> Self {
+        use crate::runtime::PauseAsk;
+        let byte = match ask {
+            PauseAsk::Switch(on) => u8::from(on),
+            PauseAsk::Hold(held) => 2 + u8::from(held),
+        };
         Self {
             schema: PAUSE,
-            bytes: SmallVec::from_slice(&[u8::from(paused)]),
+            bytes: SmallVec::from_slice(&[byte]),
             value: None,
         }
     }
@@ -266,8 +273,18 @@ impl Sample {
         }
     }
 
-    pub(crate) fn admitted_pause(&self) -> Option<bool> {
-        (self.schema == PAUSE).then(|| self.bytes.as_slice() == [1])
+    pub(crate) fn admitted_pause(&self) -> Option<crate::runtime::PauseAsk> {
+        use crate::runtime::PauseAsk;
+        if self.schema != PAUSE {
+            return None;
+        }
+        match self.bytes.as_slice() {
+            [0] => Some(PauseAsk::Switch(false)),
+            [1] => Some(PauseAsk::Switch(true)),
+            [2] => Some(PauseAsk::Hold(false)),
+            [3] => Some(PauseAsk::Hold(true)),
+            _ => None,
+        }
     }
 
     pub(crate) fn command(
@@ -441,7 +458,7 @@ mod tests {
             (0, &[][..]),
             (SAMPLE, &[8, 0]),
             (PAUSE, &[]),
-            (PAUSE, &[2]),
+            (PAUSE, &[4]),
             (FIRST_COMMAND, &[]),
         ] {
             assert!(matches!(

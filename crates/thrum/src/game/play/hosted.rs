@@ -1670,7 +1670,7 @@ impl FrameWorld for World {
         if game.playback.is_none() && !self.host_paused && paused != was_paused {
             sync_clock_pause(&mut self.clock, paused, now)?;
         }
-        let request = game.inputs.pause.is_some();
+        let request = !game.inputs.pause.is_empty();
         let mut completed = 0;
         let mut queued = 0;
         if game.playback.is_some() {

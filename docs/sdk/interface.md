@@ -188,7 +188,9 @@ fn cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, Upgrade>) {
 Notice:
 
 - `ui.modal` returns a `Modal`. Its one option, `.pausing()`, holds the game clock while the modal
-  is shown. A modal takes the keys and the pad for itself: the play action map reads idle, the D-pad
+  is shown. In a match every player's pausing modal holds it, and the match plays on when the last
+  closes ([Let players pause a match](multiplayer.md#let-players-pause-a-match)). `Pause::off()` ends
+  no modal's hold. A modal takes the keys and the pad for itself: the play action map reads idle, the D-pad
   moves the focus, `Pad::SOUTH` activates and `Pad::EAST` cancels.
 - `ui.button` and `ui.card` return a `ButtonView`. Configure it before you read it:
   `.key(value)` gives the control a stable identity in its group, `.enabled(false)` greys it out, and

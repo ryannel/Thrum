@@ -140,6 +140,7 @@ pub(super) fn replace_outputs(
             replies,
             scene,
             pause,
+            hold,
         } = &event.event
         else {
             continue;
@@ -147,8 +148,16 @@ pub(super) fn replace_outputs(
         if *scene {
             input.scene = None;
         }
-        if pause.is_some() && *pause == input.pause {
-            input.pause = None;
+        for ask in [
+            pause.map(crate::runtime::PauseAsk::Switch),
+            hold.map(crate::runtime::PauseAsk::Hold),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Some(at) = input.pause.iter().rposition(|request| request.ask == ask) {
+                input.pause.remove(at);
+            }
         }
         queued = queued.or(*command);
         // Ranges describe the positions at emission, so erase them from
