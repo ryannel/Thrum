@@ -2511,8 +2511,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP115/outside_game.py steps mac-metal && python3 scripts/test_sdk_guides.py",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP115/README.md",
           "verdict": "",
           "review": ""
         }

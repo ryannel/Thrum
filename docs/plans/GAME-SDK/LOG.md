@@ -1950,3 +1950,6 @@
   - Repeated both item checks and the changed GPU test. The full local check passed at `8ba93aa12` on retry (911 tests).
 
 - 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). Mapped the future producers for WP94–WP96 and inputs for WP135–WP136. WP81–WP82 and WP94–WP96 stay parked. No change to WP105 or any done-when entry.
+
+- 2026-12-20 WP115.1. In an offscreen solo session each game tick gives the screen one tick of time. The SDK draws intervening ticks before their events can be lost and leaves the final tick to the host. A repeated picture has zero elapsed screen time. The agent chapter explains the difference from a window.
+  - Verified at `58fbf0563` through the installed tool on offscreen Metal. Both ships and bursts covered ticks 286–300, then 287–301 with picture step 1, then 594–609 after resume and pause, within the one-tick tolerance. The repeated picture matched every pixel. The book guard and `./dev check` passed. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP115/README.md).
