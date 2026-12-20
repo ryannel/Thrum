@@ -2861,10 +2861,32 @@ carries the first two and one number the third.
   receiver `z` below the water's level in its column. The forward pass multiplies the receiver's direct
   Sun by it, beside the cloud factor ([a ruling](#what-waters-asks-of-other-modules)). So the net is on the
   bed, a hull and a sunk float as the Sun's own light is: none inside a shadow, none on a face turned from
-  the Sun, and none above the water's level, where the factor is exactly 1. The level is the map's and not
-  the displaced surface, a declared approximation: under a trough a receiver below the level and above the
-  water still takes the net, and under a crest one above the level takes none. WP16 judges it on a receiver
-  that crosses the waterline. It reaches the gather inside the
+  the Sun, and none above the water's level, where the factor is exactly 1. The map owns the still level and the footprint of each body. In daylight the same
+  texture holds a near surface displacement in its green channel. In that channel
+  texels span the moving caustic window at the finest active spacing. The other
+  channels keep their world mapping. This works over an unbounded sea, where the
+  still level is uniform, and cannot grant ownership to a dry column.
+
+  Sample the surface field at the world column. Undo horizontal drift before
+  reading the pressure wave. If the drift spans more than a cell, evaluate the
+  field again at the shifted location. One correction from the displacement
+  Jacobian and the tangent gives the height, falling back to a fixed-point step
+  near a fold. The forward receiver and each shaft sample use the same bilinear
+  rise. Weight it down to zero across the window border. Sample the Sun exit
+  again along the mean refracted ray. Where the surface falls, interpolate
+  the two depths to place the crossing between the receiver and its first
+  projected exit. The ladder remains on the mean plane because each focusing
+  ray already carries the wave's displacement. Where a crest covers a point
+  above that plane there is immersion and shadow but no focused rung.
+
+  This is a local single-valued approximation. It does not follow the underside
+  of an overturning breaker. Distant columns and the sleeping night field keep
+  the map level. A quality change, sunrise or history reset republishes the
+  window. The [day and night probe](../../../examples/water/tests/caustic_night_gpu/receiver.rs)
+  crosses the same waterline twice on a moving swell and checks the distant
+  column, the nighttime tide and the return to darkness.
+
+  The net reaches the gather inside the
   receiver's colour, so it shows from above through clear shallows as it does from below, and no water pass
   applies it a second time. The depth's own dimming, `exp(−K z)`, stays where the gather applies it.
 - **The Sun's path bends once.** Under water the Sun's rays run along its refracted direction, for every

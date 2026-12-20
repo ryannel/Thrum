@@ -493,7 +493,7 @@ impl Prepared {
             .as_ref()
             .map_or_else(Vec::new, thrum_sea::Ambient::filtered_accesses);
         surface.accesses.extend(wake.clone());
-        let caustic_reads = self.caustics.as_ref().map(|_| surface.accesses.clone());
+        let mut caustic_reads = self.caustics.as_ref().map(|_| surface.accesses.clone());
         let surf_cache = self
             .surf_cache
             .as_ref()
@@ -504,7 +504,11 @@ impl Prepared {
             .map(|foam| foam.declare(&mut graph, surface.accesses.clone()));
         surface.accesses.extend(foam_read.clone());
         if let Some(rain) = &self.rain {
-            surface.accesses.extend(rain.bands.declare(&mut graph));
+            let bands = rain.bands.declare(&mut graph);
+            if let Some(reads) = &mut caustic_reads {
+                reads.extend_from_slice(&bands);
+            }
+            surface.accesses.extend(bands);
         }
         graph.opaque_reads.clear();
         let caustic_field = self

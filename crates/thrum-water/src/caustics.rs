@@ -210,7 +210,7 @@ impl Caustics {
         });
         let mut view_entry = binding::uniform(
             0,
-            wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::COMPUTE,
+            wgpu::ShaderStages::VERTEX_FRAGMENT | wgpu::ShaderStages::COMPUTE,
             0,
         );
         if let wgpu::BindingType::Buffer {
@@ -244,7 +244,16 @@ impl Caustics {
         );
         let columns = surface
             .sun_path
-            .map(|target| Columns::new(surface, target.columns.clone(), &source, &layout, field))
+            .map(|target| {
+                Columns::new(
+                    surface,
+                    target.columns.clone(),
+                    &source,
+                    &view_layout,
+                    &layout,
+                    field,
+                )
+            })
             .transpose()?;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("water caustic refraction"),
@@ -378,7 +387,7 @@ impl Caustics {
         }
         let field = self.filter.declare(graph, resource);
         self.columns.as_ref().map(|columns| {
-            let columns = columns.declare(graph);
+            let columns = columns.declare(graph, wave_reads);
             graph.opaque_reads.extend([field.clone(), columns.clone()]);
             [field, columns]
         })
@@ -577,6 +586,7 @@ impl Caustics {
         if rung == RUNGS + filter::PASSES {
             if let Some(columns) = &self.columns {
                 pass.set_pipeline(&columns.pipeline);
+                pass.set_bind_group(0, &self.view, &[frame.view_uniform_offset]);
                 pass.set_bind_group(1, &self.frame, &[]);
                 pass.set_bind_group(3, field, &[]);
                 pass.draw(0..3, 0..1);
@@ -679,6 +689,7 @@ impl Columns {
         surface: &SceneSurface<'_>,
         texture: wgpu::Texture,
         field_source: &str,
+        view: &wgpu::BindGroupLayout,
         mapping: &wgpu::BindGroupLayout,
         field: &wgpu::BindGroupLayout,
     ) -> Result<Self, String> {
@@ -700,7 +711,7 @@ impl Columns {
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(COLUMNS_PASS),
-            bind_group_layouts: &[None, Some(mapping), None, Some(field)],
+            bind_group_layouts: &[Some(view), Some(mapping), None, Some(field)],
             immediate_size: 0,
         });
         let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
@@ -735,7 +746,7 @@ impl Columns {
         })
     }
 
-    fn declare(&self, graph: &mut EffectGraph) -> EffectAccess {
+    fn declare(&self, graph: &mut EffectGraph, waves: &[EffectAccess]) -> EffectAccess {
         let resource = graph.resources.len();
         graph.resources.push((
             ResourceDescriptor::of_texture(&self.texture),
@@ -752,11 +763,13 @@ impl Columns {
             view: None,
             history: None,
         };
+        let mut accesses = waves.to_vec();
+        accesses.push(access.clone());
         graph.passes.push(EffectPass {
             name: COLUMNS_PASS.into(),
             cadence: EffectCadence::Skippable,
             async_eligible: false,
-            accesses: vec![access.clone()],
+            accesses,
         });
         EffectAccess {
             kind: AccessKind::SampledRead,

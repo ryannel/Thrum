@@ -49,10 +49,13 @@ fn march_shafts(@builtin(global_invocation_id) slot: vec3<u32>) {
     let bounds = shaft_mapping.column_bounds;
     let outside = shaft_mapping.outside_column;
     let column = caustic_column(camera.xz, bounds, outside, shaft_columns);
-    let level = select(water.level_dt_reset.x, column.x, column.w > 0.0);
+    var level = water.level_dt_reset.x;
+    if column.w > 0.0 {
+        level = caustic_height(camera.xz, column.x, window, shaft_mapping.quality.x, shaft_columns);
+    }
     let ray = normalize(eye.point - camera);
     let reach = shaft_range(uv, camera, ray, level);
-    // Downward paths can enter the mean water plane in front of a split lens.
+    // Downward paths can enter the local water plane in front of a split lens.
     // March only the submerged interval, including as the entry approaches 0.
     var entry = 0.0;
     if camera.y >= level {
@@ -79,12 +82,16 @@ fn march_shafts(@builtin(global_invocation_id) slot: vec3<u32>) {
             let t = (f32(index) + jitter) * step;
             let point = camera + ray * (entry + t);
             let column = caustic_column(point.xz, bounds, outside, shaft_columns);
-            let depth = column.x - point.y;
-            if column.w == 0.0 || depth <= 0.0 { continue; }
-            let exit = water_sun_exit(point, column.x, sun);
-            let focused = caustic_field_at(exit.xz, depth, footprint, shaft_mapping.window, shaft_field, shaft_sampler, shaft_mapping.quality.y);
-            let visibility = point_sun_visibility(exit);
-            let transmission = exp(-beam.loss * depth - optics.extinction_sight.xyz * t);
+            if column.w == 0.0 { continue; }
+            let path = caustic_path(
+                point, sun, column.x, window, shaft_mapping.quality.x, shaft_columns,
+            );
+            if path.depth <= 0.0 { continue; }
+            let focused = caustic_field_at(
+                path, footprint, window, shaft_field, shaft_sampler, shaft_mapping.quality.y,
+            );
+            let visibility = point_sun_visibility(path.exit);
+            let transmission = exp(-beam.loss * path.depth - optics.extinction_sight.xyz * t);
             result += transmission * (focused * visibility - 1.0);
         }
     }

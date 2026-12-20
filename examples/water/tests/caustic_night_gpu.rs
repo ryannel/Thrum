@@ -48,7 +48,7 @@ fn a_dark_window_sleeps_and_the_first_sunlit_submission_refreshes_it() {
             underwater: true,
             ..Profile::default()
         },
-        spectrum.clone(),
+        spectrum,
     );
     let ladder = water.tap_caustics();
     let shafts = water.tap_shafts();
@@ -150,6 +150,6 @@ fn a_dark_window_sleeps_and_the_first_sunlit_submission_refreshes_it() {
     for count in [0, 0, 9, 0, 0, 0, 9] {
         frame(&mut rig, 0.63, count);
     }
-    receiver::check_tide(&mut rig, spectrum, light);
+    receiver::check_tide(&mut rig, light);
 }
 }
