@@ -99,6 +99,25 @@ impl TestGame {
         }
     }
 
+    /// Consume this tick's events before another step can replace them. Advance
+    /// the camera and start effect lifetimes even when no GPU picture is due.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    pub(super) fn sample_offscreen_tick(&mut self, extent: [u32; 2]) -> Result {
+        if !self.publish_screen_page() {
+            return Err(crate::Error::invalid(
+                "screen",
+                "no current publication is available",
+            ));
+        }
+        let dt = crate::Num::ratio(1, u64::from(self.authority.program.rate())).float();
+        self.draw_sample(dt, Some(1.0), Some(extent.map(|v| v as f32)))?;
+        self.submit_screen_picture();
+        if let Some(link) = &mut self.dev_link {
+            link.sampled_tick = true;
+        }
+        Ok(())
+    }
+
     fn submit_screen_picture(&mut self) {
         self.commit_camera();
         self.screen.looks.get_mut().submitted(self.screen.seconds);

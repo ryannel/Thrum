@@ -1345,6 +1345,15 @@ impl TestGame {
         if let Some(input) = recorded {
             self.record_commit(input)?;
         }
+        #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+        if samples_dev_actions
+            && let Some(extent) = self
+                .dev_link
+                .as_ref()
+                .and_then(|link| link.offscreen_extent)
+        {
+            self.sample_offscreen_tick(extent)?;
+        }
         Ok(())
     }
 

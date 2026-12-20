@@ -213,6 +213,12 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         }
         if let Some(address) = options.dev_link.take() {
             game.__dev_connect(address)?;
+            if options.dev_offscreen
+                && live_local.is_none()
+                && let Some(link) = &mut game.dev_link
+            {
+                link.offscreen_extent = Some(options.offscreen_extent());
+            }
         }
         game
     };
@@ -289,8 +295,7 @@ fn offscreen(
     #[cfg(feature = "dev")]
     if options.dev_offscreen {
         return ControlFlow::Break(
-            dev_session::run(hosted, options.shot_size.unwrap_or([960, 540]))
-                .map_err(|error| error.to_string()),
+            dev_session::run(hosted, options.offscreen_extent()).map_err(|error| error.to_string()),
         );
     }
     if let Some(output) = options.costs.take() {
@@ -383,6 +388,11 @@ struct LaunchOptions {
 }
 
 impl LaunchOptions {
+    #[cfg(feature = "dev")]
+    fn offscreen_extent(&self) -> [u32; 2] {
+        self.shot_size.unwrap_or([960, 540])
+    }
+
     fn read() -> Result<Self> {
         let mut options = Self::default();
         let mut args = std::env::args_os().skip(1);

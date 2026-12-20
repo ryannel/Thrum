@@ -28,8 +28,8 @@ pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::err
                 .host()
                 .world()
                 .wait_for_dev_input(Duration::from_millis(12))?;
-            // A paused game's screen clock runs, as a window's does, so screen effects and a
-            // shader's thrum.time stay live in a pause. No tick is taken while paused.
+            // Keep host observations monotonic. Solo screen time comes only
+            // from game ticks, independently of these input waits.
             elapsed += waited.elapsed();
         } else {
             // Fixed virtual opportunities, independent of how fast the GPU retires.

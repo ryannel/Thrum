@@ -44,6 +44,12 @@ the client waits for the greater of 15 seconds or the time remaining. The server
 be ready before the game answers. To choose a specific server, supply its
 loopback `tools_url` in place of `wait_ms`.
 Use `time` to pause or step and `picture` to see the next submission.
+In an offscreen solo session the screen's clock advances one tick at a time.
+Each tick runs the frame functions with one tick's `Frame::dt()`, whether
+you step with `time`, step with `picture`, or resume. A burst can finish
+between pictures. Waiting while paused takes no screen time, so another
+picture at the same tick has zero `dt`. A window keeps display time during
+a pause.
 `thrum run --mac` watches the windowed game and `thrum run --web` watches
 the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 

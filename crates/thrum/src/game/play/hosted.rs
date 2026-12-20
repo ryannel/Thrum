@@ -2077,9 +2077,18 @@ impl Source {
         {
             game.screen.session.ticket_copy_result = Some(written);
         }
-        // The isolated trace already evaluated its frame functions and
-        // submitted the semantic layout. A readback must not run them twice.
-        if !game.frozen_trace() {
+        // A trace or an offscreen tick already evaluated the frame functions.
+        // Reuse that draw once, then leave the clock still until another tick.
+        #[cfg(all(feature = "dev", target_os = "macos"))]
+        let (dt, sampled) = match &mut game.dev_link {
+            Some(link) if link.offscreen_extent.is_some() => {
+                (0.0, std::mem::take(&mut link.sampled_tick))
+            }
+            _ => (dt, false),
+        };
+        #[cfg(not(all(feature = "dev", target_os = "macos")))]
+        let sampled = false;
+        if !game.frozen_trace() && !sampled {
             game.draw_sample(dt, Some(alpha), Some(extent))
                 .map_err(|error| error.to_string())?;
         }
