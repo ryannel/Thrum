@@ -80,3 +80,14 @@ Record both named passes, the pixel-comparison and draw-count summaries, and the
 This is the existing long test. The reviewer can use this run alongside the change to the wait.
 
 ## WP5 Read visible and rejected counts by kind and culling path
+
+`FrameSample::culling_selection` and `camera_culling` already carry the selection and optional
+counts. The slot mapping in `crates/thrum-render/src/synthetic/camera_culling/stats.rs` distinguishes
+pending and failed maps before both become `None`. Use [COOKED-DRAW WP10](../COOKED-DRAW/DESIGN.md#submitted-placements-wp10)
+for real meshlet decisions. Supplied rows in the CPU cases can stand in for TERRAIN WP6 and
+VEGETATION WP22 until those owners deliver them. The SDK walk and replay remain with GAME-SDK WP96.
+
+Collect the Metal record under `gpu` and the hardware Chrome record under `chrome`. Keep the run
+commands, build and adapter identities, raw counters, reported rows and fixed captures with the
+evidence. The item checks run offline against those inputs so they can repeat the comparisons
+without reserving a device. A missing target, mode or source record fails verification.

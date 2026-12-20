@@ -311,6 +311,55 @@
       "depends_on": [
         "TEST-SUPPORT:WP7"
       ]
+    },
+    {
+      "id": "WP5",
+      "name": "Read visible and rejected counts by kind and culling path",
+      "status": "not_started",
+      "depends_on": [
+        "COOKED-DRAW:WP10"
+      ],
+      "quality_bar": "A reader can account for the work each view submitted, including overdraw, without mistaking a skipped test or a lost result for zero work. Enabling counts leaves the visible result unchanged.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "For a main view, a Sun cascade and a secondary view with different lists, each measured stage reports candidates equal to kept plus rejected in its own units. Check camera instances, cooked meshlets and supplied tile, plant cell and plant instance decisions against known lists. A plant drawn at both detail levels retains its transition copy separately. Direct retains CPU selections and marks bypassed GPU stages inapplicable. Distinguish an inactive view, an absent provider, a failed readback and a measured empty list. Guard: device-free renderer cases for culling decisions by kind.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib -E 'test(culling_decisions_by_kind)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "From the report a consumer reads, can you trace the camera totals back to FrameSample, the meshlets to COOKED-DRAW's submitted decisions and the optional rows to their owners, with no second visibility test or inference from the image?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "Deliver count callbacks in reverse order for two submissions with different lists and publications. Each keeps its own requested and resolved mode, reason and counts. A mismatched session, device generation, submission, view or publication cannot supply a row. Discard publishes nothing. A delayed result after slot reuse cannot overwrite the new submission. At capacity the renderer keeps progressing within its declared storage bound and reports missing counts with a reason. Guard: device-free completion cases including a capability fallback to Direct and recovery after a failed map.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib -E 'test(culling_decisions_completion)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "On Mac Metal the generated scene in Decisions by kind runs Direct, Frustum and Occlusion as requested. Reconcile the report with submitted GPU lists and the cooked meshlet decisions, and compare the winning identities with Direct in a separate fixed capture. Check the counts-only and disabled runs for unchanged draw decisions and record work, retained bytes and completion lag. Record: Metal submissions and readbacks on the device that produced the lists.",
+          "check": "python3 .orchestrate/evidence/CULLING/WP5/verify_record.py mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Trace the opt-in from frame preparation to retirement. With counts alone does it avoid image requests and waits, and when disabled does it leave the existing draw-count setting intact and add no stamps, scans, copies or maps?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.4",
+          "statement": "In hardware Chrome WebGPU the same generated scene runs Direct, Frustum and Occlusion as requested. Reconcile the report with the browser's submitted GPU lists and cooked meshlet decisions, and compare the winning identities with Chrome's own Direct in a separate fixed capture. Check the counts-only and disabled runs for unchanged draw decisions and record work, retained bytes and completion lag. Record: hardware adapter, browser submissions and asynchronous WebGPU readbacks.",
+          "check": "python3 .orchestrate/evidence/CULLING/WP5/verify_record.py chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

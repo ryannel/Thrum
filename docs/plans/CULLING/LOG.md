@@ -422,3 +422,7 @@
   check passed. [WP4.1 target evidence](../../../.orchestrate/evidence/CULLING/WP4/README.md).
 
 - 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). D10 → WP5. Headings only.
+
+- 2026-12-20 Planned WP5 against COOKED-DRAW WP10 and the [track 15 observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+  The device records check which mode ran and which instances it rejected because the first WP3
+  review found comparisons that ran Direct twice. Tile and plant decisions remain with their owners.

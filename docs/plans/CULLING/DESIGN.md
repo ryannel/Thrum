@@ -64,6 +64,7 @@ culling mode.
    gate closed. That proof needs Direct itself to be one image, so WP3 also makes the forward pass draw
    [one image under load](#wp3-one-image-under-load).
 4. The native field oracle completes its comparisons under shared GPU load. See [the field wait](#waiting-for-a-field-frame-wp4).
+5. A reader can tell what each submitted view kept and rejected. See [decisions by kind](#decisions-by-kind-wp5).
 
 **Not built here:** LOD selection; several cameras; meshlet culling of field meshes; a visibility buffer; Metal
 indirect command buffers; GPU-written draw *counts* (`MULTI_DRAW_INDIRECT_COUNT` has no Metal or WebGPU support in
@@ -613,11 +614,40 @@ with [the module list](../ARCHITECTURE.md#who-judges-frame-cadence).
 
 ## Decisions by kind (WP5)
 
-Track 15 D10 follows COOKED-DRAW WP10. Freeze the selected path and reason with the submitted
-candidate lists. Reuse per-stage counters. Join delayed results by submission before reporting
-candidates = kept + rejected within each kind and view. Keep instances, meshlets, transition copies,
-main, caster and secondary lists distinct. Take tile and cell decisions from their owners when supplied.
-Compare a fixed generated view with visible, off-camera and occluded instances against Direct,
-matching final visible identities while accounting for overdraw. Direct retains actual CPU tests and
-marks bypassed GPU stages inapplicable. A failed readback has a reason and cannot become a zero.
-Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+Track 15 D10 supplies the culling part of [GAME-SDK WP96](../GAME-SDK/DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96).
+Under [decision 10](../VISION.md#decisions) the existing game SDK, dev link and game rules stay
+authoritative. The renderer exposes the submitted decisions. WP96 owns the game and replay reports.
+
+**What a count means.** A row identifies the view, stage, kind, unit and actual path. Within a measured
+row, candidates = kept + rejected. Kept means the list admitted the work. An occluded instance can
+survive Frustum and win no pixel. Keep these sources apart.
+
+| Source | What the reader gets |
+|---|---|
+| Camera instances | Reuse the submitted `FrameSample` selection, reason and active and drawn counts. Sum the final indirect counts across buckets once. Occlusion's prepass has its own list. Its survivors never set the final candidate count, since the final test sees every active slot. |
+| Sun casters and secondary views | Keep each cascade and view's lists separate. A secondary frustum stays a frustum when the main camera runs Occlusion. |
+| [Cooked placements](../COOKED-DRAW/DESIGN.md#submitted-placements-wp10) | Use WP10's submitted meshlet decisions. A placement rejected on the CPU contributes no candidates to a later meshlet test. The cooked draw path is independent of the camera mode. |
+| [Terrain](../TERRAIN/DESIGN.md#picking-across-a-seam-wp6) and [vegetation](../VEGETATION/DESIGN.md#pinning-a-windblown-plant-wp22) | Accept owner-supplied tile, cell and plant instance decisions when present. Keep the extra draw during a detail transition separate from the logical instance count. |
+
+Direct preserves tests that ran on the CPU and marks only the GPU stages it bypassed inapplicable.
+An active list with no candidates can measure zero. An inactive view, an absent source and a missing
+or failed map carry their own reasons. The existing optional camera count alone cannot distinguish them.
+
+**Lifetime and cost.** Opt in before submission under the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+Freeze candidate totals and selection with the draw. Join delayed counters only on matching session,
+device generation, submission, view and drawn publication. Reuse bounded storage for outstanding
+submissions. On exhaustion report the omission and continue. Discard and stale callbacks publish nothing.
+Work scales with the submitted lists, buckets and supplied rows. Retain counters and keys per outstanding
+request without copying instance lists or scanning allocations. Counts alone request no image and add no
+wait. Off adds no stamps, scans, copies or maps to the existing draw-count policy. Neither observation
+nor its completion advances the world, listener or history.
+
+**Generated scene for both targets.** Use a fixed camera with a visible instance as occluder, an instance fully
+behind it, one outside the frustum and a visible cooked placement with meshlet work. Include an
+off-camera caster and a secondary view that sees an instance the main view misses. With the occluder
+in history, verify Frustum drops the outside instance and keeps the hidden one, and Occlusion drops
+the hidden one too. Check the stage totals against the actual indirect records and cooked decisions.
+Compare the winning identities at the same pixels in T2 `fixed` captures against the target's own
+[Direct oracle](#the-oracle), resolving compact codes through each submission's table. Keep the
+counts-only comparison independent of capture. Pair it with observation off at the same quality.
+Record load alongside retained bytes, work and completion lag as tripwires. No cadence gate applies.
