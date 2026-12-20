@@ -8,7 +8,7 @@
 //!
 //! ```
 //! # mod art { pub mod dusk {
-//! #     pub const PULSE: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "pulse");
+//! #     pub const PULSE: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "pulse");
 //! # } }
 //! fn pulse(mut inputs: thrum::Screen<thrum::ShaderInputs>, frame: thrum::Frame) {
 //!     inputs.set(art::dusk::PULSE, 0.5 + 0.5 * (frame.seconds() * 3.0).sin());
@@ -107,10 +107,19 @@ impl ShaderValue for [f32; 4] {
     }
 }
 
-/// One field of a sprite shader's `Inputs`, named in the game's catalog with its type.
+/// One field of a sprite shader's `Inputs`. Use the typed constant generated in `art`.
+///
+/// ```compile_fail,E0599
+/// let _ = thrum::ShaderInput::<f32>::new("dusk", "levle");
+/// ```
+///
+/// ```compile_fail,E0599
+/// let _ = thrum::ShaderInput::<[f32; 2]>::new("dusk", "level");
+/// ```
 ///
 /// ```
-/// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+/// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+/// use art::dusk::LEVEL;
 /// assert_eq!(LEVEL.field(), "level");
 /// ```
 #[derive(Clone, Copy)]
@@ -126,26 +135,25 @@ impl<T: ShaderValue> std::fmt::Debug for ShaderInput<T> {
     }
 }
 
-impl<T: ShaderValue> ShaderInput<T> {
-    /// A field of a shader's `Inputs`: the shader's path under `assets` without `.wgsl`, and
-    /// the field's name. The catalog writes these; a game rarely does.
-    ///
-    /// ```
-    /// const TINT: thrum::ShaderInput<[f32; 4]> = thrum::ShaderInput::new("effects/dusk", "tint");
-    /// ```
-    #[must_use]
-    pub const fn new(shader: &'static str, field: &'static str) -> Self {
-        Self {
-            shader,
-            field,
-            value: PhantomData,
-        }
+/// Construction for the generated catalog in the game crate.
+#[must_use]
+pub const fn shader_input<T: ShaderValue>(
+    shader: &'static str,
+    field: &'static str,
+) -> ShaderInput<T> {
+    ShaderInput {
+        shader,
+        field,
+        value: PhantomData,
     }
+}
 
+impl<T: ShaderValue> ShaderInput<T> {
     /// The shader's name, as its [`ShaderAsset`](crate::ShaderAsset) names it.
     ///
     /// ```
-    /// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+    /// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+    /// use art::dusk::LEVEL;
     /// assert_eq!(LEVEL.shader(), "dusk");
     /// ```
     #[must_use]
@@ -156,7 +164,8 @@ impl<T: ShaderValue> ShaderInput<T> {
     /// The field's name in the shader.
     ///
     /// ```
-    /// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+    /// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+    /// use art::dusk::LEVEL;
     /// assert_eq!(LEVEL.field(), "level");
     /// ```
     #[must_use]
@@ -178,7 +187,8 @@ pub(crate) struct ShaderEntry {
 /// picture is drawn with.
 ///
 /// ```
-/// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+/// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+/// use art::dusk::LEVEL;
 /// fn dim(mut inputs: thrum::Screen<thrum::ShaderInputs>) {
 ///     inputs.set(LEVEL, 0.5);
 /// }
@@ -192,7 +202,8 @@ impl ShaderInputs {
     /// Set a field's value. It stays until it is set again or the scene is entered again.
     ///
     /// ```
-    /// const GLOW: thrum::ShaderInput<[f32; 3]> = thrum::ShaderInput::new("dusk", "glow");
+    /// # mod art { pub mod dusk { pub const GLOW: thrum::ShaderInput<[f32; 3]> = thrum::__derive::shader_input("dusk", "glow"); } }
+    /// use art::dusk::GLOW;
     /// let mut inputs = thrum::ShaderInputs::default();
     /// inputs.set(GLOW, [1.0, 0.5, 0.2]);
     /// assert_eq!(inputs.get(GLOW), [1.0, 0.5, 0.2]);
@@ -202,26 +213,29 @@ impl ShaderInputs {
     /// `f32` for a `vec4`, or an integer for an `f32`.
     ///
     /// ```compile_fail,E0308
-    /// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+    /// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+    /// use art::dusk::LEVEL;
     /// thrum::ShaderInputs::default().set(LEVEL, [0.5, 0.5]);
     /// ```
     ///
     /// ```compile_fail,E0308
-    /// const TINT: thrum::ShaderInput<[f32; 4]> = thrum::ShaderInput::new("dusk", "tint");
+    /// # mod art { pub mod dusk { pub const TINT: thrum::ShaderInput<[f32; 4]> = thrum::__derive::shader_input("dusk", "tint"); } }
+    /// use art::dusk::TINT;
     /// thrum::ShaderInputs::default().set(TINT, 1.0);
     /// ```
     ///
     /// ```compile_fail,E0308
-    /// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+    /// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+    /// use art::dusk::LEVEL;
     /// thrum::ShaderInputs::default().set(LEVEL, 1);
     /// ```
     ///
     /// Nor does a field the shader lacks, because the catalog writes no constant for it:
     ///
     /// ```compile_fail,E0425
-    /// mod art { pub mod dusk {
-    ///     pub const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
-    /// } }
+    /// # mod art { pub mod dusk {
+    /// #     pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level");
+    /// # } }
     /// thrum::ShaderInputs::default().set(art::dusk::LEVLE, 0.5);
     /// ```
     pub fn set<T: ShaderValue>(&mut self, input: ShaderInput<T>, value: T) {
@@ -245,7 +259,8 @@ impl ShaderInputs {
     /// A field's value: the last one set, or zero when it was never set.
     ///
     /// ```
-    /// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+    /// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+    /// use art::dusk::LEVEL;
     /// assert_eq!(thrum::ShaderInputs::default().get(LEVEL), 0.0);
     /// ```
     #[must_use]

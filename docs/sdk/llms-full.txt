@@ -4013,7 +4013,8 @@ also has `uv`, the place in the sprite's frame from 0 to 1, `tint`, and `world_x
 the pixel. Return a premultiplied colour. The engine gives the shader everything else it reads, below: a file
 that declares its own bindings is refused.
 
-`thrum check` and `thrum run` check the file and write a `ShaderAsset` for it into `src/art.rs`:
+Run `thrum run` to generate the catalog, then `thrum check` to verify it. The check leaves
+`src/art.rs` unchanged. The catalog gives the shader a `ShaderAsset`. For example,
 `assets/effects/night.wgsl` becomes `art::effects::NIGHT`. A scene uses it with `Scene::shader`.
 
 ```rust
@@ -4065,7 +4066,7 @@ fn shade_sprite(sample: SpriteSample) -> vec4<f32> {
 }
 ```
 
-`thrum check` and `thrum run` write a typed constant for each field into `src/art.rs`, in a module
+After changing `Inputs`, run `thrum run` again. It writes a typed constant for each field into `src/art.rs`, in a module
 named after the shader: `assets/effects/night.wgsl` gives `art::effects::night::HURT`, a
 `ShaderInput<f32>`, and `art::effects::night::DUSK`, a `ShaderInput<[f32; 3]>`. The Rust type of each
 field is its `ShaderValue`: `f32`, or `[f32; N]` for a `vecN<f32>`. A frame function sets
@@ -4075,10 +4076,8 @@ error in the game rather than a silent zero.
 ```rust
 use thrum::prelude::*;
 
-const NIGHT: ShaderAsset = ShaderAsset::new("effects/night");
-// What `thrum run` writes into src/art.rs for the struct above.
-const HURT: ShaderInput<f32> = ShaderInput::new("effects/night", "hurt");
-const DUSK: ShaderInput<[f32; 3]> = ShaderInput::new("effects/night", "dusk");
+mod art;
+use art::effects::{NIGHT, night::{HURT, DUSK}};
 
 #[derive(Resource, Default)]
 pub struct Health(pub u32);
@@ -4109,7 +4108,8 @@ with `shader_clocks`:
 ```rust
 use thrum::prelude::*;
 
-const HURT: ShaderInput<f32> = ShaderInput::new("effects/night", "hurt");
+mod art;
+use art::effects::night::HURT;
 
 fn flash(mut inputs: Screen<'_, ShaderInputs>) {
     inputs.set(HURT, 1.0);
@@ -17310,27 +17310,22 @@ pub struct ShaderInput<T: ShaderValue> {
 }
 ```
 
-One field of a sprite shader's `Inputs`, named in the game's catalog with its type.
+One field of a sprite shader's `Inputs`. Use the typed constant generated in `art`.
 
 ```rust
-const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+let _ = thrum::ShaderInput::<f32>::new("dusk", "levle");
+```
+
+```rust
+let _ = thrum::ShaderInput::<[f32; 2]>::new("dusk", "level");
+```
+
+```rust
+use art::dusk::LEVEL;
 assert_eq!(LEVEL.field(), "level");
 ```
 
 Implements `Clone`, `Copy`, `Debug`.
-
-### `ShaderInput::new`
-
-```rust
-pub const fn new(shader: &'static str, field: &'static str) -> Self
-```
-
-A field of a shader's `Inputs`: the shader's path under `assets` without `.wgsl`, and
-the field's name. The catalog writes these; a game rarely does.
-
-```rust
-const TINT: thrum::ShaderInput<[f32; 4]> = thrum::ShaderInput::new("effects/dusk", "tint");
-```
 
 ### `ShaderInput::shader`
 
@@ -17341,7 +17336,7 @@ pub const fn shader(self) -> &'static str
 The shader's name, as its [`ShaderAsset`](crate::ShaderAsset) names it.
 
 ```rust
-const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+use art::dusk::LEVEL;
 assert_eq!(LEVEL.shader(), "dusk");
 ```
 
@@ -17354,7 +17349,7 @@ pub const fn field(self) -> &'static str
 The field's name in the shader.
 
 ```rust
-const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+use art::dusk::LEVEL;
 assert_eq!(LEVEL.field(), "level");
 ```
 
@@ -17371,7 +17366,7 @@ This screen's values for its sprite shaders, set by frame functions through
 picture is drawn with.
 
 ```rust
-const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+use art::dusk::LEVEL;
 fn dim(mut inputs: thrum::Screen<thrum::ShaderInputs>) {
     inputs.set(LEVEL, 0.5);
 }
@@ -17388,7 +17383,7 @@ pub fn set<T: ShaderValue>(&mut self, input: ShaderInput<T>, value: T)
 Set a field's value. It stays until it is set again or the scene is entered again.
 
 ```rust
-const GLOW: thrum::ShaderInput<[f32; 3]> = thrum::ShaderInput::new("dusk", "glow");
+use art::dusk::GLOW;
 let mut inputs = thrum::ShaderInputs::default();
 inputs.set(GLOW, [1.0, 0.5, 0.2]);
 assert_eq!(inputs.get(GLOW), [1.0, 0.5, 0.2]);
@@ -17398,26 +17393,23 @@ A value of another type than the field's does not compile: a `vec2` for an `f32`
 `f32` for a `vec4`, or an integer for an `f32`.
 
 ```rust
-const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+use art::dusk::LEVEL;
 thrum::ShaderInputs::default().set(LEVEL, [0.5, 0.5]);
 ```
 
 ```rust
-const TINT: thrum::ShaderInput<[f32; 4]> = thrum::ShaderInput::new("dusk", "tint");
+use art::dusk::TINT;
 thrum::ShaderInputs::default().set(TINT, 1.0);
 ```
 
 ```rust
-const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+use art::dusk::LEVEL;
 thrum::ShaderInputs::default().set(LEVEL, 1);
 ```
 
 Nor does a field the shader lacks, because the catalog writes no constant for it:
 
 ```rust
-mod art { pub mod dusk {
-    pub const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
-} }
 thrum::ShaderInputs::default().set(art::dusk::LEVLE, 0.5);
 ```
 
@@ -17430,7 +17422,7 @@ pub fn get<T: ShaderValue>(&self, input: ShaderInput<T>) -> T
 A field's value: the last one set, or zero when it was never set.
 
 ```rust
-const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+use art::dusk::LEVEL;
 assert_eq!(thrum::ShaderInputs::default().get(LEVEL), 0.0);
 ```
 
@@ -21032,7 +21024,7 @@ since the scene was entered.
 
 ```rust
 use thrum::prelude::*;
-const LEVEL: ShaderInput<f32> = ShaderInput::new("dusk", "level");
+use art::dusk::LEVEL;
 fn dim(mut inputs: Screen<ShaderInputs>) {
     inputs.set(LEVEL, 0.5);
 }

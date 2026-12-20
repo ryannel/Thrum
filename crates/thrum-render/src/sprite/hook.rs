@@ -310,7 +310,7 @@ impl SpriteScene {
     }
 }
 
-type Layout = crate::runtime::PipelineInput<wgpu::PipelineLayout>;
+type Layout = crate::runtime::PipelineInput<wgpu::BindGroupLayout>;
 type Pipeline = wgpu::RenderPipeline;
 
 // Auto layouts bind inputs to one particular pipeline. Only scenes that
@@ -351,17 +351,6 @@ fn shared_layout(device: &crate::runtime::DeviceSite, lit: bool) -> Layout {
             }
         })
         .collect();
-    // The engine's values: every hooked pipeline shares them, whether or not its file reads them.
-    entries.push(binding::uniform(
-        values::CLOCKS_BINDING,
-        Stage::FRAGMENT,
-        values::CLOCKS_BYTES,
-    ));
-    entries.push(binding::uniform(
-        values::INPUTS_BINDING,
-        Stage::FRAGMENT,
-        values::INPUTS_BYTES,
-    ));
     if lit {
         entries.push(binding::texture(
             13,
@@ -370,22 +359,48 @@ fn shared_layout(device: &crate::runtime::DeviceSite, lit: bool) -> Layout {
             wgpu::TextureViewDimension::D2,
         ));
     }
-    let group = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("sprite hook inputs"),
         entries: &entries,
-    });
-    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("sprite hook"),
-        bind_group_layouts: &[Some(&group)],
-        immediate_size: 0,
     })
+}
+
+struct Variant {
+    pipeline: Pipeline,
+    values: Option<Box<values::ShaderValues>>,
+}
+
+fn prepare_variant(
+    device: &crate::runtime::DeviceSite,
+    format: wgpu::TextureFormat,
+    label: &str,
+    shared: &Layout,
+    hook: Option<(&SpriteShader, u32)>,
+    lit: bool,
+) -> (Variant, crate::runtime::PipelineInput<wgpu::ShaderModule>) {
+    let extra = hook.and_then(|(shader, _)| shader.declared.prepare(device));
+    let groups = [Some(&**shared), extra.as_ref().map(|(layout, _)| &**layout)];
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("sprite hook"),
+        bind_group_layouts: &groups[..1 + usize::from(extra.is_some())],
+        immediate_size: 0,
+    });
+    let (pipeline, module) =
+        SpritePass::hook_pipeline(device, format, label, Some(&layout), hook, lit);
+    (
+        Variant {
+            pipeline,
+            values: extra.map(|(_, values)| values),
+        },
+        module,
+    )
 }
 
 pub(super) struct Pipelines {
     builtin: Pipeline,
     layout: Layout,
     lit: bool,
-    variants: Vec<Pipeline>,
+    variants: Vec<Variant>,
     selected: Option<usize>,
 }
 
@@ -398,9 +413,8 @@ impl Pipelines {
     ) -> Self {
         let lit = scene.lighting.is_some();
         let layout = shared_layout(device, lit);
-        let prepare =
-            |hook| SpritePass::hook_pipeline(device, format, label, Some(&layout), hook, lit).0;
-        let builtin = prepare(None);
+        let prepare = |hook| prepare_variant(device, format, label, &layout, hook, lit).0;
+        let builtin = prepare(None).pipeline;
         let variants = scene
             .shaders
             .iter()
@@ -422,15 +436,30 @@ impl Pipelines {
         }
     }
 
-    /// The slot of the hook the pass draws with, `None` for the built-in shader.
-    pub(super) const fn selected(&self) -> Option<usize> {
-        self.selected
+    pub(super) fn upload(
+        &mut self,
+        queue: &wgpu::Queue,
+        picture: values::SpritePictureShader<'_>,
+        scene: &SpriteScene,
+    ) -> usize {
+        let Some(slot) = self.selected else { return 0 };
+        let Some(values) = self.variants.get_mut(slot).and_then(|v| v.values.as_mut()) else {
+            return 0;
+        };
+        values.upload(queue, picture, &scene.shaders[slot].declared)
+    }
+
+    fn selected(&self) -> Option<&Variant> {
+        self.selected.and_then(|i| self.variants.get(i))
+    }
+
+    pub(super) fn value_group(&self) -> Option<&wgpu::BindGroup> {
+        Some(&self.selected()?.values.as_ref()?.group)
     }
 
     pub(super) fn active(&self) -> &Pipeline {
-        self.selected
-            .and_then(|i| self.variants.get(i))
-            .unwrap_or(&self.builtin)
+        self.selected()
+            .map_or(&self.builtin, |variant| &variant.pipeline)
     }
 }
 #[cfg(target_arch = "wasm32")]
@@ -440,7 +469,7 @@ type Validation = Pin<Box<dyn Future<Output = Option<crate::runtime::FrameError>
 
 struct Candidate {
     owner: Arc<()>,
-    variants: Vec<Pipeline>,
+    replacements: Vec<(usize, Variant)>,
     validation: Validation,
 }
 
@@ -484,27 +513,26 @@ impl SpriteShaderUpdate {
         {
             let device = capabilities.site();
             let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let mut variants = hooks.variants.clone();
+            let mut replacements = Vec::new();
             let mut changed = Vec::new();
-            for ((variant, old), new) in variants.iter_mut().zip(&scene.shaders).zip(&self.shaders)
-            {
+            for (slot, (old, new)) in scene.shaders.iter().zip(&self.shaders).enumerate() {
                 if old.source != new.source {
-                    let (replacement, module) = SpritePass::hook_pipeline(
+                    let (replacement, module) = prepare_variant(
                         device,
                         crate::render_config::SCENE_FORMAT,
                         super::pass::PASS,
-                        Some(&hooks.layout),
+                        &hooks.layout,
                         Some((new, scene.world_capacity)),
                         hooks.lit,
                     );
-                    *variant = replacement;
+                    replacements.push((slot, replacement));
                     changed.push((new.clone(), module));
                 }
             }
             let validation = validation.pop();
             self.pending = Some(Candidate {
                 owner: Arc::clone(owner),
-                variants,
+                replacements,
                 validation: Box::pin(async move {
                     let error = validation.await?;
                     for (hook, module) in changed {
@@ -522,7 +550,14 @@ impl SpriteShaderUpdate {
             self.pending = None;
             return Poll::Ready(Err(error));
         }
-        hooks.variants = self.pending.take().expect("validated candidate").variants;
+        for (slot, variant) in self
+            .pending
+            .take()
+            .expect("validated candidate")
+            .replacements
+        {
+            hooks.variants[slot] = variant;
+        }
         pass.pipeline = hooks.active().clone();
         scene.shaders.clone_from(&self.shaders);
         Poll::Ready(Ok(()))

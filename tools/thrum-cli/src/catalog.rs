@@ -773,10 +773,14 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
             writeln!(output, "{indent}/// {asset}.")?;
         }
         // A shader field's constant names its type; its constructor takes it from the constant.
-        let constructor = kind.split('<').next().unwrap_or(kind);
+        let constructor = if kind.starts_with("ShaderInput<") {
+            "__derive::shader_input".to_owned()
+        } else {
+            format!("{kind}::new")
+        };
         writeln!(
             output,
-            "{indent}pub const {key}: ::thrum::{kind} = ::thrum::{constructor}::new({arguments});"
+            "{indent}pub const {key}: ::thrum::{kind} = ::thrum::{constructor}({arguments});"
         )?;
     }
     for (key, module) in &module.modules {

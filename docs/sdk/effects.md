@@ -223,7 +223,8 @@ also has `uv`, the place in the sprite's frame from 0 to 1, `tint`, and `world_x
 the pixel. Return a premultiplied colour. The engine gives the shader everything else it reads, below: a file
 that declares its own bindings is refused.
 
-`thrum check` and `thrum run` check the file and write a `ShaderAsset` for it into `src/art.rs`:
+Run `thrum run` to generate the catalog, then `thrum check` to verify it. The check leaves
+`src/art.rs` unchanged. The catalog gives the shader a `ShaderAsset`. For example,
 `assets/effects/night.wgsl` becomes `art::effects::NIGHT`. A scene uses it with `Scene::shader`.
 
 ```rust
@@ -275,7 +276,7 @@ fn shade_sprite(sample: SpriteSample) -> vec4<f32> {
 }
 ```
 
-`thrum check` and `thrum run` write a typed constant for each field into `src/art.rs`, in a module
+After changing `Inputs`, run `thrum run` again. It writes a typed constant for each field into `src/art.rs`, in a module
 named after the shader: `assets/effects/night.wgsl` gives `art::effects::night::HURT`, a
 `ShaderInput<f32>`, and `art::effects::night::DUSK`, a `ShaderInput<[f32; 3]>`. The Rust type of each
 field is its `ShaderValue`: `f32`, or `[f32; N]` for a `vecN<f32>`. A frame function sets
@@ -285,10 +286,8 @@ error in the game rather than a silent zero.
 ```rust
 use thrum::prelude::*;
 
-const NIGHT: ShaderAsset = ShaderAsset::new("effects/night");
-// What `thrum run` writes into src/art.rs for the struct above.
-const HURT: ShaderInput<f32> = ShaderInput::new("effects/night", "hurt");
-const DUSK: ShaderInput<[f32; 3]> = ShaderInput::new("effects/night", "dusk");
+mod art;
+use art::effects::{NIGHT, night::{HURT, DUSK}};
 
 #[derive(Resource, Default)]
 pub struct Health(pub u32);
@@ -319,7 +318,8 @@ with `shader_clocks`:
 ```rust
 use thrum::prelude::*;
 
-const HURT: ShaderInput<f32> = ShaderInput::new("effects/night", "hurt");
+mod art;
+use art::effects::night::HURT;
 
 fn flash(mut inputs: Screen<'_, ShaderInputs>) {
     inputs.set(HURT, 1.0);

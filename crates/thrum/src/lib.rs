@@ -298,6 +298,7 @@ pub mod __derive {
     #[cfg(feature = "dev")]
     #[cfg_attr(docsrs, doc(cfg(feature = "dev")))]
     pub use crate::dev::{ActionEdit, FieldValue, field_missing, fields_value};
+    pub use crate::frame::shader::shader_input;
     pub use crate::level::{GlyphSpawn, TileSpawn};
     pub use crate::rule::PhaseSelection;
     pub use crate::save::kept::Respawn;

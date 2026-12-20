@@ -10,13 +10,14 @@ use thrum::{TestGame, prelude::*};
 mod art {
     pub(super) const DUSK: thrum::ShaderAsset = thrum::ShaderAsset::new("dusk");
     pub(super) mod dusk {
-        pub(crate) const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+        pub(crate) const LEVEL: thrum::ShaderInput<f32> =
+            thrum::__derive::shader_input("dusk", "level");
         pub(crate) const DRIFT: thrum::ShaderInput<[f32; 2]> =
-            thrum::ShaderInput::new("dusk", "drift");
+            thrum::__derive::shader_input("dusk", "drift");
         pub(crate) const GLOW: thrum::ShaderInput<[f32; 3]> =
-            thrum::ShaderInput::new("dusk", "glow");
+            thrum::__derive::shader_input("dusk", "glow");
         pub(crate) const TINT: thrum::ShaderInput<[f32; 4]> =
-            thrum::ShaderInput::new("dusk", "tint");
+            thrum::__derive::shader_input("dusk", "tint");
     }
 }
 

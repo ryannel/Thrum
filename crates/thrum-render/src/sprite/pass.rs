@@ -48,8 +48,6 @@ pub(super) struct SpritePass {
     pub(super) key: PipelineKey,
     pub(super) pipeline: wgpu::RenderPipeline,
     pub(super) hooks: Option<Box<super::hook::Pipelines>>,
-    /// The clocks and the game's values of a hooked pass, `None` with no hook.
-    pub(super) values: Option<super::values::ShaderValues>,
     pub(super) lights: Option<super::light::LightPass>,
     pub(super) rows: wgpu::Buffer,
     pub(super) order: wgpu::Buffer,
@@ -91,10 +89,6 @@ impl SpritePass {
             key: self.key,
             pipeline: self.pipeline.clone(),
             hooks: None,
-            values: self
-                .values
-                .as_ref()
-                .map(super::values::ShaderValues::target_inputs),
             lights: self
                 .lights
                 .as_ref()
@@ -246,9 +240,6 @@ impl SpritePass {
                 device, format, label, scene,
             ))
         });
-        let values = hooks
-            .is_some()
-            .then(|| super::values::ShaderValues::new(device));
         let lit = scene.lighting.is_some();
         let pipeline = hooks.as_ref().map_or_else(
             || Self::hook_pipeline(device, format, label, None, None, lit).0,
@@ -269,7 +260,6 @@ impl SpritePass {
             key,
             pipeline,
             hooks,
-            values,
             lights,
             rows,
             order,
@@ -469,9 +459,6 @@ impl SpritePass {
                 binding: 13,
                 resource: wgpu::BindingResource::TextureView(light_buffer),
             });
-        }
-        if let Some(values) = &self.values {
-            entries.extend(super::values::ShaderValues::entries(&values.buffer));
         }
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("sprite inputs"),
@@ -778,14 +765,10 @@ impl SpritePass {
         }
         self.uploaded_order.clone_from(&self.current_order);
         Self::write_view(queue, bindings, frame.view, clip_scale, alpha);
-        let mut value_bytes = 0;
-        if let (Some(values), Some(hooks)) = (&mut self.values, &self.hooks) {
-            let fields = hooks
-                .selected()
-                .and_then(|slot| scene.shaders.get(slot))
-                .map_or(&[][..], super::SpriteShader::inputs);
-            value_bytes = values.upload(queue, picture.shader, fields);
-        }
+        let value_bytes = self
+            .hooks
+            .as_mut()
+            .map_or(0, |hooks| hooks.upload(queue, picture.shader, scene));
         let mut light_bytes = 0;
         if let (Some(lights), Some(light)) = (&mut self.lights, &mut bindings.light) {
             let (counts, bytes) =
@@ -896,6 +879,9 @@ impl SpritePass {
                 timings,
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
+        if let Some(group) = self.hooks.as_ref().and_then(|hooks| hooks.value_group()) {
+            pass.set_bind_group(1, group, &[]);
+        }
         Self::draw_rows(&mut pass, &self.pipeline, &bindings.group, bindings.count);
         Ok(1)
     }

@@ -313,7 +313,9 @@ impl TestGame {
             screen.set_value(camera);
             screen.set_value(view.lighting.unwrap_or_default());
             // A shader's values are this screen's, and a scene entered again starts at zero.
-            screen.set_value(crate::ShaderInputs::default());
+            if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
+                screen.set_value(crate::ShaderInputs::default());
+            }
             if let Some(track) = view.music {
                 let mut music = screen
                     .with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
@@ -933,7 +935,8 @@ impl TestScreen<'_> {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// const LEVEL: ShaderInput<f32> = ShaderInput::new("dusk", "level");
+    /// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+    /// use art::dusk::LEVEL;
     /// fn dim(mut inputs: Screen<ShaderInputs>) {
     ///     inputs.set(LEVEL, 0.5);
     /// }

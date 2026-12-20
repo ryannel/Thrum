@@ -70,10 +70,10 @@ fn each_field_of_inputs_is_a_typed_constant_beside_the_shaders_own() {
     for line in [
         "pub const DUSK: ::thrum::ShaderAsset = ::thrum::ShaderAsset::new(\"dusk\");",
         "pub mod r#dusk {",
-        "pub const LEVEL: ::thrum::ShaderInput<f32> = ::thrum::ShaderInput::new(\"dusk\", \"level\");",
-        "pub const DRIFT: ::thrum::ShaderInput<[f32; 2]> = ::thrum::ShaderInput::new(\"dusk\", \"drift\");",
-        "pub const GLOW: ::thrum::ShaderInput<[f32; 3]> = ::thrum::ShaderInput::new(\"dusk\", \"glow\");",
-        "pub const TINT: ::thrum::ShaderInput<[f32; 4]> = ::thrum::ShaderInput::new(\"dusk\", \"tint\");",
+        "pub const LEVEL: ::thrum::ShaderInput<f32> = ::thrum::__derive::shader_input(\"dusk\", \"level\");",
+        "pub const DRIFT: ::thrum::ShaderInput<[f32; 2]> = ::thrum::__derive::shader_input(\"dusk\", \"drift\");",
+        "pub const GLOW: ::thrum::ShaderInput<[f32; 3]> = ::thrum::__derive::shader_input(\"dusk\", \"glow\");",
+        "pub const TINT: ::thrum::ShaderInput<[f32; 4]> = ::thrum::__derive::shader_input(\"dusk\", \"tint\");",
     ] {
         assert!(catalog.contains(line), "missing {line} in\n{catalog}");
     }

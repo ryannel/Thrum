@@ -495,6 +495,9 @@ def compile_blocks(chapter_pages=None, run=False):
                 if match := re.match(r"^// src/(lib|rules)\.rs\n", source):
                     projects.setdefault(stem, {})[match[1]] = (name, source)
                 else:
+                    if "mod art;" in source:
+                        catalog = ROOT / "tests" / "fixtures" / "sdk-guides" / stem / "art.rs"
+                        source = source.replace("mod art;", f'#[path = "{catalog}"] mod art;')
                     module = f"// {name}\nmod {stem}_{index} {{\n{source}\n}}\n"
                     places.append((line, line + module.count("\n"), name))
                     line += module.count("\n") + 1

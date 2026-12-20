@@ -523,7 +523,7 @@ impl Hosted {
             rows: Vec::with_capacity(capacity as usize + 32),
             changes: Vec::new(),
             lights: Vec::new(),
-            shader_values: Vec::with_capacity(thrum_render::sprite::MAX_SHADER_INPUTS),
+            shader_values: Vec::new(),
             prior_submission: Cell::new(None),
             #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
             ticket_clipboard: Arc::clone(&self.ticket_clipboard),
