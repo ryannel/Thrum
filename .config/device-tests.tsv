@@ -570,6 +570,11 @@ thrum-cli::it	version_match::stale_workspace_lock_resolves_inherited_and_sibling
 thrum-cli::it	version_match::web::matching_identity_reaches_cook_then_build	cpu	workspace	tools/thrum-cli/tests/version_match.rs
 thrum-cli::it	version_match::web::refuses_version_and_revision_mismatches_before_cook_and_build	cpu	workspace	tools/thrum-cli/tests/version_match.rs
 thrum-cli::it	version_match::web::stale_and_absent_locks_are_resolved_without_writes	cpu	workspace	tools/thrum-cli/tests/version_match.rs
+thrum-cli::it	whole_game_trace_cli::a_recording_under_other_rules_is_refused_with_both_identities	cpu	workspace	tools/thrum-cli/tests/whole_game_trace_cli.rs
+thrum-cli::it	whole_game_trace_cli::a_replay_four_times_the_silence_long_succeeds_while_it_commits	cpu	workspace	tools/thrum-cli/tests/whole_game_trace_cli.rs
+thrum-cli::it	whole_game_trace_cli::a_replay_that_stops_committing_fails_with_the_tick_reached_and_asked	cpu	workspace	tools/thrum-cli/tests/whole_game_trace_cli.rs
+thrum-cli::it	whole_game_trace_cli::a_store_whose_holder_is_gone_is_taken_without_waiting	cpu	workspace	tools/thrum-cli/tests/whole_game_trace_cli.rs
+thrum-cli::it	whole_game_trace_cli::two_traces_started_together_both_succeed_and_the_second_says_it_waited	cpu	workspace	tools/thrum-cli/tests/whole_game_trace_cli.rs
 thrum-cloud-model	field::plume::tests::committed_columns_bound_independent_point_samples	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::plume::tests::each_profile_has_one_connected_body	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::plume::tests::fair_bank_grows_and_erodes_at_fixed_world_altitudes	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
@@ -1470,6 +1475,13 @@ thrum-engine::it	touch_controls::second_finger_on_the_stick_half_never_turns_hea
 thrum-engine::it	touch_controls::stick_x_axis_scales_with_horizontal_thumb_drag_and_resets_on_lift	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
 thrum-engine::it	touch_controls::thumb_places_stick_drags_to_edge_turns_with_second_finger_and_hides_on_lift	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
 thrum-engine::it	touch_controls::touch_controls_stay_clear_of_safe_areas_across_rotations	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
+thrum-engine::it	whole_game_recordings::a_change_at_tick_200_starts_the_recording_there	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/whole_game_recordings.rs
+thrum-engine::it	whole_game_recordings::a_go_to_before_the_first_step_is_in_the_recording	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/whole_game_recordings.rs
+thrum-engine::it	whole_game_recordings::a_recording_through_both_scene_changes_replays_to_every_digest	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/whole_game_recordings.rs
+thrum-engine::it	whole_game_recordings::every_kind_of_test_change_starts_a_recording_that_replays	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/whole_game_recordings.rs
+thrum-engine::it	whole_game_recordings::traces::a_trace_before_a_recordings_first_tick_names_that_tick	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/whole_game_recordings.rs
+thrum-engine::it	whole_game_recordings::traces::a_trace_under_other_rules_names_both_identities	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/whole_game_recordings.rs
+thrum-engine::it	whole_game_recordings::traces::a_trace_with_no_device_commits_any_tick_with_the_runs_digest	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/whole_game_recordings.rs
 thrum-engine::it	worked_examples::rockfall::the_score_travels_from_play_to_game_over	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/worked_examples.rs
 thrum-engine::it	worked_examples::swarm::the_wave_drops_a_gem_and_leaves_the_arena_clear	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/worked_examples.rs
 thrum-fixtures	mixed_field::day_cycle::tests::authored_rendered_hour_does_not_move_with_tick_fraction	cpu	workspace	crates/thrum-fixtures/src/mixed_field/day_cycle.rs

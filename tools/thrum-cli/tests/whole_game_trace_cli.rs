@@ -6,196 +6,208 @@
 //! CPU test host, and a thread here answers the dev link as the SDK's replay host does: a status,
 //! then `trace_prepare` with a report of the tick reached every so often, then `trace_commit`.
 
-#![cfg(target_os = "macos")]
-
-use super::{change_and_see::use_test_host, version_match::Scratch};
-use serde_json::{Value, json};
-use std::{
-    fs,
-    io::{BufRead as _, BufReader, Write as _},
-    net::TcpStream,
-    path::{Path, PathBuf},
-    process::{Child, Command, Output, Stdio},
-    thread,
-    time::{Duration, Instant},
-};
-
-/// The silence deadline these tests give the tool.
-const SILENCE: Duration = Duration::from_millis(400);
-
-/// How the stand-in game behaves once asked to prepare a trace.
-#[derive(Clone, Copy)]
-enum Replay {
-    /// Report a new tick every `every` until `length` has passed, then answer.
-    Steady { length: Duration, every: Duration },
-    /// Report ticks up to `last` and then fall silent without answering.
-    Stalls { last: u64 },
-}
-
-struct Fixture {
-    game: Scratch,
-    rules: String,
-}
-
-impl Fixture {
-    fn new() -> Self {
-        let game = Scratch::new(env!("CARGO_PKG_VERSION"), env!("THRUM_TOOL_REVISION"));
-        use_test_host(&game.0);
-        fs::write(game.0.join("replay-host"), "").expect("ask the fixture for a replay host");
-        let check = tool(&game.0, &["check", "--message-format=json"], None)
-            .output()
-            .expect("check the fixture's rules");
-        assert!(check.status.success(), "{check:?}");
-        let report: Value = serde_json::from_slice(&check.stdout).expect("check report");
-        let rules = report["digest"]
-            .as_str()
-            .expect("rule-set identity")
-            .to_owned();
-        let fixture = Self { game, rules };
-        fixture.record("run.thrum-rec", &fixture.rules.clone());
-        fixture
-    }
-
-    fn path(&self) -> &Path {
-        &self.game.0
-    }
-
-    /// A recording's header is all the tool reads of it; the stand-in game replays it.
-    fn record(&self, name: &str, rules: &str) {
-        let header = json!({"format":1,"rules":rules,"initial_digest":0,"ticks":[]});
-        fs::write(self.path().join(name), format!("THRUM RUN 1\n{header}\n"))
-            .expect("write the recording");
-    }
-
-    fn trace(&self, tick: u64, silence: Option<Duration>) -> Child {
-        tool(
-            self.path(),
-            &[
-                "trace",
-                "run.thrum-rec",
-                "--tick",
-                &tick.to_string(),
-                "--message-format=json",
-            ],
-            silence,
-        )
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("start thrum trace")
-    }
-}
-
-fn tool(game: &Path, args: &[&str], silence: Option<Duration>) -> Command {
-    let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_thrum"));
-    command
-        .args(args)
-        .current_dir(game)
-        .env("THRUM_FIXTURE", game)
-        .env("THRUM_COUNT_CARGO", "1")
-        .env("PATH", &bin)
-        .env("RUSTC", bin.join("rustc"));
-    if let Some(silence) = silence {
-        command.env("THRUM_TRACE_SILENCE_MS", silence.as_millis().to_string());
-    }
-    command
-}
-
-/// Serve `games` replay hosts one after another, as each trace launches its own.
-fn hosts(base: &Path, games: usize, replay: Replay) -> thread::JoinHandle<()> {
-    let base = base.to_owned();
-    thread::spawn(move || {
-        for _ in 0..games {
-            serve(&base, replay);
-        }
-    })
-}
-
-fn serve(base: &Path, replay: Replay) {
-    let address = base.join("host-address");
-    let start = Instant::now();
-    let address = loop {
-        if let Ok(value) = fs::read_to_string(&address)
-            && value.ends_with('\n')
-        {
-            fs::remove_file(&address).expect("take the host's address");
-            break value;
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(60),
-            "the test host did not start"
-        );
-        thread::sleep(Duration::from_millis(5));
+/// The stand-in game and the tool command; the tests need the macOS test host.
+#[cfg(target_os = "macos")]
+mod stand_in {
+    use crate::{change_and_see::use_test_host, version_match::Scratch};
+    use serde_json::{Value, json};
+    use std::{
+        fs,
+        io::{BufRead as _, BufReader, Write as _},
+        net::TcpStream,
+        path::Path,
+        process::{Child, Command, Output, Stdio},
+        thread,
+        time::{Duration, Instant},
     };
-    let stream = TcpStream::connect(address.trim()).expect("connect the test host");
-    let mut game = BufReader::new(stream);
-    let mut line = String::new();
-    while game.read_line(&mut line).unwrap_or_default() > 0 {
-        let message: Value = serde_json::from_str(&line).expect("dev request");
-        line.clear();
-        let id = message["id"].clone();
-        let stream = game.get_mut();
-        let send = |stream: &mut TcpStream, value: Value| {
-            // The tool closes the link once it is done or has given up.
-            let _sent = writeln!(stream, "{value}");
+
+    /// The silence deadline these tests give the tool.
+    pub(super) const SILENCE: Duration = Duration::from_millis(400);
+
+    /// How the stand-in game behaves once asked to prepare a trace.
+    #[derive(Clone, Copy)]
+    pub(super) enum Replay {
+        /// Report a new tick every `every` until `length` has passed, then answer.
+        Steady { length: Duration, every: Duration },
+        /// Report ticks up to `last` and then fall silent without answering.
+        Stalls { last: u64 },
+    }
+
+    pub(super) struct Fixture {
+        pub(super) game: Scratch,
+        pub(super) rules: String,
+    }
+
+    impl Fixture {
+        pub(super) fn new() -> Self {
+            let game = Scratch::new(env!("CARGO_PKG_VERSION"), env!("THRUM_TOOL_REVISION"));
+            use_test_host(&game.0);
+            fs::write(game.0.join("replay-host"), "").expect("ask the fixture for a replay host");
+            let check = tool(&game.0, &["check", "--message-format=json"], None)
+                .output()
+                .expect("check the fixture's rules");
+            assert!(check.status.success(), "{check:?}");
+            let report: Value = serde_json::from_slice(&check.stdout).expect("check report");
+            let rules = report["digest"]
+                .as_str()
+                .expect("rule-set identity")
+                .to_owned();
+            let fixture = Self { game, rules };
+            fixture.record("run.thrum-rec", &fixture.rules.clone());
+            fixture
+        }
+
+        pub(super) fn path(&self) -> &Path {
+            &self.game.0
+        }
+
+        /// A recording's header is all the tool reads of it; the stand-in game replays it.
+        pub(super) fn record(&self, name: &str, rules: &str) {
+            let header = json!({"format":1,"rules":rules,"initial_digest":0,"ticks":[]});
+            fs::write(self.path().join(name), format!("THRUM RUN 1\n{header}\n"))
+                .expect("write the recording");
+        }
+
+        pub(super) fn trace(&self, tick: u64, silence: Option<Duration>) -> Child {
+            tool(
+                self.path(),
+                &[
+                    "trace",
+                    "run.thrum-rec",
+                    "--tick",
+                    &tick.to_string(),
+                    "--message-format=json",
+                ],
+                silence,
+            )
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("start thrum trace")
+        }
+    }
+
+    pub(super) fn tool(game: &Path, args: &[&str], silence: Option<Duration>) -> Command {
+        let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin");
+        let mut command = Command::new(env!("CARGO_BIN_EXE_thrum"));
+        command
+            .args(args)
+            .current_dir(game)
+            .env("THRUM_FIXTURE", game)
+            .env("THRUM_COUNT_CARGO", "1")
+            .env("PATH", &bin)
+            .env("RUSTC", bin.join("rustc"));
+        if let Some(silence) = silence {
+            command.env("THRUM_TRACE_SILENCE_MS", silence.as_millis().to_string());
+        }
+        command
+    }
+
+    /// Serve `games` replay hosts one after another, as each trace launches its own.
+    pub(super) fn hosts(base: &Path, games: usize, replay: Replay) -> thread::JoinHandle<()> {
+        let base = base.to_owned();
+        thread::spawn(move || {
+            for _ in 0..games {
+                serve(&base, replay);
+            }
+        })
+    }
+
+    pub(super) fn serve(base: &Path, replay: Replay) {
+        let address = base.join("host-address");
+        let start = Instant::now();
+        let address = loop {
+            if let Ok(value) = fs::read_to_string(&address)
+                && value.ends_with('\n')
+            {
+                fs::remove_file(&address).expect("take the host's address");
+                break value;
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(60),
+                "the test host did not start"
+            );
+            thread::sleep(Duration::from_millis(5));
         };
-        match message["request"].as_str().expect("request") {
-            "status" => send(stream, json!({"id":id,"tick":0,"result":{"paused":true}})),
-            "trace_prepare" => {
-                let asked = message["tick"].as_u64().expect("asked tick");
-                match replay {
-                    Replay::Steady { length, every } => {
-                        let begun = Instant::now();
-                        let mut tick = 0;
-                        while begun.elapsed() < length {
-                            thread::sleep(every);
-                            tick += 1;
+        let stream = TcpStream::connect(address.trim()).expect("connect the test host");
+        let mut game = BufReader::new(stream);
+        let mut line = String::new();
+        while game.read_line(&mut line).unwrap_or_default() > 0 {
+            let message: Value = serde_json::from_str(&line).expect("dev request");
+            line.clear();
+            let id = message["id"].clone();
+            let stream = game.get_mut();
+            let send = |stream: &mut TcpStream, value: Value| {
+                // The tool closes the link once it is done or has given up.
+                let _sent = writeln!(stream, "{value}");
+            };
+            match message["request"].as_str().expect("request") {
+                "status" => send(stream, json!({"id":id,"tick":0,"result":{"paused":true}})),
+                "trace_prepare" => {
+                    let asked = message["tick"].as_u64().expect("asked tick");
+                    match replay {
+                        Replay::Steady { length, every } => {
+                            let begun = Instant::now();
+                            let mut tick = 0;
+                            while begun.elapsed() < length {
+                                thread::sleep(every);
+                                tick += 1;
+                                send(
+                                    stream,
+                                    json!({"id":id,"tick":tick,"progress":{"tick":tick,"asked":asked}}),
+                                );
+                            }
                             send(
                                 stream,
-                                json!({"id":id,"tick":tick,"progress":{"tick":tick,"asked":asked}}),
+                                json!({"id":id,"tick":asked - 1,"result":{"tick":asked - 1}}),
                             );
                         }
-                        send(
-                            stream,
-                            json!({"id":id,"tick":asked - 1,"result":{"tick":asked - 1}}),
-                        );
-                    }
-                    Replay::Stalls { last } => {
-                        for tick in 1..=last {
-                            send(
-                                stream,
-                                json!({"id":id,"tick":tick,"progress":{"tick":tick,"asked":asked}}),
-                            );
+                        Replay::Stalls { last } => {
+                            for tick in 1..=last {
+                                send(
+                                    stream,
+                                    json!({"id":id,"tick":tick,"progress":{"tick":tick,"asked":asked}}),
+                                );
+                            }
                         }
                     }
                 }
+                "trace_commit" => send(
+                    stream,
+                    json!({"id":id,"tick":7,"result":{"tick":7,"digest":"00ab"}}),
+                ),
+                _ => {}
             }
-            "trace_commit" => send(
-                stream,
-                json!({"id":id,"tick":7,"result":{"tick":7,"digest":"00ab"}}),
-            ),
-            _ => {}
         }
+    }
+
+    pub(super) fn finish(child: Child) -> (Output, Duration) {
+        let begun = Instant::now();
+        let output = child.wait_with_output().expect("thrum trace ends");
+        (output, begun.elapsed())
+    }
+
+    pub(super) fn answer(output: &Output) -> Value {
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|_| {
+            panic!(
+                "{}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        })
     }
 }
 
-fn finish(child: Child) -> (Output, Duration) {
-    let begun = Instant::now();
-    let output = child.wait_with_output().expect("thrum trace ends");
-    (output, begun.elapsed())
-}
-
-fn answer(output: &Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|_| {
-        panic!(
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )
-    })
-}
-
+#[cfg(target_os = "macos")]
+use stand_in::*;
+#[cfg(target_os = "macos")]
+use std::{
+    fs,
+    path::PathBuf,
+    process::Command,
+    time::{Duration, Instant},
+};
+#[cfg(target_os = "macos")]
 #[test]
 fn a_replay_four_times_the_silence_long_succeeds_while_it_commits() {
     let fixture = Fixture::new();
@@ -216,6 +228,7 @@ fn a_replay_four_times_the_silence_long_succeeds_while_it_commits() {
     assert!(took >= SILENCE * 4, "the replay ran {took:?}");
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn a_replay_that_stops_committing_fails_with_the_tick_reached_and_asked() {
     let fixture = Fixture::new();
@@ -230,6 +243,7 @@ fn a_replay_that_stops_committing_fails_with_the_tick_reached_and_asked() {
     assert!(message.contains("committed no tick"), "{message}");
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn two_traces_started_together_both_succeed_and_the_second_says_it_waited() {
     let fixture = Fixture::new();
@@ -265,6 +279,7 @@ fn two_traces_started_together_both_succeed_and_the_second_says_it_waited() {
     assert!(waits[1][0].contains("which process"), "{waits:?}");
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn a_store_whose_holder_is_gone_is_taken_without_waiting() {
     let fixture = Fixture::new();
@@ -299,6 +314,7 @@ fn a_store_whose_holder_is_gone_is_taken_without_waiting() {
     assert_ne!(holder, pid.to_string());
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn a_recording_under_other_rules_is_refused_with_both_identities() {
     let fixture = Fixture::new();

@@ -9,35 +9,35 @@
 use thrum::{Recording, RulesModule, TestGame, prelude::*};
 
 #[derive(Scene, Default)]
-pub struct Shore;
+pub(crate) struct Shore;
 
 #[derive(Scene, Default)]
-pub struct Cave;
+pub(crate) struct Cave;
 
 #[derive(Scene, Default)]
-pub struct Summit;
+pub(crate) struct Summit;
 
 #[derive(Phase)]
-pub enum Stage {
+pub(crate) enum Stage {
     Climb,
     Rest,
 }
 
 #[derive(Component)]
-pub struct Walker {
+pub(crate) struct Walker {
     x: i32,
     steps: u32,
 }
 
 #[derive(Resource, Default)]
-pub struct Clock {
+pub(crate) struct Clock {
     ticks: u32,
     wander: Num,
     restored: u32,
 }
 
 #[derive(Save)]
-pub struct Checkpoint(u32);
+pub(crate) struct Checkpoint(u32);
 
 /// Where the run leaves the shore and the cave.
 const CAVE_AT: u32 = 150;
@@ -126,14 +126,6 @@ fn play(game: &mut TestGame, ticks: u64, digests: &mut Vec<(u64, u64)>) -> Resul
         digests.push((game.committed_tick(), game.digest()));
     }
     Ok(())
-}
-
-/// Write the recording to a file and read it back, as a test hands one to another.
-fn through_file(run: &Recording, name: &str) -> Result<Recording> {
-    let place = thrum_test_support::Scratch::new("whole-game-recordings");
-    let path = place.join(name);
-    run.write(&path)?;
-    Recording::read(&path)
 }
 
 fn replay_file(run: &Recording, name: &str) -> Result<TestGame> {
@@ -308,6 +300,14 @@ fn game_replay(run: &Recording, name: &str) -> Result<TestGame> {
 mod traces {
     use super::*;
     use serde_json::Value;
+
+    /// Write the recording to a file and read it back, as a test hands one to another.
+    fn through_file(run: &Recording, name: &str) -> Result<Recording> {
+        let place = thrum_test_support::Scratch::new("whole-game-recordings");
+        let path = place.join(name);
+        run.write(&path)?;
+        Recording::read(&path)
+    }
 
     fn trace(run: &Recording, tick: u64) -> Result<Value> {
         let run = through_file(run, &format!("trace-{tick}.run"))?;
