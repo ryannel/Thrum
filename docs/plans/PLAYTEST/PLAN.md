@@ -1,6 +1,6 @@
 # PLAYTEST plan
 
-A game's own rules are run thousands of times with no window, variants are compared on the same seeds, and
+A game's own rules are run thousands of times with no window, settings are compared on the same seeds and inputs, and
 any result opens in the playable game.
 [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
@@ -20,7 +20,9 @@ Brief label P1. [The stock ship](../../../tools/thrum-cli/templates/2d/rules.rs.
 
 ## WP2 Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed
 
-Brief label P2. The interval is a paired one over seeds. Name the method in the report. A bootstrap over the paired differences needs no assumption about their shape.
+Brief label P2. Compute the interval over the [pairs available for each metric](DESIGN.md#mixed-outcomes-for-the-report).
+Keep the 2,100-trial guard in the [main tier](../../../ORCHESTRATE.md#test-tiers). Only that sweep exposes a runner
+that truncates at 1,000 trials. The smaller tests cover the calculations and the actions the game receives.
 
 ## WP3 The failing seed opens in the playable game, the designer takes over before the failure, and the failure becomes a test
 

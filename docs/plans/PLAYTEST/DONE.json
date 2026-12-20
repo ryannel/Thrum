@@ -9,7 +9,7 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "With no device, the course game of the design is flown as trials: (1) 64 seeds run in order, in reverse order, and on 1, 2 and 8 workers give, seed for seed, the same digest and the same outcome; (2) a seed of the no-wind class crosses the target at x = 1 by tick 12 and settles, by the design's definition, and its overshoot and settling tick equal the values worked by hand in the test; (3) a seed whose gust keeps the ship from ten consecutive ticks within 0.05 of the target by tick 120 completes with the outcome that it never settled, and is counted among outcomes; (4) a worker the test kills mid-run is reported as an infrastructure failure with its scenario, is in no outcome count, and every other seed's result is unchanged; (5) a scenario stops at its tick limit or at a condition the game states, whichever comes first; (6) a scenario that sets the game's steering setting to another value changes the outcome with no recompile, and the same value gives the same digest. Guard: CPU tests on the course.",
+          "statement": "The headless course agrees with the game stepped directly. For one no-wind seed the reference run crosses x = 1 by tick 12 and settles, with overshoot and settling tick matching the hand calculation. Two runs change one input apiece from that reference. One starts at x = 0.25. The other steers right for three ticks then releases. Both differ from the reference at tick 6. In each, position at tick 6, final digest and metrics match the game stepped directly from the specified start with the specified actions. Across 64 seeds, forward and reverse on 1, 2 and 8 workers give identical per-seed digests and outcomes. A gust that prevents ten consecutive ticks within 0.05 of target by tick 120 counts as a never-settled outcome. Killing one worker mid-run reports its scenario as an infrastructure failure with no outcome or metrics and leaves the other results unchanged. The earlier of the game stop and tick limit ends play in both orders. Changing steering without rebuilding changes the outcome and repeating that setting reproduces the digest. Guard: CPU tests on the course.",
           "check": "cargo nextest run --locked --offline -p helm-course --test it -E 'test(/^trials::/)' --no-tests=fail",
           "ask": "Read the course and the crate. Are the target, the gust, overshoot and settling defined in the course game alone, with nothing about steering, a target or a metric of any game in thrum-playtest or another engine crate? Could a second game with different metrics use the crate unchanged?",
           "target": "mac-metal",
@@ -65,9 +65,9 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "With no device, a sweep of three values of the course's steering setting over the same 200 seeds reports, for each value, overshoot and settling time as a least, a median, a ninetieth percentile and a greatest value, the number of runs that never settled, the sample count and the infrastructure failures; and for each value against the baseline, the difference seed by seed as a mean with an interval and the method that made it. On synthetic outcomes whose truth is known: a variant that adds exactly 0.1 to every seed's overshoot reports a difference of 0.1 with an interval of no width; two identical variants report a difference of zero and are not ordered; and two variants whose interval includes zero are reported as not distinguished. On a course built so that it cannot be settled, every run's outcome is that it never settled and the report gives no settling time in place of a number. Guard: CPU tests on the course.",
+          "statement": "A headless sweep of three steering values over the same 200 seeds identifies each setting by name and value. For each seed the controls read by the game at all three values match the supplied plan tick by tick through each run's stop, including a plan that releases right after three ticks. Each value reports the count, minimum, median, 90th percentile and maximum for overshoot and settling time, plus misses and worker failures. Each comparison gives the matched seed count and mean candidate minus baseline with the interval and method for that metric. For the design's mixed outcomes, baseline and candidate have 4 and 3 overshoots, 3 and 2 settling ticks, one miss each and only the candidate has a worker failure. Overshoot pairs A, B and C give +0.1 with interval [+0.1, +0.1]. Settling pairs only B for +1 tick with uncertainty marked insufficient. An impossible course counts every run as a miss with zero settling pairs, no settling values, mean or interval. Identical settings give zero difference. The report ranks neither setting in the single-pair, identical and zero-crossing interval cases. Guard: CPU tests on the course.",
           "check": "cargo nextest run --locked --offline -p helm-course --test it -E 'test(/^sweep::/)' --no-tests=fail",
-          "ask": "Read a report from the sweep. Does every comparison give its sample count, its uncertainty and its method? Is any variant called better where the interval of the difference includes zero? Are runs that never settled, and workers that failed, visible beside the numbers they are left out of? The second answer must be no.",
+          "ask": "In the mixed report, can a reader distinguish each setting's sample count from the paired count, see the misses and worker failure beside those counts, and tell why settling has no ranking?",
           "target": "mac-metal",
           "reads": [
             "crates/thrum-playtest/",
@@ -89,7 +89,7 @@
         },
         {
           "id": "WP2.2",
-          "statement": "A sweep keeps a compact result for every trial, at most 256 bytes each for the course, and a full trace only for the runs it selects: the median seed, the worst failure and the farthest outlier of each variant. Replaying a kept trace gives the trial's digest. Guard: CPU tests on the course.",
+          "statement": "The sweep keeps one compact result per trial, at most 256 bytes for the course, identifying the scenario including its steering value. Only the median run, worst missed goal and farthest outlier per setting have full traces. Each of those traces replays to the original digest. Guard: CPU tests on the course.",
           "check": "cargo nextest run --locked --offline -p helm-course --test it -E 'test(/^sweep_storage::/)' --no-tests=fail",
           "target": "mac-metal",
           "reads": [
@@ -104,6 +104,28 @@
             ".config/nextest.toml",
             ".config/architecture.toml",
             "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "One headless sweep of three steering values over 700 distinct seeds returns exactly one result per requested seed and value. With no worker failures and a stop after ten consecutive ticks in range or tick 120, the sweep includes both early stops and misses. Its report records 2,100 requests, 2,100 outcomes, zero infrastructure failures and a tick total equal to the sum of the actual stop ticks in the results, below 252,000. Guard: main-tier CPU test for truncation beyond the small sweep.",
+          "check": "cargo nextest run --locked --offline --release -p helm-course --test it --run-ignored only -E 'test(/^sweep_scale::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-playtest/",
+            "crates/thrum/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "examples/helm-course/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            ".config/long-tests.txt"
           ],
           "builder_result": "open",
           "evidence": ""
