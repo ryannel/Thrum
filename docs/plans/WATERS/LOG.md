@@ -3017,3 +3017,12 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   interaction term accounts for nearly all of it, and the hull followed the incident waves.
   WP41: its review passed independently of WP36. Content Loop, Game SDK, Terrain, Vegetation and
   Platform Runtime Web use WP41 as their dependency, and WP37.1 uses the same command line.
+
+- 20 December 2026. WP54: `Fixture::warm_cooked` now ends on `Drawn`, on `Failed` with the
+  content's error, or after 90 s on the clock (the value of `thrum_asset_gpu::DRAWN_DEADLINE`,
+  kept as a local constant because `water-scene` does not depend on that crate); frame n draws at
+  min(n, 120)/120 s. Verified on Metal: the four cases main's `gpu-tests` failed on 19 December
+  pass in the item's check and on twenty cold first runs (fresh binary copies), the first run of
+  each new build taking 15 to 66 s. Probably true, not yet seen: main's hourly check stops
+  reporting `cooked island did not draw`.
+  [Evidence](../../../.orchestrate/evidence/WATERS/WP54/summary.md)
