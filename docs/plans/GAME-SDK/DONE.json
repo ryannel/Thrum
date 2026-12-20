@@ -2399,7 +2399,7 @@
     {
       "id": "WP114",
       "name": "A match stays paused while any player's pausing modal is open, and plays on when the last one closes",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Vampire Survivors' online co-op, which holds the level-up pause until every player has picked, and Unreal's list of pausers, where the game runs again when the list is empty. The swarm game's ENGINE-FEEDBACK E16 says what was met: a two-player night stood still for good after the first gift.",
       "items": [
         {
@@ -2410,8 +2410,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP114/pause-holds-c987eb841.log (12 pause_holds tests, with held_answers and input_trace, 59 pass on mac-metal at c987eb841); .orchestrate/evidence/GAME-SDK/WP114/base-revision-5a8e2bbb3-pause-holds.log (at the base 5a8e2bbb3 the scenario tests fail and the kept recording and world image are written); .orchestrate/evidence/GAME-SDK/WP114/README.md (the ask answered from the code, and E16 reproduced: .orchestrate/evidence/GAME-SDK/WP114/e16-repro.log)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP114-review.md"
         },
         {
           "id": "WP114.2",
@@ -2420,8 +2420,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP114/outside-coop.json and .orchestrate/evidence/GAME-SDK/WP114/outside-coop.log (the installed tool at ed34b0c93 (the rebased HEAD) makes the game, thrum check passes, and its coop test reaches 90 s of the game's clock in 5383 committed ticks with hands [4, 4] and digests agreeing; commands in the log, edited files in .orchestrate/evidence/GAME-SDK/WP114/outside/game/); .orchestrate/evidence/GAME-SDK/WP114/sdk-guides.log (python3 scripts/test_sdk_guides.py, 13 tests OK)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP114-review.md"
         }
       ],
       "failed_reviews": 0,

@@ -6448,7 +6448,34 @@
     },
     "WP114": {
       "definitions": "4f7125d8c412198016477267b34ef808aea46230622b8887a44687d7e4ebfe20",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "45552f3d6353a00cdd1cd92f0b2290db4b9c7653",
+          "review": ".orchestrate/evidence/GAME-SDK/WP114-review.md",
+          "items": {
+            "WP114.1": "pass",
+            "WP114.2": "pass"
+          },
+          "summary": "PASS. The world's pause record now holds the switch and every player's modal hold. Each admitted request is applied to that record, so a match stands until the last pausing modal closes. `Pause::off()` and `TestGame::unpause` end no hold. I re-ran all 12 `pause_holds` scenarios, the outside co-op game and the book guard at this commit, and all pass. The worst finding is a Suggestion. E16's own repro, the swarm game's `tests/coop.rs` with `.pausing()` always on, still stands still at this commit exactly as before, because that test stops drawing its screens. With both screens drawn each step the same night plays on. The engine meets the design; the book should warn test authors about this.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 145476,
+            "cached": 6589684,
+            "output": 39396,
+            "cost_usd": 3.269185,
+            "turns": 1
+          },
+          "at": "2026-12-20T09:12:55Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from a demo game, batch 3. The owner (19 Dec) asked for demo games built on Thrum's SDK as outside u",
@@ -6480,6 +6507,13 @@
           "cost_usd": 14.548999,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "45552f3d6353a00cdd1cd92f0b2290db4b9c7653",
+        "review": ".orchestrate/evidence/GAME-SDK/WP114-review.md",
+        "checked": "5e4121badbb98ca023e85b5be204b3007eb4c51e",
+        "at": "2026-12-20T09:12:55Z"
       }
     },
     "WP115": {
