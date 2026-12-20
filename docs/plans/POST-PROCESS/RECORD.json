@@ -1,10 +1,10 @@
 {
   "module": "POST-PROCESS",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/POST-PROCESS/design-review.md",
-    "commit": "d7f9f9738e4706edbe1167616b33105aa619e7dd",
-    "hash": "4d3ead4c0477020eeab1c15ff28ecf7e2c6cf22e2ee9a58ff1bf75fac86120ac",
+    "commit": "9a3438b314d58bf39b2ca36f0f5695f185f5aee9",
+    "hash": "cd0c6351500d7198a93fea67be20312953f166b735ef56eae9ed78e46b0f1272",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,13 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 86631,
-      "cached": 1243887,
-      "output": 15690,
-      "cost_usd": 1.255473,
+      "input": 50267,
+      "cached": 250787,
+      "output": 4257,
+      "cost_usd": 0.537385,
       "turns": 1
     },
-    "at": "2026-12-20T11:11:49Z"
+    "at": "2026-12-20T11:41:41Z"
   },
   "work_packages": {
     "WP1": {
@@ -93,5 +93,30 @@
   "planner": {
     "host": "claude",
     "at": "2026-12-20T11:39:25Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/POST-PROCESS/design-review-1.md",
+      "commit": "d7f9f9738e4706edbe1167616b33105aa619e7dd",
+      "hash": "4d3ead4c0477020eeab1c15ff28ecf7e2c6cf22e2ee9a58ff1bf75fac86120ac",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 86631,
+        "cached": 1243887,
+        "output": 15690,
+        "cost_usd": 1.255473,
+        "turns": 1
+      },
+      "at": "2026-12-20T11:11:49Z"
+    }
+  ]
 }
