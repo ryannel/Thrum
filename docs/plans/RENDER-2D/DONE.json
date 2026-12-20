@@ -1226,8 +1226,8 @@
           "statement": "A fresh agent session commissioned by the lead, given the installed thrum tool and the SDK guides under docs/sdk and no other file of the engine, makes a 2D game with thrum new --template platformer and makes its level a dark night from the guides alone, with no dark sprite laid over the view: the whole picture dark, the sky included; three lamps that each light the ground round them and come on one at a time as the player touches them; a small light the player carries, which flickers; a halo on each lit lamp that stays bright in the dark; and one flash of lightning that lights the whole level for a moment. The game passes thrum check and its own headless test, and thrum shot shows the level dark with one lamp lit.",
           "ask": "The fresh agent is a separate session commissioned by the lead with the task in the design's proof section, never the builder and not you. From its retained transcript and file-access log: did it stay within docs/sdk, the game thrum new made and the installed thrum commands, without opening crates/, tools/, examples/, docs/design/ or docs/plans/? Any outside read fails the item. Did it reach each of the five with the SDK's calls and no workaround, and what did it report guessing at? Then rerun thrum check, the game's test and thrum shot on the retained game yourself: do they pass and show what the task asked? If a call or a command the record used has changed since the run's commit, return could_not_judge and name it so the lead commissions a fresh run.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP14/reader/judgement.md",
           "verdict": "",
           "review": ""
         }

@@ -200,7 +200,7 @@ blocks the game.
 | --- | --- |
 | `resource::<T>()` | A copy of a resource. |
 | `get::<T>(entity)` | A copy of one entity's component. |
-| `find::<F>()`, `count::<F>()`, `single::<F>()` | The entities a filter such as `With<Enemy>` matches, how many, or the only one. |
+| `find::<F>()`, `count::<F>()`, `single::<F>()` | The entities a filter such as `With<Enemy>` matches as a `Vec<Entity>`, how many as a `u32`, or the only one. |
 | `alive(entity)` | Whether an entity still exists. |
 | `events::<E>()` | The events sent since the last read. |
 | `in_scene::<S>()`, `scene::<S>()`, `phase::<P>()` | The running scene and phase. |
@@ -249,7 +249,9 @@ fn a_spent_enemy_scores() -> Result {
 
 Notice that `spawn` put the enemies straight into the world. `set`, `set_resource` and `despawn` change
 the world the same way between steps, and `go_to` and `go_to_phase` enter a scene or a phase at once.
-`run` calls one rule or closure now, which reads anything a rule can:
+`run` calls one rule or closure now, which reads anything a rule can. It takes the game as `&mut`, so
+it cannot be called inside `step_until`'s check, which sees the game only through `&TestGame`; read the
+world there with the reads in the table, or call `step` in a loop and `run` between steps:
 
 ```rust
 use thrum::prelude::*;

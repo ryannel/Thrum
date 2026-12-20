@@ -13,6 +13,10 @@ chapter teaches those types. `thrum check` refuses rules that reach for anything
 smoothly. It is a binary32 number whose every operation rounds the same way on every machine. Write an
 authored constant with `num`, which rounds it once, and make one from a whole number with `Num::from`.
 
+A rule never computes with `f32` or `f64`: `thrum check` refuses float arithmetic in a rule. Decimals
+are still welcome in a rule, written as a `Num` with `num(0.5)` or as a time with `seconds(1.5)`. Frame
+functions, which only show the world and never change it, compute with `f32`.
+
 ```rust
 use thrum::prelude::*;
 

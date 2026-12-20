@@ -673,3 +673,20 @@
   how many packages a thrum-render change selects. `night-street` is a true dependant of thrum-render and brought
   the count to 40 of 68, so the cap rises from under 40 to under 45, with the reason in the test. Its named
   exclusions are unchanged.
+- 2026-12-20 WP14.5: the lead's fresh reader (Opus 5.5, medium, main `a3e6ed4c1`) built all five from the guides.
+  Verified: its file-access log shows reads only of the guides, its own game and its scratchpad. On its retained
+  game, rerun at the same revision, `thrum check`, its 5 tests and `thrum shot --replay` (one lamp lit, sky dark)
+  pass. It guessed in eleven places, and each is now taught:
+  - lighting a lamp later with `Entities::insert`, and when `Light2d` needs registering;
+  - what a halo image is and how to make art;
+  - that only `thrum run` and `thrum shot` cook art. `sound.md` wrongly said `thrum check` does.
+  - the two `Frame` clocks, with the flicker on `seconds` and `let _ =`;
+  - a flash that fades over a second, and when an event reaches a picture;
+  - one component of each type on an entity;
+  - the `LightLook` field types and imports, `count`'s `u32`, and `run` against `step_until`;
+  - that `--replay` takes a test's recording;
+  - that a shape has no `unlit`;
+  - that floats stay out of rules.
+  Found by probe: the guide's own light test example failed as printed (T0301, then no lights with no camera).
+  It was only ever compiled. It now registers `Light2d` and has a camera, and passes when run. Record:
+  `.orchestrate/evidence/RENDER-2D/WP14/reader/judgement.md`.
