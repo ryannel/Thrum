@@ -27,7 +27,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.2",
@@ -35,7 +37,9 @@
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target mac-metal",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.3",
@@ -44,7 +48,9 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.4",
@@ -53,7 +59,9 @@
           "target": "ios-sim",
           "lock": "simulator",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.5",

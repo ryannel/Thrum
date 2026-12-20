@@ -25,12 +25,12 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "f80e54605bfaa206f2f72f5545a71f19ab4049f776b2773f71de9fd1b97f81b1",
+      "definitions": "d9e9223f171c74f70efd5277dbc63b91696d2ce65725b5e5890ee59b4573d9ce",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
-        "at": "2026-12-20T16:55:30Z"
+        "task": "The design review of DYNAMICS-3D at .orchestrate/evidence/DYNAMICS-3D/design-review.md asked for changes, with its 5 Mus",
+        "at": "2026-12-20T18:44:24Z"
       }
     },
     "WP2": {
@@ -48,10 +48,14 @@
     {
       "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and decisions 10\u201313 in VISION.md (82cb0fc78). Bring the reviewed brief from the main checkout at /Users/ryannel/Workspace/thrum/tmp/ai-native-plan/NEXT-GOAL-CREATIVE-DEVELOPMENT.md into this plan commit as docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md. It contains the full proposed work, acceptance examples and handoff. Reconcile all 132 engine candidates with the live architecture and modules. Keep a traceable route to delivery for the whole scope, reuse existing proofs and order short buildable stretches with checked items for the first independent outcomes. Start first-class 3D physics including the ragdoll track alongside playable agent comparisons, copyable markers, headless balance trials, iteration measurements and the native animation fixtures. Keep dynamic lighting the default and optional bakes off every interactive path. Resolve shared contracts and conflicting exclusions with the producers and consumers while preserving existing holds and concurrent work. The ten future creation trials and the move to thrum-creation are roadmap only. Do not schedule CREATION-TOOLS or require changes or installations of Environments, Characters or Assets. Use engine fixtures. Leave other repositories untouched. Report coverage, checks, the first schedulable work and any remaining planning gaps for the lead to review.",
       "at": "2026-12-20T16:55:30Z"
+    },
+    {
+      "task": "The design review of DYNAMICS-3D at .orchestrate/evidence/DYNAMICS-3D/design-review.md asked for changes, with its 5 Must Fix findings.",
+      "at": "2026-12-20T18:44:24Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-20T16:55:30Z"
+    "host": "codex",
+    "at": "2026-12-20T18:44:24Z"
   }
 }
