@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "a59d718d62069c1a8955c65452d3a90124788377",
-    "hash": "1af35da0b83fa98efef3b143e440740b9c0e0db35e29b0b0e953d19290f1fddd",
+    "commit": "8100891fc20a255be44dd3f35646875f39aa7b82",
+    "hash": "4f46c4ffd07fb9ad03ea0b9d8150a1f59e51f79dadf228dcffaba19ae8e0acf0",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,13 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 49914,
-      "cached": 529466,
-      "output": 4845,
-      "cost_usd": 0.602017,
+      "input": 73461,
+      "cached": 1207182,
+      "output": 10717,
+      "cost_usd": 1.043312,
       "turns": 1
     },
-    "at": "2026-12-20T11:18:25Z"
+    "at": "2026-12-20T11:38:38Z"
   },
   "work_packages": {
     "WP1": {
@@ -9284,6 +9284,29 @@
         "turns": 1
       },
       "at": "2026-12-20T06:28:41Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-91.md",
+      "commit": "a59d718d62069c1a8955c65452d3a90124788377",
+      "hash": "1af35da0b83fa98efef3b143e440740b9c0e0db35e29b0b0e953d19290f1fddd",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 49914,
+        "cached": 529466,
+        "output": 4845,
+        "cost_usd": 0.602017,
+        "turns": 1
+      },
+      "at": "2026-12-20T11:18:25Z"
     }
   ],
   "decisions": [
