@@ -2438,8 +2438,8 @@
           "statement": "With no window, in a game written against thrum's public API with three scenes. (1) A test that plays through both scene changes in 600 ticks writes a recording; play_recording of it gives the digest the run had at every committed tick; and a trace with no device at tick 50, at the tick after each scene change and at tick 590 commits that tick with the digest the run had. (2) A test that calls go_to(scene) before its first step, and one that calls set_resource and then go_to at tick 200 and steps 300 ticks more, each write a recording that play_recording replays to the run's digest at every tick it holds; the second's first tick is 200; so does one for each of go_to_phase, spawn, despawn, set, restore and a run(rule) that changed the world. (3) A trace of tick 100 of the second recording is refused with a message that gives the recording's first tick. Guard: tests of the SDK's own test target that need no device.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^whole_game_recordings::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Verified at 354a83303 (rebased as 280763e3b): the item's check passes, 4 of 4 replay tests (item1-check.log); the 3 trace tests need dev+ui, which that check compiles out, and pass with --features dev, 7 of 7 (item1-dev-ui.log). .orchestrate/evidence/GAME-SDK/WP104/README.md",
           "verdict": "",
           "review": ""
         },
@@ -2448,8 +2448,8 @@
           "statement": "In the tool's own tests, with the tool's silence deadline set short by the test. (1) A trace whose replay takes four times that deadline to reach its tick, committing ticks all the while, succeeds. (2) A replay that stops committing ticks fails once the deadline has passed with no tick, with a message that gives the tick reached and the tick asked for. (3) Two traces of one game started together both succeed, and the one that waited for the cook store prints one line saying so. (4) A store whose lock names a process that is gone is taken, not waited for. (5) A trace of a recording made under rules of another rule-set identity is refused with a message that names both identities and says to record again, or to replay its inputs under the new rules with play_recording in a test. Guard: tests of the tool that need no device.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^whole_game_trace_cli::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Verified at 354a83303: whole_game_trace_cli 5 of 5 with a 400 ms silence deadline (item2-check.log). .orchestrate/evidence/GAME-SDK/WP104/README.md",
           "verdict": "",
           "review": ""
         },
@@ -2459,8 +2459,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP104/outside_game.py trace mac-metal && python3 scripts/test_sdk_guides.py",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Verified at 354a83303 on offscreen Metal: the outside platformer with 3 scenes (changes at 4000, 8000); traces at 300, 6000 and 11900 commit the recorded digests with the hero in every picture; 6000 and 11900 started together both pass, one prints one wait line; times in outside-trace.json (test 18.1 s for 12,000 ticks, about 2,256 replayed ticks a second); test_sdk_guides passes. .orchestrate/evidence/GAME-SDK/WP104/README.md",
           "verdict": "",
           "review": ""
         }
