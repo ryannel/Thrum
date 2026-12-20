@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/SIM-3D/design-review.md",
-    "commit": "964a7a3499ea6cd51391ccd904282db711d1a64f",
-    "hash": "536975f8fe7c3d7f5ee490c250a16622a4017291d0e2b2cb61b7fac6dfd50fec",
+    "commit": "175dde619ebceec4ea96f1524e8f66188a04be84",
+    "hash": "27717bfe4527dbbf3369436e82af938d21fdec75d18e386a3e16c9a9082fedf5",
     "by": "review",
     "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
     "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 39582,
-      "cached": 329216,
-      "output": 1987,
+      "input": 29639,
+      "cached": 235912,
+      "output": 1879,
       "turns": 1
     },
-    "at": "2026-12-05T08:40:02Z",
-    "items_owed": [
-      "WP7"
-    ]
+    "at": "2026-12-20T18:28:40Z"
   },
   "work_packages": {
     "WP1": {
@@ -1465,6 +1462,32 @@
         "turns": 1
       },
       "at": "2026-12-04T21:24:14Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/SIM-3D/design-review-4.md",
+      "commit": "964a7a3499ea6cd51391ccd904282db711d1a64f",
+      "hash": "536975f8fe7c3d7f5ee490c250a16622a4017291d0e2b2cb61b7fac6dfd50fec",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 39582,
+        "cached": 329216,
+        "output": 1987,
+        "turns": 1
+      },
+      "at": "2026-12-05T08:40:02Z",
+      "items_owed": [
+        "WP7"
+      ]
     }
   ]
 }
