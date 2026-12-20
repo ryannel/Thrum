@@ -2335,7 +2335,7 @@
     {
       "id": "WP103",
       "name": "A camera that follows shows what it follows in every picture: in a test, a shot, an MCP picture and a trace",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Godot's Camera2D and Unity's Cinemachine: a following camera is on its target in the first frame, and a script that reads its position reads where this frame looks. The story game's ENGINE-FEEDBACK entry 2 (its addendum), the systems game's entry 3 and the swarm game's E12 say what three makers met.",
       "items": [
         {
@@ -2346,8 +2346,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP103/README.md#wp1031-windowless-tests-cratesthrumtestscamera_followrs",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP103-review.md"
         },
         {
           "id": "WP103.2",
@@ -2357,8 +2357,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP103/README.md#wp1032-outside-game-offscreen-metal",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP103-review.md"
         }
       ],
       "failed_reviews": 0,

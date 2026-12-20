@@ -6295,7 +6295,34 @@
     },
     "WP103": {
       "definitions": "72426700654c7b9287e4b21c4ba5452a6f6c6fe117ef44eaf6f64de662175e2f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "e2ea64355ecb67a99b0ebb8d71d07fb4e5be919c",
+          "review": ".orchestrate/evidence/GAME-SDK/WP103-review.md",
+          "items": {
+            "WP103.1": "pass",
+            "WP103.2": "pass"
+          },
+          "summary": "PASS. The follow is now settled by one function (`game::camera::settle`) inside `TestGame::draw_sample`, before the scene's frame functions, and the test screen, the window (and so `thrum shot` and MCP pictures) and the trace all reach it; the new windowless tests pass and six of seven fail against the pre-WP103 engine. The outside platformer game, rebuilt from this commit, put the figure's pivot 0.24 px from the centre of every one of its four pictures on offscreen Metal. One Suggestion: a zero-time test picture snaps a damped rig mid-ease.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 101278,
+            "cached": 2381370,
+            "output": 19124,
+            "cost_usd": 1.66873,
+            "turns": 1
+          },
+          "at": "2026-12-20T04:21:30Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
@@ -6329,6 +6356,13 @@
           "turns": 6,
           "cost_usd": 9.37324
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "e2ea64355ecb67a99b0ebb8d71d07fb4e5be919c",
+        "review": ".orchestrate/evidence/GAME-SDK/WP103-review.md",
+        "checked": "fcf334e3dde1bcdc4cb371048f39943f3582f082",
+        "at": "2026-12-20T04:21:30Z"
       }
     },
     "WP104": {
