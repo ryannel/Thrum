@@ -1,6 +1,28 @@
 {
   "module": "LIGHTING",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/LIGHTING/design-review.md",
+    "commit": "4a7426903af61c786d7d2d4c4c582ce391389ddd",
+    "hash": "8ef27e27c736825c97c2ff612f3db18678e628d0b0f46b380f1de3b493f63282",
+    "by": "review",
+    "host": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
+    "path": "headless",
+    "usage": {
+      "input": 95318,
+      "cached": 1689522,
+      "output": 14866,
+      "cost_usd": 1.397592,
+      "turns": 1
+    },
+    "at": "2026-12-20T10:22:36Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "601a88ceb807d1f45e54438c5ab4b3bb4ef6cfec7526a9114c68c8eb19709c5a",
