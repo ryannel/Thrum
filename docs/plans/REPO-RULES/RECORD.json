@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/REPO-RULES/design-review.md",
-    "commit": "2e2e319efacfde12d49981442b34d27e188edb6f",
-    "hash": "4c855e28066812da68b856a53e4c37c3ec2b2f9aaf085e3292a8228bb61e0bc6",
+    "commit": "84f01a458a6dfe378c3b5c5aee825a6c4b97c0b5",
+    "hash": "a180e822e91449ac1a19ae0ce6ef794599a2870832c7c11bc0f1347cb88a67f7",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,16 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 37850,
-      "cached": 387152,
-      "output": 5865,
-      "cost_usd": 0.49745,
+      "input": 58787,
+      "cached": 903070,
+      "output": 10639,
+      "cost_usd": 0.863554,
       "turns": 1
     },
-    "at": "2026-12-13T10:24:19Z",
-    "items_owed": [
-      "WP7"
-    ]
+    "at": "2026-12-20T11:05:15Z"
   },
   "work_packages": {
     "WP1": {
@@ -490,6 +487,32 @@
       "at": "2026-12-04T19:35:11Z",
       "items_owed": [
         "WP6"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/REPO-RULES/design-review-7.md",
+      "commit": "2e2e319efacfde12d49981442b34d27e188edb6f",
+      "hash": "4c855e28066812da68b856a53e4c37c3ec2b2f9aaf085e3292a8228bb61e0bc6",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 37850,
+        "cached": 387152,
+        "output": 5865,
+        "cost_usd": 0.49745,
+        "turns": 1
+      },
+      "at": "2026-12-13T10:24:19Z",
+      "items_owed": [
+        "WP7"
       ]
     }
   ]
