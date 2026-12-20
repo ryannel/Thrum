@@ -1,10 +1,10 @@
 {
   "module": "AUDIO",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/AUDIO/design-review.md",
-    "commit": "90c56a11d36f7d14011ed6a61824fe4f883df18c",
-    "hash": "79a41b2f6d68bb43e4b212f05b1cb715234787d0f53925b69d34f616d16232fc",
+    "commit": "0342f4eb6a72ad907f9c5799aca7d7087f4ee2fe",
+    "hash": "d8290cdc94970c8119f4112f541bb165ca1d4023be66079997c37d786ee65fce",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 44791,
-      "cached": 545503,
-      "output": 2912,
+      "input": 25670,
+      "cached": 152772,
+      "output": 1463,
       "turns": 1
     },
-    "at": "2026-12-20T18:31:52Z"
+    "at": "2026-12-20T18:41:17Z"
   },
   "work_packages": {
     "WP1": {
@@ -1392,7 +1392,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/AUDIO/design-review.md",
+      "review": ".orchestrate/evidence/AUDIO/design-review-1.md",
       "commit": "8f0170aea4db6f425833fcb1a4b574633673eea3",
       "hash": "52fc5d3d8342a8743a3e44bd9dfccc571cb7c6f969bdba29c3bc0a5b66cd9fbc",
       "by": "review",
@@ -1412,6 +1412,29 @@
       "items_owed": [
         "WP7"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/AUDIO/design-review-1.md",
+      "commit": "90c56a11d36f7d14011ed6a61824fe4f883df18c",
+      "hash": "79a41b2f6d68bb43e4b212f05b1cb715234787d0f53925b69d34f616d16232fc",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 44791,
+        "cached": 545503,
+        "output": 2912,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:31:52Z"
     }
   ]
 }
