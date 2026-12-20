@@ -11,7 +11,7 @@ and [the seam rulings for track 15](../ARCHITECTURE.md#seam-rulings-for-track-15
 
 ## Open for the user
 
-- Assumption: local automatic baking is off on every device. Only an explicit request starts a bake, until `BENCHMARKS` shows on a device that a worker does not slow editing.
+- Only the owner can enable local automatic baking for a device after [both benchmark comparisons](DESIGN.md#open-questions). It stays off by default.
 - Assumption: the baker is a separate program that nothing links, and its products live in a store of their own beside the cook store.
 - Assumption: baked lighting holds diffuse light only. Highlights and reflections stay live.
 
@@ -25,7 +25,7 @@ Brief label I1. After `LIGHT-BAKING` WP1, `CONTENT-LOOP` WP6.
 
 ## WP3 A coloured corner and a glowing panel are baked into directional lightmaps without seams or leaks
 
-Brief label I4. After `LIGHT-BAKING` WP2, `LIGHT-BAKING` WP1, `CONTENT-LOOP` WP26.
+Brief label I4. After `LIGHT-BAKING` WP2, `LIGHT-BAKING` WP1, `CONTENT-LOOP` WP26. The [worker](DESIGN.md#3-lightmaps-and-probes-wp3-and-wp4) traces the snapshot independently of `RAY-TRACING` WP11.
 
 ## WP4 Baked probes light a moving sphere through a doorway and do not leak through the wall
 

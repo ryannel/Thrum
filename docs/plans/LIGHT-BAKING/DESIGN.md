@@ -25,8 +25,7 @@ the whole time. A game that never asks has none of this in its build, its cook o
 lays out lightmap coordinates (its WP26) and later streams the products. Agents, through the tool (WP6).
 `BENCHMARKS`, which measures that iteration is no slower (its WP3 and WP7).
 
-**What exists.** `LIGHTING`'s dynamic methods, being built. `RAY-TRACING`'s ray batches, which answer a
-bounded list of rays with the radiance at each hit, by hardware rays or the compute tracer.
+**What exists.** `LIGHTING`'s dynamic methods, being built.
 `CONTENT-LOOP`'s cook store, where a product is keyed by everything that made it.
 
 **Commissioned.** A new crate, `thrum-lightbake`: a library and a worker program. Nothing depends on it.
@@ -51,6 +50,10 @@ scratch folder and a byte allowance, at the lowest scheduling priority the platf
 a job reference at once and reads status from the job's own record. It holds no handle it would wait on,
 no lock the worker could keep, and no pipe the worker could fill.
 
+- **Foreground progress after a request.** A status request reads the last available record once.
+  Edits, reloads and play proceed with the prepared dynamic answer wherever an activated, matching
+  product is unavailable. No foreground action polls, sleeps or waits even to a deadline for status,
+  publication, cancellation or exit. Reaping the worker and cleaning up run off the foreground path.
 - **The snapshot** is a copy by content hash of everything the bake reads: geometry, transforms, lightmap
   coordinates, materials, lights, environment, settings and the solver's version. Its hash is the job's
   **lighting revision**. An edit after the request does not reach the worker.
@@ -69,9 +72,9 @@ no lock the worker could keep, and no pipe the worker could fill.
   next request or by the tool's own cleanup, never by a game or a cook.
 
 WP1 builds this with a controlled worker that does no light transport, so every failure can be forced.
-The proof that nothing waits is structural: with the worker stopped by a signal, which holds everything it
-holds for ever, an ordinary cook, a headless run with a reload, a capture and the requester's exit all
-complete.
+With the worker stopped by a signal, an ordinary cook, a headless run with a reload, a capture and the
+requester's exit all complete. WP1.3 traces those paths through the job service and its callers to catch
+even a bounded wait that would let the run finish. `BENCHMARKS` measures contention separately.
 
 ### 2. What a bake may cover, and the coverage record (WP2)
 
@@ -90,11 +93,27 @@ alone, both together, a moving occluder and all lights off.
 
 ### 3. Lightmaps and probes (WP3 and WP4)
 
+Both products use the worker's own CPU path tracer. Once per snapshot it builds a bounding volume
+hierarchy over each distinct mesh's triangles and one over the transformed instances. It includes
+occluders outside the lightmap charts and the camera view. Missing geometry fails the job. A closest
+hit identifies the instance, triangle, face and barycentric coordinates, so the worker can recover the
+world position, normal, material UVs and material from the snapshot. A segment query against the same
+geometry tests visibility to a sampled source. Neither query depends on frame residency or live shading.
+
+From a texel's surface point or a probe, sample fixed lamps and emissive surfaces by source identity
+and test visibility. Continue along sampled directions for several diffuse bounces, weighting each
+by the hit material's diffuse reflectance and sampling the sources again at each bounce. Count emission
+only through those source samples, even when a continuation ray hits the panel. Credit each source's
+visible contribution as direct at the starting point and indirect after a bounce, retaining only terms
+eligible under WP2. The receiver's own material response stays with `LIGHTING`. With the Sun down in I4,
+the panel lights the coloured wall and the reflected colour reaches the corner under the panel's identity.
+No live indirect answer enters the product.
+
+Trace in bounded chunks with reusable scratch. Work scales with sample points, samples per point and
+bounces. The acceleration structures are shared across chunks and the game pays no tracing cost for them.
+
 - **Lightmaps** are directional: each texel holds irradiance as low-order spherical harmonics, so a normal
-  map still shades. Transport is path tracing with several bounces of diffuse light from fixed emitters,
-  through [`RAY-TRACING`'s ray batches](../RAY-TRACING/DESIGN.md#the-compute-tracer-wp11), with the sample
-  count a setting and a denoiser over each chart that does not cross a chart's edge. It is how Unity's
-  progressive lightmapper, Unreal's GPU Lightmass and Godot's `LightmapGI` work.
+  map still shades. The sample count is a setting. Denoising stays inside each chart.
 - **Baked probes** are irradiance probes placed in walkable space and refined where light changes, each
   with a validity and how far it sees, so a moving thing reads light without leaking through a wall, as
   Unity's adaptive probe volumes do. They are an alternative sample for the same term
@@ -135,7 +154,7 @@ exposure. Any wait on a bake is a failure, with no tolerance.
 | **Bake products and their coverage records** | `LIGHTING`, `CONTENT-LOOP` | Mechanisms 2 and 3: directional lightmaps and baked probes, each bound to a lighting revision |
 | **The reference room** | `LIGHTING` | Mechanism 2's per-lamp contributions, as test data |
 
-**Used.** `CONTENT-LOOP`'s content hashes and its lightmap layout. `RAY-TRACING`'s ray batches.
+**Used.** `CONTENT-LOOP`'s content hashes and its lightmap layout.
 `LIGHTING`'s scene and light descriptions. `GAME-SDK`'s command table for WP6. C05 and C08 gain the lines
 that [track 15](../ARCHITECTURE.md#seam-rulings-for-track-15) records.
 
@@ -155,5 +174,7 @@ stays in the tree from WP1. Write each landing's ledger line by
 
 ## Open questions
 
-None for the owner. Whether local automatic baking is ever on for a device is decided from `BENCHMARKS`'
-records, and until then it is off.
+Under [decision 98](../ARCHITECTURE.md#owner-decisions), only the owner can enable local automatic
+baking for a device. It stays off unless `BENCHMARKS` WP3 (I9, controlled worker) and WP7 (I13, real
+worker and product activation) show that editing there remains as fast as with baking disabled.
+Those results establish eligibility only. Saving never starts a bake.

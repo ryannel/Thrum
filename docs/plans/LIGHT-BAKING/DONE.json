@@ -40,9 +40,9 @@
         },
         {
           "id": "WP1.3",
-          "statement": "No package of the workspace depends on thrum-lightbake: not the engine, the cooker, the tool nor any example. Guard: the reverse dependency tree of the package holds the package alone.",
+          "statement": "The baker runs apart from foreground work. No workspace package depends on thrum-lightbake. The foreground paths below do no unsolicited bake work and progress without waiting even after a request. The worker publishes complete products atomically in its own store. Guard: the reverse dependency tree contains only thrum-lightbake.",
           "check": "test \"$(cargo tree --locked --offline --workspace -i thrum-lightbake -e normal,build --prefix none | sort -u | wc -l | tr -d ' ')\" = 1",
-          "ask": "Read the job service and where it is called from. 1. Does an ordinary cook, a game's run, a test, an export, a capture or a headless run start a bake, scan for a bake's inputs or read a bake's status when nobody asked for a bake? 2. Does anything outside the worker wait on the worker's exit, hold a lock the worker can hold, or read a pipe the worker writes? 3. Do bake products go anywhere but their own store, by one atomic step? The first two answers must be no.",
+          "ask": "Trace the job service and its callers through build, cook, start, edit, save, reload, play, test, export, capture, headless run and shutdown, including requester exit. Require yes throughout. 1. Without a request, do these paths skip bake startup, input scans and status reads? 2. With a job queued, running, stalled or cancelling, can each path and the next agent command proceed without waiting for status, product publication, cancellation or worker exit? Reject even a bounded poll, sleep or timeout before fallback, a lock shared with the worker or a foreground read from its pipe. 3. Does publication expose each complete product in one atomic step only in the separate bake store?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

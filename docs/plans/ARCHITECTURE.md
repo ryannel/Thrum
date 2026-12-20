@@ -13,6 +13,10 @@ decisions 10 to 13 of the vision and scope document: six new modules (rows 55 to
 scope now, dynamic lighting by default with optional bakes that nothing waits for, and the creation tools
 as a roadmap only.
 
+**LIGHT-BAKING scheduling update, 20 December 2026.** [I4](LIGHT-BAKING/PLAN.md#wp3-a-coloured-corner-and-a-glowing-panel-are-baked-into-directional-lightmaps-without-seams-or-leaks)
+supersedes row 57 for lightmaps. WP3 needs LIGHT-BAKING WP1 and WP2 and CONTENT-LOOP WP26.
+The worker traces its snapshot independently of RAY-TRACING WP11, which serves live lighting.
+
 **CONTENT-LOOP scheduling update, 13 December 2026.** This supersedes the SHOWCASE prerequisites
 for streaming in row 12 and track 9. After WP12 and WP13, [WP14–WP19](CONTENT-LOOP/PLAN.md)
 deliver world streaming for the external valley walk, then WP10 proves the two-player route.
