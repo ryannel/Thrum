@@ -370,8 +370,8 @@
           "statement": "On Mac Metal and hardware Chrome WebGPU, run the identical Thrum-owned proving-ground walk and turn (1280x720 output, banded foreground grass tufts, two-tier understory shrubs, Full/Reduced/Impostor trees and the basin mirror, with reflected basin plants placed clear of WATERS's 0.13% 858x482 mirror-aspect border) before (against the named pre-WP19 thrum-asset-gpu revision with render_extent step selection and jittered culling) and after under three render-scale arms: Native (100%), held Half (50%, 640x360 internal) and live dynamic stepping (100% -> 67% -> 50% -> 100%). Match cooked family publications, placements, poses, ticks, wind and light. Verify that the before half-scale arm reproduces the ~4 m foreground tuft dropout and scale-step instance jumps, while the after arms keep identical main and Sun-caster staged tier and tuft counts (and identical reflected basin stand counts) across 100%, 67% and 50% at matched poses, zero single-frame full-to-zero plant drops, zero coarse-cascade double-casting, and capture-off CPU staging, foliage forward, Sun shadow and whole-frame timings (with host load, active instances, transition_overlap and terminal-fading counts) within the canopy collapse tripwire on both targets. Record: paired before-and-after T2 fixed and realtime receipts and capture-off workload and frame-cost records in the WP20 working folder.",
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/VEGETATION/WP20/verify.py",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP20/verify.py over record.json and cost.json (08997e31a walks and Mac costs, 8e2ae9deb Chrome CPU and GPU cost retakes in repeat-1 and repeat-2, both with pre-WP19 controls)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP20-review.md"
         },
