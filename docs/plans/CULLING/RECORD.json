@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/CULLING/design-review.md",
-    "commit": "1b40221079b6cb2e3cbcbcf155dd609326a42c45",
-    "hash": "3ed4321c11ae04f89cf28f022bb0e58331b61f9bdd8f748eff0a12b402d90336",
+    "commit": "1643a316ec91c4184ef9a9e84fe3586729837b70",
+    "hash": "6e1115385c056933ed0d506bb1906394b6c757a6ef0bcf8a2464974bca1129f4",
     "by": "review",
     "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
     "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 89351,
-      "cached": 1417600,
-      "output": 6249,
+      "input": 37652,
+      "cached": 449627,
+      "output": 2632,
       "turns": 1
     },
-    "at": "2026-12-01T18:34:04Z",
-    "items_owed": [
-      "WP5"
-    ]
+    "at": "2026-12-20T18:01:07Z"
   },
   "work_packages": {
     "WP1": {
@@ -770,6 +767,32 @@
       "at": "2026-11-17T03:34:10Z",
       "items_owed": [
         "WP4"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/CULLING/design-review.md",
+      "commit": "1b40221079b6cb2e3cbcbcf155dd609326a42c45",
+      "hash": "3ed4321c11ae04f89cf28f022bb0e58331b61f9bdd8f748eff0a12b402d90336",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 89351,
+        "cached": 1417600,
+        "output": 6249,
+        "turns": 1
+      },
+      "at": "2026-12-01T18:34:04Z",
+      "items_owed": [
+        "WP5"
       ]
     }
   ]
