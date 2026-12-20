@@ -766,7 +766,7 @@
     {
       "id": "WP7",
       "name": "A game gives its interface text a colour, an opacity, an alignment and no panel, so a story line fades in over the scene",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "Godot's Label with LabelSettings and modulate, and Unity's TextMeshPro: a line of text takes a colour, an opacity and an alignment in the call that shows it. Text as crisp as the system draws at the same size. The story game's ENGINE-FEEDBACK entry 6, the systems game's entry 6 and the swarm game's E2 say what three makers looked for.",
       "items": [
         {
