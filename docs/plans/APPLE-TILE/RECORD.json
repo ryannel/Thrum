@@ -4,22 +4,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/APPLE-TILE/design-review.md",
-    "commit": "ede717e66f9d55a15fd5581a90df863a85b8ba0d",
-    "hash": "c6f0474e2f5eaf9fa9ae3f63a0e4766905788bfb4d6cf53a7b414effc8ad3af2",
+    "commit": "79fe44b99c3477db972782d57e3e25040bcdc793",
+    "hash": "2a4b6faa8701d36465b3fbb0bc5408f66524a905c02fe637bbccf148434a237a",
     "by": "review",
-    "host": "antigravity",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 336815,
-      "output": 6560,
+      "input": 24644,
+      "cached": 183629,
+      "output": 1790,
       "turns": 1
     },
-    "at": "2026-12-20T14:32:26Z"
+    "at": "2026-12-20T17:16:02Z"
   },
   "work_packages": {
     "WP0": {
@@ -1616,6 +1619,26 @@
         "turns": 1
       },
       "at": "2026-12-20T14:18:38Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/APPLE-TILE/design-review-2.md",
+      "commit": "ede717e66f9d55a15fd5581a90df863a85b8ba0d",
+      "hash": "c6f0474e2f5eaf9fa9ae3f63a0e4766905788bfb4d6cf53a7b414effc8ad3af2",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 336815,
+        "output": 6560,
+        "turns": 1
+      },
+      "at": "2026-12-20T14:32:26Z"
     }
   ]
 }
