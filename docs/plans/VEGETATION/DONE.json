@@ -371,7 +371,7 @@
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/VEGETATION/WP20/verify.py",
           "builder_result": "open",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP20/verify.py over record.json and cost.json at 08997e31a; cost tripwire open, see .orchestrate/evidence/VEGETATION/WP20-handoff.md",
           "verdict": "",
           "review": ""
         },
@@ -380,8 +380,8 @@
           "statement": "Walking through grass tufts, shrubs and trees on mac-metal keeps a continuous, pop-free stand across detail transitions, frustum edges and half render scale.",
           "target": "mac-metal",
           "inspect": "On mac-metal, watch the T2 realtime forward-and-return walk and turn at normal viewing size across the Native (100%), held Half (640x360 internal -> 1280x720 output) and live stepped (100% -> 67% -> 50% -> 100%) takes beside the before takes, and inspect full-resolution fixed crops at 3-12 m ground range, tier crossovers and the basin mirror. 1. Seen in motion as a player walks, does the whole stand read with the stability and continuity of Red Dead Redemption 2's Tall Trees / Mount Shann floor and Horizon Forbidden West's forest canopy? 2. Do foreground grass tufts stay present past 4 m at half scale and rise or sink smoothly at their roots one plant at a time, with no advancing cutout ring or whole plant switching on or off? 3. Do shrubs and tree crowns cross Full, Reduced and Impostor and frustum edges without a pop, see-through trunk hole, double darkening, screen-door fizzing or shadow jump? 4. Across live RenderScale steps and in the basin reflection, does plant presence hold steady without rings shifting?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP20/inspection.md (mac-metal/{before,after}/walk-{native,half,step}.mp4, fixed-<pose>-scales.png; record.json) at 08997e31a",
           "verdict": "",
           "review": ""
         },
@@ -390,8 +390,8 @@
           "statement": "Walking through grass tufts, shrubs and trees on chrome-webgpu keeps a continuous, pop-free stand across detail transitions, frustum edges and half render scale.",
           "target": "chrome-webgpu",
           "inspect": "On chrome-webgpu, watch the T2 realtime forward-and-return walk and turn at normal viewing size across the Native (100%), held Half (640x360 internal -> 1280x720 output) and live stepped (100% -> 67% -> 50% -> 100%) takes beside the before takes, and inspect full-resolution fixed crops at 3-12 m ground range, tier crossovers and the basin mirror. 1. Seen in motion as a player walks, does the whole stand read with the stability and continuity of Red Dead Redemption 2's Tall Trees / Mount Shann floor and Horizon Forbidden West's forest canopy? 2. Do foreground grass tufts stay present past 4 m at half scale and rise or sink smoothly at their roots one plant at a time, with no advancing cutout ring or whole plant switching on or off? 3. Do shrubs and tree crowns cross Full, Reduced and Impostor and frustum edges without a pop, see-through trunk hole, double darkening, screen-door fizzing or shadow jump? 4. Across live RenderScale steps and in the basin reflection, does plant presence hold steady without rings shifting?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP20/inspection.md (chrome-webgpu/{before,after}/walk-{native,half,step}.mp4, fixed-<pose>-scales.png; record.json) at 08997e31a",
           "verdict": "",
           "review": ""
         }

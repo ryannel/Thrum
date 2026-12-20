@@ -369,8 +369,10 @@ def cost(args):
         for scale in ('native', 'half'):
             pair = {}
             for arm in ('before', 'after'):
-                runs = [arm_cost(take_dir(root, arm, target, f'cost-{scale}'), target) for root in roots
-                        if (take_dir(root, arm, target, f'cost-{scale}') / 'manifest.json').exists()]
+                takes = [take_dir(root, arm, target, f'cost-{scale}') for root in roots]
+                # A take that ended early (no runtime record) is no measurement.
+                runs = [arm_cost(t, target) for t in takes
+                        if (t / 'manifest.json').exists() and (t / 'runtime.json').exists()]
                 if runs:
                     best = min(runs, key=lambda r: r['frame_ms'])
                     pair[arm] = best | {'repeats': [{k: r[k] for k in ('frame_ms', 'sun_span_ms', 'opaque_ms',
