@@ -50,7 +50,7 @@ impl Handle {
     pub(crate) fn web_stop(&mut self, mix: &mut Mix, epoch: u64) {
         self.transport.stop(epoch);
         while let Some(command) = mix.web_pop() {
-            if let Command::Play(_, outcome, _) = command {
+            if let Command::Play(_, outcome, _, _) = command {
                 self.finish_local(outcome, Fate::Interrupted);
             }
         }

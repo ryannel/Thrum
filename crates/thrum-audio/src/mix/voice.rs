@@ -2,12 +2,18 @@ use crate::{
     Config, Listener, Outcome, PlayNumber, SoundId, VoiceSettings, samples::Lease, spatial,
 };
 
+pub(super) enum Route {
+    Effects,
+    Speech,
+}
+
 pub(super) struct Voice {
     pub(super) sound: SoundId,
     pub(super) pending: Option<Outcome>,
     pub(super) stop_after_start: bool,
     pub(super) number: Option<PlayNumber>,
     pub(super) emitter: Option<u64>,
+    pub(super) route: Route,
     samples: Lease,
     settings: VoiceSettings,
     position: f64,
@@ -44,6 +50,7 @@ impl Voice {
         let gains = if emitter.is_some() { [0.0; 2] } else { targets };
         Self {
             sound,
+            route: Route::Effects,
             pending: outcome,
             stop_after_start: false,
             number: outcome.map(|play| play.number),
@@ -132,7 +139,13 @@ impl Voice {
         clippy::float_cmp,
         reason = "exact routing endpoints preserve the original sample arithmetic"
     )]
-    pub(super) fn render(&mut self, config: Config, frame: &mut [f32; 2]) -> bool {
+    pub(super) fn render(&mut self, config: Config, sums: &mut crate::buses::Sums) -> bool {
+        let frame = if matches!(self.route, Route::Speech) {
+            sums.speaking |= self.audible();
+            &mut sums.speech
+        } else {
+            &mut sums.effects
+        };
         let clip = self.samples.get();
         if self.envelope.value != 0.0 {
             let repeated = self.emitter.is_some();

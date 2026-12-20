@@ -38,6 +38,7 @@ pub struct Handle {
     last_queued_play: Option<Outcome>,
     listener: Listener,
     volumes: Volumes,
+    buses: crate::Buses,
     pending_controls: [u64; 3],
     tracks: Tracks,
     track_slots: Vec<(usize, u32)>,
@@ -128,6 +129,7 @@ impl Handle {
                 last_queued_play: None,
                 listener: Listener::default(),
                 volumes: Volumes::default(),
+                buses: crate::Buses::default(),
                 pending_controls: [0; 3],
                 tracks,
                 track_slots: Vec::with_capacity(config.sounds),
@@ -239,7 +241,16 @@ impl Handle {
     }
 
     /// Requests one play and returns its number immediately.
-    pub fn play(&mut self, mut play: Play) -> PlayNumber {
+    pub fn play(&mut self, play: Play) -> PlayNumber {
+        self.play_routed(play, false)
+    }
+
+    /// Requests a play on the speech bus, including its release.
+    pub fn play_speech(&mut self, play: Play) -> PlayNumber {
+        self.play_routed(play, true)
+    }
+
+    pub(crate) fn play_routed(&mut self, mut play: Play, speech: bool) -> PlayNumber {
         self.finish_closed_connection();
         self.samples.collect();
         self.tracks.collect();
@@ -258,7 +269,12 @@ impl Handle {
         {
             if !pulling {
                 Fate::NothingPulling
-            } else if self.send_transient(Command::Play(play, base, self.samples.lease(index))) {
+            } else if self.send_transient(Command::Play(
+                play,
+                base,
+                self.samples.lease(index),
+                speech,
+            )) {
                 self.last_queued_play = Some(base);
                 return number;
             } else {
@@ -662,8 +678,23 @@ impl Handle {
         volumes.music = self.clamp(volumes.music, 0.0, 1.0);
         volumes.effects = self.clamp(volumes.effects, 0.0, 1.0);
         self.volumes = volumes;
+        self.send_levels();
+    }
+
+    /// Sets all bus targets together. Invalid settings are counted and ignored.
+    pub fn set_buses(&mut self, buses: crate::Buses) {
+        if !buses.valid() {
+            self.local_record.bad_values += 1;
+            debug_assert!(false, "invalid audio buses");
+            return;
+        }
+        self.buses = buses;
+        self.send_levels();
+    }
+
+    fn send_levels(&mut self) {
         self.publish_state();
-        self.try_control(1, StateChange::Volumes(volumes));
+        self.try_control(1, StateChange::Volumes(self.volumes, self.buses));
     }
 
     /// Returns the desired volumes, including updates still waiting for queue space.
@@ -722,6 +753,7 @@ impl Handle {
         let snapshot = self.state_writer.back_mut();
         snapshot.listener = self.listener;
         snapshot.volumes = self.volumes;
+        snapshot.buses = self.buses;
         snapshot.music.clone_from(&self.music);
         snapshot.revision = self.state_revision;
         for (index, voice) in snapshot.emitters.iter_mut().enumerate() {
@@ -784,7 +816,7 @@ impl Handle {
             let state = (self.blocked_state.unwrap_or(0) + offset) % count;
             let applied = match state {
                 0 => self.flush_control(state, StateChange::Listener(self.listener)),
-                1 => self.flush_control(state, StateChange::Volumes(self.volumes)),
+                1 => self.flush_control(state, StateChange::Volumes(self.volumes, self.buses)),
                 2 => self
                     .music
                     .clone()

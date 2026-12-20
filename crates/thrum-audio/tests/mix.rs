@@ -140,7 +140,7 @@ fn invalid_plays_drop_and_finite_extremes_clamp() {
 }
 
 #[test]
-fn reference_frames_are_bit_exact_across_pull_sizes_and_match_retained_digest() {
+pub(crate) fn reference_frames_are_bit_exact_across_pull_sizes_and_match_retained_digest() {
     use thrum_audio::diagnostics::{Digest, ReferenceRun};
 
     fn render(sizes: &[usize]) -> Vec<f32> {

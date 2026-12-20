@@ -56,7 +56,7 @@ impl Scene {
     }
 }
 
-fn decode(bytes: &[u8]) -> Vec<[f32; 2]> {
+pub(crate) fn decode(bytes: &[u8]) -> Vec<[f32; 2]> {
     let product = MusicProduct::open(bytes).expect("cooked fixture");
     let mut cursor = Cursor::default();
     std::iter::from_fn(|| cursor.next(product.layout(), bytes))

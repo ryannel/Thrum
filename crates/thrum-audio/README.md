@@ -8,6 +8,13 @@ and deliver pending state. Pull interleaved stereo samples using `Mix::pull`. Re
 by the returned play number. A pull while stopped writes silence and leaves the frame count
 and loop positions unchanged.
 
+Use `Handle::play_speech` for dialogue. Ordinary plays and emitters use effects. Both follow
+the effects volume. One or more audible speech voices lower the combined music to half over
+10 ms by default. Music returns over 100 ms after the last line, including its release.
+Use `Handle::set_buses` with `Buses` to change those steps, the floor, or each bus's gain and
+optional stereo low-pass. Set the floor to 1 to disable ducking. In Chrome pass `speech: true`
+to `play` and use `setBuses({ music: { gain: 0.5, lowPass: 0.5 } })` for example.
+
 From the repository root, build the WebAssembly module and verify its reference script under
 Node with this command.
 

@@ -200,12 +200,12 @@ export class AudioHandle {
         this.#settings([volume, pitch, ...(place?.position ?? [0, 0, 0]), place?.radius ?? 0, Number(!!place)]);
     }
 
-    play(sound, { event = 0n, tick = null, limit = 0, ...voice } = {}) {
+    play(sound, { event = 0n, tick = null, limit = 0, speech = false, ...voice } = {}) {
         if (!Number.isSafeInteger(limit) || limit < 0 || limit > 0xffffffff) {
             throw new AudioHandleError('invalid simultaneous voice limit');
         }
         this.#voice(voice);
-        return this.#wasm.audio_web_play(sound, BigInt(event), BigInt(tick ?? 0), tick !== null, limit);
+        return this.#wasm.audio_web_play(sound, BigInt(event), BigInt(tick ?? 0), tick !== null, limit, speech);
     }
 
     stopPlay(number) { return Boolean(this.#wasm.audio_web_stop_play(number)); }
@@ -233,6 +233,13 @@ export class AudioHandle {
     setVolumes({ master = 1, music = 1, effects = 1 } = {}) {
         this.#settings([master, music, effects]);
         this.#wasm.audio_web_volumes();
+    }
+
+    setBuses({ speech, effects, music, ducking = {} } = {}) {
+        const { floor = 0.5, attack = 0.5 / 480, release = 0.5 / 4800 } = ducking;
+        const pair = ({ gain = 1, lowPass = null } = {}) => [gain, lowPass ?? 0];
+        this.#settings([...pair(speech), ...pair(effects), ...pair(music), floor]);
+        this.#wasm.audio_web_buses(attack, release);
     }
 
     sayMusic(track, fadeSeconds = 0, gains = []) {

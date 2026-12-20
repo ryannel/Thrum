@@ -100,7 +100,10 @@ impl Receiver {
             };
             match change {
                 StateChange::Listener(listener) => self.snapshot.listener = listener,
-                StateChange::Volumes(volumes) => self.snapshot.volumes = volumes,
+                StateChange::Volumes(volumes, buses) => {
+                    self.snapshot.volumes = volumes;
+                    self.snapshot.buses = buses;
+                }
                 StateChange::Music(music) => self.snapshot.music = Some(music),
                 StateChange::Emitter(index, voice, _) => self.snapshot.emitters[index] = voice,
             }
@@ -322,18 +325,22 @@ extern "C" fn audio_web_play(
     tick: u64,
     has_tick: bool,
     limit: usize,
+    speech: bool,
 ) -> u64 {
     with_web(|web| {
         let settings = web.settings();
         web.connection
             .handle
-            .play(Play {
-                sound: SoundId(sound),
-                settings,
-                event,
-                tick: has_tick.then_some(tick),
-                limit: NonZeroUsize::new(limit),
-            })
+            .play_routed(
+                Play {
+                    sound: SoundId(sound),
+                    settings,
+                    event,
+                    tick: has_tick.then_some(tick),
+                    limit: NonZeroUsize::new(limit),
+                },
+                speech,
+            )
             .0
     })
 }
@@ -406,6 +413,27 @@ extern "C" fn audio_web_volumes() {
 }
 
 #[unsafe(no_mangle)]
+extern "C" fn audio_web_buses(attack: f32, release: f32) {
+    with_web(|web| {
+        let [speech, s, effects, e, music, m, floor] = web.settings;
+        let bus = |gain, a| crate::Bus {
+            gain,
+            low_pass: (a != 0.0).then_some(a),
+        };
+        web.connection.handle.set_buses(crate::Buses {
+            speech: bus(speech, s),
+            effects: bus(effects, e),
+            music: bus(music, m),
+            ducking: crate::Ducking {
+                floor,
+                attack,
+                release,
+            },
+        });
+    });
+}
+
+#[unsafe(no_mangle)]
 extern "C" fn audio_web_say_music(track: usize, fade_seconds: f64, layers: usize) -> bool {
     with_web(|web| {
         web.connection
@@ -453,7 +481,10 @@ extern "C" fn audio_web_page_snapshot() -> usize {
         let rows = &mut web.rows;
         let revision = requested.revision;
         rows[0] = wire::state(revision, &StateChange::Listener(requested.listener));
-        rows[1] = wire::state(revision, &StateChange::Volumes(requested.volumes));
+        rows[1] = wire::state(
+            revision,
+            &StateChange::Volumes(requested.volumes, requested.buses),
+        );
         let mut count = 2;
         if let Some(change) = &requested.music {
             rows[count] = wire::state(revision, &StateChange::Music(change.clone()));

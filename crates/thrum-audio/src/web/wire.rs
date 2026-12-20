@@ -93,13 +93,13 @@ fn read_settings(words: &[u64]) -> VoiceSettings {
 pub(super) fn command(value: &Command) -> Row {
     let mut row = [0; WORDS];
     match value {
-        Command::Play(play, result, samples) => {
+        Command::Play(play, result, samples, speech) => {
             row[..5].copy_from_slice(&[
                 PLAY,
                 play.sound.0,
                 samples.index() as u64,
                 play.limit.map_or(0, |limit| limit.get() as u64),
-                0,
+                u64::from(*speech),
             ]);
             row[5..12].copy_from_slice(&settings(play.settings));
             row[12..18].copy_from_slice(&outcome(*result)[..6]);
@@ -123,7 +123,16 @@ pub(super) fn state(revision: u64, change: &StateChange) -> Row {
             row[5..8].copy_from_slice(&listener.right.map(float));
             row[8] = float(listener.near);
         }
-        StateChange::Volumes(volumes) => {
+        StateChange::Volumes(volumes, buses) => {
+            let d = buses.ducking;
+            for (pair, bus) in row[5..11].as_chunks_mut::<2>().0.iter_mut().zip([
+                buses.speech,
+                buses.effects,
+                buses.music,
+            ]) {
+                pair.copy_from_slice(&[float(bus.gain), float(bus.low_pass.unwrap_or_default())]);
+            }
+            row[11..14].copy_from_slice(&[d.floor, d.attack, d.release].map(float));
             row[0] = VOLUMES;
             row[2..5].copy_from_slice(&[volumes.master, volumes.music, volumes.effects].map(float));
         }
@@ -180,6 +189,7 @@ pub(super) fn read_command(
                 },
                 result,
                 lease(index(row[2])),
+                row[4] != 0,
             );
         }
         STOP => return Command::Stop(PlayNumber(row[1])),
@@ -188,11 +198,14 @@ pub(super) fn read_command(
             right: xyz(&row[5..]),
             near: f32_from(row[8]),
         }),
-        VOLUMES => StateChange::Volumes(Volumes {
-            master: f32_from(row[2]),
-            music: f32_from(row[3]),
-            effects: f32_from(row[4]),
-        }),
+        VOLUMES => StateChange::Volumes(
+            Volumes {
+                master: f32_from(row[2]),
+                music: f32_from(row[3]),
+                effects: f32_from(row[4]),
+            },
+            read_buses(row),
+        ),
         MUSIC => StateChange::Music(MusicChange {
             request: Request {
                 selection: (row[2] != 0).then(|| music(key(row[2]), MusicId(index(row[9] - 1)))),
@@ -336,5 +349,22 @@ pub(super) fn read_music_checkpoint(
                 }),
             })
         }),
+    }
+}
+
+fn read_buses(row: &Row) -> crate::Buses {
+    let bus = |i: usize| crate::Bus {
+        gain: f32_from(row[i]),
+        low_pass: (row[i + 1] != 0).then(|| f32_from(row[i + 1])),
+    };
+    crate::Buses {
+        speech: bus(5),
+        effects: bus(7),
+        music: bus(9),
+        ducking: crate::Ducking {
+            floor: f32_from(row[11]),
+            attack: f32_from(row[12]),
+            release: f32_from(row[13]),
+        },
     }
 }

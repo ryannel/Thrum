@@ -15,6 +15,7 @@ pub(crate) struct Snapshot {
     pub(crate) revision: u64,
     pub(crate) listener: Listener,
     pub(crate) volumes: Volumes,
+    pub(crate) buses: crate::Buses,
     pub(crate) music: Option<MusicChange>,
     pub(crate) emitters: Box<[Option<EmitterVoice>]>,
 }
@@ -25,6 +26,7 @@ impl Snapshot {
             revision: 0,
             listener: Listener::default(),
             volumes: Volumes::default(),
+            buses: crate::Buses::default(),
             music: None,
             emitters: (0..emitters).map(|_| None).collect(),
         }

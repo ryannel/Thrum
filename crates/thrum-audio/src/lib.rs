@@ -1,4 +1,5 @@
 //! Deterministic 48 kHz stereo audio mixing with no device required.
+mod buses;
 mod handle;
 mod lease;
 mod mix;
@@ -17,6 +18,7 @@ mod module;
 #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
 mod web;
 
+pub use buses::{Bus, Buses, Ducking};
 pub use handle::Handle;
 pub use mix::Mix;
 pub use types::{

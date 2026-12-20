@@ -226,7 +226,7 @@ impl ReferenceRun {
                     epoch: 0,
                     fate: Fate::Started,
                 };
-                Command::Play(play, outcome, self.handle.diagnostic_samples(sound))
+                Command::Play(play, outcome, self.handle.diagnostic_samples(sound), false)
             }
             Step::Emitter(slot, clip, settings, held) => {
                 let sound = self.sounds[clip];
@@ -248,7 +248,9 @@ impl ReferenceRun {
             Step::End(slot) => Command::State(0, StateChange::Emitter(slot, None, None)),
             Step::Stop(number) => Command::Stop(PlayNumber(number)),
             Step::Listener(listener) => Command::State(0, StateChange::Listener(listener)),
-            Step::Volumes(volumes) => Command::State(0, StateChange::Volumes(volumes)),
+            Step::Volumes(volumes) => {
+                Command::State(0, StateChange::Volumes(volumes, crate::Buses::default()))
+            }
             Step::Layers(version, gains, frames) => Command::State(
                 0,
                 StateChange::Music(MusicChange {

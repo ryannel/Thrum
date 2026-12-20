@@ -21,7 +21,7 @@ use music::{Music, MusicChange};
 use voice::{Envelope, Voice, range_ramp_frames};
 
 pub(crate) enum Command {
-    Play(Play, Outcome, Lease),
+    Play(Play, Outcome, Lease, bool),
     Stop(PlayNumber),
     State(u64, StateChange),
 }
@@ -29,7 +29,7 @@ pub(crate) enum Command {
 pub(crate) enum StateChange {
     Emitter(usize, Option<EmitterVoice>, Option<u64>),
     Listener(Listener),
-    Volumes(Volumes),
+    Volumes(Volumes, crate::Buses),
     Music(MusicChange),
 }
 
@@ -89,7 +89,7 @@ impl VoiceSlots {
             .map(|&index| self.slots[index].as_ref().expect("active slot is occupied"))
     }
 
-    fn render(&mut self, config: Config, frame: &mut [f32; 2]) -> usize {
+    fn render(&mut self, config: Config, frame: &mut crate::buses::Sums) -> usize {
         let sounding = self.active.len();
         self.active.retain(|&index| {
             let slot = &mut self.slots[index];
@@ -118,6 +118,7 @@ pub struct Mix {
     state_floor: Option<u64>,
     restore: restore::Restore,
     listener: Listener,
+    buses: Option<crate::buses::Processor>,
     current: Volumes,
     volumes: Volumes,
     resume: Envelope,
@@ -153,6 +154,7 @@ impl Mix {
             state_floor: None,
             restore: restore::Restore::new(config.emitters),
             listener: Listener::default(),
+            buses: None,
             current: Volumes::default(),
             volumes: Volumes::default(),
             resume: Envelope::default(),
@@ -290,9 +292,9 @@ impl Mix {
 
     pub(crate) fn apply(&mut self, command: Command) {
         match command {
-            Command::Play(play, outcome, samples) => {
+            Command::Play(play, outcome, samples, speech) => {
                 self.last_applied_play = outcome.number.0;
-                self.play(play, outcome, samples);
+                self.play(play, outcome, samples, speech);
             }
             Command::Stop(number) => {
                 if let Some(&index) = self.shots.active.iter().find(|&&index| {
@@ -336,12 +338,32 @@ impl Mix {
                     }
                 }
             }
-            StateChange::Volumes(volumes) => self.volumes = volumes,
+            StateChange::Volumes(volumes, buses) => {
+                self.volumes = volumes;
+                if buses != crate::Buses::default() || self.buses.is_some() {
+                    self.processor().target = buses;
+                }
+            }
             StateChange::Music(change) => self.music.change(change),
         }
     }
 
+    fn processor(&mut self) -> &mut crate::buses::Processor {
+        self.buses
+            .get_or_insert_with(|| crate::buses::Processor::new(crate::Buses::default()))
+    }
+
     fn restore_state(&mut self, snapshot: Option<&mut snapshot::Snapshot>) {
+        let buses = snapshot.as_ref().map_or_else(
+            || {
+                self.buses
+                    .as_ref()
+                    .map_or_else(crate::Buses::default, |p| p.target)
+            },
+            |s| s.buses,
+        );
+        self.buses =
+            (buses != crate::Buses::default()).then(|| crate::buses::Processor::new(buses));
         if let Some(snapshot) = snapshot {
             self.state_floor = Some(snapshot.revision);
             self.listener = snapshot.listener;
@@ -423,7 +445,7 @@ impl Mix {
         }
     }
 
-    fn play(&mut self, play: Play, outcome: Outcome, samples: Lease) {
+    fn play(&mut self, play: Play, outcome: Outcome, samples: Lease, speech: bool) {
         if outcome.epoch != self.record.epoch || !self.record.pulling {
             self.finish(outcome, Fate::Interrupted);
             return;
@@ -476,17 +498,23 @@ impl Mix {
                 self.tail(voice, false);
             }
         }
-        self.shots.insert(
-            index,
-            Voice::new(
-                play.sound,
-                samples,
-                play.settings,
-                self.listener,
-                Some(outcome),
-                None,
-            ),
+        let mut voice = Voice::new(
+            play.sound,
+            samples,
+            play.settings,
+            self.listener,
+            Some(outcome),
+            None,
         );
+        voice.route = if speech {
+            voice::Route::Speech
+        } else {
+            voice::Route::Effects
+        };
+        if speech {
+            self.processor();
+        }
+        self.shots.insert(index, voice);
     }
 
     fn emitter(
@@ -599,16 +627,27 @@ impl Mix {
     }
 
     fn render_frame(&mut self, output: &mut [f32; 2]) {
-        let mut frame = [0.0; 2];
+        let mut frame = crate::buses::Sums::default();
         let sounding = self.shots.render(self.config, &mut frame)
             + self.emitters.render(self.config, &mut frame)
             + self.tails.len();
         self.record.peak_voices = self.record.peak_voices.max(sounding);
         self.tails
             .retain_mut(|voice| voice.render(self.config, &mut frame) && !voice.tail_done());
+        let music = self.music.render();
+        let (frame, music) = if let Some(processor) = &mut self.buses {
+            processor.process(
+                &frame,
+                music,
+                self.config.glide_step,
+                self.current.effects > 0.0,
+            )
+        } else {
+            (frame.effects, music)
+        };
         let scale = (self.current.effects * self.current.master) * self.resume.value;
         let mut scaled = frame.map(|sample| sample * scale);
-        if let Some(music) = self.music.render() {
+        if let Some(music) = music {
             let scale = (self.current.music * self.current.master) * self.resume.value;
             for (output, sample) in scaled.iter_mut().zip(music) {
                 *output += sample * scale;
