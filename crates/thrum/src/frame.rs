@@ -920,6 +920,11 @@ pub(crate) struct ScreenState {
     /// The next picture lands the rig on its target, as a shot's picture,
     /// which stands alone with no picture before it in its run.
     pub(crate) snap_camera: bool,
+    /// The next picture keeps the rig where the last one left it although it
+    /// has no screen time of its own: a trace's picture after its tick, in a
+    /// recording whose own pictures gave the rig a place (WP117). A cut still
+    /// lands it.
+    pub(crate) keep_camera: bool,
 }
 
 impl ScreenState {

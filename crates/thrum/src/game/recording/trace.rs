@@ -21,6 +21,7 @@ struct Screen {
     extent: [u32; 2],
     endpoint: Option<[u32; 2]>,
     drew: bool,
+    recorded_draws: bool,
     draft: Option<Painted>,
     submitted: Option<Painted>,
     now: Duration,
@@ -195,6 +196,7 @@ impl Screen {
             extent,
             endpoint: None,
             drew: false,
+            recorded_draws: false,
             draft: None,
             submitted: None,
             now: Duration::ZERO,
@@ -218,6 +220,10 @@ impl Screen {
     }
 
     fn picture(&mut self, game: &mut TestGame) -> Result {
+        // The trace's own picture has no screen time. In a recording with
+        // pictures of its own the rig stays where the last one left it, so the
+        // report shows only what the tick moved; with none, it is on target.
+        game.screen.keep_camera = self.recorded_draws;
         self.draw(game, 0.0, Some(1.0))?;
         self.submit(game, true);
         Ok(())
@@ -265,6 +271,7 @@ impl Screen {
                         self.display.replay_layout(self.extent, *layout);
                         self.set_touch_metrics(game);
                     }
+                    self.recorded_draws = true;
                     self.draw(game, *dt, *alpha)?;
                 }
                 Raw::Queued { .. } => {}

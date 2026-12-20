@@ -32,7 +32,8 @@ fn followed(camera: &Camera2d, screen: &ScreenState, state: &State) -> Option<(E
 ///
 /// The rig lands on its target with no ease when `snap` is set (the first
 /// picture of a scene, or a frame function that chose a new target), when the
-/// picture has no screen time of its own, when the followed character was
+/// picture has no screen time of its own (unless `keep_camera` holds the rig
+/// for a trace's picture), when the followed character was
 /// replaced, or when the target was teleported since the last submitted
 /// picture. Otherwise it closes the gap by its damping over `dt` seconds of
 /// screen time.
@@ -46,8 +47,11 @@ pub(super) fn settle(
     snap: bool,
 ) {
     // A picture with no screen time of its own (a test's `picture`, a paused
-    // session's, a trace's) has nothing to ease over, so it is on its target.
-    let snap = std::mem::take(&mut screen.snap_camera) || snap || dt <= 0.0;
+    // session's, a trace's of a recording with no pictures) has nothing to
+    // ease over, so it is on its target. A trace's picture after its tick in a
+    // recording that holds pictures keeps the rig its last picture left.
+    let keep = std::mem::take(&mut screen.keep_camera);
+    let snap = std::mem::take(&mut screen.snap_camera) || snap || (dt <= 0.0 && !keep);
     let Some(mut camera) = screen.value::<Camera2d>() else {
         return;
     };
