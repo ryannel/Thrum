@@ -179,3 +179,7 @@
 - 2026-12-20 The swarm demo game found that a game's `Music` record with no `loop_from` loops, where the SDK's sound chapter says it plays once. `GAME-SDK` WP105 changes that one default in `thrum-cook`'s read of a game's music file, under [ruling 3 of the demo games' second batch](../ARCHITECTURE.md#the-second-batch-from-all-three-games). The product's format and the mixer already hold a track with no loop point. No item of this module changed.
 
 - 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). S1 → WP7. S2 → WP8. S3 → WP9. S4 → WP10. First checks cover the offline mix.
+- 2026-12-20 AUDIO design review, Must Fix 1. WP7 and WP7.1 now check each bus's glide to half gain,
+  mute and separate low-pass response against all three contributions with speech ducking. This catches
+  mute-only gains and an effects-only filter. WP7.2 also traces the route and gain through Chrome's
+  command encoding and decoding.

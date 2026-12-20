@@ -939,8 +939,10 @@ once, including its release, into speech or effects (the existing default). Both
 feed music after WP5's layer gains and cross-fade. These are three fixed stereo sums inside the existing
 mix. The handle sends bounded changes through the same command queue. No new SDK setting.
 
-Apply a gliding bus gain and an optional low-pass to each sum. For each channel update the stored output
-toward input by `y += a * (x - y)`, with `0 < a <= 1`. Duck music once while any admitted non-muted speech is playing. Glide its multiplier
+Each bus has its own linear gain and optional low-pass. Scale the sum by the current gain, then advance
+the gain toward its target by the [volume glide](#7-glides-ramps-and-the-clip) step for the next frame.
+When filtering, update each channel's stored output toward the scaled input by `y += a * (x - y)`,
+with `0 < a <= 1`. Duck the resulting music once while any admitted non-muted speech is playing. Glide its multiplier
 toward the configured floor while active and back to unity afterwards, by the configured attack and release
 steps per sample, stopping at the target. A second line cannot restart the envelope. Use the existing
 effects volume for effects and speech, music volume for music and master, resume and clipping once on the
@@ -949,8 +951,12 @@ ducking history on a new output epoch. C11 still consumes interrupted one-shots.
 
 Use two small programs in the tests before extending the interface further, one for dialogue
 over a loop and one for the layered transition. Compare generated below-knee signals at each sample against
-separately calculated sums, including the first silent frame after speech. Use a single-channel impulse
-with a = 1/2 for the filter. Split a pull across speech end and track change. Cost is constant storage
+separately calculated sums, including the first silent frame after speech. With distinct changing signals
+on all three buses, vary speech, effects and music in turn. Check the glide from unity to half gain,
+the settled level and mute. Separately enable only that bus's low-pass at `a = 1/2`. Use a left impulse
+for speech and effects and a sharp change in independently decoded music samples for music. Keep the
+other two contributions in the reference, applying the speech duck to music in each case.
+Split a pull across speech end and track change. Cost is constant storage
 and three updates per stereo frame beyond voice work. Compare warmed pull time and heap activity on and
 off with the same voices. Keep automated runs silent and listening in the existing listening room.
 

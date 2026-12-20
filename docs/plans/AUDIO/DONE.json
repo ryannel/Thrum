@@ -716,12 +716,12 @@
       "items": [
         {
           "id": "WP7.1",
-          "statement": "With two overlapping speech plays, one effect and a two-layer track fading to another, independently calculated stereo frames match a pull through attack, overlap, release and the next loop. Muting each bus separately isolates its contribution. A left impulse on the filtered bus has the stated decay and no right tail. Guard: CPU bus reference cases through the public handle.",
+          "statement": "Offline stereo frames match independent sums through two overlapping speech plays, one effect, a two-layer track fading to another, duck attack, overlap, release and the next loop. For speech, effects and music in turn, the samples show the selected bus gliding from unity to half gain, holding there and muting. In separate pulls only the selected bus follows the a = 1/2 low-pass response, with left-only impulse decay and no right tail for speech and effects, and the predicted response to a decoded music transient for music. Both other signals retain their expected contributions throughout, including speech ducking of music. Guard: CPU bus reference cases through the public handle.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^buses::reference/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "ask": "Trace the overlap and impulse tests. Do their expected frames come from the input signals and the design equations independently of the mix, with speech triggering a single reduction even across a change of track?",
+          "ask": "Do the overlap, gain and filter cases derive each expected stereo frame independently from the three distinct inputs and the design equations, with one speech duck across the track change?",
           "verdict": "",
           "review": ""
         },
@@ -732,7 +732,7 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "ask": "Follow a routed play and a change of gain through the handle, queue and pull. Are the outputs and the offline test pulling the same mix, with fixed bus storage, no locks, scene queries or I/O on the callback and unchanged calls for an existing game?",
+          "ask": "Trace a speech play and a half-gain command from the handle through the queue to the pull. Do the route and gain reach the same mix offline, on Apple outputs and after Chrome encodes and decodes the commands? Does it preserve existing game calls and use fixed bus storage with no locks, scene queries or I/O on the callback?",
           "verdict": "",
           "review": ""
         }
