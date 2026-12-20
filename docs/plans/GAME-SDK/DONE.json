@@ -2430,7 +2430,7 @@
     {
       "id": "WP104",
       "name": "A recording of a whole game replays and traces at any tick: past its scene changes, however long the replay takes, and when a test changed the world before it",
-      "status": "not_started",
+      "status": "done",
       "quality_bar": "Unreal's replays and Unity's Recorder: a recorded run is scrubbed to any moment. Where a tool cannot go on it says how far it got, as the Rust compiler names an error. The story game's ENGINE-FEEDBACK entry 17, the systems game's entry 11 and the swarm game's E12 say what three makers met.",
       "items": [
         {
