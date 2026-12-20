@@ -22,7 +22,10 @@
       "output": 2283,
       "turns": 1
     },
-    "at": "2026-12-20T17:52:48Z"
+    "at": "2026-12-20T17:52:48Z",
+    "items_owed": [
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -774,6 +777,16 @@
         "checked": "b79c74f72bf7c73263e76e7273ead77503473507",
         "at": "2026-11-30T19:16:14Z"
       }
+    },
+    "WP6": {
+      "definitions": "87cb2c4285d39bb7a01bd413cd42ec4338ee851f3fd5f29d472b43cb34396782",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module T2-CAPTURE, up to WP6: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-20T19:36:59Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -792,11 +805,15 @@
     {
       "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other load failures on main are still unplanned: the Apple-tile native baseline comparison (apple_tile_m1 \"portable-route-motion: writer deadline\", then the whole stage timing out after 3000 s) and script-suite captures that time out after 180 s ({\"failures\": [\"Command 'capture' timed out after 180 seconds\"]}). They fail on the bisect's good commit too, so no commit caused them; the cause is wall-clock deadlines while builders load the Mac. Logs: .git/orchestrate/main-checks/workspace-tests/logs/ (newest first).\n\nOwner direction (20-21 Nov): the fastest suite possible, long tests on main rather than in merge checks, small worlds, CPU first; not longer timeouts. Find the owning modules (the Apple-tile baseline belongs to the baseline guard / APPLE-TILE; find who owns the capture suites) and plan the fix there: make them independent of load where they can be, and move what must measure real time into a separately scheduled quiet-machine tier. Keep every correctness check. Name the module and work package for each change.\n",
       "at": "2026-11-29T13:23:42Z"
+    },
+    {
+      "task": "Plan the next work packages of module T2-CAPTURE, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it\n\nA planner limited to T2-CAPTURE stopped. The end of its report:\nWP6 requires a cross-module agreement before its items can be written. The current forward pass has three fixed colour targets. The graph and draw owners must agree how to retain winning depth and identity on both renderer recipes while preserving existing contributors and disabled-capture costs.\n\nNo files changed.\n\nBLOCKED: needs APPLE-TILE's files and the shared forward-draw interface agreement with APPLE-PRESENTATION and COOKED-DRAW.",
+      "at": "2026-12-20T19:36:59Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T13:23:42Z"
+    "at": "2026-12-20T19:36:59Z"
   },
   "design_history": [
     {

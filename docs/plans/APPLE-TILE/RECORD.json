@@ -22,7 +22,10 @@
       "output": 1790,
       "turns": 1
     },
-    "at": "2026-12-20T17:16:02Z"
+    "at": "2026-12-20T17:16:02Z",
+    "items_owed": [
+      "WP20"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -1185,6 +1188,16 @@
         "at": "2026-12-20T17:10:26Z"
       },
       "ends_stretch": true
+    },
+    "WP20": {
+      "definitions": "1f1068f288f1663198a2f2116b7fa171550c8cc0692e8c804038967acf3c2a15",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module T2-CAPTURE, up to WP6: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-20T19:36:59Z"
+      },
+      "ends_stretch": true
     }
   },
   "decisions": [
@@ -1282,11 +1295,15 @@
     {
       "task": "Unblock APPLE-TILE WP19. The builder wrote: WP19.1 can't be met as written: a planner must decide whether the reversed build also reverses 2a54df887 (ATMOSPHERE: skip unreachable blocker radii on the last Sun cascade, a later commit on main), which with 33d0b7320's changes reversed passes all five sets and changes nothing measured at the claimed revision. Decide that and amend WP19.1 so a builder can meet it; the goal stays that the exact-images main check passes again with references that follow the shared receiver light. A plan you keep ends with KEEP APPLE-TILE WP19: builder: <where the plan provides it>. Leave your work uncommitted.",
       "at": "2026-12-20T17:10:26Z"
+    },
+    {
+      "task": "Plan the next work packages of module T2-CAPTURE, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it\n\nA planner limited to T2-CAPTURE stopped. The end of its report:\nWP6 requires a cross-module agreement before its items can be written. The current forward pass has three fixed colour targets. The graph and draw owners must agree how to retain winning depth and identity on both renderer recipes while preserving existing contributors and disabled-capture costs.\n\nNo files changed.\n\nBLOCKED: needs APPLE-TILE's files and the shared forward-draw interface agreement with APPLE-PRESENTATION and COOKED-DRAW.",
+      "at": "2026-12-20T19:36:59Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-20T17:10:26Z"
+    "at": "2026-12-20T19:36:59Z"
   },
   "design_history": [
     {
