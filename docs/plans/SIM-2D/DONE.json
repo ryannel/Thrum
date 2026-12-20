@@ -699,7 +699,7 @@
     {
       "id": "WP11",
       "name": "Circles and boxes fall, bounce, slide, roll and come to rest, and report how hard they met, the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Box2D 3: bodies that settle without jitter at four sub-steps, and one result on every device. Each case is judged by what it does, never against a reference solver's numbers.",
       "items": [
         {
