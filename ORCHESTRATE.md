@@ -417,9 +417,9 @@ judges the record and reruns what it retains.
 
 ## Agents
 
-| Role            | Codex | Antigravity | Claude                 |
-|-----------------|-------|-------------|------------------------|
-| Planner         | -     | -           | claude-fable-5-2 high  |
-| Builder         | -     | -           | claude-opus-5-5 medium |
-| Reviewer        | -     | -           | claude-opus-5-5 high   |
-| Design reviewer | -     | -           | claude-opus-5-5 medium |
+| Role            | Codex | Antigravity            | Claude                 |
+|-----------------|-------|------------------------|------------------------|
+| Planner         | -     | claude-opus-5-5 high   | claude-fable-5-2 high  |
+| Builder         | -     | claude-opus-5-5 medium | claude-opus-5-5 medium |
+| Reviewer        | -     | claude-opus-5-5 high   | claude-opus-5-5 high   |
+| Design reviewer | -     | claude-opus-5-5 medium | claude-opus-5-5 medium |
