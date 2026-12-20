@@ -21,7 +21,11 @@
       "output": 1524,
       "turns": 1
     },
-    "at": "2026-12-20T19:08:35Z"
+    "at": "2026-12-20T19:08:35Z",
+    "items_owed": [
+      "WP2",
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -31,6 +35,25 @@
         "by": "plan",
         "task": "The design review of DEFORMABLES at .orchestrate/evidence/DEFORMABLES/design-review.md asked for changes, with its 3 Mus",
         "at": "2026-12-20T19:06:12Z"
+      },
+      "ends_stretch": true
+    },
+    "WP2": {
+      "definitions": "c95fb87d5fe6bc72d19f95903a3568f888706a076854e09dc90e4e7bdddd048e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module DEFORMABLES, up to WP3: write their items in its done-when file. Its plan names th",
+        "at": "2026-12-20T19:18:32Z"
+      }
+    },
+    "WP3": {
+      "definitions": "8433ddf2d7732955d5d574c2e6544131cb2da2a33178dffd022883e965fd5618",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module DEFORMABLES, up to WP3: write their items in its done-when file. Its plan names th",
+        "at": "2026-12-20T19:18:32Z"
       },
       "ends_stretch": true
     }
@@ -43,11 +66,15 @@
     {
       "task": "The design review of DEFORMABLES at .orchestrate/evidence/DEFORMABLES/design-review.md asked for changes, with its 3 Must Fix findings.",
       "at": "2026-12-20T19:06:12Z"
+    },
+    {
+      "task": "Plan the next work packages of module DEFORMABLES, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-20T19:18:32Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-20T19:06:12Z"
+    "at": "2026-12-20T19:18:32Z"
   },
   "design_history": [
     {
