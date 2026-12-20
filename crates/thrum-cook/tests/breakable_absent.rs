@@ -8,7 +8,7 @@ fn ordinary_products_keep_their_addresses() {
         .expect("ordinary store")
         .cook_all()
         .expect("ordinary store");
-    assert!(report.failed.is_empty());
+    assert!(report.failed.is_empty(), "{:?}", report.failed);
     let manifest = fixture
         .store()
         .load_manifest(&report.published.expect("ordinary store"))

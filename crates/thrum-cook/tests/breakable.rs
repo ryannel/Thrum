@@ -42,7 +42,7 @@ fn prove(mut nodes: Vec<Value>, mut links: Vec<Value>, mass: f64, center: DVec3)
     let view = Breakable::open(&bytes).expect("runtime");
     assert_eq!(view.pieces().len(), nodes.len());
     assert_eq!(view.bonds().len(), links.len());
-    assert!(report.isolated.is_empty());
+    assert!(report.isolated.is_empty(), "{:?}", report.isolated);
     let mut total = 0.;
     let mut moment = DVec3::ZERO;
     for (i, (name, p)) in view.pieces().enumerate() {

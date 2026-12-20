@@ -138,8 +138,9 @@ pub fn cook_breakable(store: &Cas, model: &Path) -> Result<BreakableReport, Cook
         }
         let area = face(&pieces[pair[0]], &pieces[pair[1]])
             .ok_or_else(|| error("no shared face within contact tolerance"))?;
+        let narrow = |i| u32::try_from(i).map_err(|_| error("piece index exceeds u32"));
         let bond = Bond {
-            pieces: pair.map(|i| u32::try_from(i).expect("each name occupies at least one byte")),
+            pieces: [narrow(pair[0])?, narrow(pair[1])?],
             area,
             strength: link.strength,
         };
