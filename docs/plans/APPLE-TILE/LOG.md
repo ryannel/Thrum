@@ -929,3 +929,17 @@
 - 2026-12-20 Planner, WP19.1: reverse `2a54df887` in full in both scratch builds. The [builder's record](../../../.orchestrate/evidence/APPLE-TILE/WP19/README.md) shows that also reversing `33d0b7320`'s renderer changes reproduced all five sets on `6d07d30da`. With shared receiver light in place, only the approach SDR frame was confirmed byte for byte against the earlier diagnosis. The [control](DESIGN.md#following-the-shared-receiver-light-wp19) therefore has to match the claimed revision across all five sets. This keeps the refresh limited to the shared receiver light. WP19.2 stands.
 - 2026-12-20 Planner added WP20 after WP19 for [track 15 D1](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
   Stored depth and an opt-in continuation let contributors write identity without changing ordinary pipelines.
+
+- 2026-12-20 APPLE-TILE WP19 refreshed all five sets under the [shared receiver light ruling](../ARCHITECTURE.md#ruling-on-the-shared-receiver-light).
+  The opaque forward changes in `33d0b7320` moved the registered samples. On `78180c886`, reversing
+  `2a54df887` alone reproduced the claimed bytes. Also reversing the renderer changes from
+  `33d0b7320` reproduced the old references. The full verifier passed on the refreshed candidate.
+  [Comparisons and verifier records](../../../.orchestrate/evidence/APPLE-TILE/WP19/current/README.md)
+
+  | Set | Previous pin | New pin |
+  |---|---|---|
+  | `apple-tile-native` | `866d95b7a1df1939c7aaa0b574e2bf2a72cc5f83ca00a04defcb5d98bc1cf562` | `155db8484561eb6cef31f869e17fddba4f82f127688fa46cc65201d8ddd5e1ae` |
+  | `chrome-day-sdr` | `81a37f0ca25d1177e33c1dae7170cae4e73332efe6c3e5dba2e6ce2083555871` | `9b34062551242f6d628eb2f3eeb0e63d6525adad418ed14834d964e345b577a8` |
+  | `chrome-day-scene-linear` | `4b42e6477ba5ea22411531d934f0561ac459e7f5b4fcaf88a6d1c67c38102e5a` | `6a5605f5abcb768162bce1d525b096e8bfc7573ab5b9c0909fd837b4e4132105` |
+  | `chrome-night-sdr` | `5b5d0368efadeb84e1f71a3151f83818ae1e56a57023990761ae921c6c17df8f` | `bf8771f06cc0dac7a8bf621c99b0ba3455b8d3dcfc18b9b118c21cc648d6366d` |
+  | `chrome-night-scene-linear` | `26faa57d5885ec2ecf817ccb247a1fddd83e3c7be3a26f1e50ef1f8b28fe549c` | `deec2261d8c2adffb7bbd86792df374d2dacc7b92731116af2af1d859b7dd448` |
