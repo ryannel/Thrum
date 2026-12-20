@@ -758,7 +758,7 @@
       "items": [
         {
           "id": "WP12.1",
-          "statement": "With no device, in tests of thrum-sim2d's step. (1) A stack of 10 unit boxes stands for ten seconds with no box more than 0.01 units from where it was set, and a pyramid 10 boxes wide does the same. (2) 2,000 circles poured into a box settle; within ten seconds of the last one landing every body sleeps; from then a tick solves no contact; and a ball dropped on the pile wakes the bodies it reaches and no body on the far side of the pile. (3) A sleeping body moves when a rule applies an impulse to it, and a sleeping stack falls when the box under it is removed. (4) A circle, a box, a capsule and a convex polygon of eight points each rest on, bounce off and slide along each of the four, with no pair sinking more than 0.02 units into the other at rest. (5) A ball of radius 0.1 at 500 units a second is stopped by a static wall 0.1 units thick, and so is a box and a capsule. (6) A polygon whose points are not convex, or number more than eight, is refused by name when its body is made. (7) Each of these worlds rewound eight ticks and stepped again has the digest of the straight run. Guard: CPU tests of thrum-sim2d, with the 2,000-circle pile in the main tier, since only its size shows that a pile sleeps.",
+          "statement": "With no device, in tests of thrum-sim2d's step. (1) A stack of 10 unit boxes stands for ten seconds with no box more than 0.01 units from where it was set, and a pyramid 10 boxes wide does the same. (2) 2,000 circles poured into a box settle; within ten seconds of the last one landing every body sleeps; and from then a tick solves no contact. (3) Of two sleeping piles that rest on static shapes and do not touch each other, a ball dropped on one wakes every body joined to the body it lands on through contacts between dynamic bodies, and no body of the other pile. (4) A sleeping body moves when a rule applies an impulse to it, and a sleeping stack falls when the box under it is removed. (5) A circle, a box, a capsule and a convex polygon of eight points each rest on, bounce off and slide along each of the four, with no pair sinking more than 0.02 units into the other at rest. (6) A ball of radius 0.1 at 500 units a second is stopped by a static wall 0.1 units thick, and so is a box and a capsule. (7) A polygon whose points are not convex, or number more than eight, is refused by name when its body is made. (8) Each of these worlds rewound eight ticks and stepped again has the digest of the straight run. Guard: CPU tests of thrum-sim2d, with the 2,000-circle pile in the main tier, since only its size shows that a pile sleeps.",
           "check": "cargo nextest run --locked --offline -p thrum-sim2d -E 'test(/^piles::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -768,8 +768,8 @@
         },
         {
           "id": "WP12.2",
-          "statement": "On the Mac, the bodies package steps a second recorded trace, of a pyramid struck by a fast ball and a pile of capsules and polygons that settles and sleeps, to the retained digest at every tick, straight and after rewinds. Record: the conformance run's digests.",
-          "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target mac-metal",
+          "statement": "On the Mac, the bodies package steps a second recorded trace, registered as piles, to its retained digest at every tick, straight and after rewinds: a pyramid struck by a ball at 500 units a second, and a pile of capsules and convex polygons that settles and sleeps. The run's record has a row whose trace is piles in which four witnesses are each more than nothing: capsule_contacts, the contacts begun with a capsule in the pair; polygon_contacts, those begun with a convex polygon in the pair; fast_contacts, those begun at a speed of approach above 100 units a second; and slept, the bodies that slept. Record: the conformance run's record.",
+          "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target mac-metal --output tmp/sim2d/bodies-2d-run-mac-metal.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/sim2d/bodies-2d-run-mac-metal.json'))['rows'] if r.get('trace') == 'piles']; assert any(all(r.get(w, 0) > 0 for w in ('capsule_contacts', 'polygon_contacts', 'fast_contacts', 'slept')) for r in rows), 'no piles row with every witness'\"",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -778,8 +778,8 @@
         },
         {
           "id": "WP12.3",
-          "statement": "In Chrome, the bodies package gives the retained digest at every tick of both traces.",
-          "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target chrome-webgpu",
+          "statement": "In Chrome, the bodies package gives the retained digest at every tick of both its traces, and the run's record has a row whose trace is piles in which the four witnesses WP12.2 names are each more than nothing.",
+          "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target chrome-webgpu --output tmp/sim2d/bodies-2d-run-chrome-webgpu.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/sim2d/bodies-2d-run-chrome-webgpu.json'))['rows'] if r.get('trace') == 'piles']; assert any(all(r.get(w, 0) > 0 for w in ('capsule_contacts', 'polygon_contacts', 'fast_contacts', 'slept')) for r in rows), 'no piles row with every witness'\"",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -788,8 +788,8 @@
         },
         {
           "id": "WP12.4",
-          "statement": "On the iPhone simulator, the bodies package gives the retained digest at every tick of both traces.",
-          "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target ios-sim",
+          "statement": "On the iPhone simulator, the bodies package gives the retained digest at every tick of both its traces, and the run's record has a row whose trace is piles in which the four witnesses WP12.2 names are each more than nothing.",
+          "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target ios-sim --output tmp/sim2d/bodies-2d-run-ios-sim.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/sim2d/bodies-2d-run-ios-sim.json'))['rows'] if r.get('trace') == 'piles']; assert any(all(r.get(w, 0) > 0 for w in ('capsule_contacts', 'polygon_contacts', 'fast_contacts', 'slept')) for r in rows), 'no piles row with every witness'\"",
           "target": "ios-sim",
           "builder_result": "open",
           "evidence": "",

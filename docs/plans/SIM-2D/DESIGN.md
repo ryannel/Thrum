@@ -685,10 +685,14 @@ with the gap between them, so a body does not pass through a static shape at any
 hold. Two small dynamic bodies that cross within one tick may pass through each other. That limit is stated
 to game makers.
 
-**7f. Bodies at rest sleep.** Bodies joined by contacts form an island. An island whose every body has
-stayed under a small speed for half a second sleeps: the step skips it until a body, a force or a change to
-one of its bodies wakes it. Sleep is world state. So a settled pile costs a tick nothing, and it does not
-creep.
+**7f. Bodies at rest sleep, a whole island at a time.** Dynamic bodies joined by contacts form an island. A
+static body joins none, so two piles on one floor that do not touch each other are two islands. An island
+whose every body has stayed under a small speed for half a second sleeps: the step skips it until something
+wakes it. It wakes whole, every body in the same tick: when an awake body touches one of its bodies, when a
+rule applies a force or an impulse to one of them or changes it, or when a body one of them touches moves or
+is removed. An island nothing reached stays asleep. Sleep is world state. So a settled pile costs a tick
+nothing and does not creep, and a ball that lands on a settled pile wakes all of that pile, the far side
+with the near. Waking only the bodies near a touch is not built.
 
 **7g. Contact events.** For each pair, in the fixed order: one event when the pair begins to touch, with the
 two entities, a point, the normal and the speed of approach; one for each tick its normal impulse is above a
@@ -710,11 +714,24 @@ builds them.
 
 A ball dropped with a bounce of 0, 0.5 and 1; a box on a slope steeper and shallower than its friction
 holds; a ball that rolls without slipping; a stack of 10 boxes and a pyramid 10 wide that stand for ten
-seconds; 2,000 circles poured into a box, which settle and sleep; a body at 500 units a second against a
-wall 0.1 thick; one body of each shape against each. Each recorded trace gives equal digests at every tick
-on `mac-metal`, `chrome-webgpu` and `ios-sim`, after a rewind of eight ticks, and in a world started from a
-baseline. Costs are recorded at 500, 2,000 and 5,000 awake circles and for the settled pile, as baselines
-and tripwires: no budget is set.
+seconds; 2,000 circles poured into a box, which settle and sleep; two sleeping piles, of which a dropped
+ball wakes the one it lands on and not the other; a body at 500 units a second against a wall 0.1 thick;
+one body of each shape against each. Each recorded trace gives equal digests at every tick on `mac-metal`,
+`chrome-webgpu` and `ios-sim`, after a rewind of eight ticks, and in a world started from a baseline. Costs
+are recorded at 500, 2,000 and 5,000 awake circles and for the settled pile, as baselines and tripwires: no
+budget is set.
+
+**The bodies package has two recorded traces, and the second is proved by name.** `bodies-2d` registers
+WP11's trace, and WP12 adds a second, registered as `piles`: a pyramid struck by a ball at 500 units a
+second, and a pile of capsules and convex polygons that settles and sleeps. The conformance run steps every
+trace a package registers, and its `--trace` option only names a trace to record. So a run of `bodies-2d`
+passes on WP11's trace alone, and WP12's items read the run's record instead: it has rows whose `trace` is
+`piles`, and they carry four witnesses, each more than nothing. Each is counted from what the step already
+reports, its contact events (7g) and what sleeps (7f): `capsule_contacts`, the contacts begun with a
+capsule in the pair; `polygon_contacts`, those begun with a convex polygon in the pair; `fast_contacts`,
+those begun at a speed of approach above 100 units a second; and `slept`, the bodies that slept. A run
+without the retained `piles` trace, or with one in which none of these happened, fails on each of the
+three targets.
 
 ### Through the SDK (WP13)
 
