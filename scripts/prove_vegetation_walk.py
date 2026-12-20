@@ -332,7 +332,7 @@ def arm_cost(path, target):
     median = lambda xs: sorted(xs)[len(xs) // 2]
     largest = lambda passes, prefix: max([(v or 0) for k, v in passes.items() if k.startswith(prefix)] or [0])
     sun = [largest(p, 'synthetic Sun') for _, p, _ in frames]
-    opaque = [largest(p, 'synthetic opaque') for _, p, _ in frames]
+    opaque = [largest(p, 'synthetic forward opaque') for _, p, _ in frames]
     cpu = [c for _, _, c in frames if c]
     names = sorted({k for _, p, _ in frames for k in p})
     walk = veg.get('walk') or {}
