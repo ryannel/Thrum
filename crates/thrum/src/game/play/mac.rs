@@ -596,8 +596,10 @@ fn write_picture(file: &Path, png: &[u8]) -> std::result::Result<(), String> {
     let file = std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
     let refused =
         |error: std::io::Error| format!("thrum shot could not write {}: {error}", file.display());
+    // The write's own error names what is wrong with the path, such as a file where a folder
+    // should be, so a folder that cannot be made is left for it to report.
     if let Some(folder) = file.parent() {
-        std::fs::create_dir_all(folder).map_err(refused)?;
+        let _made = std::fs::create_dir_all(folder);
     }
     std::fs::write(&file, png).map_err(refused)
 }
