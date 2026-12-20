@@ -699,7 +699,7 @@
     {
       "id": "WP11",
       "name": "Circles and boxes fall, bounce, slide, roll and come to rest, and report how hard they met, the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Box2D 3: bodies that settle without jitter at four sub-steps, and one result on every device. Each case is judged by what it does, never against a reference solver's numbers.",
       "items": [
         {
@@ -708,8 +708,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-sim2d -E 'test(/^bodies::/)' --no-tests=fail",
           "ask": "Read the step. 1. Is every operation on a body's state one the profile allows, with no platform sine, cosine or other library function, and does the profile's check hold the crate as it held it before? 2. Are the contacts a pair keeps in the world's digest, its undo journal and a baseline, and is the index still derived? 3. Is the order pairs are solved in a function of the bodies' stable identities alone? 4. Does a world with no body do any of this work? The answer must be no.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP11/WP11.1.md",
           "verdict": "",
           "review": ""
         },
@@ -718,8 +718,8 @@
           "statement": "On the Mac, a registered rule package of bodies steps a recorded trace of 2,000 ticks, in which 300 circles and boxes are poured, pushed and struck, to the retained digest at every tick, straight and after rewinds. Record: the conformance run's digests.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target mac-metal",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP11/WP11.2-4.md",
           "verdict": "",
           "review": ""
         },
@@ -728,8 +728,8 @@
           "statement": "In Chrome, the same package and trace give the same digest at every tick.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target chrome-webgpu",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP11/WP11.2-4.md",
           "verdict": "",
           "review": ""
         },
@@ -738,8 +738,8 @@
           "statement": "On the iPhone simulator, the same package and trace give the same digest at every tick.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target ios-sim",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP11/WP11.2-4.md",
           "verdict": "",
           "review": ""
         }
