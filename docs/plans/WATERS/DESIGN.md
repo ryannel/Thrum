@@ -2618,8 +2618,11 @@ scene is drawn a second time, from the camera's mirror image in the water's plan
   line of sight. So the reflection at a point on the plane is one read of the mirror image where that point
   projects, exactly. A surface point the waves have lifted and tilted is corrected by a fixed-point step:
   take its reflected ray as far as the mirror's depth says the last sample lay, project that point into the
-  mirror and read again. Two corrections are made. A ray that leaves the image or meets no coverage takes
-  the environment product.
+  mirror and read again. Two corrections are made. Zero depth means the ray first sees sky, which still
+  carries any reflected mist. Project the tilted direction with homogeneous weight zero. Use the same
+  projection and unit path multiplier for the angular footprint. The next correction can still meet a
+  body. Retaining the flat texel on a miss pins a straight strip of bright air to the hull's undistorted
+  silhouette. A ray that leaves the image or meets no coverage takes the environment product.
 - **Units.** The reflected path has two stretches, and each has one owner. The view's air starts at the
   plane ([`SCENE-VIEWS`](../SCENE-VIEWS/DESIGN.md#what-a-view-owns-and-what-it-shares)), so the image holds
   the body's radiance with the air between the water and the body on it, which the screen-space rays leave

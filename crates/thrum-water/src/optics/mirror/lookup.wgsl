@@ -76,19 +76,20 @@ fn mirror_light_from(mirror_depth: texture_2d_array<f32>,
     if ray.y <= 0.0 { return vec4(0.0); }
     var uv = mirror_uv(record, flat);
     if !mirror_inside(uv) { return vec4(0.0); }
-    var along = length(world - view.camera_xyz_time.xyz);
+    var path: MirrorProjection;
     if abs(world.y - level) > 0.0001 || dot(n.xz, n.xz) > 0.00000001 {
         for (var i = 0u; i < 2u; i++) {
             let pixel = mirror_texel(uv, record.extent.xy);
             let z = mirror_load_depth(mirror_depth, pixel, slot);
-            if z == 0.0 { break; }
-            let center = (vec2<f32>(pixel) + 0.5) / record.extent.xy;
-            let clip = vec4(center * vec2(2.0, -2.0) + vec2(-1.0, 1.0), z, 1.0);
-            let scenery = record.inverse_view_proj * clip;
-            along = max(dot(scenery.xyz / scenery.w - world, ray), 0.0);
-            uv = mirror_uv(record, world + ray * along);
+            // Empty depth still carries reflected air. Follow the
+            // tilted ray, including a possible hit on the second step.
+            path = mirror_reproject(record, world, ray, pixel, z);
+            uv = mirror_clip_uv(path.clip);
             if !mirror_inside(uv) { return vec4(0.0); }
         }
+    } else {
+        let sight = length(world - view.camera_xyz_time.xyz);
+        path = MirrorProjection(record.view_proj * vec4(world + ray * sight, 1.0), sight);
     }
 
     if band {
@@ -115,8 +116,8 @@ fn mirror_light_from(mirror_depth: texture_2d_array<f32>,
     let tangent_z = vec3(0.0, n.z, -n.y) * n.y;
     let ray_x = -2.0 * (dot(incident, tangent_x) * n + dot(incident, n) * tangent_x);
     let ray_z = -2.0 * (dot(incident, tangent_z) * n + dot(incident, n) * tangent_z);
-    let point = world + ray * along;
-    let clip = record.view_proj * vec4(point, 1.0);
+    let clip = path.clip;
+    let along = path.along;
     let clip_x = record.view_proj * vec4(ray_x * along, 0.0);
     let clip_z = record.view_proj * vec4(ray_z * along, 0.0);
     let scale = record.extent.xy * vec2(0.5, -0.5) / max(clip.w, 0.05);

@@ -2,6 +2,7 @@ struct Readback {
     texel: vec2<i32>,
     colour_address: vec2<f32>,
     bank: vec2<f32>,
+    beyond: vec2<f32>,
 }
 
 @group(0) @binding(0) var<uniform> record: SecondaryViewRecord;
@@ -69,5 +70,10 @@ fn project(@builtin(global_invocation_id) id: vec3<u32>) {
         let shallow = mirror_sharp(record, colour, depth_image, linear, 1, flat, pixel, 0.02);
         bank = vec2(shallow.b, distance(shallow.rg, sampled.rg));
     }
-    readback[id.x] = Readback(texel, sampled.rg, bank);
+    // Give the reflected ray a resolved tilt away from the plane.
+    // Sky has no depth, but its source may include reflected mist.
+    let ray = normalize(flat - record.camera.xyz) + vec3(0.06, 0.016, 0.0);
+    let far = mirror_reproject(record, flat, ray, texel, 0.0);
+    let beyond = mirror_clip_uv(far.clip) * record.extent.xy;
+    readback[id.x] = Readback(texel, sampled.rg, bank, beyond);
 }
