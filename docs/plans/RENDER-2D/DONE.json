@@ -1259,7 +1259,7 @@
     {
       "id": "WP15",
       "name": "A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "Godot's shader uniforms set from script and its TIME, with what a Rust SDK adds: a misspelt value or a value of the wrong type is a compile error in the game. A value set in a picture is in that picture's pixels, and setting one compiles and creates nothing.",
       "items": [
         {
