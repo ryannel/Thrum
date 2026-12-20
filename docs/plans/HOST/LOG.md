@@ -105,3 +105,6 @@
   bound, parser regression and V1 rejection passed. [Review-fix evidence](../../../.orchestrate/evidence/HOST/WP5/review-fix/README.md)
 
 - 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). U5 → WP6. Headings only.
+- 2026-12-20 Planned WP6 after PLAY-REVIEW WP1. The report distinguishes the last durable world commit
+  from the tick shown by the submitted frame. Checks cover an interrupted write, loss during recovery,
+  private data and the cost of the writer.

@@ -57,3 +57,8 @@ with the retained references after merge. Wait for [REPO-RULES WP5](../REPO-RULE
 to land before merging HOST WP5, so `./dev check` can read the current work-package plans.
 
 ## WP6 Recover the last committed tick and submitted frame after a crash or device loss
+
+`DriveReport::tick` can be ahead of the view. `FrameHost::last_submitted_clock()` gives the submission
+and its tick while GPU work is pending and clears on device replacement. The shell knows which device
+submitted it. [PLAY-REVIEW WP1](../PLAY-REVIEW/DESIGN.md#1-a-take-wp1) owns the build and take identities.
+The host can accept those values without opening a take or depending on the development tools.

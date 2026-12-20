@@ -339,6 +339,66 @@
           "review": ".orchestrate/evidence/HOST/WP5-review.md"
         }
       ]
+    },
+    {
+      "id": "WP6",
+      "name": "Recover the last committed tick and submitted frame after a crash or device loss",
+      "status": "not_started",
+      "depends_on": [
+        "PLAY-REVIEW:WP1"
+      ],
+      "quality_bar": "A developer reopening a local report can identify the build, the last world commit that reached disk and the frame actually submitted. An interrupted write preserves the previous complete report. The report stays local and play never waits for it.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "A reopened report matches the build revision and take identity supplied by PLAY-REVIEW. When the world commits again without drawing, the committed tick advances while the submission number, tick shown and device generation stay together at the previous submission. The next submission is reported even with its completion withheld. Before the first submission the frame is unavailable. Missing build and take identities also read as unavailable. Guard: CPU tests of the shell's report against distinct world and frame observations.",
+          "check": "cargo nextest run --locked --offline -p thrum-app --lib --test it -E 'test(/failure_report.*identity/)' --no-tests=fail",
+          "ask": "Trace the running shell's report to disk with picture capture off. Which existing owner supplies each of the committed tick, the submitted frame with its own tick and generation, and the build and take identities when present?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "After a known durable commit, kill a local child process partway through replacing the other record for a later commit. A fresh process reads the prior report intact and marks the exit unclean. With both records complete it reads the newer one. A bad checksum or unsupported version on the newer record leaves the older one readable. With neither valid it reports unavailability. A normal quit reopens as clean. Guard: CPU restart tests with a synchronised mid-write stop and real local files.",
+          "check": "cargo nextest run --locked --offline -p thrum-app --lib --test it -E 'test(/failure_report.*restart/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "Inject device loss and lose the replacement while recovery is in progress. On restart the report identifies device loss by its typed code, distinct from an unclean exit alone. The last submitted frame keeps its original generation until a replacement submits. With reporting on and off, the failed candidate stays unavailable and an explicit retry can restore a fresh generation. Guard: CPU tests through the shell's recovery policy.",
+          "check": "cargo nextest run --locked --offline -p thrum-app --lib --test it -E 'test(/failure_report.*loss/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "The local report contains only the design's identifiers, shutdown state and bounded diagnostic codes plus the metadata needed to recover the records. Seed a fault message with a secret and a private path and give the fixture distinctive input and source asset bytes. None reaches either record or the interrupted write, and the expected diagnostic code survives. Guard: CPU tests of the bytes written and the decoded fields.",
+          "check": "cargo nextest run --locked --offline -p thrum-app --lib --test it -E 'test(/failure_report.*privacy/)' --no-tests=fail",
+          "ask": "Following the report from the typed fault to storage and restart, is there any route for free text, inputs or source data to enter it, or for the reporter to upload it?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.5",
+          "statement": "While the writer is stalled, the shell accepts more commit and submission updates than it can store. Pending work stays within its declared bound and the newest observations reach disk after release. With reporting disabled the same workload makes zero report storage calls. With reporting enabled and the writer running freely, the test reports bytes written and lag from publication to durability under the recorded load. Guard: CPU tests of coalescing, disabled reporting and the presence of both measurements.",
+          "check": "cargo nextest run --locked --offline -p thrum-app --lib --test it -E 'test(/failure_report.*writer/)' --no-tests=fail --success-output immediate",
+          "ask": "Does the handoff keep storage work and waits off the tick and render threads, with the prior report recoverable even if the dying process cannot allocate or use the device?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }
