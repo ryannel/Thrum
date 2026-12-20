@@ -10,7 +10,10 @@ fn each_pair(mut judge: impl FnMut(&str, Run)) {
     for (floor_name, floor) in floors(N::ZERO) {
         for (name, shape, bottom) in movers() {
             let label = format!("{name} on the {floor_name}");
-            judge(&label, Run::new(pair(floor, shape, bottom, n(0.05), MATERIAL)));
+            judge(
+                &label,
+                Run::new(pair(floor, shape, bottom, n(0.05), MATERIAL)),
+            );
         }
     }
 }
@@ -33,7 +36,10 @@ fn every_shape_rests_on_every_shape_without_sinking() {
         }
         assert!(deepest <= n(0.02), "{label} sank {deepest:?}");
         let body = run.body(2);
-        assert!(body.position.x.abs() < n(0.05), "{label} did not rest in place");
+        assert!(
+            body.position.x.abs() < n(0.05),
+            "{label} did not rest in place"
+        );
         assert!(body.position.y > N::ZERO, "{label} fell through");
         assert!(body.is_asleep(), "{label} did not come to rest");
     });
@@ -94,9 +100,15 @@ fn every_shape_slides_along_every_shape() {
                 deepest = deepest.max(run.scene.stats().deepest);
             }
             let body = run.body(2);
-            assert!(body.position.x > n(0.4), "{name} did not slide along the {floor_name}");
+            assert!(
+                body.position.x > n(0.4),
+                "{name} did not slide along the {floor_name}"
+            );
             assert!(!ended, "{name} left the {floor_name}");
-            assert!(deepest <= n(0.02), "{name} sank {deepest:?} into the {floor_name}");
+            assert!(
+                deepest <= n(0.02),
+                "{name} sank {deepest:?} into the {floor_name}"
+            );
             assert!(
                 run.scene.contacts.touching() == 1,
                 "{name} is not on the {floor_name}"
@@ -137,13 +149,23 @@ fn a_polygon_that_is_not_convex_or_has_more_than_eight_points_is_refused() {
         "a polygon's points are not convex"
     );
     // Clockwise points are accepted, turned anticlockwise and centred.
-    let square = BodyShape::polygon(&[at(i(0), i(0)), at(i(0), i(2)), at(i(2), i(2)), at(i(2), i(0))])
-        .expect("a clockwise square");
+    let square = BodyShape::polygon(&[
+        at(i(0), i(0)),
+        at(i(0), i(2)),
+        at(i(2), i(2)),
+        at(i(2), i(0)),
+    ])
+    .expect("a clockwise square");
     let BodyShape::Polygon(polygon) = square else {
         panic!("a polygon")
     };
     assert_eq!(
         polygon.points(),
-        [at(i(1), i(-1)), at(i(1), i(1)), at(i(-1), i(1)), at(i(-1), i(-1))]
+        [
+            at(i(1), i(-1)),
+            at(i(1), i(1)),
+            at(i(-1), i(1)),
+            at(i(-1), i(-1))
+        ]
     );
 }

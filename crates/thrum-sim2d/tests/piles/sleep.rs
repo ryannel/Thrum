@@ -37,7 +37,11 @@ fn settles_and_sleeps(count: u128, mut run: Run) {
         assert_eq!(stats.solved, 0, "a sleeping pile solved a contact");
         assert_eq!(stats.awake, 0);
     }
-    assert_eq!(run.scene.contacts.len(), contacts, "the pile kept its pairs");
+    assert_eq!(
+        run.scene.contacts.len(),
+        contacts,
+        "the pile kept its pairs"
+    );
 }
 
 #[test]
@@ -60,7 +64,9 @@ fn a_ball_wakes_the_pile_it_lands_on_and_not_the_other() {
         run.tick();
     }
     assert!(
-        left.iter().chain(&right).all(|&id| run.body(id).is_asleep()),
+        left.iter()
+            .chain(&right)
+            .all(|&id| run.body(id).is_asleep()),
         "both piles sleep before the ball is dropped"
     );
     let mut woke = [false; 6];
@@ -76,7 +82,10 @@ fn a_ball_wakes_the_pile_it_lands_on_and_not_the_other() {
         }
     }
     assert!(landed, "the ball landed on the pile");
-    assert!(woke.iter().all(|&awake| awake), "the left pile woke whole: {woke:?}");
+    assert!(
+        woke.iter().all(|&awake| awake),
+        "the left pile woke whole: {woke:?}"
+    );
 }
 
 #[test]

@@ -168,6 +168,8 @@ class Runner:
             return self.invoke_many([(method, args)])[0]
         if method in ["vectors", "rotation_vectors"]:
             arguments = [method]
+        elif method == "bodies_costs":
+            arguments = [args[0], "costs"] + (["--settled"] if args[1] else [])
         elif method in ["costs", "measure_trace"]:
             arguments = [args[0], "costs"]
             if method == "measure_trace":
@@ -512,6 +514,25 @@ def costs(target):
     return {"record": str(path.relative_to(ROOT)), "source_sha256": record["source_sha256"], "measured_commit": record["commit"], "timings_are_baselines": True}
 
 
+def bodies_costs(target):
+    """Time a bodies tick for awake circles in a box and the settled pile; baselines, never a pass."""
+    runner = Runner(target)
+    requests = [("bodies_costs", [count, False]) for count in [500, 2000, 5000]] + [("bodies_costs", [2000, True])]
+    runs = []
+    for repeat in range(2):
+        load = os.getloadavg()
+        utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        rows = runner.invoke_many(requests)
+        for row in rows:
+            row.update(load_before=load, load_after=os.getloadavg(), utc=utc, build="release", repeat=repeat + 1)
+            assert row["samples"] > 0 and row["tick_median_ms"] >= 0
+        assert [(row["kind"], row["bodies"]) for row in rows] == [("awake", 500), ("awake", 2000), ("awake", 5000), ("settled", 2000)]
+        assert rows[-1]["awake_most"] == 0 and rows[-1]["contacts_solved_per_tick"] == 0, "the settled pile solved contacts"
+        runs.append({"repeat": repeat + 1, "rows": rows})
+    return {"runs": runs, "artifact_sha256": runner.artifact_hash, "user_agent": runner.user_agent,
+            "timings_are_baselines": True}
+
+
 def sdk_costs(target):
     """Measure matched windows of the two real crowds in alternating release runs."""
     if target != "mac-metal":
@@ -594,6 +615,8 @@ def main():
         result = retain_mixed()
     elif args.action == "run":
         result = run(args.target, args.parallel)
+    elif args.action == "costs" and PACKAGE == "bodies-2d":
+        result = bodies_costs(args.target)
     elif args.action == "costs" and PACKAGE == "crowd-sdk":
         result = sdk_costs(args.target)
     else:

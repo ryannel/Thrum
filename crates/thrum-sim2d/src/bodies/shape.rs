@@ -89,7 +89,11 @@ impl Polygon {
         let anticlockwise = turn(0) > N::ZERO;
         let mut ordered = [Vector::default(); MAX_POLYGON_POINTS];
         for (slot, point) in ordered.iter_mut().zip(0..count) {
-            *slot = points[if anticlockwise { point } else { count - 1 - point }];
+            *slot = points[if anticlockwise {
+                point
+            } else {
+                count - 1 - point
+            }];
         }
         let polygon = Self {
             count: u8::try_from(count).expect("eight points"),
@@ -211,7 +215,11 @@ impl BodyShape {
             } => fine(*half_length) && fine(*radius),
             Self::Polygon(_) => true,
         };
-        if fine { Ok(()) } else { Err(ShapeError::NotPositive) }
+        if fine {
+            Ok(())
+        } else {
+            Err(ShapeError::NotPositive)
+        }
     }
 
     /// Mass and rotational inertia about the centre for a density.
@@ -240,8 +248,8 @@ impl BodyShape {
                 let circle = density * pi * rr;
                 let block = density * N::from_i32(2) * radius * length;
                 let lc = N::from_i32(4) * radius / (N::from_i32(3) * pi);
-                let circle_inertia =
-                    circle * (rr * half() + half_length * half_length + N::from_i32(2) * half_length * lc);
+                let circle_inertia = circle
+                    * (rr * half() + half_length * half_length + N::from_i32(2) * half_length * lc);
                 let block_inertia =
                     block * (N::from_i32(4) * rr + length * length) / N::from_i32(12);
                 (circle + block, circle_inertia + block_inertia)

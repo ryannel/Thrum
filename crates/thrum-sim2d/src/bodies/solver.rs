@@ -282,7 +282,8 @@ impl BodyStep {
         }
         self.stats = StepStats::default();
         self.ids.clear();
-        self.ids.extend(self.order.iter().map(|&index| bodies[index].id));
+        self.ids
+            .extend(self.order.iter().map(|&index| bodies[index].id));
         self.wake(bodies, contacts);
         let dt = settings.tick;
         self.circles.clear();
@@ -919,4 +920,3 @@ impl BodyStep {
         self.pairs = kept_pairs;
     }
 }
-

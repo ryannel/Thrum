@@ -9,7 +9,10 @@ fn stands(mut run: Run) {
         run.tick();
         worst = worst.max(largest_shift(&run, boxes.iter().copied()));
     }
-    assert!(worst <= n(0.01), "a box moved {worst:?} from where it was set");
+    assert!(
+        worst <= n(0.01),
+        "a box moved {worst:?} from where it was set"
+    );
     assert!(
         boxes.iter().all(|&id| run.body(id).is_asleep()),
         "the boxes sleep once they stand"

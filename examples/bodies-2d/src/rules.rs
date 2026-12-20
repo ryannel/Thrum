@@ -171,13 +171,13 @@ const OUTLINES: [&[[f32; 2]]; 4] = [
     ],
     &[
         [0.0, 1.0],
-        [-0.707_106_8, 0.707_106_8],
+        [-0.7, 0.7],
         [-1.0, 0.0],
-        [-0.707_106_8, -0.707_106_8],
+        [-0.7, -0.7],
         [0.0, -1.0],
-        [0.707_106_8, -0.707_106_8],
+        [0.7, -0.7],
         [1.0, 0.0],
-        [0.707_106_8, 0.707_106_8],
+        [0.7, 0.7],
     ],
 ];
 
@@ -360,15 +360,10 @@ impl Bodies {
         edits.push(Edit::replace_batch(&self.write, batch));
         if self.piles && tick == THROW {
             // A ball thrown straight down at the pyramid's top at 500 units a second.
-            let ball = Body::dynamic(
-                BodyShape::Circle {
-                    radius: n(0.3),
-                },
-                N::from_i32(4),
-            )
-            .at(vector(n(-6.0), n(28.0)))
-            .moving(vector(N::ZERO, N::from_i32(-500)))
-            .bounce(n(0.2));
+            let ball = Body::dynamic(BodyShape::Circle { radius: n(0.3) }, N::from_i32(4))
+                .at(vector(n(-6.0), n(28.0)))
+                .moving(vector(N::ZERO, N::from_i32(-500)))
+                .bounce(n(0.2));
             candidate.births.push(ball);
             candidate.resources.strikes += 1;
             edits.push(Edit::spawn(

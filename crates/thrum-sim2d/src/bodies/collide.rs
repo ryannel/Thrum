@@ -5,9 +5,9 @@
 //! A box, a capsule and a convex polygon are each a hull: points with a rounding radius
 //! (a capsule is two points rounded by its radius). So there are three routines: two
 //! circles, a hull and a circle, and two hulls.
+use super::Body;
 use super::math::{add, dot, half, length, neg, scale, sub, vector};
 use super::shape::{BodyShape, Hull};
-use super::Body;
 use thrum_core::profile::{Number as N, Vector};
 
 /// Below this separation two hulls are treated as overlapping and clipped; above it the
@@ -134,21 +134,18 @@ fn hull_circle(hull: &Hull, centre: Vector, radius: N, margin: N) -> Manifold {
     } else {
         None
     };
-    let (normal, on_hull) = match corner {
-        Some(vertex) => {
-            let d = sub(centre, vertex);
-            let distance = length(d);
-            if distance - hull.radius - radius > margin || distance == N::ZERO {
-                return Manifold::default();
-            }
-            let normal = scale(d, N::ONE / distance);
-            (normal, add(vertex, scale(normal, hull.radius)))
+    let (normal, on_hull) = if let Some(vertex) = corner {
+        let d = sub(centre, vertex);
+        let distance = length(d);
+        if distance - hull.radius - radius > margin || distance == N::ZERO {
+            return Manifold::default();
         }
-        None => {
-            let normal = hull.normals[edge];
-            let depth = dot(sub(centre, v1), normal);
-            (normal, add(centre, scale(normal, hull.radius - depth)))
-        }
+        let normal = scale(d, N::ONE / distance);
+        (normal, add(vertex, scale(normal, hull.radius)))
+    } else {
+        let normal = hull.normals[edge];
+        let depth = dot(sub(centre, v1), normal);
+        (normal, add(centre, scale(normal, hull.radius - depth)))
     };
     let on_circle = sub(centre, scale(normal, radius));
     let gap = dot(sub(on_circle, on_hull), normal);
@@ -345,7 +342,10 @@ fn clip(
         }
         let point = add(
             near.second,
-            scale(normal, (reference.radius - incident.radius - separation) * half()),
+            scale(
+                normal,
+                (reference.radius - incident.radius - separation) * half(),
+            ),
         );
         let manifold = Manifold::one(normal, point, gap, feature(i11, i21, flip) | (1 << 14));
         return if flip { manifold.flipped() } else { manifold };
@@ -419,7 +419,11 @@ mod tests {
         assert_eq!(m.count, 2);
         assert_eq!(m.normal, v(0.0, 1.0));
         for p in &m.points[..2] {
-            assert!((p.separation + n(0.01)).abs() < n(1e-5), "{:?}", p.separation);
+            assert!(
+                (p.separation + n(0.01)).abs() < n(1e-5),
+                "{:?}",
+                p.separation
+            );
         }
     }
 

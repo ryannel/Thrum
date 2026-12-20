@@ -27,9 +27,15 @@ fn a_ball_a_box_and_a_capsule_at_500_units_a_second_stop_at_a_thin_wall() {
                     .any(|event| event.b.0 == projectile && event.speed > i(100));
             }
         }
-        assert!(met.iter().all(|&m| m), "every projectile met its wall fast: {met:?}");
+        assert!(
+            met.iter().all(|&m| m),
+            "every projectile met its wall fast: {met:?}"
+        );
         for projectile in [2_u128, 4, 6] {
-            assert!(run.body(projectile).linear.x <= N::ZERO, "stopped or turned back");
+            assert!(
+                run.body(projectile).linear.x <= N::ZERO,
+                "stopped or turned back"
+            );
         }
     }
 }

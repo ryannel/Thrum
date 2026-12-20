@@ -66,14 +66,6 @@ impl Scene {
     pub(crate) fn stats(&self) -> StepStats {
         self.step.stats()
     }
-    pub(crate) fn body_mut(&mut self, id: u128) -> &mut Body {
-        &mut self
-            .bodies
-            .iter_mut()
-            .find(|entry| entry.id == StableId(id))
-            .expect("body present")
-            .body
-    }
     pub(crate) fn body(&self, id: u128) -> &Body {
         &self
             .bodies

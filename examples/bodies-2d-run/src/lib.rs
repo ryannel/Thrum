@@ -1,4 +1,7 @@
 //! Target-independent conformance run of the reference bodies. Platform launch is tooling-owned.
+mod costs;
+pub use costs::bodies_costs;
+
 use bodies_2d::{Simulation, run_trace};
 use serde_json::json;
 

@@ -2,8 +2,7 @@
 //! ticks and stepped again, has the digest of the straight run. Bodies, with whether they
 //! sleep, are components; the pairs' contacts are the world's authority resources.
 use super::{
-    Action, Material, Plan, fast, i, n, pour, pyramid, shapes, stack, struck_and_removed,
-    two_piles,
+    Action, Material, Plan, fast, i, n, pour, pyramid, shapes, stack, struck_and_removed, two_piles,
 };
 use std::{any::Any, num::NonZeroUsize};
 use thrum_core::{

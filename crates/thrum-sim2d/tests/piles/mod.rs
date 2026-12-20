@@ -325,7 +325,10 @@ pub(crate) fn fast(offset: N) -> Plan {
     for (lane, shape) in (0..).zip(projectiles) {
         let y = i(10 * lane);
         let wall = 1 + 2 * u128::try_from(lane).expect("three");
-        bodies.push(entry(wall, Body::fixed(square(0.05, 2.0)).at(at(N::ZERO, y))));
+        bodies.push(entry(
+            wall,
+            Body::fixed(square(0.05, 2.0)).at(at(N::ZERO, y)),
+        ));
         bodies.push(entry(
             wall + 1,
             weightless(
@@ -365,7 +368,8 @@ pub(crate) fn largest_shift(run: &Run, ids: impl Iterator<Item = u128>) -> N {
 
 /// Whether a tick's events include a pair beginning to touch with `id` in it.
 pub(crate) fn began(run: &Run, id: u128) -> bool {
-    run.scene.events.iter().any(|event| {
-        event.kind == ContactEventKind::Begin && (event.a.0 == id || event.b.0 == id)
-    })
+    run.scene
+        .events
+        .iter()
+        .any(|event| event.kind == ContactEventKind::Begin && (event.a.0 == id || event.b.0 == id))
 }
