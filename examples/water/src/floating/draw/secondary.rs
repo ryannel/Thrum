@@ -2,6 +2,7 @@ use thrum_render::contribution::{SceneSurface, SecondarySceneSurface};
 
 pub(super) struct View {
     pub(super) colour: wgpu::RenderPipeline,
+    pub(super) panes: Option<wgpu::RenderPipeline>,
     pub(super) sun: Option<wgpu::RenderPipeline>,
 }
 
@@ -22,7 +23,9 @@ pub(super) fn prepare(
         + super::cloud_source(surface.sun_optical_depth)
         + include_str!("floating_secondary.wgsl")
         + include_str!("../draw.wgsl")
-        + material;
+        + material
+        + "\n"
+        + super::pane::shader(geometry, true);
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("floating craft reflection"),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -63,5 +66,14 @@ pub(super) fn prepare(
         multiview_mask: None,
         cache: None,
     });
-    View { colour, sun }
+    let panes = matches!(geometry, super::Geometry::Launch).then(|| {
+        super::pane::pipeline(
+            surface,
+            &shader,
+            &layout,
+            view.depth_format,
+            &[view.colour_format],
+        )
+    });
+    View { colour, panes, sun }
 }

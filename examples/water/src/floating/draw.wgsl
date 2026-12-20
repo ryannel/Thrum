@@ -68,7 +68,9 @@ fn receiver_direct(base: vec3<f32>, metal: f32, roughness: f32, n: vec3<f32>,
                    l: vec3<f32>, v: vec3<f32>, irradiance: vec3<f32>, p: vec3<f32>,
                    depth: f32) -> vec3<f32> {
     if depth<=0.0 {
-        return direct_brdf(base,metal,roughness,n,l,v,irradiance,normalize(v+l),0.0);
+        let h=normalize(v+l);
+        let grazing=pow(max(1.0-dot(v,h),0.0),5.0);
+        return direct_brdf(base,metal,roughness,n,l,v,irradiance,h,grazing);
     }
     // Use the same mean interface as the path to the sun. An immersed eye
     // sees the receiver directly. A view through the surface sees it inside

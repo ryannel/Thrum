@@ -3,6 +3,7 @@ mod landscape;
 pub(crate) use landscape::{Clearance, Landscape};
 mod dock_mesh;
 mod launch;
+mod pane;
 mod streams;
 pub(super) use dock::DockDraw;
 use launch::craft;
@@ -49,6 +50,8 @@ struct RayMeshes {
 }
 
 struct Prepared {
+    panes: Option<wgpu::RenderPipeline>,
+    glass: Range<u32>,
     pipeline: wgpu::RenderPipeline,
     shadow: Option<wgpu::RenderPipeline>,
     secondary: Vec<secondary::View>,
@@ -68,6 +71,7 @@ pub(super) struct Draw {
     prepared: Option<Prepared>,
     previous: Vec<Matrix>,
     recorded: Vec<Matrix>,
+    pane_order: Vec<u32>,
     opaque: OpticsBodies,
     visible_count: usize,
     float_scale: f32,
@@ -87,6 +91,7 @@ impl Draw {
             prepared: None,
             previous: Vec::new(),
             recorded: Vec::new(),
+            pane_order: Vec::new(),
             opaque,
             visible_count,
             float_scale: 1.0,
@@ -111,6 +116,20 @@ impl Draw {
         if !prepared.stone.is_empty() {
             let index = u32::try_from(fleet.current.len()).expect("bounded float count");
             pass.draw(prepared.stone.clone(), index..index + 1);
+        }
+    }
+
+    fn draw_panes(
+        &self,
+        prepared: &Prepared,
+        panes: Option<&wgpu::RenderPipeline>,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        if let Some(pipeline) = panes {
+            pass.set_pipeline(pipeline);
+            for &i in &self.pane_order {
+                pass.draw(prepared.glass.clone(), i..i + 1);
+            }
         }
     }
 
@@ -152,7 +171,20 @@ impl Draw {
                 "floating mesh exceeds the vertex index range",
             )
         })?;
-        let pipeline = opaque_pipeline(surface, include_str!("draw/hull.wgsl"), Geometry::Floating);
+        let geometry = if self
+            .fleet
+            .lock()
+            .expect("fleet")
+            .current
+            .iter()
+            .take(self.visible_count)
+            .any(|b| matches!(b.hull, Hull::Craft))
+        {
+            Geometry::Launch
+        } else {
+            Geometry::Floating
+        };
+        let (pipeline, panes) = colour_pipelines(surface, include_str!("draw/hull.wgsl"), geometry);
         let shadow = surface
             .shadow
             .map(|shadow| prepare_shadow(device, shadow, Geometry::Floating));
@@ -166,6 +198,10 @@ impl Draw {
             stone_mesh(&mut vertices);
         }
         let total = u32::try_from(vertices.len()).expect("bounded solid mesh");
+        if panes.is_some() {
+            launch::panes(&mut vertices);
+        }
+        let glass = total..u32::try_from(vertices.len()).expect("bounded cabin");
         #[cfg(not(target_arch = "wasm32"))]
         let vertex_usage = if surface.ray_demand {
             wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::BLAS_INPUT
@@ -198,17 +234,14 @@ impl Draw {
         });
         let prepared = Prepared {
             pipeline,
+            panes,
+            glass,
             shadow,
             secondary: surface
                 .secondary_surfaces
                 .iter()
                 .map(|view| {
-                    secondary::prepare(
-                        surface,
-                        view,
-                        Geometry::Floating,
-                        include_str!("draw/hull.wgsl"),
-                    )
+                    secondary::prepare(surface, view, geometry, include_str!("draw/hull.wgsl"))
                 })
                 .collect(),
             vertices,
@@ -360,6 +393,7 @@ impl SceneContribution for Draw {
         {
             pass.set_pipeline(&pipeline.colour);
             self.record_draw(prepared, pass);
+            self.draw_panes(prepared, pipeline.panes.as_ref(), pass);
         }
     }
     fn draw_secondary_shadow(
@@ -396,6 +430,10 @@ impl SceneContribution for Draw {
         Ok(())
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "metre-scale waterline in a presentation instance"
+    )]
     fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         let Some(prepared) = &self.prepared else {
             return;
@@ -456,7 +494,23 @@ impl SceneContribution for Draw {
                 .filter_map(|&((lo, hi), _)| ShadowBounds::new(lo, hi))
                 .reduce(ShadowBounds::union)
         });
-        drop(fleet);
+        self.pane_order.clear();
+        if fleet.craft_present && prepared.panes.is_some() {
+            for (i, body) in (0u32..).zip(&fleet.current).take(self.visible_count) {
+                if matches!(body.hull, Hull::Craft) {
+                    self.pane_order.push(i);
+                }
+            }
+            let camera = Vec3::from_array(frame.camera);
+            let distance = |i: u32| {
+                Mat4::from_cols_array_2d(&self.recorded[i as usize])
+                    .w_axis
+                    .truncate()
+                    .distance_squared(camera)
+            };
+            self.pane_order
+                .sort_unstable_by(|a, b| distance(*b).total_cmp(&distance(*a)));
+        }
         let inputs: Vec<_> = self
             .recorded
             .iter()
@@ -467,10 +521,17 @@ impl SceneContribution for Draw {
                     model,
                     previous: old.copied().unwrap_or(model),
                     valid: u32::from(old.is_some()),
-                    hold_level: 0.0,
+                    hold_level: fleet.current.get(index).map_or(0., |body| {
+                        let scale = match body.hull {
+                            Hull::Float => self.float_scale,
+                            Hull::Craft => 1.,
+                        };
+                        body.draft() as f32 * scale
+                    }),
                 }
             })
             .collect();
+        drop(fleet);
         prepared
             .queue
             .write_buffer(&prepared.instances, 0, bytemuck::cast_slice(&inputs));
@@ -482,6 +543,7 @@ impl SceneContribution for Draw {
         };
         pass.set_pipeline(&prepared.pipeline);
         self.record_draw(prepared, pass);
+        self.draw_panes(prepared, prepared.panes.as_ref(), pass);
     }
 
     fn shadow_bounds(&self) -> Option<ShadowBounds> {
@@ -529,6 +591,7 @@ fn cloud_source(cloud: bool) -> &'static str {
 
 #[derive(Clone, Copy)]
 enum Geometry {
+    Launch,
     Floating,
     Landscape,
 }
@@ -536,7 +599,7 @@ enum Geometry {
 impl Geometry {
     fn entry(self) -> &'static str {
         match self {
-            Self::Floating => "floating_vertex",
+            Self::Launch | Self::Floating => "floating_vertex",
             Self::Landscape => "shore_vertex",
         }
     }
@@ -553,7 +616,7 @@ impl Geometry {
             7 => Uint32x4, 8 => Uint32x4, 9 => Uint32x4, 10 => Uint32x4, 11 => Uint32
         ];
         let (stride, attributes): (usize, &[wgpu::VertexAttribute]) = match self {
-            Self::Floating => (size_of::<Instance>(), &INSTANCE),
+            Self::Launch | Self::Floating => (size_of::<Instance>(), &INSTANCE),
             Self::Landscape => (size_of::<landscape::ShorePose>(), &SHORE),
         };
         [
@@ -598,7 +661,7 @@ fn prepare_shadow(
         vertex: wgpu::VertexState {
             module: &shader,
             entry_point: Some(match geometry {
-                Geometry::Floating => "floating_shadow_vertex",
+                Geometry::Launch | Geometry::Floating => "floating_shadow_vertex",
                 Geometry::Landscape => "shore_shadow_vertex",
             }),
             buffers: &geometry.vertex_layouts(),
@@ -764,6 +827,14 @@ fn opaque_pipeline(
     material: &str,
     geometry: Geometry,
 ) -> wgpu::RenderPipeline {
+    colour_pipelines(surface, material, geometry).0
+}
+
+fn colour_pipelines(
+    surface: &SceneSurface<'_>,
+    material: &str,
+    geometry: Geometry,
+) -> (wgpu::RenderPipeline, Option<wgpu::RenderPipeline>) {
     let device = surface.device;
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("floating craft and buoys"),
@@ -772,6 +843,7 @@ fn opaque_pipeline(
                 surface.shader_source,
                 include_str!("draw.wgsl"),
                 material,
+                pane::shader(geometry, false),
                 sun_source(surface.sun_path.is_some(), surface.shadow.is_some()),
                 cloud_source(surface.sun_path.is_some() && surface.sun_optical_depth),
             ]
@@ -791,7 +863,7 @@ fn opaque_pipeline(
         })
         .collect();
     let layouts = geometry.vertex_layouts();
-    device.render(&wgpu::RenderPipelineDescriptor {
+    let solid = device.render(&wgpu::RenderPipelineDescriptor {
         label: Some("floating craft and buoys"),
         layout: Some(surface.pipeline_layout),
         vertex: wgpu::VertexState {
@@ -817,5 +889,15 @@ fn opaque_pipeline(
         }),
         multiview_mask: None,
         cache: None,
-    })
+    });
+    let panes = matches!(geometry, Geometry::Launch).then(|| {
+        pane::pipeline(
+            surface,
+            &module,
+            surface.pipeline_layout,
+            surface.depth_format,
+            &surface.color_formats,
+        )
+    });
+    (solid, panes)
 }

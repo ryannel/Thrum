@@ -1,11 +1,11 @@
 //! A small round-bilge motor launch for the hydrostatics and wake scenes.
 //! The sheer, waterline, keel and cabin all move with the queried rigid body.
-use super::{
-    Vertex, cap,
-    dock_mesh::{block, tube},
-    strip,
-};
+mod pilot;
+mod rails;
+use super::{Vertex, cap, dock_mesh::block, strip, triangle};
 use glam::{Vec3, vec3};
+pub(super) use pilot::panes;
+use rails::tube;
 use std::f32::consts::TAU;
 
 const BRIGHT: [f32; 3] = [0.69, 0.64, 0.51];
@@ -58,6 +58,34 @@ fn level(y: f32, width: f32, rake: f32) -> [Vec3; COUNT] {
         )
     })
 }
+// Average the port and starboard runs separately. The transom corners,
+// stem and changes of section around the chine retain hard normals.
+fn topsides(out: &mut Vec<Vertex>, bottom: &[Vec3; COUNT], top: &[Vec3; COUNT], colour: [f32; 3]) {
+    let start = out.len();
+    strip(out, *bottom, *top, colour);
+    let face = |i: usize| {
+        let j = (i + 1) % COUNT;
+        let across = bottom[j] + top[j] - bottom[i] - top[i];
+        let rise = top[i] + top[j] - bottom[i] - bottom[j];
+        rise.cross(across).normalize()
+    };
+    for (i, panel) in out[start..].as_chunks_mut::<6>().0.iter_mut().enumerate() {
+        let n = face(i);
+        let join = |v: Vec3| {
+            if n.dot(v) > 0.78 {
+                (n + v).normalize()
+            } else {
+                n
+            }
+        };
+        let a = join(face((i + COUNT - 1) % COUNT));
+        let b = join(face((i + 1) % COUNT));
+        for (v, smooth) in panel.iter_mut().zip([a, b, b, a, a, b]) {
+            v.normal = smooth.to_array();
+        }
+    }
+}
+
 pub(super) fn craft(out: &mut Vec<Vertex>, draft: f32) {
     let mut lower = level(-draft, 0.21, 1.3);
     let mut underside = lower;
@@ -78,69 +106,29 @@ pub(super) fn craft(out: &mut Vec<Vertex>, draft: f32) {
         (DECK, 1.01, 0.0, WOOD),
     ] {
         let upper = level(y, width, rake);
-        strip(out, lower, upper, c);
+        topsides(out, &lower, &upper, c);
         lower = upper;
     }
-    cap(out, lower, WOOD);
-    cabin(out);
+    deck(out, &lower);
+    pilot::cabin(out);
+    handrails(out);
     fittings(out);
 }
 
-fn cabin(out: &mut Vec<Vertex>) {
-    let house = |h, front: f32, back: f32, w: f32| {
-        let y = DECK + h;
-        [
-            vec3(front, y, w - 0.09),
-            vec3(front - 0.09, y, w),
-            vec3(back + 0.09, y, w),
-            vec3(back, y, w - 0.09),
-            vec3(back, y, 0.09 - w),
-            vec3(back + 0.09, y, -w),
-            vec3(front - 0.09, y, -w),
-            vec3(front, y, 0.09 - w),
-        ]
-    };
-    let mut base = house(-0.04, 1.19, -1.03, 0.71);
-    for (y, front, back, w, c) in [
-        (0.29, 1.10, -1.03, 0.68, BRIGHT),
-        (0.36, 1.07, -1.03, 0.69, COAMING),
-        (0.38, 1.05, -1.03, 0.66, INK),
-        (0.93, 0.80, -1.02, 0.61, GLASS),
-        (0.98, 0.79, -1.02, 0.61, INK),
-        (1.01, 0.96, -1.16, 0.72, COAMING),
-        (1.08, 0.93, -1.14, 0.706, BRIGHT),
-        (1.105, 0.87, -1.08, 0.64, BRIGHT),
-    ] {
-        let upper = house(y, front, back, w);
-        strip(out, base, upper, c);
-        base = upper;
-    }
-    cap(out, base, BRIGHT);
-    for side in [-1.0, 1.0] {
-        for (x, top) in [
-            (-0.975, -0.968),
-            (-0.39, -0.40),
-            (0.37, 0.29),
-            (0.984, 0.741),
-        ] {
-            tube(
-                out,
-                vec3(x, DECK + 0.37, side * 0.657),
-                vec3(top, DECK + 0.96, side * 0.601),
-                0.041,
-                BRIGHT,
-            );
+fn deck(out: &mut Vec<Vertex>, edge: &[Vec3; COUNT]) {
+    // Follow the sheer across the boat. A fan from the stem leaves the
+    // middle of a curved deck at the wrong height.
+    let board = |i: usize| if i == 0 { edge[0] } else { edge[COUNT - i] };
+    for i in 1..OFFSETS.len() {
+        triangle(out, [edge[i - 1], board(i), edge[i]], WOOD);
+        if i > 1 {
+            triangle(out, [edge[i - 1], board(i - 1), board(i)], WOOD);
         }
-        let a = vec3(1.055, DECK + 0.37, side * 0.548);
-        let b = vec3(0.793, DECK + 0.965, side * 0.493);
-        tube(out, a, b, 0.038, BRIGHT);
-        tube(
-            out,
-            a.lerp(b, 0.13),
-            b + vec3(0.03, -0.12, -0.41 * side),
-            0.009,
-            INK,
-        );
+    }
+}
+
+fn handrails(out: &mut Vec<Vertex>) {
+    for side in [-1.0, 1.0] {
         for x in [-0.79, 0.53] {
             tube(
                 out,
@@ -158,15 +146,6 @@ fn cabin(out: &mut Vec<Vertex>) {
             METAL,
         );
     }
-    tube(
-        out,
-        vec3(1.056, DECK + 0.37, 0.),
-        vec3(0.791, DECK + 0.96, 0.),
-        0.03,
-        BRIGHT,
-    );
-    block(out, vec3(-1.037, 1.62, 0.0), vec3(0.04, 0.7, 0.6), COAMING);
-    block(out, vec3(-1.064, 1.80, 0.0), vec3(0.02, 0.28, 0.47), GLASS);
     block(out, vec3(0.07, 2.406, 0.), vec3(0.32, 0.054, 0.45), STRAKE);
     block(out, vec3(0.07, 2.444, 0.), vec3(0.28, 0.036, 0.4), GLASS);
     tube(
@@ -213,30 +192,27 @@ fn fittings(out: &mut Vec<Vertex>) {
         }
         tube(out, cap_rail(1), cap_rail(3), 0.019, METAL);
         tube(out, cap_rail(3), post(4, side), 0.019, METAL);
-        let edge = vec3(-2.01, DECK + 0.12, side * 0.668);
+        let edge = vec3(-2.01, DECK + sheer(-2.01) + 0.066, side * 0.668);
         block(out, edge, vec3(0.28, 0.062, 0.066), BRASS);
         block(out, edge - vec3(0., 0.04, 0.), vec3(0.14, 0.07, 0.058), INK);
         for x in [-1.91, -1.69] {
             let f = vec3(x, 1.21, side * 0.947);
-            tube(out, cap_rail(3), f, 0.013, COAMING);
-            tube(out, f, f - vec3(0., 0.39, 0.), 0.083, BRIGHT);
-            tube(
-                out,
-                f + vec3(0., 0.026, 0.),
-                f - vec3(0., 0.035, 0.),
-                0.087,
-                STRAKE,
-            );
+            rails::fender(out, f, cap_rail(3));
         }
     }
-    block(out, vec3(-1.88, 1.46, 0.0), vec3(0.98, 0.26, 1.115), BRIGHT);
+    block(
+        out,
+        vec3(-1.88, 1.438, 0.0),
+        vec3(0.98, 0.308, 1.115),
+        BRIGHT,
+    );
     block(
         out,
         vec3(-1.88, 1.607, 0.0),
         vec3(1.015, 0.048, 1.132),
         WOOD,
     );
-    block(out, vec3(1.68, 1.441, 0.0), vec3(0.4, 0.13, 0.62), COAMING);
+    block(out, vec3(1.68, 1.41, 0.0), vec3(0.4, 0.166, 0.62), COAMING);
     block(out, vec3(1.68, 1.512, 0.0), vec3(0.33, 0.047, 0.51), GLASS);
     tube(
         out,
@@ -245,18 +221,43 @@ fn fittings(out: &mut Vec<Vertex>) {
         0.019,
         METAL,
     );
-    let lifering = |i: u8| {
-        let (s, c) = (f32::from(i) * TAU / 24.).sin_cos();
-        vec3(-2.51, 1.511 + 0.264 * c, 0.264 * s)
-    };
-    for i in 0..24 {
-        let colour = if i % 6 < 2 {
-            BRIGHT
-        } else {
-            [0.87, 0.069, 0.012]
-        };
-        tube(out, lifering(i), lifering(i + 1), 0.072, colour);
+    rails::ring(out);
+    for side in [-1., 1.] {
+        // Stainless ventilator and two hatch hinges.
+        block(
+            out,
+            vec3(-1.88, 1.462, 0.562 * side),
+            vec3(0.37, 0.131, 0.02),
+            INK,
+        );
+        for y in [1.425, 1.46, 1.495] {
+            block(
+                out,
+                vec3(-1.88, y, 0.576 * side),
+                vec3(0.35, 0.017, 0.025),
+                METAL,
+            );
+        }
+        let hinge = vec3(-2.33, 1.627, 0.356 * side);
+        block(out, hinge, vec3(0.108, 0.018, 0.077), BRASS);
+        let a = hinge + vec3(-0.04, 0.012, -0.05);
+        tube(out, a, a + Vec3::Z * 0.1, 0.011, METAL);
+        // Keep the grab ring off the transom.
+        block(
+            out,
+            vec3(-2.47, 1.51, 0.259 * side),
+            vec3(0.102, 0.123, 0.047),
+            METAL,
+        );
     }
+    let cleat = vec3(2.275, DECK + sheer(2.275) + 0.04, 0.);
+    block(out, cleat, vec3(0.13, 0.089, 0.08), BRASS);
+    block(
+        out,
+        cleat + Vec3::Y * 0.048,
+        vec3(0.273, 0.027, 0.087),
+        METAL,
+    );
 }
 pub(super) fn eye(out: &mut Vec<Vertex>) {
     let arc = |index: u8| {
@@ -270,12 +271,56 @@ pub(super) fn eye(out: &mut Vec<Vertex>) {
 
 #[cfg(test)]
 mod tests {
+    // A transverse ray must see the interior on either side of the helmsman's seat.
+    // The solid draw also feeds shadows and the ray scene.
+    fn crossings(mesh: &[super::Vertex], x: f32, y: f32) -> usize {
+        let at = glam::vec2(x, y);
+        mesh.as_chunks::<3>()
+            .0
+            .iter()
+            .filter(|tri| {
+                let [a, b, c] =
+                    [0, 1, 2].map(|i| glam::Vec3::from_array(tri[i].position).truncate());
+                let side = |(u, v): (glam::Vec2, glam::Vec2)| (v - u).perp_dot(at - u);
+                let d = [(a, b), (b, c), (c, a)].map(side);
+                d.iter().all(|&s| s > 0.) || d.iter().all(|&s| s < 0.)
+            })
+            .count()
+    }
+
+    #[test]
+    fn windows_pass_the_sun_between_the_sill_and_rail() {
+        let mut opaque = Vec::new();
+        super::craft(&mut opaque, 0.46);
+        let mut glass = Vec::new();
+        super::panes(&mut glass);
+        for x in [-0.619, 0.074, 0.529] {
+            assert_eq!(crossings(&opaque, x, 1.991), 0);
+            assert_eq!(crossings(&glass[..glass.len() / 2], x, 1.991), 2);
+            assert_eq!(crossings(&glass[glass.len() / 2..], x, 1.991), 2);
+            assert!(crossings(&opaque, x, 1.438) >= 2);
+            assert_eq!(crossings(&glass, x, 1.438), 0);
+        }
+        assert!(crossings(&opaque, -0.386, 1.989) >= 2);
+    }
+
     #[test]
     fn launch_mesh_follows_the_draft_with_finite_normals() {
         for depth in [0.19, 0.46] {
             let mut out = Vec::new();
             super::craft(&mut out, depth);
-            assert!(out.len() < 3 * 6000);
+            let opaque = out.len();
+            super::panes(&mut out);
+            assert_eq!(out.len() - opaque, 2 * 4 * 2 * 3);
+            assert!(out.len() < 3 * 6000, "{} triangles", out.len() / 3);
+            assert!(out[..opaque].as_chunks::<3>().0.iter().all(|tri| {
+                let [a, b, c] = [0, 1, 2].map(|i| glam::Vec3::from_array(tri[i].position));
+                let face = (b - a).cross(c - a);
+                face.length_squared() > 1e-16
+                    && tri
+                        .iter()
+                        .all(|v| face.dot(glam::Vec3::from_array(v.normal)) > 0.)
+            }));
             let low = out.iter().map(|v| v.position[1]).fold(f32::MAX, f32::min);
             assert!((low + depth).abs() < 0.01);
             for v in out {

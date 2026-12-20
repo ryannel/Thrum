@@ -4885,6 +4885,32 @@ It omits wavelengths below 3.2 m along each axis and assumes still deep
 water. Its periodic domain limits it to this short lake passage. It does
 not resolve banks, varying current, planing lift or an attached spray sheet.
 
+#### Seeing through the launch
+
+Keep the wheelhouse open between its posts. The roof, door, seats,
+controls and window surrounds share the hull pose in the opaque draw,
+ray geometry and sun casters. A transverse ray through an open light
+must clear the solid mesh, hit the two panes and reach the far shore.
+The solid launch plus the windows stays under 6,000 triangles. The deck
+follows the same sheer as the rails. Filter its caulking by the pixel
+footprint, broaden polished highlights by the variation of the normal
+and attach the damp band to the loaded waterline in body coordinates.
+The active sun path owns immersion above or below that band.
+
+Draw windows after the other solids in each participating view. A launch
+adds one prepared pipeline per view and one draw of sixteen triangles.
+Draw the inner faces before the outer faces of each convex cabin and sort
+the boats back to front by their distance from the principal camera. For
+a thin pane, summing the repeated reflections at both faces gives opacity
+`2F / (1 + F)`, where F is single-interface Fresnel. Scale the corresponding
+sky and direct GGX reflection by `2 / (1 + F)`. Blend in scene light with
+premultiplied opacity. Apply the same fraction of foreground air so the
+already shaded destination keeps exactly one path through the mist.
+Retain the destination depth and motion. The pane passes sun without
+a tinted shadow and has no finite refraction offset. Overlapping vessels
+in a secondary view can have a different depth order. Water resolved later
+can replace the glass reflection where the lake shows through the cabin.
+
 ### Condensate that meets the ground: mist, fog and low cloud
 
 Fog is cloud at the ground: the same droplets in the same field under the same light. It is not a second system.

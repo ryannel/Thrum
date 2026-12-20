@@ -13,8 +13,12 @@ Use [the two-launch crossing](../../CAPTURE.md#weather-passages) to
 judge the waterline, mist, sunlight and cost together. The first
 [pressure comparison](../../../.orchestrate/evidence/CLOUDS/crossing-light/research/README.md)
 reduced the median gap between the stripe and the water at the transom
-from 77 to 7 cm at the same speed. The wake still reads as smooth water
-with disconnected patches of spray and the Sun flattens the bank.
+from 77 to 7 cm at the same speed. [Powered wash](../../../.orchestrate/evidence/CLOUDS/crossing-light/drive/README.md)
+now carries the film, but the stern trail still breaks up early. Check
+the window openings in direct and reflected views against the
+[measured foreground light](../../../.orchestrate/evidence/CLOUDS/crossing-light/light/README.md).
+Keep the [moving cost check](../../../.orchestrate/evidence/CLOUDS/crossing-light/map/README.md)
+beside the fixed view. Frame gaps still exceed the 30 Hz budget.
 
 1. Reproduce `crossing.pair` and its air control on Metal and Chrome.
    Follow seconds 5–8 from the bow through the turn. Keep a second
