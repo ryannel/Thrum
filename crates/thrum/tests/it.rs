@@ -38,6 +38,7 @@ mod sprite_looks;
 mod sweeps;
 mod test_screen;
 mod ui_style;
+mod whole_game_recordings;
 mod worked_examples;
 
 mod family;

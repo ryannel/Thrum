@@ -551,6 +551,16 @@ impl Recording {
         self.0.image.is_some()
     }
 
+    /// The tick this recording starts at: 0 for one begun at the game's entry, or the tick of
+    /// its world image.
+    ///
+    /// ```
+    /// fn first(run: &thrum::Recording) -> u64 { run.first_tick() }
+    /// ```
+    pub const fn first_tick(&self) -> u64 {
+        self.0.initial_tick()
+    }
+
     pub(super) fn truncate(&mut self, tick: u64) {
         self.0
             .ticks
@@ -577,31 +587,31 @@ impl TestGame {
         Delivery::Queued
     }
 
-    /// Record admitted inputs from the start of this game.
+    /// Record admitted inputs from this point of the game.
+    ///
+    /// A recording begun at the game's entry starts from its seed and first scene. One begun
+    /// after the test changed the world, or after it stepped, starts from an image of the world
+    /// as it is now, and its first tick is this one.
     ///
     /// ```
     /// fn start(game: &mut thrum::TestGame) -> thrum::Result { game.start_recording() }
     /// ```
     /// # Errors
-    /// The rules are not checkable or the game is not at its original entry.
+    /// The rules are not checkable or the world cannot be written as an image.
     pub fn start_recording(&mut self) -> Result {
         let rules = self.rules_digest.ok_or_else(unchecked)?;
         let digest = self.digest();
-        let (start, image, expected_tick) = if let Some(image) = self.initial_image.clone() {
-            let tick = image.tick;
-            (None, Some(image), tick)
-        } else {
-            let start = self.initial_entry.clone().ok_or_else(|| {
-                Error::invalid("recording", "the original entry cannot be recorded")
-            })?;
-            (Some(start), None, 0)
+        let at_entry = self.initial_digest == Some(digest)
+            && self.runtime.tick()
+                == self
+                    .initial_image
+                    .as_ref()
+                    .map_or(0, |image: &super::reload::ReloadImage| image.tick);
+        let (start, image) = match (&self.initial_image, &self.initial_entry) {
+            (Some(image), _) if at_entry => (None, Some(image.clone())),
+            (None, Some(start)) if at_entry => (Some(start.clone()), None),
+            _ => (None, Some(self.world_image("recording")?)),
         };
-        if self.runtime.tick() != expected_tick || self.initial_digest != Some(digest) {
-            return Err(Error::invalid(
-                "recording",
-                "start recording before changing the game",
-            ));
-        }
         self.screen_events.clear();
         self.recording = Some(Recording(RecordedRun {
             format: FORMAT,
@@ -612,6 +622,33 @@ impl TestGame {
             initial_digest: digest,
             ticks: Vec::new(),
         }));
+        Ok(())
+    }
+
+    /// A change the test made between ticks is not an input, so a recording in progress starts
+    /// again from the world as the change left it.
+    pub(super) fn restart_recording_after_change(&mut self) -> Result {
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        if self.recorded_file.is_some() {
+            return Ok(());
+        }
+        let Some(recording) = &self.recording else {
+            return Ok(());
+        };
+        let image = self.world_image("recording")?;
+        let digest = self.digest();
+        let run = &recording.0;
+        let restarted = RecordedRun {
+            format: run.format,
+            rules: run.rules.clone(),
+            start: None,
+            image: Some(image),
+            ended_at_reload: false,
+            initial_digest: digest,
+            ticks: Vec::new(),
+        };
+        self.screen_events.clear();
+        self.recording = Some(Recording(restarted));
         Ok(())
     }
 
@@ -730,10 +767,18 @@ impl Game {
     pub(super) fn open_recording(self, Recording(run): Recording) -> Result<TestGame> {
         let rules = self.__rules_digest().ok_or_else(unchecked)?;
         let compare = rules == run.rules;
+        let first = run.initial_tick();
+        let last = run.ticks.last().map_or(first, |entry| entry.tick);
         let mut game = self.recording_root(run.start, run.image, compare, run.initial_digest)?;
         let mut remaining = run.ticks.into_iter().peekable();
         if remaining.peek().is_some() {
-            game.playback = Some(Playback { compare, remaining });
+            game.playback = Some(Playback {
+                compare,
+                rules: run.rules,
+                first,
+                last,
+                remaining,
+            });
         } else {
             game.replay_finished = true;
         }
@@ -786,8 +831,20 @@ impl Game {
     }
 }
 
+#[cfg_attr(
+    not(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    )),
+    expect(dead_code, reason = "only a trace names the recording's rules and range")
+)]
 pub(super) struct Playback {
     compare: bool,
+    /// The rule-set identity the recording was made under.
+    rules: String,
+    first: u64,
+    last: u64,
     remaining: std::iter::Peekable<std::vec::IntoIter<Committed>>,
 }
 

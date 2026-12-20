@@ -37,6 +37,38 @@ fn invalid_tick(tick: u64) -> Error {
     )
 }
 
+/// A tick the recording does not hold. Its first tick is the root the replay starts from, so the
+/// ticks a trace can commit run from the one after it to its last.
+fn outside_recording(tick: u64, first: u64, last: u64) -> Error {
+    let range = if last > first {
+        format!("; a trace can commit ticks {} to {last}", first + 1)
+    } else {
+        String::new()
+    };
+    Error::refused(
+        "T0901",
+        format!("tick {tick}"),
+        format!(
+            "outside the committed recording, whose first tick is {first} and last is {last}{range}"
+        ),
+        "Choose a tick after the recording's first tick and no later than its last.",
+    )
+}
+
+/// A recording made under other rules: a replay reproduces digests only under the rules that
+/// made it.
+pub(super) fn other_rules(recorded: &str, current: &str) -> Error {
+    Error::refused(
+        "T0902",
+        "recording",
+        format!(
+            "it was recorded under the rule set {recorded}, and this game's rule set is {current}"
+        ),
+        "Record the run again under these rules, or replay its inputs under the new rules with \
+         play_recording in a test.",
+    )
+}
+
 pub(super) fn incompatible() -> Error {
     Error::refused(
         "T0902",
@@ -75,11 +107,13 @@ impl Game {
         input: Option<&str>,
         viewport: [u32; 2],
     ) -> Result<Value> {
-        if self.__rules_digest() != Some(run.0.rules.as_str()) {
-            return Err(incompatible());
+        let current = self.__rules_digest().unwrap_or("unchecked");
+        if current != run.0.rules {
+            return Err(other_rules(&run.0.rules, current));
         }
         if !run.0.ticks.iter().any(|entry| entry.tick == tick) {
-            return Err(invalid_tick(tick));
+            let last = run.0.ticks.last().map_or(run.0.initial_tick(), |entry| entry.tick);
+            return Err(outside_recording(tick, run.0.initial_tick(), last));
         }
         let assets = self
             .description
@@ -130,7 +164,13 @@ impl Prepared {
         viewport: [u32; 2],
     ) -> Result<Self> {
         if !replay.compare {
-            return Err(incompatible());
+            return Err(other_rules(
+                &replay.rules,
+                game.rules_digest.unwrap_or("unchecked"),
+            ));
+        }
+        if !(replay.first < tick && tick <= replay.last) {
+            return Err(outside_recording(tick, replay.first, replay.last));
         }
         let probe = input.map(|s| probe::parse(s, viewport)).transpose()?;
         let mut screen = Screen::new(viewport, assets)?;

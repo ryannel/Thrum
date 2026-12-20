@@ -462,25 +462,29 @@ impl TestGame {
                 "Leave the match or restart the host and players to iterate on multiplayer rules.",
             ));
         }
+        let image = self.world_image("code reload")?;
+        let restart = restart::Restart::record_struct(self);
+        Ok(ReloadHandoff { image, restart })
+    }
+
+    /// The committed world as a portable image, the root a reload or a test's change starts a
+    /// recording from.
+    pub(crate) fn world_image(&self, subject: &str) -> Result<ReloadImage> {
         let shape = self.world_shape();
         let mut buffer = StateBytes::new(IMAGE_LIMIT);
         self.runtime
             .write_world_image_with(RELOAD_IDENTITY, &mut buffer, |sink| {
                 self.authority.state.write_image(sink);
             })
-            .map_err(|why| Error::invalid("code reload", why.to_string()))?;
+            .map_err(|why| Error::invalid(subject, why.to_string()))?;
         let bytes = buffer
             .into_bytes()
-            .ok_or_else(|| Error::invalid("code reload", "world image exceeds the size limit"))?;
-        let restart = restart::Restart::record_struct(self);
-        Ok(ReloadHandoff {
-            image: ReloadImage {
-                tick: self.runtime.tick(),
-                shape,
-                solid_layouts: solid_layouts(&self.authority.state, &self.authority.program),
-                bytes,
-            },
-            restart,
+            .ok_or_else(|| Error::invalid(subject, "world image exceeds the size limit"))?;
+        Ok(ReloadImage {
+            tick: self.runtime.tick(),
+            shape,
+            solid_layouts: solid_layouts(&self.authority.state, &self.authority.program),
+            bytes,
         })
     }
 

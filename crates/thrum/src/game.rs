@@ -1687,7 +1687,11 @@ impl TestGame {
             .map_err(history_error)?;
         let tick = self.runtime.tick();
         if let Some(recording) = &mut self.recording {
-            recording.truncate(tick);
+            if recording.first_tick() > tick {
+                self.restart_recording_after_change()?;
+            } else {
+                recording.truncate(tick);
+            }
         }
         self.pending_commands.clear();
         self.storage.rewind(&self.authority.state, tick)?;
@@ -2054,6 +2058,7 @@ impl TestGame {
             self.record_pose_cuts();
             self.history = RuntimeHistory::new(&self.runtime, &self.authority, self.history_ticks);
             self.sync_input_state();
+            self.restart_recording_after_change()?;
         }
         Ok(())
     }
