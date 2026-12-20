@@ -1687,7 +1687,37 @@
     },
     "WP14": {
       "definitions": "3624dbc055bfcb87c0ea3739b1704cfc9493994f90760841189457b91b88a57e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "4555929a7698eb1bad3dbc139e5e1f06d848b090",
+          "review": ".orchestrate/evidence/RENDER-2D/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass",
+            "WP14.3": "pass",
+            "WP14.4": "pass",
+            "WP14.5": "pass"
+          },
+          "summary": "WP14 passes. I took my own T2 engine captures at 4555929a7698 on the Mac and in Chrome. In both, the night street reads as a lamplit night: a dark navy dark, warm pools with soft edges, sources that glow, a soft-edged beam, an ember that stays on the figure, and a flash that falls back smoothly. The cost records at the builder's tip pass with nothing flagged. I rebuilt the fresh reader's retained game against `thrum` at this commit, and its check, its five tests and its shot all pass, with a shot identical to the reader's. Every finding is a Suggestion.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 192396,
+            "cached": 10494857,
+            "output": 37393,
+            "cost_usd": 4.385391,
+            "turns": 1
+          },
+          "at": "2026-12-20T09:47:21Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
@@ -1719,6 +1749,13 @@
           "cost_usd": 20.522544,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "4555929a7698eb1bad3dbc139e5e1f06d848b090",
+        "review": ".orchestrate/evidence/RENDER-2D/WP14-review.md",
+        "checked": "0f75b03b6fea079a3206e9aecebfbdee3e4b9d5b",
+        "at": "2026-12-20T09:47:21Z"
       }
     },
     "WP15": {

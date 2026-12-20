@@ -1176,7 +1176,7 @@
     {
       "id": "WP14",
       "name": "A night street reads as night: lamps come on as an ember passes, a beam sweeps and lightning flashes, at a recorded cost, and a newcomer lights a level from the book alone",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The lamplit dark of Hollow Knight (the lumafly lamps of the Forgotten Crossroads, and Deepnest by lantern) for how light falls and glows: a dark that reads as night and not as a grey filter, pools of light with soft edges and no cast shadows, and sources that glow. The dark rooms of Celeste's Mirror Temple for pixel art that stays crisp inside the light. The references are for the light. They are not for the art, which is the builder's own and simple, and no shadow or normal map is asked. Judged in words, in the running scene, never against an image. Cost is recorded beside the same scene not lit, as the design's cost account defines.",
       "items": [
         {
@@ -1187,8 +1187,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP14/costs-mac-metal-c45e8ad1172b.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP14-review.md"
         },
         {
           "id": "WP14.2",
@@ -1198,8 +1198,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP14/costs-chrome-webgpu-a6b9dd0e0362.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP14-review.md"
         },
         {
           "id": "WP14.3",
@@ -1208,8 +1208,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP14/inspection-mac.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP14-review.md"
         },
         {
           "id": "WP14.4",
@@ -1218,8 +1218,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP14/inspection-chrome.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP14-review.md"
         },
         {
           "id": "WP14.5",
@@ -1228,8 +1228,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP14/reader/judgement.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP14-review.md"
         }
       ],
       "failed_reviews": 0,
