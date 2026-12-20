@@ -103,6 +103,21 @@ Coordinates, radii and nearest distances are bounded by 16,777,216 units in magn
 cell size is at least 1/16. Invalid inputs return named errors. Wide queries enumerate
 bodies with bounded work and the same order.
 
+## Rigid bodies
+
+`thrum_sim2d::bodies` steps circles and boxes that fall, bounce, slide, roll and rest.
+Register `Body` as a profile component and keep `Contacts`, each touching pair's points
+and impulses, in the game's authority resources, so the digest, the undo journal and a
+baseline cover it. A rule applies forces and impulses, then calls `BodyStep::step` with
+the bodies and their stable identities in any order; the step orders pairs by identity,
+so its result does not depend on slot or insertion order. It appends begin, press and
+end `ContactEvent`s in that order, with the impulse each pair exchanged in the tick.
+`Settings` holds the tick, four sub-steps, gravity and the report threshold; the
+sub-step count is part of the rule set. The step rebuilds its index every tick, calls
+no sine or cosine, and does nothing for a world with no body. Its constants assume
+units near a metre. `examples/bodies-2d` is the registered reference and
+[the design](plans/SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) says how it works.
+
 ## Record and reproduce
 
 The rule package's `conformance` table names its registered runner, sizes, vector file,

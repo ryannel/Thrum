@@ -7,7 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 repository = "https://github.com/ryannel/Thrum"
 exclude = ["/tests/", "/benches/", "/examples/"]
-description = "Deterministic derived circle queries"
+description = "Deterministic derived circle queries and 2D rigid bodies"
 autotests = false
 
 [lints]

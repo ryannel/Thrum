@@ -3,6 +3,7 @@
 # The workspace rule counts each (binary ID, case) that requires a device, once; the cases of a cut recorded in device-test-cuts.tsv count once together.
 crowd-2d-run::it	input_route::every_wire_value_and_both_sides_of_every_rounding_boundary	cpu	workspace	examples/crowd-2d-run/tests/input_route.rs
 crowd-2d-run::it	input_route::local_and_codec_frames_commit_the_retained_slice	cpu	workspace	examples/crowd-2d-run/tests/input_route.rs
+bodies-2d::it	retained::the_bodies_match_the_retained_corrected_timeline	cpu	workspace	examples/bodies-2d/tests/retained.rs
 crowd-2d::it	swept_hit::crossing_whole_enemy_hits_while_endpoint_misses	cpu	workspace	examples/crowd-2d/tests/swept_hit.rs
 crowd-2d::retained_slice	the_crowd_matches_the_retained_corrected_timeline	cpu	workspace	examples/crowd-2d/tests/retained_slice.rs
 crowd-sdk::it	retained::trace_slice_and_witnesses	cpu	workspace	examples/crowd-sdk/tests/retained.rs
@@ -2443,6 +2444,18 @@ thrum-sea::it	wgsl_records::a_changed_bound_record_cannot_escape_reflection	cpu	
 thrum-sea::it	wgsl_records::a_new_bound_record_cannot_escape_reflection	cpu	workspace	crates/thrum-sea/tests/wgsl_records.rs
 thrum-sea::it	wgsl_records::every_bound_struct_has_equal_host_layout	cpu	workspace	crates/thrum-sea/tests/wgsl_records.rs
 thrum-sim2d::allocations	warmed_calls_at_ten_thousand	cpu	workspace	crates/thrum-sim2d/tests/allocations.rs
+thrum-sim2d::it	bodies::motion::a_ball_with_full_bounce_keeps_its_rebound_for_ten_bounces	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::a_ball_with_half_bounce_rebounds_between_two_and_three_units	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::a_ball_with_no_bounce_rests_on_the_floor_and_does_not_rise	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::a_box_holds_on_a_twenty_degree_slope_with_friction_half	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::a_box_slides_down_a_twenty_degree_slope_with_friction_one_fifth	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::a_kinematic_box_pushes_a_ball_and_is_not_slowed	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::a_sliding_ball_comes_to_roll	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::an_impulse_at_a_corner_turns_a_box_the_way_the_lever_turns	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::each_pair_reports_begin_presses_and_end_in_pair_order	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::equal_balls_meeting_head_on_with_full_bounce_exchange_velocities	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::motion::the_order_bodies_are_added_in_does_not_change_any_body	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::world::a_rewound_world_and_one_from_a_baseline_step_as_the_straight_run	cpu	workspace	crates/thrum-sim2d/tests/bodies/world.rs
 thrum-sim2d::it	domain::limits_refuse_without_replacing_and_wide_queries_are_bounded	cpu	workspace	crates/thrum-sim2d/tests/domain.rs
 thrum-sim2d::it	oracle::generated_sequences_match_full_enumeration	cpu	workspace	crates/thrum-sim2d/tests/oracle.rs
 thrum-sim2d::it	predicates::hand_worked_closed_geometry	cpu	workspace	crates/thrum-sim2d/tests/predicates.rs

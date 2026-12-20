@@ -1,0 +1,27 @@
+[package]
+name = "bodies-2d-run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Native, browser and simulator conformance runner for the reference bodies"
+autotests = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+bodies-2d = { path = "../bodies-2d" }
+serde_json = "=1.0.154"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"
+
+# The binary holds no test, so the test runner neither builds nor starts it as one.
+[[bin]]
+name = "bodies-2d-run"
+path = "src/main.rs"
+test = false

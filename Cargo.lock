@@ -275,6 +275,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "bodies-2d"
+version = "0.1.0"
+dependencies = [
+ "thrum-core",
+ "thrum-sim2d",
+]
+
+[[package]]
+name = "bodies-2d-run"
+version = "0.1.0"
+dependencies = [
+ "bodies-2d",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
