@@ -678,7 +678,7 @@
     {
       "id": "WP10",
       "name": "Two small games try the proposed 2D body calls",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Godot's RigidBody2D and Unity's Rigidbody2D: a body is one component, a force is one call and a contact is one event. This work package proves call shape only. The systems game's ENGINE-FEEDBACK entry 1 says what one maker wrote by hand.",
       "items": [
         {
@@ -687,8 +687,8 @@
           "check": "python3 .orchestrate/evidence/SIM-2D/WP10/trial.py",
           "ask": "Can both programs give a thing a body and a shape, push it, read how hard two things met and keep the step in their own rule order, without naming a solver type, an index or an engine crate? Does a game with no body write anything new? The second answer must be no.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP10/WP10.1.md",
           "verdict": "",
           "review": ""
         }
