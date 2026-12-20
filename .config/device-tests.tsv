@@ -4166,3 +4166,11 @@ thrum-render	sprite::light::tests::lit_scene_cpu_light_record_has_the_shader_str
 thrum-render	sprite::light::tests::lit_scene_cpu_lit_sprite_shader_validates_alone_and_with_a_games_shader	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/light/tests.rs
 thrum-render::sprite_colour	lit::lit_scene_on_metal_meets_every_reading	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_colour.rs
 thrum-render::scene_2d	lighting::lighting_costs_nothing_unasked	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d.rs
+thrum-engine::it	camera_follow::a_damped_camera_settles_on_the_pose_within_a_second	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
+thrum-engine::it	camera_follow::a_following_camera_leaves_the_world_as_it_was	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
+thrum-engine::it	camera_follow::a_frame_function_that_moves_the_camera_changes_its_own_picture	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
+thrum-engine::it	camera_follow::a_replayed_recording_shows_the_camera_on_the_character_either_side_of_tick_200	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
+thrum-engine::it	camera_follow::a_teleport_and_a_replaced_character_show_their_new_place_at_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
+thrum-engine::it	camera_follow::an_undamped_camera_is_on_the_pose_between_ticks	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
+thrum-engine::it	camera_follow::the_first_picture_is_on_the_followed_entity_whatever_the_damping	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
+thrum-engine::it	camera_follow::a_trace_at_tick_200_reports_the_camera_on_the_character_before_and_after	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/camera_follow.rs
