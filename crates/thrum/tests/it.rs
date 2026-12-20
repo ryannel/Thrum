@@ -3,6 +3,7 @@
 use std::process::{Command, Output};
 
 mod arrivals;
+mod bodies2d;
 mod camera_follow;
 mod feature_closure;
 #[cfg(feature = "dev")]

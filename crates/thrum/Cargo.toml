@@ -178,6 +178,13 @@ bench = false
 doc = false
 
 [[bin]]
+name = "sdk-fixture-body-prefabs"
+path = "test-fixtures/body_prefabs.rs"
+test = false
+bench = false
+doc = false
+
+[[bin]]
 name = "sdk-fixture-undefined-prefab"
 path = "test-fixtures/undefined_prefab.rs"
 test = false

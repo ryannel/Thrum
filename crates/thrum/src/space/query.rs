@@ -358,7 +358,7 @@ impl Body {
 
 impl super::Collider2d {
     pub(crate) fn shape(self, centre: Vec2) -> Shape {
-        match self.geometry {
+        match self.geometry.queried() {
             Geometry::Circle(radius) => Shape::Circle {
                 centre: planar(centre),
                 radius: radius.0,
@@ -375,6 +375,7 @@ impl super::Collider2d {
                     radius: radius.0,
                 }
             }
+            Geometry::Polygon(..) => unreachable!("a queried polygon is its bounding circle"),
         }
     }
 }
@@ -1068,7 +1069,9 @@ impl Segment {
     }
 
     fn contact(self, other: Self) -> Result<Option<CircleContact>, QueryError> {
-        if let (Geometry::Circle(a), Geometry::Circle(b)) = (self.geometry, other.geometry) {
+        if let (Geometry::Circle(a), Geometry::Circle(b)) =
+            (self.geometry.queried(), other.geometry.queried())
+        {
             return sweep_circles(self.circle(a), other.circle(b));
         }
 
@@ -1121,10 +1124,11 @@ impl Segment {
 
 impl Geometry {
     pub(super) fn core(self) -> (Vec2, Num) {
-        match self {
+        match self.queried() {
             Self::Circle(radius) => (Vec2::ZERO, radius),
             Self::Rect(half) => (half, Num::ZERO),
             Self::Capsule(radius, half) => (vec2(0, half), radius),
+            Self::Polygon(..) => unreachable!("a queried polygon is its bounding circle"),
         }
     }
 }

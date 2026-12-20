@@ -406,6 +406,21 @@ impl<S: SceneType> Scene<S> {
         self.definition.space_cell = Some(cell_size);
     }
 
+    /// Set what the rigid-body step steps with: gravity, the report threshold and the
+    /// sub-steps. A scene that names `physics::step` and sets nothing gets gravity of 9.81
+    /// downward, four sub-steps and no threshold.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().physics2d(Physics2d::gravity(vec2(0, -2)).report_above(6));
+    /// ```
+    pub fn physics2d(&mut self, physics: crate::Physics2d) {
+        let physics: ValueRef = Arc::new(physics);
+        self.definition
+            .resources
+            .retain(|known| known.any().downcast_ref::<crate::Physics2d>().is_none());
+        self.definition.resources.push(physics);
+    }
+
     /// Describe the glyphs of maps loaded in this scene.
     ///
     /// ```
@@ -494,6 +509,7 @@ impl<S: SceneType> Scene<S> {
         if let Some(error) = self.definition.invalid.take() {
             return Err(error);
         }
+        crate::physics::complete_scene(&mut self.definition)?;
         let names = SceneNames {
             id: TypeId::of::<S>(),
             schema: S::SCHEMA_ID,

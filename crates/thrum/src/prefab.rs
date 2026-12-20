@@ -1289,6 +1289,15 @@ impl Prepared {
                 "Use finite components in the prefab definition.",
             ));
         }
+        let body = self.get::<crate::Body2d>().is_some();
+        if let Some(fault) = crate::physics::fault(body, self.get::<crate::Collider2d>()) {
+            return Err(Error::refused(
+                "T0251",
+                format!("prefab {}", self.name),
+                fault,
+                "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
+            ));
+        }
         Ok(())
     }
 

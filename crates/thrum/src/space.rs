@@ -43,11 +43,108 @@ impl Layer {
     }
 }
 
-#[derive(Data, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Geometry {
     Circle(Num),
     Rect(Vec2),
     Capsule(Num, Num),
+    /// A convex polygon's points about the entity, as given: `count` may exceed the eight
+    /// held, and the points may not be convex, so a body's startup check can name the fault.
+    Polygon([Vec2; MAX_POLYGON_POINTS], u8),
+}
+
+/// The most points a polygon collider holds.
+pub(crate) const MAX_POLYGON_POINTS: usize = 8;
+
+impl Geometry {
+    /// The radius of the circle about the centre that holds a polygon.
+    fn polygon_bound(points: &[Vec2]) -> Num {
+        points
+            .iter()
+            .fold(Num::ZERO, |far, point| far.max(point.length()))
+    }
+
+    /// The shape `Space2d` asks about: a polygon is the circle that bounds it.
+    pub(crate) fn queried(self) -> Self {
+        match self {
+            Self::Polygon(points, count) => Self::Circle(Self::polygon_bound(
+                &points[..usize::from(count).min(MAX_POLYGON_POINTS)],
+            )),
+            other => other,
+        }
+    }
+}
+
+// The collider's declaration is pinned: a polygon is a fourth kind, and the three kinds
+// before it keep the schema and the encoding they had, so no game's world digest moves.
+impl Data for Geometry {
+    const SCHEMA: &'static str = "thrum::space::GeometryCircle(Num) Rect(Vec2) Capsule(Num, Num)";
+    const SCHEMA_ID: u128 = crate::data::schema_id(
+        Self::SCHEMA,
+        &[
+            Num::SCHEMA_ID,
+            Vec2::SCHEMA_ID,
+            Num::SCHEMA_ID,
+            Num::SCHEMA_ID,
+        ],
+    );
+    const MAX_ENCODED_BYTES: usize = 4 + 1 + MAX_POLYGON_POINTS * 8;
+
+    fn same_encoding(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Circle(a), Self::Circle(b)) => a.same_encoding(b),
+            (Self::Rect(a), Self::Rect(b)) => a.same_encoding(b),
+            (Self::Capsule(a, b), Self::Capsule(c, d)) => a.same_encoding(c) && b.same_encoding(d),
+            (Self::Polygon(a, m), Self::Polygon(b, n)) => {
+                m == n && a.iter().zip(b).all(|(a, b)| a.same_encoding(b))
+            }
+            _ => false,
+        }
+    }
+
+    fn write(&self, writer: &mut crate::__derive::DataWriter<'_, '_>) {
+        match self {
+            Self::Circle(radius) => {
+                0_u32.write(writer);
+                radius.write(writer);
+            }
+            Self::Rect(half) => {
+                1_u32.write(writer);
+                half.write(writer);
+            }
+            Self::Capsule(radius, half) => {
+                2_u32.write(writer);
+                radius.write(writer);
+                half.write(writer);
+            }
+            Self::Polygon(points, count) => {
+                3_u32.write(writer);
+                count.write(writer);
+                for point in points {
+                    point.write(writer);
+                }
+            }
+        }
+    }
+
+    fn read(
+        reader: &mut crate::__derive::DataReader<'_, '_>,
+    ) -> std::result::Result<Self, crate::__derive::InvalidData> {
+        Ok(match u32::read(reader)? {
+            0 => Self::Circle(reader.field("0")?),
+            1 => Self::Rect(reader.field("0")?),
+            2 => Self::Capsule(reader.field("0")?, reader.field("1")?),
+            3 => {
+                let count: u8 = reader.field("count")?;
+                let mut points = [Vec2::ZERO; MAX_POLYGON_POINTS];
+                for point in &mut points {
+                    *point = reader.field("points")?;
+                }
+                Self::Polygon(points, count)
+            }
+            _ => return Err(crate::__derive::InvalidData),
+        })
+    }
 }
 
 /// A shape that detects contact in the plane.
@@ -112,6 +209,26 @@ impl Collider2d {
         }
     }
 
+    /// A convex polygon of three to eight points about the entity, in either winding. It
+    /// is a rigid body's shape only: a game that gives it no `Body2d`, more than eight
+    /// points or points that are not convex is refused at startup. `Space2d` finds it by
+    /// the circle that bounds it.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _wedge = Collider2d::polygon(&[vec2(-1, 0), vec2(1, 0), vec2(0, 1)]);
+    /// ```
+    pub fn polygon(points: &[Vec2]) -> Self {
+        let mut held = [Vec2::ZERO; MAX_POLYGON_POINTS];
+        for (slot, point) in held.iter_mut().zip(points) {
+            *slot = *point;
+        }
+        let count = u8::try_from(points.len()).unwrap_or(u8::MAX);
+        Self::new(Geometry::Polygon(held, count))
+    }
+
+    pub(crate) const fn offset_now(self) -> Vec2 {
+        self.offset
+    }
     /// Place the shape relative to its entity's origin.
     #[must_use]
     /// ```
@@ -233,10 +350,11 @@ impl Body {
     }
 
     fn circle(self, slot: u32) -> Circle {
-        let radius = match self.collider.geometry {
+        let radius = match self.collider.geometry.queried() {
             Geometry::Circle(radius) => radius,
             Geometry::Rect(half) => half.length().max(half.x.abs()).max(half.y.abs()),
             Geometry::Capsule(radius, half) => radius + half,
+            Geometry::Polygon(..) => unreachable!("a queried polygon is its bounding circle"),
         };
         Circle {
             slot,
@@ -553,6 +671,9 @@ impl<'t> SpaceColumns<'t> {
             Geometry::Rect(half) => Geometry::Rect(half * magnification),
             Geometry::Capsule(radius, half) => {
                 Geometry::Capsule(radius * magnification, half * magnification)
+            }
+            Geometry::Polygon(points, count) => {
+                Geometry::Polygon(points.map(|point| point * magnification), count)
             }
         };
         Some(Body {

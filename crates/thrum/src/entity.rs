@@ -708,6 +708,16 @@ impl Changes {
                 "Declare it in a rule signature or register it with Game::component::<T>().",
             ));
         }
+        for (_, birth) in &self.spawns {
+            if let Some(fault) = birth.body_fault() {
+                return Err(Error::refused(
+                    "T0251",
+                    rule,
+                    format!("spawned {fault}"),
+                    "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
+                ));
+            }
+        }
         let real_despawns = self
             .despawns
             .iter()
@@ -1019,6 +1029,25 @@ impl Birth {
         }
     }
 
+    /// What is wrong with a rigid body this spawn would make, if anything. A prefab's
+    /// faults are refused at startup, so only a tuple's are found here.
+    fn body_fault(&self) -> Option<String> {
+        let BirthValue::Tuple(value) = &self.value else {
+            return None;
+        };
+        let mut body = None;
+        let mut collider = None;
+        value.fields(&mut |field| {
+            if let Some(&found) = field.read().downcast_ref::<crate::Body2d>() {
+                body = Some(found);
+            }
+            if let Some(&found) = field.read().downcast_ref::<crate::Collider2d>() {
+                collider = Some(found);
+            }
+        });
+        crate::physics::fault(body.is_some(), collider)
+    }
+
     fn get<T: Component>(&self, staging: &Mutex<Staging>) -> Option<T> {
         let two = self.two.and_then(|pose| Pose::Two(pose).get());
         let three = self.three.and_then(|pose| Pose::Three(pose).get());
@@ -1052,14 +1081,30 @@ impl Birth {
         staging: &Mutex<Staging>,
     ) -> std::result::Result<(), RegisteredWorldError> {
         let poses = [self.two.map(Pose::Two), self.three.map(Pose::Three)];
+        // A rigid body meets its collider as it is born: its mass, shape, place and turn
+        // are set before any rule reads it.
+        let body = self
+            .get::<crate::Body2d>(staging)
+            .filter(|body| !body.is_shaped())
+            .and_then(|body| {
+                let collider = self.get::<crate::Collider2d>(staging)?;
+                let at = self
+                    .get::<Transform2d>(staging)
+                    .unwrap_or(Transform2d::ORIGIN);
+                Some(body.shaped_by(collider, at))
+            });
+        let body_column = Column::of::<crate::Body2d>();
         let at = |column: Column| {
-            poses
-                .iter()
-                .flatten()
-                .any(|pose| pose.column().key == column.key)
+            (body.is_some() && column.key == body_column.key)
+                || poses
+                    .iter()
+                    .flatten()
+                    .any(|pose| pose.column().key == column.key)
         };
         match &self.value {
-            BirthValue::Tuple(value) if self.two.is_none() && self.three.is_none() => {
+            BirthValue::Tuple(value)
+                if self.two.is_none() && self.three.is_none() && body.is_none() =>
+            {
                 value.fill(writer)?;
             }
             BirthValue::Tuple(value) => {
@@ -1080,7 +1125,10 @@ impl Birth {
                     })?;
                 }
                 let omitted = poses.map(|pose| pose.and_then(|pose| staging.index(pose.column())));
-                staging.fill(entity, writer, |index| omitted.contains(&Some(index)))?;
+                let body_index = body.and_then(|_| staging.index(body_column));
+                staging.fill(entity, writer, |index| {
+                    omitted.contains(&Some(index)) || body_index == Some(index)
+                })?;
             }
             BirthValue::Prefab(value) => {
                 if let Some(value) = value {
@@ -1090,6 +1138,9 @@ impl Birth {
         }
         for pose in poses.into_iter().flatten() {
             pose.fill(writer)?;
+        }
+        if let Some(body) = body {
+            writer.add(Stored(body))?;
         }
         if let Some(player) = self.player {
             writer.add(Stored(player))?;

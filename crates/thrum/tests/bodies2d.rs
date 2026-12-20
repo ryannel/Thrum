@@ -1,0 +1,912 @@
+//! SIM-2D WP13.1: rigid bodies through the SDK's public names, with no window. Each test
+//! names the claim of WP13.1 it proves.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "rules take their parameters by value"
+)]
+use thrum::prelude::*;
+use thrum::{NewGame, RulesModule, TestGame};
+
+fn tick_no(number: u64) -> TickNumber {
+    Tick::test(number).number()
+}
+
+const RATE: u32 = 60;
+const RATE_I: i32 = 60;
+
+/// A game with the tests' marker components registered.
+fn marked(name: &str) -> NewGame {
+    Game::new(name)
+        .component::<Probe>()
+        .component::<Other>()
+        .component::<Lift>()
+        .component::<Pile>()
+        .component::<Score>()
+}
+
+#[derive(Component)]
+struct Probe;
+
+#[derive(Component)]
+struct Other;
+
+#[derive(Component)]
+struct Lift;
+
+#[derive(Component)]
+struct Pile;
+
+/// What a rule did to the probe before the step, chosen by the test.
+#[derive(Resource, Default)]
+struct Poke(u8);
+
+/// What rules after the step saw.
+#[derive(Resource, Default)]
+struct Seen {
+    masses: List<Num, 8>,
+    began: u32,
+    pressed: u32,
+    ended: u32,
+    level: u32,
+    bad_press: u32,
+    presses_this_tick: u32,
+    most_presses_a_tick: u32,
+    written: Vec2,
+    written_turn: Angle,
+    found: u32,
+}
+
+fn floor() -> impl Spawn {
+    (
+        Transform2d::at(0, -0.5),
+        Body2d::fixed(),
+        Collider2d::rect(60, 1),
+    )
+}
+
+fn ball(x: impl Into<Num>, y: impl Into<Num>) -> impl Spawn {
+    (
+        Transform2d::at(x, y),
+        Body2d::dynamic(),
+        Collider2d::circle(0.5),
+        Probe,
+    )
+}
+
+fn start(scene: impl Fn(&mut Scene) + Send + Sync + 'static) -> TestGame {
+    marked("Bodies")
+        .tick_rate(RATE)
+        .resource(Seen::default())
+        .resource(Poke::default())
+        .scene(move |s: &mut Scene| scene(s))
+        .test()
+        .expect("the game starts")
+}
+
+fn steps(game: &mut TestGame, ticks: u32) {
+    for _ in 0..ticks {
+        game.step().expect("a tick");
+    }
+}
+
+fn probe(game: &TestGame) -> Entity {
+    game.single::<With<Probe>>().expect("one probe")
+}
+
+fn at(game: &TestGame, entity: Entity) -> Transform2d {
+    game.get::<Transform2d>(entity).expect("a transform")
+}
+
+fn body(game: &TestGame, entity: Entity) -> Body2d {
+    game.get::<Body2d>(entity).expect("a body")
+}
+
+fn near(a: Num, b: Num, within: f32) -> bool {
+    (a - b).abs() <= num(within)
+}
+
+/// The velocity and place the fixture printed after a second of a ball prefab's fall.
+fn fallen(case: &str) -> [f32; 4] {
+    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-body-prefabs"), &[case]);
+    let text = String::from_utf8_lossy(&output.stdout)
+        .replace("Num(Number(", "")
+        .replace("))", "");
+    let words: Vec<f32> = text
+        .split_whitespace()
+        .filter_map(|word| word.parse().ok())
+        .collect();
+    words
+        .try_into()
+        .unwrap_or_else(|_| panic!("{case}: {text}"))
+}
+
+// (1) A prefab with a dynamic body and a circle falls under 9.81 downward by default, falls
+// as scene.physics2d says, and stays where it was spawned when the scene does not name the
+// step. The prefab lives in its own fixture, because a prefabs! block binds every game of
+// the binary it is in.
+#[test]
+fn a_body_falls_by_the_default_by_the_scene_and_not_without_the_step() {
+    let [vx, vy, _, y] = fallen("fall-default");
+    assert!(vx == 0.0 && (vy + 9.81).abs() < 0.01, "{vx} {vy}");
+    assert!(y < 6.0, "{y}");
+    let [vx, vy, _, _] = fallen("fall-scene");
+    assert!(
+        (vx - 1.0).abs() < 0.01 && (vy + 2.0).abs() < 0.01,
+        "{vx} {vy}"
+    );
+    assert_eq!(fallen("no-step"), [0.0, 0.0, 0.0, 10.0]);
+}
+
+fn poke(mut bodies: Query<'_, (&mut Body2d, &Transform2d), With<Probe>>, poke: Res<'_, Poke>) {
+    for (body, at) in &mut bodies {
+        let top = at.position + vec2(0, 0.5);
+        match poke.0 {
+            1 => body.set_velocity(vec2(3, 0)),
+            2 => body.set_spin(1),
+            3 => body.push(vec2(60, 0)),
+            4 => body.push_at(vec2(60, 0), top),
+            5 => body.impulse(vec2(1, 0)),
+            6 => body.impulse_at(vec2(1, 0), top),
+            7 => body.accelerate(vec2(60, 0)),
+            _ => {}
+        }
+    }
+}
+
+fn accelerate_all(mut bodies: Query<'_, &mut Body2d>) {
+    for body in &mut bodies {
+        body.accelerate(vec2(5, 0));
+    }
+}
+
+fn listen(contacts: Events<'_, Contact2d>, mut seen: ResMut<'_, Seen>) {
+    seen.presses_this_tick = 0;
+    for contact in contacts.read() {
+        if contact.b.is_none() {
+            seen.level += 1;
+        }
+        match contact.kind {
+            ContactKind::Began => seen.began += 1,
+            ContactKind::Pressed => {
+                seen.pressed += 1;
+                seen.presses_this_tick += 1;
+                if contact.impulse <= num(0.5) {
+                    seen.bad_press += 1;
+                }
+            }
+            ContactKind::Ended => seen.ended += 1,
+        }
+    }
+    seen.most_presses_a_tick = seen.most_presses_a_tick.max(seen.presses_this_tick);
+}
+
+// (2) Each change a rule makes before the step acts in that tick's step; one acceleration
+// gives two masses one velocity; a rule after the step reads that tick's contacts.
+#[test]
+fn a_rule_before_the_step_moves_the_body_in_that_tick() {
+    let run = |choice: u8| {
+        let mut game = marked("Pokes")
+            .tick_rate(RATE)
+            .resource(Poke(choice))
+            .scene(|scene: &mut Scene| {
+                scene.physics2d(Physics2d::gravity(Vec2::ZERO));
+                scene.on_enter(|mut entities: Entities<'_>| {
+                    entities.spawn(ball(0, 10));
+                });
+                scene.rules((poke, physics::step));
+            })
+            .test()
+            .expect("starts");
+        game.step().expect("a tick");
+        at(&game, probe(&game))
+    };
+    let still = run(0);
+    assert_eq!(still.position, vec2(0, 10));
+    for choice in 1..=7 {
+        let moved = run(choice);
+        assert!(
+            !(moved.position == still.position && moved.turn == still.turn),
+            "change {choice} did not act in its tick"
+        );
+    }
+    let spun = run(2);
+    assert_ne!(spun.turn, still.turn, "a set spin turns the body");
+    let off = run(4);
+    assert_ne!(off.turn, still.turn, "a force at a point turns the body");
+
+    let mut game = marked("Masses")
+        .tick_rate(RATE)
+        .scene(|scene: &mut Scene| {
+            scene.physics2d(Physics2d::gravity(Vec2::ZERO));
+            scene.on_enter(|mut entities: Entities<'_>| {
+                entities.spawn((
+                    Transform2d::at(0, 0),
+                    Body2d::dynamic().density(1),
+                    Collider2d::circle(0.3),
+                    Probe,
+                ));
+                entities.spawn((
+                    Transform2d::at(5, 0),
+                    Body2d::dynamic().density(7),
+                    Collider2d::rect(2, 1),
+                    Other,
+                ));
+            });
+            scene.rules((accelerate_all, physics::step));
+        })
+        .test()
+        .expect("starts");
+    steps(&mut game, 10);
+    let light = body(&game, probe(&game));
+    let heavy = body(&game, game.single::<With<Other>>().expect("other"));
+    assert!(heavy.mass_now() > light.mass_now() * 10);
+    assert_eq!(light.velocity(), heavy.velocity());
+    assert!(light.velocity().x > 0);
+
+    let mut game = start(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn(floor());
+            entities.spawn(ball(0, 2));
+        });
+        scene.rules((physics::step, listen));
+    });
+    let mut landed = false;
+    for _ in 0..120 {
+        let before = at(&game, probe(&game)).position.y;
+        game.step().expect("a tick");
+        let after: Seen = game.resource().expect("seen");
+        if !landed && after.began >= 1 {
+            // The rule after the step read the contact in the tick the ball reached the floor.
+            landed = true;
+            assert!(before > num(0.5) && at(&game, probe(&game)).position.y < num(0.6));
+        }
+    }
+    assert!(landed, "the ball landed and a rule read it");
+}
+
+fn spawn_mixed(mut entities: Entities<'_>, tick: Tick) {
+    if tick.number() == tick_no(1) {
+        entities.spawn((
+            Transform2d::at(0, 0),
+            Body2d::dynamic().density(2),
+            Collider2d::circle(0.5),
+            Probe,
+        ));
+        entities.spawn((
+            Transform2d::at(3, 0),
+            Body2d::dynamic().mass(70),
+            Collider2d::capsule(0.4, 1.8),
+            Other,
+        ));
+    }
+}
+
+fn read_masses(bodies: Query<'_, &Body2d>, mut seen: ResMut<'_, Seen>) {
+    if seen.masses.is_empty() {
+        for body in &bodies {
+            let _ = seen.masses.push(body.mass_now());
+        }
+    }
+}
+
+// (3) A body's mass is known in the tick it was spawned, before any step.
+#[test]
+fn a_body_knows_its_mass_in_the_tick_it_was_spawned() {
+    let mut game = start(|scene| scene.rules((spawn_mixed, read_masses, physics::step)));
+    game.step().expect("a tick");
+    let seen: Seen = game.resource().expect("seen");
+    let masses: Vec<Num> = seen.masses.iter().copied().collect();
+    assert_eq!(masses.len(), 2, "{masses:?}");
+    let disc = num(std::f32::consts::PI) * num(0.25) * 2;
+    assert!(masses.iter().any(|&m| near(m, disc, 0.001)), "{masses:?}");
+    assert!(masses.contains(&Num::from(70)), "{masses:?}");
+}
+
+const STONE: Layer = Layer::new("stone");
+
+#[derive(Content)]
+struct Map(Tilemap);
+
+fn shapes() -> [Collider2d; 4] {
+    [
+        Collider2d::circle(0.5),
+        Collider2d::rect(1, 0.8),
+        Collider2d::capsule(0.3, 1.2),
+        Collider2d::polygon(&[
+            vec2(-0.6, -0.3),
+            vec2(0.6, -0.3),
+            vec2(0.7, 0.1),
+            vec2(0, 0.5),
+            vec2(-0.7, 0.1),
+        ]),
+    ]
+}
+
+/// One body of each shape over a solid piece (x = -10), a one-way piece (x = 0) and a
+/// fixed body (x = 10), every top at y = 0.
+fn grounds(mut entities: Entities<'_>, mut level: LevelMut2d<'_>, maps: Content<'_, Map>) {
+    level.add_rect(Rect::new(vec2(-14, -1), vec2(-6, 0)), STONE);
+    level.add_tiles(&maps.get(test_id("ledge")).0, vec2(-4, -1));
+    entities.spawn((
+        Transform2d::at(10, -0.5),
+        Body2d::fixed(),
+        Collider2d::rect(8, 1),
+    ));
+    for (ground, x) in (0_u32..).zip([-10, 0, 10]) {
+        for (index, shape) in (0_i32..).zip(shapes()) {
+            let place = Num::from(x) + Num::from(index * 2 - 3);
+            entities.spawn((
+                Transform2d::at(place, 1.5),
+                Body2d::dynamic(),
+                shape,
+                Probe,
+                Score(ground * 4 + index.unsigned_abs()),
+            ));
+        }
+    }
+}
+
+#[derive(Component)]
+struct Score(u32);
+
+// (4) Every shape comes to rest on a solid piece, a one-way piece and a fixed body,
+// neither passing through nor rising again.
+#[test]
+fn each_shape_rests_on_the_level_a_ledge_and_a_fixed_body() {
+    let mut game = marked("Grounds")
+        .tick_rate(RATE)
+        .scene(|scene: &mut Scene| {
+            scene.tiles(Tileset::new("ledge").one_way('=', STONE));
+            scene.on_enter(grounds);
+            scene.rules(physics::step);
+        })
+        .test_setup()
+        .with_content("ledge", Map(Tilemap::from_rows(["========"])))
+        .start()
+        .expect("starts");
+    let probes: Vec<Entity> = game
+        .run(|query: Query<'_, Entity, With<Probe>>| query.iter().collect::<Vec<_>>())
+        .expect("probes");
+    assert_eq!(probes.len(), 12);
+    let mut lowest = vec![num(10.0); probes.len()];
+    let mut late = vec![Num::ZERO; probes.len()];
+    for tick in 0..240 {
+        game.step().expect("a tick");
+        for (index, &entity) in probes.iter().enumerate() {
+            let y = at(&game, entity).position.y;
+            lowest[index] = lowest[index].min(y);
+            if tick == 179 {
+                late[index] = y;
+            }
+        }
+    }
+    for (index, &entity) in probes.iter().enumerate() {
+        let end = at(&game, entity).position.y;
+        let moving = body(&game, entity).velocity().length();
+        assert!(
+            lowest[index] > num(0.2),
+            "body {index} passed through: {lowest:?}"
+        );
+        assert!(
+            end > num(0.2) && end < num(1.0),
+            "body {index} rests at {end:?}"
+        );
+        assert!(moving < num(0.05), "body {index} still moves {moving:?}");
+        assert!(
+            (end - late[index]).abs() < num(0.005),
+            "body {index} rose or crept: {:?} then {end:?}",
+            late[index]
+        );
+    }
+}
+
+fn run_lift(mut lifts: Query<'_, &mut Body2d, With<Lift>>) {
+    for body in &mut lifts {
+        body.set_velocity(vec2(2, 0));
+    }
+}
+
+fn write_lift(mut lifts: Query<'_, &mut Transform2d, With<Lift>>, mut seen: ResMut<'_, Seen>) {
+    for at in &mut lifts {
+        at.position += vec2(num(2.0) / Num::from(RATE_I), 0);
+        at.turn = at.turn + Angle::degrees(0.25);
+        seen.written = at.position;
+        seen.written_turn = at.turn;
+    }
+}
+
+fn pushers(mut entities: Entities<'_>) {
+    entities.spawn(floor());
+    entities.spawn((
+        Transform2d::at(-3, 0.5),
+        Body2d::kinematic(),
+        Collider2d::rect(1, 1),
+        Lift,
+    ));
+    entities.spawn((
+        Transform2d::at(0, 0.5),
+        Body2d::dynamic().density(3),
+        Collider2d::rect(1, 1),
+        Probe,
+    ));
+}
+
+// (5) A kinematic body moved by its velocity, and one moved by writing its transform, each
+// push a dynamic body and are not slowed; the second ends where the rule wrote it.
+#[test]
+fn kinematic_bodies_push_and_a_written_one_ends_where_it_was_put() {
+    for written in [false, true] {
+        let mut game = start(move |scene| {
+            scene.on_enter(pushers);
+            if written {
+                scene.rules((write_lift, physics::step));
+            } else {
+                scene.rules((run_lift, physics::step));
+            }
+        });
+        let lift = game.single::<With<Lift>>().expect("lift");
+        for tick in 1..=180_i32 {
+            game.step().expect("a tick");
+            let place = at(&game, lift);
+            if written {
+                let seen: Seen = game.resource().expect("seen");
+                assert!(place.position == seen.written, "tick {tick}");
+                assert_eq!(place.turn, seen.written_turn, "tick {tick}");
+            } else {
+                let expected = num(-3.0) + num(2.0) * Num::from(tick) / Num::from(RATE_I);
+                assert!(
+                    near(place.position.x, expected, 0.001),
+                    "the lift was slowed: {:?} at tick {tick}",
+                    place.position
+                );
+            }
+        }
+        let crate_at = at(&game, probe(&game)).position;
+        let lift_at = at(&game, lift).position;
+        assert!(crate_at.x > num(2.0), "the crate was pushed: {crate_at:?}");
+        assert!(
+            crate_at.x - lift_at.x > num(0.9),
+            "the crate is not inside the lift"
+        );
+    }
+}
+
+fn shove(mut bodies: Query<'_, (&mut Body2d, &Transform2d), With<Probe>>, tick: Tick) {
+    for (body, at) in &mut bodies {
+        if tick.number() < tick_no(30) {
+            body.push_at(vec2(1500, 0), at.position + vec2(0, 0.8));
+        }
+    }
+}
+
+fn striker(mut entities: Entities<'_>, tick: Tick, bodies: Query<'_, &Transform2d, With<Probe>>) {
+    if tick.number() == tick_no(40) {
+        for at in &bodies {
+            entities.spawn((
+                Transform2d::at(at.position.x - 2, at.position.y + 0.6),
+                Body2d::dynamic().density(4).moving(vec2(25, 0)),
+                Collider2d::circle(0.2),
+            ));
+        }
+    }
+}
+
+// (6) An upright capsule pushed at its top and struck off its centre keeps its turn; the
+// same capsule without upright turns.
+#[test]
+fn an_upright_character_keeps_its_turn() {
+    for upright in [true, false] {
+        let mut game = start(move |scene| {
+            scene.on_enter(move |mut entities: Entities<'_>| {
+                entities.spawn(floor());
+                let body = Body2d::dynamic().mass(70).friction(0.9);
+                let body = if upright { body.upright() } else { body };
+                entities.spawn((
+                    Transform2d::at(0, 0.9),
+                    body,
+                    Collider2d::capsule(0.4, 1.8),
+                    Probe,
+                ));
+            });
+            scene.rules((shove, striker, physics::step));
+        });
+        steps(&mut game, 150);
+        let worker = at(&game, probe(&game));
+        assert!(worker.position.x > num(0.3), "{worker:?}");
+        if upright {
+            assert_eq!(worker.turn, Angle::ZERO, "an upright body keeps its turn");
+            assert_eq!(body(&game, probe(&game)).spin(), Num::ZERO);
+        } else {
+            assert_ne!(worker.turn, Angle::ZERO, "a free capsule turns");
+        }
+    }
+}
+
+fn lift_ball(mut bodies: Query<'_, &mut Body2d, With<Probe>>, tick: Tick) {
+    if tick.number() == tick_no(100) {
+        for body in &mut bodies {
+            body.set_velocity(vec2(0, 8));
+        }
+    }
+}
+
+// (7) A pair gives one Began, one Pressed each tick its impulse is above the threshold,
+// and one Ended; a contact with the level names one entity; no threshold, no Pressed.
+#[test]
+fn contacts_begin_press_and_end_and_name_their_entities() {
+    for threshold in [true, false] {
+        let mut game = start(move |scene| {
+            if threshold {
+                scene.physics2d(Physics2d::default().report_above(0.5));
+            }
+            scene.on_enter(|mut entities: Entities<'_>, mut level: LevelMut2d<'_>| {
+                entities.spawn(floor());
+                entities.spawn(ball(0, 2));
+                entities.spawn(ball(10, 2));
+                level.add_rect(Rect::new(vec2(8, -1), vec2(12, 0.2)), STONE);
+            });
+            scene.rules((lift_ball, physics::step, listen));
+        });
+        let ground = game
+            .run(|q: Query<'_, Entity, Without<Probe>>| q.iter().next())
+            .expect("query")
+            .expect("floor");
+        let mut events = Vec::new();
+        for _ in 0..200 {
+            game.step().expect("a tick");
+            events.extend(game.events::<Contact2d>());
+        }
+        let seen: Seen = game.resource().expect("seen");
+        assert!(seen.began >= 2, "{}", seen.began);
+        assert!(seen.level >= 1, "a level contact names one entity");
+        assert_eq!(seen.bad_press, 0, "every press is above the threshold");
+        assert!(
+            seen.most_presses_a_tick <= 2,
+            "one press a pair a tick: {}",
+            seen.most_presses_a_tick
+        );
+        if threshold {
+            assert!(seen.pressed > 0);
+        } else {
+            assert_eq!(seen.pressed, 0, "no threshold, no press");
+        }
+        assert!(seen.ended >= 2, "the lifted balls end their contacts");
+        let first = events
+            .iter()
+            .find(|c| c.kind == ContactKind::Began && c.involves(ground))
+            .expect("a ball met the floor");
+        assert!(first.b.is_some());
+        assert!(first.speed > 0 && first.normal.length() > num(0.99));
+        assert!(first.other(ground).is_some());
+        let level = events
+            .iter()
+            .find(|c| c.kind == ContactKind::Began && c.b.is_none())
+            .expect("a ball met the level");
+        assert_eq!(level.entities().count(), 1);
+        assert!(level.point.x > num(9.0));
+    }
+}
+
+fn roll(mut entities: Entities<'_>) {
+    entities.spawn(floor());
+    entities.spawn((
+        Transform2d::at(0, 0.5),
+        Body2d::dynamic().friction(0.8).moving(vec2(3, 0)),
+        Collider2d::circle(0.5),
+        Sprite::named("ball"),
+        Probe,
+    ));
+}
+
+// (8) After the step the entity's transform holds the body's place and turn: a rolling ball
+// turns the way it rolls, and the test screen shows its sprite there.
+#[test]
+fn a_rolling_ball_turns_the_way_it_rolls_on_screen() {
+    let mut game = marked("Roll")
+        .tick_rate(RATE)
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera2d::exactly(40.0, 20.0));
+            scene.on_enter(roll);
+            scene.rules(physics::step);
+        })
+        .test()
+        .expect("starts");
+    steps(&mut game, 20);
+    let ball = probe(&game);
+    let place = at(&game, ball);
+    let spin = body(&game, ball).spin();
+    assert!(spin < 0, "rolling right turns clockwise: {spin:?}");
+    assert!(place.position.x > num(0.5));
+    assert!(place.turn != Angle::ZERO);
+    game.screen().picture(true).expect("a picture");
+    let look = game.screen().sprite_look(ball).expect("the ball's sprite");
+    // The picture adds no turn of its own, so the sprite is drawn at the entity's world
+    // place and turn, which are the body's.
+    assert_eq!(look.turn, 0.0);
+    let drawn = game
+        .run(move |family: Family<'_>| family.world2d(ball))
+        .expect("the world place");
+    assert!(drawn.same_encoding(&place), "{drawn:?} against {place:?}");
+}
+
+fn teleport(mut bodies: Query<'_, &mut Transform2d, With<Probe>>, tick: Tick) {
+    if tick.number() == tick_no(10) {
+        for at in &mut bodies {
+            at.position = vec2(20, 5);
+        }
+    }
+}
+
+// (9) A rule's write to a dynamic body's transform puts the body there with its velocity.
+#[test]
+fn writing_a_dynamic_body_transform_teleports_it_with_its_velocity() {
+    let mut game = start(|scene| {
+        scene.physics2d(Physics2d::gravity(Vec2::ZERO));
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((
+                Transform2d::at(0, 0),
+                Body2d::dynamic().moving(vec2(3, 1)),
+                Collider2d::circle(0.5),
+                Probe,
+            ));
+        });
+        scene.rules((teleport, physics::step));
+    });
+    steps(&mut game, 10);
+    let ball = probe(&game);
+    let place = at(&game, ball).position;
+    let expected = vec2(20, 5) + vec2(3, 1) / Num::from(RATE_I);
+    assert!(
+        (place - expected).length() < num(0.0001),
+        "{place:?} against {expected:?}"
+    );
+    assert_eq!(body(&game, ball).velocity(), vec2(3, 1));
+}
+
+fn flip(mut physics: ResMut<'_, Physics2d>, tick: Tick) {
+    if tick.number() == tick_no(30) {
+        physics.set_gravity(vec2(0, 9.81));
+    }
+}
+
+// (10) A rule changes gravity through the one Physics2d; a body with no share of gravity
+// does not fall.
+#[test]
+fn a_rule_changes_gravity_and_a_body_without_a_share_floats() {
+    let mut game = start(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn(ball(0, 10));
+            entities.spawn((
+                Transform2d::at(5, 10),
+                Body2d::dynamic().gravity_scale(0),
+                Collider2d::circle(0.5),
+                Other,
+            ));
+        });
+        scene.rules((flip, physics::step));
+    });
+    steps(&mut game, 90);
+    assert!(body(&game, probe(&game)).velocity().y > num(2.0));
+    let floater = game.single::<With<Other>>().expect("floater");
+    assert_eq!(at(&game, floater).position, vec2(5, 10));
+    let gravity: Physics2d = game.resource().expect("physics");
+    assert_eq!(gravity.gravity_now(), vec2(0, 9.81));
+}
+
+fn pile(mut entities: Entities<'_>) {
+    entities.spawn(floor());
+    for level in 0..3 {
+        entities.spawn((
+            Transform2d::at(0, Num::from(level) + num(0.5)),
+            Body2d::dynamic(),
+            Collider2d::rect(1, 1),
+            Pile,
+        ));
+    }
+}
+
+fn borrow_all(mut bodies: Query<'_, &mut Body2d>, mut seen: ResMut<'_, Seen>) {
+    for body in &mut bodies {
+        if body.asleep() {
+            seen.found += 0;
+        }
+    }
+}
+
+fn stir(
+    mut bodies: Query<'_, (&mut Body2d, &mut Transform2d), With<Pile>>,
+    poke: Res<'_, Poke>,
+    mut seen: ResMut<'_, Seen>,
+) {
+    if poke.0 == 0 || seen.found == 1 {
+        return;
+    }
+    if let Some((body, at)) = bodies.iter_mut().last() {
+        if !body.asleep() {
+            return;
+        }
+        seen.found = 1;
+        match poke.0 {
+            1 => body.set_velocity(vec2(0.1, 0)),
+            2 => body.set_spin(0.05),
+            3 => body.push(vec2(1, 0)),
+            4 => body.impulse(vec2(0.1, 0)),
+            5 => body.accelerate(vec2(1, 0)),
+            6 => body.wake(),
+            _ => at.position += vec2(0.01, 0),
+        }
+    }
+}
+
+// (11) A sleeping pile stays asleep under a rule that borrows every body mutably, and each
+// call, and a write to a transform, wakes the whole island.
+#[test]
+fn a_borrow_leaves_a_pile_asleep_and_a_call_wakes_it_whole() {
+    let asleep = |game: &mut TestGame| {
+        game.run(|q: Query<'_, &Body2d, With<Pile>>| {
+            q.iter().map(Body2d::asleep).collect::<Vec<_>>()
+        })
+        .expect("query")
+    };
+    let mut game = start(|scene| {
+        scene.on_enter(pile);
+        scene.rules((borrow_all, physics::step));
+    });
+    steps(&mut game, 240);
+    assert_eq!(asleep(&mut game), [true; 3], "the pile slept");
+    let digest_tick = game.digest();
+    let _ = digest_tick;
+    steps(&mut game, 120);
+    assert_eq!(asleep(&mut game), [true; 3], "a borrow wakes nothing");
+
+    for call in 1..=7_u8 {
+        let mut game = marked("Stir")
+            .tick_rate(RATE)
+            .resource(Seen::default())
+            .resource(Poke(call))
+            .scene(|scene: &mut Scene| {
+                scene.on_enter(pile);
+                scene.rules((stir, physics::step));
+            })
+            .test()
+            .expect("starts");
+        let mut woke = false;
+        for _ in 0..400 {
+            let seen: Seen = game.resource().expect("seen");
+            let before = seen.found;
+            game.step().expect("a tick");
+            let seen: Seen = game.resource().expect("seen");
+            if before == 0 && seen.found == 1 {
+                assert_eq!(
+                    asleep(&mut game),
+                    [false; 3],
+                    "call {call} woke the whole island"
+                );
+                woke = true;
+                break;
+            }
+        }
+        assert!(woke, "call {call}: the pile never slept");
+    }
+}
+
+fn find(space: Space2d<'_>, mut seen: ResMut<'_, Seen>) {
+    seen.found = u32::try_from(space.within(vec2(0, 0), 0.1).count()).expect("few");
+}
+
+// (12) A collider with no body is found by Space2d, is not moved and stops no body.
+#[test]
+fn a_collider_without_a_body_detects_and_never_pushes() {
+    let mut game = start(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((Transform2d::at(0, 0), Collider2d::rect(4, 1), Other));
+            entities.spawn(ball(0, 3));
+        });
+        scene.rules((physics::step, find));
+    });
+    steps(&mut game, 90);
+    let seen: Seen = game.resource().expect("seen");
+    assert!(seen.found >= 1, "Space2d finds the sensor");
+    let sensor = game.single::<With<Other>>().expect("sensor");
+    assert_eq!(at(&game, sensor).position, Vec2::ZERO);
+    assert!(
+        at(&game, probe(&game)).position.y < num(-3.0),
+        "the ball fell through"
+    );
+}
+
+fn spawn_loose(mut entities: Entities<'_>) {
+    entities.spawn((Transform2d::at(0, 0), Body2d::dynamic()));
+}
+
+// (13) A body that cannot be made is refused at startup by its prefab's name, and a rule's
+// spawn of a body with no collider refuses the tick and names the rule.
+#[test]
+fn a_body_that_cannot_be_made_is_refused_by_name() {
+    let binary = env!("CARGO_BIN_EXE_sdk-fixture-body-prefabs");
+    let sound = crate::fixture(binary, &["sound"]);
+    assert!(String::from_utf8_lossy(&sound.stdout).contains("started"));
+    for (case, prefab, fault) in [
+        ("no-collider", "loose", "no Collider2d"),
+        ("offset", "shifted", "offset"),
+        ("nine", "nonagon", "9 points"),
+        ("concave", "dented", "polygon"),
+        ("polygon-alone", "bodiless", "no Body2d"),
+    ] {
+        let output = crate::fixture(binary, &[case]);
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(text.contains("T0251"), "{case}: {text}");
+        assert!(text.contains(prefab), "{case} names its prefab: {text}");
+        assert!(text.contains(fault), "{case}: {text}");
+    }
+    let mut game = start(|scene| scene.rules((spawn_loose, physics::step)));
+    let error = game.step().expect_err("the spawn is refused").to_string();
+    assert!(error.contains("T0251"), "{error}");
+    assert!(error.contains("spawn_loose"), "names the rule: {error}");
+}
+
+/// The recorded game's rules, in the rules module a recording needs.
+mod recorded {
+    use super::*;
+
+    pub(super) fn pile(mut entities: Entities<'_>) {
+        entities.spawn(floor());
+        for level in 0..3 {
+            entities.spawn((
+                Transform2d::at(0, Num::from(level) + num(0.5)),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+            ));
+        }
+    }
+
+    pub(super) fn hit_pile(mut entities: Entities<'_>, tick: Tick) {
+        if tick.number() == Tick::test(60).number() {
+            entities.spawn((
+                Transform2d::at(-6, 1.5),
+                Body2d::dynamic().density(3).moving(vec2(12, 2)),
+                Collider2d::circle(0.4),
+            ));
+        }
+    }
+}
+
+fn bodies_game() -> Game {
+    Game::new("Recorded bodies")
+        .tick_rate(RATE)
+        .add(RulesModule::declared(
+            module_path!(),
+            "crate::bodies2d::recorded",
+            Some("bodies"),
+            None,
+            (None, None, "it", None),
+        ))
+        .scene(|scene: &mut Scene| {
+            scene.physics2d(Physics2d::default().report_above(1));
+            scene.on_enter(recorded::pile);
+            scene.rules((recorded::hit_pile, physics::step));
+        })
+}
+
+// (14) A recorded run of a game of bodies replays to the same world at every tick.
+#[test]
+fn a_recorded_run_of_bodies_replays_tick_for_tick() {
+    let mut game = bodies_game().test().expect("starts");
+    game.start_recording().expect("records");
+    let mut digests = Vec::new();
+    for _ in 0..240 {
+        game.step().expect("a tick");
+        digests.push(game.digest());
+    }
+    let run = game.finish_recording().expect("a recording");
+    let recorded: Vec<u64> = run.digests().map(|(_, digest)| digest).collect();
+    assert!(recorded.len() >= 240);
+    let replayed = bodies_game()
+        .play_run(run)
+        .expect("replays without diverging");
+    assert_eq!(replayed.digest(), *digests.last().expect("ticks"));
+    assert!(
+        recorded.ends_with(&digests),
+        "the recording holds every tick's digest"
+    );
+}

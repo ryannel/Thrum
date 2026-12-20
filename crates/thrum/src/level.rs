@@ -461,6 +461,15 @@ pub struct Level2d<'t> {
 }
 
 impl<'t> Level2d<'t> {
+    /// Every solid piece on every layer, in the level's built order, with whether it is
+    /// one-way: what the rigid-body step meets as static shapes.
+    pub(crate) fn fixed_shapes(&self) -> impl Iterator<Item = (Shape, bool)> + 't {
+        self.built
+            .solids
+            .iter()
+            .map(|fixed| (fixed.shape, fixed.one_way))
+    }
+
     pub(crate) const fn view(
         built: &'t Built,
         count: usize,

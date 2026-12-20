@@ -573,6 +573,11 @@ impl Signature {
                 | Parameter::ConfirmedOnly(_)
                 | Parameter::SpawnIdentity(_)
                 | Parameter::GlyphIdentity(_) => parameter.name(),
+                Parameter::Character(_, column, _)
+                    if column.key == Column::of::<crate::Body2d>().key =>
+                {
+                    "Body2d (a rigid body is confirmed state and is not run ahead)"
+                }
                 Parameter::Input(_, _, true)
                 | Parameter::Character(..)
                 | Parameter::CharacterIdentity(_)
