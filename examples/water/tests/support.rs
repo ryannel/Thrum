@@ -26,6 +26,10 @@ use thrum_render::{
 
 pub(crate) type Host = FrameHost<StillWorld, SkyScene>;
 
+/// The engine's content deadline, `thrum_asset_gpu::DRAWN_DEADLINE`, which `water-scene` does not
+/// depend on: tests give the cooked island the time captures and proofs give content.
+const COOKED_DEADLINE: Duration = Duration::from_secs(90);
+
 pub(crate) fn device(
     gpu: &thrum_test_support::Gpu,
 ) -> (wgpu::Device, wgpu::Queue, DeviceCapabilities) {
@@ -215,19 +219,31 @@ impl Fixture {
             witness: None,
         }
     }
+    /// Draws until the cooked island reports `Drawn`, failing at once on `Failed` and otherwise
+    /// only after [`COOKED_DEADLINE`] on the clock: the island's material hook compiles on its own
+    /// thread in clock time, so no count of frames ends the wait. Frame `n` is driven at scene time
+    /// `n / 120` s, held at 1 s once the 120 frames of the old wait have passed.
     pub(crate) fn warm_cooked(&mut self) {
-        for index in 0..120 {
-            self.frame(f64::from(index) / 120.0);
+        let scene_time = |index: u32| f64::from(index.min(120)) / 120.0;
+        let deadline = std::time::Instant::now() + COOKED_DEADLINE;
+        let mut index = 0;
+        loop {
+            self.frame(scene_time(index));
             match self.game.poll_status() {
                 Some(thrum_app::sky::ContentStatus::Drawn(_)) => {
-                    self.frame(f64::from(index + 1) / 120.0);
+                    self.frame(scene_time(index + 1));
                     return;
                 }
                 Some(thrum_app::sky::ContentStatus::Failed(error)) => panic!("{error}"),
                 _ => {}
             }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "cooked island did not draw within {} s",
+                COOKED_DEADLINE.as_secs()
+            );
+            index += 1;
         }
-        panic!("cooked island did not draw");
     }
     pub(crate) fn parameters(&mut self, json: &str) {
         let report = self.game.controls_mut().apply_file(json).expect("controls");
