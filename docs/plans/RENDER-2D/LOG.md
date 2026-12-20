@@ -676,17 +676,23 @@
 - 2026-12-20 WP14.5: the lead's fresh reader (Opus 5.5, medium, main `a3e6ed4c1`) built all five from the guides.
   Verified: its file-access log shows reads only of the guides, its own game and its scratchpad. On its retained
   game, rerun at the same revision, `thrum check`, its 5 tests and `thrum shot --replay` (one lamp lit, sky dark)
-  pass. It guessed in eleven places, and each is now taught:
-  - lighting a lamp later with `Entities::insert`, and when `Light2d` needs registering;
-  - what a halo image is and how to make art;
-  - that only `thrum run` and `thrum shot` cook art. `sound.md` wrongly said `thrum check` does.
-  - the two `Frame` clocks, with the flicker on `seconds` and `let _ =`;
-  - a flash that fades over a second, and when an event reaches a picture;
-  - one component of each type on an entity;
-  - the `LightLook` field types and imports, `count`'s `u32`, and `run` against `step_until`;
-  - that `--replay` takes a test's recording;
-  - that a shape has no `unlit`;
-  - that floats stay out of rules.
-  Found by probe: the guide's own light test example failed as printed (T0301, then no lights with no camera).
-  It was only ever compiled. It now registers `Light2d` and has a camera, and passes when run. Record:
+  pass. It guessed in eleven places, and the guides now teach each. Found by probe: the guide's own light test
+  example failed as printed (T0301, then no lights with no camera). It was only ever compiled. It now
+  registers `Light2d` and has a camera, and passes when run. The eleven places and the record:
   `.orchestrate/evidence/RENDER-2D/WP14/reader/judgement.md`.
+- 2026-12-20 Main regression, diagnosed by a planner on the lead's task. `workspace-tests` failed at
+  `99fd123ce` in doc tests: `TestScreen::lights`'s example spawns a `Light2d` in a test game where nothing
+  registers `Light2d`, and is refused with T0301. WP13's `949ae4cc8` broke it, by writing the example as it
+  stands. `GAME-SDK` WP114 did not: it changed pausing alone, and nothing since `949ae4cc8` touches the
+  example or how a component is registered. Inferred from the code and the logs, not rerun at `949ae4cc8`.
+  Detail: `.orchestrate/evidence/RENDER-2D/main-regression-2026-12-20.md`.
+- 2026-12-20 Why it came back a day after WP11. The handoff asks a work package that writes a doc example in
+  `crates/thrum` to run that package's doc tests before it merges. WP13 wrote about forty, and neither its
+  records, its items' checks nor its review show a run. The merge check ran none, as the settings have it,
+  and it should run the doc tests of the packages a change reaches: the handoff's rule has failed twice in
+  two days, and the step is cheap. That change is `GATE-TIME`'s and the settings', not made here. Until it
+  lands, WP15 to WP17 are exposed the same way, and their items are unchanged.
+- 2026-12-20 WP18 added for the fix, placed before WP15 so it lands first, with no dependency. Its one item
+  is the workspace's doc tests passing with `TestScreen::lights`'s example still run and still spawning a
+  lamp, by a check and a reviewer's three questions. The design is unchanged. WP12 to WP14 are Done and
+  shrink to their headings in the plan file. No item of another work package changed.

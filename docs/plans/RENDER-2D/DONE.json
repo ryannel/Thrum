@@ -1236,6 +1236,27 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP18",
+      "name": "The test screen's example of reading a scene's lights passes when run, and every documentation example in the engine passes again",
+      "status": "not_started",
+      "quality_bar": "A game maker who copies a documented example gets what it shows, as with the examples in Rust's standard library, every one of which is run as a test. No look is judged here.",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "With GPU acquisition forbidden, as on main, every documentation example in the workspace passes when run: the workspace's doc tests exit 0 across every package, including the packages after thrum, which the failing workspace-tests run at 99fd123ce never reached. TestScreen::lights's example is one of those that run and pass: it is not marked ignore, no_run or as text, and it still spawns an entity with a Light2d in a test game whose scene is lit, takes a picture and reads that light's entity and place from lights(). The copy of the example in docs/sdk/llms-full.txt reads as the example does. The SDK's public names and its T0301 refusal are as they were. Record: one run of the workspace's documentation examples at this work package's tip.",
+          "check": "THRUM_FORBID_GPU=1 cargo test --locked --offline --workspace --doc && THRUM_FORBID_GPU=1 cargo test --locked --offline -p thrum-engine --doc lights 2>&1 | grep -Eq \"TestScreen<'_>::lights \\(line [0-9]+\\) \\.\\.\\. ok\"",
+          "ask": "Read TestScreen::lights's example as it now stands and its copy in docs/sdk/llms-full.txt. 1. Does the example still spawn an entity with a Light2d, take a picture and assert that light's entity and place as lights() returns them, rather than avoid the spawn that was refused? 2. Does the copy in llms-full.txt read as the example does? 3. Did the fix leave the SDK's public names and its T0301 refusal as they were?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP15",
       "name": "A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome",
       "status": "not_started",

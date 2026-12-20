@@ -102,25 +102,26 @@ Before building, read the [module interfaces](DESIGN.md#interfaces),
 
 [Review](../../../.orchestrate/evidence/RENDER-2D/WP11-review.md)
 
-## WP12 A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew
+## WP12 A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew: done
 
-WP12 to WP15 answer [the story-led game](DESIGN.md#what-the-story-led-game-asked-for). WP12 is
-`thrum-render`'s alone: [mechanism 10](DESIGN.md#10-light-and-darkness) as far as a picture's ambient colour
-and lights given to the renderer, with no SDK call yet. `GAME-SDK` WP79 and WP80, which read the sprite pass's
-rows as they are submitted, may be built at the same time: keep what a row submits for a scene with no
-lighting as it is. [WP12 items](DONE.json) · [handoff](DESIGN.md#proof-and-builder-handoff)
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP12-review.md)
 
-## WP13 A game maker makes a scene night with one line and a lamp with one component: lamps a rule lights, a flicker, a flash and a glow that stays bright, on the Mac and in Chrome, taught by a chapter of the book
+## WP13 A game maker makes a scene night with one line and a lamp with one component: lamps a rule lights, a flicker, a flash and a glow that stays bright, on the Mac and in Chrome, taught by a chapter of the book: done
 
-Built in `GAME-SDK`'s crate under [seam ruling 5](../ARCHITECTURE.md#seam-rulings-for-render-2d), with the
-names [its reference](../GAME-SDK/DESIGN.md#r5-looks-cameras-the-interface-and-assets) gives. The story game
-moves its pin here, so the chapter lands with the calls. [WP13 items](DONE.json)
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP13-review.md)
 
-## WP14 A night street reads as night: lamps come on as an ember passes, a beam sweeps and lightning flashes, at a recorded cost, and a newcomer lights a level from the book alone
+## WP14 A night street reads as night: lamps come on as an ember passes, a beam sweeps and lightning flashes, at a recorded cost, and a newcomer lights a level from the book alone: done
 
-Ask the lead to commission the fresh reader once the scene is built, with
-[the task in the handoff](DESIGN.md#proof-and-builder-handoff). The landing writes the capability's row in the
-maturity ledger. [WP14 items](DONE.json)
+[Review](../../../.orchestrate/evidence/RENDER-2D/WP14-review.md)
+
+## WP18 The test screen's example of reading a scene's lights passes when run, and every documentation example in the engine passes again
+
+A fix for main's `workspace-tests`, placed before WP15 so it lands first. `TestScreen::lights`'s example
+spawns a `Light2d` that nothing in its test game registers, so the spawn is refused with T0301. The book's
+chapter on lights has the same test passing as printed since WP14. WP15's builder may be working in
+`crates/thrum/src/game/screen.rs` too: keep the change to this example and integrate on what has landed. Run
+the package's doc tests before the merge, as [the handoff](DESIGN.md#proof-and-builder-handoff) asks, because
+`./dev check` runs none. [WP18 items](DONE.json)
 
 ## WP15 A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome
 
