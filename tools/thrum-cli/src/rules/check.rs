@@ -3,7 +3,7 @@
 //! each newly compiled game, even if a rules receipt already exists.
 use super::{
     Cargo, Result, check_isolated, check_syntax, digest, probe, read_local, read_sources,
-    rules_manifest, source_path, target, text, validate_package, write_changed,
+    rules_manifest, source_identity, source_path, target, text, validate_package, write_changed,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -15,6 +15,8 @@ use std::{
 pub(super) struct Selection {
     pub(super) expected: String,
     pub(super) digest: String,
+    /// The source identity a game compiled from these files records in its runs.
+    pub(super) source: String,
     root: PathBuf,
     sources: BTreeMap<String, String>,
     art: Option<String>,
@@ -90,7 +92,7 @@ impl Selection {
             .map_or(Ok("crate::rules"), |(edge, _)| text(edge, "name"))?
             .to_owned();
         let mut sources = BTreeMap::new();
-        let (root, digest) = if let Some((_, package)) = external {
+        let (root, digest, source) = if let Some((_, package)) = external {
             let root = Path::new(text(target(package)?, "src_path")?);
             validate_package(package)?;
             let dir = root.parent().ok_or("rules target has no folder")?;
@@ -101,7 +103,7 @@ impl Selection {
             {
                 sources.insert("lib.rs".to_owned(), value);
             }
-            (root, digest(&sources))
+            (root, digest(&sources), source_identity(&sources))
         } else {
             let mut selected = BTreeMap::new();
             if read_local(
@@ -114,7 +116,7 @@ impl Selection {
                 fs::create_dir_all(&folder)?;
                 probe::check_root_name(cargo, entry, root, &folder)?;
             }
-            (root, digest(&selected))
+            (root, digest(&selected), source_identity(&selected))
         };
         let art = lifted_art(cargo, external.is_none())?;
         let receipt = proof(cargo, &digest, art.as_deref())?;
@@ -122,6 +124,7 @@ impl Selection {
             root: root.to_owned(),
             expected,
             digest,
+            source,
             sources,
             art,
             receipt,

@@ -255,12 +255,15 @@ fn launch_game(
                 .map(|(path, _)| path)
             });
         }
-        let digest =
-            crate::rules::check_saved(cargo, output, edition.map(|edition| &edition.inputs))?;
+        let (digest, source) = crate::rules::check_saved_identities(
+            cargo,
+            output,
+            edition.map(|edition| &edition.inputs),
+        )?;
         if command.trace_size.is_some()
             && let Some(recording) = &command.replay
         {
-            recorded_under(recording, &digest)?;
+            recorded_under(recording, &source)?;
         }
         game_binary(
             cargo,

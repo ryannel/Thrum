@@ -129,14 +129,25 @@ pub(crate) fn check_saved(
     output: &Path,
     inputs: Option<&package::Inputs>,
 ) -> Result<String> {
+    check_saved_identities(cargo, output, inputs).map(|(digest, _)| digest)
+}
+
+/// Check the saved rules and return their checked digest and the source identity that a game
+/// compiled from them records in its runs.
+pub(crate) fn check_saved_identities(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    inputs: Option<&package::Inputs>,
+) -> Result<(String, String)> {
     let selection = check::Selection::read(cargo, output)?;
     let digest = selection.digest.clone();
+    let source = selection.source.clone();
     let expected = selection.expected.clone();
     selection.isolate(cargo, output)?;
     let probe = build_probe(cargo, output, inputs)?;
     validate_probe(cargo, &probe, &expected, &digest)?;
     check::publish(cargo, &digest)?;
-    Ok(digest)
+    Ok((digest, source))
 }
 
 fn build_probe(
@@ -568,6 +579,10 @@ impl<'ast> Visit<'ast> for StaticType<'_, '_> {
 
 fn digest(files: &BTreeMap<String, String>) -> String {
     fingerprint(PROFILE, files).tokens
+}
+
+fn source_identity(files: &BTreeMap<String, String>) -> String {
+    fingerprint(PROFILE, files).source
 }
 
 fn advice(code: &str, message: &str) -> Option<&'static str> {

@@ -47,11 +47,12 @@ mod stand_in {
                 .output()
                 .expect("check the fixture's rules");
             assert!(check.status.success(), "{check:?}");
-            let report: Value = serde_json::from_slice(&check.stdout).expect("check report");
-            let rules = report["digest"]
-                .as_str()
-                .expect("rule-set identity")
-                .to_owned();
+            // A game records the source identity of its rules: the fixture's inline `mod rules {}`.
+            let rules = thrum_build_id::rules::fingerprint(
+                include_bytes!("../support/portable-profile.toml"),
+                &std::collections::BTreeMap::from([("lib.rs".to_owned(), String::new())]),
+            )
+            .source;
             let fixture = Self { game, rules };
             fixture.record("run.thrum-rec", &fixture.rules.clone());
             fixture
