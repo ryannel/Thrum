@@ -4285,3 +4285,8 @@ thrum-engine::it	pause_holds::pause_holds_until_the_guest_chooses_two_seconds_la
 thrum-engine::it	pause_holds::pause_holds_until_the_host_chooses_two_seconds_later	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::pause_holds_until_the_third_of_three_chooses	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::pause_holds_while_both_choose_at_once	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
+xtask::bin/xtask	touched_builds::tests::touched_package_builds_take_the_changed_package_alone_and_its_feature_cases	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
+xtask::bin/xtask	touched_builds::tests::touched_package_builds_leave_a_dependant_to_main	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
+xtask::bin/xtask	touched_builds::tests::touched_package_builds_follow_a_declared_edge_to_its_reader	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
+xtask::bin/xtask	touched_builds::tests::touched_package_builds_run_neither_for_a_change_outside_every_package	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
+xtask::bin/xtask	touched_builds::tests::touched_package_builds_take_the_whole_workspace_when_unsure_and_in_check_all	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
