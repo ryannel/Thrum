@@ -2471,7 +2471,7 @@
     {
       "id": "WP105",
       "name": "Three traps are gone: a test's controls work after it uses the screen, a track with no loop point plays once, and thrum shot writes where it is told",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Each does what the book says, or says why not in one message. The story game's ENGINE-FEEDBACK entries 13 and 14 and the swarm game's E10 say what was met.",
       "items": [
         {

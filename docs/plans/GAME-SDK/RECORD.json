@@ -6416,6 +6416,38 @@
         "by": "plan",
         "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
         "at": "2026-12-19T23:46:14Z"
+      },
+      "ready_for_review": {
+        "commit": "f1e4116e0b9bb806db0b389605801922805aa300",
+        "checked": "f1e4116e0b9bb806db0b389605801922805aa300",
+        "at": "2026-12-20T19:43:57Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.179.0-alpha.5.1",
+        "path": "headless",
+        "usage": {
+          "input": 74049,
+          "cached": 5148307,
+          "output": 8305,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 74049,
+          "cached": 5148307,
+          "output": 8305,
+          "turns": 2
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "f1e4116e0b9bb806db0b389605801922805aa300",
+        "checked": "f1e4116e0b9bb806db0b389605801922805aa300",
+        "at": "2026-12-20T19:43:57Z"
       }
     },
     "WP106": {
