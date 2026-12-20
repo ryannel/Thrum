@@ -72,7 +72,7 @@ pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
         .default(4.5)
         .add()?;
     let mover = mover::Mover::default();
-    let travel = mover.distance.clone();
+    let travel = std::sync::Arc::clone(&mover.distance);
     let game = SkyGame::new(
         controls,
         camera([0.0, 1.7, 15.0], 0.0, 6.0),
