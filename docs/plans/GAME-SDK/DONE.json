@@ -2419,7 +2419,7 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP114/outside_game.py coop mac-metal && python3 scripts/test_sdk_guides.py",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP114/outside-coop.json and .orchestrate/evidence/GAME-SDK/WP114/outside-coop.log (the installed tool at afeb092f9 makes the game, thrum check passes, and its coop test reaches 90 s of the game's clock in 5383 committed ticks with hands [4, 4] and digests agreeing; commands in the log, edited files in .orchestrate/evidence/GAME-SDK/WP114/outside/game/); .orchestrate/evidence/GAME-SDK/WP114/sdk-guides.log (python3 scripts/test_sdk_guides.py, 13 tests OK)",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP114/outside-coop.json and .orchestrate/evidence/GAME-SDK/WP114/outside-coop.log (the installed tool at ed34b0c93 (the rebased HEAD) makes the game, thrum check passes, and its coop test reaches 90 s of the game's clock in 5383 committed ticks with hands [4, 4] and digests agreeing; commands in the log, edited files in .orchestrate/evidence/GAME-SDK/WP114/outside/game/); .orchestrate/evidence/GAME-SDK/WP114/sdk-guides.log (python3 scripts/test_sdk_guides.py, 13 tests OK)",
           "verdict": "",
           "review": ""
         }
