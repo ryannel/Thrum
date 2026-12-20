@@ -405,7 +405,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - DYNAMICS-3D assumes: WP3 to WP12 get their items from a planner after WP1 and WP2, because both are trials whose results the items rest on. ([plan](DYNAMICS-3D/PLAN.md))
 - DEFORMABLES assumes: a deformable that a rule reads is stepped in the tick in the rules profile, and one that no rule reads (a cape, a banner, hair) is advanced between ticks and may be thinned or dropped by a quality setting. ([plan](DEFORMABLES/PLAN.md))
 - DEFORMABLES assumes: the only change of shape by cutting is a rope cut at a point a rule names. Cloth does not tear. ([plan](DEFORMABLES/PLAN.md))
-- DEFORMABLES assumes: a rope pulls on a rigid body a tick after the body moved, never within the same solve. ([plan](DEFORMABLES/PLAN.md))
+- DEFORMABLES assumes: rigid bodies receive reactions from authoritative pins and contacts one tick after the particle solve that produced them, including rope tension. ([plan](DEFORMABLES/PLAN.md))
 - LIGHT-BAKING assumes: local automatic baking is off on every device. Only an explicit request starts a bake, until `BENCHMARKS` shows on a device that a worker does not slow editing. ([plan](LIGHT-BAKING/PLAN.md))
 - LIGHT-BAKING assumes: the baker is a separate program that nothing links, and its products live in a store of their own beside the cook store. ([plan](LIGHT-BAKING/PLAN.md))
 - LIGHT-BAKING assumes: baked lighting holds diffuse light only. Highlights and reflections stay live. ([plan](LIGHT-BAKING/PLAN.md))
