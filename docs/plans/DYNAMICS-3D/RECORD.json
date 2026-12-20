@@ -1,6 +1,28 @@
 {
   "module": "DYNAMICS-3D",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/DYNAMICS-3D/design-review.md",
+    "commit": "9c06053e4404544050a7217b07b90c3a5ab74efc",
+    "hash": "bcad621dd2dfbad1fffa8b5735122768b62105ca2556b57c2507a776f0455ea2",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "path": "headless",
+    "usage": {
+      "input": 46977,
+      "cached": 459104,
+      "output": 2560,
+      "turns": 1
+    },
+    "at": "2026-12-20T18:31:56Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "f80e54605bfaa206f2f72f5545a71f19ab4049f776b2773f71de9fd1b97f81b1",
