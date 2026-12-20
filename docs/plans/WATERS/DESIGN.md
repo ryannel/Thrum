@@ -2219,17 +2219,37 @@ step owns saturation, diffusion, transport limits and decay. The pressure solver
 This is a local model for the surface manifestation of a propeller. It does not resolve blade swirl,
 the return current or reaction on the hull a second time.
 
-**Flow along a powered hull.** The contact source uses the bow sheet's waterline and a fuller
-run aft. In half lengths x, half-width divided by half-beam B is 1 − x³ forward of midships and
-1 − 0.19 x² aft. In the hull frame remove relative normal flow close to that curve and keep the
-tangential component. A patch at the boundary can then travel down the side. The two streams leaving
-the transom contract toward the shaft over a few beams. This approximation moves the four stocks.
-It cannot change the bulk velocity returned by a query or the force on a craft.
+**Flow along a powered hull.** Contact, the bow sheet, spray and the jet share one
+waterplane. The default half width in half beams is 1 − x³ forward and 1 − 0.19 x² aft
+where x is distance from midships in half lengths. A caller with a measured
+`foam::Waterline` supplies the transom half-width T, both half areas in square
+metres and the angular speed about Y. One more four-float vector per hull carries
+the two shape coefficients, T and yaw, 256 bytes across all 16 slots. A missing
+or invalid measurement keeps the default. The fixed footer stays last.
 
-Let A be half length, U forward and V sideways relative speed. Over a metre of the forebody, normal
-sweep is the positive part of `3 B x² U / A ± V` on each side. The integral on both sides is bounded
-by `2 B max(0, U) + A |V|`. Dividing by this bound places at most one third of the dissipated drag
-power across the two bow quarters. Two normalised Gaussian streams with exponential decay leave the
+The launch interpolates the three pairs of head measurements from the tick that
+produced its thrust along the ribs of the same shell used for buoyancy. Integrate
+the half widths by trapezoids, splitting the interval that straddles the middle.
+Project onto the horizontal heading, keeping both areas and the velocity at the
+new midpoint. This is a symmetric fit to the station readings. It cannot resolve
+a separate breaking wave on one side or a dry gap under the middle of the hull.
+
+Let A and B be half length and half beam. Fit each half independently. If D
+is the narrowing to the end (B forward, B − T aft), use the width
+`w = B − D ((1 − k) x² + k x¹⁰)`. The mean narrowing is
+`D ((1 − k) / 3 + k / 11)`. Solve for k from the measured area and clamp to
+the monotone family [0, 1]. Both sides of the fit meet with a common tangent.
+The two streams aft start at the wetted corners, continuing the departing slope.
+Remove the normal approach near the side while retaining tangential flow. This
+moves the four stocks without changing the bulk query velocity or hull reaction.
+
+At local coordinates (s, z) the relative velocity is (U + Ωz, V − Ωs)
+for midpoint velocity (U, V) and yaw rate Ω. On the entry, integrate the
+positive normal approach over both sides. The extra cost of yaw is bounded
+by the integral of |Ω| (w |dw/ds| + s). Dividing by the total bound
+`2 B max(0, U) + A |V| + |Ω| (B² + A²) / 2` places at most one third of
+the dissipated drag power across the two bow quarters for a uniform incident
+current. Two normalised Gaussian streams with exponential decay leave the
 transom with another eighth of that power between them. The estimates use the same conversion as
 propeller wash. The two fractions are model choices. The relative velocity, extent, applied thrust
 and drag are supplied by the body. The earlier speed-squared ring remains for unpowered contacts.
@@ -3231,9 +3251,9 @@ handoff below is the intended boundary. The current bounded spray bank still dra
 water in the water contribution. We have no evidence here of parity with a replacement particle pass.
 
 **Attached water at the bow.** For a moving hull with a submerged, driven shaft, the first 32 of
-64 contact lanes hold 16 samples on each side of a fine entry. With forward coordinate x from
-midships to the stem in half lengths, the half width is 1 − x³ in half beams. This approximation
-has a finite entry angle. An elliptical end sends water ahead in a single arch. The remaining
+64 contact lanes hold 16 samples on each side of the waterplane entry. Each uses the
+same local velocity, including yaw, as the film sweep. Both the measured section and
+the default cubic have a finite entry angle. The remaining
 lanes carry detached drops at the bow and stern. Unpowered contacts keep the original population.
 
 At each wet station resolve the incident flow relative to the hull. The tangent continues along

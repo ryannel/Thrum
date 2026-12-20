@@ -90,10 +90,55 @@ pub struct Propeller {
     pub depth: f32,
 }
 
-#[derive(Clone, Copy)]
-struct Contact {
-    hull: Hull,
-    propeller: Option<Propeller>,
+/// An immersed footprint for a powered hull. The dimensions on the hull
+/// are half the length between its ends and its widest immersed half-beam.
+#[derive(Clone, Copy, Debug)]
+pub struct Waterline {
+    /// Half width across the transom in metres.
+    pub transom: f32,
+    /// Full areas in m² behind and ahead of the midpoint, in that order.
+    pub areas: [f32; 2],
+    /// Signed angular speed about world +Y in radians per second.
+    pub yaw: f32,
+}
+
+impl Waterline {
+    // At normalized distance x from the middle, subtract a fraction of
+    // the total narrowing: (1-k) x² + k x¹⁰. Solve k by integrating each
+    // half. Clamp to the monotone family. The centre has a common tangent.
+    fn parameters(self, [length, beam]: [f32; 2]) -> Option<[f32; 4]> {
+        if !(0.0..=beam).contains(&self.transom)
+            || !self.yaw.is_finite()
+            || !self.areas.into_iter().all(|v| v.is_finite() && v > 0.)
+        {
+            return None;
+        }
+        let fit = |area: f32, end: f32| {
+            let taper = beam - end;
+            if taper <= 0. {
+                return 0.;
+            }
+            let missing = (beam - 0.5 * area / length) / taper;
+            ((1. / 3. - missing) * (33. / 8.)).clamp(0., 1.)
+        };
+        Some([
+            self.transom,
+            fit(self.areas[0], self.transom),
+            fit(self.areas[1], 0.),
+            self.yaw,
+        ])
+    }
+}
+
+/// One committed hull, optionally with a measured footprint and a shaft.
+#[derive(Clone, Copy, Debug)]
+pub struct Contact {
+    /// Kinematics and dissipation at the footprint's midpoint.
+    pub hull: Hull,
+    /// A submerged drive, if any.
+    pub propeller: Option<Propeller>,
+    /// A measured waterplane. An absent or invalid one uses the standard hull.
+    pub waterline: Option<Waterline>,
 }
 
 /// The latest authored hull input. A missing page supplies no births.
@@ -125,13 +170,28 @@ impl Input {
         tick: u64,
         hulls: impl IntoIterator<Item = (Hull, Option<Propeller>)>,
     ) {
+        self.post_contacts(
+            tick,
+            hulls.into_iter().map(|(hull, propeller)| Contact {
+                hull,
+                propeller,
+                waterline: None,
+            }),
+        );
+    }
+
+    /// Replace the tick's contacts, including waterplane areas and angular velocities.
+    /// # Panics
+    /// Panics if another thread poisoned the hull input lock.
+    pub fn post_contacts(&self, tick: u64, hulls: impl IntoIterator<Item = Contact>) {
         let mut page = self.0.lock().expect("foam input");
         page.0 = tick;
         page.1.clear();
         page.1.extend(
             hulls
                 .into_iter()
-                .filter(|(body, _)| {
+                .filter(|contact| {
+                    let body = contact.hull;
                     body.place
                         .into_iter()
                         .chain(body.velocity)
@@ -142,13 +202,13 @@ impl Input {
                         && body.drag_power >= 0.0
                 })
                 .take(gpu::HULL_LIMIT)
-                .map(|(hull, propeller)| Contact {
-                    hull,
-                    propeller: propeller.filter(|p| {
+                .map(|contact| Contact {
+                    propeller: contact.propeller.filter(|p| {
                         let [x, z] = p.thrust;
                         let force_squared = x * x + z * z;
                         p.depth.is_finite() && p.depth > 0.0 && force_squared.is_normal()
                     }),
+                    ..contact
                 }),
         );
     }

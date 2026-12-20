@@ -7,14 +7,15 @@ fn propeller_wash(hull: FoamHull, at: vec2<f32>, current: vec2<f32>, spacing: f3
     let force = length(thrust);
     if force == 0.0 { return vec3(0.0); }
     let shaft = thrust / force;
-    let aft = at + hull.extent_rate.x * hull.location_axis.zw;
+    let hub = -hull.extent_rate.x * hull.location_axis.zw;
+    let aft = at - hub;
     let s = -dot(aft, shaft);
     let distance = length(aft);
     if s <= 0.0 || distance >= 5.0 { return vec3(0.0); }
     let side = dot(aft, vec2(-shaft.y, shaft.x));
     let depth = hull.extent_rate.w;
     let radius = max(0.01, 0.25 * hull.extent_rate.y);
-    let intake = max(0.0, dot(hull.velocity.xy - current, shaft));
+    let intake = max(0.0, dot(contact_velocity(hull, hub) - current, shaft));
     let spread = 0.14;
     let width = radius + spread * s;
     let b2 = width * width;

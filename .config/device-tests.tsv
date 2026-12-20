@@ -3930,6 +3930,7 @@ water-scene	floating::dock::tests::puncture_keeps_a_flying_tail_until_the_last_t
 water-scene	floating::draw::launch::tests::launch_mesh_follows_the_draft_with_finite_normals	cpu	workspace	examples/water/src/floating/draw/launch.rs
 water-scene	floating::draw::launch::tests::windows_pass_the_sun_between_the_sill_and_rail	cpu	workspace	examples/water/src/floating/draw/launch.rs
 water-scene	floating::section::tests::air_meets_the_projected_bow_before_midships	cpu	workspace	examples/water/src/floating/section.rs
+water-scene	floating::section::wetted::tests::loaded_waterline_follows_the_drawn_transom_and_the_turn	cpu	workspace	examples/water/src/floating/section/wetted.rs
 water-scene	floating::stone::tests::one_momentum_transfer_per_entry_including_a_held_control	cpu	workspace	examples/water/src/floating/stone.rs
 water-scene	shore::bed::tests::walk_has_connected_shores_and_conserves_each_surveyed_discharge	cpu	workspace	examples/water/src/shore/bed.rs
 water-scene	shore::film::tests::film_tracks_the_graded_reach_and_dries_on_fixed_time	cpu	workspace	examples/water/src/shore/film.rs

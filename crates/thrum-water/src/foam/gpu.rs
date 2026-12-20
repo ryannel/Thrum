@@ -57,6 +57,7 @@ struct HullRecord {
     location_axis: [f32; 4],
     extent_rate: [f32; 4],
     velocity: [f32; 4],
+    section: [f32; 4],
 }
 
 impl From<&Contact> for HullRecord {
@@ -72,6 +73,10 @@ impl From<&Contact> for HullRecord {
             location_axis: [x, z, dx, dz],
             extent_rate: [length, width, hull.drag_power, depth],
             velocity: [hull.velocity[0], hull.velocity[1], fx, fz],
+            section: contact
+                .waterline
+                .and_then(|w| w.parameters(hull.extent))
+                .unwrap_or([-1., 0., 0., 0.]),
         }
     }
 }

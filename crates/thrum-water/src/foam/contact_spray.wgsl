@@ -53,7 +53,6 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         let half_size=hull.extent_rate.xy;
         let theta=0.135+0.87*seed;
         let n=vec2(cos(theta),sin(theta));
-        hull_velocity=hull.velocity.xy;
         let origin=hull.location_axis.xy;
         stern=lane>=48u;
         point=origin+axis*(n.x*half_size.x)+side*(n.y*half_size.y);
@@ -62,9 +61,18 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
             let bow = bow_section(hull, lane);
             point = bow.point;
             normal = bow.normal;
-        } else if stern {
-            point=origin-axis*half_size.x+side*(half_size.y*seed);
-            normal=normalize(-axis+side*(0.24+seed));
+            hull_velocity = bow.velocity;
+        } else {
+            if stern {
+                let half_stern = select(half_size.y, hull.section.x, hull.section.x >= 0.);
+                point=origin-axis*half_size.x+side*(half_stern*seed);
+                normal=normalize(-axis+side*(0.24+seed));
+            } else if hull.section.x >= 0. {
+                let shape = hull_section(hull, n.x);
+                point = origin + axis*(n.x*half_size.x) + side*shape.x;
+                normal = normalize(axis*shape.y + side);
+            }
+            hull_velocity = contact_velocity(hull, point - origin);
         }
         let work=hull.extent_rate.z;
         opacity=smoothstep(12.0,920.0,work);

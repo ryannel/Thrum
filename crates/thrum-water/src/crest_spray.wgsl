@@ -173,9 +173,10 @@ fn bow_sheet(parcel: SprayParcel, index: u32, vertex: u32, blank: SprayVertex) -
        next.origin_time.w != parcel.origin_time.w { return blank; }
     // A replacement body can reuse the bank on a held frame. Reject
     // an implausible jump for the entire strip, never one triangle tip.
-    let anchor = bow_section(hull, lane).point;
+    let bow = bow_section(hull, lane);
+    let anchor = bow.point;
     let age = foam_settings.hold.y - parcel.origin_time.w;
-    let predicted = parcel.origin_time.xz + hull.velocity.xy * age;
+    let predicted = parcel.origin_time.xz + bow.velocity * age;
     if distance(anchor, predicted) > hull.extent_rate.y { return blank; }
     let corner = array(vec2(0.,0.), vec2(1.,0.), vec2(0.,1.),
         vec2(0.,1.), vec2(1.,0.), vec2(1.,1.))[vertex % 6u];

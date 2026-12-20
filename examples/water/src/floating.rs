@@ -115,6 +115,8 @@ pub struct Body {
     pub drag_power: f64,
     // The governor supplies the force. The aft waterline supplies hub depth.
     propeller: Option<thrum_water::foam::Propeller>,
+    // Pair means of the same readings that produced this tick's thrust.
+    contact_heads: [f64; 3],
     query_slope_limit: f64,
 }
 
@@ -164,6 +166,7 @@ impl Body {
             water_reaction: GRAVITY,
             drag_power: 0.0,
             propeller: None,
+            contact_heads: [draft; 3],
             query_slope_limit: f64::INFINITY,
         }
     }
@@ -271,7 +274,7 @@ impl Body {
         self.water_reaction = 0.0;
         self.drag_power = 0.0;
         self.propeller = None;
-        let mut stern_waterline = 0.0;
+        self.contact_heads = [0.; 3];
         for i in 0..SAMPLES {
             let lever = self.rotation * self.hull.lever(i);
             let position = self.position + lever;
@@ -280,9 +283,7 @@ impl Body {
             let mut reaction = DVec3::ZERO;
             if surface.wet {
                 let immersion = surface.sample.height - position.y;
-                if i < 2 {
-                    stern_waterline += 0.5 * immersion;
-                }
+                self.contact_heads[i / 2] += 0.5 * immersion;
                 if immersion > -keel {
                     let flow = DVec3::from_array(surface.sample.velocity);
                     let slope = DVec3::new(surface.sample.slope[0], 0.0, surface.sample.slope[1]);
@@ -372,7 +373,7 @@ impl Body {
                 )
             };
             if self.propulsion != DVec3::ZERO {
-                let depth = stern_waterline - 0.25 * draft;
+                let depth = self.contact_heads[0] - 0.25 * draft;
                 if depth > 0.0 {
                     self.propeller = Some(self.drive(thrust, depth));
                 }

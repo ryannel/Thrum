@@ -1,6 +1,7 @@
 //! One launch section for air, water displacement and drawing.
 pub(super) mod load;
 pub(super) mod shell;
+pub(super) mod wetted;
 pub(super) const KEEL: f32 = 0.46;
 
 use super::{Body, Hull};

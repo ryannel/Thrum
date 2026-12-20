@@ -4,14 +4,16 @@
 struct Bow {
     point: vec2<f32>,
     normal: vec2<f32>,
+    velocity: vec2<f32>,
 }
 fn bow_section(hull: FoamHull, lane: u32) -> Bow {
     let axis = hull.location_axis.zw;
     let side = select(-1.0, 1.0, (lane & 1u) != 0u) * vec2(-axis.y, axis.x);
     let extent = hull.extent_rate.xy;
     let x = 1.0 - f32(lane / 2u) / f32(BOW_STATIONS - 1u);
-    let shape = hull_section(extent, x);
-    let origin = hull.location_axis.xy - bitcast<f32>(foam_settings.window.w) * hull.velocity.xy;
-    let point = origin + axis * (x * extent.x) + side * shape.x;
-    return Bow(point, normalize(shape.y * axis + side));
+    let shape = hull_section(hull, x);
+    let offset = axis * (x * extent.x) + side * shape.x;
+    let velocity = contact_velocity(hull, offset);
+    let point = hull.location_axis.xy + offset - bitcast<f32>(foam_settings.window.w) * velocity;
+    return Bow(point, normalize(shape.y * axis + side), velocity);
 }

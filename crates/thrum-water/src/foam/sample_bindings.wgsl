@@ -2,6 +2,12 @@ struct FoamHull {
     location_axis: vec4<f32>,
     extent_rate: vec4<f32>, // half extents, drag power (W), propeller depth (m)
     velocity: vec4<f32>, // velocity x/z (m/s), applied thrust x/z (N)
+    section: vec4<f32>, // transom half-width (-1 for standard), aft/fore weights, yaw rate
+}
+// Velocity at a point of the rigid waterplane. World +Y rotates +X
+// toward -Z. The offset is measured from the footprint midpoint.
+fn contact_velocity(hull: FoamHull, offset: vec2<f32>) -> vec2<f32> {
+    return hull.velocity.xy + hull.section.w * vec2(offset.y, -offset.x);
 }
 struct FoamSettings {
     origins: array<vec4<i32>, 4>,

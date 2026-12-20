@@ -346,6 +346,46 @@ fn bow_cadence(f: &mut Fixture) {
         attached(f).is_empty(),
         "unpowered hull kept an attached sheet"
     );
+    // Forward speed stays the same when the shaft yaws. The two
+    // shoulders then see different incident velocities and the side
+    // that receives the spray reverses with the turn.
+    let mut previous: Vec<f32> = Vec::new();
+    for (tick, yaw) in [(20, 0.65), (22, -0.65)] {
+        let waterline = thrum_water::foam::Waterline {
+            transom: 0.6,
+            areas: [4. * (0.8 - 0.2 * 7. / 33.), 4. * 0.8 * (1. - 7. / 33.)],
+            yaw,
+        };
+        contacts.post_contacts(
+            tick,
+            [thrum_water::foam::Contact {
+                hull,
+                propeller: Some(shaft),
+                waterline: Some(waterline),
+            }],
+        );
+        f.draw(tick);
+        let turn = attached(f);
+        assert_eq!(turn.len(), 32);
+        for (index, (p, v)) in turn.iter().enumerate() {
+            let x = 1. - (index / 2) as f32 / 15.;
+            let width = 0.8 * (1. - (x * x).midpoint(x.powi(10)));
+            let z = if index % 2 == 0 { -width } else { width };
+            let speed2 = (4. + yaw * z).powi(2) + (2. * yaw * x).powi(2);
+            let work = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+            assert!((p[2] - z).abs() < 0.001, "section {index}: {p:?} vs {z}");
+            assert!(work <= speed2 + 0.001, "head {index}: {work} vs {speed2}");
+        }
+        let rises: Vec<_> = turn.iter().map(|(_, v)| v[2]).collect();
+        if !previous.is_empty() {
+            let mut largest = 0.0_f32;
+            for (i, &height) in rises.iter().enumerate() {
+                largest = largest.max((height - previous[i]).abs());
+            }
+            assert!(largest > 0.4, "opposite turns had the same spray {rises:?}");
+        }
+        previous = rises;
+    }
 }
 
 // The fine bank is empty before the first powered step. Invert the

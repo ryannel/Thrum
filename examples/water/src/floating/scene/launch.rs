@@ -140,7 +140,7 @@ impl Launch {
             &planes[..bodies.len()],
         );
         self.foam
-            .post_with_propellers(tick, bodies.iter().map(foam_contact));
+            .post_contacts(tick, bodies.iter().map(foam_contact));
         sweeps
     }
 }
