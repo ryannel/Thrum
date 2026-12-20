@@ -132,6 +132,8 @@
 
 {"id": "mapped_sun_shadows", "name": "Sun shadows that hold still as the Sun moves and soften with distance", "responsibility": "V3", "modules": ["ATMOSPHERE", "APPLE-TILE", "V1-FRAME-COST"], "implementation": "partial", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "under_load"}, "rests_on": ["ATMOSPHERE:WP13", "ATMOSPHERE:WP15", "ATMOSPHERE:WP17", "ATMOSPHERE:WP26", "APPLE-TILE:WP17", "V1-FRAME-COST:WP6"], "waits_on": ["ATMOSPHERE:WP27 lowers the Sun refresh cost"]},
 
+{"id": "screen_bounce", "name": "Shade takes colour from nearby sunlit surfaces", "responsibility": "V3", "modules": ["LIGHTING"], "implementation": "feature_complete", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "under_load"}, "rests_on": ["LIGHTING:WP1"]},
+
 {"id": "ambient_occlusion", "name": "Things in shade look grounded by screen-space ambient occlusion", "responsibility": "V3", "modules": ["ATMOSPHERE", "CREATOR"], "implementation": "feature_complete", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "function_only"}, "rests_on": ["ATMOSPHERE:WP14", "CREATOR:WP7"]},
 
 {"id": "sky_reflections", "name": "Glossy and rough surfaces reflect the sky and the Sun", "responsibility": "V3", "modules": ["ATMOSPHERE"], "implementation": "partial", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "function_only"}, "rests_on": ["ATMOSPHERE:WP12", "ATMOSPHERE:WP16"], "waits_on": ["ATMOSPHERE:WP24 makes rough reflections cost a fraction"]},
