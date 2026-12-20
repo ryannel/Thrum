@@ -774,8 +774,8 @@
           "statement": "With no window, in a game written against thrum's public API with a status display, a button and a modal. For each picture the test screen reports each text and title with its colour, opacity, alignment, size, whether its digits are tabular and its panel, for: a text with a Style of each of those; a title with one; and three texts inside ui.styled. A text given no style reports what it reported before this work package, and the button's label, the bar and the modal report theirs unchanged. A style is in the picture that described it and not in the next, which did not. A frame function that sets a text's alpha from a timer's fraction reports 0, 0.5 and 1 at the timer's start, middle and end, and at 0 the text adds nothing to the picture's paint. A text described after the status display is painted after it. A line with a middle dot reports no missing glyph. After 120 ticks the world's digest equals that of the same game with no styles. Guard: tests of the SDK's own test target that need no device.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^ui_style::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-UI/WP7/wp7.1-ui-style.log",
           "verdict": "",
           "review": ""
         },
@@ -786,8 +786,8 @@
           "ask": "Trace a style from crates/thrum to the paint list. 1. Does a style reach the screen through GAME-UI's tree and its setters, with no second text path and no change to how thrum-ui lays out or paints an unstyled tree? 2. Is a style kept as this screen's, for one picture, with no component, resource or tick page written? 3. Does a game that styles nothing describe and paint the tree it did before? 4. Does any thrum-ui or thrum-render type appear in what a game writes? The answer must be no.",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-UI/WP7/outside-mac-metal.json",
           "verdict": "",
           "review": ""
         },
@@ -797,8 +797,8 @@
           "check": "python3 .orchestrate/evidence/GAME-UI/WP7/outside_game.py style chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-UI/WP7/outside-chrome-webgpu.json",
           "verdict": "",
           "review": ""
         }
