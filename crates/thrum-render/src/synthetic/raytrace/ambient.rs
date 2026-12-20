@@ -388,13 +388,14 @@ pub(in crate::synthetic) fn light_bindings<'a>(
 }
 
 impl Target {
-    pub(in crate::synthetic) fn light_group(
+    pub(in crate::synthetic) fn light_group<'a>(
         &self,
         tlas: &wgpu::Tlas,
         scene: &PreparedSynthetic,
         soft: Option<&SoftTarget>,
         history: usize,
         exposure: usize,
+        bounce: impl Fn(usize) -> Option<crate::synthetic::screen_occlusion::BounceInputs<'a>>,
     ) -> Result<wgpu::BindGroup, RenderError> {
         let mut groups = self
             .lights
@@ -409,6 +410,7 @@ impl Target {
                             tlas,
                             soft.map(|soft| (soft, side)),
                             Some((self, side)),
+                            bounce(side),
                         )
                         .expect("prepared ambient lights")
                 }),

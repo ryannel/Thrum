@@ -73,6 +73,7 @@ mod scene_graph;
 pub(crate) mod scene_source;
 mod screen_occlusion;
 pub(crate) use screen_occlusion::Stage as ScreenOcclusionStage;
+pub(crate) use screen_occlusion::screen_bounce_source;
 /// Number of frames used to settle screen-space ambient occlusion.
 pub const SCREEN_OCCLUSION_SETTLE_FRAMES: u32 = screen_occlusion::SETTLE;
 pub(crate) mod secondary;
@@ -175,6 +176,8 @@ pub struct SyntheticScene {
     pub ray_hit_radiance: bool,
     /// Ambient occlusion requested for this scene.
     pub ambient_occlusion: crate::capabilities::AmbientOcclusionRequest,
+    /// Global illumination requested for this scene (LIGHTING).
+    pub global_illumination: crate::capabilities::GlobalIlluminationRequest,
     /// Camera opaque draw: the direct oracle or GPU frustum compaction.
     pub camera_culling: CullMode,
     /// Optional immutable unit equatorial directions with incident lux in w.
@@ -279,6 +282,7 @@ impl SyntheticScene {
             sun_penumbra: false,
             lamp_shadows: false,
             ambient_occlusion: crate::capabilities::AmbientOcclusionRequest::Off,
+            global_illumination: crate::capabilities::GlobalIlluminationRequest::Off,
             sun_optical_depth: None,
             wetness: None,
             sun_path: None,
@@ -356,6 +360,7 @@ impl SyntheticScene {
             sun_penumbra: false,
             lamp_shadows: false,
             ambient_occlusion: crate::capabilities::AmbientOcclusionRequest::Off,
+            global_illumination: crate::capabilities::GlobalIlluminationRequest::Off,
             camera_culling: CullMode::Direct,
             star_catalogue: None,
             meshes: None,
@@ -607,6 +612,7 @@ pub struct PreparedSynthetic {
     soft_sun: Option<raytrace::soft::SoftSun>,
     ambient: Option<raytrace::ambient::Ambient>,
     ambient_selection: crate::capabilities::AmbientOcclusionSelection,
+    global_illumination: crate::capabilities::GlobalIlluminationSelection,
     screen_occlusion: Option<screen_occlusion::ScreenOcclusion>,
     row_updates: Option<mesh_rows::LiveRows>,
     /// Scenes that select meshes draw per bucket; others keep the legacy
@@ -2436,6 +2442,7 @@ impl OffscreenTarget {
             &textures,
             ids.screen_occlusion.as_ref(),
             [&depth, &motion_view],
+            &scene_view,
             [width, height],
         )?;
         let temporal = prepared.temporal.target(
@@ -2736,6 +2743,8 @@ mod tests {
 
     mod cloud;
     mod motion;
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    mod screen_bounce_gpu;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod screen_occlusion_gpu;
 

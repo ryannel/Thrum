@@ -528,7 +528,7 @@ impl SoftTarget {
                 tlas.clone(),
                 std::array::from_fn(|side| {
                     scene
-                        .create_ray_light_groups(tlas, Some((self, side)), None)
+                        .create_ray_light_groups(tlas, Some((self, side)), None, None)
                         .expect("traced Sun lights")
                 }),
             ));

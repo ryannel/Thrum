@@ -104,6 +104,11 @@ impl PreparedSynthetic {
             scene.ambient_occlusion,
             ray_structure_selection,
         )?;
+        let global_illumination = crate::capabilities::GlobalIlluminationSelection::resolve(
+            scene.global_illumination,
+            ray_structure_selection,
+        )?;
+        let bounce = global_illumination.screen_bounce();
         let trace_sun = shadow_enabled && shadow_selection.sun == SunShadowMethod::Traced;
         let trace_lights = trace_sun || shadow_selection.lamps;
         let traced_forward = trace_lights || ambient_selection.traced_radius().is_some();
@@ -140,6 +145,10 @@ impl PreparedSynthetic {
             ambient_enabled,
             soft_sun: soft_sun_enabled,
             lamp_shadows: shadow_selection.lamps,
+            bounce: bounce.then_some(
+                ambient_selection.method
+                    != Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
+            ),
         });
         if light_entries
             .iter()
@@ -157,7 +166,11 @@ impl PreparedSynthetic {
             + u32::from(scene.wetness.is_some())
             + 2 * u32::from(receiver.is_some())
             + 2 * u32::from(soft_sun_enabled);
-        admit_forward_textures(limits, forward_textures, ambient_selection)?;
+        admit_forward_textures(
+            limits,
+            forward_textures + u32::from(bounce),
+            ambient_selection,
+        )?;
         let sun_path = receiver
             .map(|provider| crate::sun_path::SunPathTarget::new(device, provider))
             .transpose()?;
@@ -334,10 +347,22 @@ impl PreparedSynthetic {
         let soft_sun = soft_sun_enabled.then(|| {
             raytrace::soft::SoftSun::new(device, ambient.as_ref().map(|ambient| &ambient.pipelines))
         });
+        // The bounce reads the occlusion gather: at the occlusion's radius where
+        // the scene gave one, and at the request's reach otherwise.
         let screen_occlusion = ambient_selection
             .screen_radius()
-            .map(|radius| super::screen_occlusion::ScreenOcclusion::new(device, radius));
-        let light_layout = if traced_forward || ambient_enabled {
+            .or_else(|| global_illumination.reach.filter(|_| bounce))
+            .map(|radius| {
+                super::screen_occlusion::ScreenOcclusion::new(
+                    device,
+                    radius,
+                    super::screen_occlusion::Outputs {
+                        contact: ambient_selection.screen_radius().is_some(),
+                        bounce,
+                    },
+                )
+            });
+        let light_layout = if traced_forward || ambient_enabled || bounce {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("synthetic forward light effects"),
                 entries: &light_entries,
@@ -455,6 +480,7 @@ impl PreparedSynthetic {
             device,
             &map_light_layout,
             &exposure_samples,
+            None,
             None,
             None,
             None,
@@ -640,7 +666,7 @@ impl PreparedSynthetic {
                     capabilities.adapter().backend,
                     shadow.is_some(),
                 ),
-                (soft_sun.is_some(), ambient_selection.method),
+                (soft_sun.is_some(), ambient_selection.method, bounce),
                 fail_traced_pipeline,
                 atmosphere.as_ref(),
             )
@@ -1027,6 +1053,7 @@ impl PreparedSynthetic {
             soft_sun,
             ambient,
             ambient_selection,
+            global_illumination,
             screen_occlusion,
             bucket_route,
             caster_boxes,
@@ -1209,6 +1236,8 @@ struct LightFeatures {
     ambient_enabled: bool,
     soft_sun: bool,
     lamp_shadows: bool,
+    /// The bounce's bindings; `Some(true)` when its frame is bound apart.
+    bounce: Option<bool>,
 }
 
 // Secondary views use the mapped prefix. Primary views may append traced effects.
@@ -1223,6 +1252,7 @@ fn light_layout_entries(
         ambient_enabled,
         soft_sun,
         lamp_shadows,
+        bounce,
     }: LightFeatures,
 ) -> (Vec<wgpu::BindGroupLayoutEntry>, usize) {
     use crate::light_group as slots;
@@ -1341,6 +1371,9 @@ fn light_layout_entries(
     }
     if lamp_shadows {
         light_entries.extend(raytrace::LampShadows::layout_entries());
+    }
+    if let Some(frame) = bounce {
+        light_entries.extend(super::screen_occlusion::bounce_light_entries(frame));
     }
     (light_entries, mapped)
 }

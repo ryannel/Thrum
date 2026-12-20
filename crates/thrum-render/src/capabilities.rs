@@ -130,6 +130,97 @@ impl AmbientOcclusionSelection {
     }
 }
 
+/// Global illumination a scene asks for when it is prepared.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum GlobalIlluminationRequest {
+    /// Prepare no bounced light.
+    #[default]
+    Off,
+    /// Bounce light from what the main view sees, within a positive finite reach.
+    Screen {
+        /// Search distance in metres where the scene has no screen-space occlusion radius.
+        reach: f32,
+    },
+    /// A probe volume lit by rays, with the screen-space bounce, within a positive finite reach.
+    Probes {
+        /// Search distance in metres of the screen-space bounce.
+        reach: f32,
+    },
+}
+
+/// The global illumination prepared for a scene.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GlobalIlluminationMethod {
+    /// The screen-space bounce inside the occlusion gather.
+    Screen,
+    /// The probe volume with the screen-space bounce.
+    Probes,
+}
+
+/// Why a `Probes` request resolved to `Screen`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GlobalIlluminationFallback {
+    /// The scene's ray structure was not admitted, for the reason given.
+    RayStructure(RayStructureSelection),
+    /// No ray provider lights probes on this device yet.
+    NoRayProvider,
+}
+
+/// The global illumination selection of the prepared scene.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GlobalIlluminationSelection {
+    /// The scene's original request.
+    pub requested: GlobalIlluminationRequest,
+    /// The admitted reach in metres.
+    pub reach: Option<f32>,
+    /// The method prepared by the renderer.
+    pub method: Option<GlobalIlluminationMethod>,
+    /// Admission reason when `Probes` resolves to `Screen`.
+    pub fallback: Option<GlobalIlluminationFallback>,
+}
+
+impl GlobalIlluminationSelection {
+    /// Resolve a request against the scene's ray admission. Run once, before
+    /// any candidate allocates; a reach that is not a positive finite distance
+    /// is refused.
+    pub(crate) fn resolve(
+        requested: GlobalIlluminationRequest,
+        admission: RayStructureSelection,
+    ) -> Result<Self, crate::error::RenderError> {
+        let (reach, preferred) = match requested {
+            GlobalIlluminationRequest::Off => return Ok(Self::default()),
+            GlobalIlluminationRequest::Screen { reach } => {
+                (reach, GlobalIlluminationMethod::Screen)
+            }
+            GlobalIlluminationRequest::Probes { reach } => {
+                (reach, GlobalIlluminationMethod::Probes)
+            }
+        };
+        if !reach.is_finite() || reach <= 0.0 {
+            return Err(crate::error::RenderError::InvalidLighting);
+        }
+        // No ray provider lights probes until the probe volume lands (LIGHTING WP2).
+        let fallback = (preferred == GlobalIlluminationMethod::Probes).then_some(
+            if admission == RayStructureSelection::Enabled {
+                GlobalIlluminationFallback::NoRayProvider
+            } else {
+                GlobalIlluminationFallback::RayStructure(admission)
+            },
+        );
+        Ok(Self {
+            requested,
+            reach: Some(reach),
+            method: Some(GlobalIlluminationMethod::Screen),
+            fallback,
+        })
+    }
+
+    /// Whether the prepared scene draws the screen-space bounce.
+    pub(crate) fn screen_bounce(self) -> bool {
+        self.method.is_some()
+    }
+}
+
 /// Selection of the scene's direct-light shadow methods for one preparation.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ShadowSelection {
@@ -635,6 +726,91 @@ mod ambient_occlusion_selection {
                         AmbientOcclusionSelection::resolve(Radius { metres, preferred }, admission)
                             .is_err()
                     );
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod global_illumination_selection {
+    use super::{
+        GlobalIlluminationFallback,
+        GlobalIlluminationMethod::Screen,
+        GlobalIlluminationRequest::{Off, Probes},
+        GlobalIlluminationSelection, RayStructureSelection,
+    };
+    use RayStructureSelection::{
+        Enabled, MissingRayQuery, NotRequested, PreparationFailed, UnsupportedContribution,
+        UnsupportedRecipe,
+    };
+
+    const ADMISSIONS: [RayStructureSelection; 6] = [
+        Enabled,
+        MissingRayQuery,
+        NotRequested,
+        PreparationFailed,
+        UnsupportedContribution,
+        UnsupportedRecipe,
+    ];
+
+    #[test]
+    fn off_resolves_to_nothing_on_every_admission() {
+        for admission in ADMISSIONS {
+            assert_eq!(
+                GlobalIlluminationSelection::resolve(Off, admission).unwrap(),
+                GlobalIlluminationSelection::default()
+            );
+            assert!(!GlobalIlluminationSelection::default().screen_bounce());
+        }
+    }
+
+    /// Apple's recipe with ray queries (`Enabled`), Apple's recipe without
+    /// them and the portable recipe (`UnsupportedRecipe`, `MissingRayQuery`).
+    #[test]
+    fn screen_resolves_to_screen_on_both_mac_recipes_and_the_portable_recipe() {
+        for admission in [Enabled, UnsupportedRecipe, MissingRayQuery, NotRequested] {
+            let request = super::GlobalIlluminationRequest::Screen { reach: 1.5 };
+            let selection = GlobalIlluminationSelection::resolve(request, admission).unwrap();
+            assert_eq!(selection.requested, request);
+            assert_eq!(selection.reach, Some(1.5));
+            assert_eq!(selection.method, Some(Screen));
+            assert_eq!(selection.fallback, None);
+            assert!(selection.screen_bounce());
+        }
+    }
+
+    #[test]
+    fn probes_resolve_to_screen_with_the_admission_reason_until_a_ray_provider_exists() {
+        for admission in ADMISSIONS {
+            let request = Probes { reach: 2.0 };
+            let selection = GlobalIlluminationSelection::resolve(request, admission).unwrap();
+            assert_eq!(selection.requested, request);
+            assert_eq!(selection.method, Some(Screen));
+            assert_eq!(selection.reach, Some(2.0));
+            assert_eq!(
+                selection.fallback,
+                Some(if admission == Enabled {
+                    GlobalIlluminationFallback::NoRayProvider
+                } else {
+                    GlobalIlluminationFallback::RayStructure(admission)
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn a_reach_that_is_not_a_positive_finite_distance_is_refused() {
+        for reach in [0.0, -1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            for request in [
+                super::GlobalIlluminationRequest::Screen { reach },
+                Probes { reach },
+            ] {
+                for admission in ADMISSIONS {
+                    assert!(matches!(
+                        GlobalIlluminationSelection::resolve(request, admission),
+                        Err(crate::error::RenderError::InvalidLighting)
+                    ));
                 }
             }
         }

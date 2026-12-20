@@ -31,6 +31,7 @@ impl LightBindings<'_> {
         lamps: Option<&super::super::raytrace::LampShadows>,
         soft: Option<(&super::super::raytrace::soft::SoftTarget, usize)>,
         ambient: Option<(&wgpu::Buffer, &wgpu::TextureView)>,
+        bounce: Option<super::super::screen_occlusion::BounceInputs<'_>>,
     ) -> [wgpu::BindGroup; 2] {
         let mut entries = vec![
             wgpu::BindGroupEntry {
@@ -130,6 +131,11 @@ impl LightBindings<'_> {
         }
         if let Some(lamps) = lamps {
             entries.extend(lamps.bindings());
+        }
+        if let Some(inputs) = bounce {
+            entries.extend(super::super::screen_occlusion::bounce_light_bindings(
+                inputs,
+            ));
         }
         std::array::from_fn(|side| {
             entries.push(wgpu::BindGroupEntry {

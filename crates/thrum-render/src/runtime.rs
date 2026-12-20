@@ -1770,6 +1770,18 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         )
     }
 
+    /// Global illumination selected by the live scene generation: what was
+    /// asked, what it resolved to and why.
+    #[must_use]
+    pub fn global_illumination_selection(
+        &self,
+    ) -> crate::capabilities::GlobalIlluminationSelection {
+        self.prepared.three_d().map_or_else(
+            crate::capabilities::GlobalIlluminationSelection::default,
+            PreparedSynthetic::global_illumination_selection,
+        )
+    }
+
     /// Ambient occlusion selected by the live scene generation.
     #[must_use]
     pub fn ambient_occlusion_selection(&self) -> crate::capabilities::AmbientOcclusionSelection {
