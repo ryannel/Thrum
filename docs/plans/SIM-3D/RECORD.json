@@ -3,7 +3,7 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/SIM-3D/design-review.md",
-    "commit": "175dde619ebceec4ea96f1524e8f66188a04be84",
+    "commit": "a2698a7d8aafb92dadb94ec1dc6a36860e5682a6",
     "hash": "27717bfe4527dbbf3369436e82af938d21fdec75d18e386a3e16c9a9082fedf5",
     "by": "review",
     "host": "codex",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 29639,
-      "cached": 235912,
-      "output": 1879,
+      "input": 23567,
+      "cached": 153023,
+      "output": 1329,
       "turns": 1
     },
-    "at": "2026-12-20T18:28:40Z"
+    "at": "2026-12-20T18:33:52Z"
   },
   "work_packages": {
     "WP1": {
@@ -1488,6 +1488,29 @@
       "items_owed": [
         "WP7"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/SIM-3D/design-review-5.md",
+      "commit": "175dde619ebceec4ea96f1524e8f66188a04be84",
+      "hash": "27717bfe4527dbbf3369436e82af938d21fdec75d18e386a3e16c9a9082fedf5",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 29639,
+        "cached": 235912,
+        "output": 1879,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:28:40Z"
     }
   ]
 }
