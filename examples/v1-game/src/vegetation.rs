@@ -1,5 +1,6 @@
 //! The WP1 walking-height and WP2 bank-to-ridge proving grounds, shared by the V1 native and browser hosts.
 
+pub(crate) mod canopy;
 pub(crate) mod ground_kit;
 pub(crate) mod ridge;
 pub(crate) mod two_sided;

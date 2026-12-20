@@ -1835,6 +1835,19 @@ impl BrowserGame {
         self.set_camera_yaw(yaw)
     }
 
+    /// Sample a VEGETATION WP21 canopy route, `nudge`, `walk` or `look`, with the regular camera.
+    ///
+    /// # Errors
+    /// Refuses an unknown route, a missing authored camera or a conflicting route.
+    #[cfg(feature = "proving")]
+    pub fn vegetation_canopy(&mut self, route: &str, seconds: f64) -> Result<(), JsValue> {
+        let (eye, pitch, yaw) = crate::vegetation::canopy::route(route, seconds)
+            .ok_or_else(|| js_error("unknown canopy vegetation route"))?;
+        game::set_haze_eye(&mut self.page.shell, eye, false).map_err(js_error)?;
+        self.set_camera_pitch(pitch)?;
+        self.set_camera_yaw(yaw)
+    }
+
     /// Sample the WP2 bank-to-ridge walk with the regular camera.
     ///
     /// # Errors

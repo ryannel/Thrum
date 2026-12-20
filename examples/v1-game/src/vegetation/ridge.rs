@@ -314,6 +314,9 @@ pub(crate) fn is_wp2_mode(mode: &str) -> bool {
         return true;
     }
     let base = mode.strip_suffix("-coverage").unwrap_or(mode);
+    if super::canopy::pose_of_mode(base).is_some() {
+        return true;
+    }
     matches!(
         base,
         "ridge"
@@ -881,6 +884,14 @@ fn camera_for_mode(mode: &str) -> Result<SceneCamera, String> {
     let make = |eye: [f32; 3], target: [f32; 3], fov_deg: f32| {
         SceneCamera::perspective(eye, target, fov_deg.to_radians(), 0.15, 6000.0)
     };
+    if let Some((eye, pitch, yaw)) = super::canopy::pose_of_mode(mode) {
+        let forward = super::canopy::forward(pitch, yaw);
+        return make(
+            eye,
+            std::array::from_fn(|axis| eye[axis] + 8.0 * forward[axis]),
+            super::canopy::FOV_DEGREES,
+        );
+    }
     match mode {
         "inside-stand" | "inside-stand-off" => {
             let y = earth_height(0.0, -4.0).unwrap_or(1.5) + 1.85;
@@ -977,4 +988,23 @@ pub(crate) fn ridge_walk(seconds: f64) -> ([f32; 3], f32, f32) {
     let eye = [eye_xz[0], ground + eye_h, eye_xz[1]];
     let pitch = 0.04 - 0.08 * retreat + 0.02 * approach - 0.04 * orbit;
     (eye, pitch, yaw)
+}
+
+/// Every tree of the seeded WP2 stand, with its crown species.
+#[cfg(test)]
+pub(crate) fn seeded_trees() -> Vec<(String, FoliageInstance)> {
+    let spruce = load_crown_table("close-spruce").expect("spruce table");
+    let fir = load_crown_table("shoulder-fir").expect("fir table");
+    let (mut draws, mut impostors) = (Vec::new(), Vec::new());
+    populate_forest_stand(&mut draws, &mut impostors, &spruce, &fir, [0.0, 0.0]);
+    impostors
+        .into_iter()
+        .flat_map(|batch| {
+            let species = batch.species;
+            batch
+                .instances
+                .into_iter()
+                .map(move |plant| (species.clone(), plant))
+        })
+        .collect()
 }

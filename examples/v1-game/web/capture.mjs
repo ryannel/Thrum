@@ -735,6 +735,7 @@ async function captureCloudView(view, extent) {
     record.wind = query.get('wind');
     if (view.orbit_time !== undefined) game.vegetation_orbit(view.orbit_time);
     if (view.motion?.kind === 'vegetation_two_sided') game.vegetation_two_sided(view.motion.route, 0);
+    if (view.motion?.kind === 'vegetation_canopy') game.vegetation_canopy(view.motion.route, 0);
     if (view.ridge_walk_time !== undefined) game.vegetation_ridge_walk(view.ridge_walk_time);
     if (view.ground_walk_time !== undefined) game.vegetation_ground_walk(view.ground_walk_time);
     if (control === 'off') game.enable_haze_timings();
@@ -891,7 +892,7 @@ async function captureCloudView(view, extent) {
     let discreteEditDone = false;
     let oppositeBearing = false;
     const motion = view.motion;
-    if (motion && !['pan', 'walk', 'ridge_turn', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind', 'vegetation_orbit', 'vegetation_two_sided', 'vegetation_ridge_walk', 'vegetation_ground_walk', 'vegetation_overlook_edit'].includes(motion.kind)) {
+    if (motion && !['pan', 'walk', 'ridge_turn', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind', 'vegetation_orbit', 'vegetation_two_sided', 'vegetation_canopy', 'vegetation_ridge_walk', 'vegetation_ground_walk', 'vegetation_overlook_edit'].includes(motion.kind)) {
       fail('unknown cloud motion');
     }
     if (motion?.kind === 'ridge_turn' &&
@@ -919,6 +920,9 @@ async function captureCloudView(view, extent) {
         game.vegetation_orbit(seconds);
       } else if (motion?.kind === 'vegetation_two_sided') {
         game.vegetation_two_sided(motion.route, seconds);
+        cloudEdit = { route: motion.route };
+      } else if (motion?.kind === 'vegetation_canopy') {
+        game.vegetation_canopy(motion.route, seconds);
         cloudEdit = { route: motion.route };
       } else if (motion?.kind === 'vegetation_ridge_walk') {
         game.vegetation_ridge_walk(seconds);
@@ -990,6 +994,10 @@ async function captureCloudView(view, extent) {
           opportunity.cloud_upload_bytes = upload === undefined ? null : Number(upload);
           opportunity.cloud_trace_stride = game.cloud_capture_trace_stride() ?? null;
           if (motion.kind === "day") opportunity.solar_hours = game.time_of_day() * 24;
+          // VEGETATION WP21: the staged Sun casters of this frame's submission.
+          if (motion.kind === 'vegetation_canopy') {
+            opportunity.sun_casters = JSON.parse(game.vegetation_report() ?? 'null')?.draws?.sun_casters ?? null;
+          }
         }
       }
       record.opportunities.push(opportunity);

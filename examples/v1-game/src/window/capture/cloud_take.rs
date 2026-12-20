@@ -35,6 +35,10 @@ pub(super) enum Take {
         route: String,
     },
     VegetationHold,
+    /// VEGETATION WP21: a named canopy route, `nudge`, `walk` or `look`.
+    VegetationCanopy {
+        route: String,
+    },
     VegetationRidgeWalk,
     VegetationGroundWalk,
     VegetationOverlookEdit,
@@ -181,6 +185,10 @@ impl Take {
             // VEGETATION WP9: a 13 s orbit of the card row, or a 7 s walk between holds.
             Self::VegetationTwoSided { route } if route == "white-orbit" => (14.5, 14.0, 14.0),
             Self::VegetationTwoSided { .. } => (9.5, 9.0, 9.0),
+            Self::VegetationCanopy { route } => {
+                let seconds = crate::vegetation::canopy::route_seconds(route).unwrap_or(0.0);
+                (seconds + 0.5, seconds, seconds)
+            }
             _ => (8.5, 8.0, 8.0),
         }
     }
@@ -274,6 +282,7 @@ impl Take {
                     json!({"eye":eye, "pitch":pitch, "yaw":yaw, "route":route}),
                 ))
             }
+            Self::VegetationCanopy { route } => apply_canopy(driver, route, elapsed),
             Self::VegetationGroundWalk => {
                 let (eye, pitch, yaw) = crate::vegetation::ground_kit::walk(elapsed);
                 crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
@@ -440,4 +449,34 @@ impl Take {
             "sim_elapsed": sim_elapsed,
         })))
     }
+}
+
+/// Pose the camera on a VEGETATION WP21 canopy route and report the staged Sun casters of the
+/// last submitted frame.
+fn apply_canopy(
+    driver: &mut Offscreen<HostedGame<WindowGame>>,
+    route: &str,
+    elapsed: f64,
+) -> Result<Option<Value>, String> {
+    let (eye, pitch, yaw) = crate::vegetation::canopy::route(route, elapsed)
+        .ok_or("unknown canopy vegetation route")?;
+    crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
+    driver.host_mut().set_camera_pitch(pitch)?;
+    driver.host_mut().set_camera_yaw(yaw)?;
+    let sun_casters = driver
+        .game()
+        .0
+        .vegetation_content
+        .as_ref()
+        .and_then(|stats| {
+            stats
+                .lock()
+                .ok()?
+                .foliage_draws
+                .as_ref()
+                .map(|d| d.sun_casters)
+        });
+    Ok(Some(json!({
+        "eye": eye, "pitch": pitch, "yaw": yaw, "route": route, "sun_casters": sun_casters,
+    })))
 }
