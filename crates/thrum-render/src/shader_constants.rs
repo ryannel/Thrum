@@ -24,6 +24,7 @@ pub(crate) const PYRAMID_WORKGROUP_EDGE: u32 = 8;
 
 pub(crate) const DISPLAY_OVERLAY_SHIFT: u32 = 8;
 pub(crate) const TONE_MAP_NEUTRAL_HIGHLIGHTS: u32 = 1;
+pub(crate) const TONE_MAP_FILMIC: u32 = 2;
 pub(crate) const OVERLAY_EXPOSURE_ZONES: u32 = 1;
 pub(crate) const OVERLAY_MOTION: u32 = 2;
 pub(crate) const OVERLAY_UNDITHERED: u32 = 5;

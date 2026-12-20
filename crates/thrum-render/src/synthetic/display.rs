@@ -11,7 +11,7 @@ use crate::graph::{
 use crate::pass_key::PassKey;
 use crate::shader_constants::{
     DISPLAY_OVERLAY_SHIFT, OVERLAY_EXPOSURE_ZONES, OVERLAY_MOTION, OVERLAY_TEMPORAL_INPUTS,
-    OVERLAY_UNDITHERED, TONE_MAP_NEUTRAL_HIGHLIGHTS,
+    OVERLAY_UNDITHERED, TONE_MAP_FILMIC, TONE_MAP_NEUTRAL_HIGHLIGHTS,
 };
 use crate::shaders::wgsl;
 use crate::timing::GpuTimings;
@@ -34,6 +34,9 @@ pub enum SdrToneMap {
     /// Smooth highlight compression/desaturation without a material shadow toe.
     /// This is not a reproduction of the standard Khronos PBR Neutral operator.
     NeutralHighlights = TONE_MAP_NEUTRAL_HIGHLIGHTS,
+    /// Luminance contrast around metered grey, a long shoulder and
+    /// constant-luminance gamut compression for high dynamic range scenes.
+    Filmic = TONE_MAP_FILMIC,
 }
 
 /// Per-view diagnostic drawn by the display pass in place of the tone-mapped scene.
@@ -72,6 +75,8 @@ pub(crate) const SHADER: &str = concat!(
     wgsl!("synthetic/display/srgb.wgsl"),
     "\n",
     wgsl!("synthetic/display/neutral_highlights.wgsl"),
+    "\n",
+    wgsl!("synthetic/display/filmic.wgsl"),
     "\n",
     wgsl!("synthetic_display.wgsl"),
 );

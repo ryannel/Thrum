@@ -17,6 +17,47 @@ fn reference(stored: [f64; 3], inverse: f32) -> [f64; 3] {
     colour.map(|value| detailed * (1.0 - retained) + value / peak * detailed * retained)
 }
 
+// Compute the exposed reference directly in f64. The shader works in
+// stops to stay finite even when exposed RGB overflows binary32.
+fn filmic_reference(stored: [f64; 3], inverse: f32) -> [f64; 3] {
+    let rgb = stored.map(|v| v / (f64::from(PRE_EXPOSURE) * f64::from(inverse)));
+    let y = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+    if y == 0. {
+        return [0.; 3];
+    }
+    let grey = 0.18 / (std::f64::consts::PI * 1.2 * 0.4);
+    if y <= 0.25 * grey {
+        return rgb;
+    }
+    let r = y / grey;
+    let stops = r.log2();
+    let smooth = |a: f64, b: f64| {
+        let t = ((stops - a) / (b - a)).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    let level = if y <= grey {
+        y + 0.42 * (y - grey) * ((y - grey / 4.) / (0.75 * grey)).powi(2)
+    } else {
+        let d = 0.94 - grey;
+        let x = 1.42 * grey * r.ln() / d;
+        0.94 - d * (-x - 0.65 * x * x).exp() + 0.06 * smooth(16., 21.)
+    };
+    let tint = rgb.map(|c| c / y - 1.);
+    let limit = tint.into_iter().fold(f64::INFINITY, |limit, c| {
+        if c > 0. {
+            limit.min((1. - level) / c)
+        } else if c < 0. {
+            limit.min(-level / c)
+        } else {
+            limit
+        }
+    });
+    let gain = level * (1.10 - 0.66 * smooth(2.6, 9.));
+    let usable = (gain.powi(-4) + limit.powi(-4)).powf(-0.25);
+    let saturation = level + smooth(-2., -1.) * (usable - level);
+    tint.map(|c| (level + c * saturation).clamp(0., 1.))
+}
+
 fn display_byte(linear: f64) -> u8 {
     let encoded = if linear <= 0.003_130_8 {
         linear * 12.92
@@ -69,7 +110,11 @@ fn overlay_uses_only_its_selector_bits_and_off_keeps_every_policy_byte() {
             .with_incident_exposure(0.0, 0.0, 18.0)
             .unwrap(),
     ] {
-        for tone_map in [SdrToneMap::Reinhard, SdrToneMap::NeutralHighlights] {
+        for tone_map in [
+            SdrToneMap::Reinhard,
+            SdrToneMap::NeutralHighlights,
+            SdrToneMap::Filmic,
+        ] {
             let toned = view.with_sdr_tone_map(tone_map);
             let off = toned.with_display_overlay(DisplayOverlay::Off);
             let zones = toned.with_display_overlay(DisplayOverlay::ExposureZones);

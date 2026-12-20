@@ -511,6 +511,24 @@ one existing pass with no extra resource, transfer or exposure flag. It ships by
 the [exit reference review](../plans/ARCHITECTURE.md#ruling-on-the-wp8-retake), which refreshed the
 registered SDR references it moves.
 
+**Filmic SDR option.** The third V4 selector, `SdrToneMap::Filmic`, uses the same incident
+grey `G = 0.18 / (π × 1.2 × 0.4)` as the exposure zones. Write `Y` for exposed Rec.709
+luminance. Up to `G/4` return the exposed triplet unchanged. Between there and `G`, add
+`0.42 (Y − G) ((Y − G/4) / (3 G/4))²` to `Y`. The two joins have slope 1 and 1.42.
+Above grey, put `s = log₂(Y/G)`, `d = 0.94 − G`, `x = ln(2) × 1.42 × G × s / d`.
+Output luminance is `G + d (1 − exp(−x − 0.65 x²)) + 0.06 smoothstep(16, 21, s)`.
+The derivative from above matches the one from below. The shader takes the difference of
+logs after testing the dark range, avoiding an unbounded exposed RGB intermediate.
+
+Reduce saturation along the line from this output grey through the original colour at that
+luminance. Use the closest RGB cube face to limit all three channels together with a smooth
+fourth-power minimum. The requested chroma gain eases from 1.10 to 0.44 over +2.6 to +9
+stops. Blend this correction in from −2 to −1 stops, where uncompressed blue still fits.
+The float drawable matches the selected response at H=1 and rejoins the existing extended
+response at H=2 with a smooth transition. Neither the sky default nor the frozen game changes.
+The selector costs scalar arithmetic per output pixel in the existing display pass. It adds
+no read of a neighbouring pixel, texture, history, pass or change to the exposure ABI.
+
 Encode `C_d` to sRGB for the spatial filter, decode its result to
 display-linear for UI composition, then encode the selected output once,
 either in the shader or by an sRGB attachment conversion, never both.

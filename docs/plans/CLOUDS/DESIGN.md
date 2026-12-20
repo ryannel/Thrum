@@ -4678,6 +4678,21 @@ is valid only for the current active field. Cache the reduction over
 wet nodes until the surface changes. An empty field, a dry survey or
 several levels turn the tag off.
 
+#### Displaying the weather passages
+
+Use the [V4 filmic response](../../design/RENDER-SPEC.md) in both arms of the weather
+passages, for air, land and water alike. The same choice covers the storm coast, the
+open sea, travelling mist, the moonless night and the high pass. Any sky game can choose
+this response with `SkyGame::with_sdr_tone_map`. Exposure zones still see the metered
+scene before the display. Direct and reflected light, optical depth, exposure, temporal
+input and the scattering field are independent of this choice.
+
+A first trial put the same contrast increase into very dark surfaces as into sunlit ones.
+It lost shadow detail on the moonless walk. Keep the low-light grade through two stops
+below grey. Compare that walk as well as a lit cabin against bright mist. A change to
+the highlight response can restore detail in a bright bank. It cannot remove light that
+has scattered between the observer and a hull. Check the latter in linear radiance.
+
 #### How the air moves
 
 Enable `Ground::with_rolling_mist` for turbulent rows. Use the same

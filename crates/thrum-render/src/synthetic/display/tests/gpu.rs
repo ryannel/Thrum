@@ -195,21 +195,28 @@ fn gpu_sdr_ramps_match_f64_and_legacy_pixels_across_checked_gain_range() {
                     );
                 }
             }
-            words[7] = SdrToneMap::NeutralHighlights as u32;
-            queue.write_buffer(&sample, 0, words.map(u32::to_le_bytes).as_flattened());
-            let actual = render(&device, &queue, &display.pipeline, &group, width);
-            for (rgb, pixel) in cases.iter().zip(actual.as_chunks::<4>().0) {
-                let expected = reference(rgb.map(half), inverse).map(display_byte);
-                assert_eq!(pixel[3], 255);
-                for (actual, expected) in pixel[..3].iter().zip(expected) {
-                    assert!(
-                        actual.abs_diff(expected) <= 1,
-                        "gain={gain}, half={rgb:?}, pixel={pixel:?}, expected={expected}"
-                    );
-                }
-                if rgb[0] == rgb[1] && rgb[1] == rgb[2] {
-                    assert_eq!(pixel[0], pixel[1]);
-                    assert_eq!(pixel[1], pixel[2]);
+            for tone in [SdrToneMap::NeutralHighlights, SdrToneMap::Filmic] {
+                words[7] = tone as u32;
+                queue.write_buffer(&sample, 0, words.map(u32::to_le_bytes).as_flattened());
+                let actual = render(&device, &queue, &display.pipeline, &group, width);
+                for (rgb, pixel) in cases.iter().zip(actual.as_chunks::<4>().0) {
+                    let oracle = if tone == SdrToneMap::Filmic {
+                        filmic_reference
+                    } else {
+                        reference
+                    };
+                    let expected = oracle(rgb.map(half), inverse).map(display_byte);
+                    assert_eq!(pixel[3], 255);
+                    for (actual, expected) in pixel[..3].iter().zip(expected) {
+                        assert!(
+                            actual.abs_diff(expected) <= 1,
+                            "{tone:?} gain={gain}, half={rgb:?}, pixel={pixel:?}, expected={expected}"
+                        );
+                    }
+                    if rgb[0] == rgb[1] && rgb[1] == rgb[2] {
+                        assert_eq!(pixel[0], pixel[1]);
+                        assert_eq!(pixel[1], pixel[2]);
+                    }
                 }
             }
         }
@@ -328,7 +335,11 @@ fn gpu_exposure_zones_band_exposed_luminance_for_every_tone_map_and_gain() {
             });
             let group = prepare_group(&device, &display.layout, &view, &view, &sample);
             let mut outputs = Vec::new();
-            for tone_map in [SdrToneMap::Reinhard, SdrToneMap::NeutralHighlights] {
+            for tone_map in [
+                SdrToneMap::Reinhard,
+                SdrToneMap::NeutralHighlights,
+                SdrToneMap::Filmic,
+            ] {
                 words[7] = display_selectors(tone_map, DisplayOverlay::ExposureZones);
                 queue.write_buffer(&sample, 0, words.map(u32::to_le_bytes).as_flattened());
                 let actual = render(&device, &queue, &display.pipeline, &group, width);
@@ -344,7 +355,10 @@ fn gpu_exposure_zones_band_exposed_luminance_for_every_tone_map_and_gain() {
                 }
                 outputs.push(actual);
             }
-            assert_eq!(outputs[0], outputs[1], "the overlay ignores the tone map");
+            assert!(
+                outputs.windows(2).all(|pair| pair[0] == pair[1]),
+                "the overlay ignores the tone map"
+            );
         }
         assert!(scope.pop().await.is_none());
     });

@@ -63,7 +63,13 @@ struct EdrVertex {
         let high = pow((encoded + vec3(SRGB_OFFSET)) / SRGB_SCALE, vec3(SRGB_GAMMA));
         return vec4(select(high, low, encoded <= vec3(SRGB_ENCODED_KNEE)), 1.0);
     }
-    let mapped = neutral_highlights(stored, exposure.values.x * exposure.values.y, edr_headroom.x, true);
+    let scale = exposure.values.x * exposure.values.y;
+    var mapped = neutral_highlights(stored, scale, edr_headroom.x, true);
+    // Match the corresponding SDR image at unity. Keep the existing
+    // extended-range response once a full stop of headroom is available.
+    if (exposure.metadata.w & TONE_MAP_MASK) == TONE_MAP_FILMIC && edr_headroom.x < 2.0 {
+        mapped = mix(filmic(stored, scale), mapped, smoothstep(1.0, 2.0, edr_headroom.x));
+    }
     // A drawable rounded to binary16 must still respect the current f32 limit.
     return vec4(min(mapped, vec3(edr_headroom.y)), 1.0);
 }
@@ -110,7 +116,9 @@ fn sdr_pixel(position: vec4<f32>) -> vec4<f32> {
         return vec4(exposure_zone(stored, exposure.values.x * exposure.values.y), 1.0);
     }
     var mapped: vec3<f32>;
-    if (selectors & TONE_MAP_MASK) == TONE_MAP_NEUTRAL_HIGHLIGHTS {
+    if (selectors & TONE_MAP_MASK) == TONE_MAP_FILMIC {
+        mapped = filmic(stored, exposure.values.x * exposure.values.y);
+    } else if (selectors & TONE_MAP_MASK) == TONE_MAP_NEUTRAL_HIGHLIGHTS {
         mapped = neutral_highlights(stored, exposure.values.x * exposure.values.y, 1.0, false);
     } else {
         mapped = reinhard(stored);

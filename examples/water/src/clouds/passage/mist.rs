@@ -384,7 +384,8 @@ impl Passage {
             } else {
                 shore.game
             }
-            .with_nightglow(),
+            .with_nightglow()
+            .with_sdr_tone_map(thrum_render::synthetic::SdrToneMap::Filmic),
             report: shore.report,
             weather: None,
             ground: None,

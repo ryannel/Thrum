@@ -665,7 +665,9 @@ impl Passage {
         enabled: bool,
     ) -> Result<Scene, Box<dyn Error>> {
         let mut scene = Scene {
-            game: game.with_nightglow(),
+            game: game
+                .with_nightglow()
+                .with_sdr_tone_map(thrum_render::synthetic::SdrToneMap::Filmic),
             report,
             weather: None,
             ground: None,

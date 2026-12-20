@@ -550,6 +550,7 @@ pub struct SkyScene {
     overcast: bool,
     reconstruction: Reconstruction,
     overlay: DisplayOverlay,
+    tone_map: SdrToneMap,
 }
 
 type StarBasis = dyn Fn(SourceTick, f32, [f32; 3]) -> [[f32; 3]; 3] + Send;
@@ -623,6 +624,7 @@ impl SceneSource<SourceTick> for SkyScene {
         let camera = sky.camera;
         let view = camera
             .view(extent)?
+            .with_sdr_tone_map(self.tone_map)
             .with_history_epoch(sky.camera_epoch)
             .with_temporal_inputs(
                 sky.temporal_inputs || self.reconstruction != Reconstruction::Off,
@@ -787,6 +789,7 @@ pub struct SkyGame {
     sampling: SkySampling,
     nightglow: bool,
     overlay: DisplayOverlay,
+    tone_map: SdrToneMap,
     sky_overlay: Option<OverlayAir>,
     overcast: bool,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -988,6 +991,7 @@ impl SkyGame {
             sampling: SkySampling::Spatial,
             nightglow: false,
             overlay: DisplayOverlay::Off,
+            tone_map: SdrToneMap::NeutralHighlights,
             sky_overlay: None,
             overcast: false,
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -1084,6 +1088,14 @@ impl SkyGame {
     #[must_use]
     pub fn with_apple_quality_governor(mut self) -> Self {
         self.sampling = SkySampling::Recipe { governor: true };
+        self
+    }
+
+    /// Choose the display response independently of the physical meter and
+    /// of the history stored for reconstruction. Defaults to neutral highlights.
+    #[must_use]
+    pub fn with_sdr_tone_map(mut self, tone_map: SdrToneMap) -> Self {
+        self.tone_map = tone_map;
         self
     }
 
@@ -1741,6 +1753,7 @@ impl SkyGame {
                 overcast: self.overcast,
                 reconstruction,
                 overlay: self.overlay,
+                tone_map: self.tone_map,
             },
             scene,
             FALLBACK_EXPOSURE,
