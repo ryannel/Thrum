@@ -197,6 +197,8 @@ pub struct Sprite {
     pub(crate) clip: Option<ClipAsset>,
     pub(crate) layer: i32,
     pub(crate) tint: Color,
+    pub(crate) unlit: bool,
+    pub(crate) glow: Num,
 }
 
 impl Sprite {
@@ -211,6 +213,8 @@ impl Sprite {
             clip: None,
             layer: 0,
             tint: Color::WHITE,
+            unlit: false,
+            glow: Num::ZERO,
         }
     }
 
@@ -242,6 +246,32 @@ impl Sprite {
     #[must_use]
     pub const fn tint(mut self, tint: Color) -> Self {
         self.tint = tint;
+        self
+    }
+
+    /// Draw the sprite at its own colours in a lit scene, whatever light falls on it: a flame,
+    /// a lit window, a mark over a character. In a scene that is not lit it changes nothing.
+    ///
+    /// ```
+    /// let _flame = thrum::Sprite::named("lamp/flame").unlit();
+    /// ```
+    #[must_use]
+    pub const fn unlit(mut self) -> Self {
+        self.unlit = true;
+        self
+    }
+
+    /// Add the sprite's colour to what is under it rather than cover it, by an amount from 0
+    /// (covers, as usual) to 1 (adds all of it), for a halo or a glow. A glow is not a light:
+    /// it brightens only its own pixels, and in a lit scene it is lit like any sprite unless
+    /// it is also [`unlit`](Self::unlit). An amount outside that range is clamped to it.
+    ///
+    /// ```
+    /// let _halo = thrum::Sprite::named("lamp/halo").glow(1.0).unlit();
+    /// ```
+    #[must_use]
+    pub const fn glow(mut self, amount: f32) -> Self {
+        self.glow = crate::num(opacity(amount));
         self
     }
 
@@ -407,6 +437,8 @@ pub(crate) struct Drawn {
     pub(crate) tint: Color,
     pub(crate) alpha: f32,
     pub(crate) layer: i32,
+    pub(crate) unlit: bool,
+    pub(crate) glow: f32,
     /// `None` lasts the picture it was drawn for.
     duration: Option<f32>,
     visible_since: Option<f32>,
@@ -438,6 +470,7 @@ pub(crate) struct Burst {
     pub(crate) color: Color,
     pub(crate) position: Vec2,
     pub(crate) duration: f32,
+    pub(crate) unlit: bool,
     visible_since: Option<f32>,
 }
 
@@ -559,6 +592,8 @@ pub(crate) struct Looks {
     pub(crate) dropped_sprites: u32,
     /// The limit is already named in the diagnostics for this run of refusals.
     pub(crate) limit_reported: bool,
+    /// The lights frame functions dressed and drew, and the picture's lights.
+    pub(crate) lights: super::light::ScreenLights,
 }
 
 impl Looks {
@@ -569,6 +604,7 @@ impl Looks {
         for sprite in &mut self.sprites {
             sprite.visible_since.get_or_insert(now);
         }
+        self.lights.submitted(now);
     }
 
     pub(crate) fn begin(&mut self, time: f32) {
@@ -585,6 +621,7 @@ impl Looks {
             })
         });
         self.dropped_sprites = 0;
+        self.lights.begin(time);
         self.dressing.retain(|_, dressing| {
             // A slot no frame function dressed in the last picture is freed.
             let kept = !dressing.is_plain();
@@ -665,6 +702,18 @@ pub struct SpriteLook {
     /// fn above(look: &thrum::SpriteLook) -> bool { look.layer > 0 }
     /// ```
     pub layer: i32,
+    /// Drawn at its own colours in a lit scene, whatever light falls on it.
+    ///
+    /// ```
+    /// fn bright(look: &thrum::SpriteLook) -> bool { look.unlit }
+    /// ```
+    pub unlit: bool,
+    /// How much of its colour it adds to what is under it, from 0 to 1.
+    ///
+    /// ```
+    /// fn halo(look: &thrum::SpriteLook) -> bool { look.glow > 0.0 }
+    /// ```
+    pub glow: f32,
 }
 
 /// A sprite drawn with no entity in a picture, as the test screen reports it.
@@ -701,6 +750,8 @@ impl Drawn {
                 tint: self.tint,
                 alpha: self.tint.alpha() * self.alpha,
                 layer: self.layer,
+                unlit: self.unlit,
+                glow: self.glow,
             },
         }
     }
@@ -720,6 +771,8 @@ impl Looks {
             tint,
             alpha: tint.alpha() * dressing.and_then(|value| value.alpha).unwrap_or(1.0),
             layer: sprite.layer,
+            unlit: sprite.unlit,
+            glow: sprite.glow.float(),
         }
     }
 }
@@ -730,7 +783,7 @@ impl Looks {
 /// fn dress(_: thrum::Shown<thrum::Sprite>) {}
 /// ```
 pub struct Shown<'a, L> {
-    looks: &'a RefCell<Looks>,
+    pub(super) looks: &'a RefCell<Looks>,
     pub(crate) sounds: &'a RefCell<crate::sound::Speaker>,
     time: f32,
     kind: PhantomData<L>,
@@ -912,7 +965,7 @@ impl ShownSprite<'_> {
 /// fn draw(_: thrum::Draw2d) {}
 /// ```
 pub struct Draw2d<'a> {
-    looks: &'a RefCell<Looks>,
+    pub(super) looks: &'a RefCell<Looks>,
 }
 
 impl Draw2d<'_> {
@@ -949,6 +1002,8 @@ impl Draw2d<'_> {
             tint: Color::WHITE,
             alpha: 1.0,
             layer: 0,
+            unlit: false,
+            glow: 0.0,
             duration: None,
             visible_since: None,
         });
@@ -973,6 +1028,7 @@ impl Draw2d<'_> {
             color: Color::rgb(0.8, 0.85, 1.0),
             position,
             duration: 0.25,
+            unlit: false,
             visible_since: None,
         });
         BurstDraw {
@@ -1004,6 +1060,17 @@ impl BurstDraw<'_> {
     #[must_use]
     pub fn color(self, color: Color) -> Self {
         self.looks.borrow_mut().bursts[self.index].color = color;
+        self
+    }
+
+    /// Draw the burst's mark at its own colour in a lit scene, whatever light falls on it.
+    ///
+    /// ```
+    /// fn spark(burst: thrum::BurstDraw<'_>) { let _ = burst.unlit(); }
+    /// ```
+    #[must_use]
+    pub fn unlit(self) -> Self {
+        self.looks.borrow_mut().bursts[self.index].unlit = true;
         self
     }
 
@@ -1126,6 +1193,28 @@ impl SpriteDraw<'_> {
     #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
     pub fn layer(self, layer: i32) -> Self {
         self.set(|sprite| sprite.layer = layer)
+    }
+
+    /// Draw the sprite at its own colours in a lit scene, whatever light falls on it, as
+    /// [`Sprite::unlit`] does.
+    ///
+    /// ```
+    /// fn mark(draw: thrum::SpriteDraw<'_>) { let _ = draw.unlit(); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn unlit(self) -> Self {
+        self.set(|sprite| sprite.unlit = true)
+    }
+
+    /// Add the sprite's colour to what is under it by an amount from 0 to 1, as
+    /// [`Sprite::glow`] does, for a halo or a flash. An amount outside that range is clamped.
+    ///
+    /// ```
+    /// fn halo(draw: thrum::SpriteDraw<'_>) { let _ = draw.glow(1.0); }
+    /// ```
+    #[must_use = "the sprite is drawn either way; chain the next setting or end the statement"]
+    pub fn glow(self, amount: f32) -> Self {
+        self.set(|sprite| sprite.glow = opacity(amount))
     }
 
     /// Keep the sprite on the screen, as drawn, for a duration on the screen's clock, from

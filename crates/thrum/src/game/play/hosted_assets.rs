@@ -88,6 +88,8 @@ impl AssetReader {
         row.scale = pose.scale;
         row.layer = sprite.layer;
         row.tint = sprite.tint.0.map(crate::Num::float);
+        row.unlit = if sprite.unlit { 1.0 } else { 0.0 };
+        row.additive = sprite.glow.float();
         Some(row)
     }
 

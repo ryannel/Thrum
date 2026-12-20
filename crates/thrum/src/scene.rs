@@ -102,6 +102,7 @@ pub(crate) struct Definition {
     pub(crate) camera: Option<crate::Camera2d>,
     pub(crate) music: Option<crate::MusicAsset>,
     pub(crate) background: Option<crate::Color>,
+    pub(crate) lighting: Option<crate::Lighting2d>,
     pub(crate) context: Option<crate::InputContext>,
 }
 
@@ -356,6 +357,20 @@ impl<S: SceneType> Scene<S> {
     /// ```
     pub fn background(&mut self, color: crate::Color) {
         self.definition.background = Some(color);
+    }
+
+    /// Make the scene lit, darkened to an ambient colour that each [`Light2d`](crate::Light2d)
+    /// adds to: the whole picture, the background included, is multiplied by the light that
+    /// falls on it. A sprite marked [`unlit`](crate::Sprite::unlit) keeps its own colours. A
+    /// scene that does not call this draws as it always has, and its lights draw nothing.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut scene = Scene::<()>::default();
+    /// scene.lighting(Lighting2d::ambient(Color::NIGHT));
+    /// ```
+    pub fn lighting(&mut self, lighting: crate::Lighting2d) {
+        self.definition.lighting = Some(lighting);
     }
 
     /// Choose the input context at the first picture of this scene.

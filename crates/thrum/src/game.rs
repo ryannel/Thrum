@@ -463,6 +463,8 @@ impl Game {
                 music: scene.music,
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
                 context: scene.context.unwrap_or_default(),
+                lighting: scene.lighting,
+                label: scene.label,
             })
             .collect();
         let visible = scenes
@@ -474,6 +476,7 @@ impl Game {
                 Column::of::<crate::Shape2d>(),
                 Column::of::<crate::Sprite>(),
                 Column::of::<crate::Sound>(),
+                Column::of::<crate::Light2d>(),
             ] {
                 if !columns
                     .iter()
@@ -822,6 +825,7 @@ fn register_picture_columns(
         Column::of::<crate::Shape2d>(),
         Column::of::<crate::Sprite>(),
         Column::of::<crate::Sound>(),
+        Column::of::<crate::Light2d>(),
     ]) {
         if !selected.contains(&column.key) {
             let temporal = column.key == Column::of::<crate::Transform3d>().key;

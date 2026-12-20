@@ -19,8 +19,8 @@ use thrum_render::{
         SpriteSceneRequests,
     },
     sprite::{
-        EmbeddedSheet, SpriteAppearanceChange, SpriteFrame, SpritePicture, SpritePose, SpriteRect,
-        SpriteRow, SpriteScene, SpriteSink, SpriteView,
+        EmbeddedSheet, SpriteAppearanceChange, SpriteFrame, SpriteLight, SpritePicture, SpritePose,
+        SpriteRect, SpriteRow, SpriteScene, SpriteSink, SpriteView,
     },
     synthetic::FrameLighting,
 };
@@ -485,6 +485,7 @@ impl Hosted {
             0
         };
         let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+        scene.set_lighting(scene_lighting(&game.borrow_mut().views));
         if !self.assets.shaders.is_empty() {
             let game = game.borrow_mut();
             self.assets.shaders.retain(|name, _| {
@@ -520,6 +521,7 @@ impl Hosted {
             picture: None,
             rows: Vec::with_capacity(capacity as usize + 32),
             changes: Vec::new(),
+            lights: Vec::new(),
             prior_submission: Cell::new(None),
             #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
             ticket_clipboard: Arc::clone(&self.ticket_clipboard),
@@ -1803,6 +1805,7 @@ pub(super) struct Source {
     picture: Option<Picture>,
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
+    lights: Vec<SpriteLight>,
     prior_submission: Cell<Option<u64>>,
     // The shell only reports changes. Keep the last observation across game libraries,
     // including the interval between removing and reintroducing a UI.
@@ -1823,6 +1826,9 @@ struct Picture {
     view: SpriteView,
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
+    /// The picture's ambient colour, or `None` when its scene is not lit.
+    ambient: Option<[f32; 3]>,
+    lights: Vec<SpriteLight>,
 }
 
 impl Source {
@@ -1995,7 +2001,13 @@ impl SceneSource<Arc<PublicationPage>> for Source {
                 rows: &picture.rows,
             },
             changes: &picture.changes,
-            lighting: thrum_render::sprite::SpritePictureLighting::default(),
+            lighting: picture.ambient.map_or_else(
+                thrum_render::sprite::SpritePictureLighting::default,
+                |ambient| thrum_render::sprite::SpritePictureLighting {
+                    ambient,
+                    lights: &picture.lights,
+                },
+            ),
         })
     }
 }
@@ -2007,6 +2019,8 @@ impl Source {
             self.rows = picture.rows;
             picture.changes.clear();
             self.changes = picture.changes;
+            picture.lights.clear();
+            self.lights = picture.lights;
         }
     }
 
@@ -2085,12 +2099,11 @@ impl Source {
                         middle[axis] += sign * (world_extent[axis] + region[axis]) / 4.0;
                         let mut size = world_extent;
                         size[axis] = bar;
-                        rows.push(rectangle(
-                            middle,
-                            size,
-                            Color::rgb(0.006, 0.009, 0.018),
-                            i32::MAX,
-                        ));
+                        // The bars are no part of the scene, so no light reaches them.
+                        rows.push(SpriteRow {
+                            unlit: 1.0,
+                            ..rectangle(middle, size, Color::rgb(0.006, 0.009, 0.018), i32::MAX)
+                        });
                     }
                 }
             }
@@ -2196,12 +2209,34 @@ impl Source {
                 ];
                 row.tint = drawn.shown_tint().0.map(crate::Num::float);
                 row.layer = drawn.layer;
+                row.unlit = if drawn.unlit { 1.0 } else { 0.0 };
+                row.additive = drawn.glow;
                 rows.push(row);
             }
         }
         for burst in &looks.bursts {
             let (center, size) = burst.quad();
-            rows.push(rectangle(center, size, burst.color, 2));
+            rows.push(SpriteRow {
+                unlit: if burst.unlit { 1.0 } else { 0.0 },
+                ..rectangle(center, size, burst.color, 2)
+            });
+        }
+        let mut lights = std::mem::take(&mut self.lights);
+        let ambient = looks.lights.ambient.map(|ambient| {
+            let [r, g, b, _] = ambient.0.map(crate::Num::float);
+            [r, g, b]
+        });
+        if ambient.is_some() {
+            lights.extend(looks.lights.lights.iter().map(|light| SpriteLight {
+                position: light.at.map(f64::from),
+                colour: light.linear(),
+                radius: light.radius,
+                inner: light.inner,
+                cone: light.cone.map(|cone| thrum_render::sprite::SpriteCone {
+                    direction: cone.direction,
+                    angle: cone.angle,
+                }),
+            }));
         }
         Ok(Picture {
             view: SpriteView {
@@ -2210,8 +2245,29 @@ impl Source {
             },
             rows,
             changes,
+            ambient,
+            lights,
         })
     }
+}
+
+/// The light pass a game's scenes need, prepared once for the game: lit when any scene is
+/// lit, at the view's own extent when any lit scene is sharp, holding the most lights any lit
+/// scene declares. A scene that is not lit gives each picture white ambient light and none.
+fn scene_lighting(
+    views: &[super::super::screen::SceneView],
+) -> Option<thrum_render::sprite::SpriteLighting> {
+    views.iter().filter_map(|view| view.lighting).fold(
+        None,
+        |prepared: Option<thrum_render::sprite::SpriteLighting>, lit| {
+            Some(thrum_render::sprite::SpriteLighting {
+                sharp: prepared.is_some_and(|prepared| prepared.sharp) || lit.sharp,
+                capacity: prepared
+                    .map_or(0, |prepared| prepared.capacity)
+                    .max(lit.lights),
+            })
+        },
+    )
 }
 
 #[expect(clippy::cast_precision_loss, reason = "surface dimensions fit a float")]
@@ -2531,6 +2587,7 @@ fn install_program(
         0
     };
     let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+    scene.set_lighting(scene_lighting(&new_test_game.views));
     scene.sheets[0].centred_frames = vec![1, 2, 3];
     scene.world_capacity = new_capacity
         .checked_add(sprite_capacity)

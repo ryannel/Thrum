@@ -1,5 +1,6 @@
 pub(crate) mod camera;
 pub(crate) mod input;
+pub(crate) mod light;
 pub(crate) mod look;
 pub(crate) mod pad;
 mod pose;

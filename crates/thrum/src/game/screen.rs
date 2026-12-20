@@ -13,6 +13,8 @@ pub(super) struct SceneView {
     pub(super) music: Option<crate::MusicAsset>,
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
+    pub(super) lighting: Option<crate::Lighting2d>,
+    pub(super) label: &'static str,
 }
 
 impl TestGame {
@@ -254,6 +256,7 @@ impl TestGame {
                 camera.observe_viewport(viewport);
             }
             screen.set_value(camera);
+            screen.set_value(view.lighting.unwrap_or_default());
             if let Some(track) = view.music {
                 let mut music = screen
                     .with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
@@ -343,6 +346,7 @@ impl TestGame {
                 .get_mut()
                 .finish(state, &page, &music, surroundings);
         }
+        self.gather_lights(&page, alpha);
         let saves = std::mem::take(self.screen.save_requests.get_mut());
         self.save_committed_requests(saves);
         #[cfg(feature = "multiplayer")]
@@ -849,6 +853,44 @@ impl TestScreen<'_> {
             .collect()
     }
 
+    /// Read the last picture's ambient colour: the scene's own, or the one a frame function
+    /// set through `Screen<Lighting2d>`. `None` when the scene is not lit.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room")
+    ///     .scene(|scene: &mut Scene| scene.lighting(Lighting2d::ambient(Color::NIGHT)))
+    ///     .test()
+    ///     .unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().ambient(), Some(Color::NIGHT));
+    /// ```
+    pub fn ambient(&self) -> Option<crate::Color> {
+        self.0.screen.looks.borrow().lights.ambient
+    }
+
+    /// Read every light the last picture shows, where it shows it: each entity's
+    /// [`Light2d`](crate::Light2d) at its pose between ticks, as a frame function dressed it,
+    /// then the lights drawn with no entity, up to the scene's count. Empty when the scene is
+    /// not lit.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room")
+    ///     .scene(|scene: &mut Scene| scene.lighting(Lighting2d::ambient(Color::NIGHT)))
+    ///     .test()
+    ///     .unwrap();
+    /// let lamp = game
+    ///     .spawn((Transform2d::at(2, 1), Light2d::point(Color::WHITE, 4)))
+    ///     .unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// let lights = game.screen().lights();
+    /// assert_eq!((lights[0].entity, lights[0].at), (Some(lamp), [2.0, 1.0]));
+    /// ```
+    pub fn lights(&self) -> Vec<crate::LightLook> {
+        self.0.screen.looks.borrow().lights.lights.clone()
+    }
+
     /// Read the picture-only tint and elapsed clip time for this entity.
     ///
     /// ```
@@ -1156,6 +1198,51 @@ impl TestScreen<'_> {
             .screen
             .value()
             .unwrap_or(self.0.views[self.0.authority.state.scene].camera)
+    }
+}
+
+impl TestGame {
+    /// Gather the picture's ambient colour and lights, at the poses this picture shows, once
+    /// its frame functions have dressed and drawn them.
+    #[expect(
+        clippy::print_stderr,
+        reason = "publish the game-maker diagnostic in the hosted game"
+    )]
+    fn gather_lights(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
+        let state = &self.authority.state;
+        let view = self.views[state.scene];
+        let screen = &mut self.screen;
+        let ambient = screen
+            .value::<crate::Lighting2d>()
+            .unwrap_or_default()
+            .ambient;
+        #[cfg(feature = "multiplayer")]
+        let prediction = &screen.prediction;
+        let pose = |entity: crate::Entity, at, previous| {
+            #[cfg(feature = "multiplayer")]
+            if let Some(pose) = prediction.pose2d(entity) {
+                return pose;
+            }
+            crate::Pose2d::sample(at, previous, alpha, state.cuts.contains(&entity), false)
+        };
+        let mut diagnostics = Vec::new();
+        screen.looks.get_mut().lights.gather(
+            &crate::frame::light::LightScene {
+                scene: state.scene,
+                label: view.label,
+                declared: view.lighting,
+                ambient,
+                page,
+                pose: &pose,
+            },
+            &mut diagnostics,
+        );
+        for message in diagnostics {
+            if self.hosted {
+                eprintln!("{message}");
+            }
+            screen.diagnostics.push(message);
+        }
     }
 }
 

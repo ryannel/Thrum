@@ -11,6 +11,7 @@ mod frame_events;
 mod frame_state;
 mod held_answers;
 mod input;
+mod lights;
 mod menu_requests;
 mod mistakes;
 mod mistakes_input;

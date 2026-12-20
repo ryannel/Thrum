@@ -130,6 +130,8 @@ fn own(alpha: f32) -> SpriteLook {
         tint: Color::rgba(1.0, 1.0, 1.0, alpha),
         alpha,
         layer: 0,
+        unlit: false,
+        glow: 0.0,
     }
 }
 
@@ -195,6 +197,8 @@ fn a_drawn_sprite_reports_every_value_and_lasts_one_picture() -> Result {
         tint: Color::rgb(1.0, 0.5, 0.25),
         alpha: 0.5,
         layer: -1,
+        unlit: false,
+        glow: 0.0,
     };
     let at = |x: i32| DrawnSprite {
         at: vec2(x, 1),
