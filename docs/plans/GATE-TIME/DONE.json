@@ -2062,7 +2062,7 @@
     {
       "id": "WP51",
       "name": "A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "RENDER-2D:WP18"
       ],
@@ -2073,8 +2073,8 @@
           "statement": "The packages a merge runs fast CPU tests for decide its doc tests and its feature lines too. The selection's tests show, for `./dev check`: (1) a change to a file of a package selects that package's doc tests and no other package's; (2) a change in a package with a feature line in `.config/long-tests.txt` selects that line's `cpu` cases that the workspace build lacks, beside the package's workspace cases, and none of the line's `device` cases; (3) a change in a package selects neither the doc tests nor a feature line of a package that only depends on it; (4) a change to a path with a declared edge selects both for the package the edge names as reader; (5) a change that touches no package and no shared input selects neither, and the check says that neither ran; (6) a path with no rule, and a change that cannot be computed, select every package's doc tests and every feature line's `cpu` cases; (7) a `cpu` case listed under both a feature line and `workspace` is selected once, and an SDK setup case under a feature line is not selected; (8) `./dev check-all` selects every package's doc tests and every feature line's `cpu` cases, whatever changed. Guard: tests in xtask whose names contain `touched_package_builds`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/touched_package_builds/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP51/record.md"
         },
         {
           "id": "WP51.2",
