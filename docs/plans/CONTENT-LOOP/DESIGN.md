@@ -1086,11 +1086,20 @@ bytes it cooked to before.
 reloading, testing, capturing and playing a game must never wait for lighting to bake."
 
 A bake needs a second set of coordinates on each static surface, in which no two surfaces share a texel.
-The **lightmap layout** is a product of its own, made by a step that only an explicit request runs: charts
-that do not overlap, texels shared out by world surface area under a density the scene sets, a region for
-each instance of a mesh used more than once, padding that keeps a chart's value through the mip levels the
-product declares, and atlases no larger than the device limit it is given. It is keyed by the mesh's
-content and the layout's settings, under [WP12's rule](#a-failed-cook-fails-and-a-cached-product-is-keyed-by-what-made-it-wp12).
+Only an explicit layout or bake request makes the **lightmap layout**, a product of its own. Each instance
+gets a separate region. Its charts receive texels in proportion to world surface area at the scene's
+density and fit, padding included, in atlases within the device limit.
+
+Under [WP12's rule](#a-failed-cook-fails-and-a-cached-product-is-keyed-by-what-made-it-wp12), the layout
+key includes the scene's mapping from each participating instance to its mesh content hash and world
+transform, plus the layout settings including density and atlas limit. Doubling both edges of one square
+quadruples its area even when the mesh is unchanged. With the old layout cached, the next request must
+give the current instances separate regions at the same density required of a fresh layout.
+
+Filter each chart separately into successively smaller mip levels and extend its own edge values into
+the padding at each level. Stop before charts would mix. Small charts can have a shorter chain.
+An 8 × 8 square of chart texels must support at least one reduction. A checkerboard tests the blend
+inside the chart and a constant fill beside a contrasting chart tests isolation through the usable levels.
 
 What the ordinary cook does is unchanged, and that is the first thing proved: the same product bytes and
 cache keys whether the step has never run, has run, or has had its product deleted, and no layout input

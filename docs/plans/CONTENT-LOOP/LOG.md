@@ -378,3 +378,9 @@
 - 2026-12-19 Owner via the lead, in the lead's words: "The owner wants the maturity ledger, docs/design/maturity.json, brought up to date with what has shipped ... Compare the ledger with the records of Done work packages and the code on main ... claim nothing that a record does not prove. Where a capability's status can only be settled by a measurement or a sitting, plan that as a work package in the owning module instead of guessing."
   - WP1, WP2, WP4 to WP8, WP12 and WP24 (the texture choice) had no entry and are now under `work_package_records`. Row F4 reads partial with a `status_record`, and its `i2a_*` entries are marked as history: their crates left main on 5 November. No work package or item of this module changed.
 - 2026-12-20 User, as the lead gave it: "Ok fold this all into the orchestrator plan". [Track 15](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) adds WP25 (breakable models, the brief's H23) and WP26 (lightmap layout, I3), both with items and ahead of WP23, which waits for `GAME-SDK` WP86. WP27 to WP32 are headings. The ordinary cook's bytes and keys do not change, and the layout step runs only on request, from the owner's words: "I don't want baking to slow down the development experience at all." No existing item changed.
+- 2026-12-20 WP26 design review, Must Fix 1. The explicit layout key now binds each instance to its mesh
+  content and world transform. WP26.2 checks replacement and scaling separately, with the original cache
+  and a fresh one. Both layouts must allocate distinct regions and meet the density bound for the edited scene.
+- 2026-12-20 WP26 design review, Must Fix 2. WP26.1 requires a half-resolution mip on a large square chart.
+  A checkerboard distinguishes filtering from point sampling. A second fill checks that neighbouring values
+  stay out through every declared level. Small charts can still stop earlier.
