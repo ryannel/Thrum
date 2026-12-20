@@ -190,10 +190,19 @@ fn incident_edge(hull: &Hull, direction: Vector) -> usize {
     edge
 }
 
-fn feature(first: usize, second: usize, flip: bool) -> u32 {
+/// A contact point's features, the first body's before the second's. As in Box2D 3 the
+/// id does not say which hull gave the reference face, so a pair lying flat on each other
+/// keeps its impulses when the choice of face changes from tick to tick.
+/// `reference` and `incident` index the hull that gave the reference face and the other.
+fn feature(reference: usize, incident: usize, flip: bool) -> u32 {
+    let (first, second) = if flip {
+        (incident, reference)
+    } else {
+        (reference, incident)
+    };
     let first = u32::try_from(first).expect("edge index");
     let second = u32::try_from(second).expect("edge index");
-    first | (second << 4) | (u32::from(flip) << 12)
+    first | (second << 4)
 }
 
 /// The closest points of two segments and where along each they lie, after Box2D 3.
@@ -362,8 +371,8 @@ fn clip(
     let upper = add(upper, scale(normal, (r1 - r2 - separation_upper) * half()));
     let candidates = if flip {
         [
-            (upper, separation_upper - radius, feature(i21, i12, true)),
-            (lower, separation_lower - radius, feature(i22, i11, true)),
+            (upper, separation_upper - radius, feature(i12, i21, true)),
+            (lower, separation_lower - radius, feature(i11, i22, true)),
         ]
     } else {
         [

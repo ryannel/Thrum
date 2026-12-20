@@ -143,6 +143,7 @@ wire = false
 witnesses = ["rewinds", "changed_rewinds", "poured", "begins", "presses", "ends", "pushes", "strikes", "hardest"]
 traces = [
     { name = "bodies", retained = "examples/bodies-2d/retained/bodies.txt", variant = false, witnesses = [] },
+    { name = "piles", retained = "examples/bodies-2d/retained/piles.txt", variant = true, witnesses = ["capsule_contacts", "polygon_contacts", "fast_contacts", "slept"] },
 ]
 
 [packages.bodies-2d-run]

@@ -12,7 +12,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         has("--straight"),
         has("--wire"),
         false,
-        false,
+        has("--mixed"),
         false,
     );
     writeln!(io::stdout().lock(), "{result}")?;

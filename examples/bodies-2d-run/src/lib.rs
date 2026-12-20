@@ -18,17 +18,24 @@ pub fn trace(
     straight: bool,
     wire: bool,
     control: bool,
-    _variant: bool,
+    variant: bool,
     _parallel: bool,
 ) -> String {
-    let mut simulation = Simulation::new(count, 1);
+    // The variant switch selects the second registered trace, piles.
+    let mut simulation = if variant {
+        Simulation::piles(count, 1)
+    } else {
+        Simulation::new(count, 1)
+    };
     let result = run_trace(&mut simulation, u64::from(ticks), straight);
     json!({ "bodies": count, "ticks": ticks, "straight": straight, "wire": wire, "control": control,
-        "trace": "bodies", "fold": format!("{:016x}", result.fold),
+        "trace": if variant { "piles" } else { "bodies" }, "fold": format!("{:016x}", result.fold),
         "checkpoints": result.checkpoints.iter().map(|&(tick, digest)| json!([tick, format!("{digest:016x}")])).collect::<Vec<_>>(),
         "timeline": result.timeline.iter().map(|digest| format!("{digest:016x}")).collect::<Vec<_>>(),
         "rewinds": result.rewinds, "changed_rewinds": result.changed_rewinds, "poured": result.poured,
         "begins": result.begins, "presses": result.presses, "ends": result.ends, "pushes": result.pushes,
-        "strikes": result.strikes, "hardest": result.hardest, "touching": result.touching })
+        "strikes": result.strikes, "hardest": result.hardest, "touching": result.touching,
+        "capsule_contacts": result.capsule_contacts, "polygon_contacts": result.polygon_contacts,
+        "fast_contacts": result.fast_contacts, "slept": result.slept, "asleep": result.asleep })
     .to_string()
 }

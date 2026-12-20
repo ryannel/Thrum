@@ -34,6 +34,16 @@ pub struct TraceResult {
     pub hardest: u64,
     /// Touching pairs at the end.
     pub touching: u64,
+    /// Contacts begun with a capsule in the pair.
+    pub capsule_contacts: u64,
+    /// Contacts begun with a convex polygon in the pair.
+    pub polygon_contacts: u64,
+    /// Contacts begun above 100 units a second.
+    pub fast_contacts: u64,
+    /// Bodies that fell asleep.
+    pub slept: u64,
+    /// Dynamic bodies asleep at the end.
+    pub asleep: u64,
 }
 
 /// The paddle's control steps through eight values a second; a correction replaces it
@@ -121,6 +131,15 @@ pub fn run_trace(simulation: &mut Simulation, ticks: u64, straight: bool) -> Tra
     result.strikes = resources.strikes;
     result.hardest = resources.hardest;
     result.touching = resources.contacts.touching() as u64;
+    result.capsule_contacts = resources.capsule_contacts;
+    result.polygon_contacts = resources.polygon_contacts;
+    result.fast_contacts = resources.fast_contacts;
+    result.slept = resources.slept;
+    result.asleep = simulation
+        .bodies()
+        .iter()
+        .filter(|entry| entry.body.is_asleep())
+        .count() as u64;
     let mut fold = Digest::default();
     for (index, &digest) in result.timeline.iter().enumerate() {
         digest.encode(&mut fold);

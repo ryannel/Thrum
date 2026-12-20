@@ -17,6 +17,15 @@ use thrum_sim2d::bodies::{
     Rotation, Settings,
 };
 
+/// The fast ball's stable identity in the piles trace.
+pub const BALL: StableId = StableId(90);
+/// The tick the piles trace throws its ball at the pyramid, once the pyramid sleeps.
+const THROW: u64 = 600;
+/// The tick from which the piles trace's paddle stands still.
+const PADDLE_RESTS: u64 = 700;
+/// A contact begun faster than this, in units a second, is a fast contact.
+const FAST: f32 = 100.0;
+
 /// The kinematic paddle's stable identity.
 pub const PUSHER: StableId = StableId(10);
 const FIRST_POURED: u64 = 100;
@@ -46,6 +55,14 @@ pub struct Resources {
     pub strikes: u64,
     /// Largest impulse a pair exchanged in one tick, in millionths.
     pub hardest: u64,
+    /// Contacts begun with a capsule in the pair.
+    pub capsule_contacts: u64,
+    /// Contacts begun with a convex polygon in the pair.
+    pub polygon_contacts: u64,
+    /// Contacts begun at a speed of approach above 100 units a second.
+    pub fast_contacts: u64,
+    /// Bodies that fell asleep, counted each time one does.
+    pub slept: u64,
 }
 
 impl StateEncode for Resources {
@@ -60,6 +77,10 @@ impl StateEncode for Resources {
         self.pushes.encode(digest);
         self.strikes.encode(digest);
         self.hardest.encode(digest);
+        self.capsule_contacts.encode(digest);
+        self.polygon_contacts.encode(digest);
+        self.fast_contacts.encode(digest);
+        self.slept.encode(digest);
     }
 }
 
@@ -76,6 +97,10 @@ impl StateDecode for Resources {
             pushes: u64::decode(reader)?,
             strikes: u64::decode(reader)?,
             hardest: u64::decode(reader)?,
+            capsule_contacts: u64::decode(reader)?,
+            polygon_contacts: u64::decode(reader)?,
+            fast_contacts: u64::decode(reader)?,
+            slept: u64::decode(reader)?,
         })
     }
 }
@@ -83,6 +108,7 @@ impl StateDecode for Resources {
 /// Reference rule set and registered capabilities.
 pub struct Bodies {
     count: u32,
+    piles: bool,
     settings: Settings,
     read: ReadPermit<Body>,
     write: WritePermit<Body>,
@@ -123,6 +149,68 @@ fn birth(
 ) -> Result<(), RegisteredWorldError> {
     writer.add(candidate.births[index])?;
     Ok(())
+}
+
+/// Regular polygons of three, five, six and eight points about a unit circle.
+const OUTLINES: [&[[f32; 2]]; 4] = [
+    &[[0.0, 1.0], [-0.866_025_4, -0.5], [0.866_025_4, -0.5]],
+    &[
+        [0.0, 1.0],
+        [-0.951_056_5, 0.309_017],
+        [-0.587_785_3, -0.809_017],
+        [0.587_785_3, -0.809_017],
+        [0.951_056_5, 0.309_017],
+    ],
+    &[
+        [0.0, 1.0],
+        [-0.866_025_4, 0.5],
+        [-0.866_025_4, -0.5],
+        [0.0, -1.0],
+        [0.866_025_4, -0.5],
+        [0.866_025_4, 0.5],
+    ],
+    &[
+        [0.0, 1.0],
+        [-0.707_106_8, 0.707_106_8],
+        [-1.0, 0.0],
+        [-0.707_106_8, -0.707_106_8],
+        [0.0, -1.0],
+        [0.707_106_8, -0.707_106_8],
+        [1.0, 0.0],
+        [0.707_106_8, 0.707_106_8],
+    ],
+];
+
+/// The piles trace's `index`th poured body: a capsule or a convex polygon, keyed by the
+/// tick and its identity, over the right half of the box.
+fn poured_pile(tick: u64, index: u32) -> Body {
+    let id = u128::from(FIRST_POURED + u64::from(index));
+    let draw = |stream| random(SEED, tick, id, stream);
+    let shape = if index.is_multiple_of(2) {
+        BodyShape::Capsule {
+            half_length: between(draw(0), 0.2, 0.5),
+            radius: between(draw(1), 0.15, 0.3),
+        }
+    } else {
+        let outline = OUTLINES[(index / 2 % 4) as usize];
+        let size = between(draw(0), 0.3, 0.55);
+        let mut points = [Vector::default(); 8];
+        for (point, corner) in points.iter_mut().zip(outline) {
+            *point = vector(n(corner[0]) * size, n(corner[1]) * size);
+        }
+        BodyShape::polygon(&points[..outline.len()]).expect("a regular polygon is convex")
+    };
+    let turn = Rotation::from_direction(vector(
+        draw(2) * N::from_i32(2) - N::ONE,
+        draw(3) * N::from_i32(2) - N::ONE,
+    ))
+    .unwrap_or(Rotation::IDENTITY);
+    Body::dynamic(shape, between(draw(4), 0.5, 2.0))
+        .at(vector(between(draw(5), 1.0, 10.0), n(26.0)))
+        .turned(turn)
+        .moving(vector(between(draw(6), -2.0, 2.0), N::ZERO))
+        .bounce(between(draw(7), 0.0, 0.3))
+        .with_friction(between(draw(8), 0.4, 0.8))
 }
 
 /// The body poured as the `index`th, keyed by the tick and its identity.
@@ -185,14 +273,21 @@ impl Bodies {
             if entry.id == PUSHER {
                 let mut speed = control * N::from_i32(3);
                 let x = entry.body.position.x;
-                if (x <= n(-8.5) && speed < N::ZERO) || (x >= n(8.5) && speed > N::ZERO) {
+                let (left, right) = if self.piles {
+                    (n(1.0), n(9.5))
+                } else {
+                    (n(-8.5), n(8.5))
+                };
+                // In the piles trace the paddle stops once the pile is poured, so it settles.
+                let resting = self.piles && tick >= PADDLE_RESTS;
+                if resting || (x <= left && speed < N::ZERO) || (x >= right && speed > N::ZERO) {
                     speed = N::ZERO;
                 }
                 entry.body.linear = vector(speed, N::ZERO);
             }
             dynamic += u32::from(entry.body.kind() == BodyKind::Dynamic);
         }
-        if tick % 150 == 75 && dynamic > 0 {
+        if !self.piles && tick % 150 == 75 && dynamic > 0 {
             let draw = |stream| random(SEED, tick, 0, stream);
             let pick = (draw(10) * N::from_i32(i32::try_from(dynamic).expect("count fits")))
                 .floor()
@@ -221,12 +316,33 @@ impl Bodies {
                 &mut candidate.events,
             )
             .map_err(|_| RegisteredWorldError::InvalidHandle)?;
+        candidate.resources.slept +=
+            u64::try_from(candidate.step.stats().slept).expect("count fits");
         for event in &candidate.events {
             let resources = &mut candidate.resources;
             match event.kind {
                 ContactEventKind::Begin => {
                     resources.begins += 1;
                     resources.pushes += u64::from(event.a == PUSHER || event.b == PUSHER);
+                    let shape = |id: StableId| {
+                        candidate
+                            .entries
+                            .iter()
+                            .find(|entry| entry.id == id)
+                            .map(|entry| entry.body.shape())
+                    };
+                    let shapes = [shape(event.a), shape(event.b)];
+                    resources.capsule_contacts += u64::from(
+                        shapes
+                            .iter()
+                            .any(|shape| matches!(shape, Some(BodyShape::Capsule { .. }))),
+                    );
+                    resources.polygon_contacts += u64::from(
+                        shapes
+                            .iter()
+                            .any(|shape| matches!(shape, Some(BodyShape::Polygon(_)))),
+                    );
+                    resources.fast_contacts += u64::from(event.speed > n(FAST));
                 }
                 ContactEventKind::Pressed => {
                     resources.presses += 1;
@@ -242,14 +358,39 @@ impl Bodies {
             candidate.batch.push((*handle, entry.body));
         }
         edits.push(Edit::replace_batch(&self.write, batch));
-        if tick % 4 == 1 && candidate.resources.poured < self.count {
+        if self.piles && tick == THROW {
+            // A ball thrown straight down at the pyramid's top at 500 units a second.
+            let ball = Body::dynamic(
+                BodyShape::Circle {
+                    radius: n(0.3),
+                },
+                N::from_i32(4),
+            )
+            .at(vector(n(-6.0), n(28.0)))
+            .moving(vector(N::ZERO, N::from_i32(-500)))
+            .bounce(n(0.2));
+            candidate.births.push(ball);
+            candidate.resources.strikes += 1;
+            edits.push(Edit::spawn(
+                &self.structure,
+                BALL,
+                candidate.births.len() - 1,
+                birth,
+            ));
+        }
+        let pour_every = if self.piles { 2 } else { 4 };
+        if tick % pour_every == 1 && candidate.resources.poured < self.count {
             let index = candidate.resources.poured;
-            candidate.births.push(poured(tick, index));
+            candidate.births.push(if self.piles {
+                poured_pile(tick, index)
+            } else {
+                poured(tick, index)
+            });
             candidate.resources.poured += 1;
             edits.push(Edit::spawn(
                 &self.structure,
                 StableId(u128::from(FIRST_POURED + u64::from(index))),
-                0,
+                candidate.births.len() - 1,
                 birth,
             ));
         }
@@ -392,9 +533,76 @@ impl Simulation {
         }
     }
 
+    /// The piles trace: a pyramid of 28 unit boxes on the left, struck from above by a
+    /// ball at 500 units a second once it sleeps, and `count` capsules and convex
+    /// polygons poured on the right, pushed by the paddle, where they settle and sleep.
+    ///
+    /// # Panics
+    /// If count is outside 1..=1,000 bodies.
+    pub fn piles(count: u32, epoch: u128) -> Self {
+        let (mut runtime, mut game, mut candidate) = Self::runtime_parts(count, epoch);
+        game.piles = true;
+        let statics = [
+            fixed(0.0, -1.0, 12.0, 1.0, Rotation::IDENTITY),
+            fixed(-12.0, 15.0, 1.0, 16.0, Rotation::IDENTITY),
+            fixed(12.0, 15.0, 1.0, 16.0, Rotation::IDENTITY),
+            fixed(0.0, 31.0, 12.0, 1.0, Rotation::IDENTITY),
+        ];
+        for (index, body) in statics.into_iter().enumerate() {
+            runtime
+                .seed(StableId(u128::try_from(index).expect("id") + 1), |writer| {
+                    writer.add(body)?;
+                    Ok(())
+                })
+                .expect("seed static body");
+        }
+        let mut id = 20_u128;
+        for row in 0..7_i32 {
+            let width = 7 - row;
+            for column in 0..width {
+                let x = n(-6.0) + N::from_i32(column) - N::from_i32(width - 1) / N::from_i32(2);
+                let y = n(0.5) + N::from_i32(row);
+                let block = Body::dynamic(
+                    BodyShape::Box {
+                        half: vector(n(0.5), n(0.5)),
+                    },
+                    N::ONE,
+                )
+                .at(vector(x, y))
+                .with_friction(n(0.6));
+                runtime
+                    .seed(StableId(id), |writer| {
+                        writer.add(block)?;
+                        Ok(())
+                    })
+                    .expect("seed pyramid box");
+                id += 1;
+            }
+        }
+        let paddle = Body::kinematic(BodyShape::Box {
+            half: vector(n(0.5), n(1.0)),
+        })
+        .at(vector(n(9.5), n(1.0)))
+        .with_friction(n(0.6));
+        runtime
+            .seed(PUSHER, |writer| {
+                writer.add(paddle)?;
+                Ok(())
+            })
+            .expect("seed paddle");
+        runtime.publish_initial(&mut game, &mut candidate);
+        let history = RuntimeHistory::new(&runtime, &game, NonZeroUsize::new(8).expect("window"));
+        Self {
+            runtime,
+            game,
+            candidate,
+            history,
+        }
+    }
+
     fn runtime_parts(count: u32, epoch: u128) -> (GameRuntime<Bodies>, Bodies, Candidate) {
         assert!((1..=1_000).contains(&count), "reference bodies count");
-        let capacity = count as usize + 16;
+        let capacity = count as usize + 48;
         let mut registry = ComponentRegistry::default();
         let body = registry
             .register_profile::<Body>(ComponentSchemaId(1))
@@ -428,6 +636,7 @@ impl Simulation {
         settings.report_threshold = N::ONE / N::from_i32(2);
         let game = Bodies {
             count,
+            piles: false,
             settings,
             read: runtime.read_permit(system).expect("body read"),
             write: runtime.write_permit(system).expect("body write"),
@@ -451,7 +660,7 @@ impl Simulation {
             handles: Vec::with_capacity(capacity),
             entries: Vec::with_capacity(capacity),
             batch: Vec::with_capacity(capacity),
-            births: Vec::with_capacity(1),
+            births: Vec::with_capacity(2),
             events: Vec::new(),
             resources: Resources::default(),
         };

@@ -3,7 +3,7 @@
 //! struck by a rule's impulses.
 mod rules;
 mod trace;
-pub use rules::{Bodies, Candidate, PUSHER, Resources, Simulation};
+pub use rules::{BALL, Bodies, Candidate, PUSHER, Resources, Simulation};
 pub use trace::{TraceResult, frames, run_trace};
 
 /// Retained trace for the bodies conformance workload.
