@@ -415,16 +415,16 @@ impl Display {
             }
         }
         for (index, group) in description.iter().enumerate() {
-            match shared_panel(group) {
-                Some(Some(tint)) => {
+            match panels(group) {
+                Panels::One(Some(tint)) => {
                     let id = self.id(Identity::Group(index, 1));
                     self.tree
                         .as_mut()
                         .expect("prepared tree")
                         .set_tint(id, tint);
                 }
-                Some(None) => {}
-                None => {
+                Panels::One(None) => {}
+                Panels::Each => {
                     for (element, value) in group.elements.iter().enumerate() {
                         if let Some(tint) = element_panel(value) {
                             let id = self.id(Identity::ElementPanel(index, element));
@@ -550,9 +550,9 @@ impl Display {
         } else {
             [12.0, 8.0, 12.0, 8.0]
         };
-        match shared_panel(group) {
+        match panels(group) {
             // The panel of a group whose elements agree: the one fill an unstyled group has always had.
-            Some(tint) => {
+            Panels::One(tint) => {
                 if let Some(tint) = tint {
                     let mut background =
                         Node::new(self.id(Identity::Group(index, 1)), NodeKind::Fill(tint));
@@ -562,7 +562,7 @@ impl Display {
             }
             // Otherwise each element has its own panel, the gaps between them shared out, so
             // neighbours with the default panel still read as one.
-            None => {
+            Panels::Each => {
                 let mut top = 0.0;
                 let mut bottom = padding[1];
                 let last = group.elements.len().saturating_sub(1);
@@ -1163,23 +1163,31 @@ fn element_panel(element: &Element) -> Option<[f32; 4]> {
     }
 }
 
-/// The one panel tint every element of a group asks for, `Some(None)` when they all ask for
-/// none, or `None` when they differ and each element takes its own.
-fn shared_panel(group: &Group) -> Option<Option<[f32; 4]>> {
-    let mut panels = group.elements.iter().map(element_panel);
-    let first = panels.next().unwrap_or(Some(SURFACE));
-    panels
-        .all(|panel| {
-            panel.map(|tint| tint.map(f32::to_bits)) == first.map(|tint| tint.map(f32::to_bits))
-        })
-        .then_some(first)
+/// How a group's panel is drawn.
+#[derive(Clone, Copy)]
+enum Panels {
+    /// Every element asks for this panel, or every element asks for none.
+    One(Option<[f32; 4]>),
+    /// The elements differ, so each takes its own.
+    Each,
+}
+
+fn panels(group: &Group) -> Panels {
+    let mut tints = group.elements.iter().map(element_panel);
+    let first = tints.next().unwrap_or(Some(SURFACE));
+    let bits = |panel: Option<[f32; 4]>| panel.map(|tint| tint.map(f32::to_bits));
+    if tints.all(|panel| bits(panel) == bits(first)) {
+        Panels::One(first)
+    } else {
+        Panels::Each
+    }
 }
 
 /// Whether two panels keep the same nodes: a fill or none, alone or per element.
 fn same_panels(before: &Group, after: &Group) -> bool {
-    match (shared_panel(before), shared_panel(after)) {
-        (Some(a), Some(b)) => a.is_some() == b.is_some(),
-        (None, None) => before
+    match (panels(before), panels(after)) {
+        (Panels::One(a), Panels::One(b)) => a.is_some() == b.is_some(),
+        (Panels::Each, Panels::Each) => before
             .elements
             .iter()
             .zip(&after.elements)
