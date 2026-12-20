@@ -20,6 +20,9 @@ match-proof::prediction	a_second_rule_set_draws_both_endpoints_with_the_public_p
 match-proof::prediction	after_every_copy_is_lost_the_held_tick_is_corrected_once	cpu	workspace	examples/match-proof/tests/prediction.rs
 mirror-scene::it	view_knobs_gpu::quality_controls_change_only_the_reflection_on_both_recipes	device	workspace	examples/mirror/tests/view_knobs_gpu.rs
 mirror-scene::pool_gpu	draw::the_pool_prepares_and_draws	device	workspace	examples/mirror/tests/pool_gpu/main.rs
+night-street::it	a_lamps_halo_is_an_unlit_glow	cpu	workspace	examples/night-street/tests/it.rs
+night-street::it	the_cost_arms_light_the_street_with_their_count_of_lights_or_not_at_all	cpu	workspace	examples/night-street/tests/it.rs
+night-street::it	the_street_is_night_its_lamps_come_on_in_turn_and_lightning_strikes_once	cpu	workspace	examples/night-street/tests/it.rs
 npc-run::it	crowd::parallel_crowd_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/crowd.rs
 npc-run::it	crowd::recorded_crowd_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/npc-run/tests/crowd.rs
 npc-run::it	crowd::straight_crowd_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/crowd.rs
@@ -4197,6 +4200,7 @@ thrum-render	sprite::light::tests::lit_scene_cpu_skips_a_light_wholly_outside_th
 thrum-render	sprite::light::tests::lit_scene_cpu_drops_a_light_that_is_not_valid	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/light/tests.rs
 thrum-render	sprite::light::tests::lit_scene_cpu_light_record_has_the_shader_structs_size_and_offsets	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/light/tests.rs
 thrum-render	sprite::light::tests::lit_scene_cpu_lit_sprite_shader_validates_alone_and_with_a_games_shader	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/light/tests.rs
+thrum-render	sprite::light::tests::lit_scene_cpu_counts_the_output_pixels_its_lights_cover_inside_the_view	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/light/tests.rs
 thrum-render::sprite_colour	lit::lit_scene_on_metal_meets_every_reading	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_colour.rs
 thrum-render::scene_2d	lighting::lighting_costs_nothing_unasked	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/scene_2d.rs
 thrum-engine::it	camera_follow::a_damped_camera_settles_on_the_pose_within_a_second	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs

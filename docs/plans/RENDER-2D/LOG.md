@@ -626,3 +626,50 @@
   (GAME-SDK WP103): its module comment says "`thrum shot`'s", and that test reads it as a bare `thrum shot`
   with no file. Main's own check passes because it doesn't select the test there; WP13's `docs/sdk` change
   selects it. The comment now names `thrum shot frame.png`, and the test passes.
+
+- 2026-12-20 WP14 built. `examples/night-street` is a side-on street of tiles under a dark sky, written
+  against `thrum`'s public API alone. A figure carrying a flickering ember walks it. Three lamps come on as
+  rules light them when the figure reaches each one, each with an unlit flame and a glowing halo. A tower's cone
+  sweeps, and one strike of lightning raises `Screen<Lighting2d>` to a pale blue and draws its light and bolt.
+  The `Lit { lights }` and `Unlit` scenes are the cost account's arms. `SpriteFrameStats` gained
+  `light_pixels`, the light-buffer pixels its lights cover inside the view, along with `light_draws` and
+  `light_buffer`. The cost row of `--thrum-costs` and `window.thrum.costs` reports them with the light pass's
+  GPU time and the dropped and out-of-view counts.
+- 2026-12-20 Verified at 1920×1080, alternating arms twice each, with equal digests per arm, every light
+  counted with none dropped, and no resource created after the warm pictures. WP14.1 (Metal) medians:
+
+  | Arm | Frame (ms) | Light pass (ms) | Light pixels |
+  |---|---|---|---|
+  | Not lit | 0.544 | – | – |
+  | 1 light | 0.782 | 0.015 | 65,536 |
+  | 16 lights | 0.905 | 0.036 | 910,224 |
+  | 256 lights | 0.972 | 0.233 | 13,812,288 |
+
+  The buffer is 960×540, at scale 0.5. WP14.2 (Chrome WebGPU) medians, with creations counted by a WebGPU
+  counter injected into the page, not the canvas's own views:
+
+  | Arm | Frame (ms) | Light pass (ms) |
+  |---|---|---|
+  | Not lit | 0.76 | – |
+  | 1 light | 0.93 | 0.067 |
+  | 16 lights | 0.88 | 0.086 |
+  | 256 lights | 1.72 | 0.903 |
+
+  From 16 lights to 256 the light pass grew 6.4× on Metal and 10.4× in Chrome, against 15.2× more pixels covered.
+  Neither run flagged anything. The Mac record was taken on the working tree before `a6b9dd0e0`, whose committed
+  code it matches.
+- 2026-12-20 Why the arm that is not lit is a separate build. WP13 prepares a game's light pass once, when any
+  of its scenes is lit, so `Unlit` in the full game still draws the pass with white light. Built with
+  `NIGHT_STREET_UNLIT` set, the game has only `Unlit`, and its pass list is a scene with no lighting.
+  Probably true, not measured: the sprite pass's own GPU time rises with the light count on both targets
+  (in Chrome, 0.47 ms at 16 lights and 1.28 ms at 256). This is likely the light pass's work landing between
+  pass timestamps on a tiled GPU rather than the sprite pass reading more. Worth a timing split before tuning.
+- 2026-12-20 WP14.3 and WP14.4 inspected in words against their nine questions, from T2 realtime runs and fixed
+  stills, whole and in native crops. Notes: `.orchestrate/evidence/RENDER-2D/WP14/inspection-mac.md` and
+  `inspection-chrome.md`. One note on the look, not a fault: the tower beacon's blue tint on a warm halo sheet
+  reads tan. WP14.5 waits for the lead's fresh reader.
+- 2026-12-20 `./dev check` found two things that WP14's new package caused. The four new tests now have their CPU
+  classification in `.config/device-tests.tsv`. xtask's `narrow_merge_reach_on_workspace_graph_and_proof_reuse` caps
+  how many packages a thrum-render change selects. `night-street` is a true dependant of thrum-render and brought
+  the count to 40 of 68, so the cap rises from under 40 to under 45, with the reason in the test. Its named
+  exclusions are unchanged.

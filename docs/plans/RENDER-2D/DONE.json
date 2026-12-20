@@ -1176,7 +1176,7 @@
     {
       "id": "WP14",
       "name": "A night street reads as night: lamps come on as an ember passes, a beam sweeps and lightning flashes, at a recorded cost, and a newcomer lights a level from the book alone",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The lamplit dark of Hollow Knight (the lumafly lamps of the Forgotten Crossroads, and Deepnest by lantern) for how light falls and glows: a dark that reads as night and not as a grey filter, pools of light with soft edges and no cast shadows, and sources that glow. The dark rooms of Celeste's Mirror Temple for pixel art that stays crisp inside the light. The references are for the light. They are not for the art, which is the builder's own and simple, and no shadow or normal map is asked. Judged in words, in the running scene, never against an image. Cost is recorded beside the same scene not lit, as the design's cost account defines.",
       "items": [
         {
@@ -1185,8 +1185,8 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP14/check.py costs mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP14/costs-mac-metal-c45e8ad1172b.json",
           "verdict": "",
           "review": ""
         },
@@ -1196,8 +1196,8 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP14/check.py costs chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP14/costs-chrome-webgpu-a6b9dd0e0362.json",
           "verdict": "",
           "review": ""
         },
@@ -1206,8 +1206,8 @@
           "statement": "In real time on the Mac the lit scene reads as a night street lit by its lamps, as a shipped side-on game lights its dark places: the whole picture dark, a pool of light round each lamp that a rule lit, an ember's light that stays on the figure and flickers, a beam that sweeps, halos that stay bright and a flash of lightning, all through the SDK's public calls.",
           "inspect": "Capture the lit scene with T2 engine capture: in `realtime` mode at 1920\u00d71080, at least twenty seconds in which the figure walks the street, three lamps come on as it reaches them, the beam sweeps across the street twice and lightning strikes once; and `fixed` stills of the street before any lamp is lit, with every lamp lit, in the middle of the flash, and close on one lit lamp. Judge consecutive frames at 1x and the stills, whole and in native-size crops of one lamp's pool of light on the ground, an edge of the beam, the figure with its ember, and the dark sky. 1. Seen whole at 1x, and setting aside how the art is drawn, does the street read as a night lit by its lamps, as in the reference: dark and not grey, with pools of light and sources that glow? 2. The dark covers everything: the sky, the ground and the gaps between tiles and sprites, with no bright rectangle, seam or strip that the dark missed, also at the view's edges while it scrolls. 3. Each pool of light is brightest at its lamp and fades smoothly into the dark, with no visible edge, ring or band. 4. Tiles and sprites inside a pool are as crisp as the same art not lit, and nothing shimmers as the view scrolls. 5. A lamp comes on when the figure reaches it, its flame and halo stay bright in the dark, and its post is lit only by the pool. 6. The ember's light stays on the figure in every frame as it walks and jumps, neither trailing nor leading it, and its flicker is smooth, with no stepping at the tick rate. 7. The beam's edges are soft and steady as it sweeps, with no steps crawling along them. 8. The lightning lights the whole street for a moment and falls back with no pop, and nothing that was bright goes dark in it. 9. Where two pools overlap the light adds smoothly, with no seam.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP14/inspection-mac.md",
           "verdict": "",
           "review": ""
         },
@@ -1216,8 +1216,8 @@
           "statement": "In real time in Chrome the lit scene reads the same: the whole picture dark, a pool of light round each lit lamp, the ember's light on the figure, the sweeping beam, bright halos and the flash of lightning.",
           "inspect": "Capture the lit scene in Chrome with T2 engine capture: in `realtime` mode at 1920\u00d71080, at least twenty seconds in which the figure walks the street, three lamps come on as it reaches them, the beam sweeps across the street twice and lightning strikes once; and `fixed` checkpoints of the street before any lamp is lit, with every lamp lit, in the middle of the flash, and close on one lit lamp. Judge consecutive frames at 1x and the stills, whole and in native-size crops of one lamp's pool of light on the ground, an edge of the beam, the figure with its ember, and the dark sky. 1. Seen whole at 1x, and setting aside how the art is drawn, does the street read as a night lit by its lamps, as in the reference: dark and not grey, with pools of light and sources that glow? 2. The dark covers everything: the sky, the ground and the gaps between tiles and sprites, with no bright rectangle, seam or strip that the dark missed, also at the view's edges while it scrolls. 3. Each pool of light is brightest at its lamp and fades smoothly into the dark, with no visible edge, ring or band. 4. Tiles and sprites inside a pool are as crisp as the same art not lit, and nothing shimmers as the view scrolls. 5. A lamp comes on when the figure reaches it, its flame and halo stay bright in the dark, and its post is lit only by the pool. 6. The ember's light stays on the figure in every frame as it walks and jumps, neither trailing nor leading it, and its flicker is smooth, with no stepping at the tick rate. 7. The beam's edges are soft and steady as it sweeps, with no steps crawling along them. 8. The lightning lights the whole street for a moment and falls back with no pop, and nothing that was bright goes dark in it. 9. Where two pools overlap the light adds smoothly, with no seam.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP14/inspection-chrome.md",
           "verdict": "",
           "review": ""
         },
