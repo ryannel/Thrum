@@ -117,6 +117,220 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP2",
+      "name": "A load hangs from a rope over a support, and the rope is cut",
+      "status": "not_started",
+      "depends_on": [
+        "DYNAMICS-3D:WP8",
+        "T2-CAPTURE:WP0",
+        "T2-CAPTURE:WP1"
+      ],
+      "quality_bar": "The Last of Us Part II’s generator cable and rope swing for the transition from hanging slack to weight on a taut line. The load and both ends must tell the same story in motion. The authoritative release must replay tick for tick.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "In the suspended-load fixture, the load falls while spare length hangs loose. As the line tightens, the rope shortens stretched segments, bends around the support and arrests the fall above the floor. The free-fall control reaches the floor. The arm turns under tension and the load swings while suspended. Check support corrections and that no span passes through the box interior beyond SIM-3D’s contact tolerance. Report peak segment stretch and total extension at arrest and during the swing. Guard: a small CPU test of slack, support and load transfer.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^rope::load::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Trace the first pull at each end from the corrections after rigid step n. Each body receives the opposite impulse at the saved point exactly once before step n+1, in stable order. Check the actual linear and angular response against the same bodies stepped with those impulses applied directly. Pausing between steps leaves the pending reactions intact. Cutting before delivery preserves the last pull. Guard: a CPU comparison of both attachments and their delivery ticks.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^rope::reaction::/)' --no-tests=fail",
+          "ask": "Trace the two end pins through the tick. Does the one DYNAMICS-3D step own both bodies’ motion, with the rope reading the solved poses and only the saved reactions crossing back to the bodies?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "Cut at a moving interior particle during the swing. At the split the tips coincide, each inherits the cut velocity, their masses sum to the original mass and every other particle keeps its mass, position and velocity. Each outer end stays pinned. With the halves clear of one another and their supports independent, disturbing one half leaves the other’s trajectory unchanged. The released load reaches the floor while its uncut counterpart stays suspended. A cut naming an unknown particle returns a typed error and leaves the world digest unchanged. Guard: CPU tests of momentum, separation and refusal.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^rope::cut::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "Save with tension pending just before the cut and again with both tips moving apart. From each point, rewind and baseline restore reproduce the straight run’s per-tick digests, including rope identities, constraints, tips, pending reactions and both bodies. Reversing construction order gives the same result by stable identity. Guard: CPU replay across the topology change.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^rope::replay::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.5",
+          "statement": "On Mac, the swing, cut and release matches the same retained authoritative world digest at every tick, including the replay. Changing a retained digest makes the comparison fail. Record: the rope conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --case rope --target mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.6",
+          "statement": "On Chrome, the swing, cut and release matches the same retained authoritative world digest at every tick, including the replay. Record: the rope conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --case rope --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.7",
+          "statement": "On the iPhone simulator, the swing, cut and release matches the same retained authoritative world digest at every tick, including the replay. Record: the rope conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --case rope --target ios-sim",
+          "target": "ios-sim",
+          "lock": "simulator",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.8",
+          "statement": "Compare tick cost while slack, under tension and after the cut at 1,000 and 10,000 rope particles. Report reactions delivered and the delay in ticks from correction to application at each loaded end. Give particle, constraint and contact counts, elapsed time and host load on Mac and in Chrome. Only missing measurements fail this baseline. Record: the cost comparison.",
+          "check": "python3 scripts/deformables_conformance.py costs --case rope --target mac-metal && python3 scripts/deformables_conformance.py costs --case rope --target chrome-webgpu",
+          "target": "mac-metal",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.9",
+          "statement": "A player sees the rope take the load over the support and sees the load fall away on cutting it.",
+          "inspect": "On Mac Metal, watch the T2 realtime sequence at normal speed and player distance. Follow the load and arm together from the side, then check T2 fixed frames from an angle showing the top of the support and both tips around the cut. 1. Does the line carry weight as convincingly as the rope in The Last of Us Part II? 2. Does slack draw out into a supported bend and a checked swing without rubbery lengthening, clipping or chatter? 3. Does the arm answer the pull as the load swings? 4. At the cut do both tips continue from the split and move apart as the load drops, without a jump, invisible tether or frozen piece?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.10",
+          "statement": "A player sees the rope take the load over the support and sees the load fall away on cutting it.",
+          "inspect": "On hardware Chrome WebGPU, watch the T2 realtime sequence at normal speed and player distance. Follow the load and arm together from the side, then check T2 fixed frames from an angle showing the top of the support and both tips around the cut. 1. Does the line carry weight as convincingly as the rope in The Last of Us Part II? 2. Does slack draw out into a supported bend and a checked swing without rubbery lengthening, clipping or chatter? 3. Does the arm answer the pull as the load swings? 4. At the cut do both tips continue from the split and move apart as the load drops, without a jump, invisible tether or frozen piece?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP3",
+      "name": "Cloth drapes over a moving body, and a cape follows a character in the wind",
+      "status": "not_started",
+      "depends_on": [
+        "DYNAMICS-3D:WP4",
+        "ANIMATION:WP13",
+        "ENVIRONMENT:WP1"
+      ],
+      "quality_bar": "Ghost of Tsushima’s wind-driven cloth, especially the cape as the wearer turns. The support shapes the folds, the shoulders lead and the hem follows. Both detail levels must read as cloth at play distance. Only the authoritative drape affects the world.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "In the authoritative drape fixture the body moves into a previously clear patch. Contact starts against its solved pose. The middle rides the body as it moves, both free edges drop below the supported region and adjacent triangles turn out of plane. Through the turn no particle centre enters the body beyond contact tolerance. The body receives the opposite contact impulse at its point before the next step and moves differently from the bare body. Pause with that reaction pending, rewind and restore a baseline there. Each replay matches the uninterrupted per-tick digests through the turn. Guard: CPU tests of moving support and reaction delivery.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^cloth::drape::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "In a fold that brings non-neighbouring layers into contact, the closing pair receives a separating correction and stays in layer order as the fold opens. Adjacent particles joined by a mesh edge get no self-contact correction. Match the overlapping non-neighbour pairs against a direct scan of this small fold as it crosses a spatial hash cell boundary. Reverse construction order and compare particle states by identity. Guard: CPU tests of self-contact and ordering.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^cloth::fold::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "For the same step, turn each way and stop at both detail levels, shoulder pins follow the evaluated bone attachment points at the drawn frame, including between ticks. Compare with the transforms used to draw the rig. From rest, opposite crosswinds deflect the free hem to opposite sides of the calm run. On stationary test triangles, doubling exposed area doubles the wind force and turning edge-on removes normal pressure. Guard: CPU tests of pin motion and wind response.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^cloth::cape::/)' --no-tests=fail",
+          "ask": "Trace one interpolated turn from the published ticks to the draw. Do the cape and the visible rig share ANIMATION’s evaluated pose and does the cape take its wind from ENVIRONMENT at the cloth’s height and time?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.4",
+          "statement": "Swap from the close outfit to the bulky one during a turn and back. A probe in the added volume changes from clear to contact and back. At both detail levels the cape clears the active surface from the first frame of the swap and returns into the vacated space on settling. After a seek or camera cut the rebuilt cape matches a fresh one at the destination pose. An outfit with a missing pin bone reports the missing attachment and leaves no cape on a stale bone. Guard: CPU tests of changed collision, missing attachment and rebuilt frame state.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^cloth::outfit::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.5",
+          "statement": "Replay the coupled drape while the cape runs at full detail, at reduced detail and off. Include the turn and outfit swap. World digests, rigid contacts and pending reactions agree at each tick with the run without a cape. At reduced detail fewer particles advance. With the cape off there is no cape solve or upload. Guard: a CPU comparison of world state and work submitted for the cape.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^cloth::tiers::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.6",
+          "statement": "On Mac, the moving-body drape and fold matches the same retained authoritative world digest at every tick, including the replay. Changing a retained digest makes the comparison fail. Record: the cloth conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --case cloth --target mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.7",
+          "statement": "On Chrome, the moving-body drape and fold matches the same retained authoritative world digest at every tick, including the replay. Record: the cloth conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --case cloth --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.8",
+          "statement": "On the iPhone simulator, the moving-body drape and fold matches the same retained authoritative world digest at every tick, including the replay. Record: the cloth conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --case cloth --target ios-sim",
+          "target": "ios-sim",
+          "lock": "simulator",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.9",
+          "statement": "For the drape at 1,000 and 10,000 particles, separate self-contact time and candidate pairs from the rest of the tick. Compare pin displacement relative to the drawn shoulders and self-contact work through the same turn at both cape detail levels. Report frame and solve time at each level and frame time with the cape off. Give particle, constraint and contact counts and host load on Mac and in Chrome. Only missing measurements fail this baseline. Record: the cost comparison.",
+          "check": "python3 scripts/deformables_conformance.py costs --case cloth --target mac-metal && python3 scripts/deformables_conformance.py costs --case cloth --target chrome-webgpu",
+          "target": "mac-metal",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.10",
+          "statement": "A player sees cloth settle over a moving body and a cape follow a turning character in the world wind at both detail levels.",
+          "inspect": "On Mac Metal, watch the T2 realtime sequence at normal speed and player distance. Watch the drape from the side and the cape from behind and in profile through the turns, outfit changes and stop in calm and opposing winds. Check T2 fixed frames at the tightest fold and each swap. 1. Do both pieces move and hang as convincingly as the cloth in Ghost of Tsushima? 2. Does the drape wrap the moving support with free edges hanging down and folds that part again without passing through each other or the body? 3. At both detail levels do the shoulders lead, the hem trail and the cloth settle without sliding pins, snapping or persistent flutter in calm? 4. Can you tell which way the wind blows from the free fabric? 5. Does the cape fit both back shapes without visible penetration or hanging on the removed outfit?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.11",
+          "statement": "A player sees cloth settle over a moving body and a cape follow a turning character in the world wind at both detail levels.",
+          "inspect": "On hardware Chrome WebGPU, watch the T2 realtime sequence at normal speed and player distance. Watch the drape from the side and the cape from behind and in profile through the turns, outfit changes and stop in calm and opposing winds. Check T2 fixed frames at the tightest fold and each swap. 1. Do both pieces move and hang as convincingly as the cloth in Ghost of Tsushima? 2. Does the drape wrap the moving support with free edges hanging down and folds that part again without passing through each other or the body? 3. At both detail levels do the shoulders lead, the hem trail and the cloth settle without sliding pins, snapping or persistent flutter in calm? 4. Can you tell which way the wind blows from the free fabric? 5. Does the cape fit both back shapes without visible penetration or hanging on the removed outfit?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

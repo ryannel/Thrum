@@ -5,7 +5,7 @@
 [the brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md#deformable-bodies-and-destruction), whose labels
 H18 to H22 the work packages carry. C02, C03, C09 and C10 in [CONTRACTS](../../design/CONTRACTS.md) and
 [the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design) bind
-it.
+it. The fixtures use engine content throughout, as [decision 13](../VISION.md#decisions) requires.
 
 ## The request
 
@@ -29,7 +29,8 @@ Where a rule reads the result, such as a rope that holds a load, every device ge
 it is built: bodies, joints and a force at a point. Nothing deforms.
 
 **Commissioned.** A new crate, `thrum-deformables`, registered as a rule package, which depends on
-`thrum-core` and `thrum-sim3d`, and on `thrum-dynamics3d` from WP2.
+`thrum-core` and `thrum-sim3d`, and on `thrum-dynamics3d` from WP2. The fixture passes evaluated
+transforms and wind samples to the solver. Animation and weather stay outside the rules package.
 
 **Not built:**
 
@@ -91,11 +92,15 @@ show the matching reaction at its point once before the next rigid step, with th
 ### 4. Ropes, cloth and volumes
 
 - **A rope** (WP2) is a chain of distance constraints with a bend limit. An end is free, pinned to a point
-  or pinned to a body. Tension reaches both ends once. A cut at a particle leaves two ropes, each with the
-  momentum its particles had.
+  or pinned to a body. Spare length hangs in bends. Only a stretched span pulls its ends together.
+  At a tick boundary a rule names an interior particle. Split the chain there, leaving a free tip on
+  each side with the velocity at the cut and sharing the original mass between them. Retire constraints
+  across the cut, including bends. The outer pins and reactions already earned survive the split.
 - **Cloth** (WP3) is distance, bend and pin constraints over a triangle mesh. Wind is the world's wind
   field as a force on each triangle by its area and facing. A cape's pins follow the bones `ANIMATION`
-  evaluated for the frame.
+  evaluated for the frame. The outfit supplies a collision surface in the same bone frames as the drawn
+  garment. On a swap, replace that surface and fit the cape to it before the first new frame. A seek or
+  camera cut rebuilds the cape from the destination pose. Neither operation writes a body or bone.
 - **A soft body** (WP4) is a tetrahedral mesh with a distance constraint on each edge and a volume
   constraint on each tetrahedron. A tetrahedron that would invert is refused when it is built and reported
   when it happens. The drawn surface, its normals and its bounds follow the particles.
@@ -121,8 +126,39 @@ signed volume divided by its positive rest volume. WP1.1 bounds these peaks inde
 setting. Damping can change their order. Choose and document the default from the table, then check
 the final shape, pause, restore, reversed build order and three targets at that setting.
 
-How it looks, folds and hangs is judged in motion by a reviewer from WP3, against a shipped game named in
-that work package. Costs are taken at 1,000 and 10,000 particles as baselines.
+### The suspended load (H19)
+
+Run from slack through arrest, a swing under tension and a cut during the swing. One end pulls off
+centre on a dynamic arm held by a limited hinge. The other holds a free dynamic load across a fixed
+box support. Only the rope connects them. The support has a flat top wide enough for a run of particles
+across it, with both strands clear of the sides below the bends. Size the spacing so a span cannot
+skip the support. Compare with the load in free fall and with the same swing left uncut. These controls
+show whether the rope actually carried weight and whether the release came from the cut.
+
+### Drape and cape (H20)
+
+Let a flat authoritative patch fall onto a moving dynamic body. Carry the middle, leaving the edges
+free to fall down its sides. Turn the body and bring two non-neighbouring parts of the cloth together.
+The contacts use the solved shape at that tick, even on first touch. Compare with the body moving
+without cloth to expose the reaction. Particle contact covers folds resolved by the mesh. Keep sample
+spacing close enough for opposing layers to meet before they cross.
+
+On the presentation tier, the same character steps, turns both ways and stops in calm and opposing
+crosswinds. Use the committed world wind in m/s at cloth height and display time under C09. A uniform
+layer suffices for this fixture. Compare the same shoulder attachments on a full and a coarser mesh,
+in a close outfit and one with bulk at the back. The two outfits are local fixture shapes. Changing
+them tests the collision surface independently of the wardrobe tools.
+
+### Cost and appearance
+
+Each sub-step visits the active constraints and local contact candidates. Reuse the spatial hash and
+contact storage. A deep fold can put many particles in one cell, so count candidate pairs separately
+from solved contacts. Pending reactions cost a body identity, point and impulse per correction until
+delivery. Keep static mesh topology resident across frames and transfer only changed particle data.
+Dropping the cape removes its solve and upload. Neither tier waits for a GPU readback to advance.
+
+Costs at 1,000 and 10,000 particles are baselines. Judge the rope's slack, arrest and release in motion
+from WP2, then the drape, folds and cape from WP3, against the shipped games named in the items.
 
 ## Interfaces
 

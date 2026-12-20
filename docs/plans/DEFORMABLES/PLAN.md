@@ -20,11 +20,17 @@ Brief label H18. `DYNAMICS-3D` is not needed: the obstacles are `SIM-3D`'s fixed
 
 ## WP2 A load hangs from a rope over a support, and the rope is cut
 
-Brief label H19. After `DEFORMABLES` WP1, `DYNAMICS-3D` WP8.
+H19 uses [the suspended load](DESIGN.md#the-suspended-load-h19). `DYNAMICS-3D` WP8 supplies the limited
+hinge for the arm. Its workshop hangs the load from a joint, which would mask a broken rope here.
+Keep the load free and use the same inputs for the headless run and the view. WP5 owns the SDK calls.
 
 ## WP3 Cloth drapes over a moving body, and a cape follows a character in the wind
 
-Brief label H20. After `DEFORMABLES` WP1, `DYNAMICS-3D` WP4.
+H20 uses [the drape and cape](DESIGN.md#drape-and-cape-h20). The small human rig from
+[`ANIMATION` WP13](../ANIMATION/DESIGN.md#13-a-native-human-rig-wp13) supplies the pose. Its
+`Pose.model` matrices are in model space. The fixture supplies the world transform once. Take the
+wind from [`ENVIRONMENT` WP1](../ENVIRONMENT/DESIGN.md#tick-controls-and-consumers), whose transport
+stays in world seconds even when the day speeds up. `ANIMATION` WP18 owns the general outfit swap.
 
 ## WP4 A soft body is squeezed, dropped and springs back
 
