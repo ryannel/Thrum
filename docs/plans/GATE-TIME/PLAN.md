@@ -17,7 +17,7 @@ Work in the order below and preserve the engine behaviour each test asserts.
 - Assumption: a case a busy Mac stops twice in a main-branch check leaves the run unjudged. A real hang then waits for a quiet run.
 - Assumption: the pass record does not know the machine. After a macOS or tool update, the fault is found at the next commit that reaches a package.
 - Assumption: a merge's retry is judged on processor time, so a test that mostly waits can take thirty seconds alone and pass. The other choice is a verdict that moves with the Mac's load.
-- Assumption: CPU tests behind a Cargo feature run in every merge that reaches their package, one more test binary for the SDK, not only in the four-hourly long tests.
+- Assumption: a merge that touches a package runs that package's doc tests and the CPU tests behind its Cargo features, and no dependant's. For the SDK that is about a minute and a half more work a merge. Every listed feature line counts, the game's included, which builds for 41 s to run one test.
 - Assumption: only a work package a planner wrote can hold a test out of its tier. A builder cannot move a failing test to the long tier alone.
 - Assumption: guard refusal controls (2D profile and SDK surface) run on main in `workspace-tests`, not in a merge's check. Each guard's check on workspace packages and the repository guard's profile-file parity check stay in the merge check.
 - Assumption: on macOS a merge that compiles Rust type-checks the workspace for Windows (`x86_64-pc-windows-msvc`), warnings allowed. Linux and the four shipped and iPhone Clippy runs stay in four-hourly `cross-target` on main.
@@ -161,27 +161,21 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP40 A main-branch check with nothing new to judge ends in seconds: done
 [review record](RECORD.json)
 
-## WP50 Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved
+## WP50 Long field flythrough cases each fit one GPU hold: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP50-review.md)
 
-[The design](DESIGN.md#a-long-device-case-fits-inside-one-gpu-hold-wp50) lists what the cases keep proving and
-what the work may not trade away. `build/gate-time-444af146` at `305a007a7` holds the cut into ten cases, with
-all eleven of the binary's cases measured passing and the longest hold 375 s ([the handoff](../../../.orchestrate/evidence/GATE-TIME/WP50-handoff.md)).
-Keep that commit as it is. Its measurements are WP50.2's evidence while the binary's test files stay as it has
-them, so a rebase needs no second timing run.
+## WP41 Main-branch GPU checks hold a slot only while device tests run: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP41-review.md)
 
-What is left is WP50.3, on top of it: [the cases of a cut count as one device case](DESIGN.md#the-cases-of-a-cut-count-as-one-device-case-wp50).
-Change the count in `scripts/device_tests.py` and leave the ratchet in `scripts/shape_rules.py` alone. Record
-the cut against WP50.1, then run `python3 scripts/shape_rules.py tighten`: the `device-tests` total must not
-rise. If the count cannot be made without changing the ratchet, end `BLOCKED` with why.
+## WP42 Confirming and tracing a failure on main reruns only what failed: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP42-review.md)
 
-## WP41 The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile
+## WP51 A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main
 
-`build/gate-time` at `5cd962f4f` holds the unmerged work, and [the handoff](../../../.orchestrate/evidence/GATE-TIME/WP41-handoff.md) says what is
-there and what to run next. Rebase it onto WP50. `ORCHESTRATE.md` and `CONTRIBUTING.md` still say one binary at
-a time: reword them, and tell the lead to fast-forward the main checkout. Take WP41.3's run after that.
-
-## WP42 Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again
-
+[The design](DESIGN.md#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51) gives the rule,
+the three faults it answers and what it costs. `./dev check-all` already runs both for the whole workspace, so
+this is a change to which packages a merge gives them, with no new runner. It waits for `RENDER-2D` WP18: until
+that lands, one doc example in `crates/thrum` fails, and this would fail every merge that touches the SDK.
 
 ## WP5 The first 20 Rust landings after the GPU-free default meet the five-minute target
 

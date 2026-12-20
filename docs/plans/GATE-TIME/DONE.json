@@ -2060,6 +2060,35 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP51",
+      "name": "A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main",
+      "status": "not_started",
+      "depends_on": [
+        "RENDER-2D:WP18"
+      ],
+      "quality_bar": "As dependable as running `cargo test -p <package>` by hand before a push: every test of the package under change runs, its doc examples and its tests behind a Cargo feature with its ordinary ones, and no other package's tests are added to the merge.",
+      "items": [
+        {
+          "id": "WP51.1",
+          "statement": "The packages a merge runs fast CPU tests for decide its doc tests and its feature lines too. The selection's tests show, for `./dev check`: (1) a change to a file of a package selects that package's doc tests and no other package's; (2) a change in a package with a feature line in `.config/long-tests.txt` selects that line's `cpu` cases that the workspace build lacks, beside the package's workspace cases, and none of the line's `device` cases; (3) a change in a package selects neither the doc tests nor a feature line of a package that only depends on it; (4) a change to a path with a declared edge selects both for the package the edge names as reader; (5) a change that touches no package and no shared input selects neither, and the check says that neither ran; (6) a path with no rule, and a change that cannot be computed, select every package's doc tests and every feature line's `cpu` cases; (7) a `cpu` case listed under both a feature line and `workspace` is selected once, and an SDK setup case under a feature line is not selected; (8) `./dev check-all` selects every package's doc tests and every feature line's `cpu` cases, whatever changed. Guard: tests in xtask whose names contain `touched_package_builds`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/touched_package_builds/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP51.2",
+          "statement": "With this work a break in a touched package's doc example or feature-gated test fails `./dev check`. The record holds: (1) a scratch commit that removes the component registration from one doc example in `crates/thrum/src/game/screen.rs`, so the example is refused with T0301, failing `./dev check` in its doc tests step and naming the example; (2) a scratch commit that breaks one assertion of a case in `crates/thrum/tests/input_trace_rules.rs`, which exists only with `multiplayer,dev`, failing `./dev check` and naming the case; (3) the selection printed for a one-line change in one package `thrum-engine` depends on, which names neither `thrum-engine`'s doc tests nor its feature line; (4) the wall time and step times of `./dev check` for a one-line change in `crates/thrum`, and for one in a package with no feature line, each on the commit before this work and with it, taken beside builders with the load; (5) on the candidate, the whole workspace's doc tests and every feature line's `cpu` cases passing. `./dev check-all` and `./dev long-tests` select what they selected before. In `ORCHESTRATE.md` the Merge and Main rows of the test tiers and the bullets on steps, CPU coverage on main and the risk the selection accepts, and the matching text of `CONTRIBUTING.md`, say that a merge runs the doc tests and the feature lines' CPU cases of the packages it tests, that a dependant's stay on main, and that a feature line's device cases stay in the main tier. Record: the two failing outputs, the selection output, the timed runs' logs and the passing run, in the evidence folder.",
+          "ask": "Do the two failing outputs show `./dev check` failing on the scratch doc example and on the scratch feature-only case, each named? Does the selection for the change in a dependency of `thrum-engine` leave out that package's doc tests and feature line? Do the timed logs show what each kind of merge gained, with the feature cases a process each under the merge's ten-second stop and retry? Read how the doc-test step and the feature pass take their packages: do they take the same set the fast CPU tests take, in `./dev check`, and the whole workspace in `./dev check-all`? Do the doc tests build with the features the workspace build gives each package? Do the two documents state the rule as the design does?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "The first 20 Rust landings after the GPU-free default meet the five-minute target",
       "status": "parked",

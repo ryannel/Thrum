@@ -23,6 +23,9 @@ Revised 18 December after WP41's review found one long device case that outlasts
 [WP50](#a-long-device-case-fits-inside-one-gpu-hold-wp50) shortens it, and builds before WP41, which now holds
 a slot for each device case. Revised again that day after WP50 cut the case into ten and the device-case
 ceiling refused them: [the cases of a cut count as one](#the-cases-of-a-cut-count-as-one-device-case-wp50).
+Revised 20 December after three faults in the tests of a package its own landing changed reached main in two
+days: [WP51](#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51) gives a merge that
+package's doc tests and feature cases.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [test tiers](../../../ORCHESTRATE.md#test-tiers), the policy this module applies ·
@@ -1811,7 +1814,7 @@ WP38 each step of `./dev check` has inputs, as the Rust tests and the script sui
 |---|---|
 | Exact-baseline guard, repository guards, docs checks | Always |
 | rustfmt | Touches a Rust file or a shared input |
-| Clippy (workspace, wasm, feature tests), Windows type-check on macOS (from WP49), the test build, doc tests | Reaches any package or a shared input. They then run whole, as now |
+| Clippy (workspace, wasm, feature tests), Windows type-check on macOS (from WP49), the test build, doc tests | Reaches any package or a shared input. They then run whole, as now. From [WP51](#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51) the doc tests run for the packages the merge tests |
 | 2D profile guard and the game SDK surface and guide guards: the check itself | Reaches a package the guard reads (within the Cargo features it enables, from WP48), the guard's script or the files that script reaches, or its configuration |
 | The same guards' controls, which prove the guard still refuses | Touches the guard's script or the files it reaches, its fixtures, its configuration or a shared input (in `./dev check` in WP38; moved to `./dev check-all` on main in [WP48](#profile-controls-move-to-main-and-selection-stops-at-what-compiles-wp48)) |
 | A script suite | Touches its inputs (WP24). WP38 establishes inputs for the thirty suites that have none |
@@ -2093,7 +2096,9 @@ runs their `cpu` cases, a process each under the same limit and retry, and `./de
 line's. A `cpu` case that the workspace build already holds, because another package's dependency turns the
 feature on, runs once. `./dev long-tests` keeps each line's `device` cases and stops running its `cpu` ones.
 The test tiers' rule that a test behind a feature is "compiled in the merge tier and run in the main tier"
-then holds for device cases only, and WP45 rewrites it.
+then holds for device cases only, and WP45 rewrites it. The 16 December landing took the merge half of this
+away, and [WP51](#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51) returns it for the
+packages a merge tests.
 
 **Nothing compares the inventory with the tests that were compiled** (GR2-4). The merge-time guard matches a
 source file and a function name. A test-generating macro used once more adds cases under names it has already
@@ -2310,6 +2315,92 @@ From WP49 (placed right after WP48 so WP46 and WP48 shrink merge checks without 
    all six configurations preserved), an assumption in [the plan](PLAN.md). `.github/workflows/ci.yml`,
    `ORCHESTRATE.md` and `CONTRIBUTING.md` record the target prerequisite and the split.
 
+### A merge runs the doc tests and feature cases of the packages it tests (WP51)
+
+The lead's task of 20 December 2026: "Plan the smallest change to the merge check's test selection so a merge
+runs the doc tests, and the feature-gated tests, of what it touched, keeping merges fast per the tiered-test
+rule (long suites stay on main)."
+
+**What a merge runs today.** A landing of 16 December (`306ea2dd6`) narrowed a merge's Rust tests to the
+packages its change touches: each package that owns a changed file, and each package a declared edge names as a
+reader of one. It moved four things to `workspace-tests` on main: the packages that depend on those, the SDK
+setup cases, the CPU cases of every feature line, and every doc test.
+[The test tiers](../../../ORCHESTRATE.md#test-tiers) state that rule. The paragraphs on
+[WP38](#a-check-runs-only-the-steps-its-change-can-affect-wp38) and
+[WP45](#every-cpu-test-the-workspace-compiles-runs-in-a-cpu-tier-wp45) above describe the rule before it, under
+which a merge ran the doc tests whole and the feature cases of every package its change reached.
+
+**What reached main.** Three faults in two days, each in a test of the package its own landing changed:
+
+| Landing | The fault, in `thrum-engine` (`crates/thrum`) | Why its merge passed |
+|---|---|---|
+| `RENDER-2D` WP9, `e5aade265` | The doc example of `TestScreen::sprite_look` is refused with T0301. Main failed at `b2d76f9f1` | No merge runs a doc test |
+| `RENDER-2D` WP13, `949ae4cc8` | The doc example of `TestScreen::lights` is refused the same way. Main failed at `99fd123ce` | The same, a day after the first was repaired |
+| `GAME-SDK` WP103, `930c39fd6` | `input_trace_rules::the_camera_keeps_a_cut_until_the_first_submission_after_a_dropped_picture` reads 280 pixels where it asserts 320. Main failed at `ea706ce3b` | The case exists only with `multiplayer,dev`, and no merge runs a feature line's CPU cases |
+
+None is a fault in a dependant, which is the risk the 16 December rule accepts. Each cost a failed check on
+main, a planner's diagnosis and a repair work package (`RENDER-2D` WP11 and WP18, `GAME-SDK` WP117).
+`RENDER-2D`'s design asked its builders to run the package's doc tests by hand before a merge, and the second
+fault landed past that sentence.
+
+**From WP51 a merge runs every build of the tests of the packages it tests.** One set of packages decides three
+things: the fast CPU cases of the workspace build, as now, the doc tests and the feature lines.
+
+- *The set is the one the tests step uses, unchanged.* The packages that own a changed file and the declared
+  readers of one; the whole workspace for a path with no rule or a change that cannot be computed; and for a
+  shared input whatever the tests step runs for it. A package that only depends on a touched package is not in
+  the set, so its cases, doc tests and feature cases stay with `workspace-tests`.
+- *Doc tests.* The `doc tests` step runs in `./dev check` whenever the set holds a package, for the packages of
+  the set, each with the Cargo features the workspace build gives it and with GPU acquisition forbidden. An
+  example then passes or fails in a merge as it does in `workspace-tests`. A doc test is not a Nextest case, so
+  the ten-second stop and the retry do not apply to it, and the step's time is in the check's closing lines.
+- *Feature cases.* For each feature line of the main-tier list whose package is in the set, the merge builds the
+  line's test binaries that hold a CPU case the workspace build lacks, compares what they list with the
+  inventory, and runs those cases, a process each, under the merge's ten-second stop and retry. A case the
+  workspace build also holds runs once. A line with no such case builds nothing. The line's device cases stay
+  with `./dev long-tests`, and an SDK setup case stays with `workspace-tests`, as for the workspace build.
+- *The whole runs are unchanged.* `./dev check-all` runs every package's doc tests and every line's CPU cases
+  whatever changed, and `./dev long-tests` every line's device cases.
+- *The report.* `./dev selection` and the check's selection lines name the packages whose doc tests run and the
+  feature lines whose CPU cases run. Where the set is empty the check says that neither ran and why, and the
+  line that calls doc tests `main only` goes.
+
+A failed doc test or feature case fails a merge's check and stops it as any failed step does (WP36). How the two
+are placed beside the test build and the test run is the builder's.
+
+**What it costs.** From the `workspace-tests` logs on main of 18 to 20 December, beside builders:
+
+- The doc tests of the whole workspace took 15.5 s at least, 28.3 s at the median and 139.2 s at most over 60
+  runs, the libraries' builds included. `thrum-engine`'s 1,470 examples are the only large set: compiled and
+  run, they took 10 s at least, 13 s at the median and 50 s at most over 66 runs. Every other package's take
+  about half a second.
+- A feature line's build, over 31 runs each, of which the ones where nothing the line builds had changed took
+  about a second:
+
+| Feature line | CPU cases the workspace build lacks | Build, median | Build, nine runs in ten |
+|---|---|---|---|
+| `thrum-engine`, `multiplayer,dev` | 153 | 76 s | 183 s |
+| `v1-game`, `draw-probe,creation-counters,thrum-render/creation-counters` | 1 | 41 s | 125 s |
+| `thrum-asset-gpu`, `draw-probe` | 4 | 24 s | 66 s |
+| `thrum-transport`, `native,conditioner` | 3 | 9 s | 18 s |
+
+So a merge that touches `crates/thrum` gains about a minute and a half of work at the median, and less wall
+time where the work overlaps the test run. A merge that touches a package with no feature line and a few examples gains about
+a second, and one that touches no package gains nothing. These are the fast cases of the package under change,
+each under the ten-second rule, so they are merge-tier tests by [the test tiers](../../../ORCHESTRATE.md#test-tiers),
+and the long tests stay on main. The time is reported and never gated. Running every listed line, the game's
+one-case line included, is an assumption in [the plan](PLAN.md).
+
+**The risk left.** A change in one package that breaks a doc example or a feature case of a package that
+depends on it still reaches main, and `workspace-tests` finds it within about four and a half hours. It is the
+risk the selection already accepts for a dependant's ordinary cases.
+
+WP51 changes no test case, example, manifest, feature line or line of the main-tier list. It does not narrow
+`./dev check-all`, run a device case or take a GPU slot in a merge, or run a doc test with features other than
+the workspace build's, which would give a merge a different verdict from main's. It waits for `RENDER-2D` WP18,
+because until that repair lands the example of `TestScreen::lights` fails, and this step would fail every merge
+that touches `crates/thrum`.
+
 ## Interfaces
 
 | Interface | For |
@@ -2334,6 +2425,7 @@ From WP49 (placed right after WP48 so WP46 and WP48 shrink merge checks without 
 | The merge retry's verdict, from WP43: a case stopped at ten seconds side by side runs again alone for up to thirty, and passes when its assertions pass and it used no more than ten seconds of processor time for each thread it declares ([design](#a-merges-retry-is-judged-on-the-tests-own-processor-time-wp43)). This replaces the WP13, WP17 and WP35 merge retry policy | Every module that writes a test. One that runs several threads declares them in `.config/nextest.toml`, or fails as slow when load sends it to the retry |
 | The CPU tiers' reach, from WP44 and WP45: the merge lints the SDK's Chrome code and the AudioWorklet module, runs the `cpu` cases of a selected package's feature lines, and fails on a compiled case with no inventory row or a selected row with no compiled case ([design](#every-cpu-test-the-workspace-compiles-runs-in-a-cpu-tier-wp45)) | `GAME-SDK` and `AUDIO`, whose browser code must lint clean; every module that adds a test by a macro or renames a test module: its inventory rows move in the same landing |
 | The inputs of a test, from WP46 and WP48: one function (`package_inputs`) that the merge selection and the GPU proof fingerprint share, crossing at most one `dev-dependency` hop and transitive normal/build dependencies ([design](#profile-controls-move-to-main-and-selection-stops-at-what-compiles-wp48)); a Markdown file inside a package selects the package; and `./dev check` fails on a path literal that leaves its package with no declared edge ([design](#a-change-to-data-selects-the-tests-that-read-it-wp46)) | Every module that adds a test reading another package's files, `docs/` or the root `tests/fixtures/`: the check now names the edge it must declare. A reviewer who relies on `--check-proof` |
+| The builds of a touched package's tests, from WP51: for each package a merge runs fast CPU tests for, it also runs that package's doc tests and the CPU cases of its feature lines, and a dependant's stay with `workspace-tests`. This replaces the merge half of the WP45 row above and the doc-test cell of WP38's table ([design](#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51)) | Every module that writes a doc example or a test behind a Cargo feature: a landing that touches the package runs them before it merges, so a doc example has to pass when run and not only compile. A planner no longer plans a hand run of a package's doc tests before a merge. An item's own check that runs a test behind a feature still has to name the feature |
 | A held-out line, from WP47: a `not-run` line or a line that keeps a fast test in the long tier for a failure names an open work package as `owner=<MODULE>:WP<n>`, and the docs check fails it otherwise ([design](#a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47)) | Every planner, who writes that work package before the line can land, with an item that removes the line; every builder, who can no longer move a failing test out of the merge tier alone |
 | The merge Windows type-check, from WP49: on macOS, when `Part::Compile` is selected, `./dev check` runs `cargo check --locked --offline --workspace --all-targets --target x86_64-pc-windows-msvc` (warnings allowed) with stable C/C++ and `bindgen` shims outside the checkout; four-hourly `cross-target` keeps Linux and the four warnings-denied shipped/iPhone Clippy configurations ([design](#a-non-apple-type-check-runs-before-a-merge-that-compiles-rust-wp49)) | Every module that edits `Cargo.toml` target dependencies, platform `cfg` gates or un-gated tests and examples: an Apple-only or Unix-only symbol in un-gated code now fails `./dev check` before merge |
 
@@ -2419,6 +2511,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP50 | `examples/v1-game/tests/support/field_occlusion_gpu.rs`, `field_fly.rs` and `field_fly/`; the rows of `.config/device-tests.tsv` for that binary; the fault written beside the binary's line in `.config/long-tests.txt`; the `main-tier` rule's version in `scripts/shape_matchers.py` when a case is added; the count of a recorded cut in `scripts/device_tests.py`, the new cut list under `.config/` with the header comment of `.config/device-tests.tsv`, the fixtures in `scripts/test_shape_ratchet.py` or `test_shape_rules.py`, and the paragraph on the `device-tests` rule in the engineering patterns; the shape suites' declared inputs in `tools/xtask/src/selection/` if the new list needs one; the timing record in the working folder | WP40 | `CULLING` owns these test files and has no open work package. No item of another module that is still open names the binary. WP41's unmerged branch touches other rows of `.config/device-tests.tsv`. `REPO-RULES` owns the ratchet in `scripts/shape_rules.py`, which this work package leaves as it is. `tools/xtask` and `.config/` are shared inputs, so this landing's own check runs the whole workspace |
 | WP41 | The device runner and the long-test command in `tools/xtask/src/`, with tests; a helper under `scripts/` if the lock command is reached through one; `scripts/test_gpu_tests_schedule.py`; the `gpu-tests` and `long-tests` lines and the bullet *A lock is about capacity* in `ORCHESTRATE.md`; the matching rows of `CONTRIBUTING.md`; the run records in the working folder | WP50 | The quiet motion batch counts an hourly runner by its run lock, not by the `gpu` lock, and is unchanged. The lead fast-forwards the main checkout after the lines land |
 | WP42 | What failed, added to the failure record, and the narrowed run of the three commands in `tools/xtask/src/`, with tests and help text; the tracing sentences of `CONTRIBUTING.md` | WP41 | The script's confirming run and its trace call the commands unchanged |
+| WP51 | The doc-test step, the feature pass, the package set they are given and the selection's printed lines in `tools/xtask/src/` (`main.rs`, `check_schedule.rs`, `scoped.rs`, `harness.rs`, `selection.rs`, `selection/steps.rs`, and `since_pass.rs` where it names the doc tests), with tests and the `check` help line; in `ORCHESTRATE.md`, the Merge and Main rows of the tiers table and the bullets *Each step runs when the change reaches its inputs*, *CPU coverage on main* and *The risk the selection accepts*; the matching rows and paragraphs of `CONTRIBUTING.md`; the scratch-fault and timing record in the working folder | `RENDER-2D` WP18, which repairs the doc example that fails on main | `tools/xtask` is a shared input, so this landing's own check runs every lint and the runner's own tests. `GAME-SDK` and `RENDER-2D` build in `crates/thrum`, and their merges gain the two steps from this landing on. It edits no test, example, manifest or list line |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP32's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
@@ -2575,3 +2668,8 @@ a committed-candidate cache cleanup check, and WP49's warm second Windows type-c
 scripts alongside an Apple-only negative control that fails `type-check, windows`. A reviewer reads the code for
 two questions: whether any observation of load can still change a merge retry's verdict (WP43), and whether the
 selection and the proof fingerprint take a test's inputs from one function (WP46, WP48).
+
+WP51 is proved by selection fixtures that stay in `./dev check`, and by one record made on the Mac: a scratch
+doc example and a scratch feature-only assertion in `crates/thrum` that each fail `./dev check` at their own
+step, the selection of a change in a package `thrum-engine` depends on, the times of a check before and with
+the work, and the whole workspace's doc tests and feature cases passing on the candidate.
