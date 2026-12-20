@@ -85,6 +85,7 @@ mod frame_costs;
 pub(in crate::game) mod interface;
 #[cfg(feature = "dev")]
 mod pictures;
+mod shader_inputs;
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
 pub(super) mod shaders;
 use extraction::Retained;
@@ -2235,10 +2236,6 @@ impl Source {
         }
         let mut lights = std::mem::take(&mut self.lights);
         let ambient = picture_lights(&looks.lights, &mut lights);
-        let mut shader_values = std::mem::take(&mut self.shader_values);
-        if let Some(shader) = game.views[state.scene].shader {
-            shader_inputs(&game.screen, shader.0, &mut shader_values);
-        }
         Ok(Picture {
             view: SpriteView {
                 centre,
@@ -2249,29 +2246,13 @@ impl Source {
             ambient,
             lights,
             clocks: game.screen.shader_clocks,
-            shader_values,
+            shader_values: shader_inputs::fill(
+                &game.screen,
+                game.views[state.scene].shader,
+                std::mem::take(&mut self.shader_values),
+            ),
         })
     }
-}
-
-/// The values this screen set for its scene's sprite shader, as the renderer takes them.
-fn shader_inputs(
-    screen: &crate::frame::ScreenState,
-    shader: &str,
-    values: &mut Vec<thrum_render::sprite::SpriteShaderValue<'static>>,
-) {
-    screen.with_value::<crate::ShaderInputs, _>(|inputs| {
-        values.extend(
-            inputs
-                .into_iter()
-                .flat_map(|inputs| inputs.of(shader))
-                .map(|entry| thrum_render::sprite::SpriteShaderValue {
-                    name: entry.field,
-                    components: entry.components,
-                    value: entry.value,
-                }),
-        );
-    });
 }
 
 /// The picture's ambient colour and lights as the renderer takes them, or `None` with no
