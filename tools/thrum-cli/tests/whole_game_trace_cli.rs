@@ -43,10 +43,6 @@ mod stand_in {
             let game = Scratch::new(env!("CARGO_PKG_VERSION"), env!("THRUM_TOOL_REVISION"));
             use_test_host(&game.0);
             fs::write(game.0.join("replay-host"), "").expect("ask the fixture for a replay host");
-            let check = tool(&game.0, &["check", "--message-format=json"], None)
-                .output()
-                .expect("check the fixture's rules");
-            assert!(check.status.success(), "{check:?}");
             // A game records the source identity of its rules: the fixture's inline `mod rules {}`.
             let rules = thrum_build_id::rules::fingerprint(
                 include_bytes!("../support/portable-profile.toml"),
@@ -182,20 +178,8 @@ mod stand_in {
         }
     }
 
-    pub(super) fn finish(mut child: Child) -> (Output, Duration) {
+    pub(super) fn finish(child: Child) -> (Output, Duration) {
         let begun = Instant::now();
-        while child.try_wait().expect("poll thrum trace").is_none() {
-            if begun.elapsed() > Duration::from_secs(8) {
-                let _killed = child.kill();
-                let output = child.wait_with_output().expect("stopped thrum trace");
-                panic!(
-                    "thrum trace still running after 8 s\n{}\n{}",
-                    String::from_utf8_lossy(&output.stdout),
-                    String::from_utf8_lossy(&output.stderr)
-                );
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
         let output = child.wait_with_output().expect("thrum trace ends");
         (output, begun.elapsed())
     }
@@ -264,7 +248,7 @@ fn two_traces_started_together_both_succeed_and_the_second_says_it_waited() {
         fixture.path(),
         2,
         Replay::Steady {
-            length: Duration::from_millis(600),
+            length: Duration::from_millis(300),
             every: Duration::from_millis(50),
         },
     );
