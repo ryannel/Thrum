@@ -726,6 +726,16 @@ short range of projected size, instead of switching off in one frame. Defined in
 
 Proposed: the builder chose the name (VEGETATION WP19).
 
+### Whole drop
+
+A plant that stopped drawing in one frame while still in view and at least half drawn (its kept tier share
+times its root-sink weight): a whole plant switching off rather than dissolving or sinking. Foliage
+staging counts whole drops (`FoliageDraws::whole_drops`); a stable stand has none.
+
+- **Source** — the module's term for the pop that tier dissolve and terminal root-sink remove.
+
+Proposed: the builder chose the name (VEGETATION WP20).
+
 ### Skinning
 
 Deforming a mesh's vertices with weighted joint transforms from a skeleton pose. The animal's movement through the world and its choice of activity are separate from skinning. [Blender glTF exporter](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html).

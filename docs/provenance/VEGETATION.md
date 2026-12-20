@@ -34,3 +34,13 @@ trail beside its close spruce under a 22.7° Sun. The
 nudge, walk and look routes on Mac and Chrome for a build with the WP21 fix and one with it
 reverse-applied, measures the lit floor and staged Sun casters of every take, and compares capture-off
 look-around costs.
+
+WP20's walk proving ground is the basin's near bank in the seeded WP2 stand, with no new content: banded
+tufts of the WP1 grass clump, two-tier shrubs (the family's woodland fern near, the WP1 fern below), and the
+stand's trees in Full, Reduced and Impostor tiers, beside the basin mirror. Its plants keep clear of the
+mirror's render-scale aspect border by their exact culling boxes
+([walk proving ground](../../examples/v1-game/src/vegetation/walk.rs)). The
+[walk proof tool](../../scripts/prove_vegetation_walk.py) captures fixed poses at 100, 67 and 50 percent and
+native, half and stepped realtime walks on Mac and Chrome, for this checkout and for a build whose
+`thrum-asset-gpu` is the pre-WP19 revision with the WP20 counters applied by
+[the before patch](../../scripts/prove_vegetation_walk.before.patch), and compares capture-off walk costs.

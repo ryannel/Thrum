@@ -1,0 +1,358 @@
+VEGETATION WP20 before arm: the WP20 staging counters (per-batch counts, whole drops, Sun double
+casts) ported to the pre-WP19 thrum-asset-gpu. Build it from a checkout of this revision with
+`git checkout 7a94a36c7^ -- crates/thrum-asset-gpu crates/thrum-render/src/contribution.rs
+crates/thrum-render/src/shaders.rs crates/thrum-render/src/synthetic.wgsl`,
+`git rm crates/thrum-render/src/synthetic/plant_dissolve.wgsl`, then `git apply` this patch.
+
+diff --git a/crates/thrum-asset-gpu/src/draw.rs b/crates/thrum-asset-gpu/src/draw.rs
+index 9567a35ad..14073fef5 100644
+--- a/crates/thrum-asset-gpu/src/draw.rs
++++ b/crates/thrum-asset-gpu/src/draw.rs
+@@ -932,7 +932,7 @@ impl Pipelines {
+                     if let Some(bounds) = batch.caster_bounds() {
+                         shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
+                     }
+-                    foliage.push(batch);
++                    foliage.push(batch.with_source(placement_index));
+                     return None;
+                 }
+                 let mut material = Vec::from(material);
+@@ -1408,8 +1408,8 @@ impl Pipelines {
+         for batch in &bound.foliage {
+             batch.count(&mut draws);
+         }
+-        for batch in &bound.impostors {
+-            batch.count(&mut draws);
++        for (source, batch) in bound.impostors.iter().enumerate() {
++            batch.count(&mut draws, source);
+         }
+         let coverage = self
+             .foliage
+diff --git a/crates/thrum-asset-gpu/src/draw/foliage.rs b/crates/thrum-asset-gpu/src/draw/foliage.rs
+index 8c3aa46eb..c27ee7a79 100644
+--- a/crates/thrum-asset-gpu/src/draw/foliage.rs
++++ b/crates/thrum-asset-gpu/src/draw/foliage.rs
+@@ -98,6 +98,8 @@ pub(super) struct Pipelines {
+ }
+ 
+ pub(super) struct Batch {
++    whole_drops: Cell<u32>,
++    source: usize,
+     coverage: Option<wgpu::BindGroup>,
+     forward: wgpu::BindGroup,
+     shadow: wgpu::BindGroup,
+@@ -545,6 +547,8 @@ impl Pipelines {
+             indices: mesh.indices.clone(),
+             index_count: mesh.index_count,
+             total_instances: total,
++            whole_drops: Cell::new(0),
++            source: 0,
+             main_active_count: Cell::new(total),
+             caster_active_count: Cell::new(total),
+             caster_boxes: RefCell::new(Vec::new()),
+@@ -842,6 +846,7 @@ impl Batch {
+             }),
+         );
+ 
++        self.whole_drops.set(0);
+         let (active_count, caster_count) = if let Some(band) = self.detail {
+             let selection = self.plants(band).select_main(
+                 view,
+@@ -857,6 +862,7 @@ impl Batch {
+                     bytemuck::cast_slice(&selection.instances),
+                 );
+             }
++            self.whole_drops.set(selection.whole_drops);
+             let receivers = frame.sun_casters.as_ref();
+             *self.caster_boxes.borrow_mut() = selection
+                 .casters
+@@ -953,15 +959,39 @@ impl Batch {
+         }
+     }
+ 
++    pub(super) fn with_source(mut self, source: usize) -> Self {
++        self.source = source;
++        self
++    }
++
+     pub(super) fn count(&self, draws: &mut crate::FoliageDraws) {
+-        if self.casts_shadows {
+-            draws.sun_casters += u64::from(if self.detail.is_some() {
+-                self.caster_active_count.get()
+-            } else {
+-                self.total_instances
++        let casters = if !self.casts_shadows {
++            0
++        } else if self.detail.is_some() {
++            self.caster_active_count.get()
++        } else {
++            self.total_instances
++        };
++        draws.sun_casters += u64::from(casters);
++        let count = self.main_active_count.get();
++        draws.whole_drops += u64::from(self.whole_drops.get());
++        if self.detail.is_some() {
++            let visible = self.visible() && count > 0;
++            draws.batches.push(crate::FoliageBatchDraws {
++                source: self.source,
++                impostor: false,
++                main: if visible { u64::from(count) } else { 0 },
++                sun_casters: u64::from(casters),
++                secondary: self
++                    .secondary_active_counts
++                    .iter()
++                    .map(|n| u64::from(n.get()))
++                    .sum(),
++                terminal_fading: 0,
++                whole_drops: u64::from(self.whole_drops.get()),
++                sun_double_casts: 0,
+             });
+         }
+-        let count = self.main_active_count.get();
+         if self.visible() && count > 0 {
+             draws.cells_visible += 1;
+             draws.forward += 1;
+diff --git a/crates/thrum-asset-gpu/src/draw/foliage/impostor.rs b/crates/thrum-asset-gpu/src/draw/foliage/impostor.rs
+index b018651ee..641cc3bf4 100644
+--- a/crates/thrum-asset-gpu/src/draw/foliage/impostor.rs
++++ b/crates/thrum-asset-gpu/src/draw/foliage/impostor.rs
+@@ -391,8 +391,11 @@ impl ImpostorPipelines {
+             casts_shadows: batch.casts_shadows,
+             main_count: Cell::new(0),
+             main_transition: Cell::new(0),
++            main_whole_drops: Cell::new(0),
+             shadow_count: Cell::new(0),
+             shadow_boxes: RefCell::new(Vec::new()),
++            shadow_overlap: RefCell::new(Vec::new()),
++            sun_double_casts: Cell::new(0),
+             coarse_for_geometry: Cell::new(false),
+             secondary_counts: (0..sec_len).map(|_| Cell::new(0)).collect(),
+             secondary_transitions: (0..sec_len).map(|_| Cell::new(0)).collect(),
+@@ -471,6 +474,24 @@ impl ImpostorPipelines {
+         if runs.is_empty() {
+             return false;
+         }
++        if let Some(cascade) = main {
++            let boxes = batch.shadow_boxes.borrow();
++            let overlap = batch.shadow_overlap.borrow();
++            let doubles = runs
++                .iter()
++                .flat_map(Clone::clone)
++                .filter(|&i| {
++                    let (caster, _) = boxes[i as usize];
++                    overlap[i as usize]
++                        && caster.reaches(&cascade)
++                        && (!batch.coarse_for_geometry.get()
++                            || super::geometry_casts(caster.crown_m, &cascade))
++                })
++                .count();
++            batch
++                .sun_double_casts
++                .set(batch.sun_double_casts.get() + doubles as u64);
++        }
+         let pipeline = match secondary {
+             None => self.shadow.as_ref(),
+             Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
+@@ -580,10 +601,14 @@ pub(in crate::draw) struct BoundImpostorBatch {
+     casts_shadows: bool,
+     main_count: Cell<u32>,
+     main_transition: Cell<u64>,
++    main_whole_drops: Cell<u32>,
+     shadow_count: Cell<u32>,
+     /// Each staged Sun caster, parallel to `shadow_instances`, and whether it stands in for a
+     /// geometry-band crown in the coarse Sun layers only.
+     shadow_boxes: RefCell<Vec<(super::Caster, bool)>>,
++    /// Parallel to `shadow_boxes`: the crown is inside the geometry overlap band (WP20 audit).
++    shadow_overlap: RefCell<Vec<bool>>,
++    sun_double_casts: Cell<u64>,
+     /// Geometry batches over these same plants hand their coarse Sun layers to this batch.
+     coarse_for_geometry: Cell<bool>,
+     secondary_counts: Vec<Cell<u32>>,
+@@ -653,10 +678,12 @@ impl BoundImpostorBatch {
+ 
+         let mut staging = Vec::with_capacity(if cell_visible { self.plants.len() } else { 0 });
+         let mut transition_count = 0_u64;
++        let mut whole_drops = 0_u32;
+         // Sun casters follow projected size alone, so a crown outside the camera frustum still
+         // casts; each cascade then tests the cell against its own caster volume.
+         // A crown above the impostor band casts as an impostor in the coarse layers only.
+         let mut caster_coarse = vec![false; self.plants.len()];
++        let mut caster_overlap = vec![false; self.plants.len()];
+         let mut caster_admitted = vec![
+             false;
+             if self.casts_shadows {
+@@ -693,8 +720,12 @@ impl BoundImpostorBatch {
+                     *admitted = role.casts;
+                 }
+                 caster_coarse[i] = role.coarse;
++                caster_overlap[i] = role.admitted
++                    && role.proj_px >= self.transition_band_px.0
++                    && role.proj_px <= self.transition_band_px.1;
+                 pending.admitted[i] = role.admitted;
+                 if !(role.admitted && in_view) {
++                    whole_drops += u32::from(!role.admitted && in_view && retained.drawn[i]);
+                     continue;
+                 }
+                 let proj_px = role.proj_px;
+@@ -739,6 +770,8 @@ impl BoundImpostorBatch {
+         self.main_count
+             .set(u32::try_from(staging.len()).unwrap_or(0));
+         self.main_transition.set(transition_count);
++        self.main_whole_drops.set(whole_drops);
++        self.sun_double_casts.set(0);
+         self.pending_history.set(Some(current));
+ 
+         // Stage Sun shadow caster instances using the Sun direction in plant-local space.
+@@ -749,10 +782,13 @@ impl BoundImpostorBatch {
+             let mut shadow_staging = Vec::with_capacity(self.plants.len());
+             let mut boxes = self.shadow_boxes.borrow_mut();
+             boxes.clear();
++            let mut overlap = self.shadow_overlap.borrow_mut();
++            overlap.clear();
+             for (i, plant) in self.plants.iter().enumerate() {
+                 if !caster_admitted[i] {
+                     continue;
+                 }
++                overlap.push(caster_overlap[i]);
+                 boxes.push((
+                     super::Caster::new(
+                         self.plant_boxes[i]
+@@ -907,9 +943,25 @@ impl BoundImpostorBatch {
+         }
+     }
+ 
+-    pub(in crate::draw) fn count(&self, draws: &mut crate::FoliageDraws) {
++    pub(in crate::draw) fn count(&self, draws: &mut crate::FoliageDraws, source: usize) {
+         draws.sun_casters += u64::from(self.shadow_count.get());
+         let count = u64::from(self.main_count.get());
++        draws.whole_drops += u64::from(self.main_whole_drops.get());
++        draws.batches.push(crate::FoliageBatchDraws {
++            source,
++            impostor: true,
++            main: count,
++            sun_casters: u64::from(self.shadow_count.get()),
++            secondary: self
++                .secondary_counts
++                .iter()
++                .map(|n| u64::from(n.get()))
++                .sum(),
++            terminal_fading: 0,
++            whole_drops: u64::from(self.main_whole_drops.get()),
++            sun_double_casts: self.sun_double_casts.get(),
++        });
++        draws.sun_double_casts += self.sun_double_casts.get();
+         if count > 0 {
+             draws.cells_visible += 1;
+             draws.impostor_draws += 1;
+diff --git a/crates/thrum-asset-gpu/src/draw/foliage/select.rs b/crates/thrum-asset-gpu/src/draw/foliage/select.rs
+index b70d11247..84dbdef44 100644
+--- a/crates/thrum-asset-gpu/src/draw/foliage/select.rs
++++ b/crates/thrum-asset-gpu/src/draw/foliage/select.rs
+@@ -95,6 +95,8 @@ pub(super) struct MainSelection {
+     pub(super) casters: Vec<Caster>,
+     /// Length of the camera-visible prefix of `instances`.
+     pub(super) visible: u32,
++    /// Plants drawn in the submitted frame, still in view, that the band no longer admits.
++    pub(super) whole_drops: u32,
+ }
+ 
+ impl StageView {
+@@ -142,6 +144,7 @@ impl BandedPlants<'_> {
+         let mut casters = Vec::new();
+         let mut sun_only = Vec::new();
+         let mut sun_only_casters = Vec::new();
++        let mut whole_drops = 0;
+         for (i, plant) in self.plants.iter().enumerate() {
+             let plant_box = self.padded_box(i, view.pad);
+             let in_view = cell_visible
+@@ -151,6 +154,7 @@ impl BandedPlants<'_> {
+                 continue;
+             }
+             if !self.admits(i, view, retained.admitted[i]) {
++                whole_drops += u32::from(in_view && retained.drawn[i]);
+                 continue;
+             }
+             pending.admitted[i] = true;
+@@ -180,6 +184,7 @@ impl BandedPlants<'_> {
+             instances,
+             casters,
+             visible,
++            whole_drops,
+         }
+     }
+ 
+diff --git a/crates/thrum-asset-gpu/src/foliage.rs b/crates/thrum-asset-gpu/src/foliage.rs
+index 85fc8a66b..4130a4d89 100644
+--- a/crates/thrum-asset-gpu/src/foliage.rs
++++ b/crates/thrum-asset-gpu/src/foliage.rs
+@@ -10,8 +10,8 @@ pub use atlas::{
+ };
+ pub(crate) use lod::RadialView;
+ pub use lod::{
+-    CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageDetailBand, FoliageViewDraws,
+-    FoliageWind, projected_height_px, select_detail,
++    CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageBatchDraws, FoliageDetailBand,
++    FoliageViewDraws, FoliageWind, projected_height_px, select_detail,
+ };
+ pub use placement::{
+     DerivedPlant, DerivedStand, ExclusionBand, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS,
+@@ -85,6 +85,13 @@ pub struct FoliageDraws {
+     pub resident_atlas_bytes: u64,
+     /// Per-slot foliage draws submitted to active secondary views (such as water mirrors).
+     pub secondary_views: Vec<FoliageViewDraws>,
++    /// WP20 counters: no root-sink before WP19, and sizes measured against the render extent.
++    pub terminal_fading: u64,
++    pub reference_height_px: f32,
++    /// Plants that stopped drawing in one frame while in view (whole before WP19).
++    pub whole_drops: u64,
++    pub sun_double_casts: u64,
++    pub batches: Vec<FoliageBatchDraws>,
+ }
+ 
+ /// Rasterized sample counts from a diagnostic forward replay without depth rejection.
+diff --git a/crates/thrum-asset-gpu/src/foliage/lod.rs b/crates/thrum-asset-gpu/src/foliage/lod.rs
+index 68de3d19d..833f1920a 100644
+--- a/crates/thrum-asset-gpu/src/foliage/lod.rs
++++ b/crates/thrum-asset-gpu/src/foliage/lod.rs
+@@ -343,6 +343,20 @@ pub struct FoliageViewDraws {
+     pub transition_overlap: u64,
+ }
+ 
++/// What one banded geometry batch or crown impostor batch staged this frame (WP20 counters,
++/// ported to the pre-WP19 revision for the before arm).
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub struct FoliageBatchDraws {
++    pub source: usize,
++    pub impostor: bool,
++    pub main: u64,
++    pub sun_casters: u64,
++    pub secondary: u64,
++    pub terminal_fading: u64,
++    pub whole_drops: u64,
++    pub sun_double_casts: u64,
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/thrum-asset-gpu/src/lib.rs b/crates/thrum-asset-gpu/src/lib.rs
+index 20697f23f..843c72011 100644
+--- a/crates/thrum-asset-gpu/src/lib.rs
++++ b/crates/thrum-asset-gpu/src/lib.rs
+@@ -91,11 +91,11 @@ pub use material::{
+ mod foliage;
+ pub use foliage::{
+     CrownDetail, CrownImpostorBatch, CrownView, CrownViewTable, CrownViewTableError, DerivedPlant,
+-    DerivedStand, DetailThresholds, ExclusionBand, FoliageBatch, FoliageCoverage,
+-    FoliageDetailBand, FoliageDraws, FoliageInstance, FoliageViewDraws, FoliageWind,
+-    MAX_CROWN_VIEWS, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS, PlantKind, PlantingSample,
+-    SeededStandConfig, derive_placements, plant_phase, projected_height_px, select_detail,
+-    select_octahedral_triangle, wind_displacement_bound,
++    DerivedStand, DetailThresholds, ExclusionBand, FoliageBatch, FoliageBatchDraws,
++    FoliageCoverage, FoliageDetailBand, FoliageDraws, FoliageInstance, FoliageViewDraws,
++    FoliageWind, MAX_CROWN_VIEWS, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS, PlantKind,
++    PlantingSample, SeededStandConfig, derive_placements, plant_phase, projected_height_px,
++    select_detail, select_octahedral_triangle, wind_displacement_bound,
+ };
+ pub use placement::{MeshPlacement, PlacementError, PlacementFault};
+ pub use staging::{COPY_UNIT, STAGING_CHUNKS};
