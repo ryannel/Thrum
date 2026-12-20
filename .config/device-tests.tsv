@@ -4220,19 +4220,6 @@ thrum-engine::it	lights::a_scene_that_is_not_lit_reports_no_light_and_names_the_
 thrum-engine::it	lights::sprites_marked_unlit_and_given_a_glow_say_so_and_a_glow_is_clamped	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs
 thrum-engine::it	lights::the_world_after_120_ticks_is_the_same_without_the_frame_functions_and_not_when_unlit	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/lights_tests.rs
-thrum-engine::it	pause_holds::kept::pause_holds_kept_recording_replays_to_its_digests	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::kept::pause_holds_kept_world_loads_paused_as_saved	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::kept::pause_holds_write_kept_fixtures	cpu	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_alone_through_the_switch_off	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_no_longer_for_a_guest_away_and_again_when_they_return	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_one_players_switch_until_another_turns_it_off	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_only_for_the_host_when_only_the_host_may_pause	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_recordings_replay_at_every_committed_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_through_the_switch_off_while_a_guest_chooses	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_until_the_guest_chooses_two_seconds_later	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_until_the_host_chooses_two_seconds_later	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_until_the_third_of_three_chooses	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
-thrum-engine::it	pause_holds::pause_holds_while_both_choose_at_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::kept::pause_holds_kept_recording_replays_to_its_digests	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::kept::pause_holds_kept_world_loads_paused_as_saved	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::kept::pause_holds_write_kept_fixtures	cpu	ignored:feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
