@@ -712,3 +712,10 @@
   worth a planner's look: `thrum mcp`'s Chrome has no DevTools, so WP15.3's creation count and GPU name come
   from the same game exported and driven in the same headless Chrome. Record:
   `.orchestrate/evidence/RENDER-2D/WP15/WP15.md`.
+- 2026-12-20 WP15 review repair. Games import typed catalog constants. Existing hooks that own
+  `thrum` keep their source. Each prepared shader binds only its clocks and declared inputs.
+  The SDK installs the screen slot on demand. Verified the compiler failures, mixed-slot uploads
+  and first pixels across six reloads on Metal and hardware Chrome. Chrome recorded the cooked
+  frame table arriving during startup. The following 120 setter pictures created only canvas
+  views. Mac buffer and layout figures are settled live counts. See
+  `.orchestrate/evidence/RENDER-2D/WP15/repair.md`.
