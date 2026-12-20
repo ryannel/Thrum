@@ -739,6 +739,85 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP8",
+      "name": "A closing door muffles a source and an opening carries sound round the corner",
+      "status": "not_started",
+      "depends_on": [
+        "SIM-3D:WP3"
+      ],
+      "quality_bar": "In the two-room crossing from track 15 S2, closing the door leaves a quieter, duller source. An open route round the corner carries a delayed sound. Silent 48 kHz pulls through the public handle distinguish both from a clear path and from missing geometry. The listening room leaves clicks for the owner's ear.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "A ray through the open door between two committed SIM-3D rooms gives direct sound. With that door shut, the shortest route through a side opening clear on both legs wins even when listed last. Block its listener leg and the longer route wins. Block the source leg of the longer route too and the result is occluded. Unload the wall's region and the result is unknown even when a ray would miss. Restoring the closed room restores occlusion. Guard: CPU paths against independently summed segment lengths, with one direct ray and at most two rays per candidate on a loaded crossing. Record: measured detours and reflection decay that set the delay and tail spans for WP8.2.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^rooms::paths/)' --no-tests=fail --no-capture",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Does the public room calculation use the caller's coverage and segment answers from one committed scene, with the test passing real FixedLevel ray hits through the same interface a game uses?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "At fixed distance through the public handle the settled direct, short detour, long detour, closed and unloaded impulse responses match independently calculated arrival frames, gains and low-pass responses. With the room send muted, a closed door passes some signal but lower total gain and a smaller ratio of Nyquist to DC magnitude than either open detour, which in turn passes less of each than direct sound. The longer detour arrives later. Enabling the send adds decaying reflections after the impulse that end within the declared tail. With coverage lost, the settled result after the tail equals distance-only playback. An unplaced effect on the same bus stays dry. Guard: CPU stereo samples from the two-room fixture.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^rooms::response/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "Leave a loop sounding outside. Walk through the doorway, close the door, open a side passage and lose coverage. Across each change the samples follow the linear fade between paths, including delay and room send, without restarting the loop. Uneven pulls with the same command frames give identical bits. Interrupt during the tail and restart with the source ended while stopped. No old reflection returns. A warmed crossing and tail allocate and free nothing in the pull. Guard: CPU transition, epoch and heap checks. Record: ray counts, retained bytes and warmed update and pull times with rooms enabled and disabled on the same crossing.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^rooms::crossing/)' --no-tests=fail --no-capture",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Trace a door change from the Mac listening room through the handle to the shared pull, including Chrome's command encoding and decoding. Do only bounded acoustic parameters cross into the mix, with fixed delay and reflection storage, no scene access or waiting there, and no rays or room processing when disabled? Can the owner replay this crossing from the sound guide?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP9",
+      "name": "Follow a moving source past the listener in stereo or on headphones",
+      "status": "not_started",
+      "quality_bar": "Track 15 S3 on one selected listener. Matched front and rear passes preserve ordinary stereo placement and add direction-dependent ear responses on headphones. Offline frames prove distance, timing, filtering and pitch. Only a listener on actual output can judge perceived placement.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "Move the same emitter left to right on mirrored paths in front of and behind the listener. At left, centre and right the settled stereo impulses match mechanism 4 in both passes. On headphones the near ear leads and has more high-frequency energy at either side, the ears exchange roles across centre, and the centred front and rear responses differ in spectrum after level and delay are factored out. A half turn swaps left with right and front with rear. At fixed bearing both modes follow the distance curve from inside the radius to silence at its edge and beyond. Guard: CPU comparisons of both channels with the pan law and independent predictions of the headphone impulse responses. Record: measured impulse spans and active filter cost used to choose the tap span.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^passes::direction/)' --no-tests=fail --no-capture",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do the two ear responses depend on both right and forward relative to the selected listener, with the expected samples derived from the documented model independently of the mix?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "On the moving loop, phase advance follows the radial Doppler equation and pitch glide in both output modes. Approach raises pitch and recession lowers it at two different unsaturated speeds, whether the source or the listener moves. Stationary, co-moving, transverse and coincident cases retain the authored pitch. Extreme approach and recession reach the pitch limits of 2 and 0.5 respectively. A source teleport, a listener teleport and a switch to a distant listener each discard the jump, then respond to the next ordinary motion. Guard: CPU pitch from a known repeating waveform at non-unit authored pitch, including the first update after each discontinuity.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^passes::pitch/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.3",
+          "statement": "Request headphones with headphone support declared unavailable offline. The caller gets the reason and the moving loop matches the ordinary stereo pass bit for bit, including Doppler. With spatial options off the original reference digest is unchanged. With headphones active, split the pull across the fade across a direction change and a loop wrap. Frames match a run with no extra splits at the same command boundaries. Interrupt with a filter tail pending and end the emitter while stopped. Its samples do not return on resume. A warmed pass allocates and frees nothing in the pull. Guard: CPU fallback, bypass, continuity and heap cases. Record: active filter count, retained bytes and warmed pull times for the same stereo and headphone passes.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^passes::continuity/)' --no-tests=fail --no-capture",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Can the owner replay matched front and rear passes in both modes from the Mac listening-room guide? Trace the selected listener, direction and effective pitch through the handle and Chrome's encoder and decoder. Does the shared mix honour the same mode and motion decisions without a second listener, a device query in the pull or headphone work on the stereo path?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

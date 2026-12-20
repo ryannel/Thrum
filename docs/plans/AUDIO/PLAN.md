@@ -19,6 +19,7 @@ what was measured before the design was written. Its code was thrown away on pur
 - Assumption: a saved music file is heard in the running game from its start, with a one-second cross-fade, and not from where the old one had reached.
 - Assumption: a saved music file is swapped into the music that is playing only when it keeps its list of layers: a recording saved over, or a new loop point. A file saved with a layer added, removed, renamed or moved is not swapped in. The old music plays on until the game has been built again with the new list, because the game's code names its layers and would otherwise turn the wrong recording up or down.
 - Assumption: "streamed music" means a track is played from its compressed form and never held decoded. In Chrome the game still downloads the whole compressed track before it can start, about 2.3 MB for each minute of stereo, so a track's first play waits for that download. WP10 adds progressive playback as an option.
+- Assumption: for the door crossing, the game supplies the openings between two rooms. Sound can bend through one opening on its way to the listener. The moving-source comparison uses a generic headphone response shared by listeners.
 
 ## WP1 A program plays sounds into a buffer with no device, placed, pitched, looped and limited, and a test reads exactly what would be heard: done
 [review](../../../.orchestrate/evidence/AUDIO/WP1-review.md)
@@ -59,6 +60,10 @@ Use the [offline mix](DESIGN.md#named-buses-wp7) from WP1 and WP5. In the existi
 
 ## WP8 A closing door muffles a source and an opening carries sound round the corner
 
+Use [the two rooms](DESIGN.md#the-door-between-two-rooms-wp8) to size the delay and reflection history before comparing samples. `FixedLevel::ray` in `thrum-sim3d` supplies the fixture's segment hits. The fixture knows which rooms are loaded. Keep the simulation dependency on the test and example side and register that edge in the architecture rules.
+
 ## WP9 Follow a moving source past the listener in stereo or on headphones
+
+The existing `Listener` carries only right, position and near. [The pass](DESIGN.md#a-pass-in-front-or-behind-wp9) adds forward for the headphone calculation. Isolate direction with Doppler off before measuring pitch on the same loop. Keep listening in the existing Mac example.
 
 ## WP10 Speech survives a crowd and a distant loop returns in phase while music streams

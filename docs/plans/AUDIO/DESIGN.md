@@ -676,6 +676,8 @@ builder's; the calls and their meaning are fixed here.
 | Start an emitter | A sound, volume, pitch, a place or none. Gives an identity |
 | Set an emitter's volume or pitch; move it; hold it or let it go; end it | [Mechanism 5](#5-emitters) |
 | Set the listener | Position, right, `near` |
+| Update a placed emitter's [room path](#the-door-between-two-rooms-wp8) | The caller supplies committed segment queries, coverage and candidate openings. The handle reports direct, through an opening, occluded or unknown and the chosen length where known |
+| Follow a [moving emitter](#a-pass-in-front-or-behind-wp9) | Supply the selected listener's forward direction, elapsed time, discontinuities and sound speed in game units per second. Request stereo or headphones and read back the active mode and any fallback reason |
 | Say the music | A track or none, a fade time in seconds, and a gain for each of the track's layers in order, all 1 when none is said. The same track said again restarts nothing: a layer whose gain is unchanged keeps the move it is making, and one whose gain changed moves from where it is ([mechanism 13](#13-music-in-layers)) |
 | Set the volumes | Master, music, effects. Each is a linear gain from 0 to 1. How a slider maps to it is the SDK's |
 | Update, once a frame | Settles which emitters hold a voice and sends the frame's commands |
@@ -962,16 +964,69 @@ off with the same voices. Keep automated runs silent and listening in the existi
 
 ## Rooms, moving sources and a crowd (WP8–WP10)
 
-- **S2, WP8** follows WP7 and `SIM-3D` WP3. Outside the callback, use bounded rays against the committed
-  room and candidate openings. Compare direct sound with diffraction via the shortest open path.
-  Send smoothed attenuation, low-pass, delay and room send to the mix. Keep a bounded reverb tail. Missing geometry reports unknown and fades
-  to distance-only sound. On a two-room crossing compare clear, closed, around a corner and unloaded
-  impulse responses and transitions offline. Keep the audible crossing for the owner's click check.
-- **S3, WP9** uses WP7 and C11's one selected listener. Compare matched front and rear passes in ordinary
-  stereo and optional headphone HRTF, with distance gain and bounded Doppler from relative radial velocity.
-  Stereo alone need not disambiguate front and back. Zero relative velocity leaves pitch unchanged.
-  Reset velocity on a teleport or listener switch. Fall back to stereo with a reason when the headphone path is unavailable.
-  Measure channel responses, pitch and active filter cost. Judge placement only on actual output.
+### The door between two rooms (WP8)
+
+Track 15 S2. Walk in from the rain and close the door. The sound outside loses level and treble.
+Open a side door and it comes round the corner, later than it would on a clear line. This is a
+two-room approximation to diffraction. A candidate is a point in an opening between the rooms.
+
+On the game side the caller supplies the current committed room coverage and a finite list of
+candidates within a configured capacity. It answers segment queries against that same revision,
+as in `SIM-3D` WP3's `FixedLevel::ray` with the first hit. A miss means clear only with coverage.
+AUDIO tries the direct segment first. If blocked, minimise the sum of the two leg lengths over
+candidates with both legs clear. With no such opening use transmission through the closed wall.
+Missing coverage, a failed query or an incomplete candidate set gives **unknown** under C11.
+The handle sends the result for that emitter through the existing state queue. No scene enters the mix.
+
+Keep mechanism 4's distance and radius. A direct path adds no loss or delay. For an open detour
+delay the mono signal by the extra length divided by the configured sound speed, rounded to the
+nearest mix frame and capped by the delay capacity. For transmission use the direct length.
+Apply path gain and a low-pass before placement and the effects bus. For example, averaging the
+current and preceding samples with weights `1-b` and `b` gives unity at DC and `1-2b` at Nyquist
+for `0 <= b <= 1/2`. Increase loss and treble reduction from direct through detour to closed,
+keeping the closed source audible. Unknown fades to distance-only playback with no room send.
+
+Feed the room send into a finite sequence of diminishing, staggered reflections summed on the
+same bus. Cross-fade the old and new path outputs and sends linearly over the configured ramp in mix
+frames, reading the same loop history at both delays. If another change arrives during the fade,
+keep the latest target for its end. Let existing reflections finish. Clear histories on epoch change.
+Storage scales with active capacity times delay length, plus the shared reflection history.
+Use fixed storage prepared outside the pull. Without rooms issue no queries and run no delay or
+reflection work. Measure the fixture's path lengths and impulse decay first to choose and record
+the delay capacity and tail span. Include distinct unsaturated detours in the comparison.
+
+### A pass in front or behind (WP9)
+
+Track 15 S3. Use one moving loop and one selected listener. Stereo keeps mechanism 4, which gives
+the same stereo pair for matched front and rear bearings at the same lateral offset and distance.
+The optional headphone path also needs a forward vector perpendicular to right. The existing
+listener's right vector alone cannot tell front from back. Keep the ordinary listener call intact.
+
+Use a short model of the head-related transfer function (HRTF) for each ear in place of stereo
+pan. In the listener's frame, lateral direction delays and dulls the far ear relative to the near
+one. Model the outer ear with a delayed contribution whose spectral notch changes with front versus
+rear direction. For example a direct tap and a weaker copy delayed by `k` frames first cancel in
+part at `48000 / (2k)` Hz. Changing the spacing changes the notch even at dead centre. Mirror the
+ears for the opposite side. At coincidence use a centred response. Keep distance gain once, blend directional changes over a ramp on the
+same sample history and clear it on a new epoch. The output owner declares headphone support at
+setup. If unavailable, report why and use ordinary stereo. An owner can request either mode offline.
+
+For Doppler, project source displacement minus listener displacement onto the current unit
+direction from listener to source and divide by elapsed game seconds. This signed radial speed
+`v` is positive going away. For positive sound speed `c` in the same units, glide the voice pitch
+toward `clamp(authored_pitch * c / (c + v), 0.5, 2)`. Use the upper limit when `v <= -c`.
+On first observation, coincidence, teleport of either endpoint or a change of selected listener,
+use zero radial speed and start the next interval here. A second view makes no update. Compute
+motion once per game update and keep the voice's phase through the pitch glide in either mode.
+
+Measure the ear impulse responses and active filter cost before settling the model's tap span.
+Keep the coefficients and history bounded per sounding voice, with work proportional to active
+taps per frame and none for stereo. Both extensions use the same deterministic mix and queue rules
+as WP7. Document the crossing and matched passes in the Mac listening room for the owner's click
+and placement checks on actual output. Automated runs stay silent.
+
+### A crowd (WP10)
+
 - **S4, WP10** uses WP7 and WP6 recovery. In the opt-in crowded mix rank priority ahead of loudness,
   retaining stable ties and the pool cap. Advance virtual voices for loops by elapsed mix frames and pitch, respecting
   hold, then fade back at that phase. Keep WP5 layers together. Feed validated compressed blocks from a

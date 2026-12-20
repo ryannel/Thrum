@@ -183,3 +183,7 @@
   mute and separate low-pass response against all three contributions with speech ducking. This catches
   mute-only gains and an effects-only filter. WP7.2 also traces the route and gain through Chrome's
   command encoding and decoding.
+- 2026-12-20 Planned WP8 and WP9 for track 15 S2 and S3. SIM-3D WP3 supplies the segment hits.
+  The caller supplies coverage so an unloaded wall stays unknown. The optional headphone path uses
+  forward as well as right to distinguish front from rear. Both packages compare silent pulls and
+  leave the audible comparison in the listening room under the existing GAME-SDK WP19 policy.
