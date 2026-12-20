@@ -3,12 +3,14 @@
 mod radiation;
 
 use super::{Body, CraftAndFloats, Hull, foam_contact};
+use crate::floating::section::Front;
 use glam::DVec3;
 use thrum_cloud_model::AirMotion;
 use thrum_water::{foam, interaction};
 use thrum_water_model::{Field, Map};
 
 pub(crate) struct Launch {
+    front: Front,
     response: radiation::Response,
     craft: CraftAndFloats,
     field: Field,
@@ -45,11 +47,6 @@ fn helm(launch: &Body, paired: bool, seconds: f64) -> DVec3 {
     axis * (remaining * 1.1).clamp(0., speed)
 }
 
-fn centre(body: &Body) -> [f64; 3] {
-    // Centroid of the frontal area of the topsides and cabin.
-    (body.position + body.rotation * (DVec3::Y * 1.36)).to_array()
-}
-
 impl Launch {
     pub(crate) fn new(
         water: &thrum_water::Water,
@@ -65,6 +62,7 @@ impl Launch {
         let (craft, draw) = CraftAndFloats::new(bodies, water.optics_bodies());
         (
             Self {
+                front: Front::underway(),
                 response: radiation::Response::new(),
                 craft,
                 field,
@@ -126,13 +124,7 @@ impl Launch {
                     (surface, lake.bed().height(xz))
                 });
             }
-            *sweep = Some(AirMotion {
-                id: u64::from(launch.id),
-                from: centre(&previous),
-                to: centre(launch),
-                // 2.0 × 0.75 m topsides and 1.3 × 1.1 m cabin.
-                radius: ((2.0 * 0.75 + 1.3 * 1.1) / std::f64::consts::PI).sqrt(),
-            });
+            *sweep = Some(self.front.sweep(&previous, launch));
         }
         let bodies = &fleet.current;
         let planes = [

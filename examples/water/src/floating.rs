@@ -3,6 +3,7 @@ pub mod dock;
 mod draw;
 pub(crate) use draw::{Clearance, Landscape};
 mod scene;
+mod section;
 mod stone;
 pub(crate) use scene::{
     Launch, YardFloat, install_channel_float, install_mirror_craft, install_moored_craft,

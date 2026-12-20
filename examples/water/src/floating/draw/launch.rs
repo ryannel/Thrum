@@ -3,6 +3,7 @@
 mod pilot;
 mod rails;
 use super::{Vertex, cap, dock_mesh::block, strip, triangle};
+use crate::floating::section::{DECK, OFFSETS, rake_at, sheer};
 use glam::{Vec3, vec3};
 pub(super) use pilot::panes;
 use rails::tube;
@@ -13,33 +14,13 @@ const COAMING: [f32; 3] = [0.21, 0.074, 0.028];
 const STRAKE: [f32; 3] = [0.009, 0.074, 0.092];
 const WOOD: [f32; 3] = [0.35, 0.168, 0.055];
 const INK: [f32; 3] = [0.017, 0.026, 0.031];
-const DECK: f32 = 1.28;
+
 // Negative red denotes polished fittings, negative blue denotes glass.
 const METAL: [f32; 3] = [-0.46, 0.45, 0.42];
 const GLASS: [f32; 3] = [0.016, 0.039, -0.05];
 const BRASS: [f32; 3] = [-0.52, 0.31, 0.097];
 
-// Longitudinal stations from the transom to the stem at deck level.
-const OFFSETS: [(f32, f32); 14] = [
-    (-2.43, 0.68),
-    (-2.39, 0.74),
-    (-2.22, 0.78),
-    (-1.75, 0.84),
-    (-1.20, 0.88),
-    (-0.45, 0.91),
-    (0.16, 0.90),
-    (0.68, 0.87),
-    (1.14, 0.81),
-    (1.54, 0.72),
-    (1.94, 0.58),
-    (2.32, 0.40),
-    (2.62, 0.21),
-    (2.90, 0.0),
-];
 const COUNT: usize = OFFSETS.len() * 2 - 1;
-fn sheer(x: f32) -> f32 {
-    0.018 * (x + 0.75).powi(2)
-}
 fn station(i: usize) -> (f32, f32) {
     let (x, w) = OFFSETS[if i < OFFSETS.len() {
         OFFSETS.len() - 1 - i
@@ -51,11 +32,7 @@ fn station(i: usize) -> (f32, f32) {
 fn level(y: f32, width: f32, rake: f32) -> [Vec3; COUNT] {
     std::array::from_fn(|i| {
         let (x, w) = station(i);
-        vec3(
-            x - rake * (x / 2.9).max(0.0).powi(3),
-            y + sheer(x),
-            w * width,
-        )
+        vec3(rake_at(x, rake), y + sheer(x), w * width)
     })
 }
 // Average the port and starboard runs separately. The transom corners,
@@ -95,7 +72,7 @@ pub(super) fn craft(out: &mut Vec<Vertex>, draft: f32) {
         (-draft * 0.55, 0.51, 0.98, INK),
         (0.18, 0.81, 0.56, [0.14, 0.038, 0.021]),
         (0.45, 0.94, 0.34, [0.18, 0.048, 0.024]),
-        (0.5, 0.953, 0.315, BRIGHT),
+        (0.5, 0.953, crate::floating::section::STRIPE_RAKE, BRIGHT),
         (0.72, 0.995, 0.22, STRAKE),
         (0.76, 1.005, 0.21, [0.013, 0.112, 0.135]),
         (1.103, 1.018, 0.06, STRAKE),

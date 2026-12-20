@@ -4851,8 +4851,22 @@ that reads it together. Retain the shared shadow and reflection updates.
 The `crossing` comparison starts a cabin launch underway after five
 minutes of exchange with warm water. `crossing.pair` puts a second launch
 on the lake and carries the camera on it. The hull supplies a submerged
-waterplane and drag power to the lake, and a sweep at the centre of its
-projected topsides to the weather. The same pose endpoints drive the view.
+waterplane and drag power to the lake. The same pose endpoints drive the
+view and sweep the projected front of the launch through the air.
+
+For the powered crossing, approximate the incident direction by the bow
+axis. Integrate the projected area from the loaded stripe up to the sheer
+at each pair of narrowing offsets. Include the rake of the stem. Above
+that contour add the casings, closed windscreen and roof, excluding their
+overlap with the bow. Preserve the frontal area and first moments with
+one equivalent disk, about 2.89 m² centred 1.56 m ahead of the origin,
+1.38 m above the hydrostatic stations. The fixed section is prepared once.
+Rotating the arm with each endpoint includes the bow's swing during a
+turn. Treating the hull centre as the point of first contact was about a
+third of a second late at 4.7 m/s. The air frame still owns relative travel,
+entrainment and decay. This head-on section does not model a crosswind
+dominating the advance speed or a stopped launch lying side to the wind.
+
 The weather supplies the lake wind. `crossing.control` withholds just
 the sweep. Read both the band and the local coefficients in the submitted
 Metal frame. Expect a gain and loss of density in the trail, matching
