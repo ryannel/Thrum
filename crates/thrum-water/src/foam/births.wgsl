@@ -13,8 +13,9 @@ fn add_births(stocks: vec4<f32>, rates: vec4<f32>, dt: f32) -> vec4<f32> {
     let room = max(0.0, 1.0 - stocks.y - stocks.z);
     return stocks + max(vec4(0.0), vec4(1.0 - stocks.x, room, 0.0, 1.0 - stocks.w)) * (1.0 - exp(-rates * dt));
 }
-fn hull_births(point: vec2<f32>, current: vec2<f32>, spacing: f32,
+fn hull_births(point: vec2<f32>, ambient: vec2<f32>, orbital: vec2<f32>, spacing: f32,
                drift: ptr<function, vec2<f32>>) -> vec4<f32> {
+    let current = ambient + orbital;
     var rates = vec4(0.0);
     for (var index = 0u; index < foam_settings.banks.z; index++) {
         let hull = foam_settings.hulls[index];
@@ -24,7 +25,7 @@ fn hull_births(point: vec2<f32>, current: vec2<f32>, spacing: f32,
         if hull.extent_rate.w > 0.0 {
             let wash = propeller_wash(hull, at, current, spacing);
             *drift += wash.xy;
-            rates += vec4(0.95, 0.53, 0.0, 0.04) * wash.z;
+            rates += vec4(HULL_AIR_SHARE, 0.53, 0.0, 0.04) * wash.z;
         }
         // A fixed obstruction sheds on the downstream side of the current.
         // Moving hulls retain their contact and stern sources.
@@ -45,9 +46,9 @@ fn hull_births(point: vec2<f32>, current: vec2<f32>, spacing: f32,
         let direction = hull.location_axis.zw;
         let local = vec2(dot(at, direction), dot(at, vec2(-direction.y, direction.x)));
         if hull.extent_rate.w > 0.0 && hull.extent_rate.z > 0.0 {
-            let channels = hull_sweep(hull, local, current, spacing, drift);
-            rates += vec4(0.76, 0.60, 0.0, 0.047) * channels.x
-                + vec4(0.61, 0.70, 0.0, 0.12) * channels.y;
+            let channels = hull_sweep(hull, local, current, ambient, spacing, drift);
+            rates += vec4(HULL_AIR_SHARE, 0.60, 0.0, 0.047) * channels.x
+                + vec4(HULL_AIR_SHARE, 0.70, 0.0, 0.12) * channels.y;
             continue;
         }
         let speed = max(0.0, length(hull.velocity.xy - current) - 0.22);

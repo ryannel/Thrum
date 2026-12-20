@@ -153,7 +153,7 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
                 // one e-fold of entrained stock. Foam renews more slowly.
                 // Do not add a second source on top of a venting cavity.
                 let air_flux=max(discharge.x,roller.x);
-                let entrained=air_flux/0.12;
+                let entrained=air_flux/AIR_COLUMN;
                 // Air rising through the mixing depth in one turnover
                 // reaches the film. Use the same bubble radius, 2.4 s
                 // life and rise length as the entrainment budget.

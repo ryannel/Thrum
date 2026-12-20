@@ -1,3 +1,48 @@
+// Film, slick and agitation use swept area. Air is a volume per area.
+// Spend the same fraction of local work on entrainment as in the bore.
+// Lifting one equivalent air column through its mean depth costs ρgHV.
+const HULL_FILM_WORK = 320.;
+const HULL_AIR_SHARE = 0.065 * HULL_FILM_WORK / (1000. * 9.81 * AIR_SCALE * AIR_COLUMN);
+
+// A stream turns back into the pressure trough behind a wet transom.
+// Fall through the measured head is bounded by the approach speed.
+// A hull that cannot sustain a drop supplies no turning flow.
+fn transom_speed(advance: f32, rise: f32) -> f32 {
+    return min(max(advance, 0.), sqrt(2. * 9.81 * max(0., -rise)));
+}
+
+// xy is the return velocity in hull coordinates. z is a unit-area
+// density on the aft half plane. w is the share of the stern budget.
+// Differentiate the stream function in the hull frame, s increasing
+// aft and y across the beam. The integral of the added axial flow
+// across any section is zero, with the outflow at the flanks.
+fn transom_turn(hull: FoamHull, at: vec2<f32>, water_speed: vec2<f32>,
+                spacing: f32, centre: vec2<f32>, dt: f32) -> vec4<f32> {
+    let aft = -at.x - hull.extent_rate.x;
+    let axis = hull.location_axis.zw;
+    let u = dot(hull.velocity.xy - water_speed, axis);
+    let half_width = hull.section.x;
+    if aft <= 0. || half_width <= 0. || u <= 0. { return vec4(0.); }
+    let stern = centre - axis * hull.extent_rate.x;
+    let speed = transom_speed(u, wake_at(stern, dt).x);
+    if speed <= 0. { return vec4(0.); }
+    // A parcel travels U V/g while descending into the trough.
+    // Convolve both widths with the transport footprint.
+    let length_scale = u * speed / 9.81;
+    let beam = min(half_width, length_scale);
+    let filter2 = spacing * spacing / 6.;
+    let inv = inverseSqrt(vec2(length_scale * length_scale, beam * beam) + filter2);
+    let s = aft * inv.x;
+    let y = at.y * inv.y;
+    let bell = exp(-0.5 * (s * s + y * y)) * inv.x * inv.y;
+    let jump = u + speed * s;
+    let along = jump * (1. - y * y);
+    let across = at.y * (speed - s * jump) * inv.x;
+    let scale = length_scale * beam * bell;
+    let fraction = speed / u;
+    return vec4(scale * vec2(along, across), bell / 3.14159265, fraction * fraction);
+}
+
 // A submerged jet and its image above the surface. The pressure
 // solver still owns water height. Here the jet only carries foam and
 // supplies the local rate of entrainment from lost slip energy.
@@ -38,5 +83,5 @@ fn propeller_wash(hull: FoamHull, at: vec2<f32>, current: vec2<f32>, spacing: f3
     let cross = q * q * overlap * (2.0 * depth * depth / b2);
     let decay = (spread / width) * (2.0 * flux + cross) / (intake + (1.0 + overlap) * q);
     let loss = 0.5 * force * decay * surface / sqrt(3.14159265);
-    return vec3(drift, loss / 320.0);
+    return vec3(drift, loss / HULL_FILM_WORK);
 }

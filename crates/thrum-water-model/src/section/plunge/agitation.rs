@@ -76,6 +76,7 @@ pub(super) fn runup(
     let omega = wave.frequency();
     let mut rise = 0.;
     let mut peak = 0.;
+    let mut gradient = 0.;
     let mut variance = 0.;
     for (a, b) in [(3.0_f64, 4.), (-4., 7.), (6., 11.), (-9., 17.)] {
         let n = ((G * scale * a.hypot(b)).sqrt() / omega).round().max(1.);
@@ -83,9 +84,12 @@ pub(super) fn runup(
         rise += (scale * (a * s + b * l) - n * TAU * phase).cos() * inv;
         variance += 0.5 * inv * inv;
         peak += inv;
+        gradient += scale * a.hypot(b) * inv;
     }
     let speed = (2. * k / (3. * G * variance.sqrt())).min((k / 3.).sqrt());
-    speed.min(0.5 * depth / peak) * rise
+    // Bound the combined slope even if all four modes align.
+    // These are unresolved ripples on top of the bore.
+    speed.min(0.5 * depth / peak).min(gradient.recip()) * rise
 }
 
 #[cfg(test)]

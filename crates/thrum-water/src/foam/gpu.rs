@@ -453,6 +453,7 @@ impl Foam {
             + &shore
             + include_str!("../crest_map.wgsl")
             + include_str!("section.wgsl")
+            + include_str!("../underwater/bubbles.wgsl")
             + include_str!("wash.wgsl")
             + include_str!("sweep.wgsl")
             + include_str!("births.wgsl")

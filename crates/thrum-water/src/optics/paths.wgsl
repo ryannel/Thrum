@@ -15,6 +15,7 @@ fn inside_hull(world: vec3<f32>) -> bool {
     return false;
 }
 
+fn column_loss(downward: f32) -> vec3<f32> { return optics.extinction_sight.xyz / downward + optics.downwelling_mirror.xyz; }
 fn sheet_extinction()->vec3<f32> {return optics.extinction_sight.xyz;}
 fn sheet_transmission(metres:f32) -> vec3<f32> {return exp(-optics.extinction_sight.xyz*metres);}
 const OPTICS_ENABLED: bool = true;

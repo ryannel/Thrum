@@ -9,6 +9,7 @@ struct OpticalPaths {
     mirror_coverage: f32,
     mirror: i32,
 }
+fn column_loss(downward: f32) -> vec3<f32> { return DEEP_EXTINCTION / downward + DEEP_DOWNWELLING; }
 fn sheet_extinction()->vec3<f32> {return vec3(0.0);}
 fn sheet_transmission(metres:f32) -> vec3<f32> {return vec3(0.0);}
 fn water_optical_paths(

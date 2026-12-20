@@ -132,13 +132,28 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
     var drift=flow;
     if !hit {
         let relative=hull_velocity-flow;
-        let normal_speed=select(max(0.0,dot(relative,normal)),0.52*length(relative),stern);
+        let hull = foam_settings.hulls[source];
+        let surveyed = stern && hull.section.x > 0.;
+        let u = dot(relative, hull.location_axis.zw);
+        let head = transom_speed(u, wake.x);
+        let encounter = select(max(0.0,dot(relative,normal)),0.52*length(relative),stern);
+        let normal_speed = select(encounter, head, surveyed);
         let velocity=0.83*normal_speed+0.25*max(0.0,wave.velocity.y+wake.w);
         opacity*=smoothstep(0.72,3.8,normal_speed);
         let pick=noise_hash(vec2(seed,f32(lane)+now));
         if pick>opacity {return;}
-        kick=min(7.5,velocity*(0.7+0.62*pick));
-        drift=flow+normal*normal_speed*0.88+select(0.24,0.0,stern)*relative;
+        if surveyed {
+            // Spend the returning parcel's kinetic head once, split
+            // between an outward fan and lift in the hull frame.
+            let spread = 0.5 * seed;
+            // The parcel stores quarter metres per second. Round
+            // downward so encoding cannot add kinetic energy.
+            kick = 0.25 * floor(4. * head * sqrt(1. - spread * spread));
+            drift = hull_velocity + normal * (head * spread);
+        } else {
+            kick=min(7.5,velocity*(0.7+0.62*pick));
+            drift=flow+normal*normal_speed*0.88+select(0.24,0.0,stern)*relative;
+        }
     }
     let code=128.0+clamp(round(kick*4.0),1.0,40.0)+seed;
     foam_stocks.spray[slot]=SprayParcel(vec4(point.x,level,point.y,start),vec4(drift,opacity,code));

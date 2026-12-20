@@ -1763,10 +1763,7 @@ fn surface_pipelines(
             cut_gpu::FACES
         );
         let plume = if plunging && foam.is_some() {
-            concat!(
-                include_str!("underwater/bubbles.wgsl"),
-                include_str!("underwater/aeration.wgsl")
-            )
+            include_str!("underwater/aeration.wgsl")
         } else {
             "fn entrained_path(clear:vec3<f32>, _i:vec3<f32>, _ray:vec3<f32>, _d:f32, _eye:LensPoint, _b:f32)->vec3<f32>{return clear;}\n"
         };
@@ -1978,6 +1975,7 @@ fn shader_source(
             + include_str!("surface_vertex_return.wgsl")
             + include_str!("surface/glitter.wgsl")
             + include_str!("foam/reflectance.wgsl")
+            + include_str!("underwater/bubbles.wgsl")
             + include_str!("surface/cavity.wgsl")
             + if waves { include_str!("surface/exit_wind.wgsl") } else {
                 "fn exit_wind(_h:Hollow,w:Wall,_ray:vec3<f32>,_world:vec3<f32>,_g:vec3<f32>,_p:f32,_f:f32,_tail:f32,a:f32)->vec4<f32>{return vec4(w.normal,a);}\n"

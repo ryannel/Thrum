@@ -362,12 +362,21 @@ impl Beach {
         clippy::cast_possible_truncation,
         reason = "phase table shared with the single-precision device"
     )]
-    pub(super) fn store(&self, dt: f64, table: &mut Vec<[f32; 4]>) {
+    pub(super) fn store(
+        &self,
+        dt: f64,
+        table: &mut Vec<[f32; 4]>,
+        turns: &mut Vec<f32>,
+        reach: f64,
+    ) {
         // Keep the original survey centres and signed shoreline
         // samples. Each intervening cell gives half its dissipated
         // energy to each neighbour under trapezoidal integration.
         let nx = self.size[0];
+        let mut stations = Vec::with_capacity(nx.div_ceil(2));
         for line in 0..self.size[1] {
+            let start = table.len();
+            stations.clear();
             for x in (0..nx).step_by(2) {
                 let i = nx * line + x;
                 let w = self.water[i];
@@ -381,8 +390,19 @@ impl Beach {
                     w.h
                 };
                 let [u, v] = w.velocity();
-                table.push([d, u, v, spent / dt].map(|v| v as f32));
+                let sample = [d, u, v, spent / dt];
+                stations.push(super::face::Station::new(self.bed[i], rise, sample));
+                table.push(sample.map(|v| v as f32));
             }
+            super::face::spread(2. * self.step[0], &stations, &mut table[start..]);
+            turns.resize(table.len(), 0.);
+            super::face::turn(
+                2. * self.step[0],
+                &stations,
+                &table[start..],
+                reach,
+                &mut turns[start..],
+            );
         }
     }
 }
@@ -403,7 +423,7 @@ mod tests {
             beach.spent[i] = (i * i) as f64;
         }
         let mut table = Vec::new();
-        beach.store(0.25, &mut table);
+        beach.store(0.25, &mut table, &mut Vec::new(), 1.);
         assert_eq!(table.len(), 8);
         for (row, line) in table.as_chunks::<4>().0.iter().enumerate() {
             let integrate =

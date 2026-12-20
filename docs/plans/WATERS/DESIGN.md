@@ -1553,10 +1553,39 @@ at 128 phases on the original centres. Split intervening energy release
 equally over them with half-weight at the boundaries. The same quadrature
 then gives the same total at either spacing.
 
+A depth average alone leaves a steep jump after impact. Reconstruct the
+rolling face once on publication, where a higher, faster stream catches
+slower water and dissipates energy. Approximate a developed roller by
+three heights, an order-of-magnitude choice from the [field comparison
+with Duncan](https://purehost.bath.ac.uk/ws/portalfiles/portal/187935545/thesis_Kevin_Martins.pdf#page=160).
+This horizontal support is a model assumption. [Measured roller
+geometry](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2017JC013369)
+varies. Spread each step as a falling parabola with equal area. Transfer
+volume, both momenta and its share of released power only downhill
+between fully flooded centres. Stop at equal levels, preserve the
+terminal film and leave the open ends fixed. This reconstruction can
+lose mechanical energy and cannot add it. It never feeds back into the
+next step.
+
+On each dissipating face let the top advance relative to the foot for
+one gravity fall through the drop. Scale spreading and travel by the
+ratio of squared closing speed to gravity times drop, up to unity. Fade
+at the shoulders and over shallow cover. Subtract the speed weighted by
+the local drop and that fade. The centred offsets then contribute zero
+signed area to the sampled surface at a phase knot. Bound travel by the
+drop, two intervals and the breaker reach. This allows an overhang.
+The projected cut and the full surface read the same offsets. Limit the
+sum of absolute pressure mode slopes to one so their alignment cannot
+substitute for a steepening crest. The [breaking wave
+comparison](../../../.orchestrate/evidence/CLOUDS/crossing-light/roll/README.md)
+checks the published samples separately from the rendered sheet.
+
 Bound the published table at 16,384 cells per phase. The sea walk uses
-71 by 169 centres and drag 0.005. Its four f32 channels take 23.4 MiB and a
-material offset adds 5.9 MiB on the device. Only the temporary preparation
-mesh grows, to 141 by 169 centres here. Other waters omit the strip.
+71 by 169 centres and drag 0.005. Its four f32 channels take 23.4 MiB.
+The surface offset adds 5.9 MiB on the host and 5.9 MiB on the device.
+Pair it with the existing 5.9 MiB material offset on the device in the
+same texture loads. The temporary preparation mesh grows to 141 by 169
+centres here. Other waters omit the strip.
 The [resolution study](../../../.orchestrate/evidence/CLOUDS/crossing-light/spacing/README.md)
 compares both directions of travel against a finer solve. This remains
 one-way coupling for a steady periodic swell and a fixed bed. Outgoing
@@ -2367,11 +2396,14 @@ half-plane gives the equation for the positive peak speed `q` of one jet.
 The cross term accounts for the two jets overlapping. Sample their sum at the free surface, matching
 the cell footprint's transverse variance and preserving the line integral. That velocity carries the
 existing foam stocks. Use the loss per metre of the slip power estimate `|thrust| q / 2` for entrainment.
-The same Gaussian weights the birth across the trail. The 320 J/m² conversion to a rate, the split into
-air, fresh film and slick, and the 3.5–5 m taper are near-field approximations. The ordinary material
+The same Gaussian weights the birth across the trail. Use 320 J/m² for the area of disturbed film. Treat fresh film and slick as
+coverage and the air stock as a gas volume per unit area. As in the bore, reserve an estimated
+6.5% of the dissipated power for lifting water as air enters it. A full stock has 0.12 m of air
+per square metre at mean depth H, so it costs ρ g H × 0.12 J/m². This gives a rate of 0.0277 air
+units per swept area, before saturation, for the jet and the bow and stern sources below.
+The conversion and the 3.5–5 m taper are near-field approximations. The ordinary material
 step owns saturation, diffusion, transport limits and decay. The pressure solver still owns water height.
-This is a local model for the surface manifestation of a propeller. It does not resolve blade swirl,
-the return current or reaction on the hull a second time.
+The propeller model omits blade swirl and deep return flow. It applies no second hull reaction.
 
 **Flow along a powered hull.** Contact, the bow sheet, spray and the jet share one
 waterplane. The default half width in half beams is 1 − x³ forward and 1 − 0.19 x² aft
@@ -2403,11 +2435,34 @@ positive normal approach over both sides. The extra cost of yaw is bounded
 by the integral of |Ω| (w |dw/ds| + s). Dividing by the total bound
 `2 B max(0, U) + A |V| + |Ω| (B² + A²) / 2` places at most one third of
 the dissipated drag power across the two bow quarters for a uniform incident
-current. Two normalised Gaussian streams with exponential decay leave the
-transom with another eighth of that power between them. The estimates use the same conversion as
-propeller wash. The two fractions are model choices. The relative velocity, extent, applied thrust
+current. The two streams from the corners and the turning water between them share
+another eighth of that power. The estimates use the same conversion as propeller wash.
+The two fractions are model choices. The relative velocity, extent, applied thrust
 and drag are supplied by the body. The earlier speed-squared ring remains for unpowered contacts.
 Foam already afloat keeps its history through a change in power.
+
+**Water returning to the transom.** Read the pressure depression d at the
+centre of the surveyed stern. Bound the speed of a parcel falling into the hollow by the
+approach speed U relative to the ambient current. With V = min(U, √(2 g d)), the horizontal
+travel during that fall is L = U V / g. Take B as the smaller of L and the wet half-width.
+Omit the turn for a dry end, a non-positive U or no depression.
+
+For s metres aft and y across the beam, use the stream function
+
+```text
+ψ = y (U + V s/L) exp(−((s/L)² + (y/B)²)/2).
+```
+
+The added surface velocity in the forward and transverse directions is (∂ψ/∂y, ∂ψ/∂s).
+It cancels the centreline approach at a resolved stern and turns the water forward just
+behind it. The flanks carry an equal flux aft in the unbounded model. Broaden both
+footprints by the transport variance and reduce the amplitude by the area ratio. Truncate
+with the existing near field. This carries the stocks and their visible pattern.
+It adds no displacement, body load or stored velocity. Redirect (V/U)² of the stern power
+from the exponentially decaying arms into a half Gaussian of scales L and B. Use the
+local head at each spray parcel to split its speed between lift and spread in the moving
+hull frame. These are closures for separated flow, without resolving the air cavity or
+asserting a particular ventilation regime from speed alone.
 
 **Light on disturbed film.** In a slick the former breakup multiplied down the area several times.
 Give a procedural patch on ordinary water the transported sum of fresh and aged area instead. Four
@@ -2553,6 +2608,24 @@ sample, binding or pass.
 a share of the interface, including its reflection. Airborne spray samples the
 same direct Sun visibility as the water, at each parcel's own position. A fan
 opens outward from the contact over its flight.
+
+Use the same bubble population from either side. For radius 1.25 mm, rays through
+a sphere with repeated internal reflection give a mean cosine of 0.689038 and
+a backward fraction of 0.0232494. For a stock a, the vertical transport thickness
+is τ = (1 − 0.689038) 3 × 0.12 a / (4 r), multiplied by 1 − exp(−h/H) up to
+the first solid at depth h. H is the distance a bubble rises during the 2.4 s lifetime.
+For F = 1 − exp(−τ) and b = 0.0232494 / (1 − 0.689038), approximate the return by
+two opposite diffuse streams with a directed first interaction,
+
+```text
+R_air = (b F + 3 (τ − F) / 4) / (1 + 3 τ / 4).
+```
+
+The initial slope is b and the conservative diffuse limit is one. Attenuate the returning
+irradiance on the incident and transmitted paths at a depth H (1 − exp(−h/(2 H))) / (1 + τ).
+This interpolates between half the thin sheet and a full rise distance in dilute deep water.
+The approximation omits horizontal spread within the plume. There is no second density
+field or pass.
 
 Freshly aerated slick carries short waves while the longer-lived slick continues
 to damp incoming ripples. Use the transported air and slick as support, on the

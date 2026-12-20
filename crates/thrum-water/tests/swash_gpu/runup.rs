@@ -16,7 +16,7 @@ use thrum_water_model::{
     Bed, Body, BodyKind, BreakerSection, Field, Map, RunupProfile, Sheet, Stage, SurfProfile,
 };
 
-fn beach() -> (Map, Spectrum, Field) {
+fn beach(start: f64) -> (Map, Spectrum, Field) {
     let bed = Bed::new(
         [-24., -24.],
         1.,
@@ -31,7 +31,7 @@ fn beach() -> (Map, Spectrum, Field) {
     let wave = Component {
         wave_vector: [k * theta.cos(), k * theta.sin()],
         amplitude: 2.1 / 8.0_f64.sqrt(),
-        phase: -82. * k * theta.cos() - TAU * 2.7 / 6.4,
+        phase: -82. * k * theta.cos() - TAU * start / 6.4,
     };
     let section = BreakerSection::from_beach(
         &bed,
@@ -97,6 +97,19 @@ pub(super) fn check(
     queue: &wgpu::Queue,
     capabilities: &thrum_render::capabilities::DeviceCapabilities,
 ) {
+    compare(device, queue, capabilities, 2.7, false);
+    compare(device, queue, capabilities, 4.6, true);
+}
+
+// The first instant covers the thin wash on land. The second catches
+// a rolling face, including a column where the front turns back.
+fn compare(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    capabilities: &thrum_render::capabilities::DeviceCapabilities,
+    start: f64,
+    turning: bool,
+) {
     let (mut host, target) =
         query_host(device, queue, capabilities, Clock::new(true), QUERY_EXTENT);
     host.source_mut().view = thrum_render::synthetic::SyntheticView::perspective(
@@ -113,7 +126,7 @@ pub(super) fn check(
         view: &target,
         extent: QUERY_EXTENT,
     };
-    let (map, spectrum, field) = beach();
+    let (map, spectrum, field) = beach(start);
     let mut profile = Profile {
         query: Some(QueryLimits {
             points: 128,
@@ -142,7 +155,11 @@ pub(super) fn check(
     let points = (0_u16..128)
         .map(|i| QueryPoint {
             position: [
-                -9.83 + 0.48 * f32::from(i % 32),
+                if turning {
+                    3.23 + 0.12 * f32::from(i % 32)
+                } else {
+                    -9.83 + 0.48 * f32::from(i % 32)
+                },
                 1.37 * f32::from(i / 32) - 2.17,
             ],
             radius: 0.,
@@ -195,7 +212,11 @@ pub(super) fn check(
         }
         dry += usize::from(!got.wet);
     }
-    assert!(dry > 8 && inland > 8, "{inland} inland, {dry} dry");
+    if turning {
+        assert_eq!(dry, 0);
+    } else {
+        assert!(dry > 8 && inland > 8, "{inland} inland, {dry} dry");
+    }
     let witness = tap.witness().expect("submitted wave cache");
     let clock = host.last_submitted_clock().expect("submitted clock");
     let seconds = f64::from(clock.presentation_alpha) * step.as_secs_f64();
@@ -204,6 +225,8 @@ pub(super) fn check(
     let samples = thrum_test_support::readback::buffer(device, queue, &witness.samples, ..);
     let [ox, oz] = witness.anchor.map(f32::floor);
     let mut checked = 0;
+    let mut folded = 0;
+    let interval = if turning { 2.0..=7.4 } else { -7.0..=4.0 };
     let vertices: &[[f32; 4]] = bytemuck::cast_slice(&positions);
     let motion: &[[f32; 12]] = bytemuck::cast_slice(&samples);
     for (&[x, z, pitch, slot], q) in vertices.iter().zip(motion) {
@@ -211,7 +234,7 @@ pub(super) fn check(
         if slot == 0.
             && pitch <= 0.5
             && q[3] != 0.
-            && (-7.0..=4.0).contains(&at[0])
+            && interval.contains(&at[0])
             && at[1].abs() <= 3.
         {
             let wet = sheet.forward(at);
@@ -219,8 +242,24 @@ pub(super) fn check(
                 (f64::from(q[1]) - wet.height).abs() < 0.004,
                 "{at:?} {q:?} {wet:?}"
             );
+            for (k, c) in [0, 2].into_iter().enumerate() {
+                assert!(
+                    (at[k] + f64::from(q[c]) - wet.world[k]).abs() < 0.004,
+                    "{at:?} {q:?} {wet:?}"
+                );
+            }
+            if turning {
+                let left = sheet.forward([at[0] - 0.05, at[1]]);
+                folded += usize::from(left.world[0] > wet.world[0]);
+            }
             checked += 1;
         }
     }
     assert!(checked >= 100, "{checked} measured");
+    if turning {
+        assert!(
+            folded > 0,
+            "missing returning face among {checked} vertices"
+        );
+    }
 }

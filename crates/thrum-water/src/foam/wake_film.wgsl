@@ -40,7 +40,7 @@ fn wake_patch(p: vec2<f32>, area: f32, footprint: f32, grain: ptr<function, vec4
          - gaussian_lower_tail((-half_width - fine) * gain);
 }
 
-fn wake_lace(point: vec2<f32>, stocks: vec4<f32>, current: vec2<f32>, footprint: f32,
+fn wake_lace(point: vec2<f32>, stocks: vec4<f32>, current: vec2<f32>, ambient: vec2<f32>, footprint: f32,
              grain: ptr<function, vec4<f32>>) -> f32 {
     let area = clamp(stocks.y + stocks.z, 0., 1.);
     if area <= 0.0001 { return area; }
@@ -48,8 +48,16 @@ fn wake_lace(point: vec2<f32>, stocks: vec4<f32>, current: vec2<f32>, footprint:
     for (var i = 0u; i < foam_settings.banks.z; i++) {
         let hull = foam_settings.hulls[i];
         if hull.extent_rate.w <= 0. { continue; }
-        let at = point - hull.location_axis.xy + bitcast<f32>(foam_settings.window.w) * hull.velocity.xy;
+        let centre = hull.location_axis.xy - bitcast<f32>(foam_settings.window.w) * hull.velocity.xy;
+        let at = point - centre;
         drift += propeller_wash(hull, at, current, footprint).xy;
+        if hull.extent_rate.z > 0. && dot(at, at) <= pow(5. + hull.extent_rate.x, 2.) {
+            let axis = hull.location_axis.zw;
+            let side = vec2(-axis.y, axis.x);
+            let local = vec2(dot(at, axis), dot(at, side));
+            let turn = transom_turn(hull, local, ambient, footprint, centre, 0.);
+            drift += axis * turn.x + side * turn.y;
+        }
     }
     // A disturbed patch renews faster than a drifting cap. At each
     // wrap the outgoing sample and its time derivative have zero weight.

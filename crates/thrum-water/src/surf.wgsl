@@ -478,8 +478,9 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
             height_dt=mix(height_dt,flow.rates.z,w);
             slope=mix(slope,flow.rates.xy,w);
             height_per_depth=mix(height_per_depth,-1.,w);
-            horizontal*=1.0-w;
-            section_throw*=1.0-w;
+            let turn=flow.turn*surf.transect.zw;
+            horizontal=mix(horizontal,turn,w);
+            section_throw=mix(section_throw,turn,w);
             lip*=1.0-w;
             inner*=1.0-w;
             direction=mix(direction,surf.transect.zw,w);

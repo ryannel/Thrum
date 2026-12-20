@@ -112,9 +112,9 @@ pub(super) fn offsets(rows: &[&[Station]], step: f64, period: f64) -> Vec<f32> {
     out
 }
 
-// The shallow solution uses fixed horizontal columns instead of
-// redistributed panels. Integrate its measured cross-shore velocity
-// with the same periodic map. Alongshore drift stays in the stocks.
+// Integrate cross-shore transport on the fixed centres. Pack the
+// material label beside the free surface offset above that centre.
+// Alongshore drift stays in the stocks.
 pub(in super::super) fn append_shore(
     table: &mut Vec<[f32; 4]>,
     strip: &thrum_water_model::Runup,
@@ -125,7 +125,7 @@ pub(in super::super) fn append_shore(
     let dt = period / count as f64;
     let base = table.len();
     let n = strip.samples().len();
-    table.resize(base + n.div_ceil(4), [0.; 4]);
+    table.resize(base + n.div_ceil(2), [0.; 4]);
     let mut rates = vec![vec![0.; nx]; count];
     for j in 0..ny {
         for (t, row) in rates.iter_mut().enumerate() {
@@ -138,7 +138,11 @@ pub(in super::super) fn append_shore(
         for (t, row) in shifts.chunks_exact(nx).enumerate() {
             let first = (t * ny + j) * nx;
             for (i, &v) in row.iter().enumerate() {
-                table[base + (first + i) / 4][(first + i) % 4] = v;
+                let index = first + i;
+                let pair = &mut table[base + index / 2];
+                let lane = 2 * (index % 2);
+                pair[lane] = v;
+                pair[lane + 1] = strip.surface_offsets()[index];
             }
         }
     }

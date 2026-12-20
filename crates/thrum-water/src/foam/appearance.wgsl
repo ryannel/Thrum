@@ -306,21 +306,16 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: Surf
             shallow * mix(1.0, 0.55, shore_mix)), SURF_CACHE_ENABLED);
         stocks = vec4(stocks.x, cover, stocks.w);
     }
-    // Submerged air gathers in clouds of bubbles. Its stock is smooth across a
-    // trail, so tinting by it directly gives a pale band with ruled sides.
-    // Modulating the stock by world-space clouds before the tint lets the
-    // pale water's edge wander in and out across a metre or two.
-    let clouds = 0.62 * foam_noise(point.xz * vec2(0.47, 0.58) + 31.0)
-        + 0.38 * foam_noise(point.xz * vec2(1.31, 1.12) - 17.0);
-    let air = stocks.x * smoothstep(0.06, 0.42, stocks.x * mix(0.30, 1.70, clouds))
-        * (1.0 - 0.87 * shape.anchor_gain.w * smoothstep(5.0, 22.0, row.level - row.bed));
+    // Extinction and the angular response use one column amount.
+    // Openings in the surface film leave submerged bubbles in place.
+    let air = clamp(stocks.x, 0., 1.);
     var wake = 0.;
     var wet = 0.;
     if !SURF_CACHE_ENABLED && row.track.w == 0. && pattern_side() <= 1u {
         wet = smoothstep(0.002, 0.021, sample.stocks.w);
         if wet > 0. {
             let flow = row.current + wake_velocity(point.xz, 0.);
-            wake = wake_lace(point.xz, sample.stocks, flow, footprint, grain);
+            wake = wake_lace(point.xz, sample.stocks, flow, row.current, footprint, grain);
             if wet == 1. {
                 return vec4(air, wake, fresh_share(sample.stocks), stocks.w);
             }

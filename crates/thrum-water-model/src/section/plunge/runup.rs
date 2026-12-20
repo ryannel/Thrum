@@ -1,6 +1,7 @@
 //! After impact a depth-integrated bore runs onto the mapped shore.
 //! Solve in world positions along and across the wave transect. The
 //! incoming component supplies the clock for storage and retrieval.
+mod face;
 mod flow;
 
 use super::{Bed, BreakerRun, BreakerSection, Component, G, PANELS, STEPS, TAU, WaterError};
@@ -30,6 +31,7 @@ pub struct Runup {
     spacing: [f64; 2],
     size: [usize; 2],
     values: Vec<[f32; 4]>,
+    turns: Vec<f32>,
 }
 
 fn error() -> WaterError {
@@ -209,6 +211,7 @@ impl Runup {
             spacing,
             size,
             values: Vec::with_capacity(PHASES * nx * ny),
+            turns: Vec::with_capacity(PHASES * nx * ny),
         };
         strip.advance(run, &mut flow, &input)?;
         Ok(strip)
@@ -247,7 +250,7 @@ impl Runup {
                 return Err(error());
             }
             if i >= PHASES * (PERIODS - 1) {
-                flow.store(dt, &mut self.values);
+                flow.store(dt, &mut self.values, &mut self.turns, run.reach());
             }
         }
         Ok(())
@@ -270,6 +273,12 @@ impl Runup {
         &self.values
     }
 
+    /// Signed shoreward offset of the free boundary above each centre,
+    /// in metres, with the same phase order as [Self::samples].
+    pub fn surface_offsets(&self) -> &[f32] {
+        &self.turns
+    }
+
     pub(crate) fn coordinates(&self, run: &BreakerRun, p: [f64; 2]) -> ([f64; 2], f64) {
         let [x, z] = [p[0] - run.origin[0], p[1] - run.origin[1]];
         let [a, b] = run.axis;
@@ -287,32 +296,44 @@ impl Runup {
         (uv, weight)
     }
 
-    pub(crate) fn sample(
+    pub(crate) fn sample<const VERTICAL: bool>(
         &self,
         run: &BreakerRun,
         uv: [f64; 2],
         time: f64,
         wave: Component,
-    ) -> [f64; 4] {
+    ) -> ([f64; 4], f64) {
         let p = std::array::from_fn(|i| run.origin[i] + run.entry * run.axis[i]);
         let phase = (-wave.anchored_phase(p, time) / TAU).rem_euclid(1.);
         let at = phase * PHASES as f64;
         let [nx, ny] = self.size;
         let [x, y] = uv;
         let j = index(x).min(nx - 2) + index(y).min(ny - 2) * nx;
-        let mut value: [f64; 4] = std::array::from_fn(|k| {
+        let read = |k: usize| {
             let row = |i: usize| {
-                let get = |q: usize| f64::from(self.values[(i % PHASES) * nx * ny + j + q][k]);
+                let get = |q: usize| {
+                    let ix = (i % PHASES) * nx * ny + j + q;
+                    f64::from(if k == 4 {
+                        self.turns[ix]
+                    } else {
+                        self.values[ix][k]
+                    })
+                };
                 let line = |v: usize| get(v) + x.fract() * (get(v + 1) - get(v));
                 line(0) + y.fract() * (line(nx) - line(0))
             };
             let t = index(at);
             let a = row(t + PHASES - 1);
             a + at.fract() * (row(t) - a)
-        });
+        };
+        let turn = read(4);
+        if !VERTICAL {
+            return ([0.; 4], turn);
+        }
+        let mut value: [f64; 4] = std::array::from_fn(read);
         let station = x * self.spacing[0];
         let l = (y - 0.5 * (ny - 1) as f64) * self.spacing[1];
         value[0] += super::agitation::runup(value[0], value[3], station, l, phase, wave);
-        value
+        (value, turn)
     }
 }

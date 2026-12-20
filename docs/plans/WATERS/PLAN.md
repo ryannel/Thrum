@@ -11,8 +11,9 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
 1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
    [Trim](../CLOUDS/PLAN.md#next-session-on-water-air-and-light) follows dynamic pressure.
    The immersed triangles set the displacement and the [turning contact](../../../.orchestrate/evidence/CLOUDS/crossing-light/turn/README.md).
-   Thrust carries and aerates the [wake](DESIGN.md#optics). Compare stern spray
-   and film in sun and shadow. [Short wind waves](DESIGN.md#wind-and-light-on-the-walks)
+   Thrust carries and aerates the [wake](DESIGN.md#optics). The pressure trough now
+   turns surface water back toward a wetted transom. Compare its foam, bubble scatter
+   and spray in sun and shadow and when the transom clears the water. [Short wind waves](DESIGN.md#wind-and-light-on-the-walks)
    now lose energy when wind input falls below viscous dissipation. Check
    the reflection during a change of wind and where the launch cuts through it.
    The surface now integrates the same attenuation on the way down and back
@@ -30,7 +31,9 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
    [run-up and return](../../../.orchestrate/evidence/CLOUDS/crossing-light/runup/README.md)
    with variable trains and oblique approach. The final four cycles now use
    [finer spacing](../../../.orchestrate/evidence/CLOUDS/crossing-light/spacing/README.md)
-   before publication. Keep the still-water,
+   before publication. The [rolling face](../../../.orchestrate/evidence/CLOUDS/crossing-light/roll/README.md)
+   carries the crest over the returning flow. Check its coherence along the
+   crest and the lifetime of the foam behind it. Keep the still-water,
    pulse, five shore gauges and device query checks. Follow the film from fresh
    swash through gravity drainage. Sediment moisture remains open.
 4. Qualify WP42–48 and WP50–51 with matched device controls. The valley recorder

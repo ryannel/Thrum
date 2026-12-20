@@ -183,13 +183,18 @@ impl SurfGpu {
         let run = profile.section.breaker();
         let base_rows = section_rows.len();
         let (solved, extra_rows) = drift::layout(run);
-        let width_used = phase_count.max(solved[0] + 4);
+        let mut width_used = phase_count.max(solved[0] + 4);
         let beach = run.and_then(thrum_water_model::BreakerRun::runup);
         let begin = base_rows + extra_rows;
         let height_used = begin
             + beach.map_or(0, |b| {
                 let n = b.samples().len();
-                (n + n.div_ceil(4)).div_ceil(width_used)
+                // Two labels per texel. Keep a maximal strip within
+                // the portable 2D extent even with the extra offsets.
+                let cells = n + n.div_ceil(2);
+                width_used =
+                    width_used.max(cells.div_ceil(8192_usize.saturating_sub(begin).max(1)));
+                cells.div_ceil(width_used)
             });
         let section = texture(
             "breaker section",

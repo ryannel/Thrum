@@ -257,6 +257,33 @@ fn impact_drift(f: &Fixture, midpoint: &interaction_fixture::Field) {
     assert!(peak > 0.1);
 }
 
+// Two cells either side of the jet, two stations aft. Estimate the
+// liberated power by finite differences of slip power, independently
+// of the analytic derivative used for transport. At rest the two
+// Gaussian jets carry the whole thrust in their momentum flux.
+fn stationary_air(thrust: f64, depth: f64, radius: f64) -> f64 {
+    let pi = std::f64::consts::PI;
+    let spacing: f64 = 0.25;
+    let dt = 2. * Fixture::STEP.as_secs_f64();
+    let slip_power = |x: f64| {
+        let w = radius + 0.14 * x;
+        let image = (-2. * (depth / w).powi(2)).exp();
+        let speed = (2. * thrust / (1000. * pi * w * w * (1. + image))).sqrt();
+        0.5 * thrust * speed
+    };
+    let air_work = 1000. * 9.81 * 0.12 * 0.637;
+    let at = |x: f64| {
+        let dx = 0.001;
+        let loss = (slip_power(x - dx) - slip_power(x + dx)) / (2. * dx);
+        let width = radius + 0.14 * x;
+        let area = width * width + spacing * spacing / 6.;
+        let reach = (-(depth / width).powi(2) - 0.25 * spacing * spacing / area).exp();
+        let density = loss * reach / (pi * area).sqrt();
+        -(-0.065 * dt * density / air_work).exp_m1()
+    };
+    2. * (at(2. - spacing * 0.5) + at(2. + spacing * 0.5))
+}
+
 // Read the shader's own source parcels at the same held cadence. An
 // otherwise stationary launch under thrust stirs only the downstream
 // side. Without a fresh page that extra drift must be gone next step.
@@ -316,9 +343,17 @@ fn propeller_cadence(fixture: &mut Fixture) {
         running[0] < still[0] - 0.1 && (running[1] - still[1]).abs() < 1e-5,
         "downstream and forward shifts {running:?}, held {still:?}"
     );
+    // The old stock was an arbitrary area response to slip power.
+    // Check the measured volume at the same four downstream cells.
+    let expected = stationary_air(
+        f64::from(shaft.thrust[0]),
+        f64::from(shaft.depth),
+        0.25 * f64::from(hull.extent[1]),
+    );
+    let rise = f64::from(after - before);
     assert!(
-        after > before + 0.1,
-        "no entrainment at the stern, {before} to {after}"
+        expected > 0. && (rise / expected - 1.).abs() < 0.01,
+        "entrained air at stern {before} to {after}, expected rise {expected}"
     );
     fixture.draw(13);
     let (coasting, _) = sample(fixture);
@@ -470,6 +505,7 @@ fn bow_flux(f: &Fixture, hull: thrum_water::foam::Hull) {
     let [x0, z0] = w.origins[0][0].map(f64::from);
     let spacing = f64::from(w.spacing[0]);
     let dt = 2. * Fixture::STEP.as_secs_f64();
+    let mut air = [0.; 2];
     let mut film = [0.; 2];
     let mut sweep = [0.; 2];
     for j in 0..w.active_side {
@@ -482,14 +518,21 @@ fn bow_flux(f: &Fixture, hull: thrum_water::foam::Hull) {
             }
             let [stocks, movement] = cells[(j * w.side + i) as usize];
             let flux = -(-f64::from(stocks[1])).ln_1p() * spacing.powi(2) / dt;
+            air[side] -= (-f64::from(stocks[0])).ln_1p() * spacing.powi(2) / dt;
             film[side] += flux;
             sweep[side] += flux * f64::from(movement[1]) * spacing / dt;
         }
     }
     let per_side = 0.60 * f64::from(hull.drag_power) / (320. * 3. * 2.);
+    let lifting = 0.065 * f64::from(hull.drag_power) / (3. * 2.);
     for side in 0..2 {
         // Eight cells along the forebody bound the quadrature error.
         assert!((film[side] / per_side - 1.).abs() < 0.14, "births {film:?}");
+        let watts = air[side] * 1000. * 9.81 * 0.12 * 0.637;
+        assert!(
+            (watts / lifting - 1.).abs() < 0.14,
+            "lift {watts} vs {lifting}"
+        );
         let sign = if side == 0 { -1. } else { 1. };
         assert!(sign * sweep[side] > film[side] * 0.2, "sweep {sweep:?}");
     }

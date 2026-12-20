@@ -89,12 +89,12 @@
             let tip = smoothstep(0.04, 0.74, face);
             let contact = 1.0 - separated * (1.0 - tip);
             let film = whitewater.y * mix(0.035, 1.0, max(tip, contact));
-            whitewater = vec4(whitewater.x * mix(0.13, 1.0, contact), film, whitewater.zw);
+            whitewater = vec4(whitewater.x * contact, film, whitewater.zw);
         }
         covariance*=1.0-0.65*whitewater.w;
         // The long-lived slick damps incoming ripples. Only the part
         // still holding entrained air also carries overturning short waves.
-        let power=whitewater.x*smoothstep(0.004,0.05,whitewater.w);
+        let power=(1.-exp(-AIR_OPACITY*whitewater.x))*smoothstep(0.004,0.05,whitewater.w);
         if power>0. && !use_sheet_normal {
             let r=foam_agitation(input.world.xz,row.current,max(length(dx),length(dy)),0.028*power);
             slope+=r.xy;
@@ -107,7 +107,7 @@
     let v=normalize(view.camera_xyz_time.xyz-input.world);
     var screen_motion=(input.previous.xy/input.previous.w-input.current.xy/input.current.w)*vec2(0.5,-0.5)*view_aux.viewport_inv_viewport.xy;
     if water.level_dt_reset.z>0.5 {screen_motion=vec2(65504.0);}
-    let foam_below = 1.0 - (1.0 - whitewater.y) * (1.0 - 0.65 * whitewater.x);
+    let foam_below = 1.0 - (1.0 - whitewater.y) * (1.0 - bubble_return(AIR_OPACITY * whitewater.x));
     let under = water_underside(input, n, v, variance, foam_below);
     if under.a == 1.0 {
         return Output(under, screen_motion, 1.0);

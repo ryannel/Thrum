@@ -42,7 +42,7 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
             // encounter. hull_births adds only the local sweep and jet.
             let orbital = wake_velocity(point, dt_column);
             var wash = orbital;
-            let hull = hull_births(point, row.row.water.yz + orbital, spacing, &wash);
+            let hull = hull_births(point, row.row.water.yz, orbital, spacing, &wash);
             var breaking = smoothstep(0.54, 0.26, compression);
             let shape = water.crest_now;
             if shape.anchor_gain.w > 0.0 {

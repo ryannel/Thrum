@@ -5,12 +5,13 @@ fn strip_value(index:u32)->vec4<f32> {
     return textureLoad(breaker_section,vec2<u32>(index%width,surf.strip.w+index/width),0);
 }
 
-// One cross-shore label per node, four to each following texel.
-fn beach_label(index:u32)->f32{
+// Material label and signed free-boundary offset, two pairs per texel.
+fn beach_label(index:u32)->vec2<f32>{
     let base=surf.strip.x*surf.strip.y*surf.strip.z;
-    return strip_value(base+index/4u)[index%4u];
+    let pair=strip_value(base+index/2u);
+    return select(pair.xy,pair.zw,(index&1u)!=0u);
 }
-fn label_row(index:u32,f:vec2<f32>)->f32{
+fn label_row(index:u32,f:vec2<f32>)->vec2<f32>{
     let next=index+surf.strip.x;
     return mix(mix(beach_label(index),beach_label(index+1u),f.x),
                mix(beach_label(next),beach_label(next+1u),f.x),f.y);
@@ -18,6 +19,7 @@ fn label_row(index:u32,f:vec2<f32>)->f32{
 
 struct BeachSample {
     label:f32,
+    turn:f32,
     field: vec4<f32>,
     weight:f32,
     rates:vec3<f32>,
@@ -35,7 +37,8 @@ fn swash_motion(x:vec2<f32>,axis:vec2<f32>,other:vec2<f32>,p:f32,d:f32,power:f32
     let inv=vec4(1.)/(surf.carrier.w*n);
     let angle=scale*(a*x.x+b*x.y)-n*(SURF_TAU*p);
     let pressure=2.*k/(3.*9.81*sqrt(0.5*dot(inv,inv)));
-    let speed=min(min(pressure,sqrt(k/3.)),0.5*d/dot(inv,vec4(1.)));
+    let gradient=scale*dot(sqrt(a*a+b*b),inv);
+    let speed=min(min(pressure,sqrt(k/3.)),min(0.5*d/dot(inv,vec4(1.)),1./gradient));
     let v=sin(angle);
     let dx=-scale*(axis*dot(a*inv,v)+other*dot(b*inv,v));
     return speed*vec4(dx,dot(v,vec4(1.)),dot(cos(angle),inv));
@@ -75,7 +78,9 @@ fn beach_at(point:vec2<f32>,phase:f32)->BeachSample {
     let k=strip_value(after+surf.strip.x+1u);
     let old=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
     let now=mix(mix(e,g,f.x),mix(h,k,f.x),f.y);
-    sample.label=mix(label_row(before,f),label_row(after,f),t);
+    let motion=mix(label_row(before,f),label_row(after,f),t);
+    sample.label=motion.x;
+    sample.turn=motion.y;
     sample.field=mix(old,now,t);
     let corners=mix(vec4(a.x,b.x,c.x,d.x),vec4(e.x,g.x,h.x,k.x),t);
     let dx=mix(corners.y-corners.x,corners.w-corners.z,f.y)/surf.beach.z;

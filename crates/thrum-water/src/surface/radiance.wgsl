@@ -8,8 +8,20 @@
     // Air in the water scatters the transmitted path. Mixing it into
     // the outgoing sum would also absorb reflected sky and solar glitter.
     if FOAM_ENABLED && whitewater.x>0.0 {
-        let cloud=incident*vec3(0.18,0.41,0.44)/3.14159265;
-        transmitted=mix(transmitted,cloud,0.62*whitewater.x);
+        let ray = refract(-v, n, 1. / 1.333);
+        let downward = max(0.08, -ray.y);
+        // The lens uses the same stock, radius and rise distance. Stop
+        // at the bed or an intervening solid when the layer is shallow.
+        let depth = select(64. * AIR_SCALE, max(0., paths.edge_depth), OPTICS_ENABLED);
+        let filling = 1. - exp(-depth / (2. * AIR_SCALE));
+        let tau = AIR_OPACITY * whitewater.x * filling * (2. - filling);
+        // For a thin sheet the mean scattering depth approaches half
+        // its thickness. In a long column it approaches one scale height.
+        // In dense plumes most returning light comes from shallower paths.
+        let mean = AIR_SCALE * filling / (1. + tau);
+        let loss = exp(-column_loss(downward) * mean);
+        let cloud = incident * loss / 3.14159265;
+        transmitted = mix(transmitted, cloud, bubble_return(tau));
     }
     light+=(1.0-fresnel)*transmitted;
     // Height in RMS-wave units and horizontal compression locate the thin

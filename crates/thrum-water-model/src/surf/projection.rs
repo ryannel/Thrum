@@ -33,14 +33,10 @@ impl BreakerRun {
         }
         let total = weight * (1. - wet) + wet;
         let part = wet / total;
-        // The shallow strip uses fixed horizontal columns. Blend out
-        // material displacement with exactly the same weight for culling.
-        let [h, u, v, _] = if VERTICAL {
-            strip.sample(self, uv, time, wave)
-        } else {
-            [0.; 4]
-        };
-        let target = [0., h - depth, u, 0.];
+        // A rolling face can return over the same column. The
+        // projected cut and the full sample use the identical offset.
+        let ([h, u, v, _], turn) = strip.sample::<VERTICAL>(self, uv, time, wave);
+        let target = [turn, h - depth, u, 0.];
         (
             std::array::from_fn(|i| q[i] + part * (target[i] - q[i])),
             total,

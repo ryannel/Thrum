@@ -63,7 +63,7 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
     });
     let output = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Fresnel results"),
-        size: 208,
+        size: 272,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
@@ -100,6 +100,8 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
     let supplied = exp(-k*cosine*distance);
     let lit=column_scatter(c,k,cosine,viewed,supplied);
     results[id.x+9u]=vec4(lit,column_scatter(c,k,cosine,vec3(0.),supplied).y);
+    let stock = array<f32,4>(0.,0.005,0.1,1.)[id.x];
+    results[id.x+13u]=vec4(bubble_return(AIR_OPACITY * stock),0.,0.,0.);
     if id.x==0u {
         // The entire quadrature can lie on the hidden side of a
         // locally tilted patch. Its last visible facet is tangent.
@@ -155,12 +157,12 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
         pass.dispatch_workgroups(1, 1, 1);
     }
     let readback =
-        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, 0..208);
+        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, 0..272);
     let submission = queue.submit([encoder.finish()]);
     let mapped = readback.wait(&device, submission);
     let values: &[f32] = bytemuck::cast_slice(&mapped);
-    check_column(&values[36..]);
-    check_bubbles(&values[..16]);
+    check_column(&values[36..52]);
+    check_bubbles(&values[..16], &values[52..]);
     check_glitter(&values[16..32], &inputs);
     assert!((values[32] - 1.0).abs() < 1e-6);
     assert!((values[33] - values[32]).abs() < 1e-4);
@@ -189,9 +191,10 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
 
 // Directions after zero or more internal reflections of a collimated
 // bundle. Equal annular area gives equal probability in sin²(incidence).
-fn mean_bubble_cosine() -> f64 {
+fn bubble_moments() -> (f64, f64) {
     let count = 16384;
     let mut g = 0.0;
+    let mut reversed = 0.0;
     for i in 0..count {
         let q = (f64::from(i) + 0.5) / f64::from(count);
         let reflected = 2.0 * q - 1.0;
@@ -199,6 +202,9 @@ fn mean_bubble_cosine() -> f64 {
         let into = 1.333 * sine;
         if into >= 1.0 {
             g += reflected;
+            if reflected < 0.0 {
+                reversed += 1.0;
+            }
             continue;
         }
         let incidence = sine.asin();
@@ -208,23 +214,60 @@ fn mean_bubble_cosine() -> f64 {
         for (u, v) in [(1.333 * a, b), (a, 1.333 * b)] {
             let fresnel = ((u - v) / (u + v)).powi(2);
             let mut cosine = fresnel * reflected;
+            if reflected < 0.0 {
+                reversed += 0.5 * fresnel;
+            }
             let mut exit = (1.0 - fresnel).powi(2);
             let mut angle = 2.0 * (incidence - bent);
             while exit > 1e-12 {
-                cosine += exit * angle.cos();
+                let outgoing = angle.cos();
+                cosine += exit * outgoing;
+                if outgoing < 0.0 {
+                    reversed += 0.5 * exit;
+                }
                 exit *= fresnel;
                 angle += std::f64::consts::PI - 2.0 * bent;
             }
             g += 0.5 * cosine;
         }
     }
-    g / f64::from(count)
+    (g / f64::from(count), reversed / f64::from(count))
 }
 
-fn check_bubbles(values: &[f32]) {
+// Integrate first interactions against the two escape probabilities
+// in a conservative layer with no incoming diffuse light at its base.
+fn check_return(values: &[f32], column: f64, reversed: f64) {
+    for (&amount, sample) in [0.0, 0.005, 0.1, 1.0].iter().zip(values.as_chunks::<4>().0) {
+        let optical = column * amount;
+        let width = optical / 4096.0;
+        let mut reflected = 0.0;
+        let mut transmitted = (-optical).exp();
+        for j in 0..4096 {
+            let at = (f64::from(j) + 0.5) * width;
+            let source = (-at).exp() * width;
+            let back = optical - at;
+            let escape_up = (1.0 + 0.75 * back) / (1.0 + 0.75 * optical);
+            let escape_down = 0.75 * back / (1.0 + 0.75 * optical);
+            let upward = reversed * escape_up + (1.0 - reversed) * escape_down;
+            reflected += source * upward;
+            transmitted += source * (1.0 - upward);
+        }
+        let device = f64::from(sample[0]);
+        assert!((0.0..=1.0).contains(&device));
+        assert!(
+            (device - reflected).abs() < 0.00005,
+            "{device} vs {reflected}"
+        );
+        assert!((transmitted + device - 1.0).abs() < 0.00005);
+    }
+}
+
+fn check_bubbles(values: &[f32], returns: &[f32]) {
     let radius = 0.00125;
     let height = 2.4 * (9.81_f64 * radius + 0.0728 / (1000.0 * radius)).sqrt();
-    let column = 0.12 * 3.0 * (1.0 - mean_bubble_cosine()) / (4.0 * radius);
+    let (mean, back) = bubble_moments();
+    let column = 0.12 * 3.0 * (1.0 - mean) / (4.0 * radius);
+    check_return(returns, column, back / (1.0 - mean));
     let samples = values.as_chunks::<4>().0;
     assert_eq!(&samples[0][2..], &[0.0, 1.0]);
     let mut expected_light = 1.0;
