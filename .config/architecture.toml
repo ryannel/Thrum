@@ -157,6 +157,10 @@ allowed_workspace_dependencies = ["thrum-engine"]
 manifest = "examples/horde-sweep/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
+[packages.night-street]
+manifest = "examples/night-street/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
 [packages.skylark]
 manifest = "examples/skylark/Cargo.toml"
 rule_package = true

@@ -1,0 +1,22 @@
+[package]
+name = "night-street"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A side-on night street lit by its lamps, an ember, a sweeping beam and a strike of lightning, drawn with the Thrum SDK's light calls"
+autotests = false
+
+[features]
+# Count GPU objects in the cost record that RENDER-2D's WP14 takes with `--thrum-costs`.
+creation-counters = ["thrum/creation-counters"]
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

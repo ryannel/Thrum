@@ -1,0 +1,16 @@
+StreetDef(
+    tiles: [
+    "                                                      ",
+    "                                                      ",
+    "                                                      ",
+    "          sssssssss                        sssssssssss",
+    "ssssssss  BBBBBBBBB            sssssssss   BBBBBBBBBBB",
+    "BBBBBBBB  BwBBwBBwB            BBBBBBBBB   BwBBwBBwBBB",
+    "BwBBwBBB  BBBBBBBBB            BwBBwBBwB   BBBBBBBBBBB",
+    "BBBBBBBB  BwBBwBBwB            BBBBBBBBB   BwBBwBBwBBB",
+    "BwBBwBBB  BBBBBBBBB            BwBBwBBwB   BBBBBBBBBBB",
+    "BBBBBBBB  BBBBBBBBB            BBBBBBBBB   BBBBBBBBBBB",
+    "######################################################",
+    "######################################################",
+    ],
+)

@@ -1,0 +1,6 @@
+Sheet(
+    grid: (48, 48),
+    unit: 16.0,
+    origin: Center,
+    frames: ["halo", "flame", "ember", "star"],
+)

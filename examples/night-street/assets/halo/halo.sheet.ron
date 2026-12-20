@@ -1,0 +1,6 @@
+Sheet(
+    grid: (128, 128),
+    unit: 48.0,
+    origin: Center,
+    frames: ["soft"],
+)

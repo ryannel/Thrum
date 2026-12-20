@@ -139,11 +139,14 @@ impl Default for SpritePictureLighting<'_> {
 }
 
 /// What one picture's packing did with its lights.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct LightCounts {
     pub(crate) packed: u32,
     pub(crate) dropped: u32,
     pub(crate) out_of_view: u32,
+    /// Output pixels the packed lights' quads cover inside the view, summed over
+    /// the lights, so overlapping quads count once for each light.
+    pub(crate) covered_pixels: f64,
 }
 
 /// The CPU side of the light pass: a picture's lights, packed for the GPU in
@@ -191,6 +194,13 @@ impl LightPacker {
                 continue;
             }
             self.packed.push(record);
+            let pixels_per_unit = f64::from(view.pixels_per_unit);
+            let [width, height] = [0, 1].map(|axis| {
+                let near = (light.position[axis] - view.centre[axis] - radius).max(-half[axis]);
+                let far = (light.position[axis] - view.centre[axis] + radius).min(half[axis]);
+                (far - near).max(0.0) * pixels_per_unit
+            });
+            counts.covered_pixels += width * height;
         }
         counts.packed = u32::try_from(self.packed.len()).unwrap_or(u32::MAX);
         counts
@@ -348,13 +358,16 @@ impl LightPass {
         {
             return Err(RenderError::InvalidSpriteAmbient);
         }
-        let counts = self.packer.pack(lighting.lights, view, extent);
+        let mut counts = self.packer.pack(lighting.lights, view, extent);
         let bytes = bytemuck::cast_slice(self.packer.packed());
         if !bytes.is_empty() {
             queue.write_buffer(&self.buffer, 0, bytes);
         }
         bindings.ambient = lighting.ambient;
         bindings.count = counts.packed;
+        let buffer = self.extent(extent);
+        let scale = [0, 1].map(|axis| f64::from(buffer[axis]) / f64::from(extent[axis].max(1)));
+        counts.covered_pixels *= scale[0] * scale[1];
         Ok((counts, bytes.len()))
     }
 

@@ -1920,6 +1920,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "night-street"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
 name = "nom"
 version = "7.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -183,3 +183,23 @@ fn lit_scene_cpu_lit_sprite_shader_validates_alone_and_with_a_games_shader() {
     let plain = crate::shaders::Shader::Sprite.source();
     assert!(!plain.contains("light_buffer") && !plain.contains("lit_colour"));
 }
+
+#[test]
+fn lit_scene_cpu_counts_the_output_pixels_its_lights_cover_inside_the_view() {
+    // The view is 20 by 10 world units at 10 pixels a unit. A light of radius 1 in the
+    // middle covers 20 by 20 pixels; one of radius 2 whose centre lies a unit past the
+    // right edge covers the 10 by 40 pixels of its quad inside the view; one out of view
+    // covers none.
+    let mut packer = LightPacker::new(8);
+    let counts = packer.pack(
+        &[
+            light(0.0, 0.0, 1.0),
+            light(11.0, 0.0, 2.0),
+            light(30.0, 0.0, 2.0),
+        ],
+        VIEW,
+        EXTENT,
+    );
+    assert_eq!((counts.packed, counts.out_of_view), (2, 1));
+    assert!((counts.covered_pixels - 800.0).abs() < 1e-9, "{counts:?}");
+}

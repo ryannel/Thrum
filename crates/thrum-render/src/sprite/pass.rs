@@ -772,6 +772,9 @@ impl SpritePass {
             stats.lights = counts.packed;
             stats.dropped_lights = counts.dropped;
             stats.lights_out_of_view = counts.out_of_view;
+            stats.light_pixels = counts.covered_pixels;
+            stats.light_draws = u32::from(counts.packed != 0);
+            stats.light_buffer = lights.extent(extent);
             light_bytes = bytes;
         }
 

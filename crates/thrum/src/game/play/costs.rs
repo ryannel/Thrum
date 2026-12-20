@@ -1,5 +1,5 @@
 //! The cost record of a picture: the CPU to prepare it (the frame functions, the SDK's picture and
-//! the renderer's preparation), its sprite pass's GPU time and the sprite pass's counts, read from
+//! the renderer's preparation), its sprite pass's and a lit scene's light pass's GPU times and their counts, read from
 //! a completed frame. The Mac recorder (`mac/costs.rs`) and the page's `window.thrum.costs` write
 //! the same row, so RENDER-2D's cost account reads one shape from both targets.
 
@@ -21,6 +21,7 @@ pub(super) fn row(frame: &FrameSample) -> serde_json::Value {
         "encode_cpu_ns": frame.encode_cpu.as_nanos(),
         "frame_cpu_ns": frame.wall.as_nanos(),
         "sprite_gpu_ns": timing.and_then(|timing| timing.get("sprites")),
+        "light_gpu_ns": timing.and_then(|timing| timing.get("sprite lights")),
         "frame_gpu_ns": timing.and_then(SceneGpuTimings::timed_pass_span_nanoseconds),
         "timing_submission": timing
             .and_then(SceneGpuTimings::frame)
@@ -34,6 +35,12 @@ pub(super) fn row(frame: &FrameSample) -> serde_json::Value {
         "pending_sheet_rows": stats.map(|s| s.pending_sheet_rows),
         "missing_frame_rows": stats.map(|s| s.missing_frame_rows),
         "draws": stats.map(|s| s.draws),
+        "lights": stats.map(|s| s.lights),
+        "dropped_lights": stats.map(|s| s.dropped_lights),
+        "lights_out_of_view": stats.map(|s| s.lights_out_of_view),
+        "light_pixels": stats.map(|s| s.light_pixels),
+        "light_draws": stats.map(|s| s.light_draws),
+        "light_buffer": stats.map(|s| s.light_buffer),
         "shaded_pixels": stats.map(|s| s.shaded_pixels),
         "order_cpu_ns": stats.map(|s| s.order_cpu.as_nanos()),
         "world_upload_rows": stats.map(|s| s.world_upload_rows),

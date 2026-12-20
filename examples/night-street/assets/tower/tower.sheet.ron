@@ -1,0 +1,6 @@
+Sheet(
+    grid: (32, 128),
+    unit: 16.0,
+    origin: BottomCenter,
+    frames: ["tower", "bolt"],
+)

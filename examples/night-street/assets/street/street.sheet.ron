@@ -1,0 +1,10 @@
+Sheet(
+    grid: (16, 16),
+    unit: 16.0,
+    tiles: {
+        "cobbles": Tile(fill: 0, top: 1),
+        "bricks": Tile(fill: 2),
+        "window": Tile(fill: 3),
+        "slates": Tile(fill: 4, top: 5),
+    },
+)

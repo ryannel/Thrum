@@ -264,6 +264,13 @@ pub struct SpriteFrameStats {
     pub dropped_lights: u32,
     /// Lights wholly outside the view, which cost nothing.
     pub lights_out_of_view: u32,
+    /// Light-buffer pixels the packed lights' quads cover, clipped to the view and summed
+    /// over the lights: what the light pass shades.
+    pub light_pixels: f64,
+    /// Instanced draws the light pass records: one when the picture has a light, else none.
+    pub light_draws: u32,
+    /// The light buffer's extent, or zero in a scene that is not lit.
+    pub light_buffer: [u32; 2],
 }
 
 /// One sprite row, with signed scale for flipping each axis.
