@@ -1,6 +1,28 @@
 {
   "module": "LIGHT-BAKING",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/LIGHT-BAKING/design-review.md",
+    "commit": "e3b01dbcc2034fee339e5e405423bae20d3f9e63",
+    "hash": "5a49615db5db3a801e3b0a1aff38f1737bd8b679f9b60b2131384fc0736dc9bd",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "path": "headless",
+    "usage": {
+      "input": 36581,
+      "cached": 252698,
+      "output": 2010,
+      "turns": 1
+    },
+    "at": "2026-12-20T19:10:47Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "4d5a759f279c57d3044e76f03168cbd697b0846f45366bc15028fb251ddef1ef",
