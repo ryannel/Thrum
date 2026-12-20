@@ -1,6 +1,28 @@
 {
   "module": "BENCHMARKS",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/BENCHMARKS/design-review.md",
+    "commit": "1f249c9b7295f407876bba879ec467e08a457e7a",
+    "hash": "94f07943f7c93b86ce1e9485814e70bd947c6a6c0e3af06eb53aea6d81b57ad4",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "path": "headless",
+    "usage": {
+      "input": 30216,
+      "cached": 234381,
+      "output": 1980,
+      "turns": 1
+    },
+    "at": "2026-12-20T20:28:07Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "62326f6b5c24b4e88f5136b97d4ef15c074dc56b0bda074a3b8361a0cbb84975",
