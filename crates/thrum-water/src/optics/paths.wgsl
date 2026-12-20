@@ -25,6 +25,7 @@ struct OpticalPaths {
     reflected: vec3<f32>,
     behind: vec3<f32>,
     transmission: vec3<f32>,
+    scatter: vec3<f32>,
     edge_depth: f32,
     mirror_coverage: f32,
     mirror: i32,

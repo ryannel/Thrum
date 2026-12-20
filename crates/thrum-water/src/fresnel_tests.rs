@@ -63,15 +63,16 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
     });
     let output = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Fresnel results"),
-        size: 144,
+        size: 208,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let source = format!(
-        "{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}",
         include_str!("fresnel.wgsl"),
         include_str!("surface/glitter.wgsl"),
         include_str!("underwater/bubbles.wgsl"),
+        include_str!("optics/column.wgsl"),
         r"
 @group(0) @binding(0) var<storage,read> inputs:array<vec4<f32>>;
 @group(0) @binding(1) var<storage,read_write> results:array<vec4<f32>>;
@@ -91,6 +92,14 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
         solar_glitter(s,p.yzw,up,up,r),
         solar_glitter(s.yx,p.wzy,up,up,r),
         solar_glitter(s,p.yzw,up,-up,r));
+    let distance = array<f32,4>(0.,0.001,2.4,60.)[id.x];
+    let cosine = array<f32,4>(1.,0.4,0.65,0.93)[id.x];
+    let c = vec3(0.53,0.18,0.20);
+    let k = vec3(0.34,0.16,0.);
+    let viewed = exp(-c*distance);
+    let supplied = exp(-k*cosine*distance);
+    let lit=column_scatter(c,k,cosine,viewed,supplied);
+    results[id.x+9u]=vec4(lit,column_scatter(c,k,cosine,vec3(0.),supplied).y);
     if id.x==0u {
         // The entire quadrature can lie on the hidden side of a
         // locally tilted patch. Its last visible facet is tangent.
@@ -146,10 +155,11 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
         pass.dispatch_workgroups(1, 1, 1);
     }
     let readback =
-        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, 0..144);
+        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, 0..208);
     let submission = queue.submit([encoder.finish()]);
     let mapped = readback.wait(&device, submission);
     let values: &[f32] = bytemuck::cast_slice(&mapped);
+    check_column(&values[36..]);
     check_bubbles(&values[..16]);
     check_glitter(&values[16..32], &inputs);
     assert!((values[32] - 1.0).abs() < 1e-6);
@@ -265,5 +275,32 @@ fn check_glitter(values: &[f32], inputs: &[[f32; 4]]) {
             "axis exchange changed the glint"
         );
         assert_eq!(glint[3].to_bits(), 0);
+    }
+}
+
+// Integrate downwelling to each quadrature point and extinction back
+// to the interface separately, with the same units as the lens path.
+fn check_column(values: &[f32]) {
+    let paths = [(0., 1.), (0.001, 0.4), (2.4, 0.65), (60., 0.93)];
+    for ((length, cosine), sample) in paths.into_iter().zip(values.as_chunks::<4>().0) {
+        for (i, (c, k)) in [(0.53, 0.34), (0.18, 0.16), (0.20, 0.)]
+            .into_iter()
+            .enumerate()
+        {
+            const N: u32 = 16384;
+            let ds = length / f64::from(N);
+            let integrated: f64 = (0..N)
+                .map(|j| {
+                    let s = ds * (f64::from(j) + 0.5);
+                    c * ds * (-k * s * cosine).exp() * (-c * s).exp()
+                })
+                .sum();
+            assert!(
+                (integrated - f64::from(sample[i])).abs() < 4e-6,
+                "length {length} cosine {cosine}, channel {i} {sample:?} vs {integrated}"
+            );
+        }
+        let deep = 0.18 / (0.18 + 0.16 * cosine);
+        assert!((f64::from(sample[3]) - deep).abs() < 2e-6);
     }
 }

@@ -1534,20 +1534,34 @@ section beyond the strip. A reef without a dry continuation keeps `from_swell`.
 Advance depth, both discharges and unresolved energy with shallow-water HLL fluxes. Reconstruct
 to a shared face halfway down the measured grade. A sill at the higher centre arrested thin
 backwash on the coarse grid, a [known limitation](https://arxiv.org/abs/1206.4986).
-Balance pressure at rest, limit each face to twice the mean depth and shorten the step for
-positive depth. Apply quadratic bed drag. The net mechanical loss before friction feeds
+Balance pressure at rest and limit each face to twice the mean depth. Use
+the propagation limit in both directions. Compute both face fluxes of each
+cell once. Bound the common step so the sum of outgoing transfers removes
+at most 90% of the available depth. Both water and the energy it carries
+then remain nonnegative without any inflow or clipped exchange. Apply quadratic bed drag. The net mechanical loss before friction feeds
 unresolved motion at dissipating cells. Its decay powers agitation, bubbles and material
 detail. Recover the signed centre thickness of partially flooded cells from stored volume
 and local grade. The fluctuating relief consumes at most half the thickness. The query,
 mesh, foam transport and short ripples share this response and the same wet boundary.
 
-Prepare ten periods once and interpolate the last at 128 phases, with at most 16,384
-columns. The sea walk uses 71 by 169 columns and drag 0.005. Its four f32 channels
-take 23.4 MiB and a material offset adds 5.9 MiB on the device. Other waters omit the strip.
-This is one-way coupling for a steady periodic swell and a fixed bed. Outgoing water
-cannot change the offshore train. No infiltration, sediment transport or evolving sand
-wetness is implied. [Gauges and grid study](../../../.orchestrate/evidence/CLOUDS/crossing-light/runup/README.md)
-show remaining under-travel near the dry edge.
+Prepare ten periods once. Use six to establish the circulation and halve
+the cross-shore step for the last four. Seed the intervening centres from
+the departure from still water, conserving the old knots. A partly dry
+interval can lose some initial volume in this transfer. The open boundary
+continues to exchange water during the four fine periods. Report the last
+at 128 phases on the original centres. Split intervening energy release
+equally over them with half-weight at the boundaries. The same quadrature
+then gives the same total at either spacing.
+
+Bound the published table at 16,384 cells per phase. The sea walk uses
+71 by 169 centres and drag 0.005. Its four f32 channels take 23.4 MiB and a
+material offset adds 5.9 MiB on the device. Only the temporary preparation
+mesh grows, to 141 by 169 centres here. Other waters omit the strip.
+The [resolution study](../../../.orchestrate/evidence/CLOUDS/crossing-light/spacing/README.md)
+compares both directions of travel against a finer solve. This remains
+one-way coupling for a steady periodic swell and a fixed bed. Outgoing
+water cannot change the offshore train. No infiltration, sediment
+transport or evolving sand wetness is implied.
 
 **Readers.** The transform, section and swash are one function, in `thrum-water-model` in f64 and in WGSL,
 read by the field cache, the query and the foam's births and carriage. Use the final sheet for wet/dry,
@@ -1682,9 +1696,24 @@ Earth's curvature is not modelled; the sea covers everything below the level hor
 **The sheet and the film.** Inside a body's wave support the surface is drawn over the shore margin as it is
 over still water. Where it stands above the ground it is the swash, a sheet that runs up the sand and thins to
 nothing at its edge, cut by the scene's depth as every waterline is. Where it stands below the ground, on sand
-the waves wash, it is held on the ground and drawn as a **film**: it has no thickness, so the ground shows
-through it unchanged; it reflects the sky by a weight that is 1 at the still waterline and falls to 0 at the
-height a regular wave of the row's height reaches there; and the foam the sheet left lies on it. The
+the waves wash, draw a **film** on the ground. It has no thickness. The ground shows through the
+reflection and the foam the sheet left. Outside solved swash use a reflection weight of 1 at the
+still waterline, falling to 0 at the regular wave's reach. For a surveyed beach use the local
+time since the sheet last covered that part of the bed to one capillary length (2.724 mm).
+
+Take one bit per published phase and cell of the signed run-up solution. These 128-bit masks and
+the local excursion lengths occupy about 190 KiB on the sea walk. Keep them immutable after the
+moving part of the surf cache, before the cavity. Find the last wet phase across wrap with four
+word scans. Read the incident phase at the inlet centre because the strips already carry the lateral
+delay. Between fronts use laminar film discharge per metre `g sin(β) h³ / (3ν)` over one excursion
+length L. The relative thickness `1 / sqrt(1 + 2 g sin(β) h₀² t / (3ν L))` estimates the remaining
+smooth fraction. Interpolate through recharge and between neighbouring cells. Stranded bubbles
+retain at least their own support. Blend out at the surveyed boundary. Keep the regular weight
+without a matching driver, solved beach or room in the storage binding. No extra stepping,
+render target or dispatch is needed. This models gravity drainage on an impermeable slope.
+Infiltration and longer lived sediment moisture remain open.
+
+The
 film is drawn with a depth bias so that it neither fights the ground nor floats over it, and it writes no scene
 depth: under it the depth stays the ground's, so a reader of depth finds water only where the sheet stands. It
 is a declared residual and not water: the query answers dry under it, nothing is born on it, and it has no
@@ -2382,8 +2411,11 @@ Foam already afloat keeps its history through a change in power.
 
 **Light on disturbed film.** In a slick the former breakup multiplied down the area several times.
 Give a procedural patch on ordinary water the transported sum of fresh and aged area instead. Four
-scales of filtered noise split that area by rank. At the pixel footprint, integrate out unresolved
-variance with the conditional normal model of swash. The same field supplies the orientation and a
+scales of filtered noise split that area by rank. Condition the fill on the two coarse scales.
+In the remaining distribution select a central interval with that probability. Thin patches
+collect around the fine contours and the spaces between them close as more foam arrives. At
+the pixel footprint subtract the two tails to integrate out unresolved variance. Turn the fine
+slope across each ridge, smoothing the turn over the missing detail. The same field supplies a
 bounded thickness variation relative to the occupied ranks. Two readings follow current, wind drift
 and the near-field jet, each renewing at zero weight. Fade back to the ordinary pattern at the slick's
 edge. A chart tracking a bend, a breaking sheet and a ranked photograph retain their own coordinates.
@@ -2500,6 +2532,21 @@ The water composes C08's ordered segments itself, in one pass, in physical units
   sky. A thin crest seen against the Sun passes light through. The bed, and a body under water, are seen through
   `T_water = exp(−c·d)` per channel along the refracted path, so it tints and fades with depth.
 - **Exposure.** The lent scale multiplies `L` once, as the water writes its colour, as the forward pass does.
+
+**Light down the water column.** The refracted path starts at the surface.
+With length `s`, depth gain `z` and `m = z/s`, water sees the incident light
+fade as `exp(−K m x)` at position `x` along the path. Light scattered there
+returns a factor `exp(−c x)`. With surface source `J₀`, integrating gives
+`J₀ (1 − exp(−c s) exp(−K z)) / (c + K m)`. This is the underwater lens
+integral starting at zero depth and travelling down. The receiver still
+takes downwelling once and the path back once. Use the same length and
+depth estimate for both paths, including a moved gather sample. A steep
+plunging face can lose sight of the bed. The missing share then takes the
+deep-water limit along that direction. Without a gather the default
+water type takes the same limit at the Snell angle, using constant coefficients.
+The open-sea comparison holds the two recipes within one submitted code value.
+This adds arithmetic in the surface and falls fragments, with no additional
+sample, binding or pass.
 
 **Light in a wake.** Use the submerged air stock to mix bubble scatter into
 `S_water + T_water · L_behind` before weighting by `1 − R`. The film then covers
@@ -3394,9 +3441,16 @@ lanes carry detached drops at the bow and stern. Unpowered contacts keep the ori
 At each wet station resolve the incident flow relative to the hull. The tangent continues along
 the hull. Turn only the inward normal component up and out, scaling its kinetic energy by at most
 the ratio of dissipated drag power to the incident power through one beam by one hub depth.
-Small angular changes at the gravity time of the beam redistribute that energy. The surface's
-vertical motion changes the lift by at most the lift itself. This is a local spray model. It
-does not add lift to the boat or change the pressure load, surface height or foam stocks.
+Small angular changes at the gravity time of the beam redistribute that energy.
+
+Let L be the resulting upward speed. Limit the signed wave and wake speed w to [−L, L] to
+model the portion of the rising or falling stream intercepted by the bow. Launch the sheet
+at vertical speed `sqrt(L² + w |w|)`. Rising water carries its own kinetic energy. Falling
+water spends the same amount arresting the descent. Adding signed speeds had introduced
+a cross term, so a crest meeting the stem could throw an unreasonably high sheet across
+a nearby observer. Test the sum of the three squared components at a rising wave crossing
+and again in still water. This model leaves the pressure load, boat, surface and foam stocks
+unchanged. The extra work is one product and a square root per wet sheet station.
 
 Join neighbours from the same emission in six flight intervals. The height starts on the sampled
 wave plus wake. Horizontal attachment follows the presented hull on held frames. The last measurement

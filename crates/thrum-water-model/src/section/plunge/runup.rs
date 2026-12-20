@@ -9,6 +9,7 @@ use flow::{Beach, Water};
 const PHASES: usize = STEPS / 2;
 const MAX_CELLS: usize = 16_384;
 const PERIODS: usize = 10;
+const WARMUP: usize = 6;
 
 /// Surveyed continuation of a breaking swell on a beach.
 #[derive(Clone, Copy, Debug)]
@@ -219,12 +220,15 @@ impl Runup {
         flow: &mut Beach,
         input: &[Water],
     ) -> Result<(), WaterError> {
-        let [nx, ny] = self.size;
+        let [_, ny] = self.size;
         let dt = TAU / (run.wave.frequency() * PHASES as f64);
         let k = run.wave.wave_vector;
         let kt = run.axis[0] * k[1] - run.axis[1] * k[0];
         let mut source = vec![Water::default(); ny];
         for i in 0..(PHASES * PERIODS) {
+            if i == PHASES * WARMUP {
+                flow.refine();
+            }
             let phase = (i % PHASES) as f64 / PHASES as f64;
             for (j, w) in source.iter_mut().enumerate() {
                 let z = (j as f64 - 0.5 * (ny - 1) as f64) * self.spacing[1];
@@ -239,11 +243,7 @@ impl Runup {
                 };
             }
             flow.advance(dt, &source).ok_or_else(error)?;
-            if flow
-                .water
-                .chunks_exact(nx)
-                .any(|row| row[nx - 1].h > 1.0e-5)
-            {
+            if flow.reaches_edge() {
                 return Err(error());
             }
             if i >= PHASES * (PERIODS - 1) {

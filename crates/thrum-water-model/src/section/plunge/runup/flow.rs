@@ -70,6 +70,13 @@ impl State {
 }
 
 #[derive(Default, Clone, Copy)]
+struct Balance {
+    change: Water,
+    energy: f64,
+    outgoing: f64,
+}
+
+#[derive(Default, Clone, Copy)]
 struct Transfer {
     mass: f64,
     momentum: [f64; 2],
@@ -119,13 +126,15 @@ impl Transfer {
             energy,
         }
     }
-    fn move_to<const N: usize>(self, cell: &mut Water, work: &mut f64, side: usize, weight: f64) {
+    fn move_to<const N: usize>(self, delta: &mut Balance, side: usize, weight: f64) {
+        let cell = &mut delta.change;
+        delta.outgoing += (-weight * self.mass).max(0.);
         cell.h += weight * self.mass;
         cell.flux[0] += weight * self.momentum[0];
         cell.flux[1] += weight * self.momentum[1];
         cell.flux[N] -= weight * self.pressure[side];
         cell.churn += weight * self.transported;
-        *work += weight * self.energy;
+        delta.energy += weight * self.energy;
     }
 }
 
@@ -136,7 +145,7 @@ pub(super) struct Beach {
     bed: Vec<f64>,
     pub(super) water: Vec<Water>,
     state: Vec<State>,
-    defect: Vec<f64>,
+    balance: Vec<Balance>,
     pub(super) spent: Vec<f64>,
 }
 
@@ -157,55 +166,103 @@ impl Beach {
             bed,
             water,
             state: vec![State::default(); n],
-            defect: vec![0.; n],
+            balance: vec![Balance::default(); n],
             spent: vec![0.; n],
         }
     }
 
-    fn faces<const N: usize>(&mut self, dt: f64) {
+    // Seed the last cycles on the same shoreline with half a step
+    // normal to the beach. Interpolate the departure from rest so
+    // even a waterline inside a pair of centres stays still.
+    pub(super) fn refine(&mut self) {
+        let [nx, ny] = self.size;
+        let width = 2 * nx - 1;
+        let mut bed = Vec::with_capacity(width * ny);
+        let mut water = Vec::with_capacity(width * ny);
+        for j in 0..ny {
+            for i in j * nx..(j + 1) * nx {
+                bed.push(self.bed[i]);
+                let a = self.water[i];
+                water.push(a);
+                if (i + 1).is_multiple_of(nx) {
+                    continue;
+                }
+                let b = self.water[i + 1];
+                let mid = f64::midpoint;
+                let z = mid(self.bed[i], self.bed[i + 1]);
+                bed.push(z);
+                let mean = mid(a.h, b.h);
+                let still = mid((-self.bed[i]).max(0.), (-self.bed[i + 1]).max(0.));
+                let h = (mean + (-z).max(0.) - still).clamp(0., mean);
+                let weight = if h > DRY { h / mean } else { 0. };
+                water.push(Water {
+                    h,
+                    flux: std::array::from_fn(|k| weight * mid(a.flux[k], b.flux[k])),
+                    churn: weight * mid(a.churn, b.churn),
+                });
+            }
+        }
+        let [dx, dz] = self.step;
+        *self = Self::new([width, ny], [0.5 * dx, dz], self.drag, bed);
+        self.water = water;
+    }
+
+    pub(super) fn reaches_edge(&self) -> bool {
+        let nx = self.size[0];
+        self.water.chunks_exact(nx).any(|line| line[nx - 1].h > DRY)
+    }
+
+    fn faces<const N: usize>(&mut self) {
         let [width, _] = self.size;
         let stride = if N == 0 { 1 } else { width };
-        let weight = dt / self.step[N];
+        let weight = 1. / self.step[N];
         for i in stride..self.water.len() {
             if N == 0 && i % width == 0 {
                 continue;
             }
             let j = i - stride;
             let f = Transfer::between::<N>(self.state[j], self.state[i]);
-            f.move_to::<N>(&mut self.water[j], &mut self.defect[j], 0, -weight);
-            f.move_to::<N>(&mut self.water[i], &mut self.defect[i], 1, weight);
+            f.move_to::<N>(&mut self.balance[j], 0, -weight);
+            f.move_to::<N>(&mut self.balance[i], 1, weight);
         }
     }
 
     // Open ends along the coast. The landward end must stay dry.
-    fn edges(&mut self, dt: f64, incident: &[Water]) -> f64 {
+    fn edges(&mut self, incident: &[Water]) -> f64 {
         let [width, rows] = self.size;
         let mut inflow = 0.;
-        let t = dt / self.step[0];
+        let t = 1. / self.step[0];
         for (z, &water) in incident.iter().enumerate() {
             let i = z * width;
             let a = self.state[i];
             let ghost = a.driven(State::new(water, a.bed));
             let f = Transfer::between::<0>(ghost, a);
-            f.move_to::<0>(&mut self.water[i], &mut self.defect[i], 1, t);
+            f.move_to::<0>(&mut self.balance[i], 1, t);
             inflow += t * f.mass;
         }
-        let t = dt / self.step[1];
+        let t = 1. / self.step[1];
         for x in 0..width {
             for (j, side, w) in [(x, 1, t), (x + width * (rows - 1), 0, -t)] {
                 let q = self.state[j];
                 let f = Transfer::between::<1>(q, q);
-                f.move_to::<1>(&mut self.water[j], &mut self.defect[j], side, w);
+                f.move_to::<1>(&mut self.balance[j], side, w);
                 inflow += w * f.mass;
             }
         }
         inflow
     }
-    fn loss(&mut self, dt: f64) {
+    fn apply(&mut self, dt: f64) {
         let mut lost = 0.;
         let mut positive = 0.;
-        for (i, p) in self.defect.iter_mut().enumerate() {
+        for (i, balance) in self.balance.iter_mut().enumerate() {
             let cell = &mut self.water[i];
+            let change = balance.change;
+            cell.h += dt * change.h;
+            cell.flux[0] += dt * change.flux[0];
+            cell.flux[1] += dt * change.flux[1];
+            cell.churn += dt * change.churn;
+            let p = &mut balance.energy;
+            *p *= dt;
             let state = State::new(*cell, self.bed[i]);
             *p += self.state[i].mechanical() - state.mechanical();
             lost += *p;
@@ -217,8 +274,13 @@ impl Beach {
             cell.flux = cell.flux.map(|x| x * keep);
         }
         let share = (lost / positive.max(1.0e-24)).clamp(0., 1.);
-        for ((cell, &work), spent) in self.water.iter_mut().zip(&self.defect).zip(&mut self.spent) {
-            let available = cell.churn.max(0.) + work * share;
+        for ((cell, balance), spent) in self
+            .water
+            .iter_mut()
+            .zip(&self.balance)
+            .zip(&mut self.spent)
+        {
+            let available = cell.churn.max(0.) + balance.energy * share;
             let inv = cell.inverse();
             if inv == 0. {
                 cell.churn = 0.;
@@ -235,10 +297,6 @@ impl Beach {
         let mut left = duration;
         let mut gain = 0.;
         for _ in 0..48 {
-            // With both signal speeds bounded by m, the two outgoing
-            // HLL mass coefficients are at most (m +/- u)/2. Each
-            // face has depth <= 2h, so 2*dt*sum(m/dx) <= 0.9 leaves
-            // positive depth even if neither neighbour returns water.
             let mut max_u = 0.0_f64;
             let mut max_v = 0.0_f64;
             let mut admit = |s: State| {
@@ -258,12 +316,23 @@ impl Beach {
                 admit(inside.driven(State::new(w, inside.bed)));
             }
             let max_rate = max_u / self.step[0] + max_v / self.step[1];
-            let dt = left.min(0.45 / max_rate.max(0.001));
-            self.defect.fill(0.);
-            gain += self.edges(dt, incident);
-            self.faces::<0>(dt);
-            self.faces::<1>(dt);
-            self.loss(dt);
+            // The wave speeds bound propagation from both axes.
+            // At a draining edge limit the same step by the computed
+            // outward flux, including open ends. Positive volume and
+            // positive carried energy then survive without help from
+            // the next cell. No transfer is clipped or recomputed.
+            let mut dt = left.min(0.82 / max_rate.max(0.001));
+            self.balance.fill(Balance::default());
+            let exchange = self.edges(incident);
+            self.faces::<0>();
+            self.faces::<1>();
+            for (s, f) in self.water.iter().zip(&self.balance) {
+                if f.outgoing * dt > 0.9 * s.h {
+                    dt = 0.9 * s.h / f.outgoing;
+                }
+            }
+            gain += dt * exchange;
+            self.apply(dt);
             left -= dt;
             if left <= 1.0e-12 {
                 return Some(gain);
@@ -282,7 +351,8 @@ impl Beach {
         let [nx, ny] = self.size;
         let x = i % nx;
         let z = i / nx;
-        let across = self.bed[i + usize::from(x + 1 < nx)] - self.bed[i - usize::from(x > 0)];
+        let across =
+            self.bed[i + 2 * usize::from(x + 2 < nx)] - self.bed[i - 2 * usize::from(x > 0)];
         let along =
             self.bed[i + nx * usize::from(z + 1 < ny)] - self.bed[i - nx * usize::from(z > 0)];
         0.5 * across.abs().max(along.abs())
@@ -293,15 +363,26 @@ impl Beach {
         reason = "phase table shared with the single-precision device"
     )]
     pub(super) fn store(&self, dt: f64, table: &mut Vec<[f32; 4]>) {
-        for (i, w) in self.water.iter().enumerate() {
-            let rise = self.relief(i);
-            let d = if w.h < 0.5 * rise {
-                (2. * rise * w.h).sqrt() - 0.5 * rise
-            } else {
-                w.h
-            };
-            let [u, v] = w.velocity();
-            table.push([d, u, v, self.spent[i] / dt].map(|v| v as f32));
+        // Keep the original survey centres and signed shoreline
+        // samples. Each intervening cell gives half its dissipated
+        // energy to each neighbour under trapezoidal integration.
+        let nx = self.size[0];
+        for line in 0..self.size[1] {
+            for x in (0..nx).step_by(2) {
+                let i = nx * line + x;
+                let w = self.water[i];
+                let left = self.spent[if x > 0 { i - 1 } else { i + 1 }];
+                let right = self.spent[if x + 1 < nx { i + 1 } else { i - 1 }];
+                let spent = f64::midpoint(self.spent[i], f64::midpoint(left, right));
+                let rise = self.relief(i);
+                let d = if w.h < 0.5 * rise {
+                    (2. * rise * w.h).sqrt() - 0.5 * rise
+                } else {
+                    w.h
+                };
+                let [u, v] = w.velocity();
+                table.push([d, u, v, spent / dt].map(|v| v as f32));
+            }
         }
     }
 }
@@ -309,6 +390,29 @@ impl Beach {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refinement_keeps_the_rest_shore_and_restricts_release_by_area() {
+        let mut beach = Beach::new([4, 2], [1., 1.], 0., [-0.4, -0.1, 0.2, 0.5].repeat(2));
+        beach.refine();
+        assert_eq!(beach.size, [7, 2]);
+        assert!((beach.step[0] - 0.5).abs() < 1e-14 && (beach.step[1] - 1.).abs() < 1e-14);
+        for (i, (w, &z)) in beach.water.iter().zip(&beach.bed).enumerate() {
+            assert!((w.h - (-z).max(0.)).abs() < 1e-14);
+            assert!(w.flux[0].hypot(w.flux[1]) < 1e-14);
+            beach.spent[i] = (i * i) as f64;
+        }
+        let mut table = Vec::new();
+        beach.store(0.25, &mut table);
+        assert_eq!(table.len(), 8);
+        for (row, line) in table.as_chunks::<4>().0.iter().enumerate() {
+            let integrate =
+                |s: &[f64]| s.windows(2).map(|p| f64::midpoint(p[0], p[1])).sum::<f64>();
+            let release = line.map(|v| f64::from(v[3]));
+            let original = 0.5 * integrate(&beach.spent[row * 7..row * 7 + 7]);
+            assert!((0.25 * integrate(&release) - original).abs() < 1e-12);
+        }
+    }
 
     #[test]
     fn a_sloping_dry_boundary_does_not_disturb_still_water() {

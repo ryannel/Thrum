@@ -118,7 +118,12 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
             + 0.07 * sin(5.5 * phase - 2. * seed_angle);
         let run = tangent + normal * (head * across);
         let lift = head * sqrt(1. - across * across);
-        let rise = max(0., lift + clamp(wave.velocity.y + wake.w, -lift, lift));
+        // Only the intercepted stream feeds this sheet. Retain the
+        // resolved vertical speed up to that stream's lift. A rising
+        // crest supplies kinetic head, a falling one opposes the rise.
+        // Adding the two speeds would manufacture the cross term.
+        let carried = clamp(wave.velocity.y + wake.w, -lift, lift);
+        let rise = sqrt(max(0., lift * lift + carried * abs(carried)));
         let id = f32(source * FAN_COUNT + lane);
         foam_stocks.spray[slot] = SprayParcel(vec4(point.x, level, point.y, start),
             vec4(run, rise, BOW_CODE + id));

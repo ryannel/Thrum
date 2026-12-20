@@ -146,6 +146,20 @@ pub struct Optics {
     pub mirror_limit: f32,
 }
 
+// Removing the gather on open water must preserve the default column.
+// Supply its constant coefficients without a bind group or scene copy.
+pub(super) static DEEP_COLUMN: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    let water = Optics::default();
+    let [r, g, b] = water.extinction;
+    let [x, y, z] = water.downwelling;
+    format!(
+        "const DEEP_EXTINCTION = vec3f({r:?}, {g:?}, {b:?});\n\
+         const DEEP_DOWNWELLING = vec3f({x:?}, {y:?}, {z:?});\n{}\n{}",
+        include_str!("optics/column.wgsl"),
+        include_str!("optics/disabled.wgsl"),
+    )
+});
+
 impl Default for Optics {
     fn default() -> Self {
         Self {

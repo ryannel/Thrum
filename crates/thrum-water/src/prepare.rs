@@ -541,6 +541,9 @@ impl Prepared {
                 film.images = optics::sampled(gather_index);
             }
             film.accesses.clone_from(&surface.accesses);
+            if let Some((cache, access)) = self.surf_cache.as_ref().zip(surf_cache.as_ref()) {
+                film.accesses.extend(cache.coating_read(access));
+            }
             graph.after_opaque.push(film);
         }
         surface.accesses.extend(surf_cache);
@@ -2016,7 +2019,7 @@ fn shader_source(
         match optics {
             ShaderOptics::Surface if falls.is_some() => FALL_OPTICAL_PATHS,
             ShaderOptics::Surface | ShaderOptics::Film => OPTICAL_PATHS,
-            ShaderOptics::Disabled => include_str!("optics/disabled.wgsl"),
+            ShaderOptics::Disabled => &optics::DEEP_COLUMN,
         },
         map.map_or_else(
             || include_str!("open_surface.wgsl").to_owned(),
@@ -2107,6 +2110,7 @@ fn sampled_textures(source: &str, entry: &str) -> usize {
 // Keep the shared optics stages in order so the ordinary source is
 // byte-for-byte identical to the existing shader.
 const OPTICAL_PATHS: &str = concat!(
+    include_str!("optics/column.wgsl"),
     include_str!("optics/regions.wgsl"),
     include_str!("optics/paths.wgsl"),
     "\n",
@@ -2118,6 +2122,7 @@ const OPTICAL_PATHS: &str = concat!(
 );
 
 const FALL_OPTICAL_PATHS: &str = concat!(
+    include_str!("optics/column.wgsl"),
     include_str!("optics/regions.wgsl"),
     include_str!("optics/paths.wgsl"),
     "\n",

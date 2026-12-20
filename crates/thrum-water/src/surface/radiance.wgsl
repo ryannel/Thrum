@@ -1,9 +1,9 @@
     var light=paths.reflected;
     // Deep-water in-scatter, driven only by the shared hemispherical irradiance.
     let low_sun = 1.0 - smoothstep(0.14, 0.46, l.y);
-    var transmitted=incident*water.scatter.rgb/3.14159265;
+    var transmitted=(incident*water.scatter.rgb/3.14159265)*paths.scatter;
     if OPTICS_ENABLED {
-        transmitted=transmitted*(1.0-paths.transmission)+paths.transmission*paths.behind;
+        transmitted+=paths.transmission*paths.behind;
     }
     // Air in the water scatters the transmitted path. Mixing it into
     // the outgoing sum would also absorb reflected sky and solar glitter.

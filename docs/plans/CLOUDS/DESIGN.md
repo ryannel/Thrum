@@ -4702,7 +4702,10 @@ reads separately. Compare the same camera in motion with the request off.
 Use the [V4 filmic response](../../design/RENDER-SPEC.md) in both arms of the weather
 passages, for air, land and water alike. The same choice covers the storm coast, the
 open sea, travelling mist, the moonless night and the high pass. Any sky game can choose
-this response with `SkyGame::with_sdr_tone_map`. Exposure zones still see the metered
+this response with `SkyGame::with_sdr_tone_map`. The coast, open water and river walks
+share the same launch choice, including nightglow and contact visibility. Preserve
+each exposure path. The walks retain their 1.25 EV compensation and weather uses
+zero compensation with the incident meter. Exposure zones still see the metered
 scene before the display. Direct and reflected light, optical depth, exposure, temporal
 input and the scattering field are independent of this choice.
 

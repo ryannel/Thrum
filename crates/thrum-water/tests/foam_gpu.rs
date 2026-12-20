@@ -425,6 +425,40 @@ fn bow_cadence(f: &mut Fixture) {
         }
         previous = rises;
     }
+    // Continue the same bow stroke over a rising pulse. With the
+    // shaft straight again the normal at the stem is axial. A centred
+    // impulse has zero horizontal velocity by symmetry there.
+    let point = [2., 0.];
+    f.mailbox().post_impulse(thrum_water_model::Impulse {
+        tick: 23,
+        id: 65,
+        place: point.map(f64::from),
+        radius: 0.6,
+        vertical: -600.,
+    });
+    contacts.post_with_propellers(24, [(hull, Some(shaft))]);
+    f.draw(24);
+    let mut field = f.read();
+    let [old, new] = field.endpoint.endpoints;
+    let top = field.height(point);
+    let [u, v] = field.horizontal_velocity(point);
+    field.endpoint.endpoints[1] = old;
+    let interval = u32::try_from(new.tick - old.tick).expect("short wake interval");
+    let heave = (top - field.height(point)) / (Fixture::STEP * interval).as_secs_f32();
+    assert!(
+        heave > 0.1 && heave < 2.0 && u.hypot(v) < 0.001,
+        "incoming {heave}, horizontal {u} {v}"
+    );
+    let sheet = attached(f);
+    assert_eq!(sheet.len(), 32);
+    for (_, [axial, side, rise, _]) in &sheet[..2] {
+        let expected = 16. + heave * heave;
+        let actual = axial * axial + side * side + rise * rise;
+        assert!(
+            (actual - expected).abs() < 0.008,
+            "squared speed {actual} expected {expected}"
+        );
+    }
 }
 
 // The fine bank is empty before the first powered step. Invert the

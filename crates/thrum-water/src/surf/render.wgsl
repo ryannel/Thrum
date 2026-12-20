@@ -48,7 +48,7 @@ fn surf_exit_plane(index: u32) -> vec4<f32> {
 
 fn surf_breaking_index(point: vec2<f32>) -> f32 {
     if !SURF_SHORE_GRID_ENABLED { return 0.0; }
-    let end = arrayLength(&surf_cache) - CAVITY_NODES - 1u;
+    let end = arrayLength(&surf_cache) - CAVITY_NODES - COATING_NODES - 1u;
     let size = surf_record(end).unresolved_throw;
     let span = vec2<f32>(map.size_count_sea.xy - 1u) * map.origin_spacing_margin.z;
     let uv = (point - map.origin_spacing_margin.xy) / span;
@@ -77,7 +77,7 @@ fn surf_shore_strength(grid: vec2<f32>, size: vec2<u32>, offset: u32) -> f32 {
 }
 
 fn surf_shore_face(point: vec2<f32>) -> f32 {
-    let end = arrayLength(&surf_cache) - CAVITY_NODES - 1u;
+    let end = arrayLength(&surf_cache) - CAVITY_NODES - COATING_NODES - 1u;
     let size = surf_record(end).unresolved_throw;
     let span = vec2<f32>(map.size_count_sea.xy - 1u) * map.origin_spacing_margin.z;
     let uv = (point - map.origin_spacing_margin.xy) / span;

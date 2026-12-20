@@ -124,15 +124,15 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     // Surf draws its displaced sheet over the beach film in the next pass.
     // Only the plain surface uses the iteration to mask the film in advance.
     if !SURF_CACHE_ENABLED && shore_is_wet(ground.xz, row.gains, -above) { discard; }
-    // The ground's optical weight depends on elevation. Stranded foam is
-    // patterned separately so a dense stock cannot paint a solid white sheet.
+    // Pattern stranded foam separately from the smooth film beneath it.
     let stocks = foam_at(ground.xz, vec4(0.0), vec2(0.0)).stocks;
-    // The returned sheet may leave bubbles above the regular wave band.
-    // The surviving film fraction sets a lower bound on wetted area.
-    // Do not extend the sheen onto land beyond the deposited stock.
+    // Bubbles require wet support. Between them the last wave that
+    // covered this spot feeds the residual sheen as it drains.
     let fraction=select(0.,min(1.,stocks.y+stocks.z),residual);
     let seaward=smoothstep(seaward_fade,-0.10*row.swash,above);
-    let sheen = max(fraction,1.0 - smoothstep(fade_start, reach, above))*seaward;
+    let regular = 1.0 - smoothstep(fade_start, reach, above);
+    let coat = shore_coating(ground.xz, row.level, length(bed_normal.xz), regular);
+    let sheen = max(fraction, coat) * seaward;
     if sheen<=0. {discard;}
     let openings = foam_noise(ground.xz * vec2(0.87, 1.53));
     let porous = mix(0.10, 0.60, smoothstep(0.22, 0.76, openings));

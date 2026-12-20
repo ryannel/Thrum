@@ -15,7 +15,9 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
    and film in sun and shadow. [Short wind waves](DESIGN.md#wind-and-light-on-the-walks)
    now lose energy when wind input falls below viscous dissipation. Check
    the reflection during a change of wind and where the launch cuts through it.
-   Check the reflected mist under an off-camera
+   The surface now integrates the same attenuation on the way down and back
+   as the submerged lens. Compare the transition at the waterline and
+   check the reflected mist under an off-camera
    caster and at first light when the ridge hides the Sun. Keep speed, straight, moored and dry-hub controls.
 2. Compare tap flight and drain stops at several heights on both devices.
    Check asymmetric flooding through bottom contact, exposed ports, wake, moving
@@ -26,8 +28,11 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
    modes at chart edges, on bright crests and through the viewport boundary.
    The sea walk continues the resolved plunge onto the surveyed beach. Recheck
    [run-up and return](../../../.orchestrate/evidence/CLOUDS/crossing-light/runup/README.md)
-   with variable trains, finer spacing and oblique approach. Keep the still-water,
-   pulse, five shore gauges and device query checks. Sand drying remains open.
+   with variable trains and oblique approach. The final four cycles now use
+   [finer spacing](../../../.orchestrate/evidence/CLOUDS/crossing-light/spacing/README.md)
+   before publication. Keep the still-water,
+   pulse, five shore gauges and device query checks. Follow the film from fresh
+   swash through gravity drainage. Sediment moisture remains open.
 4. Qualify WP42–48 and WP50–51 with matched device controls. The valley recorder
    separates depth counts from timing. Compare compact depth, colour and motion
    with the rectangle through a crossing. WP37 needs the settings matrix, real-time takes,
@@ -261,7 +266,7 @@ The current [contact pass](DESIGN.md#thrown-water-spray-and-splashes-wp38) keeps
 sheet and free drops in the existing water bank. [Powered wash and surface film](DESIGN.md#whitewater)
 use the same hull dimensions and motion. The handoff to PARTICLES and the separate inspection of its
 crest spray remain open. Check a sustained run as well as a turn, from the deck and astern. Preserve
-the held-field, flat-water energy and integrated source checks in `foam_gpu`.
+the held-field, flat-water and rising-wave energy checks and the integrated source checks in `foam_gpu`.
 
 ## WP40 Breaking crests and the breaker on the beach throw spray that the wind carries, drawn as particles in place of the crest spray pass
 

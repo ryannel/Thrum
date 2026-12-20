@@ -74,6 +74,7 @@ fn water_optical_paths(
         }
     }
     var thickness = depth / max(0.08, -refracted_ray.y);
+    var descent = depth;
     var behind = vec3(0.0);
     var moved = empty_hit();
     if SEE_THROUGH_WATER && through.distance == 0.0 && (mask & GATHER_SHALLOW) != 0u
@@ -95,6 +96,7 @@ fn water_optical_paths(
     if through.distance > 0.0 {
         thickness = length(through.point - world);
         let down = max(0.0, world.y - through.point.y);
+        descent = down;
         edge_depth = min(edge_depth, down);
         behind = hit_light(through) * exp(-optics.downwelling_mirror.xyz * down);
         if moved.distance > 0.0 && any(moved.pixel != through.pixel) {
@@ -104,7 +106,12 @@ fn water_optical_paths(
             let moved_light = hit_light(moved) * exp(-optics.downwelling_mirror.xyz * moved_down);
             behind = mix(behind, moved_light, weight);
             thickness = mix(thickness, length(moved.point - world), weight);
+            descent = mix(descent, moved_down, weight);
         }
     }
-    return OpticalPaths(outgoing, behind, exp(-optics.extinction_sight.xyz * thickness), edge_depth, mirror_coverage, mirror);
+    let transmission = exp(-optics.extinction_sight.xyz * thickness);
+    let downward = min(1.0, descent / max(thickness, 1e-6));
+    let scatter = column_scatter(optics.extinction_sight.xyz, optics.downwelling_mirror.xyz,
+        downward, transmission, exp(-optics.downwelling_mirror.xyz * descent));
+    return OpticalPaths(outgoing, behind, transmission, scatter, edge_depth, mirror_coverage, mirror);
 }

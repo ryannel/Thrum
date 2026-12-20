@@ -4064,6 +4064,7 @@ thrum-water-model	section::plunge::impact::tests::swept_contact_lies_on_the_movi
 thrum-water-model	section::plunge::impact::tests::volume_is_conserved_through_the_last_fractional_step	cpu	workspace	crates/thrum-water-model/src/section/plunge/impact.rs
 thrum-water-model	section::plunge::runup::flow::tests::a_pulse_climbs_and_drains_with_only_boundary_exchange	cpu	workspace	crates/thrum-water-model/src/section/plunge/runup/flow.rs
 thrum-water-model	section::plunge::runup::flow::tests::a_sloping_dry_boundary_does_not_disturb_still_water	cpu	workspace	crates/thrum-water-model/src/section/plunge/runup/flow.rs
+thrum-water-model	section::plunge::runup::flow::tests::refinement_keeps_the_rest_shore_and_restricts_release_by_area	cpu	workspace	crates/thrum-water-model/src/section/plunge/runup/flow.rs
 thrum-water-model	section::plunge::step::tests::arc_length_motion_does_not_impart_speed	cpu	workspace	crates/thrum-water-model/src/section/plunge/step.rs
 thrum-water-model	shore::clearance::tests::skipping_deep_cells_preserves_every_half_cell_result	cpu	workspace	crates/thrum-water-model/src/shore/clearance.rs
 thrum-water	surf::sheet::tests::a_fold_sees_the_first_exit_and_the_flat_sea_has_none	cpu	workspace	crates/thrum-water/src/surf/sheet.rs
@@ -4094,6 +4095,7 @@ thrum-water-model	wind::tests::swell_cannot_be_silently_removed	cpu	workspace	cr
 thrum-water	records::recovery::tests::coherent_reconstruction_preserves_the_full_tensor_during_renewal	cpu	workspace	crates/thrum-water/src/records/recovery.rs
 thrum-water	records::recovery::tests::cubic_power_matches_subtexel_wave_sampling	cpu	workspace	crates/thrum-water/src/records/recovery.rs
 thrum-water	surf::cavity::tests::a_fold_keeps_air_beneath_the_lip_and_liquid_below_the_floor	cpu	workspace	crates/thrum-water/src/surf/cavity.rs
+thrum-water	surf::drain::tests::only_a_wet_interval_recharges_the_coating_across_the_period_boundary	cpu	workspace	crates/thrum-water/src/surf/drain.rs
 thrum-water	surf::drift::tests::bubbles_follow_the_trough_until_the_falling_jet_joins_it	cpu	workspace	crates/thrum-water/src/surf/drift.rs
 thrum-water	prepare::support::chart::tests::every_owned_hit_keeps_both_triangles_at_all_gauges	cpu	workspace	crates/thrum-water/src/prepare/support/chart/tests.rs
 thrum-water	prepare::support::chart::tests::uncertain_reach_and_joins_keep_the_rectangle	cpu	workspace	crates/thrum-water/src/prepare/support/chart/tests.rs

@@ -914,11 +914,12 @@ fn from_map(
         })
     } else {
         let update = walk_controls(&mut panel, site, edit, depth)?;
-        SkyGame::new(panel, initial, update).with_presentation_camera(move |alpha| {
+        let game = SkyGame::new(panel, initial, update).with_presentation_camera(move |alpha| {
             let mut walk = *path.lock().expect("walk");
             walk.seconds = (walk.seconds - (1.0 - f64::from(alpha)) / 60.0).max(0.0);
             walk.camera(site, &bed, &clearance)
-        })
+        });
+        crate::quality::light_scene(game, crate::quality::launch())?
     };
     let game = game
         .with_ground(None)

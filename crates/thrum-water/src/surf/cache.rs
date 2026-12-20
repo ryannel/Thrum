@@ -91,6 +91,7 @@ pub(crate) struct Cache {
     components: wgpu::Buffer,
     samples: wgpu::Buffer,
     chart: Option<cavity::Chart>,
+    coating_nodes: u32,
     work: Option<wgpu::Buffer>,
     group: wgpu::BindGroup,
     pipeline: wgpu::ComputePipeline,
@@ -158,16 +159,30 @@ impl Cache {
         let chart = section
             .filter(|_| room <= sample_limit)
             .and_then(cavity::Chart::new);
-        let usage = Usage::STORAGE | Usage::COPY_SRC;
-        let samples = if let Some(chart) = &chart {
-            let buffer = buffer(PASS, room, usage | Usage::COPY_DST);
+        // The film reads immutable bit sets beside the cavity. Preserve
+        // the old layout and regular film if the binding is already full.
+        let used = if chart.is_some() { room } else { bytes };
+        let coating = section
+            .filter(|_| distant_foam)
+            .and_then(super::drain::records)
+            .filter(|bits| used + size_of_val(bits.as_slice()) as u64 <= sample_limit);
+        let coating_bytes = coating
+            .as_ref()
+            .map_or(0, |bits| size_of_val(bits.as_slice()) as u64);
+        let coating_nodes = u32::try_from(coating_bytes / stride).expect("bounded film masks");
+        let mut usage = Usage::STORAGE | Usage::COPY_SRC;
+        if chart.is_some() || coating.is_some() {
+            usage |= Usage::COPY_DST;
+        }
+        let samples = buffer(PASS, used + coating_bytes, usage);
+        if let Some(bits) = coating {
+            queue.write_buffer(&samples, bytes, bytemuck::cast_slice(&bits));
+        }
+        if let Some(chart) = &chart {
             let records = chart.pack(section.expect("chart around strike"));
             assert_eq!(records.len() as u64, room - bytes);
-            queue.write_buffer(&buffer, bytes, &records);
-            buffer
-        } else {
-            buffer(PASS, bytes, usage)
-        };
+            queue.write_buffer(&samples, bytes + coating_bytes, &records);
+        }
         let work = measure_work.then(|| {
             buffer(
                 "surf field work counts",
@@ -243,6 +258,7 @@ impl Cache {
             count,
             dispatch_count,
             chart,
+            coating_nodes,
             shore_size,
             distant_foam,
             recorded_anchor: [0.0; 2],
@@ -253,6 +269,17 @@ impl Cache {
         self.chart
             .as_ref()
             .map_or([[0.; 4]; 2], |c| c.parameters(time))
+    }
+
+    pub(crate) fn coating_read(&self, read: &EffectAccess) -> Option<EffectAccess> {
+        (self.coating_nodes > 0).then(|| {
+            let stride = size_of::<CacheSample>() as u64;
+            let start = u64::from(self.dispatch_count) * stride;
+            EffectAccess {
+                range: start..start + u64::from(self.coating_nodes) * stride,
+                ..read.clone()
+            }
+        })
     }
 
     pub(crate) fn declare(&self, graph: &mut EffectGraph) -> EffectAccess {
@@ -268,7 +295,7 @@ impl Cache {
                 bytes: self.samples.size(),
                 usage: self.samples.usage(),
             },
-            if self.chart.is_some() {
+            if self.chart.is_some() || self.coating_nodes > 0 {
                 ResourceScope::Persistent {
                     owner: 0x7368_6565,
                     epoch: 0,
@@ -452,8 +479,17 @@ impl Cache {
         } else {
             0
         };
+        let coating = cache.map_or(0, |c| c.coating_nodes);
+        let film = if coating > 0 {
+            include_str!("drain.wgsl")
+        } else {
+            "fn shore_coating(_p:vec2<f32>, _level:f32, _sine:f32, regular:f32)->f32 {return regular;}\n"
+        };
         Self::ring_source(enabled, tidal)
-            + &format!("const CAVITY_NODES: u32 = {tail}u;\n")
+            + &format!(
+                "const CAVITY_NODES: u32 = {tail}u;\nconst COATING_NODES: u32 = {coating}u;\n"
+            )
+            + film
             + &format!("const SURF_SHORE_GRID_ENABLED: bool = {shore};\n")
             + if enabled {
                 concat!(

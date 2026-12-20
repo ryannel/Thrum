@@ -52,6 +52,27 @@ pub fn launch() -> Selection {
     LAUNCH.lock().expect("launch quality").unwrap_or_default()
 }
 
+// Use the prepared scene's contact visibility for solid receivers. The
+// mirrored view has its own projection and never samples this history.
+pub(crate) fn light_scene(
+    game: thrum_app::sky::SkyGame,
+    quality: Selection,
+) -> Result<thrum_app::sky::SkyGame, Box<dyn std::error::Error>> {
+    use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};
+    let game = game
+        .with_nightglow()
+        .with_sdr_tone_map(thrum_render::synthetic::SdrToneMap::Filmic);
+    match quality.preset() {
+        None | Some(Preset::Low | Preset::Medium) => Ok(game),
+        Some(Preset::High | Preset::Ultra) => Ok(game.with_ambient_occlusion(
+            AmbientOcclusionRequest::Radius {
+                metres: 0.6,
+                preferred: AmbientOcclusionMethod::ScreenSpace,
+            },
+        )?),
+    }
+}
+
 /// The panel's quality choice and the request it drives.
 pub(crate) struct QualityControl {
     choice: Text,

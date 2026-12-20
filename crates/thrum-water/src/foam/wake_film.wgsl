@@ -17,15 +17,27 @@ fn wake_patch(p: vec2<f32>, area: f32, footprint: f32, grain: ptr<function, vec4
     let q = p + 0.08 * vec2(a.x, b.x);
     let c = foam_grain(8.7 * q);
     let d = foam_grain(24.1 * q + 0.7 * c.x);
-    let normal = weights.x * a.yz + weights.y * b.yz + weights.z * c.yz + weights.w * d.yz;
-    let z = (sqrt(12.) * 35. / 26.) * dot(vec4(a.x,b.x,c.x,d.x) - 0.5, weights);
-    // Relative position within the occupied ranks, centred on zero.
-    // Thicker parts are brighter. Lose that contrast with resolution.
-    let rank = gaussian_lower_tail(z);
-    let thickness = 1. - 2. * min(1., rank / area);
+    // Each coarse patch has a local fill. Spread it around the zero
+    // contours of the two finer scales. This leaves narrow connected
+    // rims at low fill and joins them into sheets at high fill.
+    let noise = (sqrt(12.) * 35. / 26.) * (vec4(a.x,b.x,c.x,d.x) - 0.5) * weights;
+    let coarse = noise.x + noise.y;
+    let fine = noise.z + noise.w;
+    let residual = 1. - dot(weights.xy, weights.xy);
+    let fill = gaussian_lower_tail((film_quantile(area) - coarse) * inverseSqrt(residual));
+    let rank = abs(2. * gaussian_lower_tail(fine * inverseSqrt(residual)) - 1.);
+    let thickness = 1. - 2. * min(1., rank / max(0.0001, fill));
+    let missing = 1. - variance;
+    let face = fine * inverseSqrt(fine * fine + missing);
+    let normal = weights.x * a.yz + weights.y * b.yz + face * (weights.z * c.yz + weights.w * d.yz);
     *grain = vec4(0.78 * normal, variance * thickness, 1.);
     if area >= 1. { return 1.; }
-    return gaussian_lower_tail((film_quantile(area) - z) * inverseSqrt(1. - variance));
+    // Both tails count here. Integrate the unresolved fine variation
+    // over the central interval containing exactly the local fill.
+    let half_width = film_quantile(0.5 + 0.5 * fill) * sqrt(residual);
+    let gain = inverseSqrt(missing);
+    return gaussian_lower_tail((half_width - fine) * gain)
+         - gaussian_lower_tail((-half_width - fine) * gain);
 }
 
 fn wake_lace(point: vec2<f32>, stocks: vec4<f32>, current: vec2<f32>, footprint: f32,
