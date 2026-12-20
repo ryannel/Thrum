@@ -150,6 +150,10 @@ name = "atmosphere_cost"
 required-features = ["proving"]
 
 [[example]]
+name = "lighting_cost"
+required-features = ["proving"]
+
+[[example]]
 name = "exit_sweep"
 required-features = ["proving"]
 
