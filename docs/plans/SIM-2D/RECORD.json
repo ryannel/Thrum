@@ -1154,7 +1154,33 @@
         "task": "Return SIM-2D WP13 to the build queue: its reason for parking is settled. WP10's trial of the 2D body calls is Done (rev",
         "at": "2026-12-20T11:28:15Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "8fb0d44063307bfe0ebfd0a0068bc1c0aec3dc98",
+        "checked": "8fb0d44063307bfe0ebfd0a0068bc1c0aec3dc98",
+        "at": "2026-12-20T19:07:33Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.179.0-alpha.5.1",
+        "path": "headless",
+        "usage": {
+          "input": 140087,
+          "cached": 16684824,
+          "output": 23441,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 140087,
+          "cached": 16684824,
+          "output": 23441,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
