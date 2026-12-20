@@ -3,7 +3,7 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GAME-UI/design-review.md",
-    "commit": "b9f377937942bb41a7877f3add61d73a506e8e7b",
+    "commit": "9c06053e4404544050a7217b07b90c3a5ab74efc",
     "hash": "6ca491e1c5809c29278b89763156042efb5473b1528eed7918f1ec4072d0187b",
     "by": "review",
     "host": "codex",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 33522,
-      "cached": 510871,
-      "output": 2060,
+      "input": 22817,
+      "cached": 148138,
+      "output": 1350,
       "turns": 1
     },
-    "at": "2026-12-20T18:28:14Z"
+    "at": "2026-12-20T18:31:42Z"
   },
   "work_packages": {
     "WP1": {
@@ -1471,6 +1471,29 @@
         "turns": 1
       },
       "at": "2026-12-20T00:31:13Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-UI/design-review-3.md",
+      "commit": "b9f377937942bb41a7877f3add61d73a506e8e7b",
+      "hash": "6ca491e1c5809c29278b89763156042efb5473b1528eed7918f1ec4072d0187b",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 33522,
+        "cached": 510871,
+        "output": 2060,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:28:14Z"
     }
   ]
 }
