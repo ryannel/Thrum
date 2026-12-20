@@ -1612,7 +1612,37 @@
     },
     "WP13": {
       "definitions": "eccc6b39d1643590f2c5cb641da52dfd5ecd40649553bb5ab41866b06299d32b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "be10a72083366f3634cd72a1e825d796dd7ca336",
+          "review": ".orchestrate/evidence/RENDER-2D/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "pass",
+            "WP13.4": "pass",
+            "WP13.5": "pass"
+          },
+          "summary": "WP13 passes. I built be10a7208 myself and every item held on its real target: the eight headless `lights::` tests, the Metal device test (my own captures), the Chrome WebGPU record (my own run through engine capture), and the outside platformer made with the installed tool, checked, tested and shot on offscreen Metal. The code keeps one owner for each kind of light state. Four Suggestions remain, the most useful being a sentence in the lights chapter that says the opposite of what `ShownLight::strength` does.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 174961,
+            "cached": 8657629,
+            "output": 40081,
+            "cost_usd": 3.932282,
+            "turns": 1
+          },
+          "at": "2026-12-20T05:36:28Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
@@ -1646,6 +1676,13 @@
           "turns": 9,
           "cost_usd": 16.866967
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "be10a72083366f3634cd72a1e825d796dd7ca336",
+        "review": ".orchestrate/evidence/RENDER-2D/WP13-review.md",
+        "checked": "ea706ce3b4212494218f82ba76d0ac46413283da",
+        "at": "2026-12-20T05:36:28Z"
       }
     },
     "WP14": {

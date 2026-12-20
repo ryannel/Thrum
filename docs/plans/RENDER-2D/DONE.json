@@ -1113,7 +1113,7 @@
     {
       "id": "WP13",
       "name": "A game maker makes a scene night with one line and a lamp with one component: lamps a rule lights, a flicker, a flash and a glow that stays bright, on the Mac and in Chrome, taught by a chapter of the book",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Each call does in submitted pixels what the design's mechanism 10 says, on both targets, and reads as one more look beside Sprite: one line on the scene for the dark, one component for a lamp. Godot's PointLight2D with CanvasModulate and Unity's Light2D say what a game maker expects to write. The story game's ENGINE-FEEDBACK entry 3 says what one looked for.",
       "items": [
         {
@@ -1123,8 +1123,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP13/wp13.1-cpu.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP13-review.md"
         },
         {
           "id": "WP13.2",
@@ -1134,8 +1134,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP13/metal/readings.txt",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP13-review.md"
         },
         {
           "id": "WP13.3",
@@ -1145,8 +1145,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP13/chrome-webgpu/readings.txt",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP13-review.md"
         },
         {
           "id": "WP13.4",
@@ -1156,8 +1156,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP13/outside/readings.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP13-review.md"
         },
         {
           "id": "WP13.5",
@@ -1166,8 +1166,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP13/WP13.5-answer.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP13-review.md"
         }
       ],
       "failed_reviews": 0,
