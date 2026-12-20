@@ -1685,7 +1685,10 @@ fn surface_pipelines(
             "fn water_at_lens(_pixel: vec2<i32>) -> bool {return false;}"
         };
         diagnostic(
-            &(medium.to_owned() + include_str!("foam/bow.wgsl") + include_str!("crest_spray.wgsl")),
+            &(medium.to_owned()
+                + include_str!("foam/section.wgsl")
+                + include_str!("foam/bow.wgsl")
+                + include_str!("crest_spray.wgsl")),
             SurfaceDraw::Spray,
         )
     });
@@ -2047,7 +2050,8 @@ fn shader_source(
                 include_str!("foam/lace.wgsl").into()
             };
             foam.sample_source() + if pattern {include_str!("foam/appearance_bindings.wgsl")} else {include_str!("foam/procedural.wgsl")}
-                + concat!(include_str!("foam/noise.wgsl"), include_str!("foam/appearance.wgsl"))
+                + concat!(include_str!("foam/noise.wgsl"), include_str!("foam/wash.wgsl"),
+                    include_str!("foam/wake_film.wgsl"), include_str!("foam/appearance.wgsl"))
                 + &lace
                 + include_str!("foam/film.wgsl")
                 + include_str!("foam/agitation.wgsl")
@@ -2058,7 +2062,7 @@ fn shader_source(
              fn foam_agitation(_p:vec2<f32>, _current:vec2<f32>, _size:f32, _power:f32)->vec3<f32> {return vec3(0.);}
              fn opposing_foam(_p:vec3<f32>, _level:f32)->vec3<f32> {return vec3(0.);}
              fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _material:vec3<f32>, _r: SurfaceRow, _dx: vec2<f32>, _dy: vec2<f32>, _d: f32,
-                 _face: f32, _incline: f32, _folded: bool, _distant: f32, _grain:ptr<function,vec2<f32>>) -> vec4<f32> { return vec4(0.0); }")
+                 _face: f32, _incline: f32, _folded: bool, _distant: f32, _grain:ptr<function,vec4<f32>>) -> vec4<f32> { return vec4(0.0); }")
                 .into()
         },
     )

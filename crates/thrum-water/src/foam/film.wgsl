@@ -39,7 +39,7 @@
             lace *= mix(1.0, froth, on_sheet);
         }
     }
-    return vec4(air, max(lace, front), fresh_share(sample.stocks), stocks.w);
+    return vec4(air, max(mix(lace, wake, wet), front), fresh_share(sample.stocks), stocks.w);
 }
 
 @group(1) @binding(0) var shore_depth: texture_depth_2d;

@@ -139,7 +139,7 @@ fn foam_grain(p:vec2<f32>)->vec3<f32>{
 }
 
 fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprint:f32,
-        active_face:f32,grain:ptr<function,vec2<f32>>)->f32 {
+        active_face:f32,grain:ptr<function,vec4<f32>>)->f32 {
     let fraction=1.0-(1.0-clamp(stocks.y+stocks.z,0.,1.))*exp(-active_face*stocks.x);
     if fraction<=0.0001 || fraction>=0.999 {return fraction;}
     // For smoothstep-filtered uniform noise, sigma=(26/35)/sqrt(12).
@@ -187,7 +187,7 @@ fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprin
         diameter*=scale;
     }
     // Give a fully resolved isotropic bubble field unit mean square slope.
-    *grain=normal*(1.8345*active_face);
+    *grain=vec4(normal*(1.8345*active_face),0.,0.);
     return gaussian_lower_tail((film_quantile(local)-inv_sigma*mean)*inverseSqrt(1.-variance));
 }
 
@@ -203,7 +203,7 @@ fn opposing_foam(p:vec3<f32>,level:f32)->vec3<f32> {
 }
 
 fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: SurfaceRow, dx: vec2<f32>, dy: vec2<f32>, jacobian: f32,
-    face: f32, incline: f32, folded: bool, distant: f32, grain:ptr<function,vec2<f32>>) -> vec4<f32> {
+    face: f32, incline: f32, folded: bool, distant: f32, grain:ptr<function,vec4<f32>>) -> vec4<f32> {
     let footprint = max(length(dx), length(dy));
     let shape = water.crest_now;
     let support = select(crest_weight(rest, row.level - row.bed, row.gains.x, shape), 0.0, SURF_CACHE_ENABLED);
@@ -297,8 +297,28 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: Surf
             shallow * mix(1.0, 0.55, shore_mix)), SURF_CACHE_ENABLED);
         stocks = vec4(stocks.x, cover, stocks.w);
     }
-    // The stern ribbon carries submerged air alongside fresh film. In
-    // the densest part, water shows between pockets of surface churn.
+    // Submerged air gathers in clouds of bubbles. Its stock is smooth across a
+    // trail, so tinting by it directly gives a pale band with ruled sides.
+    // Modulating the stock by world-space clouds before the tint lets the
+    // pale water's edge wander in and out across a metre or two.
+    let clouds = 0.62 * foam_noise(point.xz * vec2(0.47, 0.58) + 31.0)
+        + 0.38 * foam_noise(point.xz * vec2(1.31, 1.12) - 17.0);
+    let air = stocks.x * smoothstep(0.06, 0.42, stocks.x * mix(0.30, 1.70, clouds))
+        * (1.0 - 0.87 * shape.anchor_gain.w * smoothstep(5.0, 22.0, row.level - row.bed));
+    var wake = 0.;
+    var wet = 0.;
+    if !SURF_CACHE_ENABLED && row.track.w == 0. && pattern_side() <= 1u {
+        wet = smoothstep(0.002, 0.021, sample.stocks.w);
+        if wet > 0. {
+            wake = wake_lace(point.xz, sample.stocks, row.current, footprint, grain);
+            if wet == 1. {
+                return vec4(air, wake, fresh_share(sample.stocks), stocks.w);
+            }
+            *grain *= wet;
+        }
+    }
+    // The swash, authored ranks and tracked river patterns carry their
+    // own breakup. Fade into that response at the edge of a slick.
     let churn = max(smoothstep(0.010, 0.10, stocks.w),
         smoothstep(0.05, 0.36, stocks.x) * (1.0 - smoothstep(0.0, 5.0, length(foam_settings.time_wind.zw))));
     if churn > 0.0 {
@@ -308,11 +328,3 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: Surf
         stocks = vec4(stocks.x, stocks.y * mix(1.0, porous, churn),
             stocks.z * mix(1.0, porous, churn), stocks.w);
     }
-    // Submerged air gathers in clouds of bubbles. Its stock is smooth across a
-    // trail, so tinting by it directly gives a pale band with ruled sides.
-    // Modulating the stock by world-space clouds before the tint lets the
-    // pale water's edge wander in and out across a metre or two.
-    let clouds = 0.62 * foam_noise(point.xz * vec2(0.47, 0.58) + 31.0)
-        + 0.38 * foam_noise(point.xz * vec2(1.31, 1.12) - 17.0);
-    let air = stocks.x * smoothstep(0.06, 0.42, stocks.x * mix(0.30, 1.70, clouds))
-        * (1.0 - 0.87 * shape.anchor_gain.w * smoothstep(5.0, 22.0, row.level - row.bed));

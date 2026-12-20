@@ -10,8 +10,8 @@ fn bow_section(hull: FoamHull, lane: u32) -> Bow {
     let side = select(-1.0, 1.0, (lane & 1u) != 0u) * vec2(-axis.y, axis.x);
     let extent = hull.extent_rate.xy;
     let x = 1.0 - f32(lane / 2u) / f32(BOW_STATIONS - 1u);
-    let z = 1.0 - x * x * x;
+    let shape = hull_section(extent, x);
     let origin = hull.location_axis.xy - bitcast<f32>(foam_settings.window.w) * hull.velocity.xy;
-    let point = origin + axis * (x * extent.x) + side * (z * extent.y);
-    return Bow(point, normalize(3.0 * x * x * extent.y * axis + extent.x * side));
+    let point = origin + axis * (x * extent.x) + side * shape.x;
+    return Bow(point, normalize(shape.y * axis + side));
 }

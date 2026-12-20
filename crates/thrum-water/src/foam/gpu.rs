@@ -153,6 +153,16 @@ fn buffer(device: &DeviceSite, label: &str, size: u64, usage: wgpu::BufferUsages
     })
 }
 
+fn wave_birth_source(waves: bool) -> &'static str {
+    if waves {
+        include_str!("wave_births.wgsl")
+    } else {
+        "fn foam_wave(_point: vec2<f32>, _gains: vec4<f32>, _spacing: f32) -> FilteredWave {
+        return FilteredWave(0.0, vec3(1.0, 0.0, 1.0), vec2(0.0));
+     }\n"
+    }
+}
+
 fn transport_source(river: bool, plunge: bool) -> String {
     let (prepare, finish) = if river {
         (
@@ -436,15 +446,12 @@ impl Foam {
             + &crate::flow::carriage_source(flow.is_some())
             + &shore
             + include_str!("../crest_map.wgsl")
+            + include_str!("section.wgsl")
+            + include_str!("wash.wgsl")
+            + include_str!("sweep.wgsl")
             + include_str!("births.wgsl")
             + include_str!("noise.wgsl")
-            + if waves {
-                include_str!("wave_births.wgsl")
-            } else {
-                "fn foam_wave(_point: vec2<f32>, _gains: vec4<f32>, _spacing: f32) -> FilteredWave {
-                    return FilteredWave(0.0, vec3(1.0, 0.0, 1.0), vec2(0.0));
-                 }\n"
-            }
+            + wave_birth_source(waves)
             + &transport_source(flow.is_some(), plunge_births.is_some())
             + include_str!("step.wgsl");
         if spray && !shore_spray {

@@ -244,6 +244,12 @@ After WP36 and WP37 land:
 
 [Design](DESIGN.md#thrown-water-spray-and-splashes-wp38)
 
+The current [contact pass](DESIGN.md#thrown-water-spray-and-splashes-wp38) keeps the attached
+sheet and free drops in the existing water bank. [Powered wash and surface film](DESIGN.md#whitewater)
+use the same hull dimensions and motion. The handoff to PARTICLES and the separate inspection of its
+crest spray remain open. Check a sustained run as well as a turn, from the deck and astern. Preserve
+the held-field, flat-water energy and integrated source checks in `foam_gpu`.
+
 ## WP40 Breaking crests and the breaker on the beach throw spray that the wind carries, drawn as particles in place of the crest spray pass
 
 Remove the crest spray pass only if WP40.2's second point passes; otherwise keep it and end `BLOCKED` with

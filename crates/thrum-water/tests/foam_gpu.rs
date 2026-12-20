@@ -322,6 +322,7 @@ fn bow_cadence(f: &mut Fixture) {
     f.draw(14);
     contacts.post_with_propellers(16, [(hull, Some(shaft))]);
     f.draw(16);
+    bow_flux(f, hull);
     let joined = attached(f);
     assert_eq!(joined.len(), 32);
     // Flat water at rest. The two sides kick outwards, meet at the
@@ -345,6 +346,40 @@ fn bow_cadence(f: &mut Fixture) {
         attached(f).is_empty(),
         "unpowered hull kept an attached sheet"
     );
+}
+
+// The fine bank is empty before the first powered step. Invert the
+// saturating birth to integrate the source in square metres per second.
+// Submerged air, wave breaking and the stern jet cannot create a fresh
+// surface patch at this bow during the same step.
+fn bow_flux(f: &Fixture, hull: thrum_water::foam::Hull) {
+    let (w, cells) = f.foam_parcels();
+    let [x0, z0] = w.origins[0][0].map(f64::from);
+    let spacing = f64::from(w.spacing[0]);
+    let dt = 2. * Fixture::STEP.as_secs_f64();
+    let mut film = [0.; 2];
+    let mut sweep = [0.; 2];
+    for j in 0..w.active_side {
+        let z = z0 + (f64::from(j) + 0.5) * spacing;
+        let side = usize::from(z > 0.);
+        for i in 0..w.active_side {
+            let x = x0 + (f64::from(i) + 0.5) * spacing + 0.5 * dt * f64::from(hull.velocity[0]);
+            if !(0. ..=f64::from(hull.extent[0])).contains(&x) {
+                continue;
+            }
+            let [stocks, movement] = cells[(j * w.side + i) as usize];
+            let flux = -(-f64::from(stocks[1])).ln_1p() * spacing.powi(2) / dt;
+            film[side] += flux;
+            sweep[side] += flux * f64::from(movement[1]) * spacing / dt;
+        }
+    }
+    let per_side = 0.60 * f64::from(hull.drag_power) / (320. * 3. * 2.);
+    for side in 0..2 {
+        // Eight cells along the forebody bound the quadrature error.
+        assert!((film[side] / per_side - 1.).abs() < 0.14, "births {film:?}");
+        let sign = if side == 0 { -1. } else { 1. };
+        assert!(sign * sweep[side] > film[side] * 0.2, "sweep {sweep:?}");
+    }
 }
 
 #[test]

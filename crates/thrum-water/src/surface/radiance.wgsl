@@ -123,10 +123,20 @@
         // projected sunlight differ from the irradiance in a deep column.
         if whitewater.y>0.0 {
             var film_normal=n;
-            if PLUNGING_SURF && dot(grain,grain)>0.0 {
+            if dot(grain.xy,grain.xy)>0.0 {
                 film_normal=normalize(n-grain.x*frame[0]-grain.y*frame[2]);
             }
             let film=environment_diffuse(film_normal)+foam_beam*max(0.,dot(film_normal,l));
-            light=mix(light,film*froth(whitewater.z),whitewater.y);
+            let diffuse = film * froth(whitewater.z) * (1. + 0.40 * grain.z);
+            var layer = diffuse;
+            if grain.w > 0. {
+                // A wet patch can reflect the boat as well as the sky.
+                // Reuse the filtered path. The whole interface bounds
+                // the specular energy that survives the bubble layer.
+                let single = water_fresnel(abs(dot(film_normal, v)));
+                let share = grain.w * min(1., 0.38 * single / max(0.05, fresnel));
+                layer = (1. - share * fresnel) * diffuse + share * paths.reflected;
+            }
+            light = mix(light, layer, whitewater.y);
         }
     }

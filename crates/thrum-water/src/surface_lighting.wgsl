@@ -53,7 +53,8 @@
         }
     }
     var whitewater=vec4(0.0);
-    var grain=vec2(0.0);
+    // Resolved bubble slopes, relative thickness and wet reflection share.
+    var grain=vec4(0.0);
     if FOAM_ENABLED {
         if SURF_CACHE_ENABLED && input.surf_weight > 0.0 {
             // The power input varies smoothly between the mesh nodes, but

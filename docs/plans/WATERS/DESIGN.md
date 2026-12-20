@@ -2181,6 +2181,36 @@ step owns saturation, diffusion, transport limits and decay. The pressure solver
 This is a local model for the surface manifestation of a propeller. It does not resolve blade swirl,
 the return current or reaction on the hull a second time.
 
+**Flow along a powered hull.** The contact source uses the bow sheet's waterline and a fuller
+run aft. In half lengths x, half-width divided by half-beam B is 1 − x³ forward of midships and
+1 − 0.19 x² aft. In the hull frame remove relative normal flow close to that curve and keep the
+tangential component. A patch at the boundary can then travel down the side. The two streams leaving
+the transom contract toward the shaft over a few beams. This approximation moves the four stocks.
+It cannot change the bulk velocity returned by a query or the force on a craft.
+
+Let A be half length, U forward and V sideways relative speed. Over a metre of the forebody, normal
+sweep is the positive part of `3 B x² U / A ± V` on each side. The integral on both sides is bounded
+by `2 B max(0, U) + A |V|`. Dividing by this bound places at most one third of the dissipated drag
+power across the two bow quarters. Two normalised Gaussian streams with exponential decay leave the
+transom with another eighth of that power between them. The estimates use the same conversion as
+propeller wash. The two fractions are model choices. The relative velocity, extent, applied thrust
+and drag are supplied by the body. The earlier speed-squared ring remains for unpowered contacts.
+Foam already afloat keeps its history through a change in power.
+
+**Light on disturbed film.** In a slick the former breakup multiplied down the area several times.
+Give a procedural patch on ordinary water the transported sum of fresh and aged area instead. Four
+scales of filtered noise split that area by rank. At the pixel footprint, integrate out unresolved
+variance with the conditional normal model of swash. The same field supplies the orientation and a
+bounded thickness variation relative to the occupied ranks. Two readings follow current, wind drift
+and the near-field jet, each renewing at zero weight. Fade back to the ordinary pattern at the slick's
+edge. A chart tracking a bend, a breaking sheet and a ranked photograph retain their own coordinates.
+
+[Dierssen's field observations](https://www.frontiersin.org/journals/earth-science/articles/10.3389/feart.2019.00014/full)
+motivate the existing thick and thin reflectances. A wet patch also returns part of the actual
+reflected path, including a reflected hull. The interface bounds that term. Reduce diffuse light
+by the same share. The angular share, 0.8 s renewal period, band sizes and thickness variation are
+approximations. Local relief changes light without changing the mean level seen by buoyancy.
+
 **Shore births with surf.** Book each layer's loss across the depth limit on wet support as in WP7.5, using
 the transformed long-wave power as the long layer's input to the limit. The short layers keep their
 distributed births. Long-wave loss also feeds distributed births at its wet source cells wherever that wave
