@@ -361,7 +361,7 @@
     {
       "id": "WP20",
       "name": "A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "Red Dead Redemption 2's Tall Trees forest floor and Mount Shann approach for close grass tufts, understory and shadows in motion; Horizon Forbidden West's trail-to-skyline forest for mid-to-far crown crossovers.",
       "items": [
