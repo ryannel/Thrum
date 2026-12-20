@@ -384,3 +384,10 @@
 - 2026-12-20 WP26 design review, Must Fix 2. WP26.1 requires a half-resolution mip on a large square chart.
   A checkerboard distinguishes filtering from point sampling. A second fill checks that neighbouring values
   stay out through every declared level. Small charts can still stop earlier.
+
+- 2026-12-20 WP25 adds an explicit cook for named, axis-aligned solid cuboids and a neighbouring bond
+  file. The caller keeps the content address and opens it through thrum-asset. WP25.1 passed on Mac CPU
+  for a six-block wall and four planks on two supports, including intact mass and centre, byte stability
+  and named refusals. WP25.2 matched all seven ordinary product hashes captured before the change.
+  Proof is in [.orchestrate/evidence/CONTENT-LOOP/WP25](../../../.orchestrate/evidence/CONTENT-LOOP/WP25/).
+  DYNAMICS-3D WP12 owns breaking at runtime.

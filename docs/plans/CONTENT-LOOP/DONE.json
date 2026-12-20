@@ -745,8 +745,8 @@
             "rust-toolchain.toml",
             "crates/thrum-sim3d/"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP25/WP25.1.log"
         },
         {
           "id": "WP25.2",
@@ -763,8 +763,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP25/WP25.2.log"
         }
       ],
       "failed_reviews": 0,
