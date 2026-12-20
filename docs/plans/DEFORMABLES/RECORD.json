@@ -1,6 +1,28 @@
 {
   "module": "DEFORMABLES",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/DEFORMABLES/design-review.md",
+    "commit": "76d0a06488bd92f437d432e4691919610fbe7238",
+    "hash": "ce4ee953b9866e86f1444d1be163fdc237ff36d950d9789bfc90fbf62719ed58",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "path": "headless",
+    "usage": {
+      "input": 39758,
+      "cached": 410450,
+      "output": 2996,
+      "turns": 1
+    },
+    "at": "2026-12-20T18:54:01Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "d39257a9a2d561b2d64ac780f0521e1ccece26bc70ad1dc0ccba89ccab3b6ae2",
