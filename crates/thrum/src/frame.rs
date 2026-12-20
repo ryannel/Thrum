@@ -916,8 +916,8 @@ pub(crate) struct ScreenState {
     pub(crate) submitted_camera_character: Option<crate::Entity>,
     /// The character the rig followed in the last drawn picture.
     pub(crate) drawn_camera_character: Option<crate::Entity>,
-    /// The next picture lands the rig on its target: it has no screen time
-    /// of its own to ease over, as a trace's picture of a windowless recording.
+    /// The next picture lands the rig on its target, as a shot's picture,
+    /// which stands alone with no picture before it in its run.
     pub(crate) snap_camera: bool,
 }
 

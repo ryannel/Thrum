@@ -544,6 +544,7 @@ fn shot(
         wait_frames(&mut offscreen)?;
     }
     offscreen.enable_capture(1)?;
+    offscreen.host().world().snap_camera();
     let report = offscreen.step_at(Duration::from_millis(750))?;
     if !report.submitted || (report.tick != target && !offscreen.host().world().paused()) {
         return Err(format!("shot was not submitted at tick {target}: {report:?}").into());

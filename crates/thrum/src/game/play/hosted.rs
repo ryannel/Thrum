@@ -1271,6 +1271,13 @@ impl World {
         }
     }
 
+    /// Land the next picture on the camera's target with no ease: a shot's
+    /// picture stands alone, with no picture before it in its run.
+    #[cfg(target_os = "macos")]
+    pub(super) fn snap_camera(&self) {
+        self.game.borrow_mut().screen.snap_camera = true;
+    }
+
     pub(super) fn witness(&self) -> serde_json::Value {
         let game = self.game.borrow_mut();
         let state = &game.authority.state;
