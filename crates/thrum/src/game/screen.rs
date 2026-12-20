@@ -99,21 +99,26 @@ impl TestGame {
         }
     }
 
-    /// Consume this tick's events before another step can replace them. Advance
-    /// the camera and start effect lifetimes even when no GPU picture is due.
+    /// The host draws the last tick of a batch. If another tick comes first,
+    /// consume the previous tick's events and start its effect lifetimes here.
     #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-    pub(super) fn sample_offscreen_tick(&mut self, extent: [u32; 2]) -> Result {
-        if !self.publish_screen_page() {
-            return Err(crate::Error::invalid(
-                "screen",
-                "no current publication is available",
-            ));
-        }
-        let dt = crate::Num::ratio(1, u64::from(self.authority.program.rate())).float();
-        self.draw_sample(dt, Some(1.0), Some(extent.map(|v| v as f32)))?;
-        self.submit_screen_picture();
-        if let Some(link) = &mut self.dev_link {
-            link.sampled_tick = true;
+    pub(super) fn finish_offscreen_tick(&mut self) -> Result {
+        let Some(link) = &mut self.dev_link else {
+            return Ok(());
+        };
+        let Some(extent) = link.offscreen_extent else {
+            return Ok(());
+        };
+        let dt = std::mem::take(&mut link.pending_screen_dt);
+        if dt > 0.0 {
+            if !self.publish_screen_page() {
+                return Err(crate::Error::invalid(
+                    "screen",
+                    "no current publication is available",
+                ));
+            }
+            self.draw_sample(dt, Some(1.0), Some(extent.map(|v| v as f32)))?;
+            self.submit_screen_picture();
         }
         Ok(())
     }

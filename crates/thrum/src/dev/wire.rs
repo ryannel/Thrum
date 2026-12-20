@@ -243,7 +243,7 @@ pub(crate) struct Connection {
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) offscreen_extent: Option<[u32; 2]>,
     #[cfg(all(feature = "play", target_os = "macos"))]
-    pub(crate) sampled_tick: bool,
+    pub(crate) pending_screen_dt: f32,
     /// Frame costs of pictured submissions, while an agent asks for them.
     pub(crate) costs: super::costs::Recorder,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -284,7 +284,7 @@ impl Connection {
             #[cfg(all(feature = "play", target_os = "macos"))]
             offscreen_extent: None,
             #[cfg(all(feature = "play", target_os = "macos"))]
-            sampled_tick: false,
+            pending_screen_dt: 0.0,
             costs: super::costs::Recorder::default(),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_content: None,

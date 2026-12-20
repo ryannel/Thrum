@@ -1232,6 +1232,8 @@ impl TestGame {
     /// # Errors
     /// A rule or transition refused the tick.
     pub fn step(&mut self) -> Result {
+        #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+        self.finish_offscreen_tick()?;
         self.candidate
             .level_cache
             .discard_before(self.history.oldest_tick());
@@ -1317,6 +1319,13 @@ impl TestGame {
         #[cfg(feature = "dev")]
         if samples_dev_actions {
             self.count_dev_action_tick();
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            if let Some(link) = &mut self.dev_link
+                && link.offscreen_extent.is_some()
+            {
+                link.pending_screen_dt =
+                    crate::Num::ratio(1, u64::from(self.authority.program.rate())).float();
+            }
         }
         self.inputs.commands.clear();
         self.pending_commands.clear();
@@ -1344,15 +1353,6 @@ impl TestGame {
         );
         if let Some(input) = recorded {
             self.record_commit(input)?;
-        }
-        #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-        if samples_dev_actions
-            && let Some(extent) = self
-                .dev_link
-                .as_ref()
-                .and_then(|link| link.offscreen_extent)
-        {
-            self.sample_offscreen_tick(extent)?;
         }
         Ok(())
     }

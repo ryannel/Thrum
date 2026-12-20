@@ -1123,6 +1123,18 @@ impl TestGame {
         }
     }
 
+    // With no display each tick supplies one interval. Reading the same
+    // tick again advances neither effects nor shader clocks.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    fn picture_dt(&mut self, display: f32) -> f32 {
+        if let Some(link) = &mut self.dev_link
+            && link.offscreen_extent.is_some()
+        {
+            return std::mem::take(&mut link.pending_screen_dt);
+        }
+        display
+    }
+
     fn presentation_paused(&self) -> bool {
         self.frozen_trace() || self.authority.state.paused()
     }
@@ -2077,18 +2089,10 @@ impl Source {
         {
             game.screen.session.ticket_copy_result = Some(written);
         }
-        // A trace or an offscreen tick already evaluated the frame functions.
-        // Reuse that draw once, then leave the clock still until another tick.
-        #[cfg(all(feature = "dev", target_os = "macos"))]
-        let (dt, sampled) = match &mut game.dev_link {
-            Some(link) if link.offscreen_extent.is_some() => {
-                (0.0, std::mem::take(&mut link.sampled_tick))
-            }
-            _ => (dt, false),
-        };
-        #[cfg(not(all(feature = "dev", target_os = "macos")))]
-        let sampled = false;
-        if !game.frozen_trace() && !sampled {
+        // A trace already evaluated its frame functions.
+        if !game.frozen_trace() {
+            #[cfg(all(feature = "dev", target_os = "macos"))]
+            let dt = game.picture_dt(dt);
             game.draw_sample(dt, Some(alpha), Some(extent))
                 .map_err(|error| error.to_string())?;
         }
