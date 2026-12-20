@@ -1148,7 +1148,93 @@
     },
     "WP13": {
       "definitions": "e64b3e7ff4e18689c1d9b1c5e5158ee4068e34d861825c62023f66ab7e49d880",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "7c77a77f9e027ffbe77eb75cd8a7e2c3156f463b",
+          "review": ".orchestrate/evidence/SIM-2D/WP13-review.md",
+          "items": {
+            "WP13.1": "fail",
+            "WP13.2": "pass",
+            "WP13.3": "fail",
+            "WP13.4": "pass",
+            "WP13.5": "pass",
+            "WP13.6": "fail",
+            "WP13.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "Teleporting a support leaves its island suspended",
+              "item": "WP13.1",
+              "repeat": false
+            },
+            {
+              "name": "Removing a level support can keep its contact alive",
+              "item": "WP13.1",
+              "repeat": false
+            },
+            {
+              "name": "Adding a solid misses a sleeping island",
+              "repeat": false
+            },
+            {
+              "name": "Component edits bypass the body and collider invariant",
+              "repeat": false
+            },
+            {
+              "name": "A rule can change scene sub-steps",
+              "repeat": false
+            },
+            {
+              "name": "The test screen does not report the rolling sprite's pose",
+              "item": "WP13.1",
+              "repeat": false
+            },
+            {
+              "name": "Hard hits leave original rocks intact",
+              "item": "WP13.3",
+              "repeat": false
+            },
+            {
+              "name": "A copied body keeps the source collider's mass at spawn",
+              "item": "WP13.1",
+              "repeat": false
+            },
+            {
+              "name": "Ended can lose the contact point and normal",
+              "item": "WP13.1",
+              "repeat": false
+            },
+            {
+              "name": "The rolling rock's turn marker blinks out",
+              "item": "WP13.6",
+              "repeat": false
+            },
+            {
+              "name": "Hard-struck medium rocks remain whole on screen",
+              "item": "WP13.6",
+              "repeat": false
+            }
+          ],
+          "summary": "WP13 fails because a sleeping crate can hang in midair after its support is teleported or removed, and ordinary component edits can separate a body's shape from its collider. The retained simulation agrees across all three targets, but medium rocks survive hard hits and the turn markers blink out during rolling.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.179.0-alpha.5.1",
+          "path": "headless",
+          "usage": {
+            "input": 207407,
+            "cached": 18247640,
+            "output": 25174,
+            "turns": 1
+          },
+          "at": "2026-12-20T19:34:42Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Return SIM-2D WP13 to the build queue: its reason for parking is settled. WP10's trial of the 2D body calls is Done (rev",
