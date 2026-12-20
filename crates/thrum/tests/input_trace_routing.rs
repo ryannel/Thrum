@@ -560,7 +560,9 @@ fn port() -> Game {
             scene.each_frame(book);
         })
         .scene(|scene: &mut Scene<Harbour>| {
-            scene.each_frame(|mut ui: Ui<'_>| ui.text("Welcome ashore"));
+            scene.each_frame(|mut ui: Ui<'_>| {
+                ui.text("Welcome ashore");
+            });
         })
 }
 
