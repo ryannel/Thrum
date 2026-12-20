@@ -249,7 +249,7 @@
     {
       "id": "WP21",
       "name": "Dappled sunlight under a canopy stays continuous across centimetre steps and turns on Mac and Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -271,7 +271,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --no-tests=fail -E 'test(/foliage_radial_canopy_casters/)'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP21/ (check: 7 foliage_radial_canopy_casters CPU guards pass on mac-metal; LOG 2026-12-20)"
+          "evidence": ".orchestrate/evidence/VEGETATION/WP21/ (check: 7 foliage_radial_canopy_casters CPU guards pass on mac-metal; LOG 2026-12-20)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP21-review.md"
         },
         {
           "id": "WP21.2",
@@ -280,7 +282,9 @@
           "ask": "1. Does any foliage band or impostor staging path still read planar clip.w = (view_proj * pivot).w instead of 3D radial distance |world_pivot - eye|, or clear off-camera Sun-caster hysteresis when !in_view? Both answers must be no. 2. Across 2-6 cm forward/reverse steps and pure yaw rotation at a fixed eye on Mac Metal and Chrome WebGPU, do staged caster counts and canopy-floor shadow coverage stay free of step discontinuities?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP21/verify.py (gpu-proof.json, device-prefix.log, record.json, cost.json, ask.md)"
+          "evidence": ".orchestrate/evidence/VEGETATION/WP21/verify.py (gpu-proof.json, device-prefix.log, record.json, cost.json, ask.md)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP21-review.md"
         },
         {
           "id": "WP21.3",
@@ -288,7 +292,9 @@
           "target": "mac-metal",
           "inspect": "On mac-metal, watch the T2 realtime slow exploratory walk, centimetre back-and-forth nudge and stationary-eye look-around under the Thrum-owned conifer canopy, and compare the full-resolution T2 fixed 6 cm step pairs (0 cm, +6 cm, +12 cm and return, beside the pre-fix reproduction). 1. Seen in motion during free exploration, does dappled sunlight across the forest floor hold with the natural stability of Red Dead Redemption 2's Tall Trees and Mount Shann canopy shade? 2. Across 6 cm steps forward, backward and sideways, do branch shadows on the ground ahead stay continuous with no sudden pool of sunlight switching on or off? 3. As the camera turns in place under the canopy, do overhead tree shadows on the floor hold completely steady without popping or shifting detail?",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP21/inspection.md (mac-metal/{before,after}: fixed-poses.png, nudge/walk/look.mp4)"
+          "evidence": ".orchestrate/evidence/VEGETATION/WP21/inspection.md (mac-metal/{before,after}: fixed-poses.png, nudge/walk/look.mp4)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP21-review.md"
         },
         {
           "id": "WP21.4",
@@ -296,7 +302,9 @@
           "target": "chrome-webgpu",
           "inspect": "On chrome-webgpu, watch the T2 realtime slow exploratory walk, centimetre back-and-forth nudge and stationary-eye look-around under the Thrum-owned conifer canopy, and compare the full-resolution T2 fixed 6 cm step pairs (0 cm, +6 cm, +12 cm and return, beside the pre-fix reproduction). 1. Seen in motion during free exploration, does dappled sunlight across the forest floor hold with the natural stability of Red Dead Redemption 2's Tall Trees and Mount Shann canopy shade? 2. Across 6 cm steps forward, backward and sideways, do branch shadows on the ground ahead stay continuous with no sudden pool of sunlight switching on or off? 3. As the camera turns in place under the canopy, do overhead tree shadows on the floor hold completely steady without popping or shifting detail?",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP21/inspection.md (chrome-webgpu/{before,after}: fixed-poses.png, nudge/walk/look.mp4)"
+          "evidence": ".orchestrate/evidence/VEGETATION/WP21/inspection.md (chrome-webgpu/{before,after}: fixed-poses.png, nudge/walk/look.mp4)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP21-review.md"
         }
       ],
       "failed_reviews": 0,

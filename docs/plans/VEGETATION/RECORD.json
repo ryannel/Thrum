@@ -569,7 +569,36 @@
     },
     "WP21": {
       "definitions": "8c29185fd10c84426b177d214f3b0ee1ce02145a404362b405d53b58e20fb9f5",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "f27f26eeeab9f9ff6e5bed0d034fbc137a1fe594",
+          "review": ".orchestrate/evidence/VEGETATION/WP21-review.md",
+          "items": {
+            "WP21.1": "pass",
+            "WP21.2": "pass",
+            "WP21.3": "pass",
+            "WP21.4": "pass"
+          },
+          "summary": "WP21 passes. Foliage bands and crown impostors now size plants by radial distance |pivot \u2212 eye|. Off-camera Sun casters keep their band hysteresis. With both changes, the close spruce's shade on the trail stays put across 6 cm steps in every direction and through stationary turns, on Mac Metal and Chrome WebGPU. I confirmed this with my own T2 takes built from this commit: every pose is within 0.16 grey levels of the base and the staged Sun-caster count is the same, and the look-around holds exactly 1053 casters on every frame. The Metal device case also passes at this commit. The canopy floor still falls short of Red Dead Redemption 2 for reasons this work package doesn't own, and those are listed as Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 214823,
+            "cached": 14210863,
+            "output": 41458,
+            "cost_usd": 5.389125,
+            "turns": 1
+          },
+          "at": "2026-12-20T04:00:53Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Route four findings from the external valley showcase to the modules that own them, as general Thrum capabilities or fix",
@@ -603,6 +632,13 @@
           "turns": 2,
           "cost_usd": 20.338067
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f27f26eeeab9f9ff6e5bed0d034fbc137a1fe594",
+        "review": ".orchestrate/evidence/VEGETATION/WP21-review.md",
+        "checked": "26a184f3b66fb4f76dbd73bac9f0b9fd5e55da52",
+        "at": "2026-12-20T04:00:53Z"
       }
     }
   },
