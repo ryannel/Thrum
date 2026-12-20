@@ -313,7 +313,7 @@
     {
       "id": "WP19",
       "name": "Plants keep their range across render-scale changes and blend detail continuously",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -338,8 +338,8 @@
             "crates/thrum-asset-gpu/",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP19/wp19.1-check.log: 16 foliage_scale_stability tests pass (projection, staging, culling, tuft, sink, hysteresis, refusals, knob)",
           "verdict": "",
           "review": ""
         },
@@ -349,8 +349,8 @@
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/VEGETATION/WP19/verify.py",
           "ask": "1. Read main, secondary and Sun-caster staging and culling in foliage.rs and impostor.rs. Does any detail band or impostor read render_extent or jittered view_proj for projected size, does main or secondary frustum culling read jittered view_proj or vary its side-plane NDC margin across 100%..=50% RenderScale at or above the 160x90 floor, or does the quality knob declare governor_steps that let automatic RenderScale changes move plant boundaries? All three answers must be no. 2. Across co-tier wood and cutout batches, Reduced geometry and paired CrownImpostorBatch, do overlapping tiers evaluate one canonical projected height per (plant.id, view) and partition [0, 1) without gap or double coverage in forward, mirror and fine Sun passes while coarse Sun layers stay solely on the impostor, and does retained sink weight advance only in submitted()?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP19/verify.py: PASS against gpu-proof.json (fingerprint 69aa87c4e1b9) and device.log; ask answers in ask.md",
           "verdict": "",
           "review": ""
         }
