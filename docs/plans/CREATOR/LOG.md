@@ -328,3 +328,6 @@
 - 2026-12-20 Planner, from the owner's words of that day ("Let's get GI in now and just start fleshing out and polishing up Thrum"): under [ruling 6 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14) the sky kit gains one request method for each new capability (global illumination, reflections, the camera's stages and effects, the scene meter), written by the work package of `LIGHTING` or `POST-PROCESS` that builds it, each off unless set and shaped as `with_ambient_occlusion` is. The kit stays this module's until `GAME-SDK` WP10. No work package or item of this module changed.
 
 - 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). D9 → WP9. First checks use WP85’s endpoints.
+- 2026-12-20 WP9 design review, Must Fix 1. The design and WP9.2 now require the common numeric result
+  and profiler rows to identify each set of participants separately. The CPU guard checks one submission
+  with 2 ms shared by sky and water and 1 ms shared by ground and plants. An anonymous 3 ms total fails.

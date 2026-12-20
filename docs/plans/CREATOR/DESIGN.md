@@ -543,12 +543,19 @@ bounded set with the timing slot through completion and expose it alongside the 
 A category such as Forward cannot identify contributors. Preserve names, categories, durations and
 unmodified offsets. Retire on discard or loss with the batch. No extra query or readback.
 
-For each completed sample sweep half-open intervals clipped to its measured GPU span. Charge nested
-work by the same system once, a union of several systems to shared time once with participants, and
-a covered interval with any unknown owner to unassigned time. Keep uncovered gaps distinct.
-Mark missing or invalid endpoints unavailable. Never reconstruct them from durations. For [0,10) ms with sky [0,6),
-nested sky [1,3) and water [4,9), the rows show 4 sky, 3 water, 2 shared and 1 uncovered. Retain
-inclusive pass rows, and separate missing timing, cleared, skipped and unsupported states. Keep host
+For each completed sample sweep half-open intervals clipped to its measured GPU span. Count nested
+work by the same system once. Charge a covered interval with any unknown owner to unassigned time.
+Otherwise charge work by one system to that system alone and shared work once to the set of active
+systems. The common numeric result and profiler rows give a separate duration for each distinct set
+of participants in the submission. Keep uncovered gaps distinct. Mark missing or invalid endpoints
+unavailable. Never reconstruct them from durations.
+
+For [0,10) ms with sky [0,6), nested sky [1,3) and water [4,9), sky alone takes 4 ms, water alone
+takes 3 ms, sky and water share 2 ms and 1 ms is uncovered. Add a fused ground and plant draw
+in [9,10) to the same submission. Ground and plants now share 1 ms, sky and water still share
+2 ms, and no gap remains.
+
+Retain inclusive pass rows, and separate missing timing, cleared, skipped and unsupported states. Keep host
 time on its own clock. Aggregate only after attribution. Share the numeric result with the future
 SDK report. Keep WP85's existing per-pass split intact. Maintain active counts by system
 at each endpoint instead of rescanning every pass. Test the real declaration and completion paths
