@@ -1,10 +1,10 @@
 {
   "module": "PLAYTEST",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/PLAYTEST/design-review.md",
-    "commit": "6933a8c98f4db446f0e75ba45718c574a77694eb",
-    "hash": "ed45bfd8b957c83608d28931b8ad44d759d3ebb52a64fd5178329e488b8da08a",
+    "commit": "38c20b7b6e5c524794797a9c921b1a23870fbf59",
+    "hash": "3ba0c0c57533cc4ff7dc4cd61e2c856e2136fa08506d404cc04af507fb7cda19",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 33818,
-      "cached": 250841,
-      "output": 2043,
+      "input": 34506,
+      "cached": 290298,
+      "output": 1887,
       "turns": 1
     },
-    "at": "2026-12-20T20:08:05Z"
+    "at": "2026-12-20T20:24:57Z"
   },
   "work_packages": {
     "WP1": {
@@ -57,5 +57,30 @@
   "planner": {
     "host": "codex",
     "at": "2026-12-20T20:22:16Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/PLAYTEST/design-review-1.md",
+      "commit": "6933a8c98f4db446f0e75ba45718c574a77694eb",
+      "hash": "ed45bfd8b957c83608d28931b8ad44d759d3ebb52a64fd5178329e488b8da08a",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 33818,
+        "cached": 250841,
+        "output": 2043,
+        "turns": 1
+      },
+      "at": "2026-12-20T20:08:05Z"
+    }
+  ]
 }
