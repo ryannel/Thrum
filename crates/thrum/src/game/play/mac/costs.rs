@@ -74,6 +74,7 @@ fn resources(offscreen: &Offscreen<Hosted>, device: &wgpu::Device) -> serde_json
         "live": {
             "buffers": hal.buffers.read(), "textures": hal.textures.read(),
             "texture_views": hal.texture_views.read(), "bind_groups": hal.bind_groups.read(),
+            "bind_group_layouts": hal.bind_group_layouts.read(), "buffer_memory": hal.buffer_memory.read(),
             "render_pipelines": hal.render_pipelines.read(),
             "compute_pipelines": hal.compute_pipelines.read(),
             "pipeline_layouts": hal.pipeline_layouts.read(), "samplers": hal.samplers.read(),
