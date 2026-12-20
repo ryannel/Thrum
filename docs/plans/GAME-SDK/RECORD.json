@@ -21,7 +21,10 @@
       "cost_usd": 1.077151,
       "turns": 1
     },
-    "at": "2026-12-20T01:59:35Z"
+    "at": "2026-12-20T01:59:35Z",
+    "items_owed": [
+      "WP117"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -6472,6 +6475,15 @@
         "task": "Engine requirements from a demo game, batch 3. The owner (19 Dec) asked for demo games built on Thrum's SDK as outside u",
         "at": "2026-12-20T01:54:06Z"
       }
+    },
+    "WP117": {
+      "definitions": "906f6f7debae6687f2ee08e30e4c1f62dee2f92f419014f78fbc29b2425dbf20",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main regression. The workspace-tests main check fails on ea706ce3b twice in a row, deterministically (it passed on dc8b7",
+        "at": "2026-12-20T06:20:29Z"
+      }
     }
   },
   "tasks": [
@@ -6791,11 +6803,15 @@
     {
       "task": "Engine requirements from a demo game, batch 3. The owner (19 Dec) asked for demo games built on Thrum's SDK as outside users, to find what Thrum lacks, and asked that each request be judged engine or game against how leading engines (Godot, Unity, Unreal, Bevy) handle it. Batches 1 and 2 (f918d3f64 and 99ff57dfd) planned everything up to the swarm game's E14. This batch is that game's E15 to E17, in /Users/ryannel/Workspace/thrum-demos/swarm-redux/ENGINE-FEEDBACK.md (read it, don't edit it; the game is pinned at 08d8d3124). E16 is a bug and comes first: a pausing modal shown on two players' screens in an online match leaves the match paused for good after both close, and TestGame::unpause does not wake it; the entry has a repro. E17: the standard lobby can't be given a backdrop, title art or music, and a second scene for the same type is silently ignored. E15: an MCP picture taken after paused time steps shows every lasting sprite drawn during the steps. Decide engine or game for each, record the call and reason in the owning module's plan beside the batch 2 table, and plan the engine ones as small work packages in their owning modules, with items checked from an outside game's point of view. Leave your work uncommitted.",
       "at": "2026-12-20T01:54:06Z"
+    },
+    {
+      "task": "Main regression. The workspace-tests main check fails on ea706ce3b twice in a row, deterministically (it passed on dc8b7adfd): thrum-engine::it input_trace_rules::the_camera_keeps_a_cut_until_the_first_submission_after_a_dropped_picture panics at crates/thrum/tests/input_trace_rules.rs:529 with left [280, 200, 80, 80] and right [320, 200, 80, 80]. Logs are in .git/orchestrate/main-checks/workspace-tests/logs/ (20261220-064650 and 20261220-065312). The commits between touching camera behaviour are GAME-SDK WP103's (e0b7709ff settles a following camera once before frame functions for every picture; 930c39fd6 lands the rig on its target for a picture with no screen time), and RENDER-2D WP13's camera-rig work is also in range. Find which change broke it and whether the test's expectation or the code is right, and add a small fix work package in the owning module whose item is that this test and WP103's own items both pass. Leave your work uncommitted.",
+      "at": "2026-12-20T06:20:29Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-20T01:54:06Z"
+    "at": "2026-12-20T06:20:29Z"
   },
   "design_history": [
     {
