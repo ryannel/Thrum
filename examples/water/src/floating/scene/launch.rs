@@ -1,12 +1,15 @@
 //! A launch crossing the lake in the weather comparison. The same six
 //! stations drive heave, roll, pitch, propeller load and the displaced air.
-use super::{Body, CraftAndFloats, Hull, foam_hull, pressure};
+mod radiation;
+
+use super::{Body, CraftAndFloats, Hull, foam_hull};
 use glam::DVec3;
 use thrum_cloud_model::AirMotion;
 use thrum_water::{foam, interaction};
 use thrum_water_model::{Field, Map};
 
 pub(crate) struct Launch {
+    response: radiation::Response,
     craft: CraftAndFloats,
     field: Field,
     waves: interaction::Mailbox,
@@ -62,6 +65,7 @@ impl Launch {
         let (craft, draw) = CraftAndFloats::new(bodies, water.optics_bodies());
         (
             Self {
+                response: radiation::Response::new(),
                 craft,
                 field,
                 waves,
@@ -95,24 +99,30 @@ impl Launch {
         let mut fleet = self.craft.fleet.lock().expect("launch");
         fleet.tick = tick;
         let paired = fleet.current.len() == 2;
+        if tick == 0 {
+            for body in &mut fleet.current {
+                *body = underway(body.id);
+            }
+        }
+        // The last completed endpoint drives every station before either
+        // hull moves. Replaying a seek resets both the bodies and the load.
+        let response = self.response.advance(&fleet.current, dt, tick == 0);
         let mut sweeps = [None; 2];
         let seconds = tick as f64 * dt;
         for (i, sweep) in sweeps.iter_mut().enumerate().take(fleet.current.len()) {
-            if tick == 0 {
-                fleet.current[i] = underway(fleet.current[i].id);
-            }
             let previous = fleet.current[i];
             fleet.previous[i] = previous;
             let launch = &mut fleet.current[i];
             if tick != 0 {
-                // Both arms sample the incident waves at the simulation
-                // clock, independent of GPU submissions or a headless replay.
                 launch.propulsion = helm(launch, paired, seconds);
-                launch.advance(dt, |_, point| {
+                launch.advance(dt, |station, point| {
                     let xz = [point.x, point.z];
-                    let surface = lake
+                    let mut surface = lake
                         .surface(&self.field, xz, seconds)
                         .expect("lake crossing");
+                    // Add dynamic pressure head to the displaced column.
+                    // Damping still uses the incident encounter velocity.
+                    surface.sample.height += response[i][station];
                     (surface, lake.bed().height(xz))
                 });
             }
@@ -125,10 +135,15 @@ impl Launch {
             });
         }
         let bodies = &fleet.current;
-        self.waves.post_bodies(
+        let planes = [
+            radiation::plane(&bodies[0]),
+            radiation::plane(bodies.last().expect("launch")),
+        ];
+        self.waves.post_loads(
             tick,
             bodies.last().map(|b| b.id),
-            bodies.iter().map(pressure).collect(),
+            Vec::new(),
+            &planes[..bodies.len()],
         );
         self.foam.post(tick, bodies.iter().map(foam_hull));
         sweeps

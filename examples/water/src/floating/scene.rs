@@ -771,10 +771,7 @@ fn keep_camera_above_swell(
 fn foam_hull(body: &Body) -> thrum_water::foam::Hull {
     let forward = (body.rotation * DVec3::X).with_y(0.0).normalize_or_zero();
     let (length, width, _) = body.hull.dimensions();
-    let mass = match body.hull {
-        Hull::Craft => 3600.0,
-        Hull::Float => 75.0,
-    };
+    let mass = body.hull.mass();
     thrum_water::foam::Hull {
         place: [body.position.x as f32, body.position.z as f32],
         forward: [forward.x as f32, forward.z as f32],
@@ -786,16 +783,16 @@ fn foam_hull(body: &Body) -> thrum_water::foam::Hull {
 
 fn pressure(body: &Body) -> BodyPressure {
     let axis = body.rotation * DVec3::X;
-    let (mass, footprint) = match body.hull {
-        Hull::Craft => (3600.0, [1.45, 0.58]),
-        Hull::Float => (75.0, [0.26, 0.26]),
+    let footprint = match body.hull {
+        Hull::Craft => [1.45, 0.58],
+        Hull::Float => [0.26, 0.26],
     };
     BodyPressure {
         id: body.id,
         place: [body.position.x, body.position.z],
         heading: axis.z.atan2(axis.x),
         footprint,
-        force: mass * body.water_reaction,
+        force: body.hull.mass() * body.water_reaction,
     }
 }
 

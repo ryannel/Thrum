@@ -4849,14 +4849,41 @@ When the overhead source is empty, skip the late cloud trace and the draw
 that reads it together. Retain the shared shadow and reflection updates.
 
 The `crossing` comparison starts a cabin launch underway after five
-minutes of exchange with warm water. At each world step the six buoyancy stations sample the
-incident waves. The resulting body supplies pressure and foam to the
-lake and a sweep at the centre of its projected topsides to the weather.
+minutes of exchange with warm water. `crossing.pair` puts a second launch
+on the lake and carries the camera on it. The hull supplies a submerged
+waterplane and drag power to the lake, and a sweep at the centre of its
+projected topsides to the weather. The same pose endpoints drive the view.
 The weather supplies the lake wind. `crossing.control` withholds just
 the sweep. Read both the band and the local coefficients in the submitted
 Metal frame. Expect a gain and loss of density in the trail, matching
 conditions at release and a change in visible pixels as the boat passes.
 The camera stands in the shallows looking along the wake.
+
+#### Pressure and trim on a fixed clock
+
+At each endpoint, publish the vertical water reaction once over a rectangular
+waterplane. Centre it on the launch, use the transom arm and working half beam
+(2.43 and 0.82 m), and spread each edge by a unit-integral tent. Its standard
+deviation is the immersed depth to the keel (0.52 + 0.46 m). This approximates
+the loss of short pressure waves with depth and preserves the total force.
+The interaction solver evolves H = η + P/(ρg) for this load. Its static
+depression is already excluded. Neither rendering nor the asking body's query
+adds a second correction. The rounded loads used by the general fleet retain
+their existing query correction.
+
+The launch's six stations need a repeatable pressure response even when no
+frame is drawn. Project the same endpoint loads onto 840 conjugate mode pairs
+of the 64 m near window. Integrate the linear change in pressure with the
+gravity oscillator at each frequency. Omit the uniform mode, use the same
+0.997 decay per 60 Hz tick, and reset the previous pressure at release.
+Evaluate the pressure head at the previous pose of both hulls before advancing
+either one. Add it to the incident immersion for hydrostatics and wetted drag.
+Velocity damping still uses incident water. The GPU owns the visible wave
+and query fields. The force projection stores only 40,320 bytes of mode
+history, reuses separable station phases each tick and requires no readback.
+It omits wavelengths below 3.2 m along each axis and assumes still deep
+water. Its periodic domain limits it to this short lake passage. It does
+not resolve banks, varying current, planing lift or an attached spray sheet.
 
 ### Condensate that meets the ground: mist, fog and low cloud
 

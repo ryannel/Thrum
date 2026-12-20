@@ -34,6 +34,13 @@ pub enum Hull {
 }
 
 impl Hull {
+    fn mass(self) -> f64 {
+        match self {
+            Self::Craft => 3600.,
+            Self::Float => 75.,
+        }
+    }
+
     /// Distance below the hydrostatic station that still has wetted hull area.
     pub fn keel_depth(self) -> f64 {
         match self {

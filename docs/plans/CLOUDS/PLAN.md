@@ -9,10 +9,12 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Next session on water, air and light
 
-Start at the waterline in [the two-launch crossing](../../CAPTURE.md#weather-passages).
-It exposes three problems together. The stern appears high in the turn,
-the direct Sun flattens the mist, and the complete view has missed 30 fps
-under load. Use one continuous shot to tell which change helps the player.
+Use [the two-launch crossing](../../CAPTURE.md#weather-passages) to
+judge the waterline, mist, sunlight and cost together. The first
+[pressure comparison](../../../.orchestrate/evidence/CLOUDS/crossing-light/research/README.md)
+reduced the median gap between the stripe and the water at the transom
+from 77 to 7 cm at the same speed. The wake still reads as smooth water
+with disconnected patches of spray and the Sun flattens the bank.
 
 1. Reproduce `crossing.pair` and its air control on Metal and Chrome.
    Follow seconds 5–8 from the bow through the turn. Keep a second

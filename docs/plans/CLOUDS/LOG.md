@@ -1844,3 +1844,18 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - 2026-12-17. The line and shallow convection now send different motion to scene reconstruction. Their contributions follow extinction along the ray. A stopped tap no longer colours open sky near a ridge. Ten matched Metal views kept the same storm silhouette. The [first cost comparison](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-08.md) under load found similar tracing cost and higher median composition time in the two runs with the new depth and drift filtering. This is a correctness change on both recipes. A speed improvement is unproven.
 - 2026-12-17. [Light from below](DESIGN.md#a-storm-moving-across-the-valley) now uses the same Sun shadow as the receivers. Its quadrature follows cloud quality. A first [timing comparison](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-09.md) placed most of the additional cost in tracing and lighting. The Chrome pass through the storm, the six twilight views and the sea comparison on Metal show coloured cloud faces and a modest lift under the shelf. The middle of a dark deck remains too smooth.
 - 2026-12-17. [The rolling head](DESIGN.md#a-storm-moving-across-the-valley) now carries condensate up and back into each feeder. A first cross-section left isolated beads on the return. Including the projected arc closed those gaps. [Metal sea passage at 60×](../../../.orchestrate/evidence/CLOUDS/sky-16/metal-sea-10.mp4) shows the rising edges ahead of the rain and the shadow moving over the sea. The underside still loses too much structure between 11 and 15 seconds. The 34 ms capture interval bounds recording cadence. Use capture-off records for performance.
+
+## Lake crossing
+
+- 2026-12-20. The [pressure and trim comparison](../../../.orchestrate/evidence/CLOUDS/crossing-light/research/README.md)
+  separates the incident waves, the travelling response and the static dent.
+  The original straight run produced nearly the same trough as the turn.
+  Applying the vertical reaction across a submerged waterplane reduced it.
+  Feeding the projected pressure head into all six stations brought the
+  transom down. Median speed through the turn stayed at 4.75 m/s.
+  During seconds 5–7.5 the absolute difference from the wake at the stations
+  reached 4.5 cm on the first hull and 7 cm on the second. The projection
+  assumes still deep water. A trial taking the depth under each source
+  improved the following hull but increased the lead hull error. Keep bank
+  and current response open. The next comparison needs the work shed into
+  foam, spray and the roughness of the trail.
