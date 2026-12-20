@@ -982,21 +982,13 @@
       ]
     },
     "WP12": {
-      "definitions": "27917465e07ce758f648f30560598b18e946cb3e070f98dba2d8a34e1444c8cd",
+      "definitions": "6bdbe695afabc32911c84f0f78e50247e947849c6a696717ad453bc60829dbc9",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
-        "at": "2026-12-19T23:46:14Z"
-      },
-      "ends_stretch": true,
-      "run_changes": [
-        {
-          "by": "plan",
-          "task": "Plan the next work packages of module SIM-2D, up to WP13: write their items in its done-when file. Its plan names them a",
-          "at": "2026-12-20T00:04:58Z"
-        }
-      ]
+        "task": "The design review of SIM-2D at .orchestrate/evidence/SIM-2D/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-20T00:13:35Z"
+      }
     },
     "WP13": {
       "definitions": "4bcb3451a326218351adac1cb7759b2bea634064ba745043a2632911cbe77e40",
@@ -1057,11 +1049,15 @@
     {
       "task": "Plan the next work packages of module SIM-2D, up to WP13: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-20T00:04:58Z"
+    },
+    {
+      "task": "The design review of SIM-2D at .orchestrate/evidence/SIM-2D/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-20T00:13:35Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-20T00:04:58Z"
+    "at": "2026-12-20T00:13:35Z"
   },
   "design_history": [
     {
