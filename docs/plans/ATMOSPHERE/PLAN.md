@@ -139,3 +139,8 @@ Code-review finding R5b-1. Retain the old counts as a selectable full-quality se
 targets. Compare the settings in WP24.2–4 and keep the full choice as default unless the lower
 cost path wins with the same look.
 [Reflection prefilter](DESIGN.md#the-reflection-prefilter-wp24)
+
+## WP32 Mist in a room is lit by the room and not by the open sky
+
+Held, with no items, for `LIGHTING` WP2 and the lead's hold on air files:
+[the air indoors](DESIGN.md#bounced-light-and-the-air-indoors-track-14).

@@ -1,0 +1,282 @@
+# Post-process: what the camera does to the picture
+
+20 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+[module list](../ARCHITECTURE.md#track-14-lighting-and-the-camera-as-one-design) ·
+[the decision](../../design/decisions/LIGHTING-AND-CAMERA.md), which holds the comparison with Unreal, Unity,
+Godot and Bevy for every request and what a game builds itself.
+C04, C06, C07 and C08 in [CONTRACTS](../../design/CONTRACTS.md),
+[the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md),
+[the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design) and
+[the owner's bar](../../../ORCHESTRATE.md#what-is-proved-and-how-hard) govern.
+
+## The request
+
+The owner, 20 December 2026, in chat:
+
+> I think we're post V1 already. Let's get GI in now and just start fleshing out and polishing up Thrum. Please
+> look at each of these feature requests holistically. Assess what fits in a modern powerful game engine,
+> compare it to how unreal and unity or other major engines implement it and build in a cohesive design.
+> Rejecting a feature as something the game will need to develop is a viable answer.
+
+Two of the five requests are this module's: HDR lens bloom, a 3D colour-grading LUT with an identity path,
+photographic depth of field, object and camera motion blur, and subtle optional chromatic aberration and
+vignette; and scene-luminance eye adaptation for interior and exterior changes, beside the incident-light
+meter.
+
+**Decided: one new module, the camera chain.** The seven effects share one input, one place in the frame and
+one set of values a game gives for each picture. `APPLE-PRESENTATION` owns reconstruction, the exposure sample,
+the display's tone response and the governor and keeps them; its design is the frame contract's, and nothing
+here changes that contract. The chain sits between its reconstruction and its display.
+
+## Purpose and scope
+
+| User | Needs | What that requires |
+|---|---|---|
+| A game's camera | A bright thing glows, a subject is sharp against a soft background, fast things streak, the picture has the game's colour | Camera effects set for each picture, as numbers |
+| A game with rooms and caves | The picture adapts walking in and out, as an eye does | A meter that reads the picture |
+| A person choosing quality for a machine | Cheaper blur on a weak machine | Quality settings and presets |
+| A scene that asks for none of it | The frame it has | No pass, texture or shader text |
+
+**Commissioned**, on `mac-metal` and `chrome-webgpu`:
+
+1. The chain's place in the frame, and bloom (WP1).
+2. Depth of field (WP2).
+3. Motion blur (WP3).
+4. The scene-luminance meter (WP4).
+5. The grade, vignette and chromatic aberration (WP5).
+6. Quality settings, presets, the cost record and the public documentation (WP6).
+
+**Not built**, with the reason:
+
+- **What is in focus.** A game sets the focus distance. The engine reads no depth back to choose it.
+- **Where a look applies.** One set of camera effects for each picture; a game blends its own values between
+  places. Unreal's and Unity's volumes are not built.
+- **Exposure from aperture and shutter.** The lens values shape blur and never brightness.
+- **Lens dirt, flares, film grain, sharpening, lens distortion, bokeh shapes and a game's own full-screen
+  stage.** Nobody asked. [The order](#the-chain-and-its-order) leaves a game's stage a place.
+- **Local tone mapping.** Not asked, and the display's operators are not this module's.
+- **Camera effects on a 2D scene.** A 2D view publishes no depth or motion (C07), so it could take bloom, the
+  grade and the lens stage only. `RENDER-2D`'s design already waits for a game to ask, and plans it on this
+  chain when one does.
+- **Authored LUT files through the cooker.** A game gives a table or the named controls. A cooked `.cube`
+  product is `CONTENT-LOOP`'s when a game asks.
+
+## Cues
+
+- **Bloom.** The Sun's glitter on water, a lamp at dusk and a hot highlight spread a soft glow in their own
+  colour. A white wall in daylight does not glow, and the picture does not turn milky.
+- **Focus.** The subject is sharp. What is far behind it is soft, with bright points opening into discs. What
+  is close in front is soft over the subject, and its edge does not cut a sharp outline.
+- **Motion.** A thing crossing the view streaks along its path while a thing the camera follows stays sharp
+  against a streaked background. A still picture is untouched.
+- **Adaptation.** Walking from sunlight into a room, the room is dark at first and comes up over a second or
+  two. Walking out, the daylight is blinding at first and settles faster. Standing still, nothing drifts.
+- **The grade.** The picture takes the game's colour. With no grade it is the picture it was, to the byte.
+- **Steady.** Nothing flickers, crawls or pumps, in motion or at rest.
+
+Range: the lighting example and the proving ground's valley and exit scene; noon to night; SDR and EDR output;
+output extents from 1280 × 720 to the full screen; MetalFX and TAAU reconstruction on the Mac and TAAU in
+Chrome; frame rates from 30 to 120 Hz.
+
+## Research and selection
+
+| Need | Selected | Weighed and left |
+|---|---|---|
+| Where the chain runs | After reconstruction, at output extent, in scene-linear colour. Unreal runs motion blur and bloom after its temporal upscaler; HDRP runs depth of field after TAA and its upscale before motion blur; DLSS, FSR and MetalFX all ask for blur after them | Before reconstruction, at render extent: cheaper, but blur feeds a temporal history pixels whose motion vectors are wrong for them, and each reconstruction provider would treat it differently |
+| Bloom | A chain of downsamples and upsamples with wide filters and no threshold, mixed back by a small weight (Jimenez 2014, and every engine in the comparison) | A bright-pass threshold and Gaussian blurs: flickers on small highlights and loses energy |
+| Depth of field | Circle of confusion from a thin lens (focal length, f-number, focus distance), a gather at half extent with near and far layers kept apart (Jimenez 2014; Unreal and HDRP are the same family) | A separable Gaussian: cheap, with no discs from bright points and haloes at the focus edge. Scattered sprites: sharper discs for a cost nobody asked for |
+| Motion blur | A reconstruction filter over tiles of the largest motion, weighted by depth (McGuire and others 2012, Jimenez 2014), from the frame contract's motion vectors, so objects and the camera blur alike | Camera-only blur from the depth buffer: movers stay sharp. Accumulating frames: needs several frames for each picture |
+| Eye adaptation | A histogram of log luminance with the darkest and brightest shares cut off, weighted to the centre, adapted at separate rates up and down (Unreal's default, HDRP's histogram mode, Bevy's) | The mean luminance alone: one lamp or one window drags it |
+| The grade | One scene-referred 3D LUT, in a fixed log encoding, ahead of the tone response, baked from named controls or supplied as a table (Unreal and Unity bake every grade control into one LUT) | A display-referred LUT after the tone response: simplest to author, and wrong for EDR output, which has no fixed white |
+
+## Mechanisms
+
+### The chain and its order
+
+```text
+reconstruction (MetalFX or TAAU)  ->  scene-linear image at output extent, pre-exposed
+  1. depth of field       reads depth
+  2. motion blur          reads motion vectors and depth
+  3. bloom                reads the image the blurs left
+  [a game's own stage would go here]
+  4. the display pass:  chromatic aberration -> add bloom -> vignette -> grade -> tone response -> encode
+```
+
+The scene-luminance meter reads the reconstructed image before step 1 and writes the next frame's exposure.
+
+- **The order's reasons.** Blur before bloom, so a defocused or streaked highlight glows as it appears. The
+  grade after everything that adds light, so the game's colour applies to the whole picture. Vignette and the
+  grade in scene-linear colour, so SDR and EDR share them. The tone response and encoding last and unchanged.
+- **One image, handed on.** Each selected stage reads the image the stage before left and writes the next. A
+  stage that is not selected is not in the graph, and the next reads what the one before it wrote. With no
+  stage selected the display pass reads the reconstructed image through the binding it has today and the
+  frame is the bytes it was.
+- **No history.** The chain writes to no temporal history and nothing upstream reads its output. A camera cut
+  resets nothing here but the meter's adaptation.
+- **Inputs from the frame contract.** Depth and motion are the render-extent targets the view already
+  publishes (C07), read at output extent. The chain adds nothing to the contract and no guide buffer.
+- **Each presented view has its own chain.** A secondary view has none, as it has no exposure of its own.
+
+### Camera effects, and who sets them
+
+A game gives one **camera effects** value for each view with each picture, as it gives the camera: plain
+numbers, so a game blends them itself. All are off at their defaults.
+
+| Effect | Values |
+|---|---|
+| Bloom | Intensity |
+| Depth of field | Focus distance, f-number; the focal length comes from the camera's field of view and a named sensor height |
+| Motion blur | Shutter angle |
+| Vignette | Strength |
+| Chromatic aberration | Strength |
+| Grade | Named controls (exposure offset, temperature and tint, contrast, saturation, lift, gamma, gain), or a table |
+
+Which stages exist is fixed when the scene is prepared, by a request beside the others (C04): a scene asks for
+the stages it will use, and a value for a stage it did not ask for is refused when set. Values change freely
+between pictures and re-prepare nothing. A stage whose value is at its off default may be skipped for that
+picture.
+
+### Bloom (WP1)
+
+The image is filtered down through a chain of halving levels and back up, each upsample adding the level
+below it, and the result is mixed into the picture by the intensity. No threshold: energy spreads, and a
+surface at ordinary brightness adds a glow too faint to see. The filters are the 13-tap downsample and the
+tent upsample of Jimenez 2014. Bloom is added in pre-exposed scene-linear colour, so it follows exposure and
+EDR headroom with no rule of its own.
+
+WP1 also puts the chain in the frame: the images the stages hand on, the request and its resolution, and the
+display pass reading the chain's last image. WP1 adds bloom in a pass of its own. WP5 may move that add into
+the display pass's lens text if its record shows a pass saved.
+
+### Depth of field (WP2)
+
+Each pixel's circle of confusion comes from its depth and the lens values by the thin-lens relation, signed
+for near and far. The gather runs at half extent on a prefiltered image with far and near layers kept apart,
+so the far field does not bleed over a sharp subject and the near field spreads over it, and is laid back
+over the full-extent picture by the circle's size. The depth it reads is jittered at render extent, so the
+circle is taken conservatively across a pixel's neighbours and steadied over frames by the builder's choice.
+Levels change the gather's sample count.
+
+### Motion blur (WP3)
+
+Motion vectors are reduced to the largest in each tile and each tile's neighbourhood. Each pixel gathers along
+the neighbourhood's largest motion, weighting each sample by whether it is in front and by its own motion, so
+a sharp thing in front of a streaking background keeps its edge. The streak's length is the motion between
+frames times the shutter angle over 360, so it is the same share of a frame at 30 and at 120 Hz. A view whose
+frame contract marks a cut or an invalid motion sample blurs nothing that frame. Levels change the sample
+count.
+
+### The scene-luminance meter (WP4)
+
+A third meter beside fixed gain and the incident meter, selected by the camera's exposure request (C07).
+
+- **Reading.** A compute pass builds a histogram of log luminance from the reconstructed image, undoing the
+  storage scale, weighted toward the centre of the picture. The darkest and brightest shares are cut off and
+  the mean of the rest is the scene's key.
+- **Deciding.** The target exposure puts that key at middle grey, plus the request's compensation, inside the
+  request's bounds. A request may give the bounds as stops about the incident meter's answer instead of
+  absolute values. That is the form for outdoor games: the incident meter keeps snow white and a forest dark,
+  and the scene meter opens up only as far as the request allows when the camera goes indoors.
+- **Adapting.** The exposure moves toward the target at one rate when the scene brightens and a slower one
+  when it darkens, by the frame's presented time. The adapted value is kept with the view's exposure sample
+  and resets with it: after a cut the first frame takes the target at once.
+- **Writing.** The result goes into the same exposure sample the other meters write, in the exposure resolve,
+  with no readback, and the next frame uses it as today. An invalid reading uses the prepared fixed fallback
+  and flags it, as C07 says.
+
+The weather's overcast adaptation is the incident meter's and does not change.
+
+### The grade, vignette and chromatic aberration (WP5)
+
+These are text composed into the display pass ahead of its tone response, in this order: chromatic aberration
+reads the incoming image at three offsets along the line from the centre; bloom is added if WP5 moved it
+here; vignette multiplies by a falloff from the centre; the grade maps the colour through the LUT.
+
+- **The grade's space.** The LUT is indexed by scene-linear colour in a fixed log encoding and returns
+  scene-linear colour, so the tone response, SDR and EDR all follow it unchanged. The identity table is the
+  encoding's own inverse.
+- **Where the table comes from.** The engine bakes it on the CPU from the named controls when they change, or
+  takes a table a game supplies. Either is uploaded outside the frame's passes.
+- **Identity is absence.** A scene that asks for no grade composes no LUT text and binds no table. A scene
+  that asks and sets the identity draws within the tolerance its test states of the ungraded picture.
+- **A display pass with none of the three composed is today's shader, byte for byte**, whichever tone response
+  is selected.
+
+### Quality settings and presets (WP6)
+
+Three [quality settings](../GLOSSARY.md#quality-setting): Bloom (off, on), Depth of field (off, low, high) and
+Motion blur (off, low, high). A level of off overrides what a game asked for, so a person can turn blur off. A
+[quality preset](../GLOSSARY.md#quality-preset) sets the three. The grade, vignette, chromatic aberration and
+the meter are the game's picture and have no quality level. No level changes what a query returns to a game.
+
+## The system as it runs
+
+**State and owners.**
+
+| State | Owner |
+|---|---|
+| The chain's request, its stages and their intermediate images | `POST-PROCESS` |
+| A view's camera effects values for a picture | The game, through the host |
+| The histogram and the adapted exposure | `POST-PROCESS`, kept with the exposure sample |
+| The exposure sample, its retention and reset | `APPLE-PRESENTATION` |
+| The grade's table | `POST-PROCESS` |
+| The display pass, the tone responses, EDR and encoding | As today (`APPLE-TILE`'s display, `APPLE-PRESENTATION`'s EDR); `POST-PROCESS` composes lens text ahead of the tone response by ruling 5 |
+| The frame contract's depth and motion | `APPLE-PRESENTATION` |
+
+**Lifecycle.** A resize, an output scale change or a generation transition rebuilds the chain's images with the
+display's. A replaced device rebuilds the chain and re-uploads the grade before the first ready frame. A
+discarded frame commits no adaptation. While a game is paused the meter holds.
+
+## Shared files and exact baselines
+
+`synthetic/display.rs`, `synthetic_display.wgsl`, `synthetic/exposure.wgsl` and `crates/thrum-app/src/sky.rs`
+are shared with `APPLE-PRESENTATION`, `ATMOSPHERE` and the Codex session working on water, air and weather,
+whose filmic response is in the merge queue on 20 December 2026 and whose weather work reads the exposure
+resolve. So:
+
+- WP1 to WP3 add passes ahead of the display pass and change only which image it reads. They build on a `main`
+  that has the filmic response.
+- **WP4 and WP5 are held**, with WP6, which closes the module after them. WP4 edits the exposure resolve and
+  WP5 the display shader. The lead lifts the hold once the session has agreed the overlap.
+
+No registered exact baseline moves: every registered scene asks for no camera effect, and each work package's
+absent test compares bytes.
+
+## Cost account
+
+| Stage | Where it is paid | First estimate, to be measured |
+|---|---|---|
+| Bloom | A chain of about six halving levels: a third more pixels than the output in total, at 13 and 9 reads each | Under a millisecond at 1920 × 1080 on this Mac |
+| Depth of field | A half-extent gather of tens of reads a pixel, and a full-extent lay-back | The largest stage; the level sets it |
+| Motion blur | A tile reduction and a full-extent gather of about ten reads a pixel | Second largest |
+| The meter | One reduction and a 64-bin histogram a frame | Negligible |
+| The lens text | A few reads in a pass that already runs | Negligible; chromatic aberration triples the pass's scene read |
+| Images | One or two output-extent `Rgba16Float` images handed between stages | 33 MB each at the full screen; transient on the Apple tile recipe |
+
+Each work package records its cost under load as a tripwire. No budget is invented here.
+
+## Risks
+
+- **Depth and motion at render extent under a sharper picture.** Circle and streak edges can shimmer at the
+  jitter's rate. WP2's and WP3's lists ask at rest and in motion, on MetalFX and on TAAU.
+- **The meter pumping.** A bright thing crossing the centre moves the exposure. The percentile cuts, the centre
+  weight and the slow rate bound it, and WP4's list asks with a mover crossing.
+- **The meter and the incident meter disagreeing outdoors.** The bounds about the incident answer are the
+  remedy, and the default form in the sky kit.
+- **A grade that clips.** The log encoding has a range. A value outside it clamps and is counted, as storage
+  clamps are (C08).
+
+## Proof and builder handoff
+
+- [The lighting example](../LIGHTING/DESIGN.md#proof-and-builder-handoff) is shared: its room and courtyard
+  give the meter an inside and an outside, its lamp and metal sphere give bloom its highlights, and its row
+  of posts gives focus a near, a middle and a far. `LIGHTING` WP1 creates it, so WP1 here waits for that work
+  package and for nothing else of that module.
+- The proving ground gives the whole look and the cost.
+- A visual work package takes one capture pass after its last merge, with T2 engine capture in the modes its
+  items name. Motion blur and adaptation are judged from `realtime` captures.
+- The first reviewer answer in every list is the whole look.
+
+## Open questions
+
+- Whether the showcase turns any of this on is the game's choice and the owner's, after WP6's record.

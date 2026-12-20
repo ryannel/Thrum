@@ -696,3 +696,14 @@ lights stay untouched under C08 across dry, wet, secondary, ambient-receiver, ho
 (initialized from `record.surface.x`, finite-checked and clamped to `0.0..=1.0` into
 `result.surface.x` while keeping `record.flags` intact), preserving all existing
 `CookedMaterial` struct literals and legacy `cooked_surface` hooks.
+
+## Transmission on cooked surfaces (LIGHTING WP3 seam)
+
+Added 20 December 2026. Under [ruling 4 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14),
+`LIGHTING` WP3 carries [the thin translucent closure](../LIGHTING/DESIGN.md#the-thin-translucent-closure-wp3)'s
+two values through the cooked material by the route material occlusion took: a placement's transmission amount
+and colour, and `transmission: vec4<f32>` on `CookedSurface` (colour, then amount) for a `cooked_surface` hook
+to set. Both default to none, every existing `CookedMaterial` literal and hook keeps compiling and draws the
+bytes it drew, and a cooked scene with no transmission composes no closure text. `SkinnedPlacement` and
+`FoliageBatch` draws carry the values as they carry occlusion. This module's work packages WP6 and WP4 do not
+change. The plant families take the closure in a `VEGETATION` work package a later planner writes.

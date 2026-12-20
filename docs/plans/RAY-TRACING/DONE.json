@@ -842,6 +842,73 @@
         }
       ],
       "diagnoses": 1
+    },
+    {
+      "id": "WP11",
+      "name": "Where a device cannot trace rays in hardware, a compute tracer answers a module's batch of rays with the same lit colour at each hit, in Chrome and on any Mac recipe",
+      "status": "not_started",
+      "depends_on": [
+        "LIGHTING:WP2"
+      ],
+      "quality_bar": "A software ray tracing fallback as Avatar: Frontiers of Pandora ships one for GPUs without ray hardware: the same answers as the hardware path for the rays a lighting system sends, at a cost that leaves the frame playable.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "The hierarchies are right on the CPU. Over fixtures of one triangle, a cube, a 5,000-triangle mesh and 200 instances with rotations, non-uniform scales and overlapping bounds, the closest hit of 10,000 seeded rays is the triangle, distance and face a brute-force test of every triangle gives; an any-hit query answers as brute force does; a ray whose reach ends before the nearest triangle misses; an instance whose mask clears the queried bit is never hit; and a hierarchy rebuilt after instances move answers for the new poses. Guard: CPU cases in `thrum-render`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/compute_tracer/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "On Metal, the compute tracer and hardware rays agree. Each fixture ray of WP8.2 (the panel hit and miss, the red panel in the Sun, behind a wall and after sunset, the moving entity, the edited mesh and the cleared reflected bit) and 4,096 seeded rays into the small valley fixture return, from both providers, the same hit or miss, the same instance, distances within a millimetre in a metre, and light within the tolerance the test states. A mesh whose hierarchy is not yet built is absent from the compute tracer's scene, counted, and present the frame after it is ready. Guard: Metal cases in `thrum-render`. Only a device runs either provider.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/compute_tracer_gpu/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Is a hit shaded by the one radiance-at-a-hit text for both providers, with only the intersection differing? 2. Is the scene hierarchy built from the same instance set, transforms and masks as the hardware scene structure in the same frame? 3. Is every mesh hierarchy built off the frame, with no frame waiting for one?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "A batch request resolves to hardware where the device generation enabled ray queries and the recipe lists ray effects, and to the compute tracer on the portable recipe and on a device without ray queries, with the provider and the reason in the scene's report. The Sun's traced method, lamp shadows, traced ambient occlusion and a full-extent radiance request resolve exactly as they did before this work package on every device and recipe, and never to the compute tracer. A scene with no batch request creates no hierarchy, buffer or pipeline of the tracer and draws the bytes it drew. A replaced device rebuilds the hierarchies before the first batch. Guard: Metal cases in `thrum-render`, with the unmet cases forced through the registry.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/ray_batch_selection_gpu/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP11.4",
+          "statement": "In hardware Chrome the compute tracer prepares within WebGPU's required limits and answers: the fixture rays of WP11.2 that need no edit or mover return the hit, distance and light the Metal run recorded, within the same tolerances. Record: a Chrome run of the fixture, with the adapter and its limits.",
+          "check": "python3 .orchestrate/evidence/RAY-TRACING/WP11/check.py rays chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP11.5",
+          "statement": "What the compute tracer costs is on record on Metal: in the valley and the exit scene with its 10,000 movers, capture off, a batch of 221,000 rays with each hit's Sun shadow, as the scene hierarchy's build time and where it runs, the batch's pass by name, the bytes the hierarchies hold and the frame's timed span, beside the same batch on hardware rays and the frame with no batch, with the machine's load. Each tripwire of the design's cost account that the record trips has its investigation beside it. No figure decides this item. Record: timed frames under load.",
+          "check": "python3 .orchestrate/evidence/RAY-TRACING/WP11/check.py cost mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP11.6",
+          "statement": "The same batch's cost from hardware Chrome, with the same rule for a tripped figure. No figure decides this item. Record: timed frames under load in hardware Chrome.",
+          "check": "python3 .orchestrate/evidence/RAY-TRACING/WP11/check.py cost chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

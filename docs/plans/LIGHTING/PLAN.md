@@ -1,0 +1,54 @@
+# LIGHTING plan
+
+Light that reaches a surface from other surfaces: bounced light, glossy reflections of the scene, and light
+through thin things. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria ·
+[log](LOG.md) · [module list](../ARCHITECTURE.md#track-14-lighting-and-the-camera-as-one-design)
+
+Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff),
+[Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselines) and
+[the seam rulings for track 14](../ARCHITECTURE.md#seam-rulings-for-track-14).
+
+## Open for the user
+
+- Assumption: nothing here is on by default. A scene asks for each capability, as it asks for ambient occlusion, and whether the showcase turns any on is decided after WP6's record.
+- Assumption: Chrome gets probe lighting after the Mac, through a compute tracer (WP5). Until then Chrome has the screen-space bounce over the sky's light.
+- Assumption: no bake. Probes are lit while the game runs, so a generated, streamed or edited scene needs no extra step.
+- Assumption: lamps and glowing surfaces bounce light only where they are on screen.
+- Assumption: thick subsurface scattering for skin, wax and snow waits for a game with a close-up that needs it (WP7).
+- Assumption: `VEGETATION` adopts the translucent closure for its plants in a work package a later planner writes, because a builder is at work in that module on 20 December 2026.
+
+## WP1 Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome
+
+Creates [the lighting example](DESIGN.md#proof-and-builder-handoff). The gather is `ATMOSPHERE`'s pass, edited
+under ruling 1: `synthetic/screen_occlusion` and its history show how occlusion is filtered and how the next
+frame's light step reads it. `ATMOSPHERE` WP14.2's test shows how a preparation failure is injected. Build on a
+`main` that has the Codex session's filmic response, which changes `crates/thrum-app/src/sky.rs`.
+
+## WP2 A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac
+
+The hit's indirect term is edited in `RAY-TRACING`'s `raytrace/hit_radiance.wgsl` under ruling 2, and nothing
+else of that module's. `WATERS` is not a caller yet, so no water reference moves. Majercik and others'
+[2021 paper](https://jcgt.org/published/0010/02/01/) covers probe relocation, states and scrolling grids.
+
+## WP3 Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome
+
+`CookedSurface.occlusion` and `MeshPlacement::occlusion` (`CREATOR` WP7) show the route a cooked surface's
+value takes to the light step. No plant family changes here.
+
+## WP4 Wet ground, polished floors and smooth metal mirror the scene around them, on the Mac and in Chrome
+
+Wet the ground through the renderer's existing wetness provider, read only. Nothing under `crates/thrum-water`
+or `examples/water` is edited: those files are held by the Codex session.
+
+## WP5 The room is lit through its door in Chrome too
+
+## WP6 A person picks a lighting quality from Low to Ultra for their machine, the governor can ease it, and the record shows how the valley looks and what it costs at each
+
+`WATERS` WP36's presets and WP11.3's governed knob show the shapes to extend. Deletes any tracked script the
+earlier records needed.
+
+## WP7 Skin, wax and snow scatter light beneath their surface
+
+## WP8 A lamp behind a wall does not light through it, on the Mac and in Chrome without rays
+
+## WP9 Smooth surfaces on the Mac reflect by ray what the screen cannot supply

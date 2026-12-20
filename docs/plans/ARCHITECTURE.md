@@ -1,5 +1,12 @@
 # Thrum module list
 
+**V1 is behind us, 20 December 2026.** The owner, in chat: "I think we're post V1 already. Let's get GI in now
+and just start fleshing out and polishing up Thrum." `SHOWCASE` WP8, the V1 exit, is Done. Where this page says a
+module is built "never ahead of a V1 work package", "beside V1" or "after the exit", read it as the history of
+how the work was ordered: no work package waits for the exit now, and a `depends_on` is the only thing that
+orders two modules. [Track 14](#track-14-lighting-and-the-camera-as-one-design) is the first work planned on
+that footing.
+
 **CONTENT-LOOP scheduling update, 13 December 2026.** This supersedes the SHOWCASE prerequisites
 for streaming in row 12 and track 9. After WP12 and WP13, [WP14–WP19](CONTENT-LOOP/PLAN.md)
 deliver world streaming for the external valley walk, then WP10 proves the two-player route.
@@ -38,7 +45,7 @@ still consume WP10. Their own schedules are unchanged.
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors |
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename |
-| 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, props are grounded by ray-traced ambient occlusion, and a reflected ray sees the lit scene, which water uses for its reflections; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close |
+| 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, props are grounded by ray-traced ambient occlusion, and a reflected ray sees the lit scene, which water uses for its reflections; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today; where a device has no ray hardware, a compute tracer answers a lighting system's rays, in Chrome too | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close; LIGHTING WP2 for the compute tracer in WP11 |
 | 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close |
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, each module's record of what it copied is tracked in Git, and the maturity ledger is one short row for each capability | Nothing to start; TEST-SUPPORT WP2 for its WP4 |
@@ -59,9 +66,11 @@ still consume WP10. Their own schedules are unchanged.
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start |
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](#river-bend-priority); CONTENT-LOOP WP24 for WP4 |
+| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome |
+| 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; the lead's lifting of the hold for the adapting exposure and the grade (WP4 to WP6); LIGHTING WP2 for WP6 |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
-are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Rows 42 to 46 deliver [the forest valley showcase](#the-forest-valley-showcase). Row 47 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). Rows 48 to 50 are [track 10](#track-10-game-ai), game AI, every work package parked until the owner approves its design. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
+are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Rows 42 to 46 deliver [the forest valley showcase](#the-forest-valley-showcase). Row 47 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). Rows 48 to 50 are [track 10](#track-10-game-ai), game AI, every work package parked until the owner approves its design. Rows 53 and 54 are [track 14](#track-14-lighting-and-the-camera-as-one-design), lighting and the camera, planned on 20 December 2026 when the owner said V1 was behind us and asked for global illumination now. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
 its done-when file is the authority. Where each module stands is on [the status page](STATUS.md), which the
 script writes.
 
@@ -2712,6 +2721,11 @@ the exit against the engine checkout under test.
 
 ## Held open for after V1: cluster level of detail, dynamic GI and virtual shadow maps
 
+**20 December 2026: the owner lifted the deferral of global illumination** ("Let's get GI in now").
+[Track 14](#track-14-lighting-and-the-camera-as-one-design) plans it on rulings 2 and 4 below, which were kept
+for it. Ruling 3's guide-buffer prepass stays unbuilt, and cluster level of detail and virtual shadow maps stay
+deferred.
+
 Added 18 November 2026. The owner, 17 November 2026, as the lead's task reports it: Nanite-class geometry,
 Lumen-class global illumination and virtual shadow maps are left until after V1, on condition that V1 lays no
 foundation that forces rework. [The decision](../design/decisions/POST-V1-FOUNDATIONS.md) judges the three
@@ -4765,6 +4779,142 @@ ruling is needed: the pause, the screen's clock and the standard lobby are all i
 **Order.** WP114 stands straight after WP103, which is being built. WP115 follows WP105 and WP116 follows
 WP102. No running work package's items changed.
 
+## Track 14: lighting and the camera, as one design
+
+Added 20 December 2026. The owner, in chat that day:
+
+> I think we're post V1 already. Let's get GI in now and just start fleshing out and polishing up Thrum. Please
+> look at each of these feature requests holistically. Assess what fits in a modern powerful game engine,
+> compare it to how unreal and unity or other major engines implement it and build in a cohesive design.
+> Rejecting a feature as something the game will need to develop is a viable answer.
+
+The requests came from a Codex session working on water, air and weather (branches `codex/crossing-*`), which
+found five things missing from the general 3D renderer and asked for the renderer's existing coverage to be
+checked. [The decision](../design/decisions/LIGHTING-AND-CAMERA.md) holds the design in one page, the
+comparison with Unreal, Unity, Godot and Bevy for each request, what a game builds itself, what the engine
+does not build, and the coverage check. This section is what it asks of modules.
+
+### Where each request goes (track 14)
+
+| Request | The call | Answered by |
+|---|---|---|
+| 1. Local diffuse bounce or probe GI behind C08's query | **Engine.** A screen-space bounce on every device and a probe volume lit by rays, with no bake | `LIGHTING` WP1, WP2 and WP5; `RAY-TRACING` WP11 for rays where a device has none |
+| 2. Bloom, a grading LUT with identity, depth of field, motion blur, chromatic aberration, vignette | **Engine**, as one chain after reconstruction. **Game:** what is in focus, and blending looks between places | `POST-PROCESS` WP1, WP2, WP3 and WP5 |
+| 3. A subsurface or thin-translucent material, leaves included | **Engine** for thin translucency now. **Engine, later,** for thick subsurface, as a heading that waits for a close-up that needs it | `LIGHTING` WP3; WP7 a heading. `VEGETATION` adopts it for plants in a work package a later planner writes |
+| 4. Scene-luminance eye adaptation beside the incident meter | **Engine.** A third meter that writes the view's one exposure sample, bounded about the incident meter where a game asks | `POST-PROCESS` WP4 |
+| 5. Glossy screen-space reflections on wet surfaces and smooth metals | **Engine.** Marched in the light step against the last frame. Wet ground needs no change of its own | `LIGHTING` WP4 |
+| The coverage check | Two gaps beyond the five: a lamp casts no shadow without rays, and mist in a room is lit by the open sky | `LIGHTING` WP8 and `ATMOSPHERE` WP32, both headings |
+
+### Why two new modules
+
+A module is what one builder can work on without touching another's files. The three lighting requests all
+change the forward shader's light step and the light group's bindings and would move the same exact baselines,
+so they are one module and built in order: `LIGHTING`. The camera's effects share one input, one place in the
+frame and one set of values, in files the lighting work does not open: `POST-PROCESS`. `ATMOSPHERE` keeps the
+sky, the Sun and ambient occlusion, `RAY-TRACING` keeps rays, and `APPLE-PRESENTATION` keeps reconstruction,
+the exposure sample, the display's tone response and the governor; each was considered as the owner and each
+is either finished, held with the weather, or owns a contract that this work must leave alone.
+
+### Modules and what each owns (track 14)
+
+| Module | Owns (state and code) | Design |
+|---|---|---|
+| `LIGHTING` | The global illumination and reflections requests and what they resolve to; the bounce output of the screen-space gather; the probe volume; the last frame's scene colour and depth kept for reflections; the reflection march; the closures of the light step beyond the first; their quality settings, presets and governed values; the lighting example | [Design](LIGHTING/DESIGN.md) |
+| `POST-PROCESS` | The camera chain between reconstruction and the display pass: its request, stages and images; camera effects values; the scene-luminance meter and its adaptation; the grade's table; the lens text composed into the display pass; their quality settings and presets | [Design](POST-PROCESS/DESIGN.md) |
+| `RAY-TRACING`, added | Ray batches and the compute tracer: the mesh and scene hierarchies, the traversal, and the selection between ray providers | [Design](RAY-TRACING/DESIGN.md#the-compute-tracer-wp11) |
+
+### Order, and what is seen (track 14)
+
+`LIGHTING` and `POST-PROCESS` build side by side after `LIGHTING` WP1, which makes the example scene both use.
+Nothing is on by default: a scene asks, and whether the showcase turns any of it on is the owner's after each
+module's last record.
+
+| Step | Work package | What can be seen | Where |
+|---|---|---|---|
+| 1 | `LIGHTING` WP1 | Shade tinted by the sunlit ground and walls beside it | Mac and Chrome |
+| 2 | `LIGHTING` WP2 ∥ `POST-PROCESS` WP1 | A room lit through its door; bright things bloom | Mac; Mac and Chrome |
+| 3 | `LIGHTING` WP3 ∥ `POST-PROCESS` WP2 ∥ `RAY-TRACING` WP11 | Light through leaves; a sharp subject on a soft background; rays in Chrome | Mac and Chrome |
+| 4 | `LIGHTING` WP4 ∥ `POST-PROCESS` WP3 | Wet ground and metal mirror the scene; fast things streak | Mac and Chrome |
+| 5 | `LIGHTING` WP5, then WP6 | The room lit in Chrome; lighting presets and their cost | Chrome; both |
+| Held | `POST-PROCESS` WP4, WP5, then WP6 | The picture adapts indoors; the grade, vignette and fringing; the whole camera together | Mac and Chrome, once the lead lifts the hold |
+
+### Seam rulings for track 14
+
+1. **The screen-space bounce is a second output of `ATMOSPHERE`'s occlusion gather** (`LIGHTING` WP1;
+   `synthetic/screen_occlusion` and its history). One search of the depth buffer serves both. `ATMOSPHERE`
+   keeps the pass, the occlusion request, the method a scene resolves and the value, and the value is the same
+   with the bounce on as off. `LIGHTING` owns the bounce's output, its history and its read in the light step.
+   A scene with the bounce and no screen-space occlusion runs the pass for the bounce alone.
+2. **A ray hit takes its indirect light from the query** (`LIGHTING` WP2; `raytrace/hit_radiance.wgsl`).
+   [The radiance at a hit](RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8) lit a hit with "the sky's diffuse
+   light at the normal". That term becomes the scene's composed indirect-light query by position, with no
+   pixel answer: the probe volume where a scene has one, and the sky's diffuse light where it has not, so a
+   scene without probes returns the bytes it returned. `RAY-TRACING` keeps the function. `WATERS` WP39, its
+   other caller, is not built and changes nothing; its reflections show bounced light when it is.
+3. **Ray providers** (`LIGHTING` WP2 and `RAY-TRACING` WP11). A module's compute pass sends a **batch** of
+   rays through one entry of `RAY-TRACING`'s `raytrace` module and takes the radiance at each hit. `LIGHTING`
+   WP2 adds the entry with hardware ray queries as its one provider. `RAY-TRACING` WP11 adds the compute
+   tracer as the second, and the capability registry selects: hardware where the device generation enabled
+   ray queries and the recipe lists ray effects, the compute tracer elsewhere. The same tests run against
+   both. **No per-pixel ray effect resolves to the compute tracer**: traced Sun shadows, lamp shadows, traced
+   occlusion and water's reflection by ray resolve as they do today, and where rays cannot run in hardware a
+   scene draws shadow maps and screen-space occlusion, as row 32 says.
+4. **A cooked surface carries the translucent closure's values** (`LIGHTING` WP3; `thrum-asset-gpu`'s
+   placement, material record and `material.wgsl`). A placement's transmission amount and colour and
+   `CookedSurface.transmission` reach the light step by the route material occlusion took under
+   [the cooked surface seam](COOKED-DRAW/DESIGN.md#transmission-on-cooked-surfaces-lighting-wp3-seam).
+   `COOKED-DRAW` keeps the cooked material. Every existing literal and hook compiles and draws its bytes.
+5. **The camera chain sits between reconstruction and the display pass, and the scene meter writes the one
+   exposure sample** (`POST-PROCESS`; C07 gained the lines). The chain reads the reconstructed scene-linear
+   image and the frame contract's depth and motion, writes to no history and adds nothing to the contract.
+   WP1 to WP3 change only which image the display pass reads. WP5 composes chromatic aberration, vignette and
+   the grade into the display pass ahead of its tone response; the tone responses, the EDR transform and the
+   encoding keep their text and their owners, and a display pass with none composed is today's, byte for byte.
+   WP4 adds the scene-luminance meter as a third mode of the exposure resolve; the fixed and incident modes,
+   the low-light response and the overcast adaptation keep their text and results.
+6. **The sky kit gains a request for each capability, written by the work package that builds it**
+   (`crates/thrum-app/src/sky.rs`, `CREATOR`'s until `GAME-SDK` WP10). Each is off unless set, validated when
+   set and reported with what it resolved to, as `with_ambient_occlusion` is. What a game written against the
+   SDK says is `GAME-SDK` WP118's, a heading.
+7. **Holds for the Codex session working on water, air and weather.** It asked that `WATERS` WP41 and its
+   consumers be preserved, module holds kept, and file overlap agreed with it before building. This track
+   changes no work package, item or `depends_on` of `WATERS`, `CLOUDS`, `SEA`, `RIVERS`, `PUDDLES`,
+   `ENVIRONMENT` or `PARTICLES`, and writes nothing in their plan folders, because the session's branches
+   change `WATERS`' and `CLOUDS`' designs and plans. No work package of this track edits a file under
+   `crates/thrum-water`, `crates/thrum-sea`, `crates/thrum-clouds`, the water, river, rain and cloud model
+   crates, `examples/water` or `crates/thrum-render/src/atmosphere`. Three overlap the session's files and
+   wait on a hold the lead lifts by reopening them: `POST-PROCESS` WP4 (the exposure resolve and the sky
+   kit's exposure, which the session's weather exposure reads), WP5 (the display shader, where its filmic
+   response is landing) and WP6, which closes the module after them. `ATMOSPHERE` WP32 (the view volume) is
+   a heading with no items and waits the same way. Two more files the session's filmic branch changes are
+   touched additively by work that is not held, and each such work package's note says to build on a `main`
+   that has that branch: `crates/thrum-app/src/sky.rs` (every request method of ruling 6) and
+   `synthetic/display.rs` (`POST-PROCESS` WP1's change of the display pass's input).
+8. **What reads the environment as a source keeps doing so.** A medium and water's own optics read the
+   environment's products by direction (C08). The air, the clouds, water, spray and particles are not lit by
+   the probe volume or the bounce in this track.
+
+### Interfaces (track 14)
+
+| Interface | Provider → consumers | Defined in |
+|---|---|---|
+| **Global illumination**: a scene's preparation takes it as off, `Screen` or `Probes`, resolved to one method before anything is allocated; the light step's indirect-light query answers from it, each direction once | `LIGHTING` → the forward light step, every forward contributor through the lent light step, `RAY-TRACING`'s hit | C08, [LIGHTING](LIGHTING/DESIGN.md#the-indirect-light-query-and-each-direction-answered-once) |
+| **Reflections**: a scene's preparation takes them as off or `Screen`; the query's glossy answer | `LIGHTING` → the forward light step | [LIGHTING](LIGHTING/DESIGN.md#screen-space-reflection-wp4) |
+| **The thin translucent closure**: a transmission amount and colour on a surface | `LIGHTING` → `COOKED-DRAW`'s material and hooks, the scene's material records; later `VEGETATION` | C08, [LIGHTING](LIGHTING/DESIGN.md#the-thin-translucent-closure-wp3) |
+| **Ray batches**: a bounded list of rays from a compute pass, and the radiance at each hit, from whichever ray provider the registry selects | `RAY-TRACING` → `LIGHTING` | [RAY-TRACING](RAY-TRACING/DESIGN.md#the-compute-tracer-wp11) |
+| **The camera chain**: a scene names its stages when prepared, and a view takes camera effects values with each picture | `POST-PROCESS` → hosts and the sky kit; later `GAME-SDK` | C07, [POST-PROCESS](POST-PROCESS/DESIGN.md#the-chain-and-its-order) |
+| **The scene-luminance meter**: a third meter of the camera's exposure request, writing the view's exposure sample | `POST-PROCESS` → the exposure resolve; `APPLE-PRESENTATION` keeps the sample | C07, [POST-PROCESS](POST-PROCESS/DESIGN.md#the-scene-luminance-meter-wp4) |
+
+### Left for a later planner (track 14)
+
+- **`VEGETATION`**: its plants take the thin translucent closure. A builder is on its WP20, so this track
+  wrote nothing in its folder. Plan it after `LIGHTING` WP3.
+- **`RENDER-2D`**: bloom, the grade and the lens stage on a 2D view, when a 2D game asks. A builder is on
+  its WP14, and its design already waits for a game.
+- **`WATERS`, `CLOUDS`, `PUDDLES`, `PARTICLES`**: nothing to plan. Ruling 8 says why, and ruling 7 why their
+  logs carry no line from this track.
+- **`GAME-SDK` WP118**, **`LIGHTING` WP7 to WP9** and **`ATMOSPHERE` WP32** are headings.
+
 ## Owner decisions
 
 Nothing below is decided by this plan.
@@ -5077,6 +5227,26 @@ or [WATERS'](WATERS/PLAN.md#open-for-the-human):
 84. **The present crest spray** is replaced by particles only if they look at least as good in the Gale.
 85. **More names**: particle kind, particle birth, birth field, particle budget, radiance at a hit,
     reflection colour and reflection by ray, all proposed in [the glossary](GLOSSARY.md).
+
+For [track 14](#track-14-lighting-and-the-camera-as-one-design), each planned as stated and the owner's to
+overturn:
+
+86. **Nothing in track 14 is on by default.** A scene asks for bounced light, reflections and each camera
+    effect. Turning any on in the showcase, or making one a default of the kit, is the owner's choice from
+    `LIGHTING` WP6's and `POST-PROCESS` WP6's records.
+87. **No bake.** Probes are lit while the game runs. Chrome gets them after the Mac, through a compute
+    tracer, and has the screen-space bounce until then.
+88. **What a game does itself.** It chooses what is in focus and blends its own looks between places: the
+    engine has no autofocus and no post-process volumes. Exposure is never tied to aperture or shutter.
+89. **What is not built.** Thick subsurface scattering for skin, wax and snow (`LIGHTING` WP7), lamp shadow
+    maps (WP8) and reflection by ray on opaque surfaces (WP9) are headings. Baked lighting, lens dirt, flares,
+    film grain, local tone mapping, camera effects on 2D scenes and cooked LUT files are not planned.
+90. **The hold.** `POST-PROCESS` WP4 to WP6 and `ATMOSPHERE` WP32 wait for the lead to lift a hold, at the
+    request of the Codex session working on water, air and weather.
+91. **More names**: global illumination, screen-space bounce, probe volume, ray provider, compute tracer,
+    screen-space reflection, closure, thin translucent surface, camera chain, camera effects,
+    scene-luminance meter and grade, all proposed in [the glossary](GLOSSARY.md). The game SDK's own names
+    for them (`GAME-SDK` WP118) are not chosen yet.
 
 For [track 3](#track-3-2d-and-online-play):
 
@@ -5758,3 +5928,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-20 Added [the second batch](#the-second-batch-from-all-three-games) to track 13 from the lead's task on what the three demo games asked, with the owner's words: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." `GAME-SDK` gains three bug fixes ahead of everything else it has not started (WP103 to WP105), WP106 to WP112 and a heading for WP113, an item on WP99 for zoom and an offset, and WP56 rewritten to draw a level by the cells in view. `GAME-UI` gains WP7 to WP9 (styled text, images and fonts, text in the world) under its ruling 6, `RENDER-2D` WP16 and WP17 (shapes, particle effects) under its ruling 7, and `SIM-2D` WP10 to WP13 (2D rigid bodies), parked because the owner's O4 keeps rigid bodies out of the first release. No module is new, and no item of a running or Done work package changed.
 - 2026-12-20 Added [the third batch](#the-third-batch-from-the-swarm-game) to track 13 from the lead's task on the swarm game's E15 to E17, under the owner's words of 19 December quoted in the entries above. All three are `GAME-SDK`'s: WP114 (a match stays paused while any player's pausing modal is open; a bug, placed straight after the running WP103), WP115 (with no window the screen's clock is the ticks run) and WP116 (a game dresses the standard lobby, and a second description of one scene type is refused). No module, interface or seam ruling changed.
 - 2026-12-20 The owner, asked in chat whether to bring 2D rigid bodies into scope now: "Yes, build them". `SIM-2D` WP10 to WP12 are back in the build queue with no statement or proof changed, and WP13 stays parked for WP10's trial alone. Row 20 of the module table, row W1, the order and seam ruling 5 of [the second batch](#the-second-batch-from-all-three-games), its interface row and owner decisions 38 and 44 now say rigid bodies in 2D are in the first release; `GAME-SDK`'s design records it as O14 and amends O4 and O8. Rigid bodies in 3D and skeletal animation stay out. The vision and scope document does not speak of rigid bodies and is unchanged. No work package or item of `GAME-SDK`, or of any running work package, changed.
+- 2026-12-20 Added [track 14](#track-14-lighting-and-the-camera-as-one-design) from the owner's words in chat that day: "I think we're post V1 already. Let's get GI in now and just start fleshing out and polishing up Thrum. Please look at each of these feature requests holistically. Assess what fits in a modern powerful game engine, compare it to how unreal and unity or other major engines implement it and build in a cohesive design. Rejecting a feature as something the game will need to develop is a viable answer." The deferral of global illumination in [the post-V1 section](#held-open-for-after-v1-cluster-level-of-detail-dynamic-gi-and-virtual-shadow-maps) is lifted; [the decision](../design/decisions/LIGHTING-AND-CAMERA.md) judges the five requests and the coverage list against Unreal, Unity, Godot and Bevy. Two new modules, `LIGHTING` (row 53: a screen-space bounce, a probe volume, the thin translucent closure, screen-space reflection) and `POST-PROCESS` (row 54: bloom, depth of field, motion blur, the scene-luminance meter, the grade and lens stage), each with a design, plan and done-when file. `RAY-TRACING` gains WP11, a compute tracer for rays where a device has none. C07 and C08 gained the lines, the vision and scope document records the owner's words as decision 9, and the glossary twelve proposed names. Rulings 1 to 8, six interface rows and owner decisions 86 to 91. `POST-PROCESS` WP4 to WP6 are parked and `ATMOSPHERE` WP32 is a heading, on a hold the lead lifts for the Codex session working on water, air and weather; nothing was written in `WATERS`, `CLOUDS`, `SEA`, `RIVERS`, `PUDDLES`, `ENVIRONMENT`, `PARTICLES`, `VEGETATION`, `RENDER-2D` or `SIM-2D`, and `WATERS` WP41 and its consumers are as they were. Log lines in `ATMOSPHERE`, `RAY-TRACING`, `COOKED-DRAW`, `APPLE-PRESENTATION`, `APPLE-TILE`, `CREATOR` and `GAME-SDK`. No running or Done work package's item changed.

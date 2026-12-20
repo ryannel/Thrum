@@ -1,0 +1,46 @@
+# POST-PROCESS plan
+
+What the camera does to the picture after it is drawn: bloom, depth of field, motion blur, exposure that adapts
+to the scene, a colour grade, vignette and chromatic aberration. [Design](DESIGN.md) ·
+[done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
+[module list](../ARCHITECTURE.md#track-14-lighting-and-the-camera-as-one-design)
+
+Before any work package, read [the chain and its order](DESIGN.md#the-chain-and-its-order),
+[Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselines) and
+[the seam rulings for track 14](../ARCHITECTURE.md#seam-rulings-for-track-14).
+
+## Open for the user
+
+- Assumption: nothing here is on by default. A scene names the stages it will use and a game sets their values, and whether the showcase turns any on is decided after WP6's record.
+- Assumption: every camera effect runs after MetalFX or TAAU, on the full-size picture, as Unreal and Unity run theirs. It costs more than blurring the smaller picture and keeps reconstruction clean.
+- Assumption: aperture and shutter shape blur and never brightness. Exposure stays the meter's.
+- Assumption: a game chooses what is in focus and blends its own looks between places. The engine has no post-process volumes and no autofocus.
+- Assumption: lens dirt, flares, film grain, sharpening, lens distortion and a game's own full-screen stage are not planned, because nobody asked.
+- Assumption: a 2D scene gets bloom, the grade and the lens stage when a 2D game asks, through `RENDER-2D`.
+- Assumption: a grade is given as named controls or a table of numbers. Authored LUT files through the cooker wait for a game to ask.
+
+## WP1 Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome
+
+Puts the chain in the frame. The display pass changes only in which image it reads: its shader text is held for
+WP5. Build on a `main` that has the Codex session's filmic response, which changes `synthetic/display.rs` and
+`crates/thrum-app/src/sky.rs`. [The lighting example](../LIGHTING/DESIGN.md#proof-and-builder-handoff) is
+`LIGHTING` WP1's; add the lamp to it if it has none.
+
+## WP2 The subject is sharp and what is far behind or close in front of it is soft, from a lens's focus distance and aperture, on the Mac and in Chrome
+
+## WP3 Fast things streak along their path and what the camera follows stays sharp, on the Mac and in Chrome
+
+## WP4 Walking from sunlight into a room the picture is dark at first and comes up, and walking out it is dazzling and settles, on the Mac and in Chrome
+
+Held: [the reason](DESIGN.md#shared-files-and-exact-baselines). The lead reopens it.
+`ATMOSPHERE`'s [overcast adaptation](../ATMOSPHERE/DESIGN.md#adapting-to-an-overcast-sky) is the incident
+meter's and must come through unchanged.
+
+## WP5 A game gives its picture a colour grade, a vignette and a trace of colour fringing, and with none of them the picture is byte for byte what it was
+
+Held: [the reason](DESIGN.md#shared-files-and-exact-baselines). The lead reopens it. The display's two device
+cases that compare the attachment with an f64 implementation show how a tone response is held; extend them.
+
+## WP6 A person turns blur and bloom down or off for their machine, the whole camera is seen together, and what it costs is on record
+
+Held with WP4 and WP5, which it follows.

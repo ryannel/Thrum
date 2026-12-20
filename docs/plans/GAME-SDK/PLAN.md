@@ -361,3 +361,7 @@ Preflight WP93.1 access before taking the GPU lock.
 ## WP9 The SDK showcase passes V1 exit from the games repository
 
 ## WP10 The SDK replaces the old kit and guides
+
+## WP118 Camera effects and graphics settings
+
+[What it waits for](DESIGN.md#lighting-and-the-camera-in-the-sdk-wp118-a-heading)

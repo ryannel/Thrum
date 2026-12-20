@@ -10337,3 +10337,26 @@ the game's.
   beside the game's first. `thrum check` reports both refusals, as it reports every startup check.
 - The controls keep their looks: [themes for controls](../GAME-UI/DESIGN.md#what-the-three-demo-games-asked-for-wp7-to-wp9)
   are not built. Nothing of the world changes: a dressed lobby's digest is the plain lobby's.
+
+## Lighting and the camera in the SDK (WP118, a heading)
+
+Added 20 December 2026, from the owner's words in chat that day: "Let's get GI in now and just start fleshing
+out and polishing up Thrum ... build in a cohesive design."
+[Lighting and the camera, designed as a whole](../../design/decisions/LIGHTING-AND-CAMERA.md) plans the engine
+side in `LIGHTING` and `POST-PROCESS`, which prove themselves through the sky kit. What a game written against
+this crate says is this module's, and it is not designed yet: WP118 has no items.
+
+The engine side fixes three things the SDK's names must fit:
+
+- **A scene asks.** Bounced light, reflections and the camera's stages are requests fixed when a scene is
+  prepared, each off unless asked, as ambient occlusion is.
+- **A camera has effects, set each picture.** Focus distance and aperture, shutter angle, bloom, a grade,
+  vignette and chromatic aberration are plain values beside the camera, so a frame function blends them. The
+  game chooses what is in focus and where a look applies.
+- **A player has graphics settings.** Lighting and camera quality are quality settings with presets, which
+  change how much is drawn and never the world, so they belong beside a game's local settings and no rule
+  reads them.
+
+A planner gives WP118 its calls and items once `LIGHTING` WP1 and `POST-PROCESS` WP1 have landed, with a small
+program written against the proposed calls first, as this design did for 3D space. The owner approves the
+names, as for every public name of this crate.

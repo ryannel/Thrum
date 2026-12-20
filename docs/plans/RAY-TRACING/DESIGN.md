@@ -1032,6 +1032,50 @@ without publishing a partial scene or detaching a member. The ordinary recovery 
 operations that resolve directly to Maps. On a lost device the accepted CPU inputs remain available for
 recovery under C06.
 
+### The compute tracer (WP11)
+
+Added 20 December 2026 with [the lighting design](../LIGHTING/DESIGN.md#the-probe-volume-wp2-and-wp5-in-chrome),
+under [ruling 3 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14). The owner lifted the deferral of
+global illumination that day, and probes need rays in Chrome, where WebGPU has no ray query.
+
+**What it is.** A second **ray provider** for the one operation this module already gives, the
+[radiance at a hit](#radiance-at-a-hit-wp8), for callers that send a **batch**: a bounded list of rays from a
+compute pass, tens or hundreds of thousands a frame, never a ray for every pixel. It is the portable fallback
+the hardware-native decision asks every accelerated path to keep. Snowdrop does the same for Avatar: Frontiers of
+Pandora on GPUs without ray hardware.
+
+**The structures.** Two bounding-volume hierarchies in storage buffers, mirroring the hardware pair:
+
+- A **mesh hierarchy** over one mesh's triangles, in the mesh's own space, built from the mesh's coarsest
+  level. It is part of the mesh's residency as the mesh structure is, built on a worker when the mesh becomes
+  resident and never on a frame. Until it is ready the mesh's instances are absent from the batch's scene, and
+  the frame counts them.
+- A **scene hierarchy** over the same instances, transforms and masks the structure pass gives the hardware
+  scene structure, rebuilt each frame. Whether the CPU or a compute pass builds it is the builder's, by what
+  WP11.4 measures on the exit scene's 10,000 movers.
+
+**Traversal** is a stack walk in WGSL inside the caller's compute pass, within the limits WebGPU requires of
+every device. A hit gives what the hardware intersection gives the hit function: the instance, the triangle,
+the barycentrics and which face. **The hit is shaded by the same text**: the hit table, the reflection colour,
+the triangle's normal, the Sun under a second any-hit ray, the air, and the indirect query by position. Only
+the intersection differs between the providers.
+
+**Selection.** A scene's batch request resolves, before anything is allocated, to hardware where the device
+generation enabled ray queries and the recipe lists ray effects, and to the compute tracer elsewhere. A
+contribution without candidate preparation still refuses ray demand, as [WP3](#scene-preparation-and-maps-fallback-wp3)
+built it. **No per-pixel effect ever resolves to the compute tracer**: the Sun's traced method, lamp shadows,
+traced occlusion and a full-extent radiance request such as water's reflection by ray resolve exactly as they
+do today. A scene with no batch request builds no hierarchy and draws today's bytes.
+
+**The same tests hold both.** The fixture rays of WP8.2 run against each provider on Metal and must agree on
+hit, distance, instance and light within a stated tolerance. That equality is what lets `LIGHTING` WP5 trust
+Chrome's probes.
+
+**Check that it can work.** `LIGHTING`'s starting budget is about 221,000 probe rays a frame, a quarter of the
+ray-per-pixel frame WP8.1 measured, with a second ray for each hit's Sun shadow. Compute traversal of a
+two-level hierarchy at that count is well inside what WebGPU path tracers run in Chrome on this class of GPU.
+What it costs on the valley is not known, so WP11.4 measures before anything is tuned and no bound is set here.
+
 ## The system as it runs
 
 1. **Launch.** The launch's list names `ray-query`, required or preferred. The device enables it and the
@@ -1061,6 +1105,9 @@ Defined here, listed in [the module list](../ARCHITECTURE.md#interfaces-track-5)
   and what they resolve to.
 - **Radiance at a hit**: what a ray sent by a contribution's own pass sees, from WP8. Water can ask for it
   from WP9, which gives the water scene's contributions candidate preparation.
+- **Ray batches**, from WP11: a module's compute pass sends a bounded list of rays and takes the radiance at
+  each hit, answered by hardware ray queries or by the compute tracer, whichever the registry selects.
+  `LIGHTING`'s probe volume is the first caller.
 
 ## Shared files and exact baselines
 

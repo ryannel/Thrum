@@ -188,3 +188,4 @@
   that CREATOR WP7's 9f62b86d7 made `Drawn` wait for. `examples/water` is the owner's code; a wait
   by deadline is theirs to make or authorise.
   [Diagnosis](../../../.orchestrate/evidence/COOKED-DRAW/cooked-island-flake-diagnosis.md)
+- 2026-12-20 Planner, from the owner's words of that day ("Let's get GI in now and just start fleshing out and polishing up Thrum"): [ruling 4 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14) lets `LIGHTING` WP3 add a transmission amount and colour to a cooked placement and to `CookedSurface`, by the route material occlusion took. No work package or item of this module changed. [Design](DESIGN.md#transmission-on-cooked-surfaces-lighting-wp3-seam)

@@ -2,6 +2,13 @@
 
 18 November 2026. **Selected; design lines and one folded signature change. No V1 milestone, no exact baseline.**
 
+**Amended 20 December 2026: the deferral of global illumination is lifted.** The owner, in chat: "I think we're
+post V1 already. Let's get GI in now and just start fleshing out and polishing up Thrum."
+[Lighting and the camera, designed as a whole](LIGHTING-AND-CAMERA.md) plans it. What this record held open is
+what it builds on: the two steps of the forward shader, and the indirect-light query by position and pixel. The
+guide-buffer prepass stays unbuilt, because nothing selected there needs it. Cluster level of detail and virtual
+shadow maps stay deferred as written below.
+
 The owner, 17 November 2026, as the lead's planning task of 18 November reports it (no word-for-word quote is on
 file): Nanite-class geometry, Lumen-class global illumination and virtual shadow maps are left until after V1, on
 condition that V1 lays no foundation that forces rework. A read-only check the lead commissioned proposed three

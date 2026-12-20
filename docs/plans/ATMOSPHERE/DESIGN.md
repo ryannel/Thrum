@@ -3859,3 +3859,26 @@ and environment irradiance only and combines with screen-space or ray-traced `co
 without altering roughness, metalness, direct Sun or local lights under C08 across dry, wet,
 secondary, ambient-receiver, hooked and `FoliageBatch` paths, leaving neutral and full-ORM materials
 (`surface.x == 1.0`, `(flags.x & 1u) == 0u`) unchanged.
+
+## Bounced light and the air indoors (track 14)
+
+Added 20 December 2026 with [lighting and the camera, designed as a whole](../../design/decisions/LIGHTING-AND-CAMERA.md).
+
+**The gather gains a second output, which is `LIGHTING`'s.** Under
+[ruling 1 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14), `LIGHTING` WP1 edits the screen-space
+occlusion pass so that the horizon search also accumulates the lit colour of what blocks each direction:
+[the screen-space bounce](../LIGHTING/DESIGN.md#the-screen-space-bounce-wp1). This module keeps the pass, the
+request, the one method a scene resolves, the occlusion value and its history, and none of them changes: the
+value read by the light step with the bounce on is the value with it off, which `LIGHTING` WP1.2 holds. A
+scene with a bounce and no screen-space occlusion runs the pass for the bounce alone.
+
+**The far field behind the occlusion value.** The light step multiplies the occlusion value into the far
+field of the indirect query, which is the environment's diffuse product today and `LIGHTING`'s probe volume
+where a scene selects one. The environment's own products stay source quantities by direction (C08), and what
+`WATERS`, `CLOUDS` and `SEA` read is unchanged.
+
+**The air indoors (WP32, a heading, held).** The view volume lights haze and mist with the sky as a source by
+direction, so mist in a room is lit as if outdoors. Reading `LIGHTING`'s far field by position inside the
+volume's integration would answer it. It is this module's work, in `atmosphere/view_volume`, and it waits on
+two things: `LIGHTING` WP2, and the hold on air and weather files that the Codex session working on them asked
+for on 20 December 2026, which the lead lifts. It has no items until both are met.

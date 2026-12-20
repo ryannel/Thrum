@@ -903,19 +903,13 @@
   WP26 qualifies that overlap before WP18 activates the reviewed shader for SHOWCASE.
   [Crossing design](../APPLE-PRESENTATION/DESIGN.md#opaque-beam-crossing-a-post-wp26)
 
-- 2026-12-07 WP18 promoted the four reviewed exit repairs (`APPLE-PRESENTATION` WP24 SDR highlight shoulder,
-  WP25+WP26 stationary TAAU coverage with opaque crossing guard, `ATMOSPHERE` WP21 moonless exit night depth,
-  and WP22 low-Sun aerial/twilight continuity) to the shipping defaults, retired their temporary switches, and
-  aligned `docs/design/RENDER-SPEC.md` and its live digests in `docs/design/maturity.json`.
-  Six-arm matched probes on Portable Metal, Apple tile, and hardware Chrome attributed every changed pixel to
-  its owning tap (`sdr` on display taps only; `lowsun` on scene-linear and downstream display taps; `night`
-  scoped to the exit scene; `coverage` active under TAAU only) with zero unexplained pixels and all eight
-  exposure words unchanged. Integrated exit controls verified the SDR and H=2 Sun cores, moonless depth,
-  continuous dawn/dusk transitions, and stable held Chrome scatter.
-  Refreshed and repinned the four affected sets under [the WP8 retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake);
-  `chrome-night-scene-linear` was unaffected and keeps its manifest and pin untouched.
-  The full verifier passed all five sets on `9a8023f97f61` (`558.69s`), and focused Metal GPU tests (20 lib + 3 `edr_transform`) passed.
-  [Attribution](../../../.orchestrate/evidence/APPLE-TILE/WP18/ATTRIBUTION.md) · [Verification](../../../.orchestrate/evidence/APPLE-TILE/WP18/VERIFICATION.md) · [Per-file hashes](../../../.orchestrate/evidence/APPLE-TILE/WP18/file-hashes.md)
+- 2026-12-07 WP18 promoted the four reviewed exit repairs to the shipping defaults (`APPLE-PRESENTATION` WP24, WP25 and WP26,
+  `ATMOSPHERE` WP21 and WP22), retired their temporary switches and aligned `docs/design/RENDER-SPEC.md`. Six-arm probes on
+  Portable Metal, Apple tile and hardware Chrome attributed every changed pixel to its owning tap. Four reference sets were
+  refreshed and repinned under [the WP8 retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake); the table below lists them.
+  The full verifier passed all five sets on `9a8023f97f61`.
+  [Attribution](../../../.orchestrate/evidence/APPLE-TILE/WP18/ATTRIBUTION.md) · [Verification](../../../.orchestrate/evidence/APPLE-TILE/WP18/VERIFICATION.md) · [Per-file hashes](../../../.orchestrate/evidence/APPLE-TILE/WP18/file-hashes.md) ·
+  [the entry in full](../../../.orchestrate/evidence/APPLE-TILE/WP18/log-2026-12-07.md)
 
   | Reference set | Old SHA-256 | New SHA-256 | Disposition |
   |---|---|---|---|
@@ -926,3 +920,5 @@
   | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | Unchanged (unaffected) |
 
 - 2026-12-07 WP18 follow-up: gated `TaauTarget::update`'s `stationary` flag on `valid` so a reset frame has no stationary predecessor across an extent/generation switch; verified `generation_transition::metal::mac_host_holds_old_frames_and_only_publishes_latest_generation` and related `thrum-render` TAAU/display/EDR/scale GPU tests on Metal (the registered fixed exact sets run with TAAU off and remain unchanged).
+- 2026-12-20 Planner, from the owner's words of that day ("Let's get GI in now and just start fleshing out and polishing up Thrum"): the forward shading this design held open for after V1 has its first users. `LIGHTING` reads the indirect-light query's position and pixel and adds a second closure to the light step, with the surface step and the light step still apart (C08). `POST-PROCESS` WP5 composes lens text into the display pass ahead of its tone response under [ruling 5 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14); a display pass with none composed is byte for byte today's. The guide-buffer prepass stays unbuilt. No work package or item of this module changed.
+- 2026-12-20 Planner: the 7 December entry for WP18 was cut to a few lines, with its full text kept in [the evidence folder](../../../.orchestrate/evidence/APPLE-TILE/WP18/log-2026-12-07.md). Nothing it recorded changed.

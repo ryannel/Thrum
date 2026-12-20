@@ -52,6 +52,14 @@ That is the build plan's purpose, as it stood on 10 November 2026. Later stateme
   showcase centrepiece, with two Xbox controllers in local split screen and playtests for fun. Its repository
   owns the game and consumes Thrum through the public SDK.
 - **5 December 2026.** The owner put the [forest valley showcase](../design/NEXT-GOAL-FOREST-SHOWCASE.md) ahead of the racer and released CLOUDS, WATERS, RIVERS and PUDDLES for it.
+- **20 December 2026.** The owner, in chat: "I think we're post V1 already. Let's get GI in now and just start
+  fleshing out and polishing up Thrum. Please look at each of these feature requests holistically. Assess what
+  fits in a modern powerful game engine, compare it to how unreal and unity or other major engines implement it
+  and build in a cohesive design. Rejecting a feature as something the game will need to develop is a viable
+  answer." The plans treat V1 as behind us: work no longer waits for the exit, and global illumination, which
+  was left until after V1 on 17 November, is planned now with the camera's effects, translucent materials and
+  glossy reflections as [one design](../design/decisions/LIGHTING-AND-CAMERA.md). The definition of the V1 exit
+  in decision 1 is unchanged, and what the exit still owes is reported on [the status page](STATUS.md).
 
 ## Why
 
@@ -103,6 +111,12 @@ Each is carried from the build plan unless it names another source.
    storage and one publication spine and job graph, with scalar references. Preserve admission validation,
    checked IDs, pipeline closure and history. Measure wins; keep function, visual and device evidence separate,
    one compact page per milestone. Shrink plan, ledger and evidence.
+9. **V1 is behind us, and the engine is filled out and polished.** The owner, 20 December 2026: "I think we're
+   post V1 already. Let's get GI in now and just start fleshing out and polishing up Thrum." A feature request
+   is judged against what a modern, powerful engine ships, compared with Unreal, Unity and the other leading
+   engines, and built into one cohesive design; "Rejecting a feature as something the game will need to develop
+   is a viable answer." [Lighting and the camera](../design/decisions/LIGHTING-AND-CAMERA.md) is planned
+   under it.
 
 <a id="active-gate-order-and-budgets"></a>
 

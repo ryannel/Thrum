@@ -1,0 +1,358 @@
+# Lighting: bounced light, glossy reflections and thin translucent surfaces
+
+20 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+[module list](../ARCHITECTURE.md#track-14-lighting-and-the-camera-as-one-design) ·
+[the decision](../../design/decisions/LIGHTING-AND-CAMERA.md), which holds the comparison with Unreal, Unity,
+Godot and Bevy for every request and what was rejected.
+C04, C06, C07 and C08 in [CONTRACTS](../../design/CONTRACTS.md),
+[the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md),
+[the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design) and
+[the owner's bar](../../../ORCHESTRATE.md#what-is-proved-and-how-hard) govern.
+
+## The request
+
+The owner, 20 December 2026, in chat:
+
+> I think we're post V1 already. Let's get GI in now and just start fleshing out and polishing up Thrum. Please
+> look at each of these feature requests holistically. Assess what fits in a modern powerful game engine,
+> compare it to how unreal and unity or other major engines implement it and build in a cohesive design.
+> Rejecting a feature as something the game will need to develop is a viable answer.
+
+Three of the five requests are this module's: local diffuse bounce or probe global illumination behind C08's
+indirect-light query; a subsurface or thin-translucent material, leaves included; and glossy screen-space
+reflections on wet surfaces and smooth metals. The camera's effects and the scene-luminance meter are
+[POST-PROCESS](../POST-PROCESS/DESIGN.md)'s.
+
+**Decided: one new module for the three.** All three change the light step of the forward shader and the light
+group's bindings, and move the same exact baselines when selected, so they cannot be built side by side.
+`ATMOSPHERE` owns the sky, the Sun and ambient occlusion and keeps them; `RAY-TRACING` owns rays; neither owns
+light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is held with the weather.
+
+## Purpose and scope
+
+| User | Needs | What that requires |
+|---|---|---|
+| A scene with shade, a room or a forest | Shade tinted by what the Sun strikes nearby; a room lit through its door and darker at the back; nothing glowing through a wall | The indirect-light query answered by a screen-space bounce and a probe volume |
+| A scene with wet ground, polished floors or smooth metal | The scene mirrored in them, sharper as they get smoother | The query's glossy answer traced against the scene's own image |
+| A scene with leaves, cloth, paper or sails | Light through them when the Sun is behind | A second closure of the light step |
+| A person choosing quality for a machine | Less of it on a weak machine, all of it on a strong one | Quality settings, presets and governed runtime values |
+| A scene that asks for none of it | The frame it has | No pass, texture, binding or shader text |
+
+**Commissioned**, on `mac-metal` and `chrome-webgpu`:
+
+1. The global illumination request and the screen-space bounce (WP1).
+2. The probe volume, lit by hardware rays on Metal (WP2) and by `RAY-TRACING`'s compute tracer in Chrome (WP5).
+3. The thin translucent closure (WP3).
+4. Screen-space reflection (WP4).
+5. Quality settings, presets, the governor's values, the cost record and the public documentation (WP6).
+
+**Not built**, with the reason:
+
+- **A bake.** No lightmap, baked probe or cooked transfer. [The decision](../../design/decisions/LIGHTING-AND-CAMERA.md#what-the-engine-does-not-build-and-why)
+  says why.
+- **A per-pixel traced final gather, and reflection by ray on opaque surfaces.** The tier above this one on
+  Metal. It needs the guide-buffer prepass (C07) and a denoiser. WP9 is a heading for reflections by ray.
+- **Thick subsurface scattering** for skin, wax and snow. WP7 is a heading, with
+  [the mechanism chosen](#thick-subsurface-wp7-a-heading).
+- **Bounce from lamps and glowing surfaces that are off screen.** A ray hit is lit by the Sun and the indirect
+  query, as `RAY-TRACING` built it: lamp clusters belong to the camera's view. On screen, lamps and emission
+  bounce through the screen-space gather, because it reads lit colour.
+- **Lamp shadow maps.** A lamp casts no shadow without rays today, which the coverage check found. WP8 is a
+  heading.
+- **Bounced light on water, clouds, particles and the air.** A medium and water's own optics read the
+  environment as a source (C08), and those modules change nothing here. `ATMOSPHERE` WP32 is a held heading for
+  the air.
+- **The iPhone simulator**, which proves function for the shells and is not a target for this look.
+
+## Cues
+
+- **Shade has colour.** Ground in the shade of a red wall is warmer than ground in the shade of a grey one. The
+  underside of a roof over sunlit ground is lit from below.
+- **A room is a room.** Indoors is darker than outdoors, darkest away from the door, and lit by the door's
+  light on the floor. Nothing inside is lit by a sky it cannot see, and no light comes through a wall.
+- **Smooth things mirror the scene.** A wet road shows the hills above it and the post standing in it; a
+  polished floor shows the wall; a rougher surface shows them softer, and a rough one not at all.
+- **Thin things pass light.** A leaf between the camera and the Sun glows with its own colour, and a leaf in
+  another's shadow does not.
+- **Steady.** None of it swims, crawls, trails behind a mover, pops when the camera turns, or pulses as the
+  probes update.
+
+Range: the lighting example's courtyard, room and avenue; the proving ground's bare valley and exit scene with
+8,500 props and 1,500 movers; every hour from noon to night; render extents from 1280 × 720 to the full screen
+under the governor; both of the Mac's recipes and Chrome.
+
+## Research and selection
+
+[The decision](../../design/decisions/LIGHTING-AND-CAMERA.md#each-request-judged) compares the engines. What it
+selects, and what was weighed against each:
+
+| Need | Selected | Weighed and left |
+|---|---|---|
+| Bounce from what is on screen | The horizon search that finds ambient occlusion also reads the lit colour of what blocks each direction (Therrien, Levesque and Gilet 2023; Unity's screen-space GI and Godot's SSIL are the same family) | A separate screen-space ray march with its own denoiser: a second pass over the same depth for the same directions |
+| Bounce from what is off screen, and the sky's light indoors | A camera-centred volume of irradiance probes, each lit by a few rays a frame and each holding how far it sees, which keeps light from leaking through walls (Majercik and others 2019 and 2021). Shipped in several games on hardware rays | A surface cache with a final gather (Lumen): the tier above, and not a first step. Baked probes: see the decision. Voxel cones and propagation volumes: older, and they leak |
+| Rays where the device has none | A compute tracer over a bounding-volume hierarchy of the scene's ray instances (`RAY-TRACING` WP11), as Snowdrop falls back for Avatar: Frontiers of Pandora | Distance fields cooked for each mesh (Lumen's software path, Godot's SDFGI): a second scene representation with its own cook and its own artefacts. No probes in Chrome: leaves rooms lit by the sky |
+| Glossy reflection of the scene | The light step marches the reflected ray through the last submitted frame's depth and takes its colour, as id Tech 6 did in a clustered forward renderer | A pass after opaque with a spatial and temporal resolve (HDRP, Unreal's SSR): it needs normals and roughness for each pixel, which is the guide prepass this design does not build |
+| Thin translucent surfaces | A diffuse transmission lobe on the far side of the surface, as glTF's `KHR_materials_diffuse_transmission` defines and Unreal's Two Sided Foliage shades | A wrap-lighting tweak inside the plant shader: it would be one module's trick, with no shadow, lamp or bounce behind it |
+
+## Mechanisms
+
+### The requests, and how each resolves
+
+A scene makes three requests when it is prepared, beside its ambient occlusion request, and each is off unless
+set:
+
+- **Global illumination**: off, `Screen`, or `Probes`.
+- **Reflections**: off, or `Screen`.
+- The **thin translucent closure** is not a request: a scene composes its text when any material it prepares
+  selects it.
+
+Each resolves through one function before any candidate allocates, as
+[ambient occlusion does](../ATMOSPHERE/DESIGN.md#ambient-occlusion-on-the-default-path-wp14). `Screen` resolves on every recipe and device.
+`Probes` resolves to the probe volume where a ray provider is admitted for the scene (hardware ray queries as
+[the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8) is admitted, or the compute tracer from
+`RAY-TRACING` WP11), and otherwise to `Screen` with the admission's reason. `Probes` includes the screen-space
+bounce. A candidate whose probe resources fail to prepare is dropped whole and the scene is prepared at
+`Screen`, by the same transaction ambient occlusion uses. The scene reports what was asked, what it resolved to
+and why.
+
+A scene that asks for none prepares no pass, texture, binding, pipeline or shader text of this module and
+draws the bytes it drew (C04). Every work package holds that with a test.
+
+### The indirect-light query, and each direction answered once
+
+`ambient_irradiance` and `indirect_radiance` already take the world position and the pixel
+([the post-V1 decision](../../design/decisions/POST-V1-FOUNDATIONS.md)). This module gives them readers. For a
+surface the forward pass shades:
+
+```text
+diffuse  = open * far_field(position, normal) + bounce(pixel)
+glossy   = hit ? scene_image(hit) : environment_reflection(direction, roughness) * open_sky(position, normal)
+```
+
+- `open` is the scene's ambient occlusion value (with the material's occlusion, as today), and 1 where a scene
+  selects none.
+- `far_field` is the probe volume's irradiance at the position where the scene resolved to `Probes`, and the
+  environment's diffuse product by direction where it did not.
+- `bounce` is the screen-space bounce, and zero where the scene did not select it.
+- `open_sky` is the far field divided by the environment's diffuse product for the same normal, limited to
+  one, and 1 without probes. It stops the sky's reflection from shining in a room.
+
+The rule the split rests on: a blocked direction's light is the blocker's own lit colour, and an open
+direction's light is the far field. Occlusion removes exactly the directions the bounce fills, so the bounce
+never brightens open ground and never counts twice with the probes.
+
+A ray hit takes `far_field` alone, by position: it has no pixel. `LIGHTING` WP2 changes the hit's indirect term
+in `RAY-TRACING`'s function to the composed query, by
+[ruling 2 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14). In a scene without probes that term is
+the sky's diffuse light, and the hit returns the bytes it returned.
+
+### The screen-space bounce (WP1)
+
+`ATMOSPHERE`'s screen-space occlusion pass searches the depth buffer along a few slices for the horizon in each
+direction. The same search reads the frame's lit opaque colour at each sample that blocks, weights it by the
+cosine at the receiver and by whether the sample's surface faces the receiver, and accumulates it as a second
+output beside the occlusion value. The pass filters it over space and time with the occlusion, at the
+occlusion's extent, and the next frame's light step reads it by reprojection, checked against depth, exactly
+as it reads occlusion.
+
+- **One gather.** With screen-space occlusion and the bounce both selected, one pass makes both. With the
+  bounce and traced or no occlusion, the pass runs for the bounce alone. Neither output changes the other: the
+  occlusion value with the bounce on is the value with it off.
+- **The reach** is the occlusion radius where the scene gave one, and the request's own reach otherwise.
+- **What it reads** is the frame's scene colour after opaque geometry, in the storage scale it was written
+  with. A history sample rescales by the ratio of storage scales or resets (RENDER-SPEC section 4).
+- **What it cannot see** it does not answer: a blocker off screen or behind another surface contributes
+  occlusion as today and no colour. That is the level `Screen` is, and why `Probes` exists.
+
+`ATMOSPHERE` keeps the pass, the occlusion value and its method
+([ruling 1 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14)).
+
+### The probe volume (WP2, and WP5 in Chrome)
+
+**The volume.** A few nested grids of probes centred on the camera, each grid twice the spacing of the one
+inside it, the innermost spaced at about a metre. Grids scroll in whole cells as the camera moves, so a probe
+keeps its place in the world and only the cells that enter are new. Each probe holds irradiance by direction
+and the mean and mean square of the distance it sees by direction. Sizes, formats and counts are the
+builder's, and the cost account bounds them.
+
+**Lighting a probe.** Each frame a share of the probes sends a fixed number of rays in directions that rotate
+by the frame's index. Each ray returns [the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8):
+the Sun under its shadow, the air along the ray, the hit's reflection colour, and the indirect query at the
+hit, which is this volume from the last update. A miss returns the environment's diffuse source for the ray's
+direction. A probe blends the new rays into what it holds, faster when what it sees has changed. So light
+bounces once more each update with no second mechanism, a change in the Sun or the weather arrives over a few
+frames, and a probe inside a closed room converges to dark.
+
+**Reading it.** The light step takes the eight probes round the position, in the finest grid that contains it,
+and weights each by distance, by facing, and by the visibility test: a probe whose stored distances say the
+point is behind something it sees contributes little. The position is offset along the normal and toward the
+camera first. Between grids the answer blends over the outer cell. A probe found inside geometry, by its rays
+mostly meeting back faces, is moved off or switched off, as the 2021 paper does.
+
+**Rays, by provider.** The volume asks for a batch of rays and the radiance at each hit, and does not know who
+answers. On a device generation with ray queries, on a recipe that lists ray effects, hardware answers. From
+`RAY-TRACING` WP11 the compute tracer answers elsewhere, Chrome included. The capability registry selects, the
+same probe tests run against both, and hardware is the path where both run
+([ruling 3 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14)).
+
+**Determinism and time.** Ray directions and the share of probes updated are functions of the frame's index and
+the probe's cell, never of the clock, so a `fixed` capture repeats byte for byte. Nothing a game reads comes
+from a probe.
+
+**Lifecycle.** A camera cut, a teleport further than the innermost grid, a replaced device or a restored
+timeline resets the volume, and the first frames after it answer from the environment's diffuse product blended
+toward the probes as they fill, never from black. A discarded frame commits no update. A world held still
+keeps updating toward the same answer. Entered cells start from the grid outside them.
+
+**Check that it can work.** Four grids of 24 × 12 × 24 probes are 27,648 probes. An eighth of them at 64 rays
+is 221,000 rays a frame, against the 921,600 that `RAY-TRACING` WP8.1 measured as a ray for every pixel at
+1280 × 720. At 8 × 8 irradiance texels and 16 × 16 distance texels a probe, the volume holds about 40 MB at half
+precision. Both are the starting point the builder measures and trims, and neither is a bound here.
+
+### The thin translucent closure (WP3)
+
+A material selects one closure. The second closure adds two values to the surface: a **transmission amount**
+in [0, 1] and a **transmission colour**. The light step then adds, for the Sun, each lamp and the indirect
+query, the diffuse light arriving on the far side:
+
+```text
+through = transmission * transmission_colour * base / pi * E_far
+```
+
+where `E_far` is the irradiance on the reversed normal: the Sun's by the cosine at the reversed normal under
+the Sun's visibility at the surface, each lamp's likewise, and the query's `far_field` at the reversed normal.
+The near side's diffuse term is scaled by `1 - transmission`, so the surface never returns more than it
+receives. Specular is unchanged. The Sun's visibility for the far side is asked at the same point with the
+receiver offset toward the Sun, so a leaf does not shadow its own back.
+
+- **Where the values come from.** For a cooked surface, a placement's transmission amount and colour and
+  `CookedSurface.transmission` from a `cooked_surface` hook, as material occlusion arrived
+  ([ruling 4 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14)). For the scene's own material
+  records, two fields of the record. A value of zero is the first closure exactly.
+- **What it serves.** Leaves, grass, petals, cloth, paper, sails, lampshades and thin ears: surfaces thin
+  enough that light leaving the back left the front at the same place.
+- **What composes it.** A scene in which no prepared material selects the closure composes no text for it and
+  draws the bytes it drew.
+
+`VEGETATION` adopts it for its plant families in a work package of its own, which a later planner writes,
+because a builder is at work in that module today.
+
+### Screen-space reflection (WP4)
+
+In the light step, for a surface whose roughness is under the level's limit, the reflected ray is marched
+through the last submitted frame's depth, in that frame's screen space, from the surface's reprojected
+position. A hit takes that frame's scene colour, rescaled between storage scales, and replaces the environment's
+reflection product for the glossy term, with the surface's own Fresnel and split-sum weight as today. The
+answer fades to the environment product near the screen's edge, where the hit faces away, where the march ends
+behind a surface, where the surface or the hit moved too far between the frames, and as roughness rises to the
+limit. A rougher surface jitters the ray within its lobe by the frame's index and the pixel, and reconstruction
+gathers it.
+
+- **What is kept from the last frame**: its scene colour and depth at render extent, one copy a view, owned
+  here and lent to any module that asks. A cut or a reset drops them and the frame answers from the
+  environment.
+- **Wet ground and puddled roads need no change.** `PUDDLES`' wetness lowers roughness in the surface step
+  (C08), and the query answers by the roughness it is given. Standing water keeps its own optics.
+- **Levels**: the roughness limit and the march's step count. Mirror-smooth water, a planar mirror and
+  reflection by ray stay the better answers where a scene has them, and the query takes the first that
+  answers.
+
+### Thick subsurface (WP7, a heading)
+
+Chosen now so the closure seam fits it, and built when a game ships a close-up that needs it: a third closure,
+pre-integrated by curvature (Penner 2011), with a thickness value for light through thin parts, entirely
+inside the light step. The screen-space diffusion form that Unreal and HDRP use needs a diffuse-only target
+beside the forward triple, which C07 rules out for now.
+
+### Quality settings, presets and the governor (WP6)
+
+Two [quality settings](../GLOSSARY.md#quality-setting), each a list of levels from least to most:
+
+| Setting | Levels |
+|---|---|
+| Global illumination | Off, Screen, Probes, Probes with denser grids and more rays |
+| Reflections | Off, Screen with a short march and a low roughness limit, Screen with the full march and limit |
+
+A [quality preset](../GLOSSARY.md#quality-preset), Low to Ultra, sets both. A level is fixed when the scene is
+prepared. Inside a level, three runtime values are declared to the governor as the others are: the share of
+probes lit each frame, the rays for each probe, and the reflection march's steps. No level and no value changes
+what a query returns to a game. Ultra withholds nothing.
+
+## The system as it runs
+
+**State and owners.**
+
+| State | Owner |
+|---|---|
+| The global illumination and reflections requests and what they resolved to | `LIGHTING` |
+| The bounce output of the screen-space gather, and its history | `LIGHTING`, inside `ATMOSPHERE`'s pass |
+| The occlusion value, its method and the pass | `ATMOSPHERE` |
+| The probe grids, their scroll and their update state | `LIGHTING` |
+| The scene structure, the hit table, the radiance at a hit, both ray providers | `RAY-TRACING` |
+| The last frame's scene colour and depth | `LIGHTING` |
+| The closure's text in the light step | `LIGHTING` |
+| A cooked surface's transmission values | `COOKED-DRAW`'s material, by ruling 4 |
+
+**A frame with everything selected, in order.** The structure pass and the hit table are written. A share of
+the probes trace and blend. The forward pass shades: the light step reads the bounce and occlusion by
+reprojection, the probes by position, and marches reflections through the last frame's image. After opaque,
+the screen-space gather runs on this frame's depth and colour for the next frame. After the frame's last scene
+pass, its colour and depth are kept for the next frame's reflections. Reconstruction and the camera follow.
+
+## Shared files and exact baselines
+
+The forward shader's light step, its composed variants and the light group's bindings are shared with
+`ATMOSPHERE`, `RAY-TRACING`, `COOKED-DRAW` and every forward contributor. A work package here takes the light
+group's binding table as `ATMOSPHERE` WP23 left it and adds to it there. No registered exact baseline moves:
+every registered scene asks for none of this, and each work package's absent test compares bytes. A work
+package that finds a registered image changed has a defect, not a refresh.
+
+`crates/thrum-app/src/sky.rs` gains a request method for each capability, by
+[ruling 6 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14). The Codex session's filmic response
+changes that file and is in the merge queue on 20 December 2026: build on a `main` that has it.
+
+## Cost account
+
+| Work | Where it is paid | First estimate, to be measured |
+|---|---|---|
+| The bounce output | Inside the occlusion pass, at its extent: one more colour read for each blocking sample, one more filtered target | Less than the occlusion pass costs today |
+| Probe rays | A share of probes a frame, by compute | About a quarter of a ray-per-pixel frame at 1280 × 720, and governed |
+| Reading the probes | Sixteen filtered reads for each shaded fragment in the forward pass | The largest per-pixel cost here. Tile-based shading pays it once for each visible fragment. A level may halve it by reading one grid without the blend |
+| The reflection march | Only fragments under the roughness limit, a bounded number of depth reads each | Nothing on rough scenes; a wet road pays for the road |
+| The closure | Only materials that select it: one more Sun visibility lookup and one more query read | Leaves are many and small, so the record measures a canopy |
+| The kept frame | One copy of colour and depth a view at render extent | 25 MB at the full screen's render extent |
+
+Each work package records its cost under load as a tripwire. No budget is invented here.
+
+## Risks
+
+- **Light leaking through thin walls.** The visibility test fails where a wall is thinner than the probe
+  spacing resolves. The example's room has a wall 0.2 m thick for it, and WP2's list asks.
+- **Probes pulsing.** Too few rays or too fast a blend shows as slow flicker. WP2's list asks at rest.
+- **The bounce following the camera.** A screen-space answer changes as blockers leave the screen. `Probes`
+  hides most of it; at `Screen` the list asks whether it reads as a glow that turns with the view.
+- **Reflections of the last frame.** A fast mover's reflection lags it by a frame, and a reflection of a
+  reflection is a frame older each time. The fade on motion bounds the first.
+- **The compute tracer's cost in Chrome.** Unknown until measured. WP5 lands after it, and Chrome has `Screen`
+  until then.
+- **The forward pass getting slower for everyone.** Held by composing text only when selected, and by the
+  absent tests.
+
+## Proof and builder handoff
+
+- **The lighting example** is new, small and this module's: a walled courtyard under the engine's sky with a
+  red wall, a white wall and a grey one, a roofed room with a doorway and a 0.2 m wall, a strip of polished
+  floor and a strip of wet ground, a metal sphere, a row of thin leaf cards and a cloth panel, and a mover.
+  `examples/mirror` shows how an example takes the sky, the typed controls and T2 capture. WP1 creates it and
+  later work packages add to it. `POST-PROCESS` uses it too.
+- **The proving ground** gives the whole look and the cost: the bare valley and the exit scene, at the stops
+  the routes already have.
+- A visual work package takes one capture pass after its last merge, with T2 engine capture in the modes its
+  items name.
+- The first reviewer answer in every list is the whole look.
+
+## Open questions
+
+- Whether the showcase turns any of this on is the game's choice and the owner's, after WP6's record.
+- Whether hardware rays or the compute tracer lights probes on a Mac recipe without ray effects is the
+  registry's, by WP5's measurement.

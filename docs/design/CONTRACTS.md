@@ -356,13 +356,22 @@ jitter phase at its own extent and that view's exposure sample
 ([seam ruling 4 for SCENE-VIEWS](../plans/ARCHITECTURE.md#seam-rulings-for-scene-views)).
 Exposure distinguishes the CPU camera request from its GPU-resolved sample. The request selects fixed gain or a
 declared physical incident meter, which may carry a declared transmission of the medium the camera is in
-([seam ruling 7 for WATERS](../plans/ARCHITECTURE.md#seam-rulings-for-waters)); SDR display-operator selection is independent. The resolved resource carries storage scale,
+([seam ruling 7 for WATERS](../plans/ARCHITECTURE.md#seam-rulings-for-waters)), or a declared scene-luminance
+meter, which reads the view's own reconstructed scene-linear image and may be bounded about the incident meter
+([ruling 5 of track 14](../plans/ARCHITECTURE.md#seam-rulings-for-track-14)); SDR display-operator selection is independent. The resolved resource carries storage scale,
 inverse gain, actual metered lux, operator identity, validity and submitted identity. A fixed fallback is not a
 host-known metered result. SDR colour is relative to display white; retain scene-linear colour for later HDR transforms.
 Retain an immutable
 copy of the matching sample with the image actually accepted as history, or prevent overwrite until consumer release;
 otherwise reset. A handle to two mutable submitted ping-pong slots does not retain a skipped image's exposure.
 GPU-invalid metering uses the prepared fixed fallback and flags invalidity without a readback or authoritative failure.
+Whichever meter a view selects, it has one exposure sample, resolved on the GPU and used by the next frame; a
+scene-luminance meter keeps its adaptation with that sample and resets it with the view's history.
+**Camera effects** (depth of field, motion blur, bloom, a grade, vignette and chromatic aberration) run after
+reconstruction, on the scene-linear image at output extent, before the display's tone response. They read the
+frame contract's depth and motion and add nothing to it, they write to no temporal history, and a view that
+selects none declares no pass for them and draws the bytes it drew
+([the decision](decisions/LIGHTING-AND-CAMERA.md)).
 V3/E1/V5 own their effect-specific histories; V1 owns persistent GPU lifetime. Shared invalidation reaches all affected
 owners. Detailed derivation is in the [temporal composition study](research/TEMPORAL-COMPOSITION.md).
 Effect histories for volumetric and water effects key on view, resolution and epoch, use ping-pong or world-anchored
@@ -424,6 +433,23 @@ indirect light together with the material's occlusion, and no direct light and n
 ([seam ruling for ATMOSPHERE WP14](../plans/ARCHITECTURE.md#seam-ruling-for-atmosphere-wp14)). The environment's
 own products stay source quantities, asked by direction at the camera's location; a medium, and water's own
 optics, read them as sources ([the decision](decisions/POST-V1-FOUNDATIONS.md)).
+
+From 20 December 2026 the query has four answers, and each direction is answered once
+([the decision](decisions/LIGHTING-AND-CAMERA.md)). For diffuse light, a direction that a nearby surface blocks
+is answered by that surface's lit colour where a scene selects the **screen-space bounce**, and an open
+direction by the far field: the **probe volume** where a scene selects one, by position, and the environment's
+diffuse product where it does not. Ambient occlusion is the blocked fraction, so the parts never overlap. For
+glossy light, a **screen-space reflection** answers where a scene selects it and the reflected ray finds the
+scene's own image, and the environment's reflection product answers otherwise, dimmed by the open fraction the
+diffuse answer reports. Each is selected when the scene is prepared (C04) and resolves to one method before
+anything is allocated. A ray hit runs the light step alone and takes its indirect term from the same query by
+position, with no pixel answer.
+
+A material selects one **closure** of the light step. The first is the metallic-roughness closure above. The
+second is the **thin translucent** closure: the same surface, plus a transmission amount and colour, which
+lights the surface by the diffuse light arriving on its far side, from the Sun under the Sun's visibility, from
+lamps and from the query at the reversed normal. The transmission values are part of the surface, so the
+surface step and the light step stay apart. A scene with no translucent material composes no text for it.
 
 Distinguish incoming radiance, irradiance and dimensionless transmittance. Do not sum quantities with incompatible
 units or apply the same shadow/air attenuation twice. A transport query specifies its path/segment and contributing

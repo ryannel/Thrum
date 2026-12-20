@@ -12,7 +12,7 @@ that work on this Mac.
 
 ## Open for the human
 
-- Assumption: "ray tracing" is planned as shadows from the Sun and from lamps, soft Sun shadows, ambient occlusion and, from 12 December 2026, what a reflected ray sees, which water uses for its reflections. Global illumination is not planned. Reflections on glossy props and ground are not planned either: the valley has nothing mirror-like.
+- Assumption: "ray tracing" is planned as shadows from the Sun and from lamps, soft Sun shadows, ambient occlusion and, from 12 December 2026, what a reflected ray sees, which water uses for its reflections. Global illumination and reflections on glossy props and ground are `LIGHTING`'s, from 20 December 2026.
 - Assumption: what a reflected ray hits off screen shows in one flat colour for each object, rightly lit and shadowed, with no texture and no lamp light. So at dusk and at night, something lit only by lamps and off screen reflects nearly black. Water shows the real picture for whatever is also on screen. Full materials would be a later, costlier level.
 - Assumption: nothing here is on the road to the V1 exit, and no piece earns a place on it. Every effect is off unless a scene asks, the exit's three rows are not touched, and the last work package waits for `SHOWCASE` WP8.
 - Assumption: nothing ray-traced is on by default, on this Mac or any other. A person turns it on with one launch setting, and on a machine that cannot trace rays the same launch draws shadow maps and says why. That setting gives traced, soft Sun shadows; lamp shadows and traced ambient occlusion are separate settings. The last work package records how the valley looks as that setting launches it on this Mac, and with every effect on, and what it costs beside shadow maps, timed while other builders work, and claims no measured win. The other choice is to make traced Sun shadows the default on this Mac, in the showcase too. That changes the V1 exit and needs the measured win.
@@ -49,34 +49,28 @@ that work on this Mac.
 
 [The log](LOG.md) has the cause.
 
-## WP10 When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room
+## WP10 When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room: done
 
-Built before WP8. [The design](DESIGN.md#the-ray-effects-under-the-governor-wp10) gives the steps, what each
-may reset and what the builder leaves alone.
+[review](../../../.orchestrate/evidence/RAY-TRACING/WP10-review.md)
 
-## WP8 A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky
+## WP8 A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky: done
 
-Built before WP6, which waits for a sitting, and needs nothing of its opt-in. `view.wgsl` in `thrum-render`'s
-`synthetic/raytrace` is the traced view this one stands beside. [Rulings 14 and 15](../ARCHITECTURE.md#seam-rulings-for-track-5)
-say what changes in `contribution.rs` and `thrum-asset-gpu`'s `ray_mesh.rs`. Take WP8.1's record first: `WATERS`
-WP39, the first caller, plans its extent from it. [Design](DESIGN.md#radiance-at-a-hit-wp8)
+[review](../../../.orchestrate/evidence/RAY-TRACING/WP8-review.md)
 
-## WP9 A scene with water in it can trace rays on this Mac: with the water, its craft and its floats in the scene, a ray request resolves as asked, and a failed attempt leaves the water as it was
+## WP9 A scene with water in it can trace rays on this Mac: with the water, its craft and its floats in the scene, a ray request resolves as asked, and a failed attempt leaves the water as it was: done
 
-Built before WP6 and beside WP8, of which it needs nothing. `thrum-water`'s `Water` and
-`examples/water/src/floating/draw.rs` are `WATERS`' files, changed here under
-[ruling 16](../ARCHITECTURE.md#seam-rulings-for-track-5): change nothing the water draws. `CookedAssets` and
-`Shade` show an opted-in member, and WP3.15's test how a traced attempt is made to fail.
-[Design](DESIGN.md#water-scenes-admit-ray-demand-wp9)
+[review](../../../.orchestrate/evidence/RAY-TRACING/WP9-review.md)
 
 ## WP5 Props and terrain are grounded: sky light is dimmed in creases and where things stand close together: done
 
 [Metal proof](../../../.orchestrate/evidence/RAY-TRACING/WP5/README.md)
 
-## WP6 A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps
+## WP6 A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps: done
 
-Nothing is promoted and no host asks for `ray-query` unasked: [the design](DESIGN.md#selection-fallback-and-the-opt-in) says what the opt-in is and what the record holds. `MESH-SHADING` WP3 is the same kind of work package, and where its launch selection or its record's layout has landed, follow it. [Ruling 12's recipe preference](DESIGN.md#selection-fallback-and-the-opt-in) is built here unless that work package has landed it. The pair's `Maps` arm names `THRUM_RECIPE=apple-tile` and the traced arm names none. The pair is taken under the `gpu` lock while other builders work, and `ray_tracing_cost.py check` only reads the retained record. WP6.5 is batched with other modules' attended items.
+[review](../../../.orchestrate/evidence/RAY-TRACING/WP6-review.md)
 
-The valley draws screen-space ambient occlusion in every launch (`ATMOSPHERE` WP14), so the opt-in as
-launched and both arms of the pair show it, and [traced occlusion](DESIGN.md#ambient-occlusion-wp5) takes its
-place in "every effect together".
+## WP11 Where a device cannot trace rays in hardware, a compute tracer answers a module's batch of rays with the same lit colour at each hit, in Chrome and on any Mac recipe
+
+[The compute tracer](DESIGN.md#the-compute-tracer-wp11). Its first caller is `LIGHTING`'s probe volume, which
+WP2 of that module builds on hardware rays first, so the batch interface exists before this work package and
+the probe tests are ready to run against a second provider. WP8.2's fixture is the equality's ground.

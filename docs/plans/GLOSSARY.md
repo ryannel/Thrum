@@ -2033,3 +2033,133 @@ player who may pause may turn off. Defined in
 - **Source** — the field's term (Unreal's pausers, each of which says whether it may be cleared).
 
 Proposed: the planner chose "hold" over "pauser", since the player is already named by `Player`.
+
+### Global illumination
+
+Light that reaches a surface after leaving another surface, and the sky's light as the surfaces round a point
+let it in: why shade has colour and a room is darker than a field. A scene asks for it as off, the
+[screen-space bounce](#screen-space-bounce) or the [probe volume](#probe-volume). Often written GI. Defined in
+[the lighting design](LIGHTING/DESIGN.md#the-requests-and-how-each-resolves).
+
+- **Source** — the field's term.
+
+Proposed: the planner chose the two levels' names.
+
+### Screen-space bounce
+
+The bounced light a surface takes from surfaces near it that are on screen, found by the same search of the
+depth buffer that finds ambient occlusion. It answers the directions a nearby surface blocks. Called
+screen-space global illumination or screen-space indirect lighting in the field. Defined in
+[the lighting design](LIGHTING/DESIGN.md#the-screen-space-bounce-wp1).
+
+- **Source** — the field's terms are SSGI (Unity) and SSIL (Godot); "bounce" says what a person sees.
+
+Proposed: the planner chose the name.
+
+### Probe volume
+
+Nested grids of points round the camera, each holding the light arriving there from every direction and how
+far it sees, lit by a few rays a frame. A surface reads the points round it by position, so light from what is
+off screen and the sky's light indoors are right. Defined in
+[the lighting design](LIGHTING/DESIGN.md#the-probe-volume-wp2-and-wp5-in-chrome).
+
+- **Source** — the field's terms (irradiance probes; dynamic diffuse global illumination, Majercik and
+  others 2019).
+
+Proposed: the planner chose "probe volume" over "irradiance field".
+
+### Ray provider
+
+What answers a module's rays: hardware ray queries, or the [compute tracer](#compute-tracer) where a device
+has none. The capability registry selects one, and the same tests hold both. Defined in
+[the ray tracing design](RAY-TRACING/DESIGN.md#the-compute-tracer-wp11).
+
+- **Source** — coined, after the frame contract's reconstruction providers.
+
+Proposed: the planner chose the name.
+
+### Compute tracer
+
+Ray tracing done by a compute pass over a bounding-volume hierarchy the engine builds, for a device with no
+ray hardware. It answers a batch of rays, never a ray for every pixel. Called software ray tracing in the
+field. Defined in [the ray tracing design](RAY-TRACING/DESIGN.md#the-compute-tracer-wp11).
+
+- **Source** — the field's term is software ray tracing; "compute" says where it runs, since both providers
+  run on the GPU.
+
+Proposed: the planner chose the name.
+
+### Screen-space reflection
+
+A smooth surface's reflection of the scene, taken from the scene's own last picture by following the
+reflected ray through its depth. It fades to the sky's reflection where the picture cannot supply it. Defined
+in [the lighting design](LIGHTING/DESIGN.md#screen-space-reflection-wp4).
+
+- **Source** — the field's term (SSR).
+
+Proposed: the planner chose the field's name.
+
+### Closure
+
+How a surface answers light: the part of the light step a material selects. The first is the
+metallic-roughness closure, and the second the [thin translucent](#thin-translucent-surface) one. Defined in
+[C08](../design/CONTRACTS.md#c08-light-materials-and-transport--v3-with-e1-and-v4).
+
+- **Source** — the field's term (a shading closure; Unreal calls it a shading model, Unity a material type).
+
+Proposed: the planner chose "closure", which C08 and the render specification already use.
+
+### Thin translucent surface
+
+A surface thin enough that light falling on its far side lights its near side at the same place: a leaf, a
+blade of grass, cloth, paper, a sail. A material gives it a transmission amount and colour. Not subsurface
+scattering, which is light travelling sideways inside something thick. Defined in
+[the lighting design](LIGHTING/DESIGN.md#the-thin-translucent-closure-wp3).
+
+- **Source** — the field's terms (glTF's diffuse transmission; Unreal's Two Sided Foliage).
+
+Proposed: the planner chose the name.
+
+### Camera chain
+
+The ordered stages that turn a view's reconstructed picture into the one the display shows: depth of field,
+motion blur, bloom, then chromatic aberration, vignette and the grade in the display pass. Called the
+post-process stack in the field. Defined in
+[the post-process design](POST-PROCESS/DESIGN.md#the-chain-and-its-order).
+
+- **Source** — the field's term is post-processing; "chain" because the order is fixed and each stage reads
+  the one before.
+
+Proposed: the planner chose the name.
+
+### Camera effects
+
+The values a game gives for one view with each picture, beside the camera: focus distance and aperture,
+shutter angle, bloom, a [grade](#grade), vignette and chromatic aberration. Plain numbers, so a game blends
+them itself. Defined in
+[the post-process design](POST-PROCESS/DESIGN.md#camera-effects-and-who-sets-them).
+
+- **Source** — the field's terms (Unreal's post process settings, Godot's camera attributes).
+
+Proposed: the planner chose the name.
+
+### Scene-luminance meter
+
+Exposure set from how bright the picture itself is, adapting over a moment as an eye does: the third meter,
+beside fixed gain and the incident meter, which measures the light falling on the scene. Called auto exposure
+or eye adaptation in the field. Defined in
+[the post-process design](POST-PROCESS/DESIGN.md#the-scene-luminance-meter-wp4).
+
+- **Source** — photography's reflected-light meter; the field's term is auto exposure.
+
+Proposed: the planner chose the name, to sit beside "incident meter".
+
+### Grade
+
+The colour look a game gives its whole picture: one table that maps every scene colour to another, baked from
+named controls or supplied by the game. With none, the picture is unchanged. Defined in
+[the post-process design](POST-PROCESS/DESIGN.md#the-grade-vignette-and-chromatic-aberration-wp5).
+
+- **Source** — the field's term (colour grading; a LUT is the table).
+
+Proposed: the planner chose "grade" for the thing and keeps "LUT" for its table.

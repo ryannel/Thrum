@@ -1,0 +1,379 @@
+{
+  "module": "LIGHTING",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [
+        "ATMOSPHERE:WP14",
+        "ATMOSPHERE:WP23"
+      ],
+      "quality_bar": "Bounced light near where surfaces meet, as Red Dead Redemption 2 shows it under a porch roof and beside a sunlit wall: shade is tinted by what the Sun strikes next to it, soft and steady, and never a glow that turns with the camera.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "A scene's global illumination request is off, `Screen` or `Probes`, and resolves through one function before a candidate allocates. `Screen` resolves to `Screen` on both of the Mac's recipes and on the portable recipe without ray queries. `Probes` resolves to `Screen` with the admission's reason while no ray provider is admitted, which is every case until WP2. A reach that is not a positive finite distance is refused when the scene is built. The scene reports what was asked, what it resolved to and the reason. Guard: CPU cases in `thrum-render`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/global_illumination_selection/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "On Metal, a scene that asks for no global illumination creates no pass, texture, binding or pipeline of this module, by the creation counters, and draws byte for byte what the same scene drew before this work package. With `Screen`: in a fixture of a white floor in shade beside a wall in the Sun, the floor next to the wall is redder with a red wall than with a grey wall of the same brightness; open sunlit floor far from any blocker changes by less than the tolerance the test states; and the ambient occlusion value read by the light step is the same with the bounce on as with it off. After a camera cut the bounce is read from no earlier frame. Guard: Metal cases in `thrum-render`. Only a device runs the gather.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/screen_bounce_gpu/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Is there one gather pass, `ATMOSPHERE`'s, with the bounce as a second output, and no second search of the depth buffer? 2. Does the light step add the bounce to the far field times the occlusion value, so that an open direction is answered by the far field and a blocked one by the bounce, and nowhere else? 3. Is every bounce resource absent from a scene that did not ask?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "In the lighting example and the proving ground's valley on the Mac, shade takes the colour of what the Sun strikes beside it and stays steady in motion. Record: paired `fixed` stills with the request off and at `Screen`, at noon and at a low Sun, whole and as native-size crops at the red wall's foot, under the roof and at a prop's base in the valley; one `realtime` sequence walking past the red wall and turning away from it.",
+          "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the scene with the bounce pass as a shipped high-end game's outdoor shade, and better than the pair without it? Say what reads wrong where it would not. 2. Is the ground in the red wall's shade warmer than the ground in the grey wall's shade? 3. Is the underside of the roof lit from the sunlit ground below it? 4. Is open sunlit ground the same in both stills, with no haze of extra light and nothing looking dirty or outlined? 5. In the sequence, does the tint stay on the surfaces it belongs to, with no grain, shimmer or trail behind the mover? 6. When the camera turns so the red wall leaves the screen, does its tint fade without a pop, and does it read as light and not as a glow that follows the view?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "The same in Chrome. Record: the same stills and sequence from hardware Chrome, by T2 engine capture in `fixed` and `realtime`.",
+          "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the scene with the bounce pass as a shipped high-end game's outdoor shade, and better than the pair without it? 2. Is the ground in the red wall's shade warmer than the ground in the grey wall's shade? 3. Is the underside of the roof lit from the sunlit ground below it? 4. Is open sunlit ground the same in both stills? 5. In the sequence, does the tint stay on the surfaces it belongs to, with no grain, shimmer or trail? 6. Does the tint fade without a pop when its source leaves the screen? 7. Beside the Mac's stills, is it the same picture?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.5",
+          "statement": "What the bounce costs is on record: in the valley and the exit scene at 1280 \u00d7 720, capture off, the gather pass and the forward pass by name and the frame's timed span, with the request off, with screen-space occlusion alone and with `Screen`, and the machine's load beside each. A figure more than a quarter above the occlusion-only frame has its investigation beside it. No figure decides this item. Record: timed frames under load on Metal.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP1/check.py cost mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.6",
+          "statement": "The same measurements as the item before, from hardware Chrome, with the same rule for a tripped figure. No figure decides this item. Record: timed frames under load in hardware Chrome.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP1/check.py cost chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac",
+      "status": "not_started",
+      "depends_on": [
+        "RAY-TRACING:WP8",
+        "RAY-TRACING:WP10"
+      ],
+      "quality_bar": "Indirect light as Fortnite shows it with Lumen on, and as Avatar: Frontiers of Pandora shows it under canopy and indoors: a room is lit by the light that comes through its openings, shade outdoors is filled by the sky it can see, and nothing glows through a wall or pulses.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "The probe volume's arithmetic holds on the CPU. A grid that scrolls by whole cells keeps every probe that stays inside it at the same world place and index, and marks only the entered cells new. The eight weights round a point sum to one, fall to zero for a probe behind the point's surface, and fall for a probe whose stored distance says the point is hidden from it. A point between two grids blends from the inner to the outer across the outer cell. Ray directions and the share of probes lit are the same for the same frame index and cell on two runs. Guard: CPU cases in `thrum-render`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/probe_volume/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "On Metal, with hardware rays: a point at the centre of a closed box four metres across under a noon Sun reads a far field under one twentieth of the open ground's after the volume has filled; a point in a room with one doorway reads more near the doorway than at the back wall, and more than the closed box; a white floor beside a red wall the camera does not face reads redder than beside a grey one; and with the Sun moved from noon to the horizon the far field follows within the number of frames the test states. A hit inside the room is lit by the room and not by the open sky. In a scene without probes a ray's hit returns the bytes it returned before this work package. Guard: Metal cases in `thrum-render`. Only a device traces a ray.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/probe_volume_gpu/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Does a probe's ray take the radiance at a hit from `RAY-TRACING`'s one function, with the hit's indirect term taken from the same composed query the forward light step calls? 2. Does the volume ask a ray provider for a batch and never name hardware ray queries itself? 3. Does the light step read the probes by world position and normal only, so a ray hit and a forward fragment share the read?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "The volume keeps its answer through the frame's lifecycle. A scene that does not ask for `Probes` creates nothing of the volume and draws the bytes it drew. A request for `Probes` where no ray provider is admitted, which in this work package is a device generation without ray queries and the portable recipe, and in a scene with a contribution that lacks candidate preparation, resolves to `Screen` with that reason, and the scene still draws. A candidate whose probe resources fail to prepare is dropped and the scene is prepared at `Screen`. After a camera cut, a move further than the innermost grid and a replaced device, no frame reads a probe from before, and the first frames answer between the environment's diffuse product and the filling probes and never from black. A discarded frame commits no probe update. Two `fixed` runs of the same frames give the same bytes. Guard: Metal cases in `thrum-render`, with the unmet cases forced through the registry.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/probe_volume_lifecycle_gpu/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "In the lighting example's room and courtyard and in the valley on the Mac, indirect light reads as light that came from somewhere. Record: paired `fixed` stills at `Screen` and at `Probes`, at noon, a low Sun and dusk, from outside the door, from inside looking out and from inside looking at the back wall, and at the valley's ridge shade; one `realtime` sequence walking from the courtyard through the door to the back wall and out again, and one of the Sun moving from noon to dusk at 60 times speed from inside the room.",
+          "inspect": "Look at each pair whole first, then watch the sequences at 1x. 1. Seen whole, would the room and the courtyard pass as indoor and outdoor light in a shipped high-end game? Say what gives it away where not. 2. Is the room darker than the courtyard, darkest at the back, with the floor inside the door the brightest part? 3. Is there no light on the room's side of the 0.2 m wall that could only have come through it, and no bright seam where wall meets floor? 4. Outdoors, is ground in open shade still filled by the sky, and no darker than at `Screen` away from walls? 5. Walking through the door, does the light change smoothly with no pop as grids scroll? 6. At rest, do the walls hold still, with no slow pulsing or crawling blotches? 7. As the Sun moves, does the room's light follow it within a moment, without lagging far behind or flickering?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.5",
+          "statement": "What the probes cost is on record on Metal: in the valley and the exit scene at 1280 \u00d7 720, capture off, the probe trace and blend passes and the forward pass by name, the frame's timed span, the rays traced and the bytes the volume holds, at `Screen` and at `Probes`, with the machine's load. A figure more than a quarter above the `Screen` frame has its investigation beside it. No figure decides this item. Record: timed frames under load.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP2/check.py cost mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP3",
+      "name": "Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Backlit foliage as Horizon Forbidden West and Ghost of Tsushima show it: a leaf or a blade of grass against the Sun glows in its own colour, a leaf in another's shadow does not, and the lit side looks as it did.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "The thin translucent closure conserves light and reduces to the first closure. Over a sweep of transmission amounts, colours, roughness and light directions on the CPU evaluator, the light a surface returns to both sides never exceeds what it receives; at a transmission of zero every value equals the metallic-roughness closure's; and the far side's light scales with the transmission amount and takes the transmission colour times the base colour. Guard: CPU cases in `thrum-render`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/translucent_closure/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "On Metal, a scene with no translucent material composes no text for the closure and draws the bytes it drew. A thin card with the Sun behind it is brighter on the camera's side at a transmission of one half than at zero, by the closure's own ratio within the tolerance the test states; the same card inside another card's shadow is not brighter; a lamp behind the card lights its near side; and with probes selected the card's far-side indirect light is the query's answer at the reversed normal. A cooked placement's transmission amount and colour and a `cooked_surface` hook's `transmission` reach the light step, and a placement that sets neither is the first closure. Guard: Metal cases in `thrum-render` and `thrum-asset-gpu`. Only a device shades.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render -p thrum-asset-gpu --features thrum-render/creation-counters --test-threads 1 -E 'test(/translucent_closure_gpu/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Are the transmission amount and colour values of the surface, written by the surface step, with the light step reading no material texture for them? 2. Do the Sun, the lamps and the indirect query each reach the far side through the same functions that light the near side, with no second shadow lookup scheme?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "In the lighting example on the Mac, the leaf cards and the cloth pass light. Record: paired `fixed` stills with transmission off and on, with the Sun behind the leaves, beside them and in front, whole and as native-size crops of one leaf lit and one in another's shadow; one `realtime` sequence circling the row of leaves at a low Sun.",
+          "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the backlit leaves and cloth pass as foliage and fabric in a shipped high-end game? Say what reads wrong where not. 2. With the Sun behind them, do the leaves glow in their own green and the cloth in its own colour, and not white or grey? 3. Is a leaf that sits in another leaf's shadow dark, with the shadow's edge visible through the leaf? 4. With the Sun in front, do the leaves look as they do with transmission off? 5. Circling, does the glow rise and fall smoothly as the Sun passes behind, with no flash at edge-on and no speckle?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.4",
+          "statement": "The same in Chrome. Record: the same stills and sequence from hardware Chrome.",
+          "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the backlit leaves and cloth pass as foliage and fabric in a shipped high-end game? 2. With the Sun behind them, do the leaves and the cloth glow in their own colours? 3. Is a leaf in another's shadow dark? 4. With the Sun in front, do the leaves look as they do with transmission off? 5. Circling, is the glow smooth, with no flash or speckle? 6. Beside the Mac's stills, is it the same picture?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.5",
+          "statement": "What the closure costs is on record on Metal: in the lighting example with a stand of 20,000 leaf cards filling the view at 1280 \u00d7 720, capture off, the forward pass by name and the frame's timed span with transmission off and on, with the machine's load. A forward pass more than a quarter above the pass with transmission off has its investigation beside it. No figure decides this item. Record: timed frames under load.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP3/check.py cost mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP4",
+      "name": "Wet ground, polished floors and smooth metal mirror the scene around them, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Screen-space reflections as Forza Horizon 5's wet roads and Marvel's Spider-Man's puddled streets show them without ray tracing: what stands on a wet surface is mirrored in it, sharper where the surface is smoother, and the reflection fades out, never tears, where the screen cannot supply it.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "A scene's reflections request is off or `Screen` and resolves before a candidate allocates, on every recipe and device, with what was asked and what it resolved to in the scene's report. The march over a depth image is right on the CPU: a ray toward a wall hits it at the wall's pixel, a ray that leaves the image or passes behind a thin post reports no hit, and the fade is one at the middle of the image and zero at its edge and at the roughness limit. Guard: CPU cases in `thrum-render`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/screen_reflection/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "On Metal, a scene that asks for no reflections keeps no frame, creates nothing of this capability and draws the bytes it drew. With `Screen`: a red post standing on a mirror-smooth floor appears mirrored below its foot in the frame after it is drawn; the same floor at a roughness above the limit shows the environment's reflection as before; a pixel whose reflected ray leaves the screen shows the environment's reflection, dimmed by the open-sky ratio where probes are selected; after a camera cut and after a replaced device no frame reads the frame before. Guard: Metal cases in `thrum-render`. Only a device marches.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/screen_reflection_gpu/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Is the march inside the light step's glossy term, behind `indirect_radiance`, with no pass that needs normals or roughness for each pixel? 2. Is there one kept copy of the last frame's colour and depth for a view, owned here? 3. Does a wet surface get its reflection only because wetness lowered its roughness in the surface step, with no line of this capability in `thrum-water`?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "In the lighting example and on the proving ground's valley with the ground wetted, on the Mac, smooth surfaces mirror the scene. Record: paired `fixed` stills with the request off and at `Screen`, of the wet strip with the posts and the wall behind it, the polished floor in the room and the metal sphere, at noon and at a low Sun; one `realtime` sequence walking along the wet strip, turning, and looking down until the wall leaves the screen, with the mover crossing.",
+          "inspect": "Look at each pair whole first, then watch the sequence at 1x. 1. Seen whole, would the wet ground and the floor pass as wet and polished surfaces in a shipped high-end game? Say what gives it away where not. 2. Is each post mirrored at its foot, joined to it, with the wall and the sky above in the right places? 3. Is the reflection sharper on the polished floor than on the rougher wet ground, and absent on dry ground? 4. Where the reflected thing leaves the screen, does the reflection fade into the sky's reflection with no hard edge, streak or hole? 5. Does the mover's reflection travel with it, without a visible lag or a ghost left behind? 6. Turning, is there no shimmer or crawling in the reflection?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "The same in Chrome. Record: the same stills and sequence from hardware Chrome.",
+          "inspect": "Look at each pair whole first, then watch the sequence at 1x. 1. Seen whole, would the wet ground and the floor pass as wet and polished surfaces in a shipped high-end game? 2. Is each post mirrored at its foot, joined to it? 3. Is the reflection sharper on the smoother surface and absent on dry ground? 4. Does the reflection fade without a hard edge where its source leaves the screen? 5. Does the mover's reflection travel with it? 6. Is there no shimmer in the turn? 7. Beside the Mac's stills, is it the same picture?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "What reflections cost is on record: in the lighting example looking along the wet strip and in the dry valley at 1280 \u00d7 720, capture off, the forward pass and the frame-keeping copy by name and the frame's timed span, with the request off and at `Screen`, with the machine's load. The dry valley's forward pass with `Screen` more than a tenth above its time with the request off has its investigation beside it. No figure decides this item. Record: timed frames under load on Metal.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP4/check.py cost mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.6",
+          "statement": "The same measurements as the item before, from hardware Chrome, with the same rule for a tripped figure. No figure decides this item. Record: timed frames under load in hardware Chrome.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP4/check.py cost chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP5",
+      "name": "The room is lit through its door in Chrome too",
+      "status": "not_started",
+      "depends_on": [
+        "RAY-TRACING:WP11"
+      ],
+      "quality_bar": "The same room and courtyard as on the Mac, by the bar of WP2: Fortnite with Lumen on and Avatar: Frontiers of Pandora indoors and under canopy.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "A request for `Probes` resolves to the probe volume wherever a ray provider is admitted: hardware where the device generation and recipe have ray effects, and the compute tracer elsewhere, with the provider named in the scene's report. On Metal, with the provider forced to each in turn, the probe cases of WP2.2 pass against both, and the far field at the fixture's twelve points differs between them by less than the tolerance the test states. Guard: Metal cases in `thrum-render`; they are the same cases WP2 added, run against the second provider.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/probe_volume_provider_gpu/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "In hardware Chrome, the lighting example's room and courtyard are lit as WP2.4 describes. Record: the same paired stills at `Screen` and `Probes` and the same two sequences as WP2.4, by T2 engine capture in `fixed` and `realtime`.",
+          "inspect": "Look at each pair whole first, then watch the sequences at 1x. 1. Seen whole, would the room and the courtyard pass as indoor and outdoor light in a shipped high-end game? 2. Is the room darker than the courtyard and darkest at the back, with the floor inside the door brightest? 3. Is there no light through the 0.2 m wall? 4. Is open shade outdoors still filled by the sky? 5. Does the light change smoothly through the door? 6. At rest, do the walls hold still? 7. Does the room's light follow the moving Sun within a moment? 8. Beside the Mac's stills from WP2.4, is it the same picture?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "What the probes cost in Chrome is on record: the measurements of WP2.5 from hardware Chrome, and on Metal with each provider in turn. Which provider a Mac recipe without ray effects uses is chosen from this record and stated in it. No figure decides this item. Record: timed frames under load.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP5/check.py cost chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP6",
+      "name": "A person picks a lighting quality from Low to Ultra for their machine, the governor can ease it, and the record shows how the valley looks and what it costs at each",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP7"
+      ],
+      "quality_bar": "Graphics settings as a shipped PC game offers them, such as Red Dead Redemption 2's: each level is a visibly coherent picture, a higher level never looks worse than a lower one, and the game plays the same at all of them.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "The two quality settings, Global illumination and Reflections, have the levels the design lists, and the presets Low, Medium, High and Ultra set both. A preset resolves each setting through the same functions a direct request does, so a level a device cannot run resolves down with its reason. The three runtime values (share of probes lit, rays for each probe, reflection steps) are declared to the governor, which lowers and restores them without a re-preparation. Guard: CPU cases in `thrum-render`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/lighting_quality/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "The governor eases and restores the lighting without a hitch, and no level reaches the world. With the governor forcing each of the three runtime values to its floor and back on Metal, no frame is dropped, no frame reads a probe older than the cut or reset before it, and the frame after restoration runs with the values the level names. Changing preset re-prepares the scene through candidate preparation and the frame before the switch stays on screen until the new scene is ready. Guard: Metal cases in `thrum-render`. Only a device shows a governed frame.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/lighting_governor_gpu/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Each needs a yes. 1. Does nothing the simulation, a rule or a game's query reads come from a probe, the bounce, a reflection or a level? 2. Are the three runtime values changed by the governor alone, between frames, as its other values are?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "The valley and the exit scene at each preset, on the Mac. Record: `fixed` stills at the routes' noon, low-Sun and dusk stops at Low, Medium, High and Ultra, with the bare frame beside them; one `realtime` sequence of the flythrough at High.",
+          "inspect": "Look at the four presets side by side at each stop, then watch the sequence at 1x. 1. Seen whole, would High pass as the lighting of a shipped high-end game's outdoor scene? Say what reads wrong where not. 2. Is each preset a coherent picture, with no level that looks broken, banded or half-lit? 3. Does each step up look the same or better, never worse? 4. Is the difference between Low and Ultra the light in shade and on smooth surfaces only, with sunlit ground and the sky unchanged? 5. In the flythrough, is the light steady, with no pop as grids scroll and no pulsing on the hills?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "The same in Chrome. Record: the same stills and sequence from hardware Chrome.",
+          "inspect": "Look at the four presets side by side at each stop, then watch the sequence at 1x. 1. Seen whole, would High pass as the lighting of a shipped high-end game's outdoor scene? 2. Is each preset a coherent picture? 3. Does each step up look the same or better? 4. Is the difference only the light in shade and on smooth surfaces? 5. Is the light steady in the flythrough? 6. Beside the Mac's stills, is each preset the same picture?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.5",
+          "statement": "What each preset costs is on record, in the valley and the exit scene at 1280 \u00d7 720 and at the full screen's render extent, capture off: each of this module's passes and the forward pass by name, the frame's timed span, the rays traced and the bytes held, with the machine's load. Each tripwire the record trips has its investigation beside it. No figure decides this item. Record: timed frames under load on Metal.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP6/check.py cost mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.6",
+          "statement": "The same measurements as the item before, from hardware Chrome, with the same rule for a tripped figure. No figure decides this item. Record: timed frames under load in hardware Chrome.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP6/check.py cost chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.7",
+          "statement": "The public documentation says how a scene asks for global illumination, reflections and a translucent material, what each resolves to where a device cannot run it, what each level and preset selects, what a ray hit is lit by, and what is not built (a bake, lamp bounce off screen, light on water and in the air, thick subsurface). The maturity ledger has a row for each of the four capabilities, with implementation, correctness, visuals and device kept apart and none recorded as a default. RENDER-SPEC section 2 names the thin translucent closure with its equation. Guard: the docs check, which reads the page.",
+          "check": "sh -c 'grep -qi \"global illumination\" docs/LIGHTING.md && grep -qi \"probe volume\" docs/LIGHTING.md && grep -qi \"screen-space reflection\" docs/LIGHTING.md && grep -qi \"thin translucent\" docs/design/RENDER-SPEC.md && grep -qi \"probe volume\" docs/design/maturity.json' && ./dev check-docs",
+          "ask": "Each needs a yes. 1. Reading only docs/LIGHTING.md, could you ask for each capability in a scene of your own and say what you would get in Chrome? 2. Does the ledger claim only what WP1 to WP6's records show?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}
