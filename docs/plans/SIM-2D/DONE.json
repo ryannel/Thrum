@@ -881,7 +881,7 @@
         {
           "id": "WP13.6",
           "statement": "In real time on the Mac, the bodies of bodies-sdk read as solid things with weight: a stack stands still, a struck pile tumbles and comes to rest, a pushed crate and a carried crate stay with what moves them, and a rolling rock turns as it travels.",
-          "inspect": "Capture bodies-sdk with T2 engine capture in `realtime` mode at 1920×1080, from a scripted run of at least thirty seconds that shows, in turn: the stack of crates standing untouched for five seconds; the character pushing a crate across the yard; the lift carrying a crate up and down; a ball striking the stack; the pile coming to rest; and rocks falling round the well, rolling and shattering. Judge consecutive frames at 1x. 1. Seen whole, do the crates and rocks move as solid things with weight, as the blocks of an Angry Birds tower do when they are struck and when they are left alone? 2. Before it is struck, the stack shows no shimmer, drift or lean. 3. Struck, the pile tumbles, every crate comes to rest within a few seconds, and none creeps or twitches afterwards. 4. No body is seen inside another or inside the floor by more than a line's width. 5. The pushed crate moves with the character, with no gap opening and no overlap, and the crate on the lift rides it without sliding off or bouncing. 6. A rolling rock turns at the rate it travels, with no slip and no stutter between frames. 7. A rock that is struck hard shatters on the frame it is struck, and a rock that is only touched does not.",
+          "inspect": "Capture bodies-sdk with T2 engine capture in `realtime` mode at 1920\u00d71080, from a scripted run of at least thirty seconds that shows, in turn: the stack of crates standing untouched for five seconds; the character pushing a crate across the yard; the lift carrying a crate up and down; a ball striking the stack; the pile coming to rest; and rocks falling round the well, rolling and shattering. Judge consecutive frames at 1x. 1. Seen whole, do the crates and rocks move as solid things with weight, as the blocks of an Angry Birds tower do when they are struck and when they are left alone? 2. Before it is struck, the stack shows no shimmer, drift or lean. 3. Struck, the pile tumbles, every crate comes to rest within a few seconds, and none creeps or twitches afterwards. 4. No body is seen inside another or inside the floor by more than a line's width. 5. The pushed crate moves with the character, with no gap opening and no overlap, and the crate on the lift rides it without sliding off or bouncing. 6. A rolling rock turns at the rate it travels, with no slip and no stutter between frames. 7. A rock that is struck hard shatters on the frame it is struck, and a rock that is only touched does not.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -898,7 +898,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
