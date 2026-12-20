@@ -17,7 +17,11 @@ and [ruling 4 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15).
 
 ## WP1 A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget
 
-Brief label R1. The experiment is in `tools/thrum-cli/src/mcp/experiment.rs` and its folder, and its pins are in `recorded.rs`. [The book's turn](../../sdk/agent.md#repeat-a-turn-from-the-same-tick) is the fixture. `crates/thrum-build-id` gives the build's identity and `CONTENT-LOOP` WP6 the drawn content's. Commands are added in `tools/thrum-cli/src/review/` through `GAME-SDK` WP119's table.
+Brief label R1. WP1.1 uses a CPU fixture with events and requested readings. WP1.2 uses
+[the book's turn](../../sdk/agent.md#repeat-a-turn-from-the-same-tick) unchanged. Its first plan requests
+no reading. The experiment is in `tools/thrum-cli/src/mcp/experiment.rs` and its folder, with pins in
+`recorded.rs`. `crates/thrum-build-id` gives the build's identity and `CONTENT-LOOP` WP6 the drawn content's.
+Commands are added in `tools/thrum-cli/src/review/` through `GAME-SDK` WP119's table.
 
 ## WP2 A designer copies a short marker for a moment of play, and any agent with the project finds the same frame from another session
 

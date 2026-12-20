@@ -53,31 +53,41 @@ tool.
 
 ### 1. A take (WP1)
 
-A **take** is the durable record of one turn. It holds, by content hash: the build, the rule-set identity,
-the content identity, the settings, the start state, the seed, the timed actions, the events, the readings
-the turn asked for, and references to its captures. Its manifest lists each part with its hash, and the
-take's identity is the hash of the manifest, so an altered part or an edited manifest is refused by name.
+A **take** is the durable record of one turn. It holds the build, rule-set identity, content identity,
+settings, start state, seed, timed actions, events, requested readings and capture references. Events and
+readings match what the experiment supplied, including empty collections. Each project has a stable, opaque
+identifier safe to share. The manifest includes it, lists each part with its hash and gives each captured
+frame a unique index within the take. The take's identity is the hash of the manifest, so an altered part
+or an edited manifest is refused by name.
 
-Takes live in the project, in a folder Git ignores, and a project's identity is part of each one. A
-storage budget in bytes bounds the folder: unpinned takes expire oldest first, a pinned take never expires,
-and a pin that would not fit is refused with the reason. A take whose capture has gone still opens, and
-says which reference is unavailable.
+The indexed frame record keeps the capture session and submission, tick pair and fraction, drawn
+publication, view and extent separately from the picture. A missing picture leaves the record intact
+and the take opens with that reference marked unavailable.
 
-The experiment's pin becomes a pinned take. Nothing else about the experiment changes: it still rewinds to
-the turn's start and never rewrites a file.
+Takes live in a project folder Git ignores. The budget counts stored bytes, counting a shared part once.
+When an addition needs space, expire unpinned takes in creation order until it fits. Pinned takes never
+expire. If the existing pins and a proposed pinned turn together exceed the limit, the store refuses
+the new pin and reports the budget as the reason.
+
+The experiment's pin becomes a pinned take. The experiment still rewinds to the turn's start and never
+rewrites a file. Replay runs the SDK from the retained start with the recorded rules and inputs, producing
+fresh tick digests and capture records for comparison with the originals.
 
 ### 2. A marker (WP2)
 
-A **marker** is one short line of plain text that names a moment in a take, with an optional point in the
-frame. It is safe to paste anywhere: it holds a take's identity, a tick and fraction and a point, and no
-path, host name, credential or user name.
+A **marker** names one retained frame in a single line of at most 160 printable ASCII characters. It
+encodes a version, the originating project identifier, take identity, frame index, tick and fraction,
+and optionally a point as a share of the frame. It contains no path, host name, credential or user name.
 
-Resolving it, through the tool or MCP, in any session with the project, returns what the take holds for
-that moment: the capture session and submission, the pair of ticks and the interpolation between them, the
-drawn publication, the view, the image's extent, and the point in both pixels and a share of the extent.
-What it cannot do, it says: a take that is gone is reported as unavailable and no newer frame is offered in
-its place, a marker from another project is refused with both identities, and a point over the sky resolves
-with no object. Naming the object under the point is optional enrichment that WP8 adds for 3D and
+The tool and MCP compare the project identifiers offline before looking up the take. A mismatch names
+both projects even when the local store has no files from the origin. For a local marker the resolver
+verifies the take belongs to that project and reports a missing take as unavailable by identity.
+Neither case returns a substitute frame.
+
+The index selects the exact frame record even when two submissions share a paused tick and fraction.
+The resolver checks the marker's time against that record and returns the record with any point in
+both relative coordinates and pixels of the recorded extent. A point over the sky resolves with no
+object. Naming the object under the point is optional enrichment that WP8 adds for 3D and
 `GAME-SDK` WP79 and WP80 add for 2D. The marker's text does not change when it arrives.
 
 ### 3. Seeing it (WP3)
