@@ -633,6 +633,7 @@ fn teleport(mut bodies: Query<'_, &mut Transform2d, With<Probe>>, tick: Tick) {
     if tick.number() == tick_no(10) {
         for at in &mut bodies {
             at.position = vec2(20, 5);
+            at.turn = Angle::degrees(37);
         }
     }
 }
@@ -645,7 +646,7 @@ fn writing_a_dynamic_body_transform_teleports_it_with_its_velocity() {
         scene.on_enter(|mut entities: Entities<'_>| {
             entities.spawn((
                 Transform2d::at(0, 0),
-                Body2d::dynamic().moving(vec2(3, 1)),
+                Body2d::dynamic().upright().moving(vec2(3, 1)),
                 Collider2d::circle(0.5),
                 Probe,
             ));
@@ -661,6 +662,8 @@ fn writing_a_dynamic_body_transform_teleports_it_with_its_velocity() {
         "{place:?} against {expected:?}"
     );
     assert_eq!(body(&game, ball).velocity(), vec2(3, 1));
+    steps(&mut game, 1);
+    assert_eq!(at(&game, ball).turn, Angle::degrees(37));
 }
 
 fn flip(mut physics: ResMut<'_, Physics2d>, tick: Tick) {

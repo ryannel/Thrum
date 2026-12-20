@@ -1045,7 +1045,8 @@ fn run(
         }
         let position = from_planar(body.position);
         let turn = if body.is_upright() {
-            body2d.turned
+            // Keep the exact turn the rule wrote, including on a teleport.
+            at.turn
         } else {
             angle_of(body.rotation, collider.geometry())
         };
