@@ -1,32 +1,27 @@
 {
   "module": "GAME-UI",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GAME-UI/design-review.md",
-    "commit": "04ecff7932b4939f52ca742a0b8bb17d7ecad9e9",
-    "hash": "1da85a597ba39ebe45332f5104c5d3a771fc9a0ec83d8aa80b00c0a19e6cafc6",
+    "commit": "124dc215cd5006342a39d3f3a8bfa0140c629f44",
+    "hash": "451dcb576ee988ca05928b1e2867b1a44df5497508e2d4442e646269285b5104",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6-astra",
-    "effort": "high",
+    "host": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
     "observed": {
-      "model": "gpt-6-astra",
-      "effort": "high"
+      "model": "claude-opus-5-5"
     },
-    "cli": "codex-cli 0.169.0-alpha.11.1",
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 106846,
-      "cached": 1170688,
-      "output": 5990,
-      "turns": 1
+      "input": 103560,
+      "cached": 1873795,
+      "output": 17669,
+      "cost_usd": 1.556427,
+      "turns": 2
     },
-    "at": "2026-11-14T21:30:10Z",
-    "items_owed": [
-      "WP7",
-      "WP8",
-      "WP9"
-    ]
+    "at": "2026-12-20T00:19:48Z"
   },
   "work_packages": {
     "WP1": {
@@ -1334,6 +1329,34 @@
         "turns": 1
       },
       "at": "2026-11-13T19:44:18Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-UI/design-review.md",
+      "commit": "04ecff7932b4939f52ca742a0b8bb17d7ecad9e9",
+      "hash": "1da85a597ba39ebe45332f5104c5d3a771fc9a0ec83d8aa80b00c0a19e6cafc6",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.169.0-alpha.11.1",
+      "path": "headless",
+      "usage": {
+        "input": 106846,
+        "cached": 1170688,
+        "output": 5990,
+        "turns": 1
+      },
+      "at": "2026-11-14T21:30:10Z",
+      "items_owed": [
+        "WP7",
+        "WP8",
+        "WP9"
+      ]
     }
   ]
 }
