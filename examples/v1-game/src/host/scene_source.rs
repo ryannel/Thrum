@@ -1030,6 +1030,7 @@ impl GameScene {
         scene.sun_penumbra = setup.sun_penumbra;
         scene.lamp_shadows = setup.lamp_shadows;
         scene.ambient_occlusion = setup.ambient_occlusion;
+        scene.global_illumination = setup.global_illumination;
         scene.camera_culling = setup.camera_culling;
         #[cfg(feature = "proving")]
         if setup.test_bank {

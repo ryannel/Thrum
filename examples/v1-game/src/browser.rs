@@ -315,6 +315,10 @@ pub async fn create_browser_game(
                 None,
             )
             .map_err(js_error)?,
+            global_illumination: crate::ambient_occlusion::showcase_global_illumination(
+                thrum_app::sky::browser_query_param("gi").as_deref(),
+            )
+            .map_err(js_error)?,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau
             } else {
@@ -854,6 +858,10 @@ pub async fn create_route_game(
                     .as_deref(),
             )
             .map_err(js_error)?,
+            global_illumination: crate::ambient_occlusion::showcase_global_illumination(
+                thrum_app::sky::browser_query_param("gi").as_deref(),
+            )
+            .map_err(js_error)?,
             valley_stars,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau
@@ -1276,6 +1284,9 @@ impl BrowserGame {
         let mut report = game::route_report(&self.page.shell, from);
         report["ambient_occlusion"] = crate::ambient_occlusion::ambient_selection(
             self.page.shell.host().ambient_occlusion_selection(),
+        );
+        report["global_illumination"] = crate::ambient_occlusion::global_illumination_report(
+            self.page.shell.host().global_illumination_selection(),
         );
         report["scene"] = serde_json::json!(if self.content == crate::GameContent::Exit {
             "exit"

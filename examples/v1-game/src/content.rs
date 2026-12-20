@@ -418,6 +418,14 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             scene.as_deref() == Ok("valley"),
             occlusion_launch_value(route)?.as_deref(),
         )?,
+        global_illumination: crate::ambient_occlusion::showcase_global_illumination(
+            match launch_value("THRUM_GLOBAL_ILLUMINATION") {
+                Ok(value) => Some(value),
+                Err(std::env::VarError::NotPresent) => None,
+                Err(error) => return Err(error.to_string()),
+            }
+            .as_deref(),
+        )?,
         #[cfg(feature = "proving")]
         diagnostic_clouds: launch_value("THRUM_DIAGNOSTIC_CLOUDS").as_deref() == Ok("on"),
         #[cfg(feature = "proving")]

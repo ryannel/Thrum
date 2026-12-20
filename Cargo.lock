@@ -1645,6 +1645,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lighting-scene"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "pollster",
+ "thrum-app",
+ "thrum-render",
+ "wgpu",
+]
+
+[[package]]
 name = "link-proof"
 version = "0.1.0"
 dependencies = [

@@ -141,6 +141,8 @@ pub struct GameSetup {
     pub lamp_shadows: bool,
     /// Ambient occlusion requested during scene preparation.
     pub ambient_occlusion: thrum_render::capabilities::AmbientOcclusionRequest,
+    /// LIGHTING: global illumination requested during scene preparation. Off by default.
+    pub global_illumination: thrum_render::capabilities::GlobalIlluminationRequest,
     /// Opt-in analytic Sun-path optical depth, a diagnostic cloud-shade stand-in.
     #[cfg(feature = "proving")]
     pub diagnostic_clouds: bool,
@@ -221,6 +223,7 @@ impl Default for GameSetup {
             sun_proof_geometry: crate::SunProofGeometry::Off,
             lamp_shadows: false,
             ambient_occlusion: thrum_render::capabilities::AmbientOcclusionRequest::Off,
+            global_illumination: thrum_render::capabilities::GlobalIlluminationRequest::Off,
             #[cfg(feature = "proving")]
             diagnostic_clouds: false,
             #[cfg(feature = "proving")]
