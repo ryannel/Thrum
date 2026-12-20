@@ -3,22 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/LIGHTING/design-review.md",
-    "commit": "383ff23f6f7c02a691cb13f0f0579f5f9a5c8269",
-    "hash": "9575e799819a7fb5f074579096cd539375f06278b9e58e34c4198bac613b6b4e",
+    "commit": "79fe44b99c3477db972782d57e3e25040bcdc793",
+    "hash": "a4c48a47b2c5337a4d78fdc195794ea69ef555133ccda42c0e3af0cc5871ce0b",
     "by": "review",
-    "host": "antigravity",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 965223,
-      "output": 12734,
+      "input": 30806,
+      "cached": 203200,
+      "output": 1580,
       "turns": 1
     },
-    "at": "2026-12-20T15:28:32Z"
+    "at": "2026-12-20T17:15:16Z"
   },
   "work_packages": {
     "WP1": {
@@ -141,6 +144,26 @@
         "turns": 1
       },
       "at": "2026-12-20T11:57:06Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/LIGHTING/design-review-3.md",
+      "commit": "383ff23f6f7c02a691cb13f0f0579f5f9a5c8269",
+      "hash": "9575e799819a7fb5f074579096cd539375f06278b9e58e34c4198bac613b6b4e",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 965223,
+        "output": 12734,
+        "turns": 1
+      },
+      "at": "2026-12-20T15:28:32Z"
     }
   ]
 }
