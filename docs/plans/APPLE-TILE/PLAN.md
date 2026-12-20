@@ -117,3 +117,11 @@ Before replacing anything, verify the old references with all of `2a54df887` rev
 the claimed revision's images still match exactly. Both builds are scratch. Refresh from the claimed
 revision alone. Leave renderer, water, air, weather and display files out of the landing.
 [Refresh and its limit](DESIGN.md#following-the-shared-receiver-light-wp19)
+
+## WP20 A capture can keep the depth and code of the surface that won the forward draw
+
+[The interface](DESIGN.md#winning-depth-and-identity-wp20) starts at `synthetic/scene_graph.rs`,
+`synthetic/forward.rs` and `contribution.rs`. Check the day depth selection in `synthetic/target_storage.rs`
+and the list forwarding in `contribution/list.rs`. The caller in this package is a small test using the
+renderer. T2-CAPTURE WP6 owns the tap and Chrome run. Leave the held sky and light sources and WP19's
+references alone.

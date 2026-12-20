@@ -170,7 +170,7 @@ scene-wide two-sided policy for mirrors/degenerates, physical-slot draw order an
 unchanged. Private bucket consolidation belongs to V2/G3c on a later commission. Synthetic slot 5060 still supplies
 a runtime mirror witness; cooked negative winding is baked and is not a runtime-classifier test.
 
-**Forward shading, held open for a prepass (18 November 2026; nothing to build).** The forward pass stays the one
+**Forward shading, held open for a prepass (18 November 2026; nothing to build).** The ordinary forward pass stays the one
 place a scene's surfaces are lit, on both recipes, and keeps its three colour targets: scene colour, motion and
 reactive. Two things are held open so that dynamic global illumination and virtual shadow maps can later be added
 as a thin prepass and reads inside the forward pass, with no G-buffer and no change to a forward contributor's
@@ -675,3 +675,57 @@ revision rather than from an earlier log table.
 
 **What WP19 leaves alone.** The forward shader, and every water, air, weather and display file. The owner's
 crossing session holds them.
+
+## Winning depth and identity (WP20)
+
+For [T2-CAPTURE WP6](../T2-CAPTURE/DESIGN.md#submitted-depth-and-identity-wp6), the near surface owns
+the code and depth where it covers the rear one. Both belong to the rear surface through a cutout.
+The [track 15 agreement](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages) covers Apple Tile
+and Portable, including WebGPU. WP20 supplies the graph and draw interface in `thrum-render`. A caller
+lends it a bounded copy destination for the selected main view before encoding. The result names the
+admitted layers, layouts and grid or the reason for refusal. WP6 supplies the live reservation and
+receives the bytes. A test can lend the same destination without a running capture session.
+
+**Depth.** Prepare the requested variant before use. Declare the copies as graph reads after the last
+opaque draw and before later effects, reconstruction or a native handoff. The source is the forward
+view's single-sample reversed `Depth32Float`, clear zero, never the occlusion prepass. A copy needs a
+stored, copyable texture even on a day when the ordinary Apple path discards transient depth. Select
+that texture consistently for the attachment and its readers. Keep their sampling usages and extend
+lifetime through the last reader. Copy the full depth subresource with the depth aspect and padded
+rows. Report the active rectangle separately. Depth alone needs no identity target or change to draws.
+
+**Identity.** Keep `SceneSurface::color_formats` and `SceneContribution::draw` as they are. At preparation,
+offer a separate optional surface and draw hook for contributors that can write codes. An opaque
+contributor defaults to unsupported. Lists, including nested lists, must carry the agreement and
+the original order through to their members. A member declaring no opaque draws needs no variant.
+If any opaque member lacks one, keep the ordinary draw for the whole list and report identity
+unavailable. Depth remains independently requestable. This prevents a legacy winner exposing a
+code from behind it. [COOKED-DRAW WP10](../COOKED-DRAW/DESIGN.md#submitted-placements-wp10)
+owns adoption. WP20 needs only a generated participant.
+
+For the selected view each participant reports the number of codes it needs and associates its
+local indices with opaque primitive keys from that draw. The caller grants disjoint ranges and
+holds the rows until submit or discard. The participant receives its base code before recording.
+The list forwards each grant only to its owner. WP20 tests this with a caller supplying fixed
+ranges. WP6 supplies the bounded allocator and freezes the resulting table.
+
+On an admitted request, sky and built-in camera geometry draw as usual. Store their three colours
+and depth. Resume forward drawing with those four attachments loaded, the same viewport, scissor,
+bindings and depth rule, and a cleared, unblended `R32Uint` at colour location 3. Draw each participating
+contribution here once in place of its ordinary draw. The same fragment writes colour and a nonzero
+code after its normal deformation and discard, with [WP3 coverage](../ARCHITECTURE.md#ruling-on-culling-m3).
+Depth-writing surfaces without a code must mask any earlier code with zero. Draws that leave depth
+alone leave identity alone. Zero with clear depth means sky, zero with occupied depth means unavailable.
+Identity therefore includes depth. Neither a depth-equal replay nor a storage write from a fragment
+that may still fail depth testing can identify the winner reliably.
+
+**Admission and cost.** With the locked wgpu rules the colour formats in order are `Rgba16Float`,
+`Rg16Float`, `R8Unorm`, `R32Uint`. Their costs are 8, 4, 1 and 4 bytes, with the last aligned to 4,
+so check four targets and 20 colour bytes per sample against the requested device's enabled limits,
+plus format usages and the pipeline layout, before allocation. Refuse the affected observation on
+failure and keep the frame renderable. No device feature upgrade. The split costs a store and reload
+of the three colours and depth per selected view and one four-byte identity texel per attachment pixel.
+It preserves the sky and built-in pipelines and adds no geometry work. Count unique storage including
+overlapping generations. Use the existing submission, retirement and loss paths. An ordinary or
+colour-only generation pays none of this. An unselected frame in an armed generation uses the
+ordinary graph. WP6 measures the complete cost on both targets.

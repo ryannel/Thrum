@@ -318,6 +318,82 @@
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0
+    },
+    {
+      "id": "WP6",
+      "name": "Keep depth and identity with the submitted view across resize, discard and loss",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-TILE:WP20",
+        "APPLE-PRESENTATION:WP5",
+        "APPLE-PRESENTATION:WP18",
+        "CONTENT-LOOP:WP6"
+      ],
+      "quality_bar": "A reader gets the winning opaque sample from the very submission it names, including the rear primitive through a moving cutout. An unavailable or ambiguous answer explains why. The observer never advances the scene.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "A reader accepts depth alone without a table. It joins colour, requested planes and any required code table only on matching session, device generation, submission, view and drawn publication. It rejects each field swapped separately, including the same tick submitted twice and equal cooked generations with different manifest hashes. A foreign plane or table, swapped layer tags, wrong stage, units, encoding or extent, truncated rows, overlapping code ranges and an expired table cannot produce a hit. Guard: CPU cases in the production join and decoder.",
+          "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/submitted_layers_join/)' --no-tests=fail",
+          "ask": "Trace a publication switch while the previous readback is pending. Do the table, view transform and publication come from that draw and become immutable on submit, with no lookup of current placements or current content at completion?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "Top-left samples on a padded depth and identity grid recover the known world point under a nonzero viewport offset, render scale, jitter and world origin. Sky, occupied depth without a recorded code, a reconstructed point without unique correspondence and a point outside the drawn rectangle have distinct outcomes. Guard: CPU coordinate and validity cases through the reader.",
+          "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/submitted_layers_coordinates/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "The tap accounts for padded staging, leased CPU planes and bounded tables across a pending resize. At capacity the request fits. One byte short, code exhaustion, a full ring and all CPU buffers leased each report the missing observation without exceeding the limits. A failed map cannot complete the pair. Discard publishes nothing. A late completion after slot reuse, session change or loss cannot publish or release a newer reservation. Guard: deterministic CPU admission and callback cases including recovery after release.",
+          "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/submitted_layers_lifetime/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "On Mac Metal with Apple Tile and Portable, a fixed capture of the generated overlap returns the near code and depth on solid coverage and the rear pair through the moving hole, in both draw orders. Check sky, uncoded geometry and a known world point on a jittered subrectangle. A resize with a pending copy drains the old grid under its own key. An encoded discard yields no image or table. Loss cancels the outstanding copy. The first fresh pair after each transition matches its new draw. A saturated ring counts the omission and rendering continues. Only the device exercises winning fragments, asynchronous copies and replacement. Record: unattended T2 fixed capture with denied preflights. The offline check verifies the recipe and recomputes the sample and transition verdicts from submitted colours, raw planes, tables and events.",
+          "check": "python3 .orchestrate/evidence/T2-CAPTURE/WP6/check.py verify mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.5",
+          "statement": "In hardware Chrome WebGPU with Portable, a fixed capture of the generated overlap returns the near code and depth on solid coverage and the rear pair through the moving hole, in both draw orders. Check sky, uncoded geometry and a known world point on a jittered subrectangle. A resize with a pending copy drains the old grid under its own key. An encoded discard yields no image or table. Loss cancels the outstanding copy. The first fresh pair after each transition matches its new draw. A saturated ring counts the omission and rendering continues. Only the device exercises winning fragments, asynchronous copies and replacement. Record: unattended T2 fixed capture with denied preflights. The offline check verifies the recipe and recomputes the sample and transition verdicts from submitted colours, raw planes, tables and events.",
+          "check": "python3 .orchestrate/evidence/T2-CAPTURE/WP6/check.py verify chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.6",
+          "statement": "On those same three runs, capture off, colour alone and colour with both planes leave the next ordinary picture and submitted history unchanged for the fixed input. Each arm reports frame cost under load, peak retained attachment, staging, CPU and table bytes, omissions and completion lag where applicable. A costs-only request takes no image. Record: the target runs above supply the paired measurements and submission traces.",
+          "check": "python3 .orchestrate/evidence/T2-CAPTURE/WP6/check.py compare",
+          "ask": "Do the graph and tap traces on all three rows show each opaque draw executed once for that view, no extra world, listener or history update, no capture wait on the frame path and no further work on the lost queue after loss is observed? Does the disabled path omit the additional attachments, copies, table work, stamps and allocations, including when only costs are requested?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

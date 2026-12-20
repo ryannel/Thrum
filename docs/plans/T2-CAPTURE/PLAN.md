@@ -3,7 +3,8 @@
 Engine capture for every visual work package. [Design](DESIGN.md) · [brief](BRIEF.md) · [done-when file](DONE.json) ·
 [log](LOG.md) · [module list](../ARCHITECTURE.md)
 
-## Open for the human
+## Open for the user
+- Assumption: WP6 identifies opaque samples from participating draws. If a legacy opaque contributor could overwrite a code, the view reports identity unavailable and still supports depth. Cooked draws gain codes in COOKED-DRAW WP10.
 - Assumption: only the realtime arms of the Apple tile matrices wait for the ring by default. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait.
 - Assumption: only the Mac capture gains exit 75 for an incomplete runtime record. Chrome's captures in the check run on a fixed clock and already wait for each frame.
 - Assumption: a validated Chrome capture can pass after TERM or KILL during requested shutdown if all owned processes are confirmed gone, cleanup succeeds, and the launcher records both denied permission preflights.
@@ -58,3 +59,13 @@ suite duration and load before and after the change using the targeted unittest 
 to report the cost removed without making elapsed seconds a correctness assertion.
 
 ## WP6 Keep depth and identity with the submitted view across resize, discard and loss
+
+[APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20) supplies the graph and
+draw hook. Extend the stamp and slot ownership in `crates/thrum-render/src/runtime/submitted_capture.rs`.
+Its runtime tests already exercise pending images and device replacement. Use the [same generated
+case](DESIGN.md#submitted-depth-and-identity-wp6) through WP0 and WP1. Keep the driver, verifier
+and records in the WP6 evidence folder. After building, run its `check.py record mac-metal` under
+`gpu` and `check.py record chrome-webgpu` under `chrome`. Each records the cost arms too.
+`verify` and `compare` read those records offline and refuse missing data, mismatched build inputs
+or a software adapter. Keep the proof producer local to the proving ground. COOKED-DRAW WP10
+depends on this work.

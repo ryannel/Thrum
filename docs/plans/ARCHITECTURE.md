@@ -23,9 +23,9 @@ still consume WP10. Their own schedules are unchanged.
 |---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss | |
 | 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 |
-| 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
+| 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1, then APPLE-TILE WP20, APPLE-PRESENTATION WP5 and WP18 and CONTENT-LOOP WP6 for WP6 |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, skip main-view work for off-camera static meshes, and light rock relief and cooked surface occlusion on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2, WP24 for WP7 and WP23 for WP4; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP8 and WP5; VEGETATION WP12 for WP6; T2-CAPTURE WP6 for WP10, GAME-SDK WP76 for WP11, ANIMATION WP15 for WP12 |
-| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 |
+| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18; APPLE-PRESENTATION WP2 and CULLING WP3 for WP20 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls, requests ambient and material occlusion on SkyGame, and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6; COOKED-DRAW WP8, GATE-TIME WP47, WATERS WP41 and CLOUDS WP48 for WP7; GAME-SDK WP85 for WP9 |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25; ATMOSPHERE WP31 for WP29; T2-CAPTURE WP6 for WP31 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27 |
@@ -5044,7 +5044,8 @@ folder and no done-when file, and nothing depends on it.
 | `HOST` | None | WP6 (U5) | Local recovery of a bounded failure report |
 | `SESSION` | None | WP11 (H27) | Correction and rejoin with joint and sleep state |
 | `COOKED-DRAW` | None | WP10–WP12 (D2, M1, F5) | Submitted primitive attribution, layered edits and per-actor face detail |
-| `T2-CAPTURE` | None | WP6 (D1) | Depth and identity travel with one submission |
+| `APPLE-TILE` | WP20, for D1 | None | The graph retains the winning sample for a requested view |
+| `T2-CAPTURE` | WP6 (D1) | None | Depth and identity travel with one submission |
 | `TERRAIN` | None | WP6 (D3) | Resolve the actual stitched triangle |
 | `VEGETATION` | None | WP22 (D4) | Pin the drawn plant through wind and detail changes |
 | `SCENE-VIEWS` | None | WP6 (D6) | Resolve the mirror sample separately |
@@ -5065,6 +5066,7 @@ built, from what the built work found.
 | **First creative tools** | `PLAYTEST` WP1 ∥ `BENCHMARKS` WP1 ∥ `GAME-SDK` WP119 then WP120 ∥ `ANIMATION` WP13 then WP14 | A course flown on any number of workers with the same result; the edit loop timed stage by stage; an agent asks what Thrum can cook; a human rig and a head evaluate as their sources say |
 | **Lighting in parallel** | `LIGHT-BAKING` WP1 ∥ `CONTENT-LOOP` WP26, beside `LIGHTING` WP1 to WP6, which do not wait | A bake job is stalled, crashed and starved while a cook, a run, a capture and a quit all complete; a model gains lightmap coordinates outside the ordinary cook |
 | **Copyable markers** | `PLAY-REVIEW` WP1 then WP2, after `GAME-SDK` WP119 | A turn is kept across sessions; a designer copies a marker at tick 12 and another session resolves it |
+| **Submitted views** | `APPLE-TILE` WP20 after WP19, then `T2-CAPTURE` WP6 | A reader can identify the surface seen through a cutout before and after a resize |
 | **Then** | `DYNAMICS-3D` WP2, the body calls tried in two programs; `PLAYTEST` WP2, three settings compared on paired seeds | The SDK's 3D body calls are read by a reviewer before anything is built on them; a balance report with its uncertainty |
 | **Next, as headings** | `DYNAMICS-3D` WP3 to WP6 from WP1's decision; `ANIMATION` WP16 after joints; `PLAY-REVIEW` WP3 and WP4; `PLAYTEST` WP3; `BENCHMARKS` WP2 | The playable workshop; a fall down steps; a comparison played in the browser; a failing seed opened and taken over; the largest avoidable wait named |
 
@@ -5079,8 +5081,8 @@ lifts a hold, publishes content or changes [the V1 exit](VISION.md#the-milestone
 ### Where each candidate goes (track 15)
 
 All 132 draft labels of the brief, in its order. **Items**: the work package has done-when items now
-(18). **Heading**: it is named in its module's plan with an ID that will not change, and a planner writes
-its items when its stretch comes (75). **Named in the design**: `GAME-SDK`'s plan file is at its size limit,
+(19). **Heading**: it is named in its module's plan with an ID that will not change, and a planner writes
+its items when its stretch comes (74). **Named in the design**: `GAME-SDK`'s plan file is at its size limit,
 so [its design's table](GAME-SDK/DESIGN.md#the-later-work-packages-wp121-to-wp147) names these with IDs
 that will not change, and a planner adds each heading with its items (27). **Heading that stood**: an
 existing heading already covered it (5).
@@ -5104,7 +5106,7 @@ queue sets the order. When adding items, put cross-module prerequisites in `depe
 
 | Label | Outcome | Module and work package | State | After |
 |---|---|---|---|---|
-| D1 | Depth and identity are kept for the submitted view | `T2-CAPTURE` WP6 | Heading | `T2-CAPTURE` WP0, `T2-CAPTURE` WP1 |
+| D1 | Depth and identity are kept for the submitted view | `T2-CAPTURE` WP6 | Items | `T2-CAPTURE` WP0, `T2-CAPTURE` WP1, `APPLE-TILE` WP20, `APPLE-PRESENTATION` WP5 and WP18, `CONTENT-LOOP` WP6 |
 | D2 | A submitted primitive names its cooked placement, surface and normal | `COOKED-DRAW` WP10 | Heading | `T2-CAPTURE` WP6 |
 | D3 | A picked ground pixel names its tile, level, triangle and surface | `TERRAIN` WP6 | Heading | `T2-CAPTURE` WP6, `TERRAIN` WP5 |
 | D4 | A windblown plant is pinned and names its primitive, detail and allocation | `VEGETATION` WP22 | Heading | `T2-CAPTURE` WP6, `TERRAIN` WP6 |
@@ -5402,9 +5404,16 @@ listener or history. Compare lag, retained bytes and work on and off on the same
 No extra stamps, allocation scans, readbacks or waits when off. Costs alone never request images.
 
 - **Frame ownership.** [T2-CAPTURE WP6](T2-CAPTURE/DESIGN.md#submitted-depth-and-identity-wp6)
-  supplies D1. Before writing items, settle the attachment and depth lifetime on both renderer paths with
-  the graph and draw owners. D2–D4, D6 and D8 supply their own records against that key. D5 and D7
-  wait for clearance. D10 reads D2's decisions. D11 owns distinct allocation accounting.
+  supplies D1. [APPLE-TILE WP20](APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20) owns the
+  requested graph variant and optional forward contribution interface in `thrum-render` on both recipes.
+  [APPLE-PRESENTATION](APPLE-PRESENTATION/DESIGN.md#capture-and-the-forward-targets) keeps the
+  three ordinary targets. For identity only, a continuation loads those targets and stored forward
+  depth and adds an integer target for participating draws. Each draw runs once. This leaves C07
+  guide buffers, the sky pipeline and the ordinary `SceneSurface` unchanged. The graph copies the
+  requested planes into T2's reservation before reconstruction. FrameHost remains the sole submitter.
+  T2 owns capture admission, readback and the frozen table. [COOKED-DRAW WP10](COOKED-DRAW/DESIGN.md#submitted-placements-wp10)
+  adopts the interface for cooked attribution. D3, D4, D6 and D8 supply their own records against
+  that key. D5 and D7 wait for clearance. D10 reads D2's decisions. D11 owns distinct allocation accounting.
 - **Timing ownership.** As an addition to [track 8 ruling 20](#seam-rulings-for-track-8),
   [CREATOR WP9](CREATOR/DESIGN.md#system-costs-wp9) may carry owner sets from pass declarations
   through `thrum-render`'s timing feed (shared with APPLE-TILE and APPLE-PRESENTATION). Keep the

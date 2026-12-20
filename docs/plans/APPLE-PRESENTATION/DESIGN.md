@@ -2047,6 +2047,15 @@ policy), GAP1-3 (no merge check compares the vendored crates with their patches)
 key's toolchain identity is written by hand), GAP1-4 and GAP1-6 are in the same files and have other causes.
 They wait for the medium round, and U2's review reads the whole patch in any case.
 
+## Capture and the forward targets
+
+[APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20) may continue an opted-in
+main view's forward draws with an additional integer output for T2. The normal three formats, motion
+convention and reactive mask stay fixed. Reconstruction still reads the completed colour, motion,
+reactive and depth of that view. It never filters identity. T2 reads the active render rectangle and
+jittered transform that produced those samples, independently of drawable size. Enabling observation
+neither resets history nor commits a discarded view.
+
 ## Valid motion at a point (WP31)
 
 Track 15 D8, after WP2 and T2-CAPTURE WP6. Retain validity beside the submitted vector from the

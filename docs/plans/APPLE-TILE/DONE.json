@@ -675,6 +675,50 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP20",
+      "name": "A capture can keep the depth and code of the surface that won the forward draw",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP2",
+        "CULLING:WP3"
+      ],
+      "quality_bar": "A hole in a nearer primitive reveals the rear primitive's own depth and code. Ordinary contributors and reconstruction keep their inputs on Apple Tile and Portable.",
+      "items": [
+        {
+          "id": "WP20.1",
+          "statement": "For Apple Tile and Portable the compiled graph keeps forward depth through the requested copy and existing readers. A discardable day switches to stored depth for the read. A sampled night keeps its readers. Depth alone adds no colour output. Identity loads the original three colours and depth and clears only the code. No request and colour alone preserve the original passes, usages and transient eligibility. Guard: CPU graph cases for both recipes.",
+          "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/forward_observation_graph/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.2",
+          "statement": "The four-target variant fits at four colour targets and 20 bytes per sample. One fewer target, one fewer byte, unsupported identity usage and a nested list with a legacy opaque member each decline identity with a reason before creating that variant. A nested list with two participants and a member declaring compute alone delivers the assigned code ranges to the right draws in order. A refused identity leaves a valid depth request and the normal frame available. Guard: CPU selection and contribution tests.",
+          "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/forward_observation_selection/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.3",
+          "statement": "On both Metal recipes a generated contributor in front of built-in geometry writes the visible code and depth. Where the contributor cuts a hole or loses the depth test, the original depth and zero code remain. The loaded scene colour, motion and reactive values survive in the uncovered region. A legacy opaque contributor still draws on a refused request. With observation disabled there is no new attachment, pipeline or copy. Guard: small Metal tests with creation counters. Only the device validates the pipeline set, actual depth storage and attachment loads across the pass boundary.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --lib --features creation-counters --test-threads 1 -E 'test(/forward_observation_gpu/)' --no-tests=fail",
+          "lock": "gpu",
+          "ask": "Trace an admitted draw and a refused one through graph compilation and recording. Does each contributor draw once in its original order, with the original bindings, coverage and depth test? Do the copies and later readers use the same stored depth under one coordinator submission, with transient day depth still available to the ordinary path?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

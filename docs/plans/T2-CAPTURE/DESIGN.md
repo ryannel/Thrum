@@ -431,19 +431,63 @@ nonblocking bounded readback and the attended Mac cadence boundary. No proof ite
 
 ## Submitted depth and identity (WP6)
 
-Track 15 D1 extends WP0 and WP1 on Mac and hardware Chrome. GAME-SDK WP94 needs the winning sample
-from the actual view. Before items, agree the depth store and identity attachment with the frame graph
-and draw owners on both recipes, including transient depth and attachment limits. Use a generated
-overlap and cutout with known primitive codes so D1 can prove the tap without waiting for D2–D8.
+Under [decision 10](../VISION.md#decisions) and [track 15 D1](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages),
+a reader can ask which opaque primitive won a sample of the submitted main 3D view and at what
+depth. Through a hole in a nearer primitive the answer must name the rear one at its own depth.
+This is the input to GAME-SDK WP94 on Mac Metal (Apple Tile and Portable) and hardware Chrome
+(Portable). D1 proves the interface with generated contributors. D2–D8 supply the producer details,
+including cooked attribution, mirror and water contributions, caster identity and motion validity.
+The 2D layers contract and the parked SDK work stay as they are.
 
-A request selects view and layers before encoding. The pass that wins coverage after deformation,
-cutout and depth testing emits a compact identity into the identity picture. Keep the corresponding
-depth before reconstruction. Record stage, units, encoding, depth convention, extent, viewport, scale,
-jittered inverse transform and world origin. Freeze the code table and publication at submission.
-Return sky separately from unavailable or ambiguous correspondence. Never rerender or infer a hit.
+**Before encoding.** Select the presenting view and request depth or depth with identity alongside
+the ordinary submitted image. Use [APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20)
+to prepare the variant and reserve the existing FrameHost tap's destinations before recording. Assign
+disjoint nonzero code ranges within the view to the participating producers. Each supplies its rows
+for the draw it actually encodes. The renderer need only carry opaque producer and primitive keys.
+A missing variant, exhausted code range or unavailable table has a reason. No partial table may
+masquerade as complete. No replay, extra tick, history advance, listener update or second queue.
 
-Use the existing bounded tap and generation checks. Join by capture session, device generation,
-submission, view and publication. Reject a switched layer, view, stale table or callback after slot reuse.
-Discard publishes nothing. Resize with a pending copy and lose a device, then capture again. Verify
-the winning pixels and matching depth on each side of the change, explicit omissions and no stale joins.
-Compare staging bytes, frame cost and completion lag on and off. Disabled adds no attachment, copy or wait.
+**On submission.** Freeze the table and view with the colour stamp. The key is capture session,
+device generation, submission order, view and drawn publication. Keep the presenter generation,
+history epoch, source tick and submission time. Use [CONTENT-LOOP WP6](../CONTENT-LOOP/PLAN.md)
+for cooked generation and manifest hash where present. Never read a newer publication at completion.
+The generated fixture supplies its own immutable publication identity. Each plane carries the key,
+layer, stage, encoding, units, row layout and validity. Match all of these against the reservation
+before exposing a result. A reused slot also needs a fresh reservation identity. A reader must be
+able to reject a swapped image, plane or table even when the dimensions, tick and codes repeat.
+
+**Coordinates.** Depth is device depth in [0, 1], reversed, before reconstruction. Identity is an
+unsigned code on that same grid. Preserve the attachment and output extents, active viewport,
+render and output scales, actual jitter and jittered inverse view-projection with its world origin.
+Use top-left pixel centres relative to the viewport to recover a point. Exclude padding and the
+unused capacity outside the viewport. A clear sample is sky. Occupied depth with no producer code
+is unavailable. A reconstructed or composited output pixel without a unique render sample is
+ambiguous. Return these states explicitly and never select a neighbour or interpolate codes.
+
+**Bounded ownership.** For an attachment of width W and height H, each requested plane costs
+4WH bytes tightly packed and H rows of 4W bytes rounded up to the device copy alignment in staging.
+Charge these in addition to colour and bound table bytes before admission. Reuse slots and count
+old and new extents together, including CPU leases. On exhaustion under ordinary omit admission
+count the missed request and report its reason while the frame proceeds. A failed map cannot
+complete a pair. Discard releases the reservation without publishing a sample. Drain an admitted
+pre-resize copy under its original stamp and extent. Loss cancels pending work without polling,
+flushing or waiting on the lost queue. A new device takes a fresh session. Late callbacks cannot
+publish or free a newer reservation. A missing requested layer leaves the request incomplete.
+
+**Proof on each target.** Use unattended T2 `fixed` capture of a small generated overlap, with
+known distinct depths and codes, an animated cutout, a sky texel and an uncoded opaque texel.
+Reverse draw order and move the hole between submissions. Compare interior samples to the
+fixture independently of the table under test. Include a jittered view whose active rectangle is
+smaller than its allocation and rows that require padding. Check a reconstructed point against
+the known surface. Resize with an undrained result, abandon an encoded frame and destroy the
+test device with a copy outstanding. Check the last good and first fresh winners around each
+transition, with new codes or depths that expose stale results. Use the normal replacement path.
+Run the intentional omissions separately from complete captures. Keep the target, recipe and
+denied attributed preflights. Console state is a witness only.
+
+On the same workload compare capture disabled, colour alone and colour with both planes. Keep
+the frame cost and machine load, peak retained bytes by kind, omissions and submission-to-delivery
+lag for each active tap. Mark lag inapplicable without a tap. Compare the next ordinary frame and
+history as well, using a common colour tap on that following frame. Measurements are tripwires
+under load. A disabled session adds no graph work,
+table building, allocation, stamps, copy or wait. A cost request alone cannot turn on images.

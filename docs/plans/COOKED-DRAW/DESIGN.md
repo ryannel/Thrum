@@ -710,7 +710,11 @@ change. The plant families take the closure in a `VEGETATION` work package a lat
 
 ## Submitted placements (WP10)
 
-Track 15 D2 follows T2-CAPTURE WP6. Carry the winning primitive through draw compaction into that
+Track 15 D2 follows T2-CAPTURE WP6. Until WP10, cooked opaque draws keep their three-target pipelines
+and report identity unavailable by default under [APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20).
+WP10 opts into that separate surface for the selected path. Keep direct and compacted draw order,
+coverage and cutout. Write T2's reserved codes only for the opaque winners. Blended volumes preserve
+the underlying code. Carry the winning primitive through draw compaction into that
 submission's identity picture. Index its immutable table by compact code, resolving to author placement,
 source and product hashes, mesh, representation, tier or fallback, surface and final world normal.
 Preserve the submitted generation through retirement. Swap draw slots between two differently transformed
