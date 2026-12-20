@@ -21,6 +21,54 @@ fn observe(@builtin(global_invocation_id) id:vec3<u32>) {
 }
 ";
 
+// Probe the worst depth (one) at every disk direction and bilinear
+// corner. Some tilted planes reach past a knot the centre alone misses.
+fn check_distant_radius(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    samples: &super::super::ShadowCascades,
+) {
+    const PROBE: &str = r"
+@group(2) @binding(6) var<storage,read_write> result: array<f32>;
+@compute @workgroup_size(64)
+fn observe(@builtin(global_invocation_id) id:vec3<u32>) {
+    let i = id.x;
+    let size = f32(textureDimensions(shadow_maps).x);
+    let at = vec2(0.45,0.55) + vec2(f32(i%8u), f32((i/8u)%8u)) / (8.0*size);
+    let angle = f32(i/64u) * 0.7854;
+    let gradient = vec2(cos(angle),sin(angle)) * light.direction_to_light.z;
+    let metrics = shadows.cascade_metrics[1];
+    let receiver = CascadeReceiver(at, 0.8, gradient, 0.0, 0.0, metrics.z, metrics.y, 0.0);
+    let scale = SUN_TAN_RADIUS / receiver.texel_metres;
+    let support = array(8.125,16.0,32.0,64.0)[(i/8u)%4u];
+    let bound = distant_radius_bound(receiver, size, support, scale);
+    var greatest = 0.0;
+    for (var tap = 0u; tap < 32u; tap++) {
+        let pixel = at*size - 0.5 + SHADOW_DISK[tap]*support;
+        let g = caster_cell_gaps(1u,receiver,floor(pixel),size,vec2(0.0));
+        greatest = max(greatest, max(max(g.x,g.y),max(g.z,g.w)) * scale);
+    }
+    result[i] = select(greatest, -1.0, !(greatest <= bound));
+}
+";
+    let maps = super::observer::constant_depth_maps(device, queue, SIDE, &[1.0, 1.0]);
+    let hits = read_visibility(
+        device,
+        queue,
+        &pipeline(device, PROBE),
+        bytemuck::from_bytes(bytemuck::bytes_of(samples)),
+        &maps.create_view(&wgpu::TextureViewDescriptor::default()),
+        [0.0, 0.0, 1.0, 0.0],
+        512,
+        true,
+    );
+    // The projected centre reaches 12.8 texels. Require examples both
+    // short of the next knot and past it, even at the same centre depth.
+    assert!(hits.iter().all(|&radius| radius > 0.0));
+    assert!(hits.iter().any(|&radius| radius < 16.0));
+    assert!(hits.iter().any(|&radius| radius > 16.0));
+}
+
 fn oracle(u: f64, slope: f64, gap: f64) -> f64 {
     let mut visible = 0;
     for radius in 0..64 {
@@ -254,6 +302,7 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
             true,
         )
     };
+    check_distant_radius(&device, &queue, &samples);
     let stock = observe(false);
     let candidate = observe(true);
     // At 0.45 and 0.55 the 0.10 UV disk crosses the half-plane edge.

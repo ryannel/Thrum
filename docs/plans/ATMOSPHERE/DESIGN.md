@@ -3261,6 +3261,27 @@ Record the affected shadow-pass cost before and after with host
 load. Deliver the candidate to APPLE-TILE under the same reference ruling as WP19. SHOWCASE owns the
 complete flythrough and held-day review.
 
+### Bounding the wide shadow filter
+
+The wide and terrain filters integrate the last cascade's distant blockers over
+disks at 8, 16, 32 and 64 texels. Adjacent bands share a blocker's coverage.
+Each disk can be clipped by the available raster and the terrain recipe can
+widen its taps. Neither operation changes the depth knots.
+
+A reverse-depth texel holds at most one. For a receiver at depth `z`, plane
+gradient `g` in UV, map side `N` and available support `R` in texels, the
+largest possible corrected gap in depth units is bounded by
+`max(0, 1 − z) + (R + 2) × length(g) / N`. The two extra texels cover the
+distance to any bilinear corner (at most √2) and address rounding. Convert
+that gap to a projected solar radius and round outwards. No band beyond
+the first whose left knot exceeds the bound can contribute. Stop before
+sampling that band. This leaves the local filter, all contributing taps
+and their weights unchanged on both scalar and gather devices.
+
+The [paired frame measurements](../../../.orchestrate/evidence/CLOUDS/crossing-light/lab/pairs/README.md)
+isolate this cost at low Sun. The last-cascade device test checks the bound
+against every disk direction over tilted receivers and fractional cell offsets.
+
 ## Depth in the moonless exit valley (WP21)
 
 At `night-upslope` the three released images retain the stars and the ridge silhouette. The near ground,

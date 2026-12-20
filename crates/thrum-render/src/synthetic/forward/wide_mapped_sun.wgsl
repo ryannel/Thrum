@@ -8,11 +8,25 @@ fn far_penumbra_support(receiver: CascadeReceiver, size: f32) -> f32 {
     return clamp(min(edge.x, edge.y) - 1.0, SUN_SEARCH_TEXELS, MAX_WIDE_PENUMBRA_TEXELS);
 }
 
+// Largest blocker radius that can earn weight at a distant tap. Reverse Z
+// tops out at one. Projecting the receiver plane onto a texel can increase
+// that gap by |gradient| times its UV offset. Disk offsets are inside the
+// unit circle. Two more texels cover the bilinear corners (sqrt(2)) and
+// address rounding. Round the bound outwards before comparing to a knot.
+fn distant_radius_bound(receiver: CascadeReceiver, size: f32, support: f32, gap_to_texels: f32) -> f32 {
+    let plane_step = length(receiver.gradient) / size;
+    let ceiling = max(0.0, 1.0 - receiver.depth);
+    return (ceiling + (support + 2.0) * plane_step) *
+        (1.00001 * gap_to_texels / receiver.metres_to_depth);
+}
+
 // Integrate angular coverage without asking a sparse depth search whether
 // the Sun is fully visible. A caster contributes to the two neighbouring
 // projected radii, with complementary weights as its separation changes.
 fn distant_visibility(layer: u32, receiver: CascadeReceiver, size: f32, support: f32, lower: f32) -> f32 {
     let gap_to_texels = SUN_TAN_RADIUS / receiver.texel_metres;
+    let upper = distant_radius_bound(receiver, size, support, gap_to_texels);
+    if upper < SUN_SEARCH_TEXELS { return 1.0; }
     // Clip the footprint, not the depth bands or their angular patterns.
     // Crossing a raster guard then moves taps without changing their weights.
     let radii = vec4(SUN_SEARCH_TEXELS, 16.0, 32.0, MAX_WIDE_PENUMBRA_TEXELS);
@@ -21,6 +35,8 @@ fn distant_visibility(layer: u32, receiver: CascadeReceiver, size: f32, support:
     for (var band = 0u; band < 4u; band++) {
         let radius = radii[band];
         let left = radii[max(band, 1u) - 1u];
+        // Beyond the first knot a band is zero up to its left neighbour.
+        if left > upper { break; }
         let right = radii[min(band + 1u, 3u)];
         // The end knots own the entire tail beyond their last neighbour.
         let from_left = select(0.0, 1.0 / max(radius - left, 1e-5), band > 0u);
