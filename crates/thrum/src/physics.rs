@@ -6,6 +6,14 @@
 //! included, is in a scene resource the step keeps. Both are world state, so the digest,
 //! the undo journal, a recording and a late joiner's world image cover them. The step is
 //! `thrum-sim2d`'s: [`step`] gathers the bodies and the level, calls it, and writes back.
+//! ```
+//! use thrum::prelude::*;
+//! fn yard(scene: &mut Scene) {
+//!     scene.physics2d(Physics2d::gravity(vec2(0, -9.8)));
+//!     scene.rules(physics::step);
+//! }
+//! let _ = Game::new("yard").scene(yard);
+//! ```
 use std::cell::RefCell;
 
 use thrum_core::{
@@ -655,6 +663,11 @@ impl Physics2d {
 }
 
 /// Every pair's contact, the level's included: the step's own world state.
+/// ```
+/// fn kept(contacts: &thrum::physics::PhysicsContacts) -> bool {
+///     *contacts == thrum::physics::PhysicsContacts::default()
+/// }
+/// ```
 #[doc(hidden)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PhysicsContacts(Contacts);
@@ -684,13 +697,25 @@ impl Data for PhysicsContacts {
 impl crate::Resource for PhysicsContacts {}
 
 /// What happened to a pair in a tick.
+/// ```
+/// fn touching(kind: thrum::ContactKind) -> bool { kind != thrum::ContactKind::Ended }
+/// ```
 #[derive(Data, Copy, Eq)]
 pub enum ContactKind {
     /// The pair began to touch.
+    /// ```
+    /// fn began(contact: &thrum::Contact2d) -> bool { contact.kind == thrum::ContactKind::Began }
+    /// ```
     Began,
     /// The pair's normal impulse in the tick was above the scene's report threshold.
+    /// ```
+    /// fn pressed(contact: &thrum::Contact2d) -> bool { contact.kind == thrum::ContactKind::Pressed }
+    /// ```
     Pressed,
     /// The pair stopped touching, or one of them is gone.
+    /// ```
+    /// fn ended(contact: &thrum::Contact2d) -> bool { contact.kind == thrum::ContactKind::Ended }
+    /// ```
     Ended,
 }
 
@@ -708,18 +733,39 @@ pub enum ContactKind {
 #[derive(crate::Event, Copy)]
 pub struct Contact2d {
     /// What happened.
+    /// ```
+    /// fn kind(contact: &thrum::Contact2d) -> thrum::ContactKind { contact.kind }
+    /// ```
     pub kind: ContactKind,
     /// The entity with the lower identity.
+    /// ```
+    /// fn first(contact: &thrum::Contact2d) -> thrum::Entity { contact.a }
+    /// ```
     pub a: Entity,
     /// The other entity, or `None` where `a` met the level.
+    /// ```
+    /// fn on_level(contact: &thrum::Contact2d) -> bool { contact.b.is_none() }
+    /// ```
     pub b: Option<Entity>,
     /// The middle of the contact points, or zero for an end with no contact left.
+    /// ```
+    /// fn at(contact: &thrum::Contact2d) -> thrum::Vec2 { contact.point }
+    /// ```
     pub point: Vec2,
     /// The normal from `a` toward `b`, or zero for an end with no contact left.
+    /// ```
+    /// fn from_a(contact: &thrum::Contact2d) -> thrum::Vec2 { contact.normal }
+    /// ```
     pub normal: Vec2,
     /// The speed of approach along the normal. Never negative.
+    /// ```
+    /// fn struck(contact: &thrum::Contact2d) -> bool { contact.speed > 3 }
+    /// ```
     pub speed: Num,
     /// The normal impulse the pair exchanged in the tick.
+    /// ```
+    /// fn hard(contact: &thrum::Contact2d) -> bool { contact.impulse > 6 }
+    /// ```
     pub impulse: Num,
 }
 

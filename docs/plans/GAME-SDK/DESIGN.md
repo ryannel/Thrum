@@ -3147,17 +3147,23 @@ names below are what that trial settled on 20 December 2026.
   layer; a body's own report threshold; passing up through a one-way piece, which is a thin solid shelf to
   a body; `Space2d` meeting a turned rect or capsule, or a polygon, exactly; and stopping two small fast
   bodies from passing through each other.
+- **Spelling as built** (`SIM-2D` WP13, 20 December 2026): `spin()` and `set_spin(..)` take a `Num` in turns a
+  second, not an `Angle`, since an `Angle` is a place on the circle and a spin can pass a whole turn; `Physics2d`'s
+  readers are `gravity_now()`, `report_above_now()` and `substeps_now()`, because `gravity(..)`,
+  `report_above(..)` and `substeps(..)` already name its builder; and `Body2d` adds `is_dynamic()` and
+  `is_kinematic()`.
 
 ```rust
 Body2d:       Body2d::dynamic() | ::kinematic() | ::fixed()
               .density(d) | .mass(m)   .bounce(b)  .friction(f)  .damping(linear, angular)
               .gravity_scale(share)  .upright()  .moving(velocity)  .spinning(spin)
-              read:   velocity()  spin() (an Angle a second)  mass_now()  asleep()
+              read:   velocity()  spin() (turns a second)  mass_now()  asleep()  is_dynamic()  is_kinematic()
               change: set_velocity(v)  set_spin(spin)  push(force)  push_at(force, point)
                       impulse(i)  impulse_at(i, point)  accelerate(a)  wake()
 Collider2d:   ::polygon(&points), beside ::circle, ::rect and ::capsule (R2)
 Physics2d:    Physics2d::gravity(v)  .report_above(impulse)  .substeps(n)       // scene.physics2d(..)
-              in a rule: gravity()  set_gravity(v)  report_above() -> Option<Num>  set_report_above(impulse)
+              in a rule: gravity_now()  set_gravity(v)  report_above_now() -> Option<Num>  set_report_above(impulse)
+              substeps_now()
 ContactKind:  Began | Pressed | Ended
 Contact2d:    fields kind, a: Entity, b: Option<Entity>, point, normal, speed, impulse
               entities(): the one or two entities;  involves(e);  other(e) -> Option<Entity>

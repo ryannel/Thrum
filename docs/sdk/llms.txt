@@ -12,6 +12,7 @@
 - [Read the player's controls](input.md): Actions bound to keys, the pointer, game pads and touch, and how rules read them.
 - [Make things from prefabs](prefabs.md): Prefabs, variants, families of parts, spawning, attaching and despawning.
 - [Levels and character moves in 2D](levels.md): Tile levels, colliders and moving characters through a level.
+- [Rigid bodies in 2D](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
 - [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.

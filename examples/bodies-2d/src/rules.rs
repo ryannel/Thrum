@@ -263,7 +263,7 @@ impl Bodies {
                 candidate.entries.push(BodyEntry {
                     id: live.stable_id(),
                     body: *body,
-                    acceleration: thrum_core::profile::Vector::default(),
+                    acceleration: Vector::default(),
                 });
             }
         }
@@ -676,7 +676,7 @@ impl Simulation {
                 Some(BodyEntry {
                     id: live.stable_id(),
                     body: *column.at_slot(slot)?,
-                    acceleration: thrum_core::profile::Vector::default(),
+                    acceleration: Vector::default(),
                 })
             })
             .collect()

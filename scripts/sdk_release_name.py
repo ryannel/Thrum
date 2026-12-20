@@ -17,6 +17,7 @@ PROJECTIONS = (
     ".config/nextest.toml",
     "crates/thrum/README.md",
     "docs/sdk/manifest.md",
+    "examples/bodies-sdk/Cargo.toml",
     "examples/crowd-sdk/Cargo.toml",
     "examples/rockfall/Cargo.toml",
     "examples/skylark/Cargo.toml",

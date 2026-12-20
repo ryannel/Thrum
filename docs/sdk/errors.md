@@ -69,7 +69,9 @@ command that built the game.
 | T0237 | A query reaches its own character's component and one access writes. | Change the query or the character parameter. |
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
-| T0241 | A control function reads something a match cannot predict. | Add `.unpredicted()` to the control line, or move the read into a rule. |
+| T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
+| T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
+| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
 
 ### While rules run: T03 and T04
 

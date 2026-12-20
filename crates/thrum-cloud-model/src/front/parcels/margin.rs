@@ -138,10 +138,11 @@ impl Band {
                 m.area += mass * area;
                 m.time += mass * t;
                 m.carry += mass * carry;
-                for i in 0..2 {
-                    let shift = wind[0][i] * t + wind[1][i] * carry;
-                    m.first[i] += mass * shift;
-                    m.second[i] += mass * shift * shift;
+                let moments = m.first.iter_mut().zip(&mut m.second);
+                for ((first, second), (free, lag)) in moments.zip(wind[0].iter().zip(&wind[1])) {
+                    let shift = free * t + lag * carry;
+                    *first += mass * shift;
+                    *second += mass * shift * shift;
                 }
             }
         }

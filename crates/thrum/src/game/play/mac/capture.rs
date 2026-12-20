@@ -170,7 +170,15 @@ pub(super) fn record(
     } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
     let arm = hosted.input();
     let mut offscreen = Offscreen::new(hosted, &device, &capabilities, &queue, extent)?;
-    offscreen.enable_capture(1)?;
+    // Six readbacks in flight, as the engine's other Mac realtime captures keep, so a loaded
+    // machine that is late with one readback does not lose a picture.
+    offscreen.enable_capture_with_limits(
+        1,
+        thrum_render::runtime::CaptureLimits {
+            staging_slots: 6,
+            ..thrum_render::runtime::CaptureLimits::default()
+        },
+    )?;
     let interval = Duration::from_nanos(16_666_667);
     let start = Instant::now();
     let mut pictures = Vec::with_capacity(128);

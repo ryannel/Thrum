@@ -2436,7 +2436,8 @@ places another map beside the first, and `clear` empties the level. A scene hold
 ## Move a character through the level
 
 A character is moved, not pushed: each tick a rule asks the level how far its shape can go, and the move
-slides along what it meets. Nothing pushes the character and it pushes nothing.
+slides along what it meets. A move alone pushes nothing; to push crates and be among things that fall and
+collide, give the character a body, as [the rigid bodies chapter](bodies.md) shows.
 
 ```rust
 use thrum::prelude::*;
@@ -2568,6 +2569,349 @@ Notice:
 | `T0608` | `level.mark(START)` finds zero or two starts. | Add exactly one start or use `level.marks` for repeated marks. |
 | `T0609` | A rectangle has reversed bounds. | Supply valid geometry in the 2D query domain. |
 | `T0610` | An ordinary rule takes `Placed`. | Take `Placed` in the function registered by `Tileset::spawns`. |
+
+[Rigid bodies in 2D](bodies.md)
+
+# Rigid bodies in 2D
+
+A rigid body is a thing the engine moves for you: it falls, meets other bodies and the level, bounces,
+slides, spins, comes to rest and tells you how hard it met something. Rocks that tumble, crates a
+character shoves and a lift that carries them are bodies. A prefab gets a body the same way a spawn does:
+list `Body2d` among its components. This chapter gives a prefab a body, puts the step
+among a scene's rules, moves bodies from rules and reads their contacts.
+
+The step is tuned for things near a metre across, measured in world units: a crate of 1, a rock of 0.5 to 2,
+a person 1.8 tall. Much smaller or much larger things still work, but settle less well.
+
+## Give a prefab a body
+
+A body is one component, `Body2d`, beside the entity's `Collider2d`. The collider is the body's shape, and
+the body says how it moves. One entity has one body and one shape, centred on the entity.
+
+```rust
+use thrum::prelude::*;
+
+const ROCKS: Layer = Layer::new("rocks");
+
+#[derive(Component)]
+struct Rock;
+
+fn rock(at: Vec2, radius: Num) -> impl Spawn {
+    (
+        Transform2d::at(at.x, at.y),
+        Body2d::dynamic().density(2).bounce(0.4).friction(0.3),
+        Collider2d::circle(radius).on(ROCKS),
+        Rock,
+    )
+}
+
+fn shard(at: Vec2) -> impl Spawn {
+    let points = [vec2(-0.5, -0.3), vec2(0.5, -0.3), vec2(0.6, 0.1), vec2(0, 0.5), vec2(-0.6, 0.1)];
+    (Transform2d::at(at.x, at.y), Body2d::dynamic(), Collider2d::polygon(&points))
+}
+```
+
+A body's shape is any collider: `Collider2d::circle`, `rect`, `capsule` and `Collider2d::polygon`, a convex
+polygon of three to eight points, which is for bodies only. A capsule lies along the entity's up, as it does
+for a character move.
+
+There are three kinds of body:
+
+- `Body2d::dynamic()` is moved by the step: gravity, contacts and what rules apply move it.
+- `Body2d::kinematic()` is moved by a rule. It pushes what is in its way and nothing pushes it: a lift, a
+  moving platform, a door.
+- `Body2d::fixed()` never moves. It is the static body of other engines; `static` is a word Rust keeps for
+  itself, so the call says `fixed`. A level's solid pieces are fixed already, so give a fixed body to a
+  thing that is an entity of its own, such as a post or a well.
+
+`Body2d::is_dynamic` and `Body2d::is_kinematic` read the kind back.
+
+A dynamic body's mass and turning inertia come from its shape and `.density(d)`, which is 1 unless you say
+otherwise. `.mass(m)` sets the density that gives that mass instead. `mass_now()` reads the mass, and it is
+right in the tick the body is spawned, before any step. `.bounce(b)` keeps that share of the speed of
+approach, from 0 to 1, and `.friction(f)` is how much a sliding contact resists. `.damping(linear, angular)`
+slows a body down a little every tick, as air would. `.moving(velocity)` and `.spinning(turns_per_second)`
+start a body in motion.
+
+The game refuses a body it cannot make, at startup by the prefab's name and in the tick by the rule's name:
+a body with no collider, a body whose collider has an offset, a polygon of more than eight points or one
+that is not convex, and a polygon on an entity with no body.
+
+## Put the step in a scene
+
+The step is a rule of the SDK's own, `physics::step`. Name it once in a scene's rules, where you want it in
+the tick: a rule written before it can push bodies, and its push acts in that tick's step; a rule written
+after it reads that tick's contacts. A scene whose rules do not name the step does no body work at all.
+
+```rust
+use thrum::prelude::*;
+
+const SHATTER: Num = num(6.0);
+
+fn pull(mut bodies: Query<'_, &mut Body2d>) {
+    for body in &mut bodies {
+        body.accelerate(vec2(1, 0));
+    }
+}
+
+fn listen(contacts: Events<'_, Contact2d>) {
+    for _contact in contacts.read() {}
+}
+
+fn field(scene: &mut Scene) {
+    scene.physics2d(Physics2d::gravity(vec2(0, -9.81)).report_above(SHATTER).substeps(4));
+    scene.rules((pull, physics::step, listen));
+}
+```
+
+`scene.physics2d(..)` is the one line that says what the step steps with: `Physics2d::gravity(v)`, the
+threshold `.report_above(impulse)` above which a contact is reported as pressed, and `.substeps(n)`, how
+many smaller steps make each tick. A scene that names the step and has no such line gets gravity of 9.81
+units a second a second downward, four sub-steps and no threshold, and with no threshold no press is ever
+reported.
+
+`Physics2d` is one resource. A rule reads it with `Res<Physics2d>` and changes it with `ResMut<Physics2d>`:
+
+```rust
+use thrum::prelude::*;
+
+fn flip(mut physics: ResMut<'_, Physics2d>, tick: Tick) {
+    if tick.every(seconds(5)) {
+        let up = physics.gravity_now() * -1;
+        physics.set_gravity(up);
+        let threshold = physics.report_above_now();
+        physics.set_report_above(threshold.unwrap_or(num(10.0)));
+    }
+}
+
+fn sub_steps(physics: Res<'_, Physics2d>) -> u8 {
+    physics.substeps_now()
+}
+```
+
+`gravity_now()` and `set_gravity` read and change gravity; `report_above_now()` and `set_report_above` the
+threshold. A rule reads the sub-steps with `substeps_now()` and cannot change them: they are part of what
+makes two machines step alike, so only the scene sets them.
+
+Each dynamic body takes its share of gravity: `.gravity_scale(share)` is 1 unless you say otherwise, and a
+body with a share of 0 floats.
+
+## Move a body from a rule
+
+A rule changes a body by calling it. Each of these acts in the next step:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Ball;
+
+fn kick(mut balls: Query<'_, (&mut Body2d, &Transform2d), With<Ball>>, tick: Tick) {
+    for (body, at) in &mut balls {
+        let top = at.position + vec2(0, 0.5);
+        if tick.every(seconds(2)) {
+            body.set_velocity(vec2(3, 0));
+            body.set_spin(0.5);
+        }
+        body.push(vec2(0, 2));
+        body.push_at(vec2(1, 0), top);
+        body.impulse(vec2(0, 1));
+        body.impulse_at(vec2(1, 0), top);
+        body.accelerate(vec2(0, 2));
+        let (_velocity, _spin) = (body.velocity(), body.spin());
+    }
+}
+```
+
+- `set_velocity(v)` and `set_spin(turns_per_second)` set the motion outright. `velocity()` and `spin()`
+  read it; a spin is in turns a second, counterclockwise.
+- `push(force)` applies a force at the body's centre for this tick, and `push_at(force, point)` at a point
+  in the world, which also turns the body.
+- `impulse(i)` and `impulse_at(i, point)` change the velocity at once, by the impulse over the mass.
+- `accelerate(a)` changes the velocity as gravity does, whatever the body weighs, so a well that pulls
+  every rock alike needs no mass.
+
+A rule's write to a body's `Transform2d` means a different thing for each kind:
+
+- For a dynamic body it is a teleport: the body stands where you put it, with the velocity it had.
+- For a kinematic body it is a move the step carries out across the tick. The body pushes what is in its
+  way and ends the tick exactly where the rule put it, with the turn the rule gave it.
+- For a fixed body it moves the body, and wakes what rests on it.
+
+After the step, every body's entity holds the body's place and turn in its `Transform2d`, so its sprite
+is drawn where the body is, and a rolling ball turns as it rolls.
+
+## An upright body for a character
+
+`.upright()` makes a dynamic body that never turns: contacts and forces move it and do not tip it over, as
+a character standing on its feet should.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::A_D)]
+    x: Axis,
+}
+
+fn worker(joined: Joined) -> impl Spawn + use<> {
+    (
+        Transform2d::at(Num::from(joined.player.index()) * 2, 1),
+        Body2d::dynamic().mass(70).friction(0.9).upright(),
+        Collider2d::capsule(0.4, 1.8),
+    )
+}
+
+fn walk(body: &mut Body2d, input: &Walk) {
+    let fall = body.velocity().y;
+    body.set_velocity(vec2(*input.x * num(4.0), fall));
+}
+
+fn yard(scene: &mut Scene) {
+    scene.players().spawn(worker).control(walk);
+    scene.rules(physics::step);
+}
+```
+
+## Read a contact
+
+The step reports what touched as `Contact2d` events, read with `Events<Contact2d>` in a rule after it.
+A contact's `kind` is a `ContactKind`:
+
+- `ContactKind::Began` when a pair begins to touch,
+- `ContactKind::Pressed` in each tick the pair's normal impulse is above the scene's threshold,
+- `ContactKind::Ended` when the pair stops touching, or one of them is gone.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Crate;
+
+#[derive(Resource, Default)]
+struct Thumps {
+    loud: u32,
+    on_the_ground: u32,
+}
+
+fn thump(contacts: Events<'_, Contact2d>, crates: Query<'_, (), With<Crate>>, mut thumps: ResMut<'_, Thumps>) {
+    for contact in contacts.read() {
+        if contact.kind == ContactKind::Pressed && contact.impulse > num(20.0) {
+            thumps.loud += 1;
+        }
+        if contact.kind == ContactKind::Began && contact.b.is_none() && contact.speed > num(1.0) {
+            thumps.on_the_ground += 1;
+        }
+        for hit in contact.entities().filter(|&entity| crates.get(entity).is_some()) {
+            let _partner = contact.other(hit);
+            let _ = contact.involves(hit);
+        }
+        let _ = (contact.a, contact.point, contact.normal);
+    }
+}
+```
+
+`a` is the entity with the lower identity and `b` the other, or `None` where `a` met the level. Each
+contact carries the `point` where they met, the `normal` pointing from `a`, the `speed` of approach along
+it and the `impulse` of the tick, which is how hard they met. `entities()` gives the one or two entities,
+`involves(e)` says whether `e` is one of them, and `other(e)` gives the entity `e` met, or `None` for the
+level.
+
+## Bodies and the level
+
+Every body meets every other body and the level's solid pieces, whatever their layers. A collider's layer
+is for `Space2d`, which finds a body as it finds any collider. A one-way piece of the level is a thin solid
+shelf to a body: a body lands on it from above.
+
+A collider on an entity with no body detects and never pushes, as before: `Space2d` finds it, the step
+does not move it and bodies pass through it. Use one for a trigger zone or a pickup.
+
+## Sleep
+
+A body that has been still for half a second falls asleep with everything it rests on and against, its
+island, and the step does no work for it until something wakes it. `asleep()` reads it. Every call that
+moves a body wakes its whole island, and so does `wake()` and a write to its `Transform2d`. A rule that
+only borrows a body mutably, and calls none of these, wakes nothing, so a rule may visit every body every
+tick and a settled pile still sleeps.
+
+```rust
+use thrum::prelude::*;
+
+fn stir(mut bodies: Query<'_, &mut Body2d>, tick: Tick) {
+    for body in &mut bodies {
+        if body.asleep() && tick.every(seconds(4)) {
+            body.wake();
+        }
+    }
+}
+```
+
+## A character among bodies, in a match
+
+In a match, bodies are confirmed state, as a crowd is: every machine steps them alike and no dynamic body is
+run ahead. A character can live among bodies in two ways.
+
+- **As a kinematic body.** Its control function moves it with the level's `move_shape` and `follow`, as in
+  [the levels chapter](levels.md), and takes no `Body2d`. It runs ahead on the player's own screen as any
+  character does, and on every machine the step carries its body to the confirmed place, where it pushes
+  crates and is not pushed.
+- **As an upright dynamic body**, steered through its `Body2d` as above. Such a control function cannot run
+  ahead, so with multiplayer on its line says `.unpredicted()`, and the character answers at the confirmed
+  tick. Alone, the same game needs no such mark.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::A_D)]
+    x: Axis,
+}
+
+const GROUND: Layer = Layer::new("ground");
+
+fn walker(_: Joined) -> impl Spawn + use<> {
+    (Transform2d::at(0, 1), Body2d::kinematic(), Collider2d::rect(0.8, 1.6))
+}
+
+fn walk(at: &mut Transform2d, input: &Walk, level: Level2d<'_>, tick: Tick) {
+    let moved = level
+        .move_shape(at.position, &Collider2d::rect(0.8, 1.6), vec2(*input.x * 4 * tick.dt(), 0))
+        .on(GROUND);
+    at.follow(&moved);
+}
+
+fn rider(_: Joined) -> impl Spawn + use<> {
+    (Transform2d::at(0, 1), Body2d::dynamic().mass(70).upright(), Collider2d::capsule(0.4, 1.6))
+}
+
+fn drive(body: &mut Body2d, input: &Walk) {
+    let fall = body.velocity().y;
+    body.set_velocity(vec2(*input.x * 4, fall));
+}
+
+fn ahead(scene: &mut Scene) {
+    scene.players().spawn(walker).control(walk);
+    scene.rules(physics::step);
+}
+
+fn confirmed(scene: &mut Scene) {
+    scene.players().spawn(rider).control(drive).unpredicted();
+    scene.rules(physics::step);
+}
+```
+
+## What is not built
+
+- Joints, which pin two bodies together, are not built.
+- A body has one shape; a body of several shapes is not built.
+- Which bodies meet which, by layer, is not built: every body meets every other.
+- A body's own report threshold is not built; the scene's threshold is the only one.
+- A body cannot pass up through a one-way piece; to a body it is a thin solid shelf.
+- `Space2d` does not meet a turned rect or capsule, or a polygon, exactly: it finds a turned rect or capsule
+  as if it were not turned, and a polygon by the circle around it.
+- Nothing stops two small bodies moving fast from passing through each other.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)
 
@@ -6878,7 +7222,9 @@ command that built the game.
 | T0237 | A query reaches its own character's component and one access writes. | Change the query or the character parameter. |
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
-| T0241 | A control function reads something a match cannot predict. | Add `.unpredicted()` to the control line, or move the read into a rule. |
+| T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
+| T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
+| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
 
 ### While rules run: T03 and T04
 
@@ -7577,6 +7923,328 @@ use thrum::prelude::*;
 fn inverted(bindings: Bindings) -> bool { bindings.inverted_x(Walk::LOOK) }
 ```
 
+## `thrum::Body2d`
+
+```rust
+pub struct Body2d {
+    /* private fields */
+}
+```
+
+A rigid body: how the entity's [`Collider2d`] moves.
+
+`Body2d::dynamic()` is moved by the step, under gravity, forces and contacts.
+`Body2d::kinematic()` is moved by a rule, and pushes without being pushed.
+`Body2d::fixed()` never moves (`static` is a Rust keyword). The collider on the same
+entity is the body's one shape, centred on the entity.
+
+A rule changes a body by calling it: each call wakes the body's island, and a mutable
+borrow that calls nothing wakes nothing, so a settled pile sleeps.
+```rust
+use thrum::prelude::*;
+fn rock(at: Vec2) -> impl Spawn {
+    (Transform2d::at(at.x, at.y), Body2d::dynamic().density(2).bounce(0.4), Collider2d::circle(0.5))
+}
+let _ = rock(vec2(0, 4));
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Body2d::dynamic`
+
+```rust
+pub fn dynamic() -> Self
+```
+
+A body moved by the step, under gravity, forces and contacts.
+```rust
+let _ = thrum::Body2d::dynamic();
+```
+
+### `Body2d::kinematic`
+
+```rust
+pub fn kinematic() -> Self
+```
+
+A body a rule moves, by its velocity or by writing its `Transform2d`. It pushes
+dynamic bodies and is not pushed or slowed by them.
+```rust
+let _ = thrum::Body2d::kinematic();
+```
+
+### `Body2d::fixed`
+
+```rust
+pub fn fixed() -> Self
+```
+
+A static body, which never moves unless a rule writes its `Transform2d`.
+```rust
+let _ = thrum::Body2d::fixed();
+```
+
+### `Body2d::density`
+
+```rust
+pub fn density(self, density: impl Into<Num>) -> Self
+```
+
+Set the density, which with the collider gives a dynamic body its mass and inertia.
+It is 1 unless said.
+```rust
+let _ = thrum::Body2d::dynamic().density(2);
+```
+
+### `Body2d::mass`
+
+```rust
+pub fn mass(self, mass: impl Into<Num>) -> Self
+```
+
+Set the mass, by setting the density that gives it with the collider.
+```rust
+let _ = thrum::Body2d::dynamic().mass(70);
+```
+
+### `Body2d::bounce`
+
+```rust
+pub fn bounce(self, bounce: impl Into<Num>) -> Self
+```
+
+Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
+```rust
+let _ = thrum::Body2d::dynamic().bounce(0.5);
+```
+
+### `Body2d::friction`
+
+```rust
+pub fn friction(self, friction: impl Into<Num>) -> Self
+```
+
+Set the friction; a pair uses the square root of the two products. 0.6 unless said.
+```rust
+let _ = thrum::Body2d::dynamic().friction(0.9);
+```
+
+### `Body2d::damping`
+
+```rust
+pub fn damping(self, linear: impl Into<Num>, angular: impl Into<Num>) -> Self
+```
+
+Set the damping of the linear and the angular velocity, per second.
+```rust
+let _ = thrum::Body2d::dynamic().damping(0.1, 0.5);
+```
+
+### `Body2d::gravity_scale`
+
+```rust
+pub fn gravity_scale(self, share: impl Into<Num>) -> Self
+```
+
+Set the body's share of gravity: 0 does not fall, 1 falls as the scene says.
+```rust
+let _ = thrum::Body2d::dynamic().gravity_scale(0);
+```
+
+### `Body2d::upright`
+
+```rust
+pub fn upright(self) -> Self
+```
+
+A dynamic body that never turns, for a character: contacts and forces move it and
+do not tip it, and it keeps the turn it was given.
+```rust
+let _ = thrum::Body2d::dynamic().mass(70).upright();
+```
+
+### `Body2d::moving`
+
+```rust
+pub fn moving(self, velocity: Vec2) -> Self
+```
+
+Start with a velocity, in units a second.
+```rust
+let _ = thrum::Body2d::dynamic().moving(thrum::vec2(2, 0));
+```
+
+### `Body2d::spinning`
+
+```rust
+pub fn spinning(self, turns_a_second: impl Into<Num>) -> Self
+```
+
+Start with a spin, in turns a second, anticlockwise.
+```rust
+let _ = thrum::Body2d::dynamic().spinning(0.5);
+```
+
+### `Body2d::velocity`
+
+```rust
+pub fn velocity(&self) -> Vec2
+```
+
+The velocity, in units a second.
+```rust
+assert_eq!(thrum::Body2d::dynamic().velocity(), thrum::Vec2::ZERO);
+```
+
+### `Body2d::spin`
+
+```rust
+pub fn spin(&self) -> Num
+```
+
+The spin, in turns a second, anticlockwise.
+```rust
+assert_eq!(thrum::Body2d::dynamic().spin(), thrum::Num::ZERO);
+```
+
+### `Body2d::mass_now`
+
+```rust
+pub fn mass_now(&self) -> Num
+```
+
+The mass of a dynamic body, from its collider and density or as given, or zero for
+a kinematic or fixed body. It is right from the spawn, before any step.
+```rust
+fn heavy(body: &thrum::Body2d) -> bool { body.mass_now() > 10 }
+```
+
+### `Body2d::asleep`
+
+```rust
+pub fn asleep(&self) -> bool
+```
+
+Whether the body sleeps: its island has rested and the step skips it.
+```rust
+assert!(!thrum::Body2d::dynamic().asleep());
+```
+
+### `Body2d::is_dynamic`
+
+```rust
+pub fn is_dynamic(&self) -> bool
+```
+
+Whether the body is dynamic.
+```rust
+assert!(thrum::Body2d::dynamic().is_dynamic());
+```
+
+### `Body2d::is_kinematic`
+
+```rust
+pub fn is_kinematic(&self) -> bool
+```
+
+Whether the body is kinematic.
+```rust
+assert!(thrum::Body2d::kinematic().is_kinematic());
+```
+
+### `Body2d::set_velocity`
+
+```rust
+pub fn set_velocity(&mut self, velocity: Vec2)
+```
+
+Set the velocity, in units a second, and wake the body's island.
+```rust
+fn hop(body: &mut thrum::Body2d) { body.set_velocity(thrum::vec2(0, 5)); }
+```
+
+### `Body2d::set_spin`
+
+```rust
+pub fn set_spin(&mut self, turns_a_second: impl Into<Num>)
+```
+
+Set the spin, in turns a second, and wake the body's island. An upright body
+keeps no spin.
+```rust
+fn twirl(body: &mut thrum::Body2d) { body.set_spin(1); }
+```
+
+### `Body2d::push`
+
+```rust
+pub fn push(&mut self, force: Vec2)
+```
+
+Push a dynamic body through its centre for the next step, and wake its island.
+```rust
+fn blow(body: &mut thrum::Body2d) { body.push(thrum::vec2(3, 0)); }
+```
+
+### `Body2d::push_at`
+
+```rust
+pub fn push_at(&mut self, force: Vec2, point: Vec2)
+```
+
+Push a dynamic body at a world point for the next step, which also turns it, and
+wake its island.
+```rust
+fn shove(body: &mut thrum::Body2d, at: thrum::Vec2) { body.push_at(thrum::vec2(3, 0), at); }
+```
+
+### `Body2d::impulse`
+
+```rust
+pub fn impulse(&mut self, impulse: Vec2)
+```
+
+Change a dynamic body's velocity at once by an impulse through its centre, and wake
+its island.
+```rust
+fn kick(body: &mut thrum::Body2d) { body.impulse(thrum::vec2(0, 6)); }
+```
+
+### `Body2d::impulse_at`
+
+```rust
+pub fn impulse_at(&mut self, impulse: Vec2, point: Vec2)
+```
+
+Change a dynamic body's velocity at once by an impulse at a world point, which also
+turns it, and wake its island.
+```rust
+fn strike(body: &mut thrum::Body2d, at: thrum::Vec2) { body.impulse_at(thrum::vec2(4, 0), at); }
+```
+
+### `Body2d::accelerate`
+
+```rust
+pub fn accelerate(&mut self, acceleration: Vec2)
+```
+
+Accelerate a dynamic body in the next step, whatever its mass, as gravity does, and
+wake its island. A well that pulls reads no mass.
+```rust
+fn pull(body: &mut thrum::Body2d) { body.accelerate(thrum::vec2(-1, 0)); }
+```
+
+### `Body2d::wake`
+
+```rust
+pub fn wake(&mut self)
+```
+
+Wake the body's island.
+```rust
+fn rouse(body: &mut thrum::Body2d) { body.wake(); }
+```
+
 ## `thrum::BotInputs`
 
 ```rust
@@ -8078,6 +8746,21 @@ use thrum::prelude::*;
 let _walker = Collider2d::capsule(0.5, 2.0);
 ```
 
+### `Collider2d::polygon`
+
+```rust
+pub fn polygon(points: &[Vec2]) -> Self
+```
+
+A convex polygon of three to eight points about the entity, in either winding. It
+is a rigid body's shape only: a game that gives it no `Body2d`, more than eight
+points or points that are not convex is refused at startup. `Space2d` finds it by
+the circle that bounds it.
+```rust
+use thrum::prelude::*;
+let _wedge = Collider2d::polygon(&[vec2(-1, 0), vec2(1, 0), vec2(0, 1)]);
+```
+
 ### `Collider2d::offset`
 
 ```rust
@@ -8277,6 +8960,84 @@ Scene::<()>::default().rules(updates);
 ```
 
 Implements `Rules<()>`.
+
+## `thrum::Contact2d`
+
+```rust
+pub struct Contact2d {
+    pub kind: ContactKind,
+    pub a: Entity,
+    pub b: Option<Entity>,
+    pub point: Vec2,
+    pub normal: Vec2,
+    pub speed: Num,
+    pub impulse: Num,
+}
+```
+
+A contact the step reported, read with `Events<Contact2d>` in a rule after the step.
+
+`a` is the entity with the lower identity and `b` the other, or `None` where `a` met
+the level. Each carries a point, the normal from `a`, the speed of approach and the
+normal impulse of the tick, so `impulse` is how hard the two met on any kind.
+```rust
+use thrum::prelude::*;
+fn hard(contacts: Events<'_, Contact2d>) -> usize {
+    contacts.read().filter(|c| c.kind == ContactKind::Pressed && c.impulse > 6).count()
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Event`, `PartialEq`.
+
+### `Contact2d::entities`
+
+```rust
+pub fn entities(&self) -> impl Iterator<Item = Entity> + use<>
+```
+
+The one or two entities.
+```rust
+fn both(contact: &thrum::Contact2d) -> usize { contact.entities().count() }
+```
+
+### `Contact2d::involves`
+
+```rust
+pub fn involves(&self, entity: Entity) -> bool
+```
+
+Whether an entity is one of the pair.
+```rust
+fn mine(contact: &thrum::Contact2d, me: thrum::Entity) -> bool { contact.involves(me) }
+```
+
+### `Contact2d::other`
+
+```rust
+pub fn other(&self, me: Entity) -> Option<Entity>
+```
+
+The entity `me` met, or `None` where it met the level or is not in the pair.
+```rust
+fn partner(contact: &thrum::Contact2d, me: thrum::Entity) -> Option<thrum::Entity> { contact.other(me) }
+```
+
+## `thrum::ContactKind`
+
+```rust
+pub enum ContactKind {
+    Began,
+    Pressed,
+    Ended,
+}
+```
+
+What happened to a pair in a tick.
+```rust
+fn touching(kind: thrum::ContactKind) -> bool { kind != thrum::ContactKind::Ended }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
 
 ## `thrum::Content`
 
@@ -13516,6 +14277,119 @@ Data naming one phase of a scene.
 enum Stage { Play, Finished }
 ```
 
+## `thrum::Physics2d`
+
+```rust
+pub struct Physics2d {
+    /* private fields */
+}
+```
+
+What the step steps with: gravity and the report threshold, which a rule may change,
+and the sub-steps, which the scene sets.
+
+A scene sets it with one line, `scene.physics2d(..)`. A scene that names the step and
+sets nothing gets gravity of 9.81 units a second a second downward, four sub-steps and
+no threshold, and with no threshold no press is reported.
+```rust
+use thrum::prelude::*;
+fn field(scene: &mut Scene) {
+    scene.physics2d(Physics2d::gravity(vec2(0, -2)).report_above(6));
+    scene.rules(physics::step);
+}
+let _ = Game::new("Field").scene(field).test().unwrap();
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`, `Resource`.
+
+### `Physics2d::gravity`
+
+```rust
+pub fn gravity(gravity: Vec2) -> Self
+```
+
+Gravity in units a second a second, four sub-steps and no report threshold.
+```rust
+let _ = thrum::Physics2d::gravity(thrum::vec2(0, -9.81));
+```
+
+### `Physics2d::report_above`
+
+```rust
+pub fn report_above(self, impulse: impl Into<Num>) -> Self
+```
+
+Report a pressed contact in each tick a pair's normal impulse is above this.
+```rust
+let _ = thrum::Physics2d::default().report_above(20);
+```
+
+### `Physics2d::substeps`
+
+```rust
+pub fn substeps(self, substeps: u8) -> Self
+```
+
+Set the sub-steps a tick, 1 to 64; part of the rule set, so no rule changes it.
+```rust
+let _ = thrum::Physics2d::default().substeps(8);
+```
+
+### `Physics2d::gravity_now`
+
+```rust
+pub fn gravity_now(&self) -> Vec2
+```
+
+The gravity the step uses.
+```rust
+assert_eq!(thrum::Physics2d::default().gravity_now(), thrum::vec2(0, -9.81));
+```
+
+### `Physics2d::set_gravity`
+
+```rust
+pub fn set_gravity(&mut self, gravity: Vec2)
+```
+
+Change the gravity from the next step.
+```rust
+fn flip(mut physics: thrum::ResMut<'_, thrum::Physics2d>) { physics.set_gravity(thrum::vec2(0, 9.81)); }
+```
+
+### `Physics2d::report_above_now`
+
+```rust
+pub fn report_above_now(&self) -> Option<Num>
+```
+
+The report threshold, if the scene set one.
+```rust
+assert_eq!(thrum::Physics2d::default().report_above_now(), None);
+```
+
+### `Physics2d::set_report_above`
+
+```rust
+pub fn set_report_above(&mut self, impulse: impl Into<Num>)
+```
+
+Change the report threshold from the next step.
+```rust
+fn louder(mut physics: thrum::ResMut<'_, thrum::Physics2d>) { physics.set_report_above(30); }
+```
+
+### `Physics2d::substeps_now`
+
+```rust
+pub fn substeps_now(&self) -> u8
+```
+
+The sub-steps a tick.
+```rust
+assert_eq!(thrum::Physics2d::default().substeps_now(), 4);
+```
+
 ## `thrum::Placed`
 
 ```rust
@@ -15887,6 +16761,20 @@ Set the scene's spatial grid cell size.
 ```rust
 use thrum::{Scene, Space2d};
 Scene::<()>::default().space2d(Space2d::cells(4.0));
+```
+
+### `Scene::physics2d`
+
+```rust
+pub fn physics2d(&mut self, physics: Physics2d)
+```
+
+Set what the rigid-body step steps with: gravity, the report threshold and the
+sub-steps. A scene that names `physics::step` and sets nothing gets gravity of 9.81
+downward, four sub-steps and no threshold.
+```rust
+use thrum::prelude::*;
+Scene::<()>::default().physics2d(Physics2d::gravity(vec2(0, -2)).report_above(6));
 ```
 
 ### `Scene::tiles`
@@ -22084,6 +22972,29 @@ Round an authored number to the portable binary32 representation.
 use thrum::{Num, num};
 const GRAVITY: Num = num(-30.0);
 assert_eq!(GRAVITY, Num::from(-30));
+```
+
+## `thrum::physics::step`
+
+```rust
+pub fn step(bodies: Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>, physics: Res<'_, Physics2d>, contacts: ResMut<'_, PhysicsContacts>, events: Emit<'_, Contact2d>, level: Level2d<'_>, tick: Tick)
+```
+
+The rigid-body step, named once in a scene's rules: `scene.rules((forces,
+physics::step, contacts))`. Forces a rule applies before it act in the same tick, and
+a rule after it reads that tick's [`Contact2d`]s. It moves every body a tick, meets
+the level's solid pieces, and writes each body's place and turn to its entity's
+`Transform2d`.
+```rust
+use thrum::prelude::*;
+fn fall(scene: &mut Scene) {
+    scene.on_enter(|mut entities: Entities<'_>| {
+        entities.spawn((Transform2d::at(0, 5), Body2d::dynamic(), Collider2d::circle(0.5)));
+    });
+    scene.rules(physics::step);
+}
+let mut game = Game::new("Fall").scene(fall).test().unwrap();
+game.step().unwrap();
 ```
 
 ## `thrum::prefabs`

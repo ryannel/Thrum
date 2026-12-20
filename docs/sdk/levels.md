@@ -317,7 +317,8 @@ places another map beside the first, and `clear` empties the level. A scene hold
 ## Move a character through the level
 
 A character is moved, not pushed: each tick a rule asks the level how far its shape can go, and the move
-slides along what it meets. Nothing pushes the character and it pushes nothing.
+slides along what it meets. A move alone pushes nothing; to push crates and be among things that fall and
+collide, give the character a body, as [the rigid bodies chapter](bodies.md) shows.
 
 ```rust
 use thrum::prelude::*;
@@ -450,4 +451,4 @@ Notice:
 | `T0609` | A rectangle has reversed bounds. | Supply valid geometry in the 2D query domain. |
 | `T0610` | An ordinary rule takes `Placed`. | Take `Placed` in the function registered by `Tileset::spawns`. |
 
-[Run on the Mac, in Chrome and on the simulator](run.md)
+[Rigid bodies in 2D](bodies.md)

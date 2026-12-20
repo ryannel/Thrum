@@ -293,6 +293,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "bodies-sdk"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
+name = "bodies-sdk-run"
+version = "0.1.0"
+dependencies = [
+ "bodies-sdk",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

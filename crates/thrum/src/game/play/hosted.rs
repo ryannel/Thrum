@@ -820,6 +820,13 @@ impl Game for Hosted {
         (self.frame_edits(), None)
     }
 
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(
+            clippy::needless_update,
+            reason = "without the interface, settings is the only field"
+        )
+    )]
     fn frame_edits(&mut self) -> ScreenEdits {
         let changes = self
             .controls

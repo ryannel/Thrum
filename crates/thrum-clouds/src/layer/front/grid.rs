@@ -952,9 +952,9 @@ mod tests {
         check_stem_packing(&bins, &sample);
         let mut rainy = false;
         for p in &bins.sources {
-            for axis in 0..3 {
+            for (axis, size) in SIZE.into_iter().enumerate() {
                 let r = 1.0 / p.inverse[axis];
-                let apron = grid.span[axis] / SIZE[axis] as f32;
+                let apron = grid.span[axis] / size as f32;
                 let drift = p.drift[axis];
                 let low = p.centre[axis] - r + drift.min(0.0);
                 let high = p.centre[axis] + r + drift.max(0.0);

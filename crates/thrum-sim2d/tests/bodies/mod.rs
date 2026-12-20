@@ -31,7 +31,7 @@ pub(crate) fn floor() -> BodyEntry {
     BodyEntry {
         id: StableId(1),
         body: Body::fixed(square(100.0, 0.5)).at(v(0.0, -0.5)),
-        acceleration: thrum_core::profile::Vector::default(),
+        acceleration: Vector::default(),
     }
 }
 
@@ -82,7 +82,7 @@ pub(crate) fn entry(id: u128, body: Body) -> BodyEntry {
     BodyEntry {
         id: StableId(id),
         body,
-        acceleration: thrum_core::profile::Vector::default(),
+        acceleration: Vector::default(),
     }
 }
 

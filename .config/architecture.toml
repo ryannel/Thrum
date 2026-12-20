@@ -184,6 +184,26 @@ traces = [
     { name = "crowd", retained = "examples/crowd-sdk/retained/crowd.txt", variant = false, witnesses = [] },
 ]
 
+[packages.bodies-sdk]
+manifest = "examples/bodies-sdk/Cargo.toml"
+rule_package = true
+rules_module = true
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.bodies-sdk.conformance]
+runner = "bodies-sdk-run"
+sizes = [[300, 2000]]
+wire = false
+witnesses = ["contacts_begun", "contacts_pressed", "shattered", "push_ticks", "lift_ticks", "slept", "woken", "changed_rewinds"]
+traces = [
+    { name = "bodies", retained = "examples/bodies-sdk/retained/bodies.txt", variant = false, witnesses = [] },
+]
+
+[packages.bodies-sdk-run]
+manifest = "examples/bodies-sdk-run/Cargo.toml"
+allowed_workspace_dependencies = ["bodies-sdk"]
+implicit_dependencies = { wasm-bindgen = "the bodies runner's wasm_bindgen export" }
+
 [packages.crowd-sdk-run]
 manifest = "examples/crowd-sdk-run/Cargo.toml"
 allowed_workspace_dependencies = ["crowd-sdk", "crowd-2d", "thrum-test-support"]

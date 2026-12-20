@@ -5,6 +5,7 @@ crowd-2d-run::it	input_route::every_wire_value_and_both_sides_of_every_rounding_
 crowd-2d-run::it	input_route::local_and_codec_frames_commit_the_retained_slice	cpu	workspace	examples/crowd-2d-run/tests/input_route.rs
 bodies-2d::it	retained::the_bodies_match_the_retained_corrected_timeline	cpu	workspace	examples/bodies-2d/tests/retained.rs
 bodies-2d::it	retained::the_piles_match_the_retained_corrected_timeline	cpu	workspace	examples/bodies-2d/tests/retained.rs
+bodies-sdk::it	retained::retained_slice_and_witnesses	cpu	workspace	examples/bodies-sdk/tests/retained.rs
 crowd-2d::it	swept_hit::crossing_whole_enemy_hits_while_endpoint_misses	cpu	workspace	examples/crowd-2d/tests/swept_hit.rs
 crowd-2d::retained_slice	the_crowd_matches_the_retained_corrected_timeline	cpu	workspace	examples/crowd-2d/tests/retained_slice.rs
 crowd-sdk::it	retained::trace_slice_and_witnesses	cpu	workspace	examples/crowd-sdk/tests/retained.rs
@@ -1183,6 +1184,23 @@ thrum-engine::it	arrivals::arriving_players_and_bots_land_with_their_children_an
 thrum-engine::it	arrivals::every_departure_from_the_same_seat_keeps_its_value_for_the_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
 thrum-engine::it	arrivals::expiry_respawn_lands_before_the_next_expiry_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
 thrum-engine::it	arrivals::phase_entry_respawn_lands_before_the_following_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
+thrum-engine::it	bodies2d::a_body_falls_by_the_default_by_the_scene_and_not_without_the_step	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::a_body_knows_its_mass_in_the_tick_it_was_spawned	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::a_body_that_cannot_be_made_is_refused_by_name	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::a_borrow_leaves_a_pile_asleep_and_a_call_wakes_it_whole	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::a_collider_without_a_body_detects_and_never_pushes	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::a_recorded_run_of_bodies_replays_tick_for_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::a_rolling_ball_turns_the_way_it_rolls_on_screen	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::a_rule_before_the_step_moves_the_body_in_that_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::a_rule_changes_gravity_and_a_body_without_a_share_floats	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::an_upright_character_keeps_its_turn	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::contacts_begin_press_and_end_and_name_their_entities	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::each_shape_rests_on_the_level_a_ledge_and_a_fixed_body	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::kinematic_bodies_push_and_a_written_one_ends_where_it_was_put	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::writing_a_dynamic_body_transform_teleports_it_with_its_velocity	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d_match::bodies2d_match_a_dynamic_character_is_confirmed_state	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
+thrum-engine::it	bodies2d_match::bodies2d_match_a_late_joiner_holds_a_settling_pile	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
+thrum-engine::it	bodies2d_match::bodies2d_match_kinematic_characters_push_crates_in_one_world	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
 thrum-engine::it	carried_rider::carry_and_step_share_one_tick_and_another_origin_starts_over	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/carried_rider.rs
 thrum-engine::it	content_fields::authored_world_values_reach_a_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/content_fields.rs
 thrum-engine::it	family::detaching_a_3d_origin_preserves_the_encoding	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
@@ -2483,6 +2501,7 @@ thrum-sim2d::it	bodies::motion::an_impulse_at_a_corner_turns_a_box_the_way_the_l
 thrum-sim2d::it	bodies::motion::each_pair_reports_begin_presses_and_end_in_pair_order	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
 thrum-sim2d::it	bodies::motion::equal_balls_meeting_head_on_with_full_bounce_exchange_velocities	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
 thrum-sim2d::it	bodies::motion::the_order_bodies_are_added_in_does_not_change_any_body	cpu	workspace	crates/thrum-sim2d/tests/bodies/motion.rs
+thrum-sim2d::it	bodies::upright::an_upright_capsule_keeps_its_turn_and_a_free_one_tips	cpu	workspace	crates/thrum-sim2d/tests/bodies/upright.rs
 thrum-sim2d::it	bodies::world::a_rewound_world_and_one_from_a_baseline_step_as_the_straight_run	cpu	workspace	crates/thrum-sim2d/tests/bodies/world.rs
 thrum-sim2d::it	domain::limits_refuse_without_replacing_and_wide_queries_are_bounded	cpu	workspace	crates/thrum-sim2d/tests/domain.rs
 thrum-sim2d::it	oracle::generated_sequences_match_full_enumeration	cpu	workspace	crates/thrum-sim2d/tests/oracle.rs
