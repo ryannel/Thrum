@@ -103,6 +103,8 @@ pub(in crate::draw) struct PlantHistory {
     pub(in crate::draw) drawn: Vec<bool>,
     /// Root-sink weight the plant was drawn with.
     pub(in crate::draw) sink: Vec<f32>,
+    /// Share of the plant the view drew: its kept coverage times its root-sink weight (WP20).
+    pub(in crate::draw) share: Vec<f32>,
 }
 
 impl PlantHistory {
@@ -111,6 +113,7 @@ impl PlantHistory {
             admitted: vec![false; plants],
             drawn: vec![false; plants],
             sink: vec![1.0; plants],
+            share: vec![0.0; plants],
         }
     }
 
@@ -118,6 +121,7 @@ impl PlantHistory {
         self.admitted.fill(false);
         self.drawn.fill(false);
         self.sink.fill(1.0);
+        self.share.fill(0.0);
     }
 
     /// Commit `pending` as this frame's submitted state.
@@ -125,8 +129,24 @@ impl PlantHistory {
         self.admitted.copy_from_slice(&pending.admitted);
         self.drawn.copy_from_slice(&pending.drawn);
         self.sink.copy_from_slice(&pending.sink);
+        self.share.copy_from_slice(&pending.share);
+    }
+
+    /// Record that the view draws plant `i` with `cover`.
+    pub(in crate::draw) fn draw(&mut self, i: usize, cover: Cover) {
+        self.drawn[i] = true;
+        self.share[i] = (cover.hi - cover.lo) * cover.sink;
+    }
+
+    /// Plant `i` was drawn at least half whole in the submitted frame: if it is still in view
+    /// and no longer drawn, a whole plant switched off in one frame.
+    pub(in crate::draw) fn was_whole(&self, i: usize) -> bool {
+        self.drawn[i] && self.share[i] >= WHOLE_SHARE
     }
 }
+
+/// Share of a plant at or above which stopping its draw in one frame counts as a whole drop.
+pub(in crate::draw) const WHOLE_SHARE: f32 = 0.5;
 
 /// Instances a banded batch stages for the main view: camera-visible plants first, then
 /// Sun-only casters, with one caster box for each.
@@ -137,6 +157,8 @@ pub(super) struct MainSelection {
     pub(super) visible: u32,
     /// Camera-visible plants sinking out of their terminal tier.
     pub(super) fading: u32,
+    /// Plants still in view that were drawn at least half whole and are not drawn now.
+    pub(super) whole_drops: u32,
 }
 
 impl StageView<'_> {
@@ -173,9 +195,15 @@ impl BandedPlants<'_> {
         let mut sun_only = Vec::new();
         let mut sun_only_casters = Vec::new();
         let mut fading = 0;
+        let mut whole_drops = 0;
         for (i, plant) in self.plants.iter().enumerate() {
             let cover = view.tiers.cover(self.tiers[i], retained.admitted[i]);
             if !cover.admitted {
+                whole_drops += u32::from(
+                    retained.was_whole(i)
+                        && cell_visible
+                        && view.sees(self.padded_box(i, view.pad)),
+                );
                 continue;
             }
             pending.admitted[i] = true;
@@ -194,7 +222,7 @@ impl BandedPlants<'_> {
             let instance = Instance::new(plant, corresponds, cover, previous_sink);
             let caster = Caster::new(plant_box, view.tiers.index.crown_m(self.tiers[i]));
             if in_view {
-                pending.drawn[i] = true;
+                pending.draw(i, cover);
                 fading += u32::from(cover.terminal_fading());
                 instances.push(instance);
                 casters.push(caster);
@@ -211,6 +239,7 @@ impl BandedPlants<'_> {
             casters,
             visible,
             fading,
+            whole_drops,
         }
     }
 

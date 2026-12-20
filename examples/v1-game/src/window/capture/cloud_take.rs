@@ -39,6 +39,10 @@ pub(super) enum Take {
     VegetationCanopy {
         route: String,
     },
+    /// VEGETATION WP20: the bank walk at a render-scale arm, `native`, `half` or `step`.
+    VegetationWalk {
+        scale: String,
+    },
     VegetationRidgeWalk,
     VegetationGroundWalk,
     VegetationOverlookEdit,
@@ -189,6 +193,10 @@ impl Take {
                 let seconds = crate::vegetation::canopy::route_seconds(route).unwrap_or(0.0);
                 (seconds + 0.5, seconds, seconds)
             }
+            Self::VegetationWalk { .. } => {
+                let seconds = crate::vegetation::walk::ROUTE_SECONDS;
+                (seconds + 0.5, seconds, seconds)
+            }
             _ => (8.5, 8.0, 8.0),
         }
     }
@@ -283,6 +291,7 @@ impl Take {
                 ))
             }
             Self::VegetationCanopy { route } => apply_canopy(driver, route, elapsed),
+            Self::VegetationWalk { scale } => apply_walk(driver, scale, elapsed),
             Self::VegetationGroundWalk => {
                 let (eye, pitch, yaw) = crate::vegetation::ground_kit::walk(elapsed);
                 crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
@@ -478,5 +487,35 @@ fn apply_canopy(
         });
     Ok(Some(json!({
         "eye": eye, "pitch": pitch, "yaw": yaw, "route": route, "sun_casters": sun_casters,
+    })))
+}
+
+/// Pose the camera on the VEGETATION WP20 bank walk, apply the arm's render scale, and report the
+/// staged tiers of the last submitted frame.
+fn apply_walk(
+    driver: &mut Offscreen<HostedGame<WindowGame>>,
+    scale: &str,
+    elapsed: f64,
+) -> Result<Option<Value>, String> {
+    let (eye, pitch, yaw) = crate::vegetation::walk::route(elapsed);
+    let render_scale = crate::vegetation::walk::render_scale(scale, elapsed)
+        .ok_or("the walk's render scale arm must be native, half or step")?;
+    crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
+    driver.host_mut().set_camera_pitch(pitch)?;
+    driver.host_mut().set_camera_yaw(yaw)?;
+    driver
+        .host_mut()
+        .set_render_scale(render_scale)
+        .map_err(|error| error.to_string())?;
+    let walk = driver
+        .game()
+        .0
+        .vegetation_content
+        .as_ref()
+        .and_then(|stats| {
+            crate::vegetation::walk::summary(stats.lock().ok()?.foliage_draws.as_ref()?)
+        });
+    Ok(Some(json!({
+        "eye": eye, "pitch": pitch, "yaw": yaw, "render_scale": render_scale.percent(), "walk": walk,
     })))
 }

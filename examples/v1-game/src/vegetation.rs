@@ -4,6 +4,7 @@ pub(crate) mod canopy;
 pub(crate) mod ground_kit;
 pub(crate) mod ridge;
 pub(crate) mod two_sided;
+pub(crate) mod walk;
 
 use thrum_asset::Profile;
 use thrum_asset_gpu::{
@@ -379,6 +380,9 @@ pub(crate) fn report_with_extras(
             "impostor_sun": draws.impostor_sun,
             "sun_casters": draws.sun_casters,
             "transition_overlap": draws.transition_overlap,
+            "terminal_fading": draws.terminal_fading,
+            "whole_drops": draws.whole_drops,
+            "reference_height_px": draws.reference_height_px,
             "resident_atlas_bytes": draws.resident_atlas_bytes,
             "secondary_views": draws.secondary_views.iter().map(|v| serde_json::json!({
                 "slot": v.slot,
@@ -389,6 +393,7 @@ pub(crate) fn report_with_extras(
                 "transition_overlap": v.transition_overlap,
             })).collect::<Vec<_>>(),
         })),
+        "walk": stats.foliage_draws.as_ref().and_then(walk::summary),
         "coverage": stats.foliage_coverage.map(|coverage| serde_json::json!({
             "extent": coverage.extent, "unique_pixels": coverage.covered_pixels,
             "raster_fragments": coverage.candidate_fragments, "shaded_fragments": coverage.covered_fragments,

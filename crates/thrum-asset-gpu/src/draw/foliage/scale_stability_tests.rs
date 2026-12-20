@@ -219,6 +219,7 @@ struct Staged {
     instances: Vec<Vec<Instance>>,
     visible: Vec<u32>,
     fading: Vec<u32>,
+    drops: Vec<u32>,
     impostors: Vec<(bool, u16, u16, bool)>,
     pending: Vec<PlantHistory>,
 }
@@ -242,6 +243,7 @@ fn stage_main(
             instances: Vec::new(),
             visible: Vec::new(),
             fading: Vec::new(),
+            drops: Vec::new(),
             impostors: Vec::new(),
             pending: Vec::new(),
         };
@@ -252,6 +254,7 @@ fn stage_main(
             staged.instances.push(s.instances);
             staged.visible.push(s.visible);
             staged.fading.push(s.fading);
+            staged.drops.push(s.whole_drops);
             staged.pending.push(pending);
         }
         // The impostor tier's cover and its culling against its rest box.
@@ -771,4 +774,56 @@ fn foliage_scale_stability_dissolve_keeps_the_material_hook_point() {
         scenes > 0,
         "no composed scene carries the dissolve override"
     );
+}
+
+/// WP20's whole-drop count: a plant that stops drawing in one frame while still in view and at
+/// least half drawn. A tree retreating through Full, Reduced and the impostor band, and a tuft
+/// sinking past its cutoff, never count one; a tuft jumping past its cutoff in one frame does,
+/// and a plant turned out of view does not.
+#[test]
+fn foliage_scale_stability_whole_drops_count_only_plants_switched_off_in_view() {
+    let walk = |stand: &Stand, eyes: &[Vec3], yaws: &[f32]| -> Vec<Vec<u32>> {
+        let tiers = stand.tiers();
+        let mut retained = warm(stand);
+        let mut drops = Vec::new();
+        for (eye, yaw) in eyes.iter().zip(yaws) {
+            let staged = stage_main(
+                stand,
+                &tiers,
+                &frame(camera(*eye, *yaw), *eye, [640, 360], 7),
+                &retained,
+            );
+            drops.push(staged.drops.clone());
+            retained = staged.pending;
+        }
+        drops
+    };
+    let total = |drops: &[Vec<u32>]| drops.iter().flatten().sum::<u32>();
+    // A tree retreating from 3 m to 120 m in 5 cm steps, and a tuft from 2 m to 14 m in 1 cm steps.
+    let tree = Stand::from_plants(vec![plant(41, 0.0, 0.0)], vec![plant(42, 0.0, -900.0)]);
+    let eyes: Vec<Vec3> = (60..=2400)
+        .map(|k| Vec3::new(0.0, EYE.y, 0.05 * k as f32))
+        .collect();
+    let tree_drops = walk(&tree, &eyes, &vec![0.0; eyes.len()]);
+    assert_eq!(
+        total(&tree_drops),
+        0,
+        "a retreating tree dissolves through its tiers"
+    );
+    let tuft = Stand::from_plants(vec![plant(43, 0.0, -500.0)], vec![plant(44, 0.0, 0.0)]);
+    let eyes: Vec<Vec3> = (200..=1400)
+        .map(|cm| Vec3::new(0.0, EYE.y, 0.01 * cm as f32))
+        .collect();
+    assert_eq!(
+        total(&walk(&tuft, &eyes, &vec![0.0; eyes.len()])),
+        0,
+        "the tuft sinks away"
+    );
+    // One stride from 4 m to 14 m switches the standing tuft off in view: one whole drop.
+    let jump = [Vec3::new(0.0, EYE.y, 4.0), Vec3::new(0.0, EYE.y, 14.0)];
+    let drops = walk(&tuft, &jump, &[0.0, 0.0]);
+    assert_eq!(drops[1][2], 1, "{drops:?}");
+    // Turning away from the standing tuft takes it out of view, which is no drop.
+    let turn = [Vec3::new(0.0, EYE.y, 4.0); 2];
+    assert_eq!(total(&walk(&tuft, &turn, &[0.0, std::f32::consts::PI])), 0);
 }

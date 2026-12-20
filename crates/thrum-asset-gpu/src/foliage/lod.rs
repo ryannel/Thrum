@@ -378,6 +378,28 @@ pub struct FoliageViewDraws {
     pub transition_overlap: u64,
 }
 
+/// What one banded geometry batch or crown impostor batch staged this frame (WP20).
+///
+/// Geometry batches name their index in [`crate::CookedConfig::meshes`], impostor batches theirs
+/// in [`crate::CookedConfig::crown_impostors`], so a caller can total any tier of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FoliageBatchDraws {
+    /// Index of the batch's placement among the config's meshes or crown impostors.
+    pub source: usize,
+    /// The batch is a crown impostor batch.
+    pub impostor: bool,
+    /// Instances staged for the main view, camera-visible.
+    pub main: u64,
+    /// Instances staged as main-view Sun casters, camera-visible or not.
+    pub sun_casters: u64,
+    /// Instances staged for every active secondary view together.
+    pub secondary: u64,
+    /// Camera-visible instances sinking out of their terminal tier.
+    pub terminal_fading: u64,
+    /// Plants that stopped drawing in one frame while still in view and at least half drawn.
+    pub whole_drops: u64,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

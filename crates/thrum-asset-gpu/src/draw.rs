@@ -933,7 +933,7 @@ impl Pipelines {
                     if let Some(bounds) = batch.caster_bounds() {
                         shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
                     }
-                    foliage.push(batch);
+                    foliage.push(batch.with_source(placement_index));
                     return None;
                 }
                 let mut material = Vec::from(material);
@@ -1420,8 +1420,8 @@ impl Pipelines {
         for batch in &bound.foliage {
             batch.count(&mut draws);
         }
-        for batch in &bound.impostors {
-            batch.count(&mut draws);
+        for (source, batch) in bound.impostors.iter().enumerate() {
+            batch.count(&mut draws, source);
         }
         let coverage = self
             .foliage

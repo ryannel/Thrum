@@ -432,6 +432,7 @@ impl ImpostorPipelines {
             casts_shadows: batch.casts_shadows,
             main_count: Cell::new(0),
             main_transition: Cell::new(0),
+            main_whole_drops: Cell::new(0),
             shadow_count: Cell::new(0),
             shadow_boxes: RefCell::new(Vec::new()),
             coarse_for_geometry: Cell::new(false),
@@ -632,6 +633,8 @@ pub(in crate::draw) struct BoundImpostorBatch {
     casts_shadows: bool,
     main_count: Cell<u32>,
     main_transition: Cell<u64>,
+    /// Plants still in view that stopped drawing this frame while at least half drawn.
+    main_whole_drops: Cell<u32>,
     shadow_count: Cell<u32>,
     /// Each staged Sun caster, parallel to `shadow_instances`.
     shadow_boxes: RefCell<Vec<ImpostorCaster>>,
@@ -757,6 +760,7 @@ impl BoundImpostorBatch {
 
         let mut staging = Vec::with_capacity(if cell_visible { self.plants.len() } else { 0 });
         let mut transition_count = 0_u64;
+        let mut whole_drops = 0_u32;
         // Sun casters follow projected size alone, so a crown outside the camera frustum still
         // casts; each cascade then tests the cell against its own caster volume. A crown above
         // the impostor band casts as an impostor in the coarse layers only.
@@ -795,9 +799,10 @@ impl BoundImpostorBatch {
             }
             let in_view = cell_visible && (bypass_culling || p_box.overlaps_clip(cull));
             if !(role.admitted && in_view) {
+                whole_drops += u32::from(!role.admitted && in_view && retained.was_whole(i));
                 continue;
             }
-            pending.drawn[i] = true;
+            pending.draw(i, cover);
             if cover.lo > 0.0 {
                 transition_count += 1;
             }
@@ -818,6 +823,7 @@ impl BoundImpostorBatch {
         self.main_count
             .set(u32::try_from(staging.len()).unwrap_or(0));
         self.main_transition.set(transition_count);
+        self.main_whole_drops.set(whole_drops);
         self.pending_history.set(Some(current));
 
         if !shadow_staging.is_empty() {
@@ -920,9 +926,23 @@ impl BoundImpostorBatch {
         }
     }
 
-    pub(in crate::draw) fn count(&self, draws: &mut crate::FoliageDraws) {
+    pub(in crate::draw) fn count(&self, draws: &mut crate::FoliageDraws, source: usize) {
         draws.sun_casters += u64::from(self.shadow_count.get());
         let count = u64::from(self.main_count.get());
+        draws.whole_drops += u64::from(self.main_whole_drops.get());
+        draws.batches.push(crate::FoliageBatchDraws {
+            source,
+            impostor: true,
+            main: count,
+            sun_casters: u64::from(self.shadow_count.get()),
+            secondary: self
+                .secondary_counts
+                .iter()
+                .map(|n| u64::from(n.get()))
+                .sum(),
+            terminal_fading: 0,
+            whole_drops: u64::from(self.main_whole_drops.get()),
+        });
         if count > 0 {
             draws.cells_visible += 1;
             draws.impostor_draws += 1;

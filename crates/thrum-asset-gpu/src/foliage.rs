@@ -10,8 +10,8 @@ pub use atlas::{
     CrownView, CrownViewTable, CrownViewTableError, MAX_CROWN_VIEWS, select_octahedral_triangle,
 };
 pub use lod::{
-    CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageDetailBand, FoliageViewDraws,
-    FoliageWind, projected_height_px, select_detail,
+    CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageBatchDraws, FoliageDetailBand,
+    FoliageViewDraws, FoliageWind, projected_height_px, select_detail,
 };
 pub(crate) use lod::{RadialView, foliage_cull_volume};
 pub use placement::{
@@ -96,6 +96,11 @@ pub struct FoliageDraws {
     pub resident_atlas_bytes: u64,
     /// Per-slot foliage draws submitted to active secondary views (such as water mirrors).
     pub secondary_views: Vec<FoliageViewDraws>,
+    /// Main-view plants that stopped drawing in one frame while still in view and at least half
+    /// drawn (their kept coverage times root-sink weight): a whole plant switched off (WP20).
+    pub whole_drops: u64,
+    /// What each banded geometry batch and crown impostor batch staged, in bind order (WP20).
+    pub batches: Vec<FoliageBatchDraws>,
 }
 
 /// Rasterized sample counts from a diagnostic forward replay without depth rejection.

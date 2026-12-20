@@ -1848,6 +1848,49 @@ impl BrowserGame {
         self.set_camera_yaw(yaw)
     }
 
+    /// Sample the VEGETATION WP20 bank walk with the regular camera and apply its render-scale
+    /// arm (`native`, `half` or `step`) at `seconds`, returning the scale's percentage.
+    ///
+    /// # Errors
+    /// Refuses an unknown arm, a missing authored camera, a conflicting route or a refused scale.
+    #[cfg(feature = "proving")]
+    pub fn vegetation_walk(&mut self, scale: &str, seconds: f64) -> Result<u32, JsValue> {
+        let (eye, pitch, yaw) = crate::vegetation::walk::route(seconds);
+        let render_scale = crate::vegetation::walk::render_scale(scale, seconds)
+            .ok_or_else(|| js_error("the walk's render scale arm must be native, half or step"))?;
+        game::set_haze_eye(&mut self.page.shell, eye, false).map_err(js_error)?;
+        self.set_camera_pitch(pitch)?;
+        self.set_camera_yaw(yaw)?;
+        self.page
+            .shell
+            .set_render_scale(render_scale)
+            .map_err(|error| js_error(error.to_string()))?;
+        Ok(render_scale.percent())
+    }
+
+    /// Hold a fixed internal render scale of 100, 67 or 50 percent for a VEGETATION WP20 view.
+    ///
+    /// # Errors
+    /// Refuses another percentage or a scale the shell refuses.
+    #[cfg(feature = "proving")]
+    pub fn set_vegetation_render_scale(&mut self, percent: u32) -> Result<(), JsValue> {
+        use thrum_render::synthetic::RenderScale;
+        let scale = match percent {
+            100 => RenderScale::Native,
+            67 => RenderScale::Percent67,
+            50 => RenderScale::Half,
+            _ => {
+                return Err(js_error(
+                    "the vegetation render scale must be 100, 67 or 50",
+                ));
+            }
+        };
+        self.page
+            .shell
+            .set_render_scale(scale)
+            .map_err(|error| js_error(error.to_string()))
+    }
+
     /// Sample the WP2 bank-to-ridge walk with the regular camera.
     ///
     /// # Errors

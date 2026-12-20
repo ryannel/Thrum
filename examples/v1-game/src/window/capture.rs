@@ -821,6 +821,17 @@ fn prepare_parameters(
         host.set_camera_pitch(pitch)?;
         host.set_camera_yaw(yaw)?;
     }
+    if let Some(cloud_take::Take::VegetationWalk { scale }) = &cloud_take {
+        let (eye, pitch, yaw) = crate::vegetation::walk::route(0.0);
+        let render_scale = crate::vegetation::walk::render_scale(scale, 0.0)
+            .ok_or("the walk's render scale arm must be native, half or step")?;
+        let host = driver.host_mut();
+        crate::host::set_haze_eye(host, eye, true)?;
+        host.set_camera_pitch(pitch)?;
+        host.set_camera_yaw(yaw)?;
+        host.set_render_scale(render_scale)
+            .map_err(|error| error.to_string())?;
+    }
     if matches!(&cloud_take, Some(cloud_take::Take::VegetationGroundWalk)) {
         let (eye, pitch, yaw) = crate::vegetation::ground_kit::walk(0.0);
         let host = driver.host_mut();
@@ -1125,12 +1136,22 @@ async fn record(
             .hold_status_capture(status);
     }
     if let Ok(scale) = crate::content::launch_value("THRUM_CAPTURE_RENDER_SCALE") {
-        if scale != "67" || governed {
-            return Err("the fixed capture render scale requires 67 and the governor off".into());
-        }
+        use thrum_render::synthetic::RenderScale;
+        // 100 and 50 hold VEGETATION WP20's fixed walk poses at each end of the governor's range.
+        let scale = match scale.as_str() {
+            "100" => Some(RenderScale::Native),
+            "67" => Some(RenderScale::Percent67),
+            "50" => Some(RenderScale::Half),
+            _ => None,
+        };
+        let Some(scale) = scale.filter(|_| !governed) else {
+            return Err(
+                "the fixed capture render scale requires 100, 67 or 50 and the governor off".into(),
+            );
+        };
         driver
             .host_mut()
-            .set_render_scale(thrum_render::synthetic::RenderScale::Percent67)
+            .set_render_scale(scale)
             .map_err(|error| error.to_string())?;
     }
     if let Ok(tier) = crate::content::launch_value("THRUM_CAPTURE_RAY_TIER") {

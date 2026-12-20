@@ -169,6 +169,10 @@ pub(super) struct Batch {
     dispersion: Option<f32>,
     /// Camera-visible plants sinking out of their terminal tier this frame.
     fading: Cell<u32>,
+    /// Plants still in view that stopped drawing this frame while at least half drawn.
+    whole_drops: Cell<u32>,
+    /// Index of this batch's placement in the config's meshes.
+    source: usize,
     plant_boxes: Vec<Option<ShadowBounds>>,
     rest_bounds: Option<ShadowBounds>,
     active_bounds: Cell<Option<ShadowBounds>>,
@@ -623,6 +627,8 @@ impl Pipelines {
             crossover_px: placement.foliage_crossover_px,
             dispersion: placement.foliage_dispersion,
             fading: Cell::new(0),
+            whole_drops: Cell::new(0),
+            source: 0,
             plant_boxes,
             rest_bounds,
             active_bounds: Cell::new(initial_bounds),
@@ -1057,6 +1063,7 @@ impl Batch {
         );
 
         self.fading.set(0);
+        self.whole_drops.set(0);
         let (active_count, caster_count) = if self.detail.is_some() {
             let selection = self.plants().select_main(
                 view,
@@ -1073,6 +1080,7 @@ impl Batch {
                 );
             }
             self.fading.set(selection.fading);
+            self.whole_drops.set(selection.whole_drops);
             let receivers = frame.sun_casters.as_ref();
             *self.caster_boxes.borrow_mut() = selection
                 .casters
@@ -1167,15 +1175,43 @@ impl Batch {
         }
     }
 
+    /// This batch, recorded as the placement at `source` in the config's meshes.
+    pub(super) fn with_source(mut self, source: usize) -> Self {
+        self.source = source;
+        self
+    }
+
     pub(super) fn count(&self, draws: &mut crate::FoliageDraws) {
-        if self.casts_shadows {
-            draws.sun_casters += u64::from(if self.detail.is_some() {
-                self.caster_active_count.get()
-            } else {
-                self.total_instances
+        let casters = if !self.casts_shadows {
+            0
+        } else if self.detail.is_some() {
+            self.caster_active_count.get()
+        } else {
+            self.total_instances
+        };
+        draws.sun_casters += u64::from(casters);
+        let count = self.main_active_count.get();
+        draws.whole_drops += u64::from(self.whole_drops.get());
+        if self.detail.is_some() {
+            let visible = self.visible() && count > 0;
+            draws.batches.push(crate::FoliageBatchDraws {
+                source: self.source,
+                impostor: false,
+                main: if visible { u64::from(count) } else { 0 },
+                sun_casters: u64::from(casters),
+                secondary: self
+                    .secondary_active_counts
+                    .iter()
+                    .map(|n| u64::from(n.get()))
+                    .sum(),
+                terminal_fading: if visible {
+                    u64::from(self.fading.get())
+                } else {
+                    0
+                },
+                whole_drops: u64::from(self.whole_drops.get()),
             });
         }
-        let count = self.main_active_count.get();
         if self.visible() && count > 0 {
             draws.terminal_fading += u64::from(self.fading.get());
             draws.cells_visible += 1;

@@ -314,7 +314,7 @@ pub(crate) fn is_wp2_mode(mode: &str) -> bool {
         return true;
     }
     let base = mode.strip_suffix("-coverage").unwrap_or(mode);
-    if super::canopy::pose_of_mode(base).is_some() {
+    if super::canopy::pose_of_mode(base).is_some() || super::walk::is_mode(base) {
         return true;
     }
     matches!(
@@ -438,6 +438,17 @@ pub(crate) fn prepare(
     let off = base_mode.ends_with("-off");
 
     match base_mode {
+        // VEGETATION WP20: the bank walk beside the pond, with three-tier trees.
+        mode if super::walk::is_mode(mode) => {
+            water = Some(build_basin_water()?);
+            populate_walk(
+                &mut draws,
+                &mut impostors,
+                &spruce_table,
+                &fir_table,
+                initial_wind,
+            );
+        }
         "basin" | "basin-off" | "basin-mirror-eye" => {
             if base_mode == "basin-mirror-eye" {
                 // The reflected eye is below the ground, so this reference view holds only the
@@ -453,6 +464,7 @@ pub(crate) fn prepare(
                         &spruce_table,
                         &fir_table,
                         initial_wind,
+                        false,
                     );
                 }
             }
@@ -578,6 +590,7 @@ pub(crate) fn prepare(
                     &spruce_table,
                     &fir_table,
                     initial_wind,
+                    false,
                 );
                 populate_far_canopy(&mut impostors, &spruce_table, &fir_table, initial_wind);
             }
@@ -603,12 +616,35 @@ pub(crate) fn prepare(
     })
 }
 
+/// VEGETATION WP20: the bank walk's stand, three-tier trees, banded ground cover and far canopy.
+fn populate_walk(
+    draws: &mut Vec<MeshPlacement>,
+    impostors: &mut Vec<CrownImpostorBatch>,
+    spruce_table: &Arc<CrownViewTable>,
+    fir_table: &Arc<CrownViewTable>,
+    initial_wind: [f32; 2],
+) {
+    draws.extend(FAR_LAYERS.iter().map(|layer| layer.placement()));
+    populate_forest_stand(
+        draws,
+        impostors,
+        spruce_table,
+        fir_table,
+        initial_wind,
+        true,
+    );
+    populate_far_canopy(impostors, spruce_table, fir_table, initial_wind);
+    super::walk::populate(draws, initial_wind);
+    super::walk::register(draws, impostors);
+}
+
 fn populate_forest_stand(
     draws: &mut Vec<MeshPlacement>,
     impostors: &mut Vec<CrownImpostorBatch>,
     spruce_table: &Arc<CrownViewTable>,
     fir_table: &Arc<CrownViewTable>,
     initial_wind: [f32; 2],
+    walk: bool,
 ) {
     let stand_cfg = SeededStandConfig {
         seed: 0x2026_7702,
@@ -664,8 +700,14 @@ fn populate_forest_stand(
                 } else {
                     ("shoulder-fir", fir_table)
                 };
-                push_tree_batches(draws, impostors, crown, table, instances, initial_wind);
+                if walk {
+                    push_walk_tree_batches(draws, impostors, crown, table, instances, initial_wind);
+                } else {
+                    push_tree_batches(draws, impostors, crown, table, instances, initial_wind);
+                }
             }
+            // The walk plants its own banded ground cover.
+            PlantKind::GroundCover if walk => {}
             PlantKind::GroundCover => {
                 // Keep ground cover on the bank and lower-to-mid slopes so it reads richly at
                 // walking height without wasting draws beyond the far skyline.
@@ -788,6 +830,77 @@ fn push_tree_batches(
     });
 }
 
+/// VEGETATION WP20: one cell of planted trees in three tiers. Full is wood and needle geometry
+/// above [`super::walk::TREE_FULL_PX`], Reduced is wood and cutout sprays down to the impostor
+/// band, and the impostor holds the crown below it, as in [`push_tree_batches`].
+fn push_walk_tree_batches(
+    draws: &mut Vec<MeshPlacement>,
+    impostors: &mut Vec<CrownImpostorBatch>,
+    crown: &str,
+    table: &Arc<CrownViewTable>,
+    instances: Vec<FoliageInstance>,
+    initial_wind: [f32; 2],
+) {
+    let thresholds = STAND_THRESHOLDS;
+    let colour = if crown == "shoulder-fir" {
+        [0.96, 0.99, 0.94, 1.0]
+    } else {
+        [1.0, 1.0, 1.0, 1.0]
+    };
+    let mat = |colour| CookedMaterial {
+        base_colour: colour,
+        roughness: 0.84,
+        ..CookedMaterial::default()
+    };
+    let tiers = DetailThresholds {
+        full_px: super::walk::TREE_FULL_PX,
+        ..thresholds
+    };
+    let full = FoliageDetailBand::full(tiers, table.crown_height_m(), table.pivot_m[1]);
+    let reduced = FoliageDetailBand::reduced(tiers, table.crown_height_m(), table.pivot_m[1]);
+    for (band, part, cutout) in [(full, "geometry", false), (reduced, "cutout", true)] {
+        draws.push(
+            MeshPlacement::new(format!("meshes/{crown}-wood"), "textures/crown-bark")
+                .material(mat([1.0; 4]))
+                .foliage(FoliageBatch {
+                    wind_mask: "textures/crown-wood-wind".into(),
+                    wind: initial_wind,
+                    cutout: false,
+                    instances: instances.clone(),
+                })
+                .foliage_detail(band),
+        );
+        draws.push(
+            MeshPlacement::new(
+                format!("meshes/{crown}-{part}"),
+                format!("textures/{crown}-{part}"),
+            )
+            .material(mat(colour))
+            .foliage(FoliageBatch {
+                wind_mask: format!("textures/{crown}-{part}-wind"),
+                wind: initial_wind,
+                cutout,
+                instances: instances.clone(),
+            })
+            .foliage_detail(band),
+        );
+    }
+    impostors.push(CrownImpostorBatch {
+        species: crown.into(),
+        colour_atlas: format!("textures/{crown}-views"),
+        data_atlas: format!("textures/{crown}-view-data"),
+        view_table: Arc::clone(table),
+        instances,
+        max_proj_px: thresholds.transition_high_px,
+        hysteresis_px: thresholds.hysteresis_px,
+        transition_band_px: (thresholds.transition_low_px, thresholds.transition_high_px),
+        colour_factor: colour,
+        roughness: 0.84,
+        wind: initial_wind,
+        casts_shadows: true,
+    });
+}
+
 /// Seeded far canopy on the distant ridges: impostor crowns only, beyond the Sun cascades.
 fn populate_far_canopy(
     impostors: &mut Vec<CrownImpostorBatch>,
@@ -890,6 +1003,14 @@ fn camera_for_mode(mode: &str) -> Result<SceneCamera, String> {
             eye,
             std::array::from_fn(|axis| eye[axis] + 8.0 * forward[axis]),
             super::canopy::FOV_DEGREES,
+        );
+    }
+    if let Some((eye, pitch, yaw)) = super::walk::pose_of_mode(mode) {
+        let forward = super::canopy::forward(pitch, yaw);
+        return make(
+            eye,
+            std::array::from_fn(|axis| eye[axis] + 8.0 * forward[axis]),
+            super::walk::FOV_DEGREES,
         );
     }
     match mode {
@@ -1000,7 +1121,7 @@ pub(crate) mod stand {
         let spruce = load_crown_table("close-spruce").expect("spruce table");
         let fir = load_crown_table("shoulder-fir").expect("fir table");
         let (mut draws, mut impostors) = (Vec::new(), Vec::new());
-        populate_forest_stand(&mut draws, &mut impostors, &spruce, &fir, [0.0, 0.0]);
+        populate_forest_stand(&mut draws, &mut impostors, &spruce, &fir, [0.0, 0.0], false);
         impostors
             .into_iter()
             .flat_map(|batch| {

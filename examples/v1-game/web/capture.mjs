@@ -736,6 +736,9 @@ async function captureCloudView(view, extent) {
     if (view.orbit_time !== undefined) game.vegetation_orbit(view.orbit_time);
     if (view.motion?.kind === 'vegetation_two_sided') game.vegetation_two_sided(view.motion.route, 0);
     if (view.motion?.kind === 'vegetation_canopy') game.vegetation_canopy(view.motion.route, 0);
+    // VEGETATION WP20: the bank walk opens at its arm's scale; a fixed view holds its own.
+    if (view.motion?.kind === 'vegetation_walk') game.vegetation_walk(view.motion.scale, 0);
+    if (view.render_scale !== undefined) game.set_vegetation_render_scale(view.render_scale);
     if (view.ridge_walk_time !== undefined) game.vegetation_ridge_walk(view.ridge_walk_time);
     if (view.ground_walk_time !== undefined) game.vegetation_ground_walk(view.ground_walk_time);
     if (control === 'off') game.enable_haze_timings();
@@ -851,12 +854,14 @@ async function captureCloudView(view, extent) {
     record.measure_from_submission = measureFrom;
     // A canopy route is timed across its whole motion; other views hold for three seconds.
     const canopy = view.motion?.kind === 'vegetation_canopy' ? view.motion.route : null;
-    const timedMs = canopy ? view.duration_seconds * 1000 : 3000;
+    const walkScale = view.motion?.kind === 'vegetation_walk' ? view.motion.scale : null;
+    const timedMs = canopy || walkScale ? view.duration_seconds * 1000 : 3000;
     const start = performance.now();
     while (performance.now() - start < timedMs) {
       await new Promise(requestAnimationFrame);
       if (hidden) fail('vegetation timing view became hidden');
       if (canopy) game.vegetation_canopy(canopy, (performance.now() - start) / 1000);
+      if (walkScale) game.vegetation_walk(walkScale, (performance.now() - start) / 1000);
       if (game.route_slot_ready()) game.frame(heldTime);
     }
     record.cost = JSON.parse(game.haze_cost());
@@ -896,7 +901,7 @@ async function captureCloudView(view, extent) {
     let discreteEditDone = false;
     let oppositeBearing = false;
     const motion = view.motion;
-    if (motion && !['pan', 'walk', 'ridge_turn', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind', 'vegetation_orbit', 'vegetation_two_sided', 'vegetation_canopy', 'vegetation_ridge_walk', 'vegetation_ground_walk', 'vegetation_overlook_edit'].includes(motion.kind)) {
+    if (motion && !['pan', 'walk', 'ridge_turn', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind', 'vegetation_orbit', 'vegetation_two_sided', 'vegetation_canopy', 'vegetation_walk', 'vegetation_ridge_walk', 'vegetation_ground_walk', 'vegetation_overlook_edit'].includes(motion.kind)) {
       fail('unknown cloud motion');
     }
     if (motion?.kind === 'ridge_turn' &&
@@ -928,6 +933,8 @@ async function captureCloudView(view, extent) {
       } else if (motion?.kind === 'vegetation_canopy') {
         game.vegetation_canopy(motion.route, seconds);
         cloudEdit = { route: motion.route };
+      } else if (motion?.kind === 'vegetation_walk') {
+        cloudEdit = { scale: motion.scale, render_scale: game.vegetation_walk(motion.scale, seconds) };
       } else if (motion?.kind === 'vegetation_ridge_walk') {
         game.vegetation_ridge_walk(seconds);
       } else if (motion?.kind === 'vegetation_ground_walk') {
@@ -999,6 +1006,10 @@ async function captureCloudView(view, extent) {
           opportunity.cloud_trace_stride = game.cloud_capture_trace_stride() ?? null;
           if (motion.kind === "day") opportunity.solar_hours = game.time_of_day() * 24;
           // VEGETATION WP21: the staged Sun casters of this frame's submission.
+          // VEGETATION WP20: the staged tiers of this frame's submission.
+          if (motion.kind === 'vegetation_walk') {
+            opportunity.walk = JSON.parse(game.vegetation_report() ?? 'null')?.walk ?? null;
+          }
           if (motion.kind === 'vegetation_canopy') {
             opportunity.sun_casters = JSON.parse(game.vegetation_report() ?? 'null')?.draws?.sun_casters ?? null;
           }

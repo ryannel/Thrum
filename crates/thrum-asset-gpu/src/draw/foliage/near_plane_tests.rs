@@ -194,6 +194,7 @@ impl Track {
                 admitted: vec![true; n],
                 drawn: vec![true; n],
                 sink: vec![1.0; n],
+                share: vec![1.0; n],
             },
         }
     }
