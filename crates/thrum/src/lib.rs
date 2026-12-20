@@ -56,6 +56,7 @@ pub use frame::look::{
     BurstDraw, ClipAsset, Color, Draw2d, DrawnSprite, EffectAsset, Shape2d, Shown, ShownSprite,
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
+pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::{Align, Panel, ShownText, Size, Style};
 pub use frame::{
     Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,
@@ -259,11 +260,11 @@ pub mod prelude {
         Pending, PerPlayer, Phase, PhaseClock, PhaseMut, Placed, Player, PlayerAway, PlayerBack,
         PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
         Prefab, PrefabDef, Query, Random, Rect, Request, Res, ResMut, Resource, Result, Rot3,
-        Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, Shape2d, Shown, Side,
-        Single, Size, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset, Stick, Style, Tally,
-        Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d,
-        Transform3d, Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num, prefabs, rules_module,
-        seconds, test_id, vec2, vec3,
+        Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput,
+        ShaderInputs, Shape2d, Shown, Side, Single, Size, Sound, SoundAsset, Space2d, Spawn,
+        Sprite, SpriteAsset, Stick, Style, Tally, Text, Tick, TickNumber, TileAsset, Tilemap,
+        TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With, WithDisabled,
+        Without, ids, num, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{

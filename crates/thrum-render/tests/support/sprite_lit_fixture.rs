@@ -188,6 +188,7 @@ impl SceneSource<SourceTick> for Lit {
                 ambient: self.ambient,
                 lights: &self.lights,
             },
+            shader: thrum_render::sprite::SpritePictureShader::default(),
         })
     }
 }

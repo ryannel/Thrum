@@ -9,6 +9,7 @@ pub(crate) mod graph;
 pub(crate) mod interface;
 mod light;
 mod pass;
+mod values;
 mod world;
 pub use cooked::{CookedSpriteSheet, SpriteSheetPage, SpriteSheetPublication, SpriteSheetSource};
 pub(crate) use graph::{PreparedSprites, SpriteTarget};
@@ -16,6 +17,9 @@ pub use interface::{InterfaceConfig, InterfaceFrameStats, InterfaceSheets, Paint
 pub use light::{
     CONE_FULL_FRACTION, DEFAULT_LIGHT_CAPACITY, SpriteCone, SpriteLight, SpriteLighting,
     SpritePictureLighting,
+};
+pub use values::{
+    MAX_SHADER_INPUTS, ShaderInputField, SpritePictureShader, SpriteShaderValue, pack_shader_inputs,
 };
 pub use world::{SpritePose, SpriteSink};
 
@@ -394,6 +398,9 @@ pub struct SpritePicture<'a> {
     pub changes: &'a [SpriteAppearanceChange],
     /// The picture's ambient colour and lights. A scene that is not lit ignores them.
     pub lighting: SpritePictureLighting<'a>,
+    /// The picture's clocks and the values for the scene's sprite shader. A scene with no
+    /// sprite shader ignores them.
+    pub shader: SpritePictureShader<'a>,
 }
 
 impl<'a> From<SpriteFrame<'a>> for SpritePicture<'a> {
@@ -402,6 +409,7 @@ impl<'a> From<SpriteFrame<'a>> for SpritePicture<'a> {
             frame,
             changes: &[],
             lighting: SpritePictureLighting::default(),
+            shader: SpritePictureShader::default(),
         }
     }
 }

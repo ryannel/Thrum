@@ -30,6 +30,7 @@ mod screen_actions;
 mod screen_commands;
 mod screen_input;
 mod settings_panel;
+mod shader_values;
 mod solo_pause;
 #[cfg(feature = "sound")]
 mod sound_mix;

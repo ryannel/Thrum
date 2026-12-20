@@ -522,6 +522,7 @@ impl Hosted {
             rows: Vec::with_capacity(capacity as usize + 32),
             changes: Vec::new(),
             lights: Vec::new(),
+            shader_values: Vec::with_capacity(thrum_render::sprite::MAX_SHADER_INPUTS),
             prior_submission: Cell::new(None),
             #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
             ticket_clipboard: Arc::clone(&self.ticket_clipboard),
@@ -1806,6 +1807,7 @@ pub(super) struct Source {
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
     lights: Vec<SpriteLight>,
+    shader_values: Vec<thrum_render::sprite::SpriteShaderValue<'static>>,
     prior_submission: Cell<Option<u64>>,
     // The shell only reports changes. Keep the last observation across game libraries,
     // including the interval between removing and reintroducing a UI.
@@ -1829,6 +1831,9 @@ struct Picture {
     /// The picture's ambient colour, or `None` when its scene is not lit.
     ambient: Option<[f32; 3]>,
     lights: Vec<SpriteLight>,
+    /// The picture's clocks and the values for its scene's sprite shader.
+    clocks: [f32; 2],
+    shader_values: Vec<thrum_render::sprite::SpriteShaderValue<'static>>,
 }
 
 impl Source {
@@ -2008,6 +2013,11 @@ impl SceneSource<Arc<PublicationPage>> for Source {
                     lights: &picture.lights,
                 },
             ),
+            shader: thrum_render::sprite::SpritePictureShader {
+                time: picture.clocks[0],
+                scene_time: picture.clocks[1],
+                inputs: &picture.shader_values,
+            },
         })
     }
 }
@@ -2021,6 +2031,8 @@ impl Source {
             self.changes = picture.changes;
             picture.lights.clear();
             self.lights = picture.lights;
+            picture.shader_values.clear();
+            self.shader_values = picture.shader_values;
         }
     }
 
@@ -2223,6 +2235,21 @@ impl Source {
         }
         let mut lights = std::mem::take(&mut self.lights);
         let ambient = picture_lights(&looks.lights, &mut lights);
+        let mut shader_values = std::mem::take(&mut self.shader_values);
+        if let Some(shader) = game.views[state.scene].shader {
+            game.screen.with_value::<crate::ShaderInputs, _>(|inputs| {
+                shader_values.extend(
+                    inputs
+                        .into_iter()
+                        .flat_map(|inputs| inputs.of(shader.0))
+                        .map(|entry| thrum_render::sprite::SpriteShaderValue {
+                            name: entry.field,
+                            components: entry.components,
+                            value: entry.value,
+                        }),
+                );
+            });
+        }
         Ok(Picture {
             view: SpriteView {
                 centre,
@@ -2232,6 +2259,8 @@ impl Source {
             changes,
             ambient,
             lights,
+            clocks: game.screen.shader_clocks,
+            shader_values,
         })
     }
 }

@@ -519,7 +519,20 @@ fn inventory(root: &Path, json_mode: bool) -> crate::Result<Value> {
         .as_array_mut()
         .ok_or("asset inventory is not an array")?;
     for (shader, wgsl) in shaders(root, json_mode)? {
-        records.push(json!({"shader":shader,"wgsl":wgsl}));
+        // A shader's Inputs gives the catalog a typed constant for each field. A shader with
+        // none keeps the record it always had.
+        let checked = thrum_render::sprite::SpriteShader::new(&shader, &wgsl)
+            .map_err(|why| why.to_string())?;
+        if checked.declares_inputs() {
+            let inputs: Vec<Value> = checked
+                .inputs()
+                .iter()
+                .map(|field| json!({"name": field.name, "type": field.wgsl_type()}))
+                .collect();
+            records.push(json!({"shader":shader,"wgsl":wgsl,"inputs":inputs}));
+        } else {
+            records.push(json!({"shader":shader,"wgsl":wgsl}));
+        }
     }
     Ok(document)
 }
@@ -541,7 +554,7 @@ pub(crate) fn shaders(root: &Path, json_mode: bool) -> crate::Result<BTreeMap<St
         let text = fs::read_to_string(&file)?;
         if let Err(why) = thrum_render::sprite::SpriteShader::new(&file.to_string_lossy(), &text) {
             return Err(diagnostic(&json!({"code":"T0617","file":why.file,"line":why.line,"column":why.column,
-                "message":why.message,"suggested_fix":"Define fn shade_sprite(sample: SpriteSample) -> vec4<f32>."}),json_mode).into());
+                "message":why.message,"suggested_fix":"Define fn shade_sprite(sample: SpriteSample) -> vec4<f32>, with no binding of the file's own and at most one struct Inputs of up to 16 f32, vec2<f32>, vec3<f32> or vec4<f32> fields."}),json_mode).into());
         }
         hooks.insert(name, text);
     }
@@ -598,6 +611,30 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
                 "ShaderAsset",
                 format!("{shader:?}"),
             )?;
+            if let Some(inputs) = record["inputs"].as_array() {
+                let module = parent.modules.entry(identifier(name)).or_default();
+                module.name = name;
+                for field in inputs {
+                    let field_name = field["name"].as_str().ok_or("a shader field has no name")?;
+                    let kind = match field["type"].as_str() {
+                        Some("f32") => "ShaderInput<f32>",
+                        Some("vec2<f32>") => "ShaderInput<[f32; 2]>",
+                        Some("vec3<f32>") => "ShaderInput<[f32; 3]>",
+                        Some("vec4<f32>") => "ShaderInput<[f32; 4]>",
+                        _ => {
+                            return Err(
+                                format!("{shader}: field {field_name} has no shader type").into()
+                            );
+                        }
+                    };
+                    insert(
+                        &mut module.constants,
+                        field_name,
+                        kind,
+                        format!("{shader:?}, {field_name:?}"),
+                    )?;
+                }
+            }
             continue;
         }
         if let Some(sound) = record["sound"].as_str() {
@@ -729,12 +766,17 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         if *kind == "MusicLayer" {
             let place = arguments.rsplit(", ").next().unwrap_or_default();
             writeln!(output, "{indent}/// Layer {place} of {asset}.")?;
+        } else if kind.starts_with("ShaderInput") {
+            let field = arguments.rsplit(", ").next().unwrap_or_default();
+            writeln!(output, "{indent}/// The field {field} of {asset}'s Inputs.")?;
         } else {
             writeln!(output, "{indent}/// {asset}.")?;
         }
+        // A shader field's constant names its type; its constructor takes it from the constant.
+        let constructor = kind.split('<').next().unwrap_or(kind);
         writeln!(
             output,
-            "{indent}pub const {key}: ::thrum::{kind} = ::thrum::{kind}::new({arguments});"
+            "{indent}pub const {key}: ::thrum::{kind} = ::thrum::{constructor}::new({arguments});"
         )?;
     }
     for (key, module) in &module.modules {

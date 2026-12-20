@@ -25,6 +25,7 @@ mod match_saves;
 mod match_world;
 mod named_commands;
 mod serve_contract;
+mod shader_values_cli;
 mod sound_catalog;
 mod templates;
 mod tools_page;

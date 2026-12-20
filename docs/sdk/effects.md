@@ -220,8 +220,8 @@ fn shade_sprite(sample: SpriteSample) -> vec4<f32> {
 
 `sample.color` is the sprite's colour after its tint and flash, premultiplied by its alpha. The sample
 also has `uv`, the place in the sprite's frame from 0 to 1, `tint`, and `world_xy`, the world place of
-the pixel. Return a premultiplied colour. The shader takes nothing else: a file that declares its own
-bindings is refused.
+the pixel. Return a premultiplied colour. The engine gives the shader everything else it reads, below: a file
+that declares its own bindings is refused.
 
 `thrum check` and `thrum run` check the file and write a `ShaderAsset` for it into `src/art.rs`:
 `assets/effects/night.wgsl` becomes `art::effects::NIGHT`. A scene uses it with `Scene::shader`.
@@ -239,6 +239,104 @@ fn forest(scene: &mut Scene) {
 Notice that only world sprites are shaded. The interface keeps its own colours. A shader with a
 mistake fails `thrum check` with the line and column of the mistake, and saving a fixed file while the
 game runs changes the picture in place.
+
+## Pulse a shader with the time
+
+Every shader can read two clocks with no declaration of its own. `thrum.time` is this screen's
+seconds, which run on through a pause, so a glow keeps pulsing on a pause menu. `thrum.scene_time` is
+the scene's seconds at the picture's moment, which stand still in a pause, so a pulse that belongs to
+the game freezes with it. They are the two clocks a frame function reads, `Frame::seconds` and
+`Frame::in_scene`.
+
+```wgsl
+fn shade_sprite(sample: SpriteSample) -> vec4<f32> {
+    let pulse = 0.75 + 0.25 * sin(thrum.scene_time * 6.0);
+    return vec4<f32>(sample.color.rgb * pulse, sample.color.a);
+}
+```
+
+## Give a shader numbers from the game
+
+A shader can read numbers the game sets, such as how hurt the player is or how far the dusk has
+come. Declare one struct named `Inputs` in the file, with up to sixteen fields, each an `f32`, a
+`vec2<f32>`, a `vec3<f32>` or a `vec4<f32>`, and read a field as `inputs.<name>`. The engine binds the
+struct, so the file declares no binding of its own.
+
+```wgsl
+struct Inputs {
+    hurt: f32,
+    dusk: vec3<f32>,
+}
+
+fn shade_sprite(sample: SpriteSample) -> vec4<f32> {
+    let red = vec3<f32>(1.0, 0.3, 0.3);
+    let rgb = mix(sample.color.rgb * inputs.dusk, red * sample.color.a, inputs.hurt * 0.5);
+    return vec4<f32>(rgb, sample.color.a);
+}
+```
+
+`thrum check` and `thrum run` write a typed constant for each field into `src/art.rs`, in a module
+named after the shader: `assets/effects/night.wgsl` gives `art::effects::night::HURT`, a
+`ShaderInput<f32>`, and `art::effects::night::DUSK`, a `ShaderInput<[f32; 3]>`. The Rust type of each
+field is its `ShaderValue`: `f32`, or `[f32; N]` for a `vecN<f32>`. A frame function sets
+a value through `Screen<ShaderInputs>`. A misspelt field, or a value of the wrong type, is a compile
+error in the game rather than a silent zero.
+
+```rust
+use thrum::prelude::*;
+
+const NIGHT: ShaderAsset = ShaderAsset::new("effects/night");
+// What `thrum run` writes into src/art.rs for the struct above.
+const HURT: ShaderInput<f32> = ShaderInput::new("effects/night", "hurt");
+const DUSK: ShaderInput<[f32; 3]> = ShaderInput::new("effects/night", "dusk");
+
+#[derive(Resource, Default)]
+pub struct Health(pub u32);
+
+fn forest(scene: &mut Scene) {
+    scene.shader(NIGHT);
+    scene.each_frame(shade);
+}
+
+fn shade(health: Res<'_, Health>, frame: Frame, mut inputs: Screen<'_, ShaderInputs>) {
+    let hurt = if health.0 < 3 { 1.0 } else { 0.0 };
+    inputs.set(HURT, hurt);
+    let dusk = (frame.in_scene() / 120.0).min(1.0);
+    inputs.set(DUSK, [1.0 - 0.4 * dusk, 1.0 - 0.3 * dusk, 1.0]);
+}
+```
+
+A value is this screen's, never the world's: no rule reads it and a save does not hold it. It stays
+until a frame function sets it again or the scene is entered again, and a field never set reads zero.
+The values a picture's frame functions leave are the values that picture is drawn with. Setting one
+compiles and creates nothing, so set it in every picture if you like. When you save the shader with
+a field added or taken away while the game runs, every field that kept its name and type keeps its
+value.
+
+A test screen reads a value as the last picture used it, with `shader_input`, and the two clocks
+with `shader_clocks`:
+
+```rust
+use thrum::prelude::*;
+
+const HURT: ShaderInput<f32> = ShaderInput::new("effects/night", "hurt");
+
+fn flash(mut inputs: Screen<'_, ShaderInputs>) {
+    inputs.set(HURT, 1.0);
+}
+
+#[test]
+fn a_hurt_player_is_shaded_red() -> Result {
+    let mut game = Game::new("Forest")
+        .scene(|scene: &mut Scene| scene.each_frame(flash))
+        .test()?;
+    game.screen().picture(true)?;
+    assert_eq!(game.screen().shader_input(HURT), 1.0);
+    let [_time, scene_time] = game.screen().shader_clocks();
+    assert!(scene_time >= 0.0);
+    Ok(())
+}
+```
 
 ## Check an effect in a test
 

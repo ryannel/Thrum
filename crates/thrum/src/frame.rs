@@ -5,6 +5,7 @@ pub(crate) mod look;
 pub(crate) mod pad;
 mod pose;
 mod request;
+pub(crate) mod shader;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
@@ -906,6 +907,8 @@ pub(crate) struct ScreenState {
     pub(crate) match_saves: crate::save::params::ScreenSaveAccess,
     pub(crate) save_requests: RefCell<Vec<crate::save::params::SaveRequest>>,
     pub(crate) seconds: f32,
+    /// The last picture's two clocks, `thrum.time` and `thrum.scene_time` in its sprite shader.
+    pub(crate) shader_clocks: [f32; 2],
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
     pub(crate) since_tick: f32,
     #[cfg(feature = "multiplayer")]

@@ -312,6 +312,8 @@ impl TestGame {
             }
             screen.set_value(camera);
             screen.set_value(view.lighting.unwrap_or_default());
+            // A shader's values are this screen's, and a scene entered again starts at zero.
+            screen.set_value(crate::ShaderInputs::default());
             if let Some(track) = view.music {
                 let mut music = screen
                     .with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
@@ -343,6 +345,7 @@ impl TestGame {
         let alpha =
             sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
         let frame = Frame::sample(tick, alpha, adjacent, screen.seconds, dt);
+        screen.shader_clocks = [frame.seconds(), frame.in_scene()];
         let empty = EventRing::default();
         let frame_scene = state.scene;
         #[cfg(feature = "multiplayer")]
@@ -922,6 +925,43 @@ impl TestScreen<'_> {
     /// ```
     pub fn ambient(&self) -> Option<crate::Color> {
         self.0.screen.looks.borrow().lights.ambient
+    }
+
+    /// Read the value the last picture gives a field of its sprite shader's `Inputs`: the
+    /// last one a frame function set through `Screen<ShaderInputs>`, or zero when none was set
+    /// since the scene was entered.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const LEVEL: ShaderInput<f32> = ShaderInput::new("dusk", "level");
+    /// fn dim(mut inputs: Screen<ShaderInputs>) {
+    ///     inputs.set(LEVEL, 0.5);
+    /// }
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(dim)).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().shader_input(LEVEL), 0.5);
+    /// ```
+    pub fn shader_input<T: crate::ShaderValue>(&self, input: crate::ShaderInput<T>) -> T {
+        self.0
+            .screen
+            .with_value::<crate::ShaderInputs, _>(|inputs| {
+                inputs.map_or_else(|| T::from_components([0.0; 4]), |inputs| inputs.get(input))
+            })
+    }
+
+    /// Read the last picture's two clocks as its sprite shader reads them: `thrum.time`, this
+    /// screen's seconds, which run through a pause, then `thrum.scene_time`, the scene's
+    /// seconds at the picture's moment, which stand in a pause. They are
+    /// [`Frame::seconds`](crate::Frame::seconds) and [`Frame::in_scene`](crate::Frame::in_scene).
+    ///
+    /// ```
+    /// let mut game = thrum::Game::new("Room").test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// let [time, scene_time] = game.screen().shader_clocks();
+    /// assert!(time >= 0.0 && scene_time >= 0.0);
+    /// ```
+    pub fn shader_clocks(&self) -> [f32; 2] {
+        self.0.screen.shader_clocks
     }
 
     /// Read every light the last picture shows, where it shows it: each entity's

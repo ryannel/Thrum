@@ -1,6 +1,10 @@
 //! Optional fragment hook on the world sprite pass. Paint lists and scenes
 //! that do not opt in continue to compile the original shader verbatim.
-use super::{SpriteScene, pass::SpritePass};
+use super::{
+    SpriteScene,
+    pass::SpritePass,
+    values::{self, Declared, ShaderInputField},
+};
 use crate::{capabilities::DeviceCapabilities, shaders::Shader};
 use std::{
     future::Future,
@@ -71,6 +75,7 @@ pub struct SpriteShader {
     source: Arc<str>,
     file: Arc<str>,
     hook_len: usize,
+    declared: Arc<Declared>,
 }
 
 impl SpriteShader {
@@ -89,18 +94,37 @@ impl SpriteShader {
                 message: "expected fn shade_sprite(sample: SpriteSample) -> vec4<f32>".into(),
             });
         }
-        let module = Self::compose(hook);
+        // The engine's values are read from the file's own text, the same on every target,
+        // so a browser binds the layout the native check proved.
+        let declared = values::scan(name, hook)?;
+        let declarations = values::declarations(&declared);
+        let module = Self::compose_with(hook, &declarations);
         #[cfg(not(target_arch = "wasm32"))]
         {
-            validate(name, hook, &format!("{SAMPLE}{hook}\n"), true)?;
+            validate(name, hook, &format!("{SAMPLE}{hook}\n{declarations}"), true)?;
             validate(name, hook, &module, false)?;
-            validate(name, hook, &Self::compose_lit(hook), false)?;
+            validate(name, hook, &Self::lit(&module), false)?;
+            check_layout(name, &module, declared.inputs.as_deref())?;
         }
         Ok(Self {
             source: module.into(),
             file: name.into(),
             hook_len: hook.len(),
+            declared: Arc::new(declared),
         })
+    }
+
+    /// The fields of the file's `Inputs`, where each lies in the block the pass binds. Empty
+    /// for a file that declares no `Inputs`.
+    #[must_use]
+    pub fn inputs(&self) -> &[ShaderInputField] {
+        self.declared.inputs.as_deref().unwrap_or_default()
+    }
+
+    /// Whether the file declares `Inputs`.
+    #[must_use]
+    pub fn declares_inputs(&self) -> bool {
+        self.declared.inputs.is_some()
     }
 
     // The driver sees the complete WGSL module. Query it only after a
@@ -129,21 +153,27 @@ impl SpriteShader {
     }
     /// The module a lit scene submits: the same module with the light applied after the hook.
     pub(crate) fn lit_source(&self) -> String {
+        Self::lit(&self.source)
+    }
+    fn lit(module: &str) -> String {
         format!(
-            "{}{}{LIT_ENTRY}",
-            self.source,
+            "{module}{}{LIT_ENTRY}",
             crate::shaders::wgsl!("sprite/lit.wgsl")
         )
     }
+    /// The module of a hook that reads none of the engine's values.
     pub(crate) fn compose(hook: &str) -> String {
-        format!("{SAMPLE}{hook}\n{}\n{ENTRY}", Shader::Sprite.source())
+        Self::compose_with(hook, "")
+    }
+    // The engine's declarations follow the hook, so the hook's lines keep their numbers.
+    fn compose_with(hook: &str, declarations: &str) -> String {
+        format!(
+            "{SAMPLE}{hook}\n{declarations}{}\n{ENTRY}",
+            Shader::Sprite.source()
+        )
     }
     pub(crate) fn compose_lit(hook: &str) -> String {
-        format!(
-            "{}{}{LIT_ENTRY}",
-            Self::compose(hook),
-            crate::shaders::wgsl!("sprite/lit.wgsl")
-        )
+        Self::lit(&Self::compose(hook))
     }
 }
 
@@ -176,10 +206,17 @@ fn validate(name: &str, hook: &str, code: &str, isolated: bool) -> Result<(), Sp
     let module = naga::front::wgsl::parse_str(code)
         .map_err(|why| diagnostic(why.location(code), why.message()))?;
     if isolated {
-        if !module.entry_points.is_empty()
-            || !module.global_variables.is_empty()
-            || !module.overrides.is_empty()
-        {
+        // The only globals are the engine's: the clocks and the file's `Inputs`.
+        let foreign = module.global_variables.iter().any(|(_, global)| {
+            !matches!(
+                (global.name.as_deref(), &global.binding),
+                (Some("thrum"), Some(at)) if at.binding == values::CLOCKS_BINDING
+            ) && !matches!(
+                (global.name.as_deref(), &global.binding),
+                (Some("inputs"), Some(at)) if at.binding == values::INPUTS_BINDING
+            )
+        });
+        if !module.entry_points.is_empty() || foreign || !module.overrides.is_empty() {
             return Err(diagnostic(
                 None,
                 "a sprite hook cannot define entry points, globals or overrides",
@@ -221,6 +258,48 @@ fn validate(name: &str, hook: &str, code: &str, isolated: bool) -> Result<(), Sp
             diagnostic(why.location(code), &message)
         })?;
     Ok(())
+}
+
+/// The native check of the scan's layout: naga's offsets for the composed `Inputs` must be
+/// the ones the pass packs, on every target.
+#[cfg(not(target_arch = "wasm32"))]
+fn check_layout(
+    name: &str,
+    module: &str,
+    fields: Option<&[ShaderInputField]>,
+) -> Result<(), SpriteShaderError> {
+    use wgpu::naga;
+    let Some(fields) = fields else {
+        return Ok(());
+    };
+    let parsed = naga::front::wgsl::parse_str(module).map_err(|why| SpriteShaderError {
+        file: name.into(),
+        line: 1,
+        column: 1,
+        message: why.message().into(),
+    })?;
+    let members = parsed.types.iter().find_map(|(_, ty)| match &ty.inner {
+        naga::TypeInner::Struct { members, .. } if ty.name.as_deref() == Some("Inputs") => {
+            Some(members)
+        }
+        _ => None,
+    });
+    let laid_out = members.is_some_and(|members| {
+        members.len() == fields.len()
+            && members.iter().zip(fields).all(|(member, field)| {
+                member.name.as_deref() == Some(field.name.as_str()) && member.offset == field.offset
+            })
+    });
+    if laid_out {
+        Ok(())
+    } else {
+        Err(SpriteShaderError {
+            file: name.into(),
+            line: 1,
+            column: 1,
+            message: "the engine could not lay out this file's Inputs".into(),
+        })
+    }
 }
 
 impl SpriteScene {
@@ -272,6 +351,17 @@ fn shared_layout(device: &crate::runtime::DeviceSite, lit: bool) -> Layout {
             }
         })
         .collect();
+    // The engine's values: every hooked pipeline shares them, whether or not its file reads them.
+    entries.push(binding::uniform(
+        values::CLOCKS_BINDING,
+        Stage::FRAGMENT,
+        values::CLOCKS_BYTES,
+    ));
+    entries.push(binding::uniform(
+        values::INPUTS_BINDING,
+        Stage::FRAGMENT,
+        values::INPUTS_BYTES,
+    ));
     if lit {
         entries.push(binding::texture(
             13,
@@ -330,6 +420,11 @@ impl Pipelines {
             self.selected = slot;
             *active = self.active().clone();
         }
+    }
+
+    /// The slot of the hook the pass draws with, `None` for the built-in shader.
+    pub(super) const fn selected(&self) -> Option<usize> {
+        self.selected
     }
 
     pub(super) fn active(&self) -> &Pipeline {
