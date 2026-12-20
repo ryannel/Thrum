@@ -2471,7 +2471,7 @@
     {
       "id": "WP105",
       "name": "Three traps are gone: a test's controls work after it uses the screen, a track with no loop point plays once, and thrum shot writes where it is told",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Each does what the book says, or says why not in one message. The story game's ENGINE-FEEDBACK entries 13 and 14 and the swarm game's E10 say what was met.",
       "items": [
         {
@@ -2479,8 +2479,8 @@
           "statement": "With no device. (1) In a headless test of a game with a title scene and a play scene, after game.screen().click on a button and a key pressed and released on the screen, game.hold, game.press and game.steer move the player's character exactly as in a test that never used the screen; a key held on the screen and a steer from the test at once give what a keyboard and a pad bound to that action give together; and a key on the screen bound to the same action still acts. (2) A Music record with no loop_from cooks with no loop point, and the test speaker reports its track playing until its length has passed and silent after; one with loop_from: 0.0 is still playing after three times its length; one with loop_from: 8.0 returns to second 8. Every Music record of the tool's templates and the kit games that is meant to loop says loop_from, and each still loops. Guard: CPU tests of the SDK and the cook.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^demo_traps::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cook -E 'test(/music_plays_once/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP105/README.md#wp1051",
           "verdict": "",
           "review": ""
         },
@@ -2490,8 +2490,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP105/outside_game.py shot mac-metal && python3 scripts/test_sdk_guides.py",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP105/README.md#wp1052",
           "verdict": "",
           "review": ""
         }
