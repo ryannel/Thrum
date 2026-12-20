@@ -1,17 +1,16 @@
 //! Per-view admission of banded geometry instances, and the instance runs each Sun pass draws.
 //!
-//! A pivot inside the near guard has no finite projected height, yet a plant brushing past the
-//! eye can still reach far in front of the near plane. Such a plant keeps Full geometry alone
-//! while its bounds still intersect the view's actual clip volume, whatever was drawn before.
+//! A band admits a plant by its projected size from the 3D radial distance to the eye (WP21), the
+//! same for a camera-visible plant and a Sun-only caster outside the frustum, so a centimetre
+//! step or a turn of the head never switches a caster on or off. Band hysteresis is retained for
+//! every admitted plant, Sun-only casters included, apart from what was drawn in the view.
 
 use std::ops::Range;
 
 use thrum_render::contribution::{SecondaryShadowCascade, ShadowBounds};
 
 use super::{Caster, Instance, caster_runs, geometry_casts};
-use crate::foliage::{
-    FoliageDetailBand, FoliageInstance, ProjectedSize, plant_phase, projected_size,
-};
+use crate::foliage::{FoliageDetailBand, FoliageInstance, RadialView, plant_phase};
 
 /// What a Sun pass's light volume answers about a staged caster.
 pub(in crate::draw) trait CasterVolume {
@@ -44,11 +43,43 @@ pub(super) struct BandedPlants<'a> {
 /// One requested view as staging sees it.
 #[derive(Clone, Copy)]
 pub(super) struct StageView {
+    /// Raster world-to-clip matrix, for culling.
     pub(super) view_proj: [[f32; 4]; 4],
-    pub(super) viewport_h: f32,
+    /// Eye and focal scale for projected size; `None` when the view's inputs are invalid, which
+    /// no band admits.
+    pub(super) radial: Option<RadialView>,
     pub(super) bypass_culling: bool,
     /// Horizontal wind displacement bound added to every box, in metres.
     pub(super) pad: f32,
+}
+
+/// Per-plant state of one view, retained between submitted frames.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct PlantHistory {
+    /// The band admitted the plant, camera-visible or as a Sun-only caster: its hysteresis.
+    pub(super) admitted: Vec<bool>,
+    /// The plant was drawn in the view, so its C07 screen correspondence holds.
+    pub(super) drawn: Vec<bool>,
+}
+
+impl PlantHistory {
+    pub(super) fn new(plants: usize) -> Self {
+        Self {
+            admitted: vec![false; plants],
+            drawn: vec![false; plants],
+        }
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.admitted.fill(false);
+        self.drawn.fill(false);
+    }
+
+    /// Commit `pending` as this frame's submitted state.
+    pub(super) fn commit(&mut self, pending: &Self) {
+        self.admitted.copy_from_slice(&pending.admitted);
+        self.drawn.copy_from_slice(&pending.drawn);
+    }
 }
 
 /// Instances a banded batch stages for the main view: camera-visible plants first, then
@@ -80,53 +111,27 @@ impl BandedPlants<'_> {
         self.boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]))
     }
 
-    /// Box used for the near-guard intersection: the plant's own box, or else a placement
-    /// envelope reaching one crown height from the pivot in every direction.
-    fn guard_box(&self, i: usize, pad: f32) -> Option<ShadowBounds> {
-        self.padded_box(i, pad).or_else(|| {
-            let plant = &self.plants[i];
-            let reach = (self.band.crown_height_m.abs() + self.band.crown_pivot_y_m.abs())
-                * plant.scale.abs()
-                + pad;
-            let pivot = self.pivot(plant);
-            ShadowBounds::new(pivot.map(|v| v - reach), pivot.map(|v| v + reach))
-        })
-    }
-
-    /// Whether the band admits plant `i` in `view`. `overlap` is the caller's own clip test of
-    /// the plant's box when it made one; the near guard makes it otherwise.
-    fn admits(&self, i: usize, view: StageView, overlap: Option<bool>, was_active: bool) -> bool {
+    /// Whether the band admits plant `i` in `view`.
+    fn admits(&self, i: usize, view: StageView, was_active: bool) -> bool {
         let plant = &self.plants[i];
-        match projected_size(
-            view.view_proj,
-            view.viewport_h,
-            self.pivot(plant),
-            self.band.crown_height_m,
-            plant.scale,
-        ) {
-            ProjectedSize::Px(px) => self.band.admits(px, was_active),
-            ProjectedSize::NearGuard => {
-                self.band.max_proj_px.is_infinite()
-                    && overlap.unwrap_or_else(|| {
-                        self.guard_box(i, view.pad)
-                            .is_some_and(|b| b.overlaps_clip(view.view_proj))
-                    })
-            }
-            ProjectedSize::Invalid => false,
-        }
+        view.radial
+            .and_then(|radial| {
+                radial.projected_px(self.pivot(plant), self.band.crown_height_m, plant.scale)
+            })
+            .is_some_and(|px| self.band.admits(px, was_active))
     }
 
-    /// Select main-view instances. `retained` is the submitted selection of the previous frame,
-    /// and `pending` receives this frame's camera-visible selection.
+    /// Select main-view instances. `retained` is the submitted state of the previous frame, and
+    /// `pending` receives this frame's: every admitted plant, and which of them are drawn.
     pub(super) fn select_main(
         &self,
         view: StageView,
         cell_visible: bool,
         history: bool,
-        retained: &[bool],
-        pending: &mut [bool],
+        retained: &PlantHistory,
+        pending: &mut PlantHistory,
     ) -> MainSelection {
-        pending.fill(false);
+        pending.clear();
         let mut instances = Vec::with_capacity(self.plants.len());
         let mut casters = Vec::new();
         let mut sun_only = Vec::new();
@@ -139,16 +144,14 @@ impl BandedPlants<'_> {
             if !in_view && !self.casts_shadows {
                 continue;
             }
-            // Reuse the culling test when it actually tested this plant's box.
-            let overlap =
-                (!view.bypass_culling && (plant_box.is_some() || !cell_visible)).then_some(in_view);
-            if !self.admits(i, view, overlap, retained[i]) {
+            if !self.admits(i, view, retained.admitted[i]) {
                 continue;
             }
+            pending.admitted[i] = true;
             let instance = Instance {
                 model: plant.placement().transform,
                 phase: plant_phase(plant.id),
-                history_flag: if in_view && retained[i] && history {
+                history_flag: if in_view && retained.drawn[i] && history {
                     1.0
                 } else {
                     0.0
@@ -159,7 +162,7 @@ impl BandedPlants<'_> {
                 crown_m: self.band.crown_height_m * plant.scale,
             };
             if in_view {
-                pending[i] = true;
+                pending.drawn[i] = true;
                 instances.push(instance);
                 casters.push(caster);
             } else {
@@ -191,8 +194,7 @@ impl BandedPlants<'_> {
             if !view.bypass_culling && plant_box.is_some_and(|b| !b.overlaps_clip(view.view_proj)) {
                 continue;
             }
-            let overlap = (!view.bypass_culling && plant_box.is_some()).then_some(true);
-            if !self.admits(i, view, overlap, retained[i]) {
+            if !self.admits(i, view, retained[i]) {
                 continue;
             }
             pending[i] = true;

@@ -8,11 +8,11 @@ mod placement;
 pub use atlas::{
     CrownView, CrownViewTable, CrownViewTableError, MAX_CROWN_VIEWS, select_octahedral_triangle,
 };
+pub(crate) use lod::RadialView;
 pub use lod::{
     CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageDetailBand, FoliageViewDraws,
     FoliageWind, projected_height_px, select_detail,
 };
-pub(crate) use lod::{ProjectedSize, projected_size};
 pub use placement::{
     DerivedPlant, DerivedStand, ExclusionBand, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS,
     PlantKind, PlantingSample, SeededStandConfig, derive_placements, plant_phase,

@@ -17,7 +17,7 @@ use super::History;
 use crate::draw::{Pipelines as CookedPipelines, caster_depth};
 use crate::foliage::{
     CrownImpostorBatch, CrownViewTable, FoliageInstance, FoliageViewDraws, MAX_CROWN_VIEWS,
-    plant_phase, projected_height_px, select_octahedral_triangle, wind_displacement_bound,
+    RadialView, plant_phase, select_octahedral_triangle, wind_displacement_bound,
 };
 
 const IMPOSTOR_WGSL: &str = include_str!("impostor.wgsl");
@@ -398,8 +398,8 @@ impl ImpostorPipelines {
             secondary_transitions: (0..sec_len).map(|_| Cell::new(0)).collect(),
             pending_history: Cell::new(None),
             retained_history: Cell::new(None),
-            main_retained_active: RefCell::new(vec![false; count]),
-            main_pending_active: RefCell::new(vec![false; count]),
+            main_retained_active: RefCell::new(super::PlantHistory::new(count)),
+            main_pending_active: RefCell::new(super::PlantHistory::new(count)),
             secondary_retained_active: RefCell::new(vec![vec![false; count]; sec_len]),
             secondary_pending_active: RefCell::new(vec![vec![false; count]; sec_len]),
             active_bounds: Cell::new(rest_bounds),
@@ -505,6 +505,37 @@ pub(in crate::draw) fn impostor_admits(
     proj_px <= limit
 }
 
+/// What an impostor batch does with one plant in one main-view frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::draw) struct ImpostorRole {
+    pub(in crate::draw) proj_px: f32,
+    /// The impostor band admitted the plant: its retained hysteresis, in view or not.
+    pub(in crate::draw) admitted: bool,
+    /// Staged as a Sun caster.
+    pub(in crate::draw) casts: bool,
+    /// Cast only in the coarse Sun layers, standing in for a paired geometry crown above the band.
+    pub(in crate::draw) coarse: bool,
+}
+
+/// Decide one plant's impostor role from its radial projected size (`None` when invalid, which
+/// neither draws nor casts) and the band's admission with its retained hysteresis.
+pub(in crate::draw) fn impostor_role(
+    proj_px: Option<f32>,
+    admits: impl FnOnce(f32) -> bool,
+    casts_shadows: bool,
+    coarse_for_geometry: bool,
+) -> Option<ImpostorRole> {
+    let proj_px = proj_px?;
+    let admitted = admits(proj_px);
+    let coarse = !admitted && casts_shadows && coarse_for_geometry;
+    Some(ImpostorRole {
+        proj_px,
+        admitted,
+        casts: casts_shadows && (admitted || coarse),
+        coarse,
+    })
+}
+
 /// Pair each shadow-casting geometry detail batch with a shadow-casting impostor batch over
 /// the same plants, so the impostor can cast for it in the coarse Sun layers. Unpaired
 /// geometry keeps casting into every layer it reaches.
@@ -559,8 +590,8 @@ pub(in crate::draw) struct BoundImpostorBatch {
     secondary_transitions: Vec<Cell<u64>>,
     pending_history: Cell<Option<History>>,
     retained_history: Cell<Option<History>>,
-    main_retained_active: RefCell<Vec<bool>>,
-    main_pending_active: RefCell<Vec<bool>>,
+    main_retained_active: RefCell<super::PlantHistory>,
+    main_pending_active: RefCell<super::PlantHistory>,
     secondary_retained_active: RefCell<Vec<Vec<bool>>>,
     secondary_pending_active: RefCell<Vec<Vec<bool>>>,
     active_bounds: Cell<Option<ShadowBounds>>,
@@ -609,12 +640,16 @@ impl BoundImpostorBatch {
 
         let crown_height = self.view_table.crown_height_m();
         let pivot_y = self.view_table.pivot_m[1];
-        let viewport_h = frame.render_extent[1].max(1) as f32;
+        let radial = RadialView::new(
+            frame.unjittered_view_proj,
+            frame.render_extent[1].max(1) as f32,
+            frame.camera,
+        );
         let eye = Vec3::from_array(frame.camera);
 
         let retained = self.main_retained_active.borrow();
         let mut pending = self.main_pending_active.borrow_mut();
-        pending.fill(false);
+        pending.clear();
 
         let mut staging = Vec::with_capacity(if cell_visible { self.plants.len() } else { 0 });
         let mut transition_count = 0_u64;
@@ -646,30 +681,24 @@ impl BoundImpostorBatch {
                     plant.root[1] + pivot_y * plant.scale,
                     plant.root[2],
                 ];
-                let proj_px = projected_height_px(
-                    frame.view_proj,
-                    viewport_h,
-                    world_pivot,
-                    crown_height,
-                    plant.scale,
-                );
-                let was_active = retained[i];
-                if !self.admits(proj_px, was_active) {
-                    if self.coarse_for_geometry.get()
-                        && let Some(admitted) = caster_admitted.get_mut(i)
-                    {
-                        *admitted = true;
-                        caster_coarse[i] = true;
-                    }
+                let Some(role) = impostor_role(
+                    radial.and_then(|r| r.projected_px(world_pivot, crown_height, plant.scale)),
+                    |px| self.admits(px, retained.admitted[i]),
+                    self.casts_shadows,
+                    self.coarse_for_geometry.get(),
+                ) else {
                     continue;
-                }
+                };
                 if let Some(admitted) = caster_admitted.get_mut(i) {
-                    *admitted = true;
+                    *admitted = role.casts;
                 }
-                if !in_view {
+                caster_coarse[i] = role.coarse;
+                pending.admitted[i] = role.admitted;
+                if !(role.admitted && in_view) {
                     continue;
                 }
-                pending[i] = true;
+                let proj_px = role.proj_px;
+                pending.drawn[i] = true;
                 if proj_px >= self.transition_band_px.0 && proj_px <= self.transition_band_px.1 {
                     transition_count += 1;
                 }
@@ -682,7 +711,7 @@ impl BoundImpostorBatch {
                 let model = Mat4::from_cols_array_2d(&plant.placement().transform);
                 // C07 correspondence is valid only when this plant was already rendered as an
                 // impostor in the retained submitted image for this view.
-                let history_valid = if was_active && previous.is_some() {
+                let history_valid = if retained.drawn[i] && previous.is_some() {
                     1.0
                 } else {
                     0.0
@@ -794,11 +823,15 @@ impl BoundImpostorBatch {
             if !cell_visible {
                 continue;
             }
-            let viewport_h = view.record.extent[1].max(1.0);
             let eye = Vec3::new(
                 view.record.camera[0],
                 view.record.camera[1],
                 view.record.camera[2],
+            );
+            let radial = RadialView::new(
+                view.record.unjittered_view_proj,
+                view.record.extent[1].max(1.0),
+                eye.to_array(),
             );
             let mut staging = Vec::with_capacity(self.plants.len());
             let mut transition_count = 0_u64;
@@ -815,8 +848,11 @@ impl BoundImpostorBatch {
                     plant.root[1] + pivot_y * plant.scale,
                     plant.root[2],
                 ];
-                let proj_px =
-                    projected_height_px(vp, viewport_h, world_pivot, crown_height, plant.scale);
+                let Some(proj_px) =
+                    radial.and_then(|r| r.projected_px(world_pivot, crown_height, plant.scale))
+                else {
+                    continue;
+                };
                 let was_active = retained_all[slot][i];
                 if !self.admits(proj_px, was_active) {
                     continue;
@@ -859,9 +895,9 @@ impl BoundImpostorBatch {
         if let Some(history) = self.pending_history.take() {
             self.retained_history.set(Some(history));
         }
-        let mut retained = self.main_retained_active.borrow_mut();
-        let pending = self.main_pending_active.borrow();
-        retained.copy_from_slice(&pending);
+        self.main_retained_active
+            .borrow_mut()
+            .commit(&self.main_pending_active.borrow());
 
         let mut sec_retained = self.secondary_retained_active.borrow_mut();
         let sec_pending = self.secondary_pending_active.borrow();

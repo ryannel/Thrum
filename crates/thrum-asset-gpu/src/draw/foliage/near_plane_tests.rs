@@ -6,10 +6,12 @@ use thrum_render::contribution::ShadowBounds;
 
 use super::Instance;
 use super::impostor::impostor_admits;
-use super::select::{BandedPlants, CasterVolume, StageView, sun_pass_runs, view_shadow_count};
+use super::select::{
+    BandedPlants, CasterVolume, PlantHistory, StageView, sun_pass_runs, view_shadow_count,
+};
 use crate::foliage::{
-    DetailThresholds, FoliageDetailBand, FoliageInstance, plant_phase, projected_height_px,
-    wind_displacement_bound,
+    DetailThresholds, FoliageDetailBand, FoliageInstance, RadialView, plant_phase,
+    projected_height_px, wind_displacement_bound,
 };
 
 const NEAR_M: f32 = 0.05;
@@ -106,7 +108,7 @@ fn reflected_view(depth: f32) -> Mat4 {
 fn view(m: Mat4, bypass_culling: bool) -> StageView {
     StageView {
         view_proj: m.to_cols_array_2d(),
-        viewport_h: VIEWPORT_H,
+        radial: RadialView::from_view_proj(m.to_cols_array_2d(), VIEWPORT_H),
         bypass_culling,
         pad: wind_displacement_bound([0.0, 0.0]),
     }
@@ -148,15 +150,25 @@ impl Stand {
     }
 }
 
-/// Retained per-view selection, advanced the way `submitted` advances it.
+/// Retained per-view selection, advanced the way `submitted` advances it. A secondary view
+/// admits only what it draws, so it keeps `admitted` alone.
 struct Track {
-    retained: Vec<bool>,
+    retained: PlantHistory,
 }
 
 impl Track {
     fn cold(n: usize) -> Self {
         Self {
-            retained: vec![false; n],
+            retained: PlantHistory::new(n),
+        }
+    }
+
+    fn warm(n: usize) -> Self {
+        Self {
+            retained: PlantHistory {
+                admitted: vec![true; n],
+                drawn: vec![true; n],
+            },
         }
     }
 
@@ -166,7 +178,7 @@ impl Track {
         v: StageView,
         cell: Option<ShadowBounds>,
     ) -> (Vec<Instance>, u32) {
-        let mut pending = vec![false; self.retained.len()];
+        let mut pending = PlantHistory::new(self.retained.admitted.len());
         let s = plants.select_main(v, v.sees_cell(cell), true, &self.retained, &mut pending);
         self.retained = pending;
         (s.instances, s.visible)
@@ -178,13 +190,13 @@ impl Track {
         v: StageView,
         cell: Option<ShadowBounds>,
     ) -> Vec<Instance> {
-        let mut pending = vec![false; self.retained.len()];
+        let mut pending = vec![false; self.retained.admitted.len()];
         if !v.sees_cell(cell) {
-            self.retained = pending;
+            self.retained.admitted = pending;
             return Vec::new();
         }
-        let s = plants.select_secondary(v, &self.retained, &mut pending);
-        self.retained = pending;
+        let s = plants.select_secondary(v, &self.retained.admitted, &mut pending);
+        self.retained.admitted = pending;
         s
     }
 }
@@ -295,19 +307,27 @@ fn walk(poses: &[f32], camera: fn(f32) -> Mat4, slot: &str, casts_shadows: bool)
             "{slot} pose {depth}: unbanded cell must draw"
         );
     }
-    // Past the whole bound both batches release the plant, as does the unbanded cell.
+    // Past the whole bound the view releases the plant, as does the unbanded cell. A main-view
+    // caster, 0.40 m from the eye, stays a Sun-only Full caster by its radial size (WP21).
     let m = camera(EXIT);
     let v = view(m, false);
-    let staged = if slot == "main" {
-        full_track
-            .main(stand.batch(full(), casts_shadows), v, cell)
-            .0
+    let (staged, visible) = if slot == "main" {
+        full_track.main(stand.batch(full(), casts_shadows), v, cell)
     } else {
-        full_track.secondary(stand.batch(full(), casts_shadows), v, cell)
+        (
+            full_track.secondary(stand.batch(full(), casts_shadows), v, cell),
+            0,
+        )
     };
-    assert!(staged.is_empty(), "{slot}: plant kept past the whole bound");
+    assert_eq!(visible, 0, "{slot}: plant drawn past the whole bound");
+    let sun_only = slot == "main" && casts_shadows;
+    assert_eq!(
+        staged.len(),
+        usize::from(sun_only),
+        "{slot}: plant kept past the whole bound"
+    );
     assert!(
-        !full_track.retained[0],
+        !full_track.retained.drawn[0] && full_track.retained.admitted[0] == sun_only,
         "{slot}: retained past the whole bound"
     );
     assert!(
@@ -366,9 +386,7 @@ fn foliage_near_plane_walk_rejects_invalid_depth() {
                     main.is_empty(),
                     "{poison} depth staged main (bypass {bypass})"
                 );
-                let mut retained = Track {
-                    retained: vec![true],
-                };
+                let mut retained = Track::warm(1);
                 assert!(retained.main(stand.batch(band, true), v, None).0.is_empty());
                 let sec = Track::cold(1).secondary(stand.batch(band, true), v, None);
                 assert!(
@@ -389,9 +407,7 @@ fn foliage_near_plane_walk_band_edges_keep_hysteresis() {
     let depth_for = |px: f32| CROWN_M * 0.5 * VIEWPORT_H * cot / px;
     let staged = |band, px: f32, was: bool| {
         let v = view(main_view(depth_for(px)), true);
-        let mut track = Track {
-            retained: vec![was],
-        };
+        let mut track = if was { Track::warm(1) } else { Track::cold(1) };
         !track.main(stand.batch(band, false), v, None).0.is_empty()
     };
     let below = t.full_px - 2.0;
@@ -499,12 +515,12 @@ fn foliage_near_plane_casters_add_only_the_restored_plant() {
     for bypass in [false, true] {
         let v = view(main_view(depth), bypass);
         let pick = |stand: &Stand| {
-            let mut pending = vec![false; stand.plants.len()];
+            let mut pending = PlantHistory::new(stand.plants.len());
             stand.batch(full(), true).select_main(
                 v,
                 v.sees_cell(stand.cell(pad)),
                 false,
-                &vec![false; stand.plants.len()],
+                &PlantHistory::new(stand.plants.len()),
                 &mut pending,
             )
         };

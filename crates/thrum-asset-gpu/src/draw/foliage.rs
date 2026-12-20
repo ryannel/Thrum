@@ -16,7 +16,8 @@ use wgpu::util::DeviceExt;
 
 use super::{Pipelines as CookedPipelines, caster_depth, cooked_vertex_source};
 use crate::foliage::{
-    FoliageDetailBand, FoliageInstance, FoliageViewDraws, plant_phase, wind_displacement_bound,
+    FoliageDetailBand, FoliageInstance, FoliageViewDraws, RadialView, plant_phase,
+    wind_displacement_bound,
 };
 use crate::{MeshPlacement, load::GpuMesh};
 
@@ -24,9 +25,11 @@ mod coverage;
 pub(super) mod impostor;
 #[cfg(test)]
 mod near_plane_tests;
+#[cfg(test)]
+mod radial_canopy_tests;
 mod select;
 
-use select::{BandedPlants, CasterVolume, StageView};
+use select::{BandedPlants, CasterVolume, PlantHistory, StageView};
 
 const WIND: &str = include_str!("foliage/wind.wgsl");
 const FORWARD: &str = include_str!("foliage/forward.wgsl");
@@ -128,8 +131,8 @@ pub(super) struct Batch {
     visible: Cell<bool>,
     pending: Cell<Option<History>>,
     retained: Cell<Option<History>>,
-    main_retained_active: RefCell<Vec<bool>>,
-    main_pending_active: RefCell<Vec<bool>>,
+    main_retained_active: RefCell<PlantHistory>,
+    main_pending_active: RefCell<PlantHistory>,
     secondary_retained_active: RefCell<Vec<Vec<bool>>>,
     secondary_pending_active: RefCell<Vec<Vec<bool>>>,
 }
@@ -559,8 +562,8 @@ impl Pipelines {
             visible: Cell::new(false),
             pending: Cell::new(None),
             retained: Cell::new(None),
-            main_retained_active: RefCell::new(vec![false; foliage.instances.len()]),
-            main_pending_active: RefCell::new(vec![false; foliage.instances.len()]),
+            main_retained_active: RefCell::new(PlantHistory::new(foliage.instances.len())),
+            main_pending_active: RefCell::new(PlantHistory::new(foliage.instances.len())),
             secondary_retained_active: RefCell::new(vec![
                 vec![false; foliage.instances.len()];
                 sec_len
@@ -791,7 +794,11 @@ impl Batch {
 
         let view = StageView {
             view_proj: frame.view_proj,
-            viewport_h: frame.render_extent[1].max(1) as f32,
+            radial: RadialView::new(
+                frame.unjittered_view_proj,
+                frame.render_extent[1].max(1) as f32,
+                frame.camera,
+            ),
             bypass_culling,
             pad,
         };
@@ -870,9 +877,14 @@ impl Batch {
             if slot >= self.secondary_instances.len() {
                 continue;
             }
+            let [x, y, z, _] = view.record.camera;
             let selection_view = StageView {
                 view_proj: view.record.view_proj,
-                viewport_h: view.record.extent[1].max(1.0),
+                radial: RadialView::new(
+                    view.record.unjittered_view_proj,
+                    view.record.extent[1].max(1.0),
+                    [x, y, z],
+                ),
                 bypass_culling,
                 pad,
             };
@@ -902,9 +914,9 @@ impl Batch {
 
     pub(super) fn submitted(&self) {
         self.retained.set(self.pending.take());
-        let mut retained = self.main_retained_active.borrow_mut();
-        let pending = self.main_pending_active.borrow();
-        retained.copy_from_slice(&pending);
+        self.main_retained_active
+            .borrow_mut()
+            .commit(&self.main_pending_active.borrow());
 
         let mut sec_retained = self.secondary_retained_active.borrow_mut();
         let sec_pending = self.secondary_pending_active.borrow();

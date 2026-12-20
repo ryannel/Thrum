@@ -135,6 +135,9 @@ impl FoliageDetailBand {
     }
 
     /// True if an instance with `proj_px` should be active, applying hysteresis when `was_active`.
+    ///
+    /// An infinite size (a pivot within [`NEAR_RADIUS_M`] of the eye) is admitted only by a band
+    /// without a finite ceiling, such as Full; `NaN` is admitted by none.
     #[must_use]
     pub fn admits(self, proj_px: f32, was_active: bool) -> bool {
         let lo = if was_active {
@@ -142,7 +145,10 @@ impl FoliageDetailBand {
         } else {
             self.min_proj_px
         };
-        let hi = if was_active && self.max_proj_px.is_finite() {
+        if self.max_proj_px.is_infinite() {
+            return proj_px >= lo;
+        }
+        let hi = if was_active {
             self.max_proj_px + self.hysteresis_px
         } else {
             self.max_proj_px
@@ -151,59 +157,95 @@ impl FoliageDetailBand {
     }
 }
 
-/// Pivot depth (`clip.w`, metres) at or below which projected height has no finite value.
+/// Radial distance (metres) from the eye within which a crown has no finite projected height.
 ///
-/// This is a projection limit, not the camera's near distance: a plant whose pivot lies in it
-/// may still reach well in front of the near plane (WP11).
-pub(crate) const NEAR_GUARD_DEPTH_M: f32 = 0.05;
+/// Only pivots inside this sphere around the eye are infinitely large; every band with a finite
+/// ceiling refuses them and Full admits them (WP21).
+pub(crate) const NEAR_RADIUS_M: f32 = 0.05;
 
-/// Projected crown size of one plant in one view.
+/// The per-view inputs of projected crown size: the eye and the vertical focal scale.
+///
+/// Size follows the 3D radial distance `|pivot - eye|`, not the planar depth `clip.w`, so it
+/// depends on the eye's position and vertical field of view alone: turning the camera at a fixed
+/// eye changes no plant's size, and no lateral plane through the eye switches plants on or off.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum ProjectedSize {
-    /// Finite projected height in viewport pixels.
-    Px(f32),
-    /// Finite pivot depth inside the near guard: the plant may still straddle the view, which
-    /// only its bounds can decide.
-    NearGuard,
-    /// Non-finite projection or placement inputs. No band admits them.
-    Invalid,
+pub(crate) struct RadialView {
+    eye: Vec3,
+    /// `0.5 * viewport_height_px * cot(fov_y / 2)`: pixels per metre of height at one metre.
+    focal_px: f32,
 }
 
-/// Classify the projected crown height of one plant for any perspective view matrix
-/// (including reflected mirror cameras).
-#[must_use]
-pub(crate) fn projected_size(
-    view_proj: [[f32; 4]; 4],
-    viewport_height_px: f32,
-    world_pivot: [f32; 3],
-    crown_height_m: f32,
-    scale: f32,
-) -> ProjectedSize {
-    let vp = Mat4::from_cols_array_2d(&view_proj);
-    if !vp.is_finite() || !Vec3::from_array(world_pivot).is_finite() {
-        return ProjectedSize::Invalid;
+impl RadialView {
+    /// Inputs for a view whose eye is declared. `focal_view_proj` is the unjittered world-to-clip
+    /// matrix; row 1 of any rigid perspective or reflected `P * V` has spatial norm
+    /// `cot(fov_y / 2)`. Returns `None` for non-finite inputs or a non-positive scale.
+    #[must_use]
+    pub(crate) fn new(
+        focal_view_proj: [[f32; 4]; 4],
+        viewport_height_px: f32,
+        eye: [f32; 3],
+    ) -> Option<Self> {
+        let vp = Mat4::from_cols_array_2d(&focal_view_proj);
+        let eye = Vec3::from_array(eye);
+        if !vp.is_finite() || !eye.is_finite() {
+            return None;
+        }
+        let focal_px = 0.5 * viewport_height_px * vp.row(1).truncate().length();
+        (focal_px.is_finite() && focal_px > 0.0).then_some(Self { eye, focal_px })
     }
-    let w = (vp * Vec4::new(world_pivot[0], world_pivot[1], world_pivot[2], 1.0)).w;
-    if !w.is_finite() {
-        return ProjectedSize::Invalid;
+
+    /// Inputs for a bare perspective matrix: the eye is the world point the matrix sends to
+    /// `x = y = w = 0`, recovered through its inverse.
+    #[must_use]
+    pub(crate) fn from_view_proj(
+        view_proj: [[f32; 4]; 4],
+        viewport_height_px: f32,
+    ) -> Option<Self> {
+        let vp = Mat4::from_cols_array_2d(&view_proj);
+        if !vp.is_finite() {
+            return None;
+        }
+        let eye = vp.inverse() * Vec4::Z;
+        if !eye.is_finite() || eye.w == 0.0 {
+            return None;
+        }
+        Self::new(
+            view_proj,
+            viewport_height_px,
+            (eye.truncate() / eye.w).to_array(),
+        )
     }
-    if w <= NEAR_GUARD_DEPTH_M {
-        return ProjectedSize::NearGuard;
-    }
-    // Row 1 of P * V has spatial norm cot(fov / 2) for any rigid perspective or reflected view.
-    let row1 = vp.row(1);
-    let proj_y = Vec3::new(row1.x, row1.y, row1.z).length();
-    let px = (crown_height_m * scale / w) * 0.5 * viewport_height_px * proj_y;
-    if px.is_nan() {
-        ProjectedSize::Invalid
-    } else {
-        ProjectedSize::Px(px)
+
+    /// Projected crown height in viewport pixels: infinite within [`NEAR_RADIUS_M`] of the eye,
+    /// `None` for a non-finite pivot or a non-positive or non-finite crown height or scale.
+    #[must_use]
+    pub(crate) fn projected_px(
+        self,
+        world_pivot: [f32; 3],
+        crown_height_m: f32,
+        scale: f32,
+    ) -> Option<f32> {
+        let height = crown_height_m * scale;
+        if !(height.is_finite() && height > 0.0 && scale > 0.0) {
+            return None;
+        }
+        let d = Vec3::from_array(world_pivot).distance(self.eye);
+        if !d.is_finite() {
+            return None;
+        }
+        if d <= NEAR_RADIUS_M {
+            return Some(f32::INFINITY);
+        }
+        let px = height * self.focal_px / d;
+        (!px.is_nan()).then_some(px)
     }
 }
 
-/// Compute projected screen-space height in pixels of a crown for any perspective view matrix
-/// (including reflected mirror cameras). Returns `f32::INFINITY`, which no band admits, when
-/// the pivot is inside the near guard or the inputs are not finite.
+/// Projected screen-space height in pixels of a crown for any perspective view matrix
+/// (including reflected mirror cameras), from the 3D radial distance between the pivot and the
+/// eye the matrix implies. Returns `f32::INFINITY`, which only a band without a finite ceiling
+/// admits, for a pivot within [`NEAR_RADIUS_M`] of the eye, and `NaN`, which no band admits,
+/// for non-finite or non-positive inputs.
 #[must_use]
 pub fn projected_height_px(
     view_proj: [[f32; 4]; 4],
@@ -212,16 +254,9 @@ pub fn projected_height_px(
     crown_height_m: f32,
     scale: f32,
 ) -> f32 {
-    match projected_size(
-        view_proj,
-        viewport_height_px,
-        world_pivot,
-        crown_height_m,
-        scale,
-    ) {
-        ProjectedSize::Px(px) => px,
-        ProjectedSize::NearGuard | ProjectedSize::Invalid => f32::INFINITY,
-    }
+    RadialView::from_view_proj(view_proj, viewport_height_px)
+        .and_then(|view| view.projected_px(world_pivot, crown_height_m, scale))
+        .unwrap_or(f32::NAN)
 }
 
 /// Select the crown detail level for one instance in one view, with hysteresis from `previous`.
