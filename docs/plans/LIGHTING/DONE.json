@@ -16,8 +16,8 @@
           "statement": "A scene's global illumination request is off, `Screen` or `Probes`, and resolves through one function before a candidate allocates. `Screen` resolves to `Screen` on both of the Mac's recipes and on the portable recipe without ray queries. `Probes` resolves to `Screen` with the admission's reason while no ray provider is admitted, which is every case until WP2. A reach that is not a positive finite distance is refused when the scene is built. The scene reports what was asked, what it resolved to and the reason. Guard: CPU cases in `thrum-render`, with no device.",
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/global_illumination_selection/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/wp1.1.log"
         },
         {
           "id": "WP1.2",
@@ -26,8 +26,8 @@
           "ask": "Each needs a yes. 1. Is there one gather pass, `ATMOSPHERE`'s, with the bounce as a second output, and no second search of the depth buffer? 2. Does the light step add the bounce to the far field times the occlusion value, so that an open direction is answered by the far field and a blocked one by the bounce, and nowhere else? 3. Is every bounce resource absent from a scene that did not ask?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/wp1.2.log; .orchestrate/evidence/LIGHTING/WP1/wp1.2-answers.md",
           "verdict": "",
           "review": ""
         },
