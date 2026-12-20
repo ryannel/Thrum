@@ -33,6 +33,7 @@ struct Layer {
 struct Medium {
     light: [wgpu::BindGroup; 2],
     coefficients: wgpu::TextureView,
+    reflected_sun: wgpu::TextureView,
 }
 
 impl Medium {
@@ -54,6 +55,7 @@ impl Medium {
             Self {
                 light: groups,
                 coefficients,
+                reflected_sun: surface.reflected_medium_sun()?,
             },
         ))
     }
@@ -147,12 +149,14 @@ impl Filter {
             copy.push(write(4, DEPTH));
         }
         if medium.is_some() {
-            copy.push(binding::texture(
-                9,
-                compute,
-                wgpu::TextureSampleType::Float { filterable: true },
-                wgpu::TextureViewDimension::D2Array,
-            ));
+            copy.extend([9, 10].map(|index| {
+                binding::texture(
+                    index,
+                    compute,
+                    wgpu::TextureSampleType::Float { filterable: true },
+                    wgpu::TextureViewDimension::D2Array,
+                )
+            }));
         }
         let (base, base_layout) = pipeline("copy_mirror", &copy);
         let (mip, mip_layout) = pipeline("filter_mirror", &[sampled(5, float), write(6, COLOUR)]);
@@ -279,6 +283,7 @@ impl Images {
             }
             if let Some(m) = &filter.medium {
                 entries.push(view(9, &m.coefficients));
+                entries.push(view(10, &m.reflected_sun));
             }
             let base = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(PASS),

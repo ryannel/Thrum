@@ -780,6 +780,22 @@ impl AtmospherePrepared {
         }
     }
 
+    pub(crate) fn reflected_medium_sun(&self) -> Option<wgpu::TextureView> {
+        self.frame.medium_epoch?;
+        self.view_volume.as_ref()?;
+        // The forward bank follows the ordinary view, including its
+        // terminal layer. Skip the zero-distance boundary.
+        Some(
+            self.aerial_textures[0].create_view(&wgpu::TextureViewDescriptor {
+                label: Some("reflected medium Sun"),
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                base_array_layer: self.view_volume_base_layers() + 1,
+                array_layer_count: Some(view_volume::RESOLVE_INTERVALS / 2),
+                ..Default::default()
+            }),
+        )
+    }
+
     pub(crate) fn aerial_sampled(
         &self,
     ) -> ([&wgpu::TextureView; 2], &wgpu::Sampler, &wgpu::Buffer) {

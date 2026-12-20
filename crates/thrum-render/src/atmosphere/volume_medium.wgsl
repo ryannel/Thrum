@@ -1,8 +1,8 @@
 @group(0) @binding(16) var medium_coefficients: texture_2d_array<f32>;
 
-fn medium_cell(xy: vec2<i32>, layer: u32, point: vec3<f32>) -> vec3<f32> {
-    if layer >= VOLUME_NEAR_LAYERS { return vec3(0.0); }
-    let fresh = textureLoad(medium_coefficients, xy, i32(layer), 0).rgb;
+fn medium_cell(xy: vec2<i32>, layer: u32, point: vec3<f32>) -> vec4<f32> {
+    if layer >= VOLUME_NEAR_LAYERS { return vec4(0.0); }
+    let fresh = textureLoad(medium_coefficients, xy, i32(layer), 0);
     var coefficients = fresh;
     if volume_history.previous_eye_valid.w != 0.0 {
         let clip = volume_history.previous_view_projection * vec4(point, 1.0);

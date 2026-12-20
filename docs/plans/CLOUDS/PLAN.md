@@ -13,7 +13,10 @@ Use [the two-launch crossing](../../CAPTURE.md#weather-passages) to
 judge the waterline, mist, sunlight and cost together. The first
 [pressure comparison](../../../.orchestrate/evidence/CLOUDS/crossing-light/research/README.md)
 reduced the median gap between the stripe and the water at the transom
-from 77 to 7 cm at the same speed. [Powered wash](../../../.orchestrate/evidence/CLOUDS/crossing-light/drive/README.md)
+from 77 to 7 cm at the same speed. Calibrating [displacement](../../../.orchestrate/evidence/CLOUDS/crossing-light/hydro/README.md)
+against the immersed triangles then put that gap near 10 cm with at
+least 68 cm over the stern keel in the measured turn. The stripe is
+paint. Test immersion against the shell. [Powered wash](../../../.orchestrate/evidence/CLOUDS/crossing-light/drive/README.md)
 now carries the film, but the stern trail still breaks up early. Check
 the window openings in direct and reflected views against the
 [measured foreground light](../../../.orchestrate/evidence/CLOUDS/crossing-light/light/README.md).

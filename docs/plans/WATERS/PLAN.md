@@ -10,8 +10,10 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
 
 1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
    [Trim](../CLOUDS/PLAN.md#next-session-on-water-air-and-light) follows dynamic pressure.
+   The immersed triangles set the displacement and the [turning contact](../../../.orchestrate/evidence/CLOUDS/crossing-light/turn/README.md).
    Thrust carries and aerates the [wake](DESIGN.md#optics). Compare stern spray
-   and film in sun and shadow. Keep speed, straight, moored and dry-hub controls.
+   and film in sun and shadow. Check the reflected mist under an off-camera
+   caster and at first light when the ridge hides the Sun. Keep speed, straight, moored and dry-hub controls.
 2. Compare tap flight and drain stops at several heights on both devices.
    Check asymmetric flooding through bottom contact, exposed ports, wake, moving
    reflection and submerged pilings during a slow pan.

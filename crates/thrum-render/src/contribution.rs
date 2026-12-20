@@ -401,6 +401,17 @@ impl SceneSurface<'_> {
             .and_then(crate::atmosphere::AtmospherePrepared::medium_target)
     }
 
+    /// Sample after opaque drawing, on a plane advertised by
+    /// [crate::atmosphere::GroundBandMapping::with_reflected_sun].
+    /// Each near interval holds the reflected solar kernel after the
+    /// scene and terrain shadows in its alpha channel. Multiply by Sun
+    /// irradiance once. The layers follow the forward volume grid.
+    #[must_use]
+    pub fn reflected_medium_sun(&self) -> Option<wgpu::TextureView> {
+        self.environment
+            .and_then(crate::atmosphere::AtmospherePrepared::reflected_medium_sun)
+    }
+
     /// Borrow the scene's radiance-at-a-hit bindings and WGSL library when the
     /// scene resolved radiance at a hit. Returns `None` when not requested or
     /// when the device, recipe or contribution list did not admit rays.

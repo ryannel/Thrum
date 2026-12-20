@@ -290,7 +290,7 @@ pub(crate) fn source(cascades: bool, cloud: CloudVariant, medium: bool, near: u3
     let medium_code = if medium {
         wgsl!("atmosphere/volume_medium.wgsl")
     } else {
-        "fn medium_cell(xy: vec2<i32>, layer: u32, point: vec3<f32>) -> vec3<f32> { return vec3(0.0); }"
+        "fn medium_cell(xy: vec2<i32>, layer: u32, point: vec3<f32>) -> vec4<f32> { return vec4(0.0); }"
     };
     let surface = if ground {
         "fn volume_ground_visibility(point: vec3<f32>, depth: f32) -> f32 {

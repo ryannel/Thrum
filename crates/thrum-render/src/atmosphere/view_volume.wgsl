@@ -58,6 +58,8 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
     var baseline_night_throughput = 1.0;
     var baseline_night = 0.0;
     var ambient = 0.0;
+    var reflected_source = 0.0;
+    var reflected_length = 0.0;
     var night = 0.0;
     let resolve_base = i32(VOLUME_INTERVALS + 2u);
     let resolve_stride = VOLUME_INTERVALS / VOLUME_RESOLVE_INTERVALS;
@@ -114,7 +116,8 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
             let air_cloud_hi = single_hi * cloud_vis + multi_hi;
             var medium = vec3(0.0);
             if VOLUME_HAS_MEDIUM {
-                medium = medium_cell(xy, layer, eye + direction * middle);
+                let cell = medium_cell(xy, layer, eye + direction * middle);
+                medium = cell.xyz;
                 if !has_medium && any(medium != vec3(0.0)) {
                     has_medium = true;
                     joint_medium.lo = Segment(baseline.lo.radiance + correction.lo.radiance, baseline.lo.transmission);
@@ -122,12 +125,15 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
                 }
                 if has_medium {
                     var medium_sun = 1.0;
-                    if medium.y > 0.0 {
+                    if medium.y > 0.0 || cell.w > 0.0 {
                         // The medium coefficient represents the whole segment.
                         // Resolve direct shadow over that same support instead
                         // of lighting all the condensate from one moving jitter.
                         medium_sun = medium_shadow(eye, direction, start, end);
                     }
+                    // The scattering angles differ. The Sun's visibility
+                    // at this parcel does not. Apply it before filtering.
+                    reflected_source += cell.w * medium_sun * delta;
                     joint_medium.lo = extend_ray(joint_medium.lo, joint_step(single_lo + multi_lo + source[0] / VOLUME_HISTORY_GAIN, sigma_lo, direct[0], medium, medium_sun, delta));
                     joint_medium.hi = extend_ray(joint_medium.hi, joint_step(single_hi + multi_hi + source[1] / VOLUME_HISTORY_GAIN, sigma_hi, direct[1], medium, medium_sun, delta));
                     // Shade's ground_medium already attenuates medium.y by cloud+fog
@@ -168,6 +174,7 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
                 night_throughput *= trans * trans;
             }
         }
+        reflected_length += delta;
         textureStore(history_lo_out, xy, i32(layer), source[0]);
         textureStore(history_hi_out, xy, i32(layer), source[1]);
         var joint = project_spectrum(baseline.lo.radiance + correction.lo.radiance,
@@ -181,7 +188,13 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
             let m_rgb = project_spectrum(multi_ray.lo.radiance, multi_ray.hi.radiance);
             let t_unshadowed_rgb = project_spectrum(unshadowed_ray.lo.radiance, unshadowed_ray.hi.radiance);
             let u_rgb = max(vec3(0.0), t_unshadowed_rgb - m_rgb);
-            textureStore(scatter_out, xy, bank_layer, vec4(min(u_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), 0.0));
+            // RGB holds cumulative forward light. A is the lit reflected
+            // kernel per metre in this interval, shared by the mirror.
+            // A double-depth probe averages two cells over their lengths.
+            let k = reflected_source / max(1e-6, reflected_length);
+            textureStore(scatter_out, xy, bank_layer, vec4(min(u_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), min(k, MAX_FINITE_HALF)));
+            reflected_source = 0.0;
+            reflected_length = 0.0;
             // The forward reader needs the medium's own opacity to
             // distinguish a mist crossing from an equally long clear ray.
             textureStore(trans_out, xy, bank_layer,

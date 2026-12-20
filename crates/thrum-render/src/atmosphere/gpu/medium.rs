@@ -5,8 +5,8 @@ use crate::{binding, records::VolumeHistory, shaders::wgsl};
 /// per unit solar illuminance per metre, grey ambient source in luminance per
 /// metre, and an optional reflected solar kernel. The last channel
 /// is valid only for the plane declared by [crate::atmosphere::GroundBandMapping::with_reflected_sun].
-/// It carries the same units as the solar kernel, including local surface
-/// visibility. Multiply it once by Sun irradiance on the reflected path.
+/// Both solar kernels include Sun-path optical depth. Leave visibility
+/// to the view volume, which combines local terrain and scene shadows.
 /// Every frame the provider writes all cells using the leased sample points.
 #[derive(Clone)]
 pub struct ViewVolumeMediumTarget {

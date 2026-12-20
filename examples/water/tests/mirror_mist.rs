@@ -131,30 +131,57 @@ fn provider(amount: f64) -> Shade {
     shade
 }
 
-fn read(gpu: &thrum_test_support::Gpu, amount: f64, scale: f32) -> f64 {
+fn read(
+    gpu: &thrum_test_support::Gpu,
+    amount: f64,
+    scale: f32,
+    roof: Option<f32>,
+    double: bool,
+) -> f64 {
     const SIZE: [u32; 2] = [160, 90];
     let view = camera([0., 1.6, 0.], [0., 0., 20.], 0.25, 1. / 2048.)
         .with_storage_scale_probe(Some(scale))
         .expect("exposure");
-    // Illumination and the nearer medium are symmetric about X.
+    // The open sky and the camera stretch are symmetric about X.
     let panels = [false, true].map(|radiant| Panel {
         centre: [if radiant { 2.8 } else { -2.8 }, 1.6, 40.1],
         half_size: [1.0, 1.0, 0.1],
-        radiant,
+        radiant: radiant && roof.is_none(),
     });
+    let mut scene_panels = panels.to_vec();
+    if let Some(x) = roof {
+        // Both panels absorb the same light. Neither the camera stretch,
+        // the water hit nor either panel is under the roof. Only one
+        // reflected ray traverses its shadow, between z = 22 and 38.
+        scene_panels.push(Panel {
+            centre: [x, 8., 30.],
+            half_size: [1.65, 0.1, 8.],
+            radiant: false,
+        });
+    }
     let shade = provider(amount);
     let air = AtmosphereFrame::new([0., 1., 0.], 80_000., [1.; 3], 1.6, 1)
         .expect("overhead Sun")
         .with_aerosol(Aerosol::new(super::AEROSOL, 0.).expect("aerosol"))
         .with_view_volume_medium(1);
+    let air = if double {
+        air.with_double_view_volume_slices()
+    } else {
+        air
+    };
     let mut rig = Rig::with_scene(
         crate::support::device(&gpu.fresh_adapter()),
         &view,
         FrameLighting::Atmosphere(air),
-        &panels,
+        &scene_panels,
         Some(shade.provider().expect("Sun path")),
         SIZE,
-        |scene| scene.sky_overlay = true,
+        |scene| {
+            scene.sky_overlay = true;
+            if roof.is_some() {
+                scene.sun_shadows = true;
+            }
+        },
     );
     let water = water_configured(
         None,
@@ -207,8 +234,8 @@ fn read(gpu: &thrum_test_support::Gpu, amount: f64, scale: f32) -> f64 {
 pub(super) fn check(gpu: &thrum_test_support::Gpu, scale: f32) {
     let segment = 20.0_f64.hypot(1.6).hypot(1.4);
     let t = (-FOG.extinction() * segment).exp();
-    let dry = read(gpu, 0., scale);
-    let wet = read(gpu, 1., scale);
+    let dry = read(gpu, 0., scale, None, false);
+    let wet = read(gpu, 1., scale, None, false);
     assert!(dry > 0.);
     let measured = wet / dry;
     eprintln!(
@@ -224,4 +251,21 @@ pub(super) fn check(gpu: &thrum_test_support::Gpu, scale: f32) {
         measured < t - 0.1 && measured > t * t * t + 0.05,
         "single or repeated stretch at {measured}"
     );
+
+    // Check the direct source separately from that extinction using
+    // the same panels, sight lines and storage scale.
+    for double in [false, true] {
+        let measure = |amount, x| read(gpu, amount, scale, Some(x), double);
+        let clear = measure(0., -2.1);
+        let left = measure(1., -2.1);
+        let right = measure(1., 2.1);
+        eprintln!(
+            "off-camera roof, double {double}, dry {clear}, mist left {left}, mist right {right}"
+        );
+        // Resolve both signs above the dry residual and the quantization
+        // of a half at the fixture's working luminance.
+        let margin = 2. * clear.abs().max(4.);
+        assert!(left > margin && right < -margin);
+        assert!((left + right).abs() < margin);
+    }
 }

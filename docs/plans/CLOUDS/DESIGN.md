@@ -4671,9 +4671,11 @@ evaluate the solar kernel toward a second eye reflected in that level.
 Each near sample shares density, ambient source and solar depth between
 the two directions. Re-evaluate the phase and the view of the lit
 boundary before accumulating the cell. The two eyes have the same
-azimuth from a given point, so they share the twilight limit. Include
-the band visibility once in the reflected coefficient. The auxiliary
-channel of the existing medium carries this response. Its plane tag
+azimuth from a given point, so they share the twilight limit. Keep the
+Sun-path optical depth in both kernels. The auxiliary channel of the
+existing medium carries the reflected response. Let the [view volume](../ATMOSPHERE/DESIGN.md)
+weight both by the same combined scene and band visibility. Applying
+the band here as well would attenuate partial shadows twice. Its plane tag
 is valid only for the current active field. Cache the reduction over
 wet nodes until the surface changes. An empty field, a dry survey or
 several levels turn the tag off.

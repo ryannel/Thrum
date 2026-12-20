@@ -49,7 +49,9 @@ fn integrate(@builtin(global_invocation_id) cell:vec3<u32>){
             // entirely. Keep the angular response for each substep.
             var back = mist;
             back.solar_kernel = pair.reflected;
-            let reflected = ground_solar_kernel(back,cloud_ambient[34].rgb,sky)*mist.surface_visibility;
+            // The view volume applies the combined band and scene
+            // visibility to both kernels, exactly once.
+            let reflected = ground_solar_kernel(back,cloud_ambient[34].rgb,sky);
             total += ground_near_weight(distance) * vec4(mist.extinction,beam,ambient,reflected);
         }
         total /= f32(count);

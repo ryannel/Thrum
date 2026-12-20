@@ -2618,7 +2618,14 @@ scene is drawn a second time, from the camera's mirror image in the water's plan
   scene, the distance to the real eye at travel `t` satisfies
   `r² = (t + dot(q,v))² + |q|² - dot(q,v)²`. Split at each cell radius,
   including the inward leg of a steep reflection. Sample the shared
-  coefficients at the projected midpoint, one bilinear read per segment.
+  extinction and ambient source at the projected midpoint. For an
+  occupied segment also sample the [view volume](../ATMOSPHERE/DESIGN.md)'s
+  reflected solar kernel after scene visibility, one additional bilinear
+  read. This uses the existing 40 near intervals, with two subintervals
+  per kernel in the double-depth probe. Multiply by Sun irradiance once.
+  A caster above the reflected leg can shade it without touching either
+  the water hit or the air between hit and eye. The off-camera roof in
+  `mirror_units_gpu` changes sides to check this at both depth counts.
   Accumulate source and transmittance in order. With reflected segment
   pair `S,T`, replace premultiplied colour and coverage by
   `(E S + T c, 1 - T + T a)` before filtering. Keep depth. Fresnel still

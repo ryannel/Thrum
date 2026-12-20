@@ -1328,12 +1328,28 @@ baseline**: the air and haze alone, with no shadow, no cloud factor and no mediu
 
 A provider can use the fourth medium coefficient for the solar kernel
 toward the eye reflected across a single horizontal plane. The primary
-integration ignores it. The provider sets the plane and validity together
-in `GroundBandMapping::with_reflected_sun` for that submission. The
-reflected kernel includes local visibility and the Sun path. The
-[water mirror](../WATERS/DESIGN.md) can read it with the same frame's
-extinction and ambient source after the medium write. The ordinary band
-leaves this use disabled. No second view writes or advances these cells.
+integration keeps the two angles separate. The provider sets the plane and
+validity together in `GroundBandMapping::with_reflected_sun` for that
+submission. Both solar kernels include the Sun path through cloud and
+droplets. The volume weights both by the same direct visibility over
+the interval. This includes the mapped scene and the ground band once.
+The band alone misses a launch, a post and even a ridge beyond its reach.
+
+The forward scatter bank already holds cumulative unoccluded light in
+RGB. In each near interval use the spare alpha channel at its far node
+for the lit reflected kernel per metre. Filter **after** multiplying by
+visibility. In the double-depth diagnostic, average the two constituent
+kernels by interval length. The 40 near layers of this view have the
+same radial boundaries as the ordinary near grid. The fixed 160 × 90
+columns and 40 intervals use no additional texture storage. They reuse
+the three visibility samples of a lit cell even when the light toward
+one eye is zero. Keep the two kernels and the primary view's temporal
+extinction separate. A dark cell publishes zero on this submission.
+
+The [water mirror](../WATERS/DESIGN.md) reads this result after the
+volume pass through `SceneSurface::reflected_medium_sun` with that
+frame's extinction and ambient source. The ordinary band leaves this
+use disabled. No second view writes or advances these cells.
 
 **A cell under the model's ground.** The grid's rows descend as the aerial volume's do, and a read blends
 them the same way. So a cell's point under the ground takes the air's terms by

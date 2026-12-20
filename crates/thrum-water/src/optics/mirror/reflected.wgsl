@@ -1,8 +1,10 @@
-// The medium stores extinction (1/m), the primary solar kernel, ambient
-// source per metre and the solar kernel toward the reflected eye.
+// The medium provides extinction (1/m) and ambient source per metre.
+// The view volume has lit its reflected kernel with the same shadows
+// as the direct view, before filtering across any occluder edges.
 // Walk only the reflected segment.
 // Fade by the overlap of the two views at the edge of the volume.
 @group(3) @binding(9) var mirror_medium:texture_2d_array<f32>;
+@group(3) @binding(10) var mirror_sun:texture_2d_array<f32>;
 
 fn mirror_air(pixel:vec2<f32>, depth:f32, source:vec4<f32>)->vec4<f32>{
     if source_view.options.y <= 0.0 || !ground_reflected_sun(-source_view.clip_plane.w) { return source; }
@@ -30,6 +32,7 @@ fn mirror_air(pixel:vec2<f32>, depth:f32, source:vec4<f32>)->vec4<f32>{
     let first=view.view_proj*vec4(p,1.0);
     let delta=view.view_proj*vec4(ray,0.0);
     let grid=textureNumLayers(mirror_medium);
+    let stride=grid/textureNumLayers(mirror_sun);
     let size=vec2<f32>(textureDimensions(mirror_medium));
     let irradiance=sun_irradiance(p);
     var total=vec3(0.0);
@@ -59,7 +62,8 @@ fn mirror_air(pixel:vec2<f32>, depth:f32, source:vec4<f32>)->vec4<f32>{
         let mist=textureSampleLevel(mirror_medium,aerial_sampler,uv,i32(layer),0.0);
         if mist.x>0.0 {
             let loss=1.0-exp(-mist.x*(end-at)*support);
-            let lit=irradiance*mist.w+vec3(mist.z);
+            let kernel=textureSampleLevel(mirror_sun,aerial_sampler,uv,i32(layer/stride),0.0).a;
+            let lit=irradiance*kernel+vec3(mist.z);
             total+=lit*(through*loss/mist.x);
             through*=1.0-loss;
         }
@@ -69,7 +73,7 @@ fn mirror_air(pixel:vec2<f32>, depth:f32, source:vec4<f32>)->vec4<f32>{
     }
     // The slot already integrated the clear air on this short path.
     // Approximate the local medium as foreground. Its source already
-    // includes the band on the Sun path. Do not apply that depth again.
+    // includes Sun-path attenuation and caster visibility.
     let edge=1.0-smoothstep(0.875*reach,reach,start);
     let fill=vec4(total*environment_storage_scale(),1.0-through)*edge;
     let result=source*(1.0-fill.a)+fill;
