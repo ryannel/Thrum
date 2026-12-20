@@ -920,6 +920,9 @@ thrum-cook::it	music_layers::invalid_layer_counts_lengths_channels_and_names_kee
 thrum-cook::it	music_layers::the_manifest_muxes_two_three_and_four_recordings_in_time_order	cpu	workspace	crates/thrum-cook/tests/music_layers.rs
 thrum-cook::it	music_layers_hostile::ten_thousand_seeded_mutations_are_rejected_or_decoded_in_full	cpu	workspace	crates/thrum-cook/tests/music_layers_hostile.rs
 thrum-cook::it	music_layers_hostile::the_reader_rejects_all_truncations_and_wrong_headers_in_every_layer	cpu	workspace	crates/thrum-cook/tests/music_layers_hostile.rs
+thrum-cook::it	music_plays_once::music_plays_once_unless_loop_from_eight_returns_to_second_eight	cpu	workspace	crates/thrum-cook/tests/music_plays_once.rs
+thrum-cook::it	music_plays_once::music_plays_once_unless_loop_from_zero_loops_the_whole_track	cpu	workspace	crates/thrum-cook/tests/music_plays_once.rs
+thrum-cook::it	music_plays_once::music_plays_once_with_no_loop_from	cpu	workspace	crates/thrum-cook/tests/music_plays_once.rs
 thrum-cook::it	preview_saves::a_valid_intermediate_mesh_publishes_and_the_finished_save_matches_a_fresh_cook	cpu	workspace	crates/thrum-cook/tests/preview_saves.rs
 thrum-cook::it	serve_and_watch::only_listed_page_origins_beyond_loopback_may_read_the_dev_server	cpu	workspace	crates/thrum-cook/tests/serve_and_watch.rs
 thrum-cook::it	serve_and_watch::the_dev_server_serves_head_verified_products_and_long_polls	cpu	workspace	crates/thrum-cook/tests/serve_and_watch.rs
@@ -1203,6 +1206,9 @@ thrum-engine::it	bodies2d_match::bodies2d_match_a_late_joiner_holds_a_settling_p
 thrum-engine::it	bodies2d_match::bodies2d_match_kinematic_characters_push_crates_in_one_world	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
 thrum-engine::it	carried_rider::carry_and_step_share_one_tick_and_another_origin_starts_over	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/carried_rider.rs
 thrum-engine::it	content_fields::authored_world_values_reach_a_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/content_fields.rs
+thrum-engine::it	demo_traps::a_held_key_and_the_tests_controls_add_as_a_keyboard_and_a_pad_do	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/demo_traps.rs
+thrum-engine::it	demo_traps::a_key_on_the_screen_still_acts_beside_the_tests_controls	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/demo_traps.rs
+thrum-engine::it	demo_traps::controls_after_the_screen_move_the_character_as_in_a_test_that_never_used_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/demo_traps.rs
 thrum-engine::it	family::detaching_a_3d_origin_preserves_the_encoding	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
 thrum-engine::it	family::detaching_before_retirement_keeps_the_child_eligible_for_despawn	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
 thrum-engine::it	family::disable_and_enable_respect_pending_retirement	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
