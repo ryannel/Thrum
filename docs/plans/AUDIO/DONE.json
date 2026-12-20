@@ -711,7 +711,7 @@
     {
       "id": "WP7",
       "name": "Speech lowers music without silencing effects or losing the beat",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "One 48 kHz mix. Offline pulls reproduce the routing, transitions and bypass sample for sample without any device or listening claim.",
       "items": [
         {
