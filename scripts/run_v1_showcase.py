@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Showcase forwarding entry point and proving-ground helpers.
 
-The V1 showcase game lives in the sibling `thrum-games` repository (`v1-game`). Showcase commands
+The V1 showcase game lives in the games repository, `thrum-projects/thrum-games` beside the main
+checkout (`v1-game`). Showcase commands
 (`mac`, `chrome`, `layout`, `check`, `check --exit`, `exit`, `motion`, `frames` without
 `--check-cost`, and `culling --exit`) forward to `python3 scripts/game_gate.py v1-game ...`
 with their arguments unchanged.

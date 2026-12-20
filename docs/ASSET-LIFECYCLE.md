@@ -59,8 +59,8 @@ The source stays in scratch until recovery is verified. A reviewer on this Mac, 
 path. Restoring verifies size and SHA-256 and refuses to overwrite different local bytes. Use a new logical
 path for changed content. `THRUM_EVIDENCE_STORE` can override the store location for both commands.
 
-The default local store is `thrum-evidence-store` beside the main checkout, located through Git's common
-directory, so builders and reviewers share it. It has **no remote copy, backup or service**: a lost disk loses
+The default local store is `thrum-projects/thrum-evidence-store` beside the main checkout, located through
+Git's common directory, so builders and reviewers share it. It has **no remote copy, backup or service**: a lost disk loses
 new local evidence. `check` names missing local entries without failing; `restore` fails and says where the
 file was originally put. Arrange a separate authorised transfer if a reviewer uses another machine.
 

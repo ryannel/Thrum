@@ -2,8 +2,9 @@
 //! `examples/v1-game` while open engine checks name it).
 //!
 //! This package is engine test content, not the V1 showcase game. The showcase
-//! game lives in the sibling repository `/Users/ryannel/Workspace/thrum-games/v1-game`
-//! and is built and verified against Thrum through `python3 scripts/game_gate.py v1-game`.
+//! game lives in the games repository at
+//! `/Users/ryannel/Workspace/thrum-projects/thrum-games/v1-game` and is built
+//! and verified against Thrum through `python3 scripts/game_gate.py v1-game`.
 
 #[cfg(target_arch = "wasm32")]
 mod browser;

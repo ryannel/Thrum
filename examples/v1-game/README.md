@@ -6,7 +6,7 @@ It holds the engine's proving ground and frozen qualification content: the grid,
 
 ## Where the V1 showcase game lives
 
-The V1 showcase game itself lives in the sibling games repository at `/Users/ryannel/Workspace/thrum-games/v1-game` and builds against Thrum through its public API alone. Run and check it against any Thrum checkout through the game gate:
+The V1 showcase game itself lives in the games repository at `/Users/ryannel/Workspace/thrum-projects/thrum-games/v1-game` and builds against Thrum through its public API alone. Run and check it against any Thrum checkout through the game gate:
 
 ```sh
 python3 scripts/game_gate.py v1-game boundary

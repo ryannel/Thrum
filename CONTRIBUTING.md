@@ -437,7 +437,7 @@ a 60 MB capture that cannot sit in the working folder, run
 logical path is a name, never a tracked file, and the bytes go to the local store. Commit only the manifest it
 updates, `.config/evidence-manifest.json`; the reviewer runs
 `python3 scripts/evidence_store.py restore docs/evidence/MODULE/capture.mp4` for an ignored copy. Verify
-recovery before cleaning your scratch source. The shared local store beside the main checkout has no remote
+recovery before cleaning your scratch source. The shared local store, in `thrum-projects` beside the main checkout, has no remote
 backup; a lost disk loses new local captures. Historical entries restore from Git in any full clone.
 [Bulk review evidence](docs/ASSET-LIFECYCLE.md#bulk-review-evidence) explains missing local files, overrides
 and hash verification.

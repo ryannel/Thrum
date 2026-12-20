@@ -16,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 
+import thrum_projects
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ".config/evidence-manifest.json"
 # The tracked evidence folder, which only this store and its restored copies use.
@@ -84,9 +86,7 @@ def save(root, data):
 def store(root):
     if os.environ.get("THRUM_EVIDENCE_STORE"):
         return Path(os.environ["THRUM_EVIDENCE_STORE"]).expanduser().resolve()
-    common = Path(git(root, "rev-parse", "--git-common-dir").decode().strip())
-    common = (root / common).resolve()
-    return common.parent.parent / "thrum-evidence-store"
+    return thrum_projects.folder(root, "thrum-evidence-store")
 
 
 def tracked(root):

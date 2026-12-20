@@ -18,6 +18,7 @@ import sys
 import tempfile
 
 import shape_rules
+import thrum_projects
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,10 +30,7 @@ def git(root, *args):
 def games_repository(engine):
     if "THRUM_GAMES" in os.environ:
         return Path(os.environ["THRUM_GAMES"]).expanduser().resolve()
-    common = Path(git(engine, "rev-parse", "--git-common-dir"))
-    if not common.is_absolute():
-        common = engine / common
-    return common.resolve().parent.parent / "thrum-games"
+    return thrum_projects.folder(engine, "thrum-games")
 
 
 def copy_tree(source, destination):

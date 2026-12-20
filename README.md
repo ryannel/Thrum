@@ -32,7 +32,7 @@ Turn on **Frame profiler** in the Mac panel or Chrome page to inspect CPU stages
 
 ### Run the V1 showcase game
 
-The V1 showcase game lives in the sibling repository `/Users/ryannel/Workspace/thrum-games/v1-game` and builds against Thrum through its public API alone. Run or verify it against this engine checkout through the game gate:
+The V1 showcase game lives in the games repository `/Users/ryannel/Workspace/thrum-projects/thrum-games/v1-game` and builds against Thrum through its public API alone. Run or verify it against this engine checkout through the game gate:
 
 ```sh
 python3 scripts/game_gate.py v1-game mac --exit

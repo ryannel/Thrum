@@ -262,15 +262,13 @@ def worktrees(repository):
 
 
 def games_repository():
-    if "THRUM_GAMES" in os.environ:
-        return Path(os.environ["THRUM_GAMES"]).expanduser()
+    # The game gate's definition, so the audit and the gate look in one place.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
-        common = Path(subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--git-common-dir"], capture_output=True,
-                                     text=True, timeout=30, check=True).stdout.strip())
+        import game_gate
+        return game_gate.games_repository(ROOT)
     except (OSError, subprocess.SubprocessError):
         return None
-    common = common if common.is_absolute() else ROOT / common
-    return common.resolve().parent.parent / "thrum-games"
 
 
 def main(argv=None):

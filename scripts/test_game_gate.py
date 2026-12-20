@@ -19,7 +19,7 @@ class GameGate(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name).resolve()
         self.engine = self.root / "thrum"
-        self.games = self.root / "thrum-games"
+        self.games = self.root / "thrum-projects/thrum-games"
         self.write(self.engine / "Cargo.toml", '[workspace]\nmembers=["crates/*", "examples/demo"]\nresolver="2"\n')
         self.write(self.engine / "crates/engine/Cargo.toml", '[package]\nname="engine"\nversion="0.1.0"\nedition="2021"\n')
         self.write(self.engine / "crates/engine/src/lib.rs", 'pub fn identity() -> u8 { 1 }\n')
@@ -41,7 +41,8 @@ test_role="support"
 [boundaries]
 proving_ground="scratch-game"
 ''')
-        for script in ("game_gate.py", "shape_rules.py", "shape_matchers.py", "evidence_store.py", "device_tests.py"):
+        for script in ("game_gate.py", "shape_rules.py", "shape_matchers.py", "evidence_store.py", "device_tests.py",
+                       "thrum_projects.py"):
             self.write(self.engine / "scripts" / script, (ROOT / "scripts" / script).read_text())
         self.init(self.engine)
         self.manifest = '[package]\nname="scratch-game"\nversion="0.1.0"\nedition="2021"\n[dependencies]\nengine={path="../../thrum/crates/engine"}\n'
@@ -115,6 +116,15 @@ dependencies = ["engine"]
         self.gate("test", options=("--allow-dirty",))
         self.assertFalse((self.games / "sample/Cargo.lock").exists())
         self.assertFalse(caller_build.exists())
+
+    def test_the_old_place_beside_the_checkout_is_not_a_fallback(self):
+        self.env.pop("THRUM_GAMES", None)
+        self.gate()
+        old = self.root / "thrum-games"
+        self.games.rename(old)
+        result = self.gate(code=3)
+        self.assertIn("missing games repository", result.stderr)
+        self.assertIn(str(self.root / "thrum-projects/thrum-games"), result.stderr)
 
     def test_override_missing_dirty_and_failure_codes(self):
         self.env["THRUM_GAMES"] = str(self.root / "missing")
