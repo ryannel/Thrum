@@ -728,7 +728,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The mesh-stage device tests run on main again, with the state they shared found and fixed (MESH-SHADING WP4), 13 Dec · review `.orchestrate/evidence/MESH-SHADING/WP4-review.md` (cleared)
 - A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame (ANIMATION WP11), 13 Dec
 - An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing (ANIMATION WP8), 13 Dec · [review](../../.orchestrate/evidence/ANIMATION/WP8-review.md)
-- The frame runtime and the presenter gain no new dependency on the scene renderer (REPO-RULES WP6), 13 Dec
 
 ## All modules
 
