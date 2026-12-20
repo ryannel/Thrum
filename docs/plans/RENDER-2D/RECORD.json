@@ -1789,7 +1789,33 @@
     },
     "WP18": {
       "definitions": "1cc3726386eb039f5d2282416cf007df57f731d4bf03a3301d515c4142a60c38",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "76a1ce29c5852534401c8f3efcee57ca7bad94a2",
+          "review": ".orchestrate/evidence/RENDER-2D/WP18-review.md",
+          "items": {
+            "WP18.1": "pass"
+          },
+          "summary": "WP18 passes. Run from this checkout (76a1ce29c) with `THRUM_FORBID_GPU=1`, the workspace's doc tests exit 0 across all 61 doc-test binaries, including every package after `thrum`, and `TestScreen<'_>::lights (line 932) ... ok`. The fix adds a camera to the example's scene, as the lights chapter says a test must, and changes nothing else in the engine.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 49343,
+            "cached": 683055,
+            "output": 6945,
+            "cost_usd": 0.670135,
+            "turns": 1
+          },
+          "at": "2026-12-20T12:53:38Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Main regression. The workspace-tests main check fails on 99fd123ce in the doc tests: crates/thrum/src/game/screen.rs Tes",
@@ -1823,6 +1849,13 @@
           "turns": 8,
           "cost_usd": 1.205579
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "76a1ce29c5852534401c8f3efcee57ca7bad94a2",
+        "review": ".orchestrate/evidence/RENDER-2D/WP18-review.md",
+        "checked": "3bd05b3856cb526b858d59c105199fa2e1733c20",
+        "at": "2026-12-20T12:53:38Z"
       }
     }
   },
