@@ -1176,7 +1176,7 @@
     {
       "id": "WP14",
       "name": "A night street reads as night: lamps come on as an ember passes, a beam sweeps and lightning flashes, at a recorded cost, and a newcomer lights a level from the book alone",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "The lamplit dark of Hollow Knight (the lumafly lamps of the Forgotten Crossroads, and Deepnest by lantern) for how light falls and glows: a dark that reads as night and not as a grey filter, pools of light with soft edges and no cast shadows, and sources that glow. The dark rooms of Celeste's Mirror Temple for pixel art that stays crisp inside the light. The references are for the light. They are not for the art, which is the builder's own and simple, and no shadow or normal map is asked. Judged in words, in the running scene, never against an image. Cost is recorded beside the same scene not lit, as the design's cost account defines.",
       "items": [
         {
@@ -1233,7 +1233,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "needs_lead WP14.5 needs the fresh reader that only the lead may commission, a new session given the design's task against main at `49611f307` or later. The task wording and what to keep are in `.orchestrate/evidence/RENDER-2D/WP14-handoff.md`.",
+        "work": {
+          "commit": "49611f30751ddced0b258811df52e43f7c242365",
+          "branch": "build/render-2d",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/RENDER-2D/WP14-handoff.md"
+      }
     },
     {
       "id": "WP15",
