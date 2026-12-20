@@ -177,8 +177,8 @@ fn farthest_edge(one: &Hull, other: &Hull) -> (usize, N) {
 fn incident_edge(hull: &Hull, direction: Vector) -> usize {
     let mut edge = 0;
     let mut least = dot(direction, hull.normals[0]);
-    for i in 1..hull.count {
-        let along = dot(direction, hull.normals[i]);
+    for (i, normal) in hull.normals.iter().enumerate().take(hull.count).skip(1) {
+        let along = dot(direction, *normal);
         if along < least {
             least = along;
             edge = i;
