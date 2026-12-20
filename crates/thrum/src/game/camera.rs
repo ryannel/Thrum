@@ -1,7 +1,7 @@
 //! The one settle of a screen's following 2D camera rig.
 //!
 //! Every picture settles the rig here, from the world page that picture
-//! shows: the test screen's, a window's, `thrum shot`'s, an MCP picture and
+//! shows: the test screen's, a window's, a shot's (`thrum shot frame.png`), an MCP picture and
 //! both pictures of a trace. `TestGame::draw_sample` calls it before the
 //! scene's frame functions, so `Screen<Camera2d>::centre()` read in one is the
 //! centre of the picture being drawn, and once more after them when a frame

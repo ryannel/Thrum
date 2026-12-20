@@ -621,3 +621,8 @@
 - 2026-12-20 The device count holds at its ratchet. To fit `lights_on_metal`, `sprite_crisp`'s smooth-checker
   case and its 2× colour-crossing case now run as one device case, with their assertions unchanged. No plan
   item names either case.
+- 2026-12-20 The merge's `./dev check` failed on `thrum-cli`'s
+  `named_commands::game_maker_commands_use_the_installed_parser`. The reason is main's `game/camera.rs`
+  (GAME-SDK WP103): its module comment says "`thrum shot`'s", and that test reads it as a bare `thrum shot`
+  with no file. Main's own check passes because it doesn't select the test there; WP13's `docs/sdk` change
+  selects it. The comment now names `thrum shot frame.png`, and the test passes.
