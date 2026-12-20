@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GAME-UI/design-review.md",
-    "commit": "8e93cb795f32e628555e4d55cb0dc444d3fafc44",
-    "hash": "c9665cdddcbb8995990b2cf6b07ff65d904c77e9965d567127d1b043211ca981",
+    "commit": "b9f377937942bb41a7877f3add61d73a506e8e7b",
+    "hash": "6ca491e1c5809c29278b89763156042efb5473b1528eed7918f1ec4072d0187b",
     "by": "review",
-    "host": "claude",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
     "observed": {
-      "model": "claude-opus-5-5"
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
     },
-    "cli": "2.1.319 (Claude Code)",
+    "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 50452,
-      "cached": 419040,
-      "output": 6038,
-      "cost_usd": 0.608112,
+      "input": 33522,
+      "cached": 510871,
+      "output": 2060,
       "turns": 1
     },
-    "at": "2026-12-20T00:31:13Z"
+    "at": "2026-12-20T18:28:14Z"
   },
   "work_packages": {
     "WP1": {
@@ -1448,6 +1448,29 @@
         "turns": 2
       },
       "at": "2026-12-20T00:19:48Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-UI/design-review-2.md",
+      "commit": "8e93cb795f32e628555e4d55cb0dc444d3fafc44",
+      "hash": "c9665cdddcbb8995990b2cf6b07ff65d904c77e9965d567127d1b043211ca981",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 50452,
+        "cached": 419040,
+        "output": 6038,
+        "cost_usd": 0.608112,
+        "turns": 1
+      },
+      "at": "2026-12-20T00:31:13Z"
     }
   ]
 }
