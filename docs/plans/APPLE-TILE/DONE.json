@@ -648,7 +648,7 @@
     {
       "id": "WP19",
       "name": "The exact-image check on main passes again, with references that follow the shared receiver light",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Only the effect of 33d0b7320's `crates/thrum-render/src` changes may enter the refresh. With 2a54df887 reversed in full, the old receiver light must reproduce the retained references and the shared receiver light must reproduce the claimed revision, byte for byte across all five sets.",
       "items": [
         {
@@ -656,8 +656,8 @@
           "statement": "The refresh isolates the shared receiver light. Record both scratch builds from the claimed revision before replacing any references. The reversed build reverses 2a54df887 in full and all of 33d0b7320's `crates/thrum-render/src` changes, and passes the full verifier against the pre-WP19 references. The control reverses only 2a54df887 in full and matches the claimed revision byte for byte. Both comparisons cover both native matrices and all four Chrome sets. Record which of the five sets moved on the claimed revision and each replaced file's changed-pixel count and largest change against the retained file. Only moved sets are refreshed. Every replaced file retains its sample identity and all eight exposure words.",
           "ask": "Do the scratch diffs show only the full reversal of 2a54df887 in the control and exactly that reversal plus all of 33d0b7320's `crates/thrum-render/src` changes reversed in the reversed build? On both native matrices and all four Chrome sets, did the reversed build pass the full verifier against the old references and did the control match the claimed revision byte for byte before replacement? Does the record account for all five sets and limit replacements to sets that moved, with a changed-pixel count, largest change, identical sample identity and eight unchanged exposure words for each replaced file?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP19/current/README.md",
           "verdict": "",
           "review": ""
         },
@@ -667,8 +667,8 @@
           "check": "python3 -c \"import json; r={b['id']: b['refresh'] for b in json.load(open('.config/exact-baselines.json'))['baselines']}['apple-tile-native']; assert (r['anchor'], r['module'], r['milestone']) == ('ruling-on-the-shared-receiver-light', 'APPLE-TILE', 'WP19'), r\" && python3 scripts/exact_baselines.py guard",
           "ask": "Does the full verifier record at the claimed revision pass both native matrices and all four Chrome sets with the existing byte, exposure and sample comparisons? Does the landing change only the references of the sets that moved and those sets' `pin` and `refresh` fields in the registry? Do both logs give the cause and the old and new hash of each replaced set?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP19/current/README.md",
           "verdict": "",
           "review": ""
         }
