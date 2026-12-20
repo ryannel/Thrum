@@ -16,14 +16,45 @@ use thrum_render::{
 use super::History;
 use crate::draw::{Pipelines as CookedPipelines, caster_depth};
 use crate::foliage::{
-    CrownImpostorBatch, CrownViewTable, FoliageInstance, FoliageViewDraws, MAX_CROWN_VIEWS,
-    RadialView, plant_phase, select_octahedral_triangle, wind_displacement_bound,
+    Cover, CrownImpostorBatch, CrownViewTable, FoliageInstance, FoliageViewDraws, MAX_CROWN_VIEWS,
+    PlantTier, TierIndex, plant_phase, select_octahedral_triangle, wind_displacement_bound,
 };
 
 const IMPOSTOR_WGSL: &str = include_str!("impostor.wgsl");
 const IMPOSTOR_SECONDARY_WGSL: &str = include_str!("impostor_secondary.wgsl");
 const IMPOSTOR_SHADOW_WGSL: &str = include_str!("impostor_shadow.wgsl");
 const ALPHA_CUTOFF: f32 = 0.5;
+/// The billboard's half-width as a multiple of the crown's half extent (`impostor*.wgsl`).
+const BILLBOARD_RADIUS: f32 = 1.35;
+
+/// A tier's coverage interval as two unorm16 halves of one word: `lo` low, `hi` high, as WGSL's
+/// `unpack2x16unorm` reads it.
+fn pack_cover(cover: Cover) -> u32 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to the unorm16 range before rounding"
+    )]
+    let unorm = |v: f32| (v.clamp(0.0, 1.0) * 65535.0).round() as u32;
+    unorm(cover.lo) | (unorm(cover.hi) << 16)
+}
+
+/// World box enclosing an impostor's billboard in every view and light direction at rest: the
+/// yaw-rotated, scaled pivot with the camera-facing quad's corner reach `√2 × 1.35 × half
+/// extent` in every axis, down to the root.
+pub(in crate::draw) fn impostor_rest_box(
+    plant: &FoliageInstance,
+    pivot: [f32; 3],
+    half_extent: f32,
+) -> Option<ShadowBounds> {
+    let model = Mat4::from_cols_array_2d(&plant.placement().transform);
+    let c = model.transform_point3(Vec3::from_array(pivot));
+    let r = std::f32::consts::SQRT_2 * BILLBOARD_RADIUS * half_extent * plant.scale;
+    ShadowBounds::new(
+        [c.x - r, (c.y - r).min(plant.root[1]), c.z - r],
+        [c.x + r, c.y + r, c.z + r],
+    )
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -104,8 +135,9 @@ pub(in crate::draw) struct ImpostorPipelines {
     pub(in crate::draw) sun_draws: Cell<usize>,
     forward: wgpu::RenderPipeline,
     secondary: Vec<wgpu::RenderPipeline>,
-    shadow: Option<wgpu::RenderPipeline>,
-    secondary_shadow: Vec<Option<wgpu::RenderPipeline>>,
+    /// Whole and dissolving Sun caster pipelines.
+    shadow: Option<[wgpu::RenderPipeline; 2]>,
+    secondary_shadow: Vec<Option<[wgpu::RenderPipeline; 2]>>,
     forward_group: wgpu::BindGroupLayout,
     shadow_group: wgpu::BindGroupLayout,
 }
@@ -260,7 +292,7 @@ impl ImpostorPipelines {
         device: &thrum_render::runtime::DeviceSite,
         surface: SceneShadowSurface<'_>,
         group: &wgpu::BindGroupLayout,
-    ) -> wgpu::RenderPipeline {
+    ) -> [wgpu::RenderPipeline; 2] {
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("crown impostor Sun caster"),
             bind_group_layouts: &[Some(surface.view_layout), None, Some(group)],
@@ -268,28 +300,39 @@ impl ImpostorPipelines {
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("crown impostor Sun caster"),
-            source: wgpu::ShaderSource::Wgsl(IMPOSTOR_SHADOW_WGSL.into()),
+            source: wgpu::ShaderSource::Wgsl(
+                format!("{}\n{IMPOSTOR_SHADOW_WGSL}", super::DISSOLVE).into(),
+            ),
         });
-        device.render(&wgpu::RenderPipelineDescriptor {
-            label: Some("crown impostor Sun caster"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("impostor_shadow"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &instance_layout(),
-            },
-            primitive: crate::draw::caster_primitive(),
-            depth_stencil: Some(caster_depth(&surface)),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("impostor_shadow_cutout"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[],
-            }),
-            multiview_mask: None,
-            cache: None,
+        [false, true].map(|dissolve| {
+            device.render(&wgpu::RenderPipelineDescriptor {
+                label: Some(if dissolve {
+                    "crown impostor dissolving Sun caster"
+                } else {
+                    "crown impostor Sun caster"
+                }),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("impostor_shadow"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &instance_layout(),
+                },
+                primitive: crate::draw::caster_primitive(),
+                depth_stencil: Some(caster_depth(&surface)),
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("impostor_shadow_cutout"),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &[("impostor_dissolve", f64::from(u8::from(dissolve)))],
+                        ..Default::default()
+                    },
+                    targets: &[],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
         })
     }
 
@@ -355,15 +398,11 @@ impl ImpostorPipelines {
             .collect();
 
         let half_extent = batch.view_table.max_half_extent_m();
-        let pivot = Vec3::from_array(batch.view_table.pivot_m);
         let mut rest_bounds: Option<ShadowBounds> = None;
         let mut plant_boxes = Vec::with_capacity(batch.instances.len());
         for plant in &batch.instances {
-            let r = half_extent * plant.scale;
-            let c = Vec3::from_array(plant.root) + pivot * plant.scale;
-            let min = [c.x - r, plant.root[1], c.z - r];
-            let max = [c.x + r, c.y + r, c.z + r];
-            let b = ShadowBounds::new(min, max).expect("finite impostor bounds");
+            let b = impostor_rest_box(plant, batch.view_table.pivot_m, half_extent)
+                .expect("finite impostor bounds");
             rest_bounds = Some(rest_bounds.map_or(b, |cur| cur.union(b)));
             plant_boxes.push(b);
         }
@@ -380,6 +419,8 @@ impl ImpostorPipelines {
             secondary_instances: secondary_buffers,
             view_table: Arc::clone(&batch.view_table),
             plants: batch.instances.clone(),
+            tiers: Vec::new(),
+            geometry_casts_plant: Vec::new(),
             plant_boxes,
             rest_bounds,
             max_proj_px: batch.max_proj_px,
@@ -461,55 +502,65 @@ impl ImpostorPipelines {
             return false;
         }
         // A geometry-band crown casts here only in a main Sun layer too coarse for its geometry.
+        // Where its geometry also casts into this layer, the impostor dissolves with it.
         let main = cascade.filter(|_| secondary.is_none());
-        let runs = super::caster_runs(&batch.shadow_boxes.borrow(), count, |(caster, coarse)| {
-            main.map_or(!coarse, |cascade| {
-                caster.reaches(&cascade)
-                    && (!coarse || !super::geometry_casts(caster.crown_m, &cascade))
+        let casters = batch.shadow_boxes.borrow();
+        let runs = [false, true].map(|dissolving| {
+            super::caster_runs(&casters, count, |caster: ImpostorCaster| {
+                let drawn = main.map_or(!caster.coarse, |cascade| {
+                    caster.caster.reaches(&cascade)
+                        && (!caster.coarse
+                            || !super::geometry_casts(caster.caster.crown_m, &cascade))
+                });
+                let geometry_here = caster.partner
+                    && !caster.coarse
+                    && main.is_none_or(|cascade| {
+                        !batch.coarse_for_geometry.get()
+                            || super::geometry_casts(caster.caster.crown_m, &cascade)
+                    });
+                drawn && geometry_here == dissolving
             })
         });
-        if runs.is_empty() {
+        if runs.iter().all(Vec::is_empty) {
             return false;
         }
-        let pipeline = match secondary {
+        let pipelines = match secondary {
             None => self.shadow.as_ref(),
             Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
         };
-        let Some(pipeline) = pipeline else {
+        let Some(pipelines) = pipelines else {
             return false;
         };
-        pass.set_pipeline(pipeline);
         pass.set_bind_group(2, &batch.shadow, &[]);
         pass.set_vertex_buffer(0, batch.shadow_instances.slice(..));
-        for run in runs {
-            pass.draw(0..6, run);
+        for (pipeline, runs) in pipelines.iter().zip(runs) {
+            if runs.is_empty() {
+                continue;
+            }
+            pass.set_pipeline(pipeline);
+            for run in runs {
+                pass.draw(0..6, run);
+            }
         }
         self.sun_draws.set(self.sun_draws.get() + 1);
         true
     }
 }
 
-/// Whether an impostor band topped at `max_proj_px` admits a crown of `proj_px`, keeping an
-/// already-active crown up to the hysteresis margin above it.
-pub(in crate::draw) fn impostor_admits(
-    proj_px: f32,
-    max_proj_px: f32,
-    hysteresis_px: f32,
-    was_active: bool,
-) -> bool {
-    let limit = if was_active {
-        max_proj_px + hysteresis_px
-    } else {
-        max_proj_px
-    };
-    proj_px <= limit
+/// One staged impostor Sun caster.
+#[derive(Clone, Copy)]
+pub(in crate::draw) struct ImpostorCaster {
+    caster: super::Caster,
+    /// Stands in for a geometry-band crown in the coarse Sun layers only.
+    coarse: bool,
+    /// A shadow-casting geometry tier of the plant dissolves with this impostor.
+    partner: bool,
 }
 
 /// What an impostor batch does with one plant in one main-view frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::draw) struct ImpostorRole {
-    pub(in crate::draw) proj_px: f32,
-    /// The impostor band admitted the plant: its retained hysteresis, in view or not.
+    /// The impostor tier admitted the plant: its retained hysteresis, in view or not.
     pub(in crate::draw) admitted: bool,
     /// Staged as a Sun caster.
     pub(in crate::draw) casts: bool,
@@ -517,19 +568,16 @@ pub(in crate::draw) struct ImpostorRole {
     pub(in crate::draw) coarse: bool,
 }
 
-/// Decide one plant's impostor role from its radial projected size (`None` when invalid, which
-/// neither draws nor casts) and the band's admission with its retained hysteresis.
+/// Decide one plant's impostor role from its tier cover (`None` when its projected size is
+/// invalid, which neither draws nor casts).
 pub(in crate::draw) fn impostor_role(
-    proj_px: Option<f32>,
-    admits: impl FnOnce(f32) -> bool,
+    cover: Option<Cover>,
     casts_shadows: bool,
     coarse_for_geometry: bool,
 ) -> Option<ImpostorRole> {
-    let proj_px = proj_px?;
-    let admitted = admits(proj_px);
+    let admitted = cover?.admitted;
     let coarse = !admitted && casts_shadows && coarse_for_geometry;
     Some(ImpostorRole {
-        proj_px,
         admitted,
         casts: casts_shadows && (admitted || coarse),
         coarse,
@@ -569,6 +617,10 @@ pub(in crate::draw) struct BoundImpostorBatch {
     secondary_instances: Vec<wgpu::Buffer>,
     view_table: Arc<CrownViewTable>,
     plants: Vec<FoliageInstance>,
+    /// Each plant's tier in the publication's [`TierIndex`].
+    tiers: Vec<PlantTier>,
+    /// A shadow-casting geometry tier of this plant dissolves with it in the Sun layers.
+    geometry_casts_plant: Vec<bool>,
     plant_boxes: Vec<ShadowBounds>,
     rest_bounds: Option<ShadowBounds>,
     max_proj_px: f32,
@@ -581,9 +633,8 @@ pub(in crate::draw) struct BoundImpostorBatch {
     main_count: Cell<u32>,
     main_transition: Cell<u64>,
     shadow_count: Cell<u32>,
-    /// Each staged Sun caster, parallel to `shadow_instances`, and whether it stands in for a
-    /// geometry-band crown in the coarse Sun layers only.
-    shadow_boxes: RefCell<Vec<(super::Caster, bool)>>,
+    /// Each staged Sun caster, parallel to `shadow_instances`.
+    shadow_boxes: RefCell<Vec<ImpostorCaster>>,
     /// Geometry batches over these same plants hand their coarse Sun layers to this batch.
     coarse_for_geometry: Cell<bool>,
     secondary_counts: Vec<Cell<u32>>,
@@ -598,20 +649,80 @@ pub(in crate::draw) struct BoundImpostorBatch {
 }
 
 impl BoundImpostorBatch {
-    /// Whether a crown of `proj_px` stays within the impostor band. A pivot in the near guard
-    /// (infinite size) or an invalid projection never draws as an impostor.
-    fn admits(&self, proj_px: f32, was_active: bool) -> bool {
-        impostor_admits(proj_px, self.max_proj_px, self.hysteresis_px, was_active)
+    /// Plants and tier source, for the publication's tier index.
+    pub(in crate::draw) fn tier_input(&self) -> (&[FoliageInstance], crate::foliage::TierSource) {
+        (
+            &self.plants,
+            crate::foliage::TierSource::Impostor {
+                max_proj_px: self.max_proj_px,
+                hysteresis_px: self.hysteresis_px,
+                transition_band_px: self.transition_band_px,
+                crown_height_m: self.view_table.crown_height_m(),
+                crown_pivot_y_m: self.view_table.pivot_m[1],
+            },
+        )
+    }
+
+    /// Place each plant in the publication's tier index, and mark the plants whose
+    /// shadow-casting geometry tiers dissolve with this impostor in the Sun layers.
+    pub(in crate::draw) fn set_tiers(
+        &mut self,
+        tiers: Vec<PlantTier>,
+        index: &TierIndex,
+        geometry_casters: &std::collections::HashSet<u64>,
+    ) {
+        self.geometry_casts_plant = self
+            .plants
+            .iter()
+            .zip(&tiers)
+            .map(|(plant, &tier)| index.shared(tier) && geometry_casters.contains(&plant.id))
+            .collect();
+        self.tiers = tiers;
     }
 
     pub(in crate::draw) fn caster_bounds(&self) -> Option<ShadowBounds> {
         self.active_bounds.get().filter(|_| self.casts_shadows)
     }
 
+    fn instance(
+        &self,
+        plant: &FoliageInstance,
+        toward: [f32; 3],
+        history_valid: bool,
+        cover: Cover,
+    ) -> ImpostorInstanceGpu {
+        let (tri, weights) =
+            select_octahedral_triangle(&self.view_table, toward, plant.yaw_degrees);
+        let model = Mat4::from_cols_array_2d(&plant.placement().transform);
+        ImpostorInstanceGpu {
+            model0: model.x_axis.to_array(),
+            model1: model.y_axis.to_array(),
+            model2: model.z_axis.to_array(),
+            model3: model.w_axis.to_array(),
+            phase_flags: [
+                plant_phase(plant.id),
+                f32::from(u8::from(history_valid)),
+                ALPHA_CUTOFF,
+                plant.scale,
+            ],
+            view_indices: [tri[0], tri[1], tri[2], pack_cover(cover)],
+            view_weights: [weights[0], weights[1], weights[2], 0.0],
+        }
+    }
+
+    fn world_pivot(&self, plant: &FoliageInstance) -> Vec3 {
+        Vec3::new(
+            plant.root[0],
+            plant.root[1] + self.view_table.pivot_m[1] * plant.scale,
+            plant.root[2],
+        )
+    }
+
     pub(in crate::draw) fn stage(
         &self,
         queue: &wgpu::Queue,
         frame: &ContributionFrame,
+        tiers: super::TierFrame<'_>,
         live_wind: Option<[f32; 2]>,
         bypass_culling: bool,
     ) {
@@ -635,16 +746,9 @@ impl BoundImpostorBatch {
         );
         queue.write_buffer(&self.table_buffer, 0, bytemuck::bytes_of(&table_gpu));
 
-        let cell_visible = bypass_culling
-            || expanded_cell.is_none_or(|bounds| bounds.overlaps_clip(frame.view_proj));
-
-        let crown_height = self.view_table.crown_height_m();
-        let pivot_y = self.view_table.pivot_m[1];
-        let radial = RadialView::new(
-            frame.unjittered_view_proj,
-            frame.render_extent[1].max(1) as f32,
-            frame.camera,
-        );
+        let cull = super::select::main_cull(frame);
+        let cell_visible =
+            bypass_culling || expanded_cell.is_none_or(|bounds| bounds.overlaps_clip(cull));
         let eye = Vec3::from_array(frame.camera);
 
         let retained = self.main_retained_active.borrow();
@@ -654,83 +758,58 @@ impl BoundImpostorBatch {
         let mut staging = Vec::with_capacity(if cell_visible { self.plants.len() } else { 0 });
         let mut transition_count = 0_u64;
         // Sun casters follow projected size alone, so a crown outside the camera frustum still
-        // casts; each cascade then tests the cell against its own caster volume.
-        // A crown above the impostor band casts as an impostor in the coarse layers only.
-        let mut caster_coarse = vec![false; self.plants.len()];
-        let mut caster_admitted = vec![
-            false;
-            if self.casts_shadows {
-                self.plants.len()
-            } else {
-                0
-            }
-        ];
+        // casts; each cascade then tests the cell against its own caster volume. A crown above
+        // the impostor band casts as an impostor in the coarse layers only.
+        let mut casters = Vec::new();
+        let mut shadow_staging = Vec::new();
+        let toward_sun = frame
+            .environment
+            .map_or([0.0, 1.0, 0.0], |env| env.surface_sun.toward_sun);
+        let receivers = frame.sun_casters.as_ref();
 
-        {
-            for (i, plant) in self.plants.iter().enumerate() {
-                let p_box = self.plant_boxes[i]
-                    .expanded([pad, 0.0, pad])
-                    .unwrap_or(self.plant_boxes[i]);
-                let in_view =
-                    cell_visible && (bypass_culling || p_box.overlaps_clip(frame.view_proj));
-                if !in_view && !self.casts_shadows {
-                    continue;
-                }
-                let world_pivot = [
-                    plant.root[0],
-                    plant.root[1] + pivot_y * plant.scale,
-                    plant.root[2],
-                ];
-                let Some(role) = impostor_role(
-                    radial.and_then(|r| r.projected_px(world_pivot, crown_height, plant.scale)),
-                    |px| self.admits(px, retained.admitted[i]),
-                    self.casts_shadows,
-                    self.coarse_for_geometry.get(),
-                ) else {
-                    continue;
-                };
-                if let Some(admitted) = caster_admitted.get_mut(i) {
-                    *admitted = role.casts;
-                }
-                caster_coarse[i] = role.coarse;
-                pending.admitted[i] = role.admitted;
-                if !(role.admitted && in_view) {
-                    continue;
-                }
-                let proj_px = role.proj_px;
-                pending.drawn[i] = true;
-                if proj_px >= self.transition_band_px.0 && proj_px <= self.transition_band_px.1 {
-                    transition_count += 1;
-                }
-                let to_eye = (eye - Vec3::from_array(world_pivot)).normalize_or_zero();
-                let (tri, weights) = select_octahedral_triangle(
-                    &self.view_table,
-                    to_eye.to_array(),
-                    plant.yaw_degrees,
-                );
-                let model = Mat4::from_cols_array_2d(&plant.placement().transform);
-                // C07 correspondence is valid only when this plant was already rendered as an
-                // impostor in the retained submitted image for this view.
-                let history_valid = if retained.drawn[i] && previous.is_some() {
-                    1.0
-                } else {
-                    0.0
-                };
-                staging.push(ImpostorInstanceGpu {
-                    model0: model.x_axis.to_array(),
-                    model1: model.y_axis.to_array(),
-                    model2: model.z_axis.to_array(),
-                    model3: model.w_axis.to_array(),
-                    phase_flags: [
-                        plant_phase(plant.id),
-                        history_valid,
-                        ALPHA_CUTOFF,
-                        plant.scale,
-                    ],
-                    view_indices: [tri[0], tri[1], tri[2], 0],
-                    view_weights: [weights[0], weights[1], weights[2], 0.0],
+        for (i, plant) in self.plants.iter().enumerate() {
+            let cover = tiers.cover(self.tiers[i], retained.admitted[i]);
+            let sized = tiers
+                .proj
+                .get(self.tiers[i].slot as usize)
+                .is_some_and(|px| !px.is_nan());
+            let Some(role) = impostor_role(
+                sized.then_some(cover),
+                self.casts_shadows,
+                self.coarse_for_geometry.get(),
+            ) else {
+                continue;
+            };
+            pending.admitted[i] = role.admitted;
+            let p_box = self.plant_boxes[i]
+                .expanded([pad, 0.0, pad])
+                .unwrap_or(self.plant_boxes[i]);
+            if role.casts {
+                casters.push(ImpostorCaster {
+                    caster: super::Caster::new(Some(p_box), tiers.index.crown_m(self.tiers[i]))
+                        .with_receivers(receivers),
+                    coarse: role.coarse,
+                    partner: self.geometry_casts_plant.get(i).copied().unwrap_or(false),
                 });
+                shadow_staging.push(self.instance(plant, toward_sun, false, cover));
             }
+            let in_view = cell_visible && (bypass_culling || p_box.overlaps_clip(cull));
+            if !(role.admitted && in_view) {
+                continue;
+            }
+            pending.drawn[i] = true;
+            if cover.lo > 0.0 {
+                transition_count += 1;
+            }
+            let to_eye = (eye - self.world_pivot(plant)).normalize_or_zero();
+            // C07 correspondence is valid only when this plant was already rendered as an
+            // impostor in the retained submitted image for this view.
+            staging.push(self.instance(
+                plant,
+                to_eye.to_array(),
+                retained.drawn[i] && previous.is_some(),
+                cover,
+            ));
         }
 
         if !staging.is_empty() {
@@ -741,67 +820,29 @@ impl BoundImpostorBatch {
         self.main_transition.set(transition_count);
         self.pending_history.set(Some(current));
 
-        // Stage Sun shadow caster instances using the Sun direction in plant-local space.
-        if self.casts_shadows {
-            let sun_dir = frame
-                .environment
-                .map_or([0.0, 1.0, 0.0], |env| env.surface_sun.toward_sun);
-            let mut shadow_staging = Vec::with_capacity(self.plants.len());
-            let mut boxes = self.shadow_boxes.borrow_mut();
-            boxes.clear();
-            for (i, plant) in self.plants.iter().enumerate() {
-                if !caster_admitted[i] {
-                    continue;
-                }
-                boxes.push((
-                    super::Caster::new(
-                        self.plant_boxes[i]
-                            .expanded([pad, 0.0, pad])
-                            .or(Some(self.plant_boxes[i])),
-                        crown_height * plant.scale,
-                    )
-                    .with_receivers(frame.sun_casters.as_ref()),
-                    caster_coarse[i],
-                ));
-                let (tri, weights) =
-                    select_octahedral_triangle(&self.view_table, sun_dir, plant.yaw_degrees);
-                let model = Mat4::from_cols_array_2d(&plant.placement().transform);
-                shadow_staging.push(ImpostorInstanceGpu {
-                    model0: model.x_axis.to_array(),
-                    model1: model.y_axis.to_array(),
-                    model2: model.z_axis.to_array(),
-                    model3: model.w_axis.to_array(),
-                    phase_flags: [plant_phase(plant.id), 0.0, ALPHA_CUTOFF, plant.scale],
-                    view_indices: [tri[0], tri[1], tri[2], 0],
-                    view_weights: [weights[0], weights[1], weights[2], 0.0],
-                });
-            }
-            if !shadow_staging.is_empty() {
-                queue.write_buffer(
-                    &self.shadow_instances,
-                    0,
-                    bytemuck::cast_slice(&shadow_staging),
-                );
-            }
-            self.shadow_count
-                .set(u32::try_from(shadow_staging.len()).unwrap_or(0));
-        } else {
-            self.shadow_count.set(0);
+        if !shadow_staging.is_empty() {
+            queue.write_buffer(
+                &self.shadow_instances,
+                0,
+                bytemuck::cast_slice(&shadow_staging),
+            );
         }
+        self.shadow_count
+            .set(u32::try_from(shadow_staging.len()).unwrap_or(0));
+        *self.shadow_boxes.borrow_mut() = casters;
     }
 
     pub(in crate::draw) fn stage_secondary(
         &self,
         queue: &wgpu::Queue,
         views: &[SecondaryViewFrame],
+        tiers: &[super::TierFrame<'_>],
         live_wind: Option<[f32; 2]>,
         bypass_culling: bool,
     ) {
         let wind = live_wind.unwrap_or(self.fallback_wind);
         let pad = wind_displacement_bound(wind);
         let expanded_cell = self.rest_bounds.and_then(|b| b.expanded([pad, 0.0, pad]));
-        let crown_height = self.view_table.crown_height_m();
-        let pivot_y = self.view_table.pivot_m[1];
 
         for count in &self.secondary_counts {
             count.set(0);
@@ -818,66 +859,38 @@ impl BoundImpostorBatch {
             if slot >= self.secondary_instances.len() {
                 continue;
             }
-            let vp = view.record.view_proj;
-            let cell_visible = bypass_culling || expanded_cell.is_none_or(|b| b.overlaps_clip(vp));
-            pending_all[slot].fill(false);
-            if !cell_visible {
+            let Some(&view_tiers) = tiers.get(slot) else {
                 continue;
-            }
+            };
+            let cull = super::select::secondary_cull(&view.record);
+            let cell_visible =
+                bypass_culling || expanded_cell.is_none_or(|b| b.overlaps_clip(cull));
+            pending_all[slot].fill(false);
             let eye = Vec3::new(
                 view.record.camera[0],
                 view.record.camera[1],
                 view.record.camera[2],
             );
-            let radial = RadialView::new(
-                view.record.unjittered_view_proj,
-                view.record.extent[1].max(1.0),
-                eye.to_array(),
-            );
             let mut staging = Vec::with_capacity(self.plants.len());
             let mut transition_count = 0_u64;
 
             for (i, plant) in self.plants.iter().enumerate() {
-                let p_box = self.plant_boxes[i]
-                    .expanded([pad, 0.0, pad])
-                    .unwrap_or(self.plant_boxes[i]);
-                if !bypass_culling && !p_box.overlaps_clip(vp) {
-                    continue;
-                }
-                let world_pivot = [
-                    plant.root[0],
-                    plant.root[1] + pivot_y * plant.scale,
-                    plant.root[2],
-                ];
-                let Some(proj_px) =
-                    radial.and_then(|r| r.projected_px(world_pivot, crown_height, plant.scale))
-                else {
-                    continue;
-                };
-                let was_active = retained_all[slot][i];
-                if !self.admits(proj_px, was_active) {
+                let cover = view_tiers.cover(self.tiers[i], retained_all[slot][i]);
+                if !cover.admitted {
                     continue;
                 }
                 pending_all[slot][i] = true;
-                if proj_px >= self.transition_band_px.0 && proj_px <= self.transition_band_px.1 {
+                let p_box = self.plant_boxes[i]
+                    .expanded([pad, 0.0, pad])
+                    .unwrap_or(self.plant_boxes[i]);
+                if !(cell_visible && (bypass_culling || p_box.overlaps_clip(cull))) {
+                    continue;
+                }
+                if cover.lo > 0.0 {
                     transition_count += 1;
                 }
-                let to_eye = (eye - Vec3::from_array(world_pivot)).normalize_or_zero();
-                let (tri, weights) = select_octahedral_triangle(
-                    &self.view_table,
-                    to_eye.to_array(),
-                    plant.yaw_degrees,
-                );
-                let model = Mat4::from_cols_array_2d(&plant.placement().transform);
-                staging.push(ImpostorInstanceGpu {
-                    model0: model.x_axis.to_array(),
-                    model1: model.y_axis.to_array(),
-                    model2: model.z_axis.to_array(),
-                    model3: model.w_axis.to_array(),
-                    phase_flags: [plant_phase(plant.id), 0.0, ALPHA_CUTOFF, plant.scale],
-                    view_indices: [tri[0], tri[1], tri[2], 0],
-                    view_weights: [weights[0], weights[1], weights[2], 0.0],
-                });
+                let to_eye = (eye - self.world_pivot(plant)).normalize_or_zero();
+                staging.push(self.instance(plant, to_eye.to_array(), false, cover));
             }
 
             if !staging.is_empty() {

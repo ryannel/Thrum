@@ -1,16 +1,36 @@
 //! Per-view admission of banded geometry instances, and the instance runs each Sun pass draws.
 //!
-//! A band admits a plant by its projected size from the 3D radial distance to the eye (WP21), the
-//! same for a camera-visible plant and a Sun-only caster outside the frustum, so a centimetre
-//! step or a turn of the head never switches a caster on or off. Band hysteresis is retained for
-//! every admitted plant, Sun-only casters included, apart from what was drawn in the view.
+//! A tier admits a plant by its angular size: the 3D radial distance to the eye (WP21) against a
+//! fixed reference view height (WP19), the same for a camera-visible plant and a Sun-only caster
+//! outside the frustum, so neither a centimetre step, a turn of the head nor a change of render
+//! scale switches a plant on or off. Tier hysteresis is retained for every admitted plant, in
+//! view or not, apart from what was drawn in the view. Culling tests one padded, unjittered clip
+//! volume, so no Halton phase moves a plant at the frustum's edge.
 
 use std::ops::Range;
 
-use thrum_render::contribution::{SecondaryShadowCascade, ShadowBounds, SunLayerKey};
+use thrum_render::contribution::{
+    ContributionFrame, SecondaryShadowCascade, SecondaryViewRecord, ShadowBounds, SunLayerKey,
+};
 
 use super::{Caster, Instance, caster_runs, geometry_casts};
-use crate::foliage::{FoliageDetailBand, FoliageInstance, RadialView, plant_phase};
+use crate::foliage::{Cover, FoliageInstance, PlantTier, TierIndex, foliage_cull_volume};
+
+/// The main view's culling volume: its unjittered clip volume, padded for its render extent.
+pub(in crate::draw) fn main_cull(frame: &ContributionFrame) -> [[f32; 4]; 4] {
+    foliage_cull_volume(
+        frame.unjittered_view_proj,
+        frame.render_extent.map(|side| side as f32),
+    )
+}
+
+/// A secondary view's culling volume, padded for its viewport.
+pub(in crate::draw) fn secondary_cull(record: &SecondaryViewRecord) -> [[f32; 4]; 4] {
+    foliage_cull_volume(
+        record.unjittered_view_proj,
+        [record.extent[0], record.extent[1]],
+    )
+}
 
 /// What a Sun pass's light volume answers about a staged caster.
 pub(in crate::draw) trait CasterVolume {
@@ -42,49 +62,69 @@ pub(super) struct BandedPlants<'a> {
     pub(super) plants: &'a [FoliageInstance],
     /// Tight world box of each plant at rest, when its mesh has one.
     pub(super) boxes: &'a [Option<ShadowBounds>],
-    pub(super) band: FoliageDetailBand,
+    /// Each plant's place in the publication's tier index.
+    pub(super) tiers: &'a [PlantTier],
     pub(super) casts_shadows: bool,
+}
+
+/// This frame's projected heights of every tiered plant in one view.
+#[derive(Clone, Copy)]
+pub(in crate::draw) struct TierFrame<'a> {
+    pub(in crate::draw) index: &'a TierIndex,
+    /// One projected height per plant ID, from [`TierIndex::project`].
+    pub(in crate::draw) proj: &'a [f32],
+}
+
+impl TierFrame<'_> {
+    pub(in crate::draw) fn cover(self, plant: PlantTier, was_active: bool) -> Cover {
+        self.index.cover(self.proj, plant, was_active)
+    }
 }
 
 /// One requested view as staging sees it.
 #[derive(Clone, Copy)]
-pub(super) struct StageView {
-    /// Raster world-to-clip matrix, for culling.
-    pub(super) view_proj: [[f32; 4]; 4],
-    /// Eye and focal scale for projected size; `None` when the view's inputs are invalid, which
-    /// no band admits.
-    pub(super) radial: Option<RadialView>,
+pub(super) struct StageView<'a> {
+    /// The padded unjittered culling volume ([`foliage_cull_volume`]).
+    pub(super) cull: [[f32; 4]; 4],
+    /// Projected sizes for admission, coverage and root-sink.
+    pub(super) tiers: TierFrame<'a>,
     pub(super) bypass_culling: bool,
     /// Horizontal wind displacement bound added to every box, in metres.
     pub(super) pad: f32,
 }
 
 /// Per-plant state of one view, retained between submitted frames.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct PlantHistory {
-    /// The band admitted the plant, camera-visible or as a Sun-only caster: its hysteresis.
-    pub(super) admitted: Vec<bool>,
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(in crate::draw) struct PlantHistory {
+    /// The band admitted the plant, camera-visible, as a Sun-only caster or outside the
+    /// frustum: its hysteresis.
+    pub(in crate::draw) admitted: Vec<bool>,
     /// The plant was drawn in the view, so its C07 screen correspondence holds.
-    pub(super) drawn: Vec<bool>,
+    pub(in crate::draw) drawn: Vec<bool>,
+    /// Root-sink weight the plant was drawn with.
+    pub(in crate::draw) sink: Vec<f32>,
 }
 
 impl PlantHistory {
-    pub(super) fn new(plants: usize) -> Self {
+    pub(in crate::draw) fn new(plants: usize) -> Self {
         Self {
             admitted: vec![false; plants],
             drawn: vec![false; plants],
+            sink: vec![1.0; plants],
         }
     }
 
-    pub(super) fn clear(&mut self) {
+    pub(in crate::draw) fn clear(&mut self) {
         self.admitted.fill(false);
         self.drawn.fill(false);
+        self.sink.fill(1.0);
     }
 
     /// Commit `pending` as this frame's submitted state.
-    pub(super) fn commit(&mut self, pending: &Self) {
+    pub(in crate::draw) fn commit(&mut self, pending: &Self) {
         self.admitted.copy_from_slice(&pending.admitted);
         self.drawn.copy_from_slice(&pending.drawn);
+        self.sink.copy_from_slice(&pending.sink);
     }
 }
 
@@ -95,43 +135,33 @@ pub(super) struct MainSelection {
     pub(super) casters: Vec<Caster>,
     /// Length of the camera-visible prefix of `instances`.
     pub(super) visible: u32,
+    /// Camera-visible plants sinking out of their terminal tier.
+    pub(super) fading: u32,
 }
 
-impl StageView {
+impl StageView<'_> {
     /// Whether a cell with these wind-expanded bounds is drawn in the view at all.
     pub(super) fn sees_cell(self, cell: Option<ShadowBounds>) -> bool {
-        self.bypass_culling || cell.is_none_or(|bounds| bounds.overlaps_clip(self.view_proj))
+        self.bypass_culling || cell.is_none_or(|bounds| bounds.overlaps_clip(self.cull))
+    }
+
+    fn sees(self, plant_box: Option<ShadowBounds>) -> bool {
+        self.bypass_culling || plant_box.is_none_or(|b| b.overlaps_clip(self.cull))
     }
 }
 
 impl BandedPlants<'_> {
-    fn pivot(&self, plant: &FoliageInstance) -> [f32; 3] {
-        [
-            plant.root[0],
-            plant.root[1] + self.band.crown_pivot_y_m * plant.scale,
-            plant.root[2],
-        ]
-    }
-
     fn padded_box(&self, i: usize, pad: f32) -> Option<ShadowBounds> {
         self.boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]))
     }
 
-    /// Whether the band admits plant `i` in `view`.
-    fn admits(&self, i: usize, view: StageView, was_active: bool) -> bool {
-        let plant = &self.plants[i];
-        view.radial
-            .and_then(|radial| {
-                radial.projected_px(self.pivot(plant), self.band.crown_height_m, plant.scale)
-            })
-            .is_some_and(|px| self.band.admits(px, was_active))
-    }
-
     /// Select main-view instances. `retained` is the submitted state of the previous frame, and
-    /// `pending` receives this frame's: every admitted plant, and which of them are drawn.
+    /// `pending` receives this frame's: every admitted plant, in view or not, and which of them
+    /// are drawn. Admission is evaluated for every plant, so a plant leaving the frustum for a
+    /// frame keeps its hysteresis.
     pub(super) fn select_main(
         &self,
-        view: StageView,
+        view: StageView<'_>,
         cell_visible: bool,
         history: bool,
         retained: &PlantHistory,
@@ -142,30 +172,30 @@ impl BandedPlants<'_> {
         let mut casters = Vec::new();
         let mut sun_only = Vec::new();
         let mut sun_only_casters = Vec::new();
+        let mut fading = 0;
         for (i, plant) in self.plants.iter().enumerate() {
-            let plant_box = self.padded_box(i, view.pad);
-            let in_view = cell_visible
-                && (view.bypass_culling
-                    || plant_box.is_none_or(|b| b.overlaps_clip(view.view_proj)));
-            if !in_view && !self.casts_shadows {
-                continue;
-            }
-            if !self.admits(i, view, retained.admitted[i]) {
+            let cover = view.tiers.cover(self.tiers[i], retained.admitted[i]);
+            if !cover.admitted {
                 continue;
             }
             pending.admitted[i] = true;
-            let instance = Instance {
-                model: plant.placement().transform,
-                phase: plant_phase(plant.id),
-                history_flag: if in_view && retained.drawn[i] && history {
-                    1.0
-                } else {
-                    0.0
-                },
+            pending.sink[i] = cover.sink;
+            let plant_box = self.padded_box(i, view.pad);
+            let in_view = cell_visible && view.sees(plant_box);
+            if !in_view && !self.casts_shadows {
+                continue;
+            }
+            let corresponds = in_view && retained.drawn[i] && history;
+            let previous_sink = if corresponds {
+                retained.sink[i]
+            } else {
+                cover.sink
             };
-            let caster = Caster::new(plant_box, self.band.crown_height_m * plant.scale);
+            let instance = Instance::new(plant, corresponds, cover, previous_sink);
+            let caster = Caster::new(plant_box, view.tiers.index.crown_m(self.tiers[i]));
             if in_view {
                 pending.drawn[i] = true;
+                fading += u32::from(cover.terminal_fading());
                 instances.push(instance);
                 casters.push(caster);
             } else {
@@ -180,32 +210,30 @@ impl BandedPlants<'_> {
             instances,
             casters,
             visible,
+            fading,
         }
     }
 
-    /// Select instances for one secondary view whose cell volume is visible.
+    /// Select instances for one secondary view. Admission is evaluated for every plant, so its
+    /// hysteresis survives a frame outside the view.
     pub(super) fn select_secondary(
         &self,
-        view: StageView,
+        view: StageView<'_>,
+        cell_visible: bool,
         retained: &[bool],
         pending: &mut [bool],
     ) -> Vec<Instance> {
         pending.fill(false);
         let mut instances = Vec::with_capacity(self.plants.len());
         for (i, plant) in self.plants.iter().enumerate() {
-            let plant_box = self.padded_box(i, view.pad);
-            if !view.bypass_culling && plant_box.is_some_and(|b| !b.overlaps_clip(view.view_proj)) {
-                continue;
-            }
-            if !self.admits(i, view, retained[i]) {
+            let cover = view.tiers.cover(self.tiers[i], retained[i]);
+            if !cover.admitted {
                 continue;
             }
             pending[i] = true;
-            instances.push(Instance {
-                model: plant.placement().transform,
-                phase: plant_phase(plant.id),
-                history_flag: 0.0,
-            });
+            if cell_visible && view.sees(self.padded_box(i, view.pad)) {
+                instances.push(Instance::new(plant, false, cover, cover.sink));
+            }
         }
         instances
     }

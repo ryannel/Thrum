@@ -93,7 +93,14 @@ fn impostor_coarse_sway(wind_time: vec4<f32>, phase: f32) -> vec2<f32> {
     return out;
 }
 
+// Where a dissolving geometry tier of the same plant also casts into this layer, the impostor
+// keeps only its own coverage interval (packed in view_indices.w); elsewhere it casts whole.
+override impostor_dissolve: bool = false;
+
 @fragment fn impostor_shadow_cutout(input: ImpostorCasterVarying) {
+    if impostor_dissolve && plant_dissolved(input.position.xy, unpack2x16unorm(input.view_indices.w)) {
+        discard;
+    }
     let pivot_m = impostor_table.pivot_half_extent.xyz;
     let indices = array<u32, 3>(input.view_indices.x, input.view_indices.y, input.view_indices.z);
     let weights = array<f32, 3>(input.view_weights.x, input.view_weights.y, input.view_weights.z);

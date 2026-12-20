@@ -232,6 +232,7 @@ fn impostor_material(albedo: vec3<f32>) -> MaterialRecord {
 }
 
 @fragment fn impostor_fragment(input: ImpostorVarying) -> OpaqueFragmentOutput {
+    if plant_dissolved(input.position.xy, unpack2x16unorm(input.view_indices.w)) { discard; }
     let surf = impostor_evaluate(input);
     let cutoff = max(input.phase_flags.z, impostor_table.current_wind.w);
     if surf.coverage < cutoff { discard; }
@@ -242,6 +243,7 @@ fn impostor_material(albedo: vec3<f32>) -> MaterialRecord {
 }
 
 @fragment fn impostor_shadowed_fragment(input: ImpostorVarying) -> OpaqueFragmentOutput {
+    if plant_dissolved(input.position.xy, unpack2x16unorm(input.view_indices.w)) { discard; }
     let surf = impostor_evaluate(input);
     let cutoff = max(input.phase_flags.z, impostor_table.current_wind.w);
     if surf.coverage < cutoff { discard; }

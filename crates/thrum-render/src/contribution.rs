@@ -253,6 +253,13 @@ impl std::fmt::Display for HookPointError {
 
 impl std::error::Error for HookPointError {}
 
+/// WGSL of contributed foliage's tier dissolve, `plant_dissolved(pixel, cover)`, true outside the
+/// half-open coverage interval `cover = [lo, hi)` of a steady screen-pixel noise. The scene's
+/// forward and secondary shaders include it and apply it in `shade` to a fragment's
+/// `plant_cover` when a pipeline sets the `scene_plant_dissolve` override. A pass that does not
+/// compose the scene, such as a Sun-depth pass, prepends it.
+pub const PLANT_DISSOLVE_WGSL: &str = crate::shaders::wgsl!(@file "synthetic/plant_dissolve.wgsl");
+
 /// The byte range of the material hook point in `source`, normally
 /// [`SceneSurface::shader_source`]: the expression a material wrapper replaces.
 ///

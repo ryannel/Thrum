@@ -4,7 +4,8 @@ use std::{
     time::Duration,
 };
 use thrum_asset_gpu::{
-    CookedAssets, CookedConfig, CookedDrawPath, Drawn, MeshPlacement, RigidCulling, await_drawn,
+    CookedAssets, CookedConfig, CookedDrawPath, Drawn, FoliageCoverage, FoliageDraws,
+    MeshPlacement, RigidCulling, await_drawn,
 };
 use thrum_core::{
     WorldEpoch,
@@ -87,7 +88,7 @@ impl FrameWorld for World {
     }
 }
 
-pub(super) struct Source(pub(super) SyntheticView);
+pub(super) struct Source(pub(super) SyntheticView, pub(super) FrameLighting);
 impl SceneSource<SourceTick> for Source {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
         into.extract(*page, [0.0; 3], |_| {})
@@ -101,7 +102,7 @@ impl SceneSource<SourceTick> for Source {
     ) -> Result<SceneFrame, FrameError> {
         Ok(SceneFrame {
             view: self.0,
-            lighting: LIGHT,
+            lighting: self.1,
         })
     }
 }
@@ -142,6 +143,18 @@ pub(super) struct Observation {
     pub(super) path: CookedDrawPath,
     pub(super) secondary: Vec<(usize, CookedDrawPath)>,
     pub(super) attachment_pipelines: Option<u64>,
+    /// Foliage work and the coverage replay witness of the observed frame.
+    pub(super) foliage: Option<FoliageDraws>,
+    pub(super) coverage: Option<FoliageCoverage>,
+}
+
+/// Placements and configuration for [`Fixture::draw_with`].
+pub(super) struct Scene<'a> {
+    pub(super) placements: Vec<MeshPlacement>,
+    pub(super) configure: &'a dyn Fn(&mut CookedConfig),
+    pub(super) light: FrameLighting,
+    /// Frames to draw after the asset first draws, before observing.
+    pub(super) settle: usize,
 }
 
 impl Fixture<'_> {
@@ -156,28 +169,6 @@ impl Fixture<'_> {
         witness: Witness,
         arm: Arm,
     ) -> Observation {
-        let mut scene = SyntheticScene::grid(1).expect("scene");
-        scene.view = *view;
-        scene.sun_shadows = true;
-        scene.instances[0].deactivate();
-        scene.local_lights.push(SyntheticPointLight {
-            position: [-2.0, 1.0, 0.8],
-            radius: 5.0,
-            candela: [180.0, 22.0, 5.0],
-        });
-        let mut host = pollster::block_on(FrameHost::new(
-            self.caps,
-            self.queue,
-            FrameConfig {
-                render_extent: [side; 2],
-                surface: None,
-            },
-            World,
-            Source(*view),
-            scene,
-            1.0,
-        ))
-        .expect("host");
         let mut placements = vec![
             MeshPlacement::new("meshes/rock", "textures/white")
                 .scale(1.3)
@@ -198,9 +189,53 @@ impl Fixture<'_> {
                     .scale(0.75),
             );
         }
+        let culling = arm.culling;
+        self.draw_with(
+            view,
+            side,
+            witness,
+            Scene {
+                placements,
+                configure: &|config| config.rigid_culling = culling,
+                light: LIGHT,
+                settle: 0,
+            },
+        )
+    }
+
+    /// Draw `scene`'s placements with the point light, and observe the witness.
+    pub(super) fn draw_with(
+        &self,
+        view: &SyntheticView,
+        side: u32,
+        witness: Witness,
+        scene_in: Scene<'_>,
+    ) -> Observation {
+        let mut scene = SyntheticScene::grid(1).expect("scene");
+        scene.view = *view;
+        scene.sun_shadows = true;
+        scene.instances[0].deactivate();
+        scene.local_lights.push(SyntheticPointLight {
+            position: [-2.0, 1.0, 0.8],
+            radius: 5.0,
+            candela: [180.0, 22.0, 5.0],
+        });
+        let mut host = pollster::block_on(FrameHost::new(
+            self.caps,
+            self.queue,
+            FrameConfig {
+                render_extent: [side; 2],
+                surface: None,
+            },
+            World,
+            Source(*view, scene_in.light),
+            scene,
+            1.0,
+        ))
+        .expect("host");
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
-        let mut config = CookedConfig::new(path, placements);
-        config.rigid_culling = arm.culling;
+        let mut config = CookedConfig::new(path, scene_in.placements);
+        (scene_in.configure)(&mut config);
         let cooked = CookedAssets::new(config).expect("cooked");
         let stats = cooked.stats();
         let output = Arc::new(Mutex::new(None));
@@ -227,6 +262,9 @@ impl Fixture<'_> {
             panic!("cooked asset never drew: {error}");
         }
         host.capture_pixels().expect("resident frame");
+        for _ in 0..scene_in.settle {
+            host.capture_pixels().expect("settled frame");
+        }
         let buffer = output
             .lock()
             .expect("output")
@@ -244,6 +282,8 @@ impl Fixture<'_> {
             path: stats.draw_path.expect("path"),
             secondary: stats.secondary_draw_paths.clone(),
             attachment_pipelines,
+            foliage: stats.foliage_draws.clone(),
+            coverage: stats.foliage_coverage,
         }
     }
 

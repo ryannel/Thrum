@@ -17,6 +17,8 @@ struct PlantVertex {
     @location(6) model3: vec4<f32>,
     @location(7) phase: f32,
     @location(8) history_flag: f32,
+    // Tier coverage interval [lo, hi), then the current and retained root-sink weights.
+    @location(9) cover: vec4<f32>,
 }
 
 fn plant_weight(uv: vec2<f32>) -> vec2<f32> {
@@ -32,6 +34,13 @@ fn plant_position(input: PlantVertex, model: mat4x4<f32>, weight: vec2<f32>, fra
     let bend = frame.xy * (0.036 + 0.014 * sin(broad)) * weight.r;
     let flutter = fine * min(length(frame.xy), 12.0) * 0.014 * weight.g;
     return (model * vec4(input.position, 1.0)).xyz + vec3(bend.x + flutter.x, 0.0, bend.y + flutter.y);
+}
+
+// A terminal plant sinks into its planted root: every deformed point, wind included, contracts
+// toward the root by its root-sink weight, 1 standing whole and 0 gone.
+fn plant_sunk(model: mat4x4<f32>, position: vec3<f32>, sink: f32) -> vec3<f32> {
+    let root = model[3].xyz;
+    return root + (position - root) * sink;
 }
 
 override plant_alpha_cutoff: f32 = 0.0;

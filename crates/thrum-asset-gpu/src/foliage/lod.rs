@@ -241,6 +241,41 @@ impl RadialView {
     }
 }
 
+/// Smallest internal render extent whose Halton jitter the foliage culling margin covers: a
+/// quarter-size mirror at half render scale of a 1280×720 view.
+pub(crate) const CULL_FLOOR_EXTENT: [f32; 2] = [160.0, 90.0];
+
+/// The world-to-clip matrix of one view's foliage culling volume.
+///
+/// It is `unjittered_view_proj` with its four side planes widened by a fixed NDC margin
+/// `(1 / 160, 1 / 90)`, the largest sub-pixel Halton shift of any target down to the 160×90
+/// floor, so every jitter phase's raster volume lies inside it while admission stays identical
+/// across all 32 phases and every render scale. Only a smaller diagnostic target widens it to
+/// `1 / extent`. Testing `(1 + pad_x) w ± x >= 0` equals testing `|x / (1 + pad_x)| <= w`, so
+/// the margin scales the matrix's first two rows.
+#[must_use]
+pub(crate) fn foliage_cull_volume(
+    unjittered_view_proj: [[f32; 4]; 4],
+    extent: [f32; 2],
+) -> [[f32; 4]; 4] {
+    let pad = |axis: usize| {
+        let floor = CULL_FLOOR_EXTENT[axis];
+        let extent = extent[axis];
+        1.0 / if extent.is_finite() && extent >= 1.0 {
+            extent.min(floor)
+        } else {
+            1.0
+        }
+    };
+    let shrink = Mat4::from_diagonal(Vec4::new(
+        1.0 / (1.0 + pad(0)),
+        1.0 / (1.0 + pad(1)),
+        1.0,
+        1.0,
+    ));
+    (shrink * Mat4::from_cols_array_2d(&unjittered_view_proj)).to_cols_array_2d()
+}
+
 /// Projected screen-space height in pixels of a crown for any perspective view matrix
 /// (including reflected mirror cameras), from the 3D radial distance between the pivot and the
 /// eye the matrix implies. Returns `f32::INFINITY`, which only a band without a finite ceiling

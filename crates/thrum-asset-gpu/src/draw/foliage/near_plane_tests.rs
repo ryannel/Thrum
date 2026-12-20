@@ -5,13 +5,13 @@ use glam::{Mat4, Vec3, Vec4};
 use thrum_render::contribution::ShadowBounds;
 
 use super::Instance;
-use super::impostor::impostor_admits;
 use super::select::{
     BandedPlants, CasterVolume, PlantHistory, StageView, sun_pass_runs, view_shadow_count,
 };
+use super::tier_fixture::{Ladder, geometry, impostor};
 use crate::foliage::{
-    DetailThresholds, FoliageDetailBand, FoliageInstance, RadialView, plant_phase,
-    projected_height_px, wind_displacement_bound,
+    DetailThresholds, FoliageDetailBand, FoliageInstance, RadialView, foliage_cull_volume,
+    plant_phase, wind_displacement_bound,
 };
 
 const NEAR_M: f32 = 0.05;
@@ -105,39 +105,64 @@ fn reflected_view(depth: f32) -> Mat4 {
     projection() * glam::camera::rh::view::look_at_mat4(eye, eye - Vec3::Z, Vec3::Y) * reflect
 }
 
-fn view(m: Mat4, bypass_culling: bool) -> StageView {
-    StageView {
-        view_proj: m.to_cols_array_2d(),
-        radial: RadialView::from_view_proj(m.to_cols_array_2d(), VIEWPORT_H),
-        bypass_culling,
-        pad: wind_displacement_bound([0.0, 0.0]),
-    }
-}
-
 /// Independent check that a world point is inside the side planes and in front of the near plane.
 fn inside_clip(m: Mat4, p: [f32; 3]) -> bool {
     let c = m * Vec3::from(p).extend(1.0);
     c.w >= NEAR_M && c.x.abs() <= c.w && c.y.abs() <= c.w && c.z >= 0.0 && c.z <= c.w
 }
 
+/// The stand's plants, drawn by a Full, a Reduced and an impostor batch, as one ladder.
 struct Stand {
     plants: Vec<FoliageInstance>,
     boxes: Vec<Option<ShadowBounds>>,
+    ladder: Ladder,
 }
 
 impl Stand {
     fn new(plants: Vec<FoliageInstance>) -> Self {
         let boxes = plants.iter().map(mesh_box).collect();
-        Self { plants, boxes }
+        let ladder = Ladder::new(&[
+            (&plants, geometry(full())),
+            (&plants, geometry(reduced())),
+            (
+                &plants,
+                impostor(DetailThresholds::default(), CROWN_M, PIVOT_Y_M),
+            ),
+        ]);
+        Self {
+            plants,
+            boxes,
+            ladder,
+        }
     }
 
     fn batch(&self, band: FoliageDetailBand, casts_shadows: bool) -> BandedPlants<'_> {
         BandedPlants {
             plants: &self.plants,
             boxes: &self.boxes,
-            band,
+            tiers: &self.ladder.tiers[usize::from(band != full())],
             casts_shadows,
         }
+    }
+
+    /// One view of the stand at the 720-pixel reference height.
+    fn view(&self, m: Mat4, bypass_culling: bool) -> StageView<'_> {
+        StageView {
+            cull: foliage_cull_volume(m.to_cols_array_2d(), [1280.0, 720.0]),
+            tiers: self
+                .ladder
+                .frame(RadialView::from_view_proj(m.to_cols_array_2d(), VIEWPORT_H)),
+            bypass_culling,
+            pad: wind_displacement_bound([0.0, 0.0]),
+        }
+    }
+
+    /// Impostor admission for plant `i`, as the impostor batch staging decides it.
+    fn impostor_draws(&self, m: Mat4, i: usize, was_active: bool) -> bool {
+        self.view(m, true)
+            .tiers
+            .cover(self.ladder.tiers[2][i], was_active)
+            .admitted
     }
 
     fn cell(&self, pad: f32) -> Option<ShadowBounds> {
@@ -168,6 +193,7 @@ impl Track {
             retained: PlantHistory {
                 admitted: vec![true; n],
                 drawn: vec![true; n],
+                sink: vec![1.0; n],
             },
         }
     }
@@ -175,7 +201,7 @@ impl Track {
     fn main(
         &mut self,
         plants: BandedPlants<'_>,
-        v: StageView,
+        v: StageView<'_>,
         cell: Option<ShadowBounds>,
     ) -> (Vec<Instance>, u32) {
         let mut pending = PlantHistory::new(self.retained.admitted.len());
@@ -187,15 +213,12 @@ impl Track {
     fn secondary(
         &mut self,
         plants: BandedPlants<'_>,
-        v: StageView,
+        v: StageView<'_>,
         cell: Option<ShadowBounds>,
     ) -> Vec<Instance> {
         let mut pending = vec![false; self.retained.admitted.len()];
-        if !v.sees_cell(cell) {
-            self.retained.admitted = pending;
-            return Vec::new();
-        }
-        let s = plants.select_secondary(v, &self.retained.admitted, &mut pending);
+        let s =
+            plants.select_secondary(v, v.sees_cell(cell), &self.retained.admitted, &mut pending);
         self.retained.admitted = pending;
         s
     }
@@ -212,19 +235,6 @@ fn assert_is(instance: &Instance, plant: &FoliageInstance, what: &str) {
         plant_phase(plant.id).to_bits(),
         "{what}: identity"
     );
-}
-
-/// Impostor admission for the crossing plant, as the impostor batch staging decides it.
-fn impostor_draws(m: Mat4, was_active: bool) -> bool {
-    let t = DetailThresholds::default();
-    let px = projected_height_px(
-        m.to_cols_array_2d(),
-        VIEWPORT_H,
-        [0.0, PIVOT_Y_M, 0.0],
-        CROWN_M,
-        1.0,
-    );
-    impostor_admits(px, t.transition_high_px, t.hysteresis_px, was_active)
 }
 
 /// One walk of a camera past the plant: Full, Reduced and impostor selection in step, and the
@@ -244,7 +254,7 @@ fn walk(poses: &[f32], camera: fn(f32) -> Mat4, slot: &str, casts_shadows: bool)
                 "{slot} pose {depth}: interior {p:?} not in view"
             );
         }
-        let v = view(m, false);
+        let v = stand.view(m, false);
         let (full_staged, reduced_staged) = if slot == "main" {
             let (f, fv) = full_track.main(stand.batch(full(), casts_shadows), v, cell);
             let (r, rv) = reduced_track.main(stand.batch(reduced(), casts_shadows), v, cell);
@@ -265,7 +275,7 @@ fn walk(poses: &[f32], camera: fn(f32) -> Mat4, slot: &str, casts_shadows: bool)
                 reduced_track.secondary(stand.batch(reduced(), casts_shadows), v, cell),
             )
         };
-        let impostor = impostor_draws(m, impostor_active);
+        let impostor = stand.impostor_draws(m, 0, impostor_active);
         impostor_active = impostor;
         let staged_range = sun_pass_runs(
             &[],
@@ -310,7 +320,7 @@ fn walk(poses: &[f32], camera: fn(f32) -> Mat4, slot: &str, casts_shadows: bool)
     // Past the whole bound the view releases the plant, as does the unbanded cell. A main-view
     // caster, 0.40 m from the eye, stays a Sun-only Full caster by its radial size (WP21).
     let m = camera(EXIT);
-    let v = view(m, false);
+    let v = stand.view(m, false);
     let (staged, visible) = if slot == "main" {
         full_track.main(stand.batch(full(), casts_shadows), v, cell)
     } else {
@@ -327,8 +337,9 @@ fn walk(poses: &[f32], camera: fn(f32) -> Mat4, slot: &str, casts_shadows: bool)
         "{slot}: plant kept past the whole bound"
     );
     assert!(
-        !full_track.retained.drawn[0] && full_track.retained.admitted[0] == sun_only,
-        "{slot}: retained past the whole bound"
+        !full_track.retained.drawn[0] && full_track.retained.admitted[0],
+        "{slot}: past the whole bound the plant is not drawn, but its Full admission (by \
+         radial size) is retained, so its hysteresis survives the frustum exit (WP19)"
     );
     assert!(
         !v.sees_cell(cell),
@@ -383,7 +394,7 @@ fn foliage_near_plane_walk_rejects_invalid_depth() {
         m[3][3] = poison;
         let m = Mat4::from_cols_array_2d(&m);
         for bypass in [false, true] {
-            let v = view(m, bypass);
+            let v = stand.view(m, bypass);
             for band in [full(), reduced()] {
                 let main = Track::cold(1).main(stand.batch(band, true), v, None).0;
                 assert!(
@@ -391,41 +402,43 @@ fn foliage_near_plane_walk_rejects_invalid_depth() {
                     "{poison} depth staged main (bypass {bypass})"
                 );
                 let mut retained = Track::warm(1);
-                assert!(retained.main(stand.batch(band, true), v, None).0.is_empty());
+                assert_eq!(retained.main(stand.batch(band, true), v, None).0, []);
                 let sec = Track::cold(1).secondary(stand.batch(band, true), v, None);
                 assert!(
                     sec.is_empty(),
                     "{poison} depth staged reflected (bypass {bypass})"
                 );
             }
-            assert!(!impostor_draws(m, false) && !impostor_draws(m, true));
+            assert!(!stand.impostor_draws(m, 0, false) && !stand.impostor_draws(m, 0, true));
         }
     }
 }
 
 #[test]
 fn foliage_near_plane_walk_band_edges_keep_hysteresis() {
+    // Full and Reduced cross over across the default crossover centred on `full_px` (WP19); each
+    // tier enters where its share of coverage starts and holds the hysteresis margin past it.
     let t = DetailThresholds::default();
     let stand = Stand::new(vec![plant(7, [0.0, 0.0, 0.0])]);
     let cot = 1.0 / 30_f32.to_radians().tan();
     let depth_for = |px: f32| CROWN_M * 0.5 * VIEWPORT_H * cot / px;
     let staged = |band, px: f32, was: bool| {
-        let v = view(main_view(depth_for(px)), true);
+        let v = stand.view(main_view(depth_for(px)), true);
         let mut track = if was { Track::warm(1) } else { Track::cold(1) };
         !track.main(stand.batch(band, false), v, None).0.is_empty()
     };
-    let below = t.full_px - 2.0;
-    let above = t.full_px + 2.0;
-    // Full enters at its threshold and holds down to the hysteresis margin.
-    assert!(!staged(full(), below, false));
-    assert!(staged(full(), below, true));
-    assert!(staged(full(), above, false));
-    assert!(!staged(full(), t.full_px - t.hysteresis_px - 1.0, true));
-    // Reduced, retained or not, keeps its finite ceiling plus hysteresis.
-    assert!(staged(reduced(), below, false));
-    assert!(!staged(reduced(), above, false));
-    assert!(staged(reduced(), above, true));
-    assert!(!staged(reduced(), t.full_px + t.hysteresis_px + 1.0, true));
+    let half = 0.5 * crate::foliage::DEFAULT_CROSSOVER_FRACTION * t.full_px;
+    let (start, end) = (t.full_px - half, t.full_px + half);
+    // Full enters at the crossover's start and holds down to the hysteresis margin.
+    assert!(!staged(full(), start - 2.0, false));
+    assert!(staged(full(), start - 2.0, true));
+    assert!(staged(full(), start + 2.0, false));
+    assert!(!staged(full(), start - t.hysteresis_px - 1.0, true));
+    // Reduced, retained or not, keeps the crossover's end plus hysteresis.
+    assert!(staged(reduced(), end - 2.0, false));
+    assert!(!staged(reduced(), end + 2.0, false));
+    assert!(staged(reduced(), end + 2.0, true));
+    assert!(!staged(reduced(), end + t.hysteresis_px + 1.0, true));
 }
 
 #[test]
@@ -433,7 +446,7 @@ fn foliage_near_plane_walk_without_a_tight_box_uses_the_placement_envelope() {
     let mut stand = Stand::new(vec![plant(7, [0.0, 0.0, 0.0])]);
     stand.boxes = vec![None];
     for bypass in [false, true] {
-        let crossing = view(main_view(-0.06), bypass);
+        let crossing = stand.view(main_view(-0.06), bypass);
         assert_eq!(
             Track::cold(1)
                 .main(stand.batch(full(), false), crossing, None)
@@ -441,12 +454,12 @@ fn foliage_near_plane_walk_without_a_tight_box_uses_the_placement_envelope() {
                 .len(),
             1
         );
-        let behind = view(main_view(3.0), bypass);
-        assert!(
+        let behind = stand.view(main_view(3.0), bypass);
+        assert_eq!(
             Track::cold(1)
                 .main(stand.batch(full(), true), behind, None)
-                .0
-                .is_empty()
+                .0,
+            []
         );
     }
 }
@@ -521,8 +534,8 @@ fn foliage_near_plane_casters_add_only_the_restored_plant() {
     );
     let depth = -0.06;
     for bypass in [false, true] {
-        let v = view(main_view(depth), bypass);
         let pick = |stand: &Stand| {
+            let v = stand.view(main_view(depth), bypass);
             let mut pending = PlantHistory::new(stand.plants.len());
             stand.batch(full(), true).select_main(
                 v,
@@ -602,8 +615,8 @@ fn foliage_near_plane_casters_add_only_the_restored_plant() {
 
         // The reflected slot selects the crossing plant in its own view; its shadow pass draws
         // that selection when the batch volume reaches it.
-        let rv = view(reflected_view(depth), bypass);
         let reflect = |stand: &Stand| {
+            let rv = stand.view(reflected_view(depth), bypass);
             let cell = stand.cell(pad);
             let selected =
                 Track::cold(stand.plants.len()).secondary(stand.batch(full(), true), rv, cell);
@@ -656,7 +669,7 @@ fn foliage_near_plane_casters_keep_rear_plants_out_when_culling_is_bypassed() {
     let pad = wind_displacement_bound([0.0, 0.0]);
     // Poses where every neighbour but the off-screen caster has its pivot in the near guard.
     for depth in [0.005, 0.0, -0.06, EXIT] {
-        let v = view(main_view(depth), true);
+        let v = stand.view(main_view(depth), true);
         let s = Track::cold(stand.plants.len())
             .main(stand.batch(full(), true), v, stand.cell(pad))
             .0;

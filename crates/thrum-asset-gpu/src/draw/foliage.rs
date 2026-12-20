@@ -16,8 +16,8 @@ use wgpu::util::DeviceExt;
 
 use super::{Pipelines as CookedPipelines, caster_depth, cooked_vertex_source};
 use crate::foliage::{
-    FoliageDetailBand, FoliageInstance, FoliageViewDraws, RadialView, plant_phase,
-    wind_displacement_bound,
+    Cover, FoliageDetailBand, FoliageInstance, FoliageViewDraws, PlantTier, RadialView, TierIndex,
+    TierSource, plant_phase, wind_displacement_bound,
 };
 use crate::{MeshPlacement, load::GpuMesh};
 
@@ -27,22 +27,63 @@ pub(super) mod impostor;
 mod near_plane_tests;
 #[cfg(test)]
 mod radial_canopy_tests;
+#[cfg(test)]
+mod scale_stability_tests;
 mod select;
+#[cfg(test)]
+mod tier_fixture;
 
-use select::{BandedPlants, CasterVolume, PlantHistory, StageView};
+use select::{BandedPlants, CasterVolume, StageView};
+pub(super) use select::{PlantHistory, TierFrame};
 
 const WIND: &str = include_str!("foliage/wind.wgsl");
 const FORWARD: &str = include_str!("foliage/forward.wgsl");
 const SHADOW: &str = include_str!("foliage/shadow.wgsl");
+/// The tier dissolve, for foliage passes that do not compose the scene's shader.
+pub(super) const DISSOLVE: &str = thrum_render::contribution::PLANT_DISSOLVE_WGSL;
 const ALPHA_CUTOFF: f64 = 0.5;
 const STRIDE: u64 = size_of::<Instance>() as u64;
 
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 struct Instance {
     model: [[f32; 4]; 4],
     phase: f32,
     history_flag: f32,
+    /// Unorm16 `[lo, hi, sink, previous sink]`: the tier's coverage interval and its current and
+    /// retained terminal root-sink weights. Two 32-bit words.
+    cover: [u16; 4],
+}
+
+fn unorm16(value: f32) -> u16 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to the unorm16 range before rounding"
+    )]
+    let quantized = (value.clamp(0.0, 1.0) * 65535.0).round() as u16;
+    quantized
+}
+
+impl Instance {
+    /// A plant drawn whole and standing, as an untiered batch draws every plant.
+    fn whole(plant: &FoliageInstance) -> Self {
+        Self::new(plant, true, Cover::WHOLE, 1.0)
+    }
+
+    fn new(plant: &FoliageInstance, corresponds: bool, cover: Cover, previous_sink: f32) -> Self {
+        Self {
+            model: plant.placement().transform,
+            phase: plant_phase(plant.id),
+            history_flag: if corresponds { 1.0 } else { 0.0 },
+            cover: [
+                unorm16(cover.lo),
+                unorm16(cover.hi),
+                unorm16(cover.sink),
+                unorm16(previous_sink),
+            ],
+        }
+    }
 }
 
 #[repr(C)]
@@ -91,8 +132,8 @@ pub(super) struct Pipelines {
     forward: wgpu::RenderPipeline,
     cutout: wgpu::RenderPipeline,
     secondary: Vec<[wgpu::RenderPipeline; 2]>,
-    shadow: Option<[wgpu::RenderPipeline; 2]>,
-    secondary_shadow: Vec<Option<[wgpu::RenderPipeline; 2]>>,
+    shadow: Option<[wgpu::RenderPipeline; 3]>,
+    secondary_shadow: Vec<Option<[wgpu::RenderPipeline; 3]>>,
     forward_group: wgpu::BindGroupLayout,
     shadow_group: wgpu::BindGroupLayout,
 }
@@ -120,6 +161,14 @@ pub(super) struct Batch {
     coarse_by_impostor: Cell<bool>,
     secondary_active_counts: Vec<Cell<u32>>,
     plants: Vec<FoliageInstance>,
+    /// Each plant's tier in the publication's [`TierIndex`]; empty for an untiered batch.
+    tiers: Vec<PlantTier>,
+    /// Some plant of this batch dissolves across a crossover with another tier.
+    dissolves: bool,
+    crossover_px: Option<f32>,
+    dispersion: Option<f32>,
+    /// Camera-visible plants sinking out of their terminal tier this frame.
+    fading: Cell<u32>,
     plant_boxes: Vec<Option<ShadowBounds>>,
     rest_bounds: Option<ShadowBounds>,
     active_bounds: Cell<Option<ShadowBounds>>,
@@ -135,6 +184,14 @@ pub(super) struct Batch {
     main_pending_active: RefCell<PlantHistory>,
     secondary_retained_active: RefCell<Vec<Vec<bool>>>,
     secondary_pending_active: RefCell<Vec<Vec<bool>>>,
+}
+
+/// Which Sun caster pipeline a batch draws with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CasterKind {
+    Opaque = 0,
+    Cutout = 1,
+    Dissolving = 2,
 }
 
 pub(super) fn lease_indices(config: &crate::CookedConfig) -> Vec<Option<usize>> {
@@ -201,13 +258,14 @@ fn material_layout_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
 const POSITION: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
 const ATTRIBUTES: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![1 => Snorm16x2, 2 => Float32x2];
-const INSTANCE: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
+const INSTANCE: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
     3 => Float32x4,
     4 => Float32x4,
     5 => Float32x4,
     6 => Float32x4,
     7 => Float32,
-    8 => Float32
+    8 => Float32,
+    9 => Unorm16x4
 ];
 fn vertices() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
     [
@@ -298,6 +356,7 @@ impl Pipelines {
                         constants: &[
                             ("scene_two_sided_material", 1.0),
                             ("scene_alpha_cutoff", alpha_cutoff),
+                            ("scene_plant_dissolve", 1.0),
                         ],
                         ..Default::default()
                     },
@@ -355,6 +414,7 @@ impl Pipelines {
                                 constants: &[
                                     ("scene_two_sided_material", 1.0),
                                     ("scene_alpha_cutoff", alpha_cutoff),
+                                    ("scene_plant_dissolve", 1.0),
                                 ],
                                 ..Default::default()
                             },
@@ -393,11 +453,13 @@ impl Pipelines {
         }
     }
 
+    /// Sun caster pipelines, indexed by [`CasterKind`]: opaque depth alone, alpha-tested
+    /// cutouts (which also dissolve), and opaque crossover tiers that dissolve.
     fn caster(
         device: &thrum_render::runtime::DeviceSite,
         surface: SceneShadowSurface<'_>,
         group: &wgpu::BindGroupLayout,
-    ) -> [wgpu::RenderPipeline; 2] {
+    ) -> [wgpu::RenderPipeline; 3] {
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("foliage Sun casters"),
             bind_group_layouts: &[Some(surface.view_layout), None, Some(group)],
@@ -405,15 +467,24 @@ impl Pipelines {
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("foliage Sun casters"),
-            source: wgpu::ShaderSource::Wgsl(format!("{WIND}\n{SHADOW}").into()),
+            source: wgpu::ShaderSource::Wgsl(format!("{DISSOLVE}\n{WIND}\n{SHADOW}").into()),
         });
-        [false, true].map(|cutout| {
+        [
+            CasterKind::Opaque,
+            CasterKind::Cutout,
+            CasterKind::Dissolving,
+        ]
+        .map(|kind| {
+            let (label, entry) = match kind {
+                CasterKind::Opaque => ("foliage opaque Sun casters", None),
+                CasterKind::Cutout => ("foliage cutout Sun casters", Some("plant_shadow_cutout")),
+                CasterKind::Dissolving => (
+                    "foliage dissolving Sun casters",
+                    Some("plant_shadow_dissolve"),
+                ),
+            };
             device.render(&wgpu::RenderPipelineDescriptor {
-                label: Some(if cutout {
-                    "foliage cutout Sun casters"
-                } else {
-                    "foliage opaque Sun casters"
-                }),
+                label: Some(label),
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
                     module: &module,
@@ -424,9 +495,9 @@ impl Pipelines {
                 primitive: super::caster_primitive(),
                 depth_stencil: Some(caster_depth(&surface)),
                 multisample: wgpu::MultisampleState::default(),
-                fragment: cutout.then_some(wgpu::FragmentState {
+                fragment: entry.map(|entry| wgpu::FragmentState {
                     module: &module,
-                    entry_point: Some("plant_shadow_cutout"),
+                    entry_point: Some(entry),
                     compilation_options: wgpu::PipelineCompilationOptions {
                         constants: &[("plant_alpha_cutoff", ALPHA_CUTOFF)],
                         ..Default::default()
@@ -508,11 +579,7 @@ impl Pipelines {
                     rest_bounds = Some(rest_bounds.map_or(b, |current| current.union(b)));
                 }
                 plant_boxes.push(plant_bounds);
-                Instance {
-                    model,
-                    phase: plant_phase(plant.id),
-                    history_flag: 1.0,
-                }
+                Instance::whole(plant)
             })
             .collect();
         let pad = wind_displacement_bound(foliage.wind);
@@ -551,6 +618,11 @@ impl Pipelines {
             coarse_by_impostor: Cell::new(false),
             secondary_active_counts: (0..sec_len).map(|_| Cell::new(0)).collect(),
             plants: foliage.instances.clone(),
+            tiers: Vec::new(),
+            dissolves: false,
+            crossover_px: placement.foliage_crossover_px,
+            dispersion: placement.foliage_dispersion,
+            fading: Cell::new(0),
             plant_boxes,
             rest_bounds,
             active_bounds: Cell::new(initial_bounds),
@@ -666,7 +738,7 @@ impl Pipelines {
         if runs.is_empty() {
             return false;
         }
-        pass.set_pipeline(&pipelines[usize::from(batch.cutout)]);
+        pass.set_pipeline(&pipelines[batch.caster_kind() as usize]);
         pass.set_bind_group(2, &batch.shadow, &[]);
         batch.bind_main(pass);
         for run in runs {
@@ -701,11 +773,126 @@ impl Pipelines {
         if count == 0 {
             return false;
         }
-        pass.set_pipeline(&pipelines[usize::from(batch.cutout)]);
+        pass.set_pipeline(&pipelines[batch.caster_kind() as usize]);
         pass.set_bind_group(2, &batch.shadow, &[]);
         batch.draw_secondary(pass, index, count);
         self.sun_draws.set(self.sun_draws.get() + 1);
         true
+    }
+}
+
+/// The publication's tier index and this frame's projected heights in each view.
+pub(super) struct Tiers {
+    index: TierIndex,
+    main: RefCell<Vec<f32>>,
+    secondary: RefCell<Vec<Vec<f32>>>,
+    reference_height_px: Cell<f32>,
+}
+
+impl Tiers {
+    /// Index every banded geometry and impostor batch's plants, and give each batch its tiers.
+    ///
+    /// # Panics
+    /// Panics if the batches disagree on a plant's tiers, which `CookedAssets::new` refused.
+    pub(super) fn bind(
+        foliage: &mut [Batch],
+        impostors: &mut [impostor::BoundImpostorBatch],
+    ) -> Self {
+        let geometry: Vec<usize> = (0..foliage.len())
+            .filter(|&i| foliage[i].detail.is_some())
+            .collect();
+        let (index, mut per_batch) = TierIndex::build(
+            geometry
+                .iter()
+                .filter_map(|&i| foliage[i].tier_input())
+                .chain(
+                    impostors
+                        .iter()
+                        .map(impostor::BoundImpostorBatch::tier_input),
+                ),
+        )
+        .map_err(|(_, fault)| fault)
+        .expect("tiers validated when the contribution was created");
+        let impostor_tiers = per_batch.split_off(geometry.len());
+        let casters: std::collections::HashSet<u64> = geometry
+            .iter()
+            .filter(|&&i| foliage[i].casts_shadows)
+            .flat_map(|&i| foliage[i].plants.iter().map(|plant| plant.id))
+            .collect();
+        for (&i, tiers) in geometry.iter().zip(per_batch) {
+            foliage[i].set_tiers(tiers, &index);
+        }
+        for (batch, tiers) in impostors.iter_mut().zip(impostor_tiers) {
+            batch.set_tiers(tiers, &index, &casters);
+        }
+        Self {
+            index,
+            main: RefCell::default(),
+            secondary: RefCell::default(),
+            reference_height_px: Cell::new(crate::FOLIAGE_REFERENCE_HEIGHT_PX),
+        }
+    }
+
+    /// Evaluate one projected height per plant for the main view, from its eye, its
+    /// unjittered vertical focal scale and the reference height.
+    pub(super) fn project_main(&self, frame: &ContributionFrame, reference_height_px: f32) {
+        self.reference_height_px.set(reference_height_px);
+        self.index.project(
+            RadialView::new(
+                frame.unjittered_view_proj,
+                reference_height_px,
+                frame.camera,
+            ),
+            &mut self.main.borrow_mut(),
+        );
+    }
+
+    /// Evaluate one projected height per plant for each secondary view, by slot.
+    pub(super) fn project_secondary(&self, views: &[SecondaryViewFrame], reference_height_px: f32) {
+        let mut all = self.secondary.borrow_mut();
+        let slots = views.iter().map(|view| view.index + 1).max().unwrap_or(0);
+        let len = slots.max(all.len());
+        all.resize_with(len, Vec::new);
+        for proj in all.iter_mut() {
+            proj.clear();
+        }
+        for view in views {
+            let [x, y, z, _] = view.record.camera;
+            self.index.project(
+                RadialView::new(
+                    view.record.unjittered_view_proj,
+                    reference_height_px,
+                    [x, y, z],
+                ),
+                &mut all[view.index],
+            );
+        }
+    }
+
+    /// The main view's frame, for staging.
+    pub(super) fn with_main<R>(&self, f: impl FnOnce(TierFrame<'_>) -> R) -> R {
+        let proj = self.main.borrow();
+        f(TierFrame {
+            index: &self.index,
+            proj: &proj,
+        })
+    }
+
+    /// Each secondary slot's frame, for staging.
+    pub(super) fn with_secondary<R>(&self, f: impl FnOnce(&[TierFrame<'_>]) -> R) -> R {
+        let all = self.secondary.borrow();
+        let frames: Vec<_> = all
+            .iter()
+            .map(|proj| TierFrame {
+                index: &self.index,
+                proj,
+            })
+            .collect();
+        f(&frames)
+    }
+
+    pub(super) fn reference_height_px(&self) -> f32 {
+        self.reference_height_px.get()
     }
 }
 
@@ -783,12 +970,42 @@ fn caster_runs<T: Copy>(
 }
 
 impl Batch {
-    fn plants(&self, band: FoliageDetailBand) -> BandedPlants<'_> {
+    fn plants(&self) -> BandedPlants<'_> {
         BandedPlants {
             plants: &self.plants,
             boxes: &self.plant_boxes,
-            band,
+            tiers: &self.tiers,
             casts_shadows: self.casts_shadows,
+        }
+    }
+
+    /// Plants and tier source, when the batch is banded: what the tier index reads.
+    pub(super) fn tier_input(&self) -> Option<(&[FoliageInstance], TierSource)> {
+        self.detail.map(|band| {
+            (
+                self.plants.as_slice(),
+                TierSource::Geometry {
+                    band,
+                    crossover_px: self.crossover_px,
+                    dispersion: self.dispersion,
+                },
+            )
+        })
+    }
+
+    /// Place each plant in the publication's tier index.
+    pub(super) fn set_tiers(&mut self, tiers: Vec<PlantTier>, index: &TierIndex) {
+        self.dissolves = tiers.iter().any(|&plant| index.shared(plant));
+        self.tiers = tiers;
+    }
+
+    fn caster_kind(&self) -> CasterKind {
+        if self.cutout {
+            CasterKind::Cutout
+        } else if self.dissolves {
+            CasterKind::Dissolving
+        } else {
+            CasterKind::Opaque
         }
     }
 
@@ -805,6 +1022,7 @@ impl Batch {
         &self,
         queue: &wgpu::Queue,
         frame: &ContributionFrame,
+        tiers: TierFrame<'_>,
         live_wind: Option<[f32; 2]>,
         bypass_culling: bool,
     ) {
@@ -816,12 +1034,8 @@ impl Batch {
         self.active_bounds.set(expanded_bounds);
 
         let view = StageView {
-            view_proj: frame.view_proj,
-            radial: RadialView::new(
-                frame.unjittered_view_proj,
-                frame.render_extent[1].max(1) as f32,
-                frame.camera,
-            ),
+            cull: select::main_cull(frame),
+            tiers,
             bypass_culling,
             pad,
         };
@@ -842,8 +1056,9 @@ impl Batch {
             }),
         );
 
-        let (active_count, caster_count) = if let Some(band) = self.detail {
-            let selection = self.plants(band).select_main(
+        self.fading.set(0);
+        let (active_count, caster_count) = if self.detail.is_some() {
+            let selection = self.plants().select_main(
                 view,
                 cell_visible,
                 previous.is_some(),
@@ -857,6 +1072,7 @@ impl Batch {
                     bytemuck::cast_slice(&selection.instances),
                 );
             }
+            self.fading.set(selection.fading);
             let receivers = frame.sun_casters.as_ref();
             *self.caster_boxes.borrow_mut() = selection
                 .casters
@@ -884,6 +1100,7 @@ impl Batch {
         &self,
         queue: &wgpu::Queue,
         views: &[SecondaryViewFrame],
+        tiers: &[TierFrame<'_>],
         live_wind: Option<[f32; 2]>,
         bypass_culling: bool,
     ) {
@@ -905,24 +1122,21 @@ impl Batch {
             if slot >= self.secondary_instances.len() {
                 continue;
             }
-            let [x, y, z, _] = view.record.camera;
+            let Some(&view_tiers) = tiers.get(slot) else {
+                continue;
+            };
             let selection_view = StageView {
-                view_proj: view.record.view_proj,
-                radial: RadialView::new(
-                    view.record.unjittered_view_proj,
-                    view.record.extent[1].max(1.0),
-                    [x, y, z],
-                ),
+                cull: select::secondary_cull(&view.record),
+                tiers: view_tiers,
                 bypass_culling,
                 pad,
             };
             pending_all[slot].fill(false);
-            if !selection_view.sees_cell(expanded_bounds) {
-                continue;
-            }
-            if let Some(band) = self.detail {
-                let staging = self.plants(band).select_secondary(
+            let cell_visible = selection_view.sees_cell(expanded_bounds);
+            if self.detail.is_some() {
+                let staging = self.plants().select_secondary(
                     selection_view,
+                    cell_visible,
                     &retained_all[slot],
                     &mut pending_all[slot],
                 );
@@ -934,7 +1148,7 @@ impl Batch {
                     );
                 }
                 self.secondary_active_counts[slot].set(u32::try_from(staging.len()).unwrap_or(0));
-            } else {
+            } else if cell_visible {
                 self.secondary_active_counts[slot].set(self.total_instances);
             }
         }
@@ -963,6 +1177,7 @@ impl Batch {
         }
         let count = self.main_active_count.get();
         if self.visible() && count > 0 {
+            draws.terminal_fading += u64::from(self.fading.get());
             draws.cells_visible += 1;
             draws.forward += 1;
             draws.cutout += usize::from(self.cutout);

@@ -164,6 +164,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "records/history.wgsl"),
             $crate::shaders::wgsl!("records/shadow_cascades.wgsl"),
             $crate::shaders::wgsl!(@file "records/cluster_head.wgsl"),
+            $crate::shaders::wgsl!(@file "synthetic/plant_dissolve.wgsl"),
             "\n// thrum-wgsl-source: synthetic.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic.wgsl"),
             $sun,

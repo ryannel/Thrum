@@ -71,9 +71,35 @@ use web_time::Instant;
 
 use thrum_asset::{ContentHash, Ktx2Format, Profile, RemoteGeneration};
 use thrum_render::contribution::{
-    ContributionFrame, ContributionPasses, SceneContribution, SceneSurface, SecondaryShadowCascade,
-    ShadowBounds,
+    ContributionFrame, ContributionPasses, QualityError, QualityInvalidation, QualityKnob,
+    QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade, ShadowBounds,
 };
+
+/// Name of the quality knob that scales every foliage detail range, in percent of the reference
+/// view height ([`CookedConfig::set_foliage_detail_scale`]).
+pub const FOLIAGE_DETAIL_KNOB: &str = "foliage-detail-percent";
+
+/// The foliage detail knob: an explicit setting a quality preset or the player changes. It has
+/// no governor steps, so automatic frame-time adaptation (which changes render scale instead)
+/// never moves a plant's detail boundaries, and it invalidates no history.
+fn foliage_quality(scale: f32) -> QualitySettings {
+    const RANGE: std::ops::RangeInclusive<u32> = 25..=400;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a validated positive scale, clamped into the knob's range"
+    )]
+    let value = ((scale * 100.0).round().clamp(25.0, 400.0)) as u32;
+    QualitySettings::new(vec![QualityKnob {
+        name: FOLIAGE_DETAIL_KNOB.into(),
+        effect: "foliage detail range, percent of the 720-pixel reference view height",
+        value,
+        range: RANGE,
+        invalidation: QualityInvalidation::None,
+        governor_steps: None,
+    }])
+    .expect("one valid knob")
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use drawn::{
@@ -90,11 +116,12 @@ pub use material::{
 };
 mod foliage;
 pub use foliage::{
-    CrownDetail, CrownImpostorBatch, CrownView, CrownViewTable, CrownViewTableError, DerivedPlant,
-    DerivedStand, DetailThresholds, ExclusionBand, FoliageBatch, FoliageCoverage,
-    FoliageDetailBand, FoliageDraws, FoliageInstance, FoliageViewDraws, FoliageWind,
-    MAX_CROWN_VIEWS, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS, PlantKind, PlantingSample,
-    SeededStandConfig, derive_placements, plant_phase, projected_height_px, select_detail,
+    CrownDetail, CrownImpostorBatch, CrownView, CrownViewTable, CrownViewTableError,
+    DEFAULT_CROSSOVER_FRACTION, DEFAULT_DISPERSION, DerivedPlant, DerivedStand, DetailThresholds,
+    ExclusionBand, FOLIAGE_REFERENCE_HEIGHT_PX, FoliageBatch, FoliageCoverage, FoliageDetailBand,
+    FoliageDraws, FoliageInstance, FoliageViewDraws, FoliageWind, MAX_CROWN_VIEWS,
+    MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS, PlantKind, PlantingSample, SeededStandConfig,
+    TERMINAL_FADE, derive_placements, plant_phase, projected_height_px, select_detail,
     select_octahedral_triangle, wind_displacement_bound,
 };
 pub use placement::{MeshPlacement, PlacementError, PlacementFault};
@@ -382,6 +409,7 @@ pub struct CookedConfig {
     /// Additional sampled products, resident under the same publication and upload budget.
     pub leased: Vec<LeaseRequest>,
     foliage_coverage: FoliageCoverageReplay,
+    foliage_detail_scale: f32,
     /// Shared committed wind source for all foliage geometry and impostor batches.
     pub foliage_wind: Option<FoliageWind>,
     /// Diagnostic switch that bypasses foliage frustum and caster culling for boundary witnesses.
@@ -454,6 +482,7 @@ impl CookedConfig {
             retired_loaders: None,
             leased: Vec::new(),
             foliage_coverage: FoliageCoverageReplay::Disabled,
+            foliage_detail_scale: 1.0,
             foliage_wind: None,
             foliage_culling: FoliageCulling::Enabled,
             rigid_culling: RigidCulling::Enabled,
@@ -480,6 +509,27 @@ impl CookedConfig {
     /// Keep disabled when measuring steady rendering cost.
     pub fn observe_foliage_coverage(&mut self) {
         self.foliage_coverage = FoliageCoverageReplay::Enabled;
+    }
+
+    /// Scale every foliage detail range: a plant is measured against a reference view
+    /// [`FOLIAGE_REFERENCE_HEIGHT_PX`] × `scale` pixels high, so 2 keeps each detail tier out
+    /// to twice the distance and 0.5 to half. The default is 1. Render scale and display
+    /// density never move a plant's boundaries; this explicit setting, and the
+    /// `foliage-detail-percent` quality knob that changes it at runtime, do. A scale that is not
+    /// finite and positive is refused when the cooked contribution is created.
+    pub fn set_foliage_detail_scale(&mut self, scale: f32) {
+        self.foliage_detail_scale = scale;
+    }
+
+    /// The foliage detail scale (see [`Self::set_foliage_detail_scale`]).
+    #[must_use]
+    pub fn foliage_detail_scale(&self) -> f32 {
+        self.foliage_detail_scale
+    }
+
+    /// Vertical pixels of the reference view foliage detail is measured against.
+    pub(crate) fn foliage_reference_height_px(&self) -> f32 {
+        FOLIAGE_REFERENCE_HEIGHT_PX * self.foliage_detail_scale
     }
 
     fn replays_foliage_coverage(&self) -> bool {
@@ -1041,6 +1091,13 @@ impl Live {
         self.culls() || self.selects_far() || self.skins_compute()
     }
 
+    /// Forget a recording that was never submitted, so a later submission cannot commit it.
+    fn forget_unsubmitted(&mut self) {
+        self.tentative = None;
+        self.secondary_views.clear();
+        self.reset_skin_counters();
+    }
+
     fn reset_skin_counters(&self) {
         self.skin_compute_dispatches.set(0);
         self.main_cull_dispatches.set(0);
@@ -1106,6 +1163,101 @@ pub struct CookedAssets {
     material: MaterialReload,
     /// Scene surfaces rebuilt for; a material candidate is bound to one.
     epoch: u64,
+    /// The foliage detail knob.
+    foliage_quality: QualitySettings,
+}
+
+/// The tier sources of every banded foliage placement and crown impostor batch, in order.
+pub(crate) fn foliage_tier_sources(
+    config: &CookedConfig,
+) -> impl Iterator<Item = (usize, &[FoliageInstance], foliage::TierSource)> {
+    let geometry = config
+        .meshes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, placement)| {
+            let batch = placement.foliage.as_ref()?;
+            let band = placement.foliage_detail?;
+            Some((
+                index,
+                batch.instances.as_slice(),
+                foliage::TierSource::Geometry {
+                    band,
+                    crossover_px: placement.foliage_crossover_px,
+                    dispersion: placement.foliage_dispersion,
+                },
+            ))
+        });
+    let impostors = config
+        .crown_impostors
+        .iter()
+        .enumerate()
+        .map(|(index, batch)| {
+            (
+                config.meshes.len() + index,
+                batch.instances.as_slice(),
+                foliage::TierSource::Impostor {
+                    max_proj_px: batch.max_proj_px,
+                    hysteresis_px: batch.hysteresis_px,
+                    transition_band_px: batch.transition_band_px,
+                    crown_height_m: batch.view_table.crown_height_m(),
+                    crown_pivot_y_m: batch.view_table.pivot_m[1],
+                },
+            )
+        });
+    geometry.chain(impostors)
+}
+
+/// Refuse a foliage detail scale, crossover, dispersion or crown reference the tiers cannot use.
+fn check_foliage_tiers(config: &CookedConfig) -> Result<(), PlacementError> {
+    let scale = config.foliage_detail_scale;
+    let name = |index: usize| {
+        config.meshes.get(index).map_or_else(
+            || {
+                config.crown_impostors[index - config.meshes.len()]
+                    .species
+                    .clone()
+            },
+            |placement| placement.mesh.clone(),
+        )
+    };
+    if !(scale.is_finite() && scale > 0.0) {
+        return Err(PlacementError {
+            index: 0,
+            mesh: config
+                .meshes
+                .first()
+                .map_or_else(Default::default, |m| m.mesh.clone()),
+            fault: PlacementFault::FoliageDetailScale(scale),
+        });
+    }
+    for (index, batch) in config.crown_impostors.iter().enumerate() {
+        if let Err(foliage::TierFault::Crossover(value)) =
+            foliage::check_transition_band(batch.transition_band_px)
+        {
+            return Err(PlacementError {
+                index: config.meshes.len() + index,
+                mesh: batch.species.clone(),
+                fault: PlacementFault::FoliageCrossover(value),
+            });
+        }
+    }
+    let sources: Vec<_> = foliage_tier_sources(config).collect();
+    if let Err((batch, fault)) =
+        foliage::TierIndex::build(sources.iter().map(|&(_, plants, source)| (plants, source)))
+    {
+        let index = sources[batch].0;
+        return Err(PlacementError {
+            index,
+            mesh: name(index),
+            fault: match fault {
+                foliage::TierFault::CrownReference(id) => PlacementFault::CrownReference(id),
+                foliage::TierFault::Crossover(value) => PlacementFault::FoliageCrossover(value),
+                foliage::TierFault::Dispersion(value) => PlacementFault::FoliageDispersion(value),
+            },
+        });
+    }
+    Ok(())
 }
 
 impl CookedAssets {
@@ -1192,6 +1344,8 @@ impl CookedAssets {
         for (index, placement) in config.skinned.iter().enumerate() {
             placement.geometry.check(config.meshes.len() + index)?;
         }
+        check_foliage_tiers(&config)?;
+        let config_scale = config.foliage_detail_scale;
         if !config.mesh_lods.is_empty() {
             let mut used = vec![false; config.meshes.len()];
             let layout = ground::valid_layout(&config.mesh_lods, &config.ground_layout);
@@ -1239,6 +1393,7 @@ impl CookedAssets {
             material: MaterialReload::new(),
             epoch: 0,
             drawn_restore: None,
+            foliage_quality: foliage_quality(config_scale),
         })
     }
 
@@ -1732,6 +1887,25 @@ impl CookedAssets {
 }
 
 impl SceneContribution for CookedAssets {
+    fn quality_knobs(&self) -> Vec<QualityKnob> {
+        self.foliage_quality.knobs().to_vec()
+    }
+
+    fn set_quality_knob(&mut self, name: &str, value: u32) -> Result<(), QualityError> {
+        self.foliage_quality.set(name, value)
+    }
+
+    fn commit_quality_knobs(&mut self) -> QualityInvalidation {
+        let before = self.foliage_quality.knobs()[0].value;
+        let invalidation = self.foliage_quality.commit();
+        let after = self.foliage_quality.knobs()[0].value;
+        if after != before {
+            #[expect(clippy::cast_precision_loss, reason = "a percentage of at most 400")]
+            self.config.set_foliage_detail_scale(after as f32 / 100.0);
+        }
+        invalidation
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     fn supports_candidate_preparation(&self) -> bool {
         true
@@ -1781,12 +1955,13 @@ impl SceneContribution for CookedAssets {
         frame: &ContributionFrame,
         views: &[thrum_render::contribution::SecondaryViewFrame],
     ) {
+        let reference_height_px = self.config.foliage_reference_height_px();
         if let Some(live) = self.live_for(frame) {
             live.secondary_views.extend_from_slice(views);
             if let Some(pipelines) = &live.pipelines {
                 pipelines.stage_views(views);
                 if let Some(bound) = live.drawn() {
-                    pipelines.stage_secondary_foliage(bound, views);
+                    pipelines.stage_secondary_foliage(bound, views, reference_height_px);
                 }
             }
             live.sample_skins(frame);
@@ -1909,11 +2084,8 @@ impl SceneContribution for CookedAssets {
 
     fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         let budget = self.config.upload_budget;
-        // A recording that was never submitted must not be committed by a later submission.
         if let Some(live) = self.live.as_mut() {
-            live.tentative = None;
-            live.secondary_views.clear();
-            live.reset_skin_counters();
+            live.forget_unsubmitted();
         }
         let Some(live) = self
             .live
@@ -2072,7 +2244,9 @@ impl SceneContribution for CookedAssets {
         }
         live.tentative = Some(tentative);
         if let Some(bound) = live.drawn() {
-            live.draw_pipelines().stage_foliage(bound, frame, encoder);
+            let reference_px = self.config.foliage_reference_height_px();
+            live.draw_pipelines()
+                .stage_foliage(bound, frame, encoder, reference_px);
         }
         if live.secondary_count == 0 {
             live.sample_skins(frame);

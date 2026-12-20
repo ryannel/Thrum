@@ -3,6 +3,7 @@ mod foliage_casters;
 mod material_occlusion;
 mod material_reload;
 mod support;
+mod tier_dissolve;
 mod two_sided;
 mod two_sided_trace;
 

@@ -9,10 +9,14 @@ use glam::{Mat4, Vec3};
 use thrum_render::contribution::ShadowBounds;
 
 use super::Caster;
-use super::impostor::{impostor_admits, impostor_role};
-use super::select::{BandedPlants, CasterVolume, PlantHistory, StageView, sun_pass_runs};
+use super::impostor::impostor_role;
+use super::select::{
+    BandedPlants, CasterVolume, PlantHistory, StageView, TierFrame, sun_pass_runs,
+};
+use super::tier_fixture::{Ladder, geometry, impostor};
 use crate::foliage::{
-    DetailThresholds, FoliageDetailBand, FoliageInstance, RadialView, projected_height_px,
+    DEFAULT_CROSSOVER_FRACTION, DetailThresholds, FoliageDetailBand, FoliageInstance, RadialView,
+    foliage_cull_volume, projected_height_px,
 };
 
 const VIEWPORT_H: f32 = 720.0;
@@ -65,14 +69,10 @@ fn camera(eye: Vec3, yaw: f32, pitch: f32) -> Mat4 {
     ) * glam::camera::rh::view::look_at_mat4(eye, eye + forward, Vec3::Y)
 }
 
-fn view(m: Mat4, eye: Vec3) -> StageView {
-    StageView {
-        view_proj: m.to_cols_array_2d(),
-        radial: RadialView::new(m.to_cols_array_2d(), VIEWPORT_H, eye.to_array()),
-        bypass_culling: false,
-        pad: 0.0,
-    }
-}
+/// Tiers of each part's ladder: Full, Reduced, then the crown impostor.
+const FULL: usize = 0;
+const REDUCED: usize = 1;
+const IMPOSTOR: usize = 2;
 
 /// Pre-WP21 projected height: planar `clip.w`, infinite at or inside 0.05 m.
 fn planar_px(m: Mat4, pivot: Vec3, crown_m: f32) -> f32 {
@@ -88,29 +88,97 @@ fn planar_admits(band: FoliageDetailBand, px: f32) -> bool {
     px >= band.min_proj_px && px < band.max_proj_px
 }
 
+/// A stand of multi-part trees. Each part measures its own crown, so the parts are tiered
+/// as distinct plant IDs (one tier index refuses two crown references under one ID).
 struct Stand {
     plants: Vec<FoliageInstance>,
     boxes: Vec<Option<ShadowBounds>>,
+    parts: Vec<Vec<FoliageInstance>>,
+    ladder: Ladder,
 }
 
 impl Stand {
     fn new(plants: Vec<FoliageInstance>) -> Self {
         let boxes = plants.iter().map(tree_box).collect();
-        Self { plants, boxes }
+        let parts: Vec<Vec<FoliageInstance>> = (0..PARTS.len())
+            .map(|part| {
+                plants
+                    .iter()
+                    .map(|p| FoliageInstance {
+                        id: p.id * 4 + part as u64,
+                        ..*p
+                    })
+                    .collect()
+            })
+            .collect();
+        let batches: Vec<_> = parts
+            .iter()
+            .zip(PARTS)
+            .flat_map(|(plants, (crown, pivot))| {
+                [
+                    (
+                        plants.as_slice(),
+                        geometry(FoliageDetailBand::full(CANOPY, crown, pivot)),
+                    ),
+                    (
+                        plants.as_slice(),
+                        geometry(FoliageDetailBand::reduced(CANOPY, crown, pivot)),
+                    ),
+                    (plants.as_slice(), impostor(CANOPY, crown, pivot)),
+                ]
+            })
+            .collect();
+        let ladder = Ladder::new(&batches);
+        Self {
+            plants,
+            boxes,
+            parts,
+            ladder,
+        }
     }
 
-    fn part(
-        &self,
-        part: usize,
-        band: fn(DetailThresholds, f32, f32) -> FoliageDetailBand,
-    ) -> BandedPlants<'_> {
-        let (crown, pivot) = PARTS[part];
+    fn part(&self, part: usize, tier: usize) -> BandedPlants<'_> {
         BandedPlants {
-            plants: &self.plants,
+            plants: &self.parts[part],
             boxes: &self.boxes,
-            band: band(CANOPY, crown, pivot),
+            tiers: &self.ladder.tiers[part * 3 + tier],
             casts_shadows: true,
         }
+    }
+
+    fn frame(&self, m: Mat4, eye: Vec3) -> TierFrame<'_> {
+        self.ladder.frame(RadialView::new(
+            m.to_cols_array_2d(),
+            VIEWPORT_H,
+            eye.to_array(),
+        ))
+    }
+
+    fn view(&self, m: Mat4, eye: Vec3) -> StageView<'_> {
+        StageView {
+            cull: foliage_cull_volume(m.to_cols_array_2d(), [1280.0, 720.0]),
+            tiers: self.frame(m, eye),
+            bypass_culling: false,
+            pad: 0.0,
+        }
+    }
+
+    /// The crown impostor's role for plant `i`, as impostor staging decides it.
+    fn impostor(
+        &self,
+        v: StageView<'_>,
+        i: usize,
+        was_active: bool,
+        coarse: bool,
+    ) -> super::impostor::ImpostorRole {
+        let plant = self.ladder.tiers[2 * 3 + IMPOSTOR][i];
+        let cover = v.tiers.cover(plant, was_active);
+        impostor_role(
+            (!v.tiers.proj[plant.slot as usize].is_nan()).then_some(cover),
+            true,
+            coarse,
+        )
+        .expect("valid size")
     }
 
     fn pivot(&self, i: usize, part: usize) -> Vec3 {
@@ -127,18 +195,13 @@ impl Track {
     }
 
     /// Stage every part in `v`; returns, per part, (staged, camera-visible) instance counts.
-    fn stage(
-        &mut self,
-        stand: &Stand,
-        band: fn(DetailThresholds, f32, f32) -> FoliageDetailBand,
-        v: StageView,
-    ) -> Vec<(usize, u32)> {
+    fn stage(&mut self, stand: &Stand, tier: usize, v: StageView<'_>) -> Vec<(usize, u32)> {
         (0..PARTS.len())
             .map(|part| {
                 let mut pending = PlantHistory::new(stand.plants.len());
                 let s =
                     stand
-                        .part(part, band)
+                        .part(part, tier)
                         .select_main(v, true, true, &self.0[part], &mut pending);
                 self.0[part] = pending;
                 (s.instances.len(), s.visible)
@@ -204,8 +267,8 @@ fn foliage_radial_canopy_casters_hold_across_centimetre_steps_through_the_latera
         // Walking along -Z: the tree's planar depth is eye.z - tree.z.
         let eye = Vec3::new(0.0, EYE_Y, depth);
         let m = camera(eye, 0.0, 0.0);
-        let v = view(m, eye);
-        let staged = track.stage(&stand, FoliageDetailBand::full, v);
+        let v = stand.view(m, eye);
+        let staged = track.stage(&stand, FULL, v);
         let mut sun = 0;
         for (part, &(count, visible)) in staged.iter().enumerate() {
             assert_eq!(visible, 0, "depth {depth}: the canopy is off camera");
@@ -220,7 +283,7 @@ fn foliage_radial_canopy_casters_hold_across_centimetre_steps_through_the_latera
                 "depth {depth}: a lateral tree gained Full"
             );
             assert_eq!(count, 1, "depth {depth}: part {part} staged count");
-            let casters = &stand.part(part, FoliageDetailBand::full);
+            let casters = &stand.part(part, FULL);
             let mut pending = PlantHistory::new(stand.plants.len());
             let s = casters.select_main(v, true, false, &track.0[part], &mut pending);
             sun += sun_pass_runs(
@@ -269,9 +332,9 @@ fn foliage_radial_canopy_casters_keep_lateral_trees_out_of_full_near_the_plane()
     for cm in -20..=20 {
         let depth = cm as f32 * 0.01;
         let eye = Vec3::new(0.0, EYE_Y, depth);
-        let v = view(camera(eye, 0.0, 0.0), eye);
-        full.stage(&stand, FoliageDetailBand::full, v);
-        reduced.stage(&stand, FoliageDetailBand::reduced, v);
+        let v = stand.view(camera(eye, 0.0, 0.0), eye);
+        full.stage(&stand, FULL, v);
+        reduced.stage(&stand, REDUCED, v);
         for part in 0..PARTS.len() {
             for i in 1..stand.plants.len() {
                 assert!(
@@ -303,15 +366,13 @@ fn seeded() -> Stand {
             .plants
             .push(tree(100 + id, [r * angle.cos(), 0.0, r * angle.sin()]));
     }
-    stand.boxes = stand.plants.iter().map(tree_box).collect();
-    stand
+    Stand::new(std::mem::take(&mut stand.plants))
 }
 
 #[test]
 fn foliage_radial_canopy_casters_are_identical_across_camera_turns_at_a_fixed_eye() {
     let stand = seeded();
     let eye = Vec3::new(0.0, EYE_Y, 0.03);
-    let impostor_max = CANOPY.transition_high_px;
     let mut reference = None;
     let mut planar_counts = std::collections::BTreeSet::new();
     let mut turns = 0;
@@ -319,11 +380,11 @@ fn foliage_radial_canopy_casters_are_identical_across_camera_turns_at_a_fixed_ey
         for step in 0..48 {
             let yaw = step as f32 * 7.5_f32.to_radians();
             let m = camera(eye, yaw, pitch);
-            let v = view(m, eye);
+            let v = stand.view(m, eye);
             let mut selection = Vec::new();
-            for band in [FoliageDetailBand::full, FoliageDetailBand::reduced] {
+            for tier in [FULL, REDUCED] {
                 let mut track = Track::cold(PARTS.len(), stand.plants.len());
-                let counts = track.stage(&stand, band, v);
+                let counts = track.stage(&stand, tier, v);
                 for (part, history) in track.0.iter().enumerate() {
                     selection.push((history.admitted.clone(), counts[part].0));
                 }
@@ -332,15 +393,8 @@ fn foliage_radial_canopy_casters_are_identical_across_camera_turns_at_a_fixed_ey
             let crown = PARTS[2].0;
             let impostor: Vec<_> = (0..stand.plants.len())
                 .map(|i| {
-                    impostor_role(
-                        v.radial.and_then(|r| {
-                            r.projected_px((stand.pivot(i, 2)).to_array(), crown, 1.0)
-                        }),
-                        |px| impostor_admits(px, impostor_max, CANOPY.hysteresis_px, false),
-                        true,
-                        true,
-                    )
-                    .map(|role| (role.casts, role.coarse))
+                    let role = stand.impostor(v, i, false, true);
+                    (role.casts, role.coarse)
                 })
                 .collect();
             let planar = (0..stand.plants.len())
@@ -382,9 +436,10 @@ fn foliage_radial_canopy_casters_are_identical_across_camera_turns_at_a_fixed_ey
 #[test]
 fn foliage_radial_canopy_casters_hold_their_tier_across_centimetre_reversals() {
     // One tree behind the eye, so it is a Sun-only caster, its upper crown straddling the
-    // radial Full <-> Reduced boundary at 41.56 m.
+    // radial Full lower edge: the bottom of the Full <-> Reduced crossover, near 44.9 m.
     let (crown, pivot_y) = PARTS[2];
-    let boundary = crown * 0.5 * VIEWPORT_H / 30_f32.to_radians().tan() / CANOPY.full_px;
+    let edge_px = CANOPY.full_px * (1.0 - 0.5 * DEFAULT_CROSSOVER_FRACTION);
+    let boundary = crown * 0.5 * VIEWPORT_H / 30_f32.to_radians().tan() / edge_px;
     let stand = Stand::new(vec![tree(1, [0.0, EYE_Y - pivot_y, 0.0])]);
     let eye_at = |d: f32| Vec3::new(0.0, EYE_Y, -d);
     // Look away from the tree (along -Z) while stepping 5 cm toward and away from it.
@@ -411,9 +466,9 @@ fn foliage_radial_canopy_casters_hold_their_tier_across_centimetre_reversals() {
     let mut last_cold = None;
     for &d in &path {
         let eye = eye_at(d);
-        let v = view(camera(eye, 0.0, 0.0), eye);
-        let f = full.stage(&stand, FoliageDetailBand::full, v)[2];
-        let r = reduced.stage(&stand, FoliageDetailBand::reduced, v)[2];
+        let v = stand.view(camera(eye, 0.0, 0.0), eye);
+        let f = full.stage(&stand, FULL, v)[2];
+        let r = reduced.stage(&stand, REDUCED, v)[2];
         assert_eq!((f.1, r.1), (0, 0), "the tree is behind the eye");
         let (in_full, _) = tiers(&full, f.0);
         let (in_reduced, _) = tiers(&reduced, r.0);
@@ -425,7 +480,7 @@ fn foliage_radial_canopy_casters_hold_their_tier_across_centimetre_reversals() {
             full_changes += 1;
         }
         // Without retained hysteresis the same path chatters.
-        let cold = Track::cold(3, 1).stage(&stand, FoliageDetailBand::full, v)[2].0 > 0;
+        let cold = Track::cold(3, 1).stage(&stand, FULL, v)[2].0 > 0;
         if last_cold.replace(cold).is_some_and(|was| was != cold) {
             cold_changes += 1;
         }
@@ -445,31 +500,17 @@ fn foliage_radial_canopy_casters_hold_their_tier_across_centimetre_reversals() {
 fn foliage_radial_canopy_casters_hand_off_tiers_without_a_gap() {
     // Walk a Sun-only caster out from 20 m to 140 m and back in 5 cm steps; one radial size
     // drives Full, Reduced and a shadow-casting impostor, each with retained hysteresis.
-    let (crown, pivot_y) = PARTS[2];
+    let (_, pivot_y) = PARTS[2];
     let stand = Stand::new(vec![tree(1, [0.0, EYE_Y - pivot_y, 0.0])]);
     let (mut full, mut reduced) = (Track::cold(3, 1), Track::cold(3, 1));
     let mut impostor = false;
     let out = (0..=2400).map(|k| 20.0 + k as f32 * 0.05);
     for d in out.clone().chain(out.rev()) {
         let eye = Vec3::new(0.0, EYE_Y, -d);
-        let v = view(camera(eye, 0.0, 0.0), eye);
-        let f = full.stage(&stand, FoliageDetailBand::full, v)[2].0;
-        let r = reduced.stage(&stand, FoliageDetailBand::reduced, v)[2].0;
-        let role = impostor_role(
-            v.radial
-                .and_then(|x| x.projected_px([0.0, EYE_Y, 0.0], crown, 1.0)),
-            |px| {
-                impostor_admits(
-                    px,
-                    CANOPY.transition_high_px,
-                    CANOPY.hysteresis_px,
-                    impostor,
-                )
-            },
-            true,
-            false,
-        )
-        .expect("valid size");
+        let v = stand.view(camera(eye, 0.0, 0.0), eye);
+        let f = full.stage(&stand, FULL, v)[2].0;
+        let r = reduced.stage(&stand, REDUCED, v)[2].0;
+        let role = stand.impostor(v, 0, impostor, false);
         impostor = role.admitted;
         assert!(f + r > 0 || role.casts, "{d:.2} m: no tier casts");
     }
@@ -488,12 +529,15 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
         assert!(px.is_infinite(), "{offset} m");
         assert!(full.admits(px, false) && full.admits(px, true));
         assert!(!reduced.admits(px, false) && !reduced.admits(px, true));
-        assert!(!impostor_admits(
-            px,
-            CANOPY.transition_high_px,
-            CANOPY.hysteresis_px,
-            true
-        ));
+        let tiers = Stand::new(vec![tree(1, [0.0; 3])]);
+        let frame = TierFrame {
+            index: &tiers.ladder.index,
+            proj: &[px; 3],
+        };
+        for was in [false, true] {
+            let admitted = |tier: usize| frame.cover(tiers.ladder.tiers[tier][0], was).admitted;
+            assert!(admitted(FULL) && !admitted(REDUCED) && !admitted(IMPOSTOR));
+        }
     }
     assert!(near(0.051).expect("finite").is_finite());
     // The radial size of a pivot behind the eye matches the same distance in front.
@@ -525,13 +569,15 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
     for band in [full, reduced] {
         assert!(!band.admits(f32::NAN, false) && !band.admits(f32::NAN, true));
     }
-    assert!(!impostor_admits(
-        f32::NAN,
-        CANOPY.transition_high_px,
-        CANOPY.hysteresis_px,
-        true
-    ));
-    assert_eq!(impostor_role(None, |_| true, true, true), None);
+    let tiers = Stand::new(vec![tree(1, [0.0; 3])]);
+    let frame = TierFrame {
+        index: &tiers.ladder.index,
+        proj: &[f32::NAN; 3],
+    };
+    for tier in [FULL, REDUCED, IMPOSTOR] {
+        assert!(!frame.cover(tiers.ladder.tiers[tier][0], true).admitted);
+    }
+    assert_eq!(impostor_role(None, true, true), None);
     // A bare matrix recovers its eye: the same size as the declared one.
     let px = projected_height_px(m, VIEWPORT_H, [4.0, 2.0, -7.0], 1.0, 1.0);
     let declared = radial
@@ -543,9 +589,9 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
     );
     // An invalid view stages nothing, even a plant at the eye.
     let stand = Stand::new(vec![tree(1, [0.0, EYE_Y - PARTS[0].1, 0.0])]);
-    let mut v = view(Mat4::from_cols_array_2d(&m), eye);
-    v.radial = None;
-    let staged = Track::cold(3, 1).stage(&stand, FoliageDetailBand::full, v);
+    let mut v = stand.view(Mat4::from_cols_array_2d(&m), eye);
+    v.tiers = stand.ladder.frame(None);
+    let staged = Track::cold(3, 1).stage(&stand, FULL, v);
     assert!(staged.iter().all(|&(n, _)| n == 0));
 }
 

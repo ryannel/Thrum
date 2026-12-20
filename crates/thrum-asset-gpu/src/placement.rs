@@ -73,6 +73,8 @@ pub struct MeshPlacement {
     pub casts_shadows: bool,
     pub(crate) foliage: Option<crate::FoliageBatch>,
     pub(crate) foliage_detail: Option<crate::FoliageDetailBand>,
+    pub(crate) foliage_crossover_px: Option<f32>,
+    pub(crate) foliage_dispersion: Option<f32>,
     /// The first turn that named no rotation, kept for [`crate::CookedAssets::new`] to refuse by
     /// name; the transform is left as it was before that turn.
     refused_turn: Option<([f32; 3], f32)>,
@@ -96,6 +98,8 @@ impl MeshPlacement {
             casts_shadows: true,
             foliage: None,
             foliage_detail: None,
+            foliage_crossover_px: None,
+            foliage_dispersion: None,
             refused_turn: None,
         }
     }
@@ -235,6 +239,30 @@ impl MeshPlacement {
         self
     }
 
+    /// Width in projected pixels of the dissolve between this banded placement and the next
+    /// coarser geometry band of the same plants, centred on this band's `min_proj_px`. The
+    /// default is [`crate::DEFAULT_CROSSOVER_FRACTION`] of that size. A crossover into a crown
+    /// impostor follows the impostor's `transition_band_px` instead. Co-tier placements over the
+    /// same plants use the widest width any of them names. A negative or non-finite width is
+    /// refused when the cooked contribution is created.
+    #[must_use]
+    pub fn foliage_crossover_px(mut self, width_px: f32) -> Self {
+        self.foliage_crossover_px = Some(width_px);
+        self
+    }
+
+    /// Spread of this placement's outer cutoff between plants, as a fraction of its band's
+    /// `min_proj_px`, when no coarser tier draws the same plants: each plant ID moves its cutoff
+    /// by a fixed amount within `±fraction`, so an even stand thins one plant at a time rather
+    /// than along a ring. The default is [`crate::DEFAULT_DISPERSION`]; 0 gives every plant the
+    /// same cutoff. A fraction outside `[0, 1)` is refused when the cooked contribution is
+    /// created.
+    #[must_use]
+    pub fn foliage_dispersion(mut self, fraction: f32) -> Self {
+        self.foliage_dispersion = Some(fraction);
+        self
+    }
+
     /// Refuse a transform that is not rigid with one uniform positive scale.
     pub(crate) fn check(&self, index: usize) -> Result<(), PlacementError> {
         let refuse = |fault| {
@@ -256,6 +284,16 @@ impl MeshPlacement {
         }
         if !(0.0..=1.0).contains(&self.occlusion) {
             return refuse(PlacementFault::Occlusion(self.occlusion));
+        }
+        if let Some(width) = self.foliage_crossover_px
+            && !(width.is_finite() && width >= 0.0)
+        {
+            return refuse(PlacementFault::FoliageCrossover(width));
+        }
+        if let Some(fraction) = self.foliage_dispersion
+            && !(fraction.is_finite() && (0.0..1.0).contains(&fraction))
+        {
+            return refuse(PlacementFault::FoliageDispersion(fraction));
         }
         if let Some((axis, degrees)) = self.refused_turn {
             return refuse(PlacementFault::NoTurn(axis, degrees));
@@ -352,6 +390,15 @@ pub enum PlacementFault {
     InvalidFoliage,
     /// Supply an invertible rigid transform.
     NotInvertible,
+    /// Supply a finite, positive foliage detail scale.
+    FoliageDetailScale(f32),
+    /// Supply a finite, nonnegative crossover width, or an impostor transition band whose low
+    /// edge is finite, nonnegative and at most its high edge.
+    FoliageCrossover(f32),
+    /// Supply a dispersion fraction within `[0, 1)`.
+    FoliageDispersion(f32),
+    /// Give every banded geometry placement of this plant ID the same crown height and pivot.
+    CrownReference(u64),
 }
 
 /// `value > limit`, false for NaN: the check accepts only what it can order.
@@ -469,6 +516,34 @@ impl fmt::Display for PlacementError {
             }
             PlacementFault::NotInvertible => {
                 f.write_str("has a transform with no representable inverse")
+            }
+            PlacementFault::FoliageDetailScale(scale) => {
+                return write!(
+                    f,
+                    "is drawn with foliage detail scale {scale}; supply a finite, positive scale"
+                );
+            }
+            PlacementFault::FoliageCrossover(value) => {
+                return write!(
+                    f,
+                    "has foliage crossover {value} px; supply a finite, nonnegative width, and an \
+                     impostor transition band whose low edge is finite, nonnegative and at most \
+                     its high edge"
+                );
+            }
+            PlacementFault::FoliageDispersion(value) => {
+                return write!(
+                    f,
+                    "has foliage dispersion {value}; supply a fraction within [0, 1)"
+                );
+            }
+            PlacementFault::CrownReference(id) => {
+                return write!(
+                    f,
+                    "bands plant {id} with a crown height or pivot another banded placement of \
+                     the same plant does not share; give every detail band of one plant the same \
+                     crown reference"
+                );
             }
         }?;
         f.write_str(

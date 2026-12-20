@@ -48,6 +48,9 @@ struct VertexOutput {
     @location(4) clip_delta: vec4<f32>,
     @location(5) @interpolate(flat) history_valid: u32,
     @location(6) current_clip: vec4<f32>,
+    // Contributed foliage's coverage interval [lo, hi) of the steady screen noise
+    // (`plant_dissolve.wgsl`); read only when `scene_plant_dissolve` is set.
+    @location(8) @interpolate(flat) plant_cover: vec2<f32>,
 }
 // Direct draws read the physical slot; compacted draws fetch it from the
 // camera-visible list. History always uses the physical slot.
@@ -533,12 +536,16 @@ fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: v
 // their authored normal and do not reject coverage.
 override scene_two_sided_material: bool = false;
 override scene_alpha_cutoff: f32 = 0.0;
+// Contributed foliage's tier dissolve: discard outside the fragment's coverage interval
+// before any material read, so a crossover shades each pixel with exactly one tier.
+override scene_plant_dissolve: bool = false;
 
 fn read_surface_material(input: VertexOutput) -> MaterialRecord {
     return materials[input.material];
 }
 
 fn shade(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shadowed: bool) -> vec4<f32> {
+    if scene_plant_dissolve && plant_dissolved(input.position.xy, input.plant_cover) { discard; }
     return shade_material(input, receiver, front_facing, shadowed,
         read_surface_material(input), normalize(input.normal));
 }

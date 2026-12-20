@@ -323,6 +323,9 @@ for yaw in [-0.15_f32, -0.3, -0.45] {
     assert_eq!(mismatch, 0, "yaw {yaw}: normal selection must reproduce the bypassed shadow");
 }
 
+// VEGETATION WP19: complementary tier dissolve, coarse impostor casting and terminal root-sink.
+super::tier_dissolve::prove(&caps, &device, &queue);
+
 if let Some(dir) = std::env::var_os("THRUM_FOLIAGE_CASTER_DUMP") {
     report.push(format!("camera edge root x = {edge:.2}, caster edge root x = {caster:.2}"));
     std::fs::write(Path::new(&dir).join("report.txt"), report.join("\n") + "\n").expect("report");

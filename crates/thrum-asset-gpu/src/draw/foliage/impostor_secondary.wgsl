@@ -1,6 +1,7 @@
 // Secondary-view fragment entries for octahedral impostors (e.g. water basin mirrors).
 
 @fragment fn impostor_secondary_fragment(input: ImpostorVarying) -> SecondaryOpaqueOutput {
+    if plant_dissolved(input.position.xy, unpack2x16unorm(input.view_indices.w)) { discard; }
     let surf = impostor_evaluate(input);
     let cutoff = max(input.phase_flags.z, impostor_table.current_wind.w);
     if surf.coverage < cutoff { discard; }
@@ -12,6 +13,7 @@
 }
 
 @fragment fn impostor_secondary_shadowed_fragment(input: ImpostorVarying) -> SecondaryOpaqueOutput {
+    if plant_dissolved(input.position.xy, unpack2x16unorm(input.view_indices.w)) { discard; }
     let surf = impostor_evaluate(input);
     let cutoff = max(input.phase_flags.z, impostor_table.current_wind.w);
     if surf.coverage < cutoff { discard; }

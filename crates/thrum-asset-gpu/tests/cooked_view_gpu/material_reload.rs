@@ -97,7 +97,7 @@ impl Fixture {
                 surface: None,
             },
             World,
-            Source(view),
+            Source(view, super::support::LIGHT),
             scene,
             EXPOSURE,
         ))

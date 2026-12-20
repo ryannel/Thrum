@@ -127,7 +127,7 @@ impl SceneContribution for PipelineFault {
                 surface: Some(profile),
             },
             World,
-            Source(eye),
+            Source(eye, LIGHT),
             scene,
             1.0,
         ))

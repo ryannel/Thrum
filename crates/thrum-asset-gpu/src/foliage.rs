@@ -4,19 +4,24 @@
 mod atlas;
 mod lod;
 mod placement;
+mod tiers;
 
 pub use atlas::{
     CrownView, CrownViewTable, CrownViewTableError, MAX_CROWN_VIEWS, select_octahedral_triangle,
 };
-pub(crate) use lod::RadialView;
 pub use lod::{
     CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageDetailBand, FoliageViewDraws,
     FoliageWind, projected_height_px, select_detail,
 };
+pub(crate) use lod::{RadialView, foliage_cull_volume};
 pub use placement::{
     DerivedPlant, DerivedStand, ExclusionBand, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS,
     PlantKind, PlantingSample, SeededStandConfig, derive_placements, plant_phase,
     wind_displacement_bound,
+};
+pub(crate) use tiers::{Cover, PlantTier, TierFault, TierIndex, TierSource, check_transition_band};
+pub use tiers::{
+    DEFAULT_CROSSOVER_FRACTION, DEFAULT_DISPERSION, FOLIAGE_REFERENCE_HEIGHT_PX, TERMINAL_FADE,
 };
 
 /// A stable planting with its origin at the root, in world metres.
@@ -81,6 +86,12 @@ pub struct FoliageDraws {
     pub sun_casters: u64,
     /// Instances drawn in both reduced geometry and impostor inside the transition overlap band.
     pub transition_overlap: u64,
+    /// Main-view geometry instances sinking into their roots as they leave their outermost
+    /// detail tier (WP19).
+    pub terminal_fading: u64,
+    /// Vertical pixels of the reference view every detail band was measured against this frame:
+    /// 720 × the foliage detail scale, whatever the render extent.
+    pub reference_height_px: f32,
     /// Resident GPU texture bytes for leased crown impostor atlases (counted once per atlas).
     pub resident_atlas_bytes: u64,
     /// Per-slot foliage draws submitted to active secondary views (such as water mirrors).

@@ -76,6 +76,7 @@ pub(crate) struct Bound {
     ground: RefCell<(crate::ground::GroundSelector, crate::ground::GroundHistory)>,
     foliage: Vec<foliage::Batch>,
     impostors: Vec<foliage::impostor::BoundImpostorBatch>,
+    tiers: foliage::Tiers,
     resident_atlas_bytes: u64,
     pub(crate) shadow_bounds: Option<ShadowBounds>,
     volume: Option<(wgpu::BindGroup, wgpu::Buffer)>,
@@ -1063,8 +1064,9 @@ impl Pipelines {
             .as_ref()
             .zip(volume)
             .map(|((_, texture), placement)| self.bind_volume(texture, placement));
-        let (impostors, resident_atlas_bytes) =
+        let (mut impostors, resident_atlas_bytes) =
             self.bind_impostors(set, config, &foliage, &mut shadow_bounds);
+        let tiers = foliage::Tiers::bind(&mut foliage, &mut impostors);
         Bound {
             skins: self.bind_skins(set, skinned),
             meshes,
@@ -1077,6 +1079,7 @@ impl Pipelines {
             ground: RefCell::default(),
             foliage,
             impostors,
+            tiers,
             resident_atlas_bytes,
             shadow_bounds,
             volume,
@@ -1354,15 +1357,19 @@ impl Pipelines {
         bound: &Bound,
         frame: &ContributionFrame,
         encoder: &mut wgpu::CommandEncoder,
+        reference_height_px: f32,
     ) {
         let live_wind = self.foliage_wind.as_ref().map(crate::FoliageWind::get);
         let bypass = self.foliage_culling_bypassed;
-        for batch in &bound.foliage {
-            batch.stage(&self.queue, frame, live_wind, bypass);
-        }
-        for batch in &bound.impostors {
-            batch.stage(&self.queue, frame, live_wind, bypass);
-        }
+        bound.tiers.project_main(frame, reference_height_px);
+        bound.tiers.with_main(|tiers| {
+            for batch in &bound.foliage {
+                batch.stage(&self.queue, frame, tiers, live_wind, bypass);
+            }
+            for batch in &bound.impostors {
+                batch.stage(&self.queue, frame, tiers, live_wind, bypass);
+            }
+        });
         if let Some(pipelines) = &self.foliage {
             pipelines.stage_coverage(
                 encoder,
@@ -1379,15 +1386,19 @@ impl Pipelines {
         &self,
         bound: &Bound,
         views: &[thrum_render::contribution::SecondaryViewFrame],
+        reference_height_px: f32,
     ) {
         let live_wind = self.foliage_wind.as_ref().map(crate::FoliageWind::get);
         let bypass = self.foliage_culling_bypassed;
-        for batch in &bound.foliage {
-            batch.stage_secondary(&self.queue, views, live_wind, bypass);
-        }
-        for batch in &bound.impostors {
-            batch.stage_secondary(&self.queue, views, live_wind, bypass);
-        }
+        bound.tiers.project_secondary(views, reference_height_px);
+        bound.tiers.with_secondary(|tiers| {
+            for batch in &bound.foliage {
+                batch.stage_secondary(&self.queue, views, tiers, live_wind, bypass);
+            }
+            for batch in &bound.impostors {
+                batch.stage_secondary(&self.queue, views, tiers, live_wind, bypass);
+            }
+        });
     }
 
     pub(crate) fn foliage_observation(
@@ -1403,6 +1414,7 @@ impl Pipelines {
             sun: geom_sun + imp_sun,
             impostor_sun: imp_sun,
             resident_atlas_bytes: bound.resident_atlas_bytes,
+            reference_height_px: bound.tiers.reference_height_px(),
             ..Default::default()
         };
         for batch in &bound.foliage {

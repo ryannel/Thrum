@@ -695,6 +695,27 @@ A distant object's representation baked from directions on an octahedral map. Th
 
 Proposed: the planner chose the established rendering term.
 
+### Tier dissolve
+
+The continuous hand-over between two detail tiers of one plant, such as Full and Reduced geometry or
+geometry and its crown impostor. Across a crossover each tier keeps a complementary share of a steady
+screen-pixel noise, so every pixel is drawn by exactly one tier and the blend moves smoothly with the
+plant's projected size. Defined in [the vegetation design](VEGETATION/DESIGN.md#continuous-terminal-root-sink-and-complementary-tier-dissolve-wp19).
+
+- **Source** — the field's dithered (screen-door) LOD cross-fade.
+
+Proposed: the builder chose the name (VEGETATION WP19).
+
+### Terminal root-sink
+
+How a plant leaves its last detail tier: below a cutoff dispersed by plant ID it sinks into its root over a
+short range of projected size, instead of switching off in one frame. Defined in
+[the vegetation design](VEGETATION/DESIGN.md#continuous-terminal-root-sink-and-complementary-tier-dissolve-wp19).
+
+- **Source** — the module design's term.
+
+Proposed: the builder chose the name (VEGETATION WP19).
+
 ### Skinning
 
 Deforming a mesh's vertices with weighted joint transforms from a skeleton pose. The animal's movement through the world and its choice of activity are separate from skinning. [Blender glTF exporter](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html).
