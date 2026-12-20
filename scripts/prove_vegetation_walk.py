@@ -209,6 +209,8 @@ def realtime_metrics(source, target):
             'first_drops': drops[:8], 'tuft_main': {'min': min(tuft), 'max': max(tuft)},
             'falls': falls, 'holds': hold_counts(series),
             'terminal_fading_max': max(w.get('terminal_fading', 0) for _, _, w in series),
+            'sun_double_casts_max': max(w.get('sun_double_casts', 0) for _, _, w in series),
+            'sun_double_cast_frames': sum(1 for _, _, w in series if w.get('sun_double_casts', 0)),
             'transition_overlap_max': max(w.get('transition_overlap', 0) for _, _, w in series)}
 
 
@@ -218,6 +220,7 @@ def fixed_row(source):
     walk = veg.get('walk') or {}
     return {'main': counts(walk, 'main'), 'sun': counts(walk, 'sun'), 'mirror': counts(walk, 'mirror'),
             'fading': counts(walk, 'fading'), 'whole_drops': walk.get('whole_drops'),
+            'sun_double_casts': walk.get('sun_double_casts'),
             'reference_height_px': walk.get('reference_height_px'),
             'draws': veg.get('draws'), 'mirrors': veg.get('submitted_mirrors'),
             'identity': read(source / 'wp20-identity.json')}

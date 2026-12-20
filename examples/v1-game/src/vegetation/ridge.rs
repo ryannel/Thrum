@@ -636,10 +636,13 @@ fn populate_walk(
     let stand = impostors.len();
     populate_far_canopy(impostors, spruce_table, fir_table, initial_wind);
     for batch in &mut impostors[stand..] {
-        let height = batch.view_table.crown_height_m();
+        let (pivot, half) = (
+            batch.view_table.pivot_m,
+            batch.view_table.max_half_extent_m(),
+        );
         batch
             .instances
-            .retain(|plant| clear_of_mirror(plant, height));
+            .retain(|plant| impostor_clear_of_mirror(plant, pivot, half));
     }
     super::walk::populate(draws, initial_wind);
     super::walk::register(draws, impostors);
@@ -837,28 +840,30 @@ fn push_tree_batches(
     });
 }
 
+/// A far-canopy impostor clear of the basin mirror's render-scale border (see
+/// [`super::walk::clear_of_mirror_border`]). Its culling box is the engine's impostor rest box, a
+/// cube of half-size `sqrt(2) * 1.35 * half_extent * scale` about the placed crown pivot (the
+/// crown billboard radius is 1.35), floored at the root.
+fn impostor_clear_of_mirror(plant: &FoliageInstance, pivot: [f32; 3], half_extent: f32) -> bool {
+    let r = std::f32::consts::SQRT_2 * 1.35 * half_extent * plant.scale;
+    let [c, _] = super::walk::placed_box(plant, [pivot, pivot]);
+    super::walk::clear_of_mirror_border([
+        [c[0] - r, (c[1] - r).min(plant.root[1]), c[2] - r],
+        [c[0] + r, c[1] + r, c[2] + r],
+    ])
+}
+
 /// VEGETATION WP20: one cell of planted trees in three tiers. Full is wood and needle geometry
 /// above [`super::walk::TREE_FULL_PX`], Reduced is wood and cutout sprays down to the impostor
 /// band, and the impostor holds the crown below it, as in [`push_tree_batches`].
-/// A walk tree clear of the basin mirror's render-scale border (see
-/// [`super::walk::clear_of_mirror_border`]), its box bounded by a crown `height` tall at scale 1.
-fn clear_of_mirror(plant: &FoliageInstance, height: f32) -> bool {
-    let tall = height * plant.scale;
-    super::walk::clear_of_mirror_border(plant.root, 0.4f32.mul_add(tall, 1.0), tall + 1.0)
-}
-
 fn push_walk_tree_batches(
     draws: &mut Vec<MeshPlacement>,
     impostors: &mut Vec<CrownImpostorBatch>,
     crown: &str,
     table: &Arc<CrownViewTable>,
-    mut instances: Vec<FoliageInstance>,
+    instances: Vec<FoliageInstance>,
     initial_wind: [f32; 2],
 ) {
-    instances.retain(|plant| clear_of_mirror(plant, table.crown_height_m()));
-    if instances.is_empty() {
-        return;
-    }
     let thresholds = STAND_THRESHOLDS;
     let colour = if crown == "shoulder-fir" {
         [0.96, 0.99, 0.94, 1.0]

@@ -53,83 +53,133 @@ const SHRUB_REDUCED: FoliageDetailBand = FoliageDetailBand {
     max_proj_px: 110.0,
     ..SHRUB_FULL
 };
-/// Generous lateral reach and height of a tuft and a shrub at scale 1, wind pad included, for
-/// [`clear_of_mirror_border`].
-const TUFT_SIZE: [f32; 2] = [0.4, 0.7];
-const SHRUB_SIZE: [f32; 2] = [0.8, 1.3];
+/// Local bounds (`[min, max]`, the positions' box the engine culls by) of the tuft mesh and of
+/// both shrub tiers' meshes, from their glTF accessors (`meshes/grass`, `meshes/woodland-fern`,
+/// `meshes/fern`).
+const TUFT_BOXES: &[[[f32; 3]; 2]] = &[[
+    [-0.538_648, 0.0, -0.566_548],
+    [0.532_935, 0.512_07, 0.575_981],
+]];
+const SHRUB_BOXES: &[[[f32; 3]; 2]] = &[
+    [
+        [-0.546_287, 0.0, -0.601_03],
+        [0.737_34, 0.478_721, 0.484_161],
+    ],
+    [
+        [-0.800_887, 0.0, -0.706_536],
+        [1.110_475, 0.731_32, 0.857_831],
+    ],
+];
 
-/// Route seconds of every pose the proof compares across render scales with the basin mirror
-/// active: the start, mid and bank fixed poses, and the bank hold where the stepped arm first
-/// leaves 100%. Facing back (the back and home holds) the eye sees no basin and the mirror is off.
-const MATCHED_SECONDS: [f64; 3] = [0.5, 3.5, 7.0];
+/// The engine's lateral wind pad for a held wind (`wind_displacement_bound`): 0.07 m per m/s up
+/// to 12 m/s, plus 5 mm.
+fn wind_pad(wind: [f32; 2]) -> f32 {
+    0.07f32.mul_add(wind[0].hypot(wind[1]).min(12.0), 0.005)
+}
 
-/// True when no pose the proof compares could see the plant's box flip across the basin
+/// Every pose the proof compares across render scales with the basin mirror active, with its
+/// wind: the start, mid and bank fixed poses in still air, and the bank hold, where the stepped
+/// walk first leaves 100%, in crosswind. Facing back (the back and home holds) the eye sees no
+/// basin and the mirror is off.
+const MATCHED: [(f64, [f32; 2]); 4] = [
+    (0.5, [0.0, 0.0]),
+    (3.5, [0.0, 0.0]),
+    (7.0, [0.0, 0.0]),
+    (7.0, [9.5, 2.5]),
+];
+
+/// Slack around a reproduced culling box, for rounding in the bounds above and the cook.
+const BOX_SLACK_M: f32 = 0.02;
+
+/// World box (`[min, max]`) of a local box placed like a foliage instance, as the engine bounds
+/// it: the axis-aligned box of the eight transformed corners.
+pub(crate) fn placed_box(plant: &FoliageInstance, local: [[f32; 3]; 2]) -> [[f32; 3]; 2] {
+    let model = MeshPlacement::new("", "")
+        .scale(plant.scale)
+        .yaw_degrees(plant.yaw_degrees)
+        .at(plant.root)
+        .transform;
+    let mut out = [[f32::INFINITY; 3], [f32::NEG_INFINITY; 3]];
+    for corner in 0..8_usize {
+        let p: [f32; 3] = std::array::from_fn(|i| local[corner >> i & 1][i]);
+        for (row, value) in (0..3).map(|r| {
+            let column = |c: usize| model[c][r];
+            (
+                r,
+                column(0).mul_add(
+                    p[0],
+                    column(1).mul_add(p[1], column(2).mul_add(p[2], column(3))),
+                ),
+            )
+        }) {
+            out[0][row] = out[0][row].min(value);
+            out[1][row] = out[1][row].max(value);
+        }
+    }
+    out
+}
+
+/// True when no pose the proof compares could see the plant's culling box flip across the basin
 /// mirror's side planes between render scales.
 ///
 /// `WATERS` builds the mirror camera with the render extent's aspect, which `RenderScale`
 /// rounds (858x482 at 67%, 0.13% wider than 16:9), so the mirror's side planes sit a sliver
 /// further out at 67%. A plant whose culling box edge lies in that sliver is reflected at one
-/// scale and not the other; the proving ground keeps its plants clear of it. `reach_m` and
-/// `height_m` bound the plant's padded culling box from its root; the plant is kept unless the
-/// tangent range between its root column and that bound overlaps the sliver at some pose.
-pub(crate) fn clear_of_mirror_border(root: [f32; 3], reach_m: f32, height_m: f32) -> bool {
+/// scale and not the other; the proving ground keeps its plants clear of it. `rest` is the
+/// plant's unpadded culling box (`[min, max]`); each pose pads it by its wind, and the plant is
+/// kept unless the box's extreme tangent toward a side plane, within the slack, can lie in the
+/// sliver at some pose.
+pub(crate) fn clear_of_mirror_border(rest: [[f32; 3]; 2]) -> bool {
     // Mirror half-height tangent: WATERS widens the main view's by 1.25; the foliage cull pads
     // the clip volume by 1/160 per axis.
     let half_v = 1.25 * (FOV_DEGREES.to_radians() * 0.5).tan() * (1.0 + 1.0 / 160.0);
     let edges = [1280.0_f32 / 720.0, 858.0 / 482.0].map(|aspect| aspect * half_v);
     let (lo, hi) = (
-        edges[0].min(edges[1]) - 0.004,
-        edges[0].max(edges[1]) + 0.004,
+        edges[0].min(edges[1]) - 0.002,
+        edges[0].max(edges[1]) + 0.002,
     );
-    MATCHED_SECONDS.iter().all(|&at| {
+    MATCHED.iter().all(|&(at, wind)| {
         let (eye, pitch, yaw) = route(at);
         let level = super::ridge::BASIN_LEVEL_M;
         let mirror_eye = [eye[0], 2.0f32.mul_add(level, -eye[1]), eye[2]];
         let (sy, cy) = yaw.sin_cos();
         let (sp, cp) = pitch.sin_cos();
-        // The mirror looks along the reflected forward; its side planes stay vertical.
+        // The mirror looks along the reflected forward, with no roll.
         let forward = [sy * cp, -sp, -cy * cp];
         let lateral = [cy, 0.0, sy];
-        let tangent = |p: [f32; 3]| {
-            let d = [
-                p[0] - mirror_eye[0],
-                p[1] - mirror_eye[1],
-                p[2] - mirror_eye[2],
-            ];
-            let depth = d[0].mul_add(forward[0], d[1].mul_add(forward[1], d[2] * forward[2]));
-            (depth, d[0].mul_add(lateral[0], d[2] * lateral[2]))
-        };
-        let column = [root, [root[0], root[1] + height_m, root[2]]];
-        let mut corners = Vec::with_capacity(8);
-        for dx in [-reach_m, reach_m] {
-            for dz in [-reach_m, reach_m] {
-                for y in [root[1], root[1] + height_m] {
-                    corners.push([root[0] + dx, y, root[2] + dz]);
-                }
-            }
-        }
         // Only the part in front of the eye projects; toward the eye plane a box's tangent
         // grows without bound, so its corners in front bound the extremes.
-        let ratios = |points: &[[f32; 3]]| {
-            points
-                .iter()
-                .map(|&p| tangent(p))
-                .filter(|&(depth, _)| depth > 0.05)
-                .fold(None, |range: Option<(f32, f32)>, (depth, x)| {
-                    let t = x / depth;
-                    Some(range.map_or((t, t), |(a, b)| (a.min(t), b.max(t))))
-                })
+        let range = |grow: f32| {
+            let pad = wind_pad(wind) + grow;
+            let [lo_c, hi_c] = rest;
+            let lo_c = [lo_c[0] - pad, lo_c[1] - grow, lo_c[2] - pad];
+            let hi_c = [hi_c[0] + pad, hi_c[1] + grow, hi_c[2] + pad];
+            let mut range: Option<(f32, f32)> = None;
+            for corner in 0..8_usize {
+                let p: [f32; 3] = std::array::from_fn(|i| {
+                    if corner >> i & 1 == 0 {
+                        lo_c[i]
+                    } else {
+                        hi_c[i]
+                    }
+                });
+                let d: [f32; 3] = std::array::from_fn(|i| p[i] - mirror_eye[i]);
+                let depth = d[0].mul_add(forward[0], d[1].mul_add(forward[1], d[2] * forward[2]));
+                if depth > 0.05 {
+                    let t = d[0].mul_add(lateral[0], d[2] * lateral[2]) / depth;
+                    range = Some(range.map_or((t, t), |(a, b)| (a.min(t), b.max(t))));
+                }
+            }
+            range
         };
-        let Some((box_min, box_max)) = ratios(&corners) else {
+        let Some((out_min, out_max)) = range(BOX_SLACK_M) else {
             return true;
         };
-        // A root column behind the eye bounds nothing: the true extreme may lie anywhere out to
-        // the box's own.
-        let (root_min, root_max) = ratios(&column).unwrap_or((f32::INFINITY, f32::NEG_INFINITY));
-        // The true box's inner extreme toward each side plane lies between the bound's and the
-        // root column's.
+        // An inner box behind the eye bounds nothing: the true extreme may lie anywhere out to
+        // the outer box's.
+        let (in_min, in_max) = range(-BOX_SLACK_M).unwrap_or((f32::INFINITY, f32::NEG_INFINITY));
         let sliver = |a: f32, b: f32| a.min(b) <= hi && a.max(b) >= lo;
-        !(sliver(box_min, root_min) || sliver(-box_max, -root_max))
+        !(sliver(out_min, in_min) || sliver(-out_max, -in_max))
     })
 }
 
@@ -256,7 +306,7 @@ fn scatter(
     [x0, x1, z0, z1]: [f32; 4],
     spacing: f32,
     scale: [f32; 2],
-    [reach_m, height_m]: [f32; 2],
+    boxes: &[[[f32; 3]; 2]],
 ) -> Vec<FoliageInstance> {
     let (nx, nz) = (
         ((x1 - x0) / spacing) as usize,
@@ -278,16 +328,18 @@ fn scatter(
             if in_bed && y < super::ridge::BASIN_LEVEL_M + 0.06 {
                 continue;
             }
-            let scale = (scale[1] - scale[0]).mul_add(unit(seed ^ 0x5C), scale[0]);
-            if !clear_of_mirror_border([x, y, z], reach_m * scale, height_m * scale) {
-                continue;
-            }
-            plants.push(FoliageInstance {
+            let plant = FoliageInstance {
                 id: seed,
                 root: [x, y, z],
-                scale,
+                scale: (scale[1] - scale[0]).mul_add(unit(seed ^ 0x5C), scale[0]),
                 yaw_degrees: 360.0 * unit(seed ^ 0x3F),
-            });
+            };
+            if boxes
+                .iter()
+                .all(|&local| clear_of_mirror_border(placed_box(&plant, local)))
+            {
+                plants.push(plant);
+            }
         }
     }
     plants
@@ -343,8 +395,8 @@ fn cells(
 
 /// Add the walk's banded tufts and two-tier shrubs, on the bank and round the pond.
 pub(crate) fn populate(draws: &mut Vec<MeshPlacement>, wind: [f32; 2]) {
-    let tufts = scatter(1, [12.0, 48.0, -30.0, 12.0], 0.4, [0.42, 0.58], TUFT_SIZE);
-    let shrubs = scatter(2, [8.0, 50.0, -30.0, 12.0], 2.3, [0.85, 1.3], SHRUB_SIZE);
+    let tufts = scatter(1, [12.0, 48.0, -30.0, 12.0], 0.4, [0.42, 0.58], TUFT_BOXES);
+    let shrubs = scatter(2, [8.0, 50.0, -30.0, 12.0], 2.3, [0.85, 1.3], SHRUB_BOXES);
     draws.extend(banded(
         "meshes/grass",
         "textures/needles",
@@ -475,8 +527,8 @@ mod tests {
             assert!(pitch.abs() < 0.3 && yaw.abs() <= std::f32::consts::PI);
             assert!(eye[1] > super::super::ridge::BASIN_LEVEL_M + 1.0);
         }
-        let tufts = scatter(1, [12.0, 48.0, -30.0, 12.0], 0.4, [0.42, 0.58], TUFT_SIZE);
-        let shrubs = scatter(2, [8.0, 50.0, -30.0, 12.0], 2.3, [0.85, 1.3], SHRUB_SIZE);
+        let tufts = scatter(1, [12.0, 48.0, -30.0, 12.0], 0.4, [0.42, 0.58], TUFT_BOXES);
+        let shrubs = scatter(2, [8.0, 50.0, -30.0, 12.0], 2.3, [0.85, 1.3], SHRUB_BOXES);
         assert!(
             tufts.len() > 3000 && shrubs.len() > 180,
             "{} {}",
