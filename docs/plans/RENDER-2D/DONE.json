@@ -1259,7 +1259,7 @@
     {
       "id": "WP15",
       "name": "A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's shader uniforms set from script and its TIME, with what a Rust SDK adds: a misspelt value or a value of the wrong type is a compile error in the game. A value set in a picture is in that picture's pixels, and setting one compiles and creates nothing.",
       "items": [
         {
@@ -1267,10 +1267,10 @@
           "statement": "With no device. A shader file whose Inputs struct has an f32, a vec2, a vec3 and a vec4 field passes thrum check, and the game's catalog gains one typed constant for each field beside the shader's own. A field of another type, a seventeenth field, a second struct named Inputs and a binding of the file's own are each refused with the file, line and column. A game that sets a field with a value of another type, and one that names a field the shader lacks, do not compile. The test screen reports each value in the picture that set it and in every later picture until it is set again, zero for a field never set, and zero again after the scene is entered again. A reload of a shader whose Inputs gained one field and lost another keeps the value of every field that kept its name and type. After 120 ticks the world's digest equals that of the same game with no shader. The book's guard passes with the effects chapter teaching the two clocks and the values, with examples that compile. Guard: CPU tests in the SDK crate and the tool, and the book's guard.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^shader_values::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^shader_values_cli::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP15/check-WP15.1.log at 53b3d41cc: 4 SDK and 4 tool tests and the book's guard pass; a misused constant failing to compile is ShaderInputs::set's compile_fail examples (E0308, E0425) in doctests-thrum-engine.log; record WP15.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/RENDER-2D/WP15-review.md"
         },
         {
           "id": "WP15.2",
@@ -1279,10 +1279,10 @@
           "ask": "Is the block of values one binding the engine owns, written whole when a value changed, with the two clocks beside it, and is a shader with no Inputs composed as it was before this work package? Are the values this screen's state in the SDK, never the world's? Does the catalog give each field a typed constant, so a misspelt field cannot compile?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP15/check-mac-values.txt at 53b3d41cc on Apple M3 Max: (1) 188 and 255, (2) and (3) hold, (4) no creation in 600 pictures each setting a value (counters/costs.json), (5) reload compiled_units 0 with level kept, (6) 137 and 188 under ambient 0.5; pictures and receipt in offscreen/; the ask judged in WP15.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/RENDER-2D/WP15-review.md"
         },
         {
           "id": "WP15.3",
@@ -1292,12 +1292,28 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP15/check-chrome-values.txt at 53b3d41cc: readings (1)-(3) and a reload with 0 units compiled under thrum mcp (chrome-webgpu/); (4) nothing but the canvas view created in 120 pictures on ANGLE Metal Apple M3 Max, counted in the same headless Chrome with DevTools (chrome-webgpu/counters.json, WP15.md says why); software adapters refused",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP15-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Public shader input constructors accept missing and mistyped fields",
+          "item": "WP15.1",
+          "repeat": false
+        },
+        {
+          "name": "Clock injection rejects existing shaders with no Inputs",
+          "item": "WP15.2",
+          "repeat": false
+        },
+        {
+          "name": "Unused shader values still allocate and upload",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP16",

@@ -1760,7 +1760,51 @@
     },
     "WP15": {
       "definitions": "49da51e3944ce31fd9c6a9e8ea8a520bbe01565d1491c8d6ef789df5276d6809",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "0b7723ff80593fd7016dc8d117fd042eafeb03f6",
+          "review": ".orchestrate/evidence/RENDER-2D/WP15-review.md",
+          "items": {
+            "WP15.1": "fail",
+            "WP15.2": "fail",
+            "WP15.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Public shader input constructors accept missing and mistyped fields",
+              "item": "WP15.1",
+              "repeat": false
+            },
+            {
+              "name": "Clock injection rejects existing shaders with no Inputs",
+              "item": "WP15.2",
+              "repeat": false
+            },
+            {
+              "name": "Unused shader values still allocate and upload",
+              "repeat": false
+            }
+          ],
+          "summary": "WP15 fails. The generated constants catch both kinds of mistake, but a game following the public constructor examples can compile a misspelt field or give it the wrong type and silently lose the value. The renderer also rejects some existing shaders and does work every picture for shaders using neither clocks nor inputs.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.179.0-alpha.5.1",
+          "path": "headless",
+          "usage": {
+            "input": 174297,
+            "cached": 14531822,
+            "output": 21400,
+            "turns": 1
+          },
+          "at": "2026-12-20T16:59:56Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
