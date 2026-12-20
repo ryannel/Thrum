@@ -754,8 +754,8 @@
           "statement": "A ray through the open door between two committed SIM-3D rooms gives direct sound. With that door shut, the shortest route through a side opening clear on both legs wins even when listed last. Block its listener leg and the longer route wins. Block the source leg of the longer route too and the result is occluded. Unload the wall's region and the result is unknown even when a ray would miss. Restoring the closed room restores occlusion. Guard: CPU paths against independently summed segment lengths, with one direct ray and at most two rays per candidate on a loaded crossing. Record: measured detours and reflection decay that set the delay and tail spans for WP8.2.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^rooms::paths/)' --no-tests=fail --no-capture",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP8/README.md",
           "ask": "Does the public room calculation use the caller's coverage and segment answers from one committed scene, with the test passing real FixedLevel ray hits through the same interface a game uses?",
           "verdict": "",
           "review": ""
@@ -765,16 +765,16 @@
           "statement": "At fixed distance through the public handle the settled direct, short detour, long detour, closed and unloaded impulse responses match independently calculated arrival frames, gains and low-pass responses. With the room send muted, a closed door passes some signal but lower total gain and a smaller ratio of Nyquist to DC magnitude than either open detour, which in turn passes less of each than direct sound. The longer detour arrives later. Enabling the send adds decaying reflections after the impulse that end within the declared tail. With coverage lost, the settled result after the tail equals distance-only playback. An unplaced effect on the same bus stays dry. Guard: CPU stereo samples from the two-room fixture.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^rooms::response/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP8/README.md"
         },
         {
           "id": "WP8.3",
           "statement": "Leave a loop sounding outside. Walk through the doorway, close the door, open a side passage and lose coverage. Across each change the samples follow the linear fade between paths, including delay and room send, without restarting the loop. Uneven pulls with the same command frames give identical bits. Interrupt during the tail and restart with the source ended while stopped. No old reflection returns. A warmed crossing and tail allocate and free nothing in the pull. Guard: CPU transition, epoch and heap checks. Record: ray counts, retained bytes and warmed update and pull times with rooms enabled and disabled on the same crossing.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^rooms::crossing/)' --no-tests=fail --no-capture",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP8/README.md",
           "ask": "Trace a door change from the Mac listening room through the handle to the shared pull, including Chrome's command encoding and decoding. Do only bounded acoustic parameters cross into the mix, with fixed delay and reflection storage, no scene access or waiting there, and no rays or room processing when disabled? Can the owner replay this crossing from the sound guide?",
           "verdict": "",
           "review": ""

@@ -191,3 +191,8 @@
   cross-fade. Both Mac offline selectors passed on 300ceb112, including the retained digest,
   restart, stopped speech and zero heap activity. Apple and Chrome paths were traced in code.
   No listening or device result is claimed. [WP7 proof](../../../.orchestrate/evidence/AUDIO/WP7/README.md)
+- 2026-12-20 WP8 added opt-in room paths to the handle and shared mix. Committed SIM-3D rays
+  selected detours of 449 and 947 frames. Silent Mac pulls verified arrival, treble loss, the
+  2,496-frame reflection tail, linear transitions, epoch clearing and no heap work in the pull.
+  The silenced Mac listening room replayed the crossing. Audible clicks remain for the owner's
+  ear. [WP8 proof](../../../.orchestrate/evidence/AUDIO/WP8/README.md)
