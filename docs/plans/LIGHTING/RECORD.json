@@ -25,21 +25,21 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "601a88ceb807d1f45e54438c5ab4b3bb4ef6cfec7526a9114c68c8eb19709c5a",
+      "definitions": "f9fc5bf05311deb9ec392fa05220f9f10886d8489f6bdfe1218779e41d01d752",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we",
-        "at": "2026-12-20T10:12:12Z"
+        "task": "Unblock LIGHTING WP1. The builder found that the design's single search (ATMOSPHERE's occlusion gather, taps of at most ",
+        "at": "2026-12-20T15:24:12Z"
       }
     },
     "WP2": {
-      "definitions": "6517b4230d5b13d91dd0fd2ddd04b3974bee42e57b0132e4dbc69d8239e25ece",
+      "definitions": "c3f7767fc099c9a649a48a178bdb80f50e40a304d473d7225bbb987214ff8f15",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 1 Must Fix ",
-        "at": "2026-12-20T11:48:32Z"
+        "task": "Unblock LIGHTING WP1. The builder found that the design's single search (ATMOSPHERE's occlusion gather, taps of at most ",
+        "at": "2026-12-20T15:24:12Z"
       }
     },
     "WP3": {
@@ -88,11 +88,15 @@
     {
       "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-20T11:48:32Z"
+    },
+    {
+      "task": "Unblock LIGHTING WP1. The builder found that the design's single search (ATMOSPHERE's occlusion gather, taps of at most 96 px within the occlusion radius) limits the screen-space bounce to contact range, so question 3 of WP1.3/WP1.4 (a roof underside lit from the ground below) can't be met; evidence in .orchestrate/evidence/LIGHTING/WP1/reach-finding.md, work on branch build/lighting at 65da41841fd7. Lead's ruling: option (a). Keep WP1's bounce at contact range, matching how Unreal and Unity use short-range screen-space GI alongside probes or Lumen for room-scale bounce; rewrite question 3 of WP1.3/WP1.4 for colour bleeding near where surfaces meet, and move 'roof underside lit from the ground below' to WP2's probe volume. Keep WP1.2's occlusion-unchanged check and the single search. A plan you keep ends with KEEP LIGHTING WP1: builder: <where the plan provides it>. Leave your work uncommitted.",
+      "at": "2026-12-20T15:24:12Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-20T11:48:32Z"
+    "host": "antigravity",
+    "at": "2026-12-20T15:24:12Z"
   },
   "design_history": [
     {

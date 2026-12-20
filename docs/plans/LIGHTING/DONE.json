@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "ATMOSPHERE:WP14",
         "ATMOSPHERE:WP23"
@@ -17,7 +17,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/global_illumination_selection/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.2",
@@ -58,7 +60,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.6",
@@ -67,20 +71,13 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "The design's single search limits the screen-space bounce to contact range, so WP1.3/WP1.4 question 3 (roof underside lit from the ground) can't be met. I need a ruling on (a), (b) or (c) before capturing the stills and timing the cost.",
-        "work": {
-          "commit": "65da41841fd75f7430c2f1dac6e6a866478a69f2",
-          "branch": "build/lighting",
-          "pushed": true
-        }
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
