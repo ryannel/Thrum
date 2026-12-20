@@ -31,7 +31,7 @@
         },
         {
           "id": "WP1.2",
-          "statement": "On the Mac, the three cases stepped for 600 ticks give, for each candidate still standing, a digest of every body's state at every tick that equals the retained one, and a run with one retained value changed fails. A snapshot taken at a tick in which the two spheres touch, restored into a fresh process, continues with the straight run's digest at every later tick. Record: the trial's run and each candidate's digests.",
+          "statement": "For each candidate that runs on Mac, compare the three 600-tick runs with their retained per-tick body and contact digests from the same build. In the zero-bounce case restore the touching tick in a fresh process. Compare live state with the straight run before the next step and at each remaining tick as in design \u00a72. The comparison rejects a changed body value and, with bodies unchanged, a changed cached impulse if carried, otherwise a changed retained contact value if present. Record: Mac digests, perturbation results and any candidate failure with its build error or first mismatch.",
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target mac-metal",
           "target": "mac-metal",
           "builder_result": "open",
@@ -39,7 +39,7 @@
         },
         {
           "id": "WP1.3",
-          "statement": "In Chrome, the same build of each candidate still standing gives the same digest at every tick of the three cases and of the restored run. A candidate that does not build for wasm32-unknown-unknown is recorded as failing gate G3, with the build error. Record.",
+          "statement": "For each candidate that runs in Chrome, compare the three 600-tick body and contact traces bit for bit with its Mac traces for the same build where available. Restore the zero-bounce contact in a fresh process and compare live body and contact state, including warm-start impulses, with Chrome's straight run before the next step and through tick 600. Record: Chrome digests and any first mismatch or build failure. A wasm32-unknown-unknown build error fails G3 and explains the missing Chrome results.",
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
@@ -48,7 +48,7 @@
         },
         {
           "id": "WP1.4",
-          "statement": "On the iPhone simulator, the same build of each candidate still standing gives the same digest at every tick of the three cases and of the restored run. The simulator proves function, never speed. Record.",
+          "statement": "For each candidate that runs on the iPhone simulator, compare the three 600-tick body and contact traces bit for bit with its available Mac and Chrome traces for the same build. Restore the zero-bounce contact in a fresh process and compare live body and contact state, including warm-start impulses, with the simulator's straight run before the next step and through tick 600. Record: simulator digests and any first mismatch or build failure. The simulator proves function only.",
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target ios-sim",
           "target": "ios-sim",
           "lock": "simulator",
@@ -57,9 +57,9 @@
         },
         {
           "id": "WP1.5",
-          "statement": "The module's log holds the decision: for each of the three candidates, the result at each gate G1 to G5 of the design with what was run to get it, its licence, the step's cost on the Mac and in Chrome at 100 and 1,000 free bodies with the load on the Mac beside each figure, and for a crate what its state would cost to copy for a rewind each tick. One path is chosen by the gates, and a rejected candidate names the gate that rejected it. Record: the decision, from which a planner writes WP3 to WP5.",
+          "statement": "The log compares the profile kernel, Rapier and Jolt. For each, report G1\u2013G5 with supporting results, licence, Mac and Chrome step times at 100 and 1,000 free bodies with host load, and for each external solver the state copied per tick for rewind. An unavailable result names the demonstrated gate failure that prevents it. Select one solver with five passes. For each other solver identify the failed gate or explain the choice between passing alternatives by measured cost and maintenance. Record: the decision and its trial evidence.",
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py decision",
-          "ask": "Read the decision and the trial. 1. Is each gate's result something the trial ran, with nothing taken from a candidate's documentation alone? 2. Is the chosen path the one the gates select, and does it pass G1, G2 and G5 by the trial's own records? 3. If the chosen path is a crate, does the record say how its state reaches the world's digest and undo journal, and what in it stays outside the rules profile's check? 4. Does anything a game would write depend on which path was chosen? The fourth answer must be no.",
+          "ask": "Do the builds, licence and traces support the gate results and explain each unavailable measurement? Does G2 compare the live contact state used by the next step, including warm-start impulses, at restore and through continuation? For G5, can the next step's body and contact inputs be traced to world state or its deterministic reconstruction, including where the solver retains no contacts? Does the chosen solver pass G1\u2013G5 and follow from the comparison? For an external winner, does the decision account for the digest, undo journal and arithmetic outside the profile check? Do the game calls remain solver-independent?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

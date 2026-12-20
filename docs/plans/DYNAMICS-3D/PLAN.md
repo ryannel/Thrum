@@ -18,7 +18,7 @@ and [the seam rulings for track 15](../ARCHITECTURE.md#seam-rulings-for-track-15
 
 ## WP1 A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured
 
-Brief label H3. `SIM-2D`'s step in `crates/thrum-sim2d` shows a soft-step kernel in the profile's numbers, with contacts in the world's digest and undo journal, and `examples/bodies-2d` with `scripts/sim2d_conformance.py` show a rule package stepped on the three targets. The trial kernel needs only what the three cases use: a free body, a sphere against a sphere and a crate against a floor. Each crate candidate is a dependency of the trial alone, behind a feature or in the trial's own folder, and is not registered for the workspace until the decision takes it. Write the decision in the log under a heading a planner can find, and end `DONE`: the next work packages are a planner's to write.
+Brief label H3. `SIM-2D`'s step in `crates/thrum-sim2d` shows a soft-step kernel in the profile's numbers, with contacts in the world's digest and undo journal, and `examples/bodies-2d` with `scripts/sim2d_conformance.py` show a rule package stepped on the three targets. The kernel needs only the free crate and the sphere pair of WP1.1. Use the zero-bounce contact for the restore comparison in [the trial](DESIGN.md#2-which-solver-decided-by-a-trial-wp1). Each crate candidate is a dependency of the trial alone, behind a feature or in the trial's own folder, and is not registered for the workspace until the decision takes it. Write the decision in the log once one candidate passes all five gates.
 
 ## WP2 Two small programs try the proposed 3D body calls
 
@@ -36,15 +36,15 @@ Brief label H5. After `DYNAMICS-3D` WP3.
 
 Brief label H6. After `DYNAMICS-3D` WP4.
 
-## WP6 A 3D workshop opens through the SDK: push a stack, read its contacts and replay the first fall, with no window, on the Mac and in Chrome
+## WP6 Drop a crate onto a stack in the SDK workshop, push it off-centre, vary floor friction, inspect the bodies and replay the first fall headlessly, on Mac and in Chrome
 
 Brief label H11. After `DYNAMICS-3D` WP5, `DYNAMICS-3D` WP2.
 
-## WP7 A fast ball and a swung blade are stopped by a thin panel
+## WP7 A thin panel stops a fast ball and a turning blade, and the workshop replays a fast shot at the stack from a save
 
 Brief label H7. After `DYNAMICS-3D` WP4.
 
-## WP8 Doors, hanging loads and motors turn on joints with limits, and a link breaks once
+## WP8 Doors, hanging loads and motors turn on joints, a link breaks once and the workshop exposes live hinge limits to rules and inspection
 
 Brief label H8. After `DYNAMICS-3D` WP4.
 
@@ -60,6 +60,6 @@ Brief label H16. After `SIM-3D` WP7, `DYNAMICS-3D` WP4.
 
 Brief label H17. After `DYNAMICS-3D` WP10, `DYNAMICS-3D` WP7.
 
-## WP12 A wall breaks where it is hit, and what loses its support falls
+## WP12 Strikes at opposite ends of a wall open different holes and cutting the last support brings down the pieces above
 
 Brief label H24. After `CONTENT-LOOP` WP25, `DYNAMICS-3D` WP7, `DYNAMICS-3D` WP8.

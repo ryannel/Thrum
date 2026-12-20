@@ -45,8 +45,8 @@ and `thrum-sim3d`. The proving ground gains a workshop, `examples/workshop-3d`, 
 
 - **No second set of shapes, index or pair tests.** A body's shape is one or more of `SIM-3D`'s shapes, and
   a body is found by a ray, a kinematic move and the step through the same collider index at a named tick.
-  What the step needs and `SIM-3D` lacks, such as the points two touching shapes share, is added to
-  `thrum-sim3d` under [ruling 2 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15).
+  [Ruling 2 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15) allows two additions to
+  `thrum-sim3d` here, contact manifolds with feature identities and shapes of several parts.
 - **No body state outside the game's world.** A body, a pair's contacts, a joint and what sleeps are world
   state, so the digest, the undo journal, a recording and a late joiner's image cover them with no further
   code.
@@ -94,19 +94,34 @@ WP1 measures against them. Three candidates:
 
 **The gates.** A candidate is taken only if it passes every one:
 
-- **G1** Per-tick body state is bit-equal on `mac-metal`, `chrome-webgpu` and `ios-sim` for one build.
-- **G2** A snapshot taken while bodies touch, restored into a fresh process, continues with the same state
-  at every later tick, warm-start impulses included.
+- **G1** Per-tick body and contact state is bit-equal on `mac-metal`, `chrome-webgpu` and `ios-sim` for
+  one build of the candidate.
+- **G2** A snapshot taken while bodies touch, restored into a fresh process, matches the uninterrupted
+  run before the next step and at every later tick, warm-start impulses included.
 - **G3** It builds for native, `wasm32-unknown-unknown` and the iPhone simulator from `./dev`, and an SDK
   game needs no toolchain the SDK does not already ask for.
 - **G4** Its licence is permissive (MIT, Apache-2.0, BSD or zlib), under the settings' licence rule.
 - **G5** Everything the next tick depends on lives in the game's world, or is rebuilt from it by a function
   of the world alone, so a rewind copies only what changed.
 
-Among those that pass, the step's cost (G6, a record) and the code a builder must keep decide. If neither
-crate passes, the kernel in the profile is the path, and it is the default this design expects from what
-`SIM-2D` found. WP1 writes the measurements and the choice in the log. A planner then writes the items of
-WP3 to WP5 against the chosen path, and nothing a game writes depends on which it was.
+**What the trial compares.** Keep a digest per candidate and tick for each of WP1.1's three cases over
+600 ticks. Read live body values and the contact state used by the next step in stable identity order,
+including pair and feature matches and cached impulses. In the zero-bounce collision save at the touching
+tick after the solve, while the impulse is still present if the solver carries it forward. Compare the
+restored solver directly with the uninterrupted solver, including any reconstruction, before either steps
+again. Comparing the save bytes or waiting for the bodies to separate would miss a lost impulse. If no
+contact state persists, show under G5 how the next solve starts from world values alone.
+
+**Decision.** For each candidate record each gate's pass or failure and its evidence. Mark a result
+unavailable only where a demonstrated failure prevents it. For example, a Wasm build error fails G3 and
+prevents the Chrome run, its timings and a three-target pass for G1. Keep the native results and licence
+evidence. A mismatch is a failure even if another run is unavailable.
+
+Only a candidate passing G1–G5 can win, including the kernel. Compare those that pass by measured step
+cost and the code to maintain. Record why each eligible alternative lost. Timings carry no pass mark.
+If none qualifies, correct the portable kernel and rerun it before choosing. WP1 writes the evidence and
+choice in the log. A planner then writes WP3 to WP5's items against that path. Game calls stay independent
+of the choice.
 
 ### 3. Bodies, the step and contacts (WP3 to WP5)
 
@@ -136,10 +151,31 @@ What holds whichever candidate WP1 chooses:
 
 ### 4. Fast bodies (WP7)
 
-A pair that will meet within the tick gets a speculative contact with the gap between them, as in 2D, which
-stops a body at a static shape at any speed. A body marked fast is also swept with `SIM-3D`'s shape cast in
-translation and turn against moving bodies, and takes the earliest impact. The work a tick may spend on
-repeated impacts is bounded and counted.
+For a body marked fast, find candidates over the full remaining motion. Enclose its centre of mass path
+in a box expanded by the farthest reach of any part from that centre plus the contact tolerance. This
+covers a blade even when its centre stands still. Visit fixed primitives in that box with
+`FixedLevel::visit_primitives`. For the tick-start collider index, expand the box again by the greatest
+distance any other body's point can have travelled from tick start through the interval, turn included.
+Query `ColliderIndex::overlap` with that box and discard pairs whose individual swept boxes are disjoint.
+Compute the maximum once per motion update and reuse the candidate buffers. Clip query boxes to the
+query domain.
+
+For translation alone use `SIM-3D`'s existing sweeps. For turn, the step uses conservative advancement.
+At a common time evaluate both poses along the step's actual translation and quaternion integration,
+including part offsets. Ask `SIM-3D` for each candidate part pair's distance. Bound the closing speed
+by the relative linear speed plus each body's angular speed bound times its farthest reach (zero motion
+for fixed geometry). With a gap above contact tolerance, advance by at most the gap divided by that
+bound, allowing for rounding, then measure again. A gap larger than the remaining possible travel plus
+tolerance rules out the pair. A gap within tolerance gives a contact at that pose. A box alone never
+gives a hit.
+
+Take the earliest contact across pairs, breaking ties by stable identity. Report sensor crossings without
+stopping motion. Solve the first blocking contact there and reconsider the remaining time with the new
+velocities. Bound and count advancement iterations and repeat impacts. If the bound runs out, report the
+limit and stop at the last proven safe time. WP7 must resolve the ball, a blade whose ends of travel both
+clear the thin panel, and two crossing movers without exhausting that bound. Check the nearer of two
+panels, a swing clearing by more than tolerance inside the swept box, a short sensor crossing and repeated
+impacts. Existing query and kinematic results stay unchanged.
 
 ### 5. Joints (WP8)
 
@@ -159,11 +195,22 @@ skid costs are the game's.
 
 ### 7. Destruction (WP12)
 
-A breakable is [`CONTENT-LOOP`'s cooked product](../CONTENT-LOOP/DESIGN.md#breakable-models-wp25): fragments
-with identities, shapes and mass, and the bonds between them. Intact, it is one body. An impact whose
-impulse passes a bond's strength breaks the bond. The step then finds which fragments are still joined to a
-support, replaces the one body with the bodies that remain in one tick, and gives each the velocity that
-conserves the momentum the whole had. Which bonds are broken is world state.
+A [breakable](../CONTENT-LOOP/DESIGN.md#breakable-models-wp25) starts as one compound body. Each collision
+part keeps its cooked piece identity, so each impact point names the piece it struck. At placement the game
+names the pieces fixed to the world, such as the wall's foundation. These anchors and the broken bonds
+are world state.
+
+Sum the solved normal impact impulses per struck piece. Divide each sum among only its intact incident
+bonds in proportion to their shared areas. Add contributions from both ends in identity order and break
+together the bonds whose load exceeds their strength. Use the graph before that impact for the division.
+After each break batch follow surviving bonds from the anchors. Pieces still connected to an anchor stay
+fixed. Each unsupported connected group becomes a dynamic body and can break again. Replace collision
+atomically in the step, emit one event per broken bond and preserve linear and angular momentum through
+the split. Account for the support reaction on a fixed wall.
+
+On the same wall with equal bonds, a weak hit leaves it intact. Equal strong hits on matching left and
+right pieces in separate runs open holes at the respective strikes while the supported side stands.
+A later hit severing the last path to the foundation drops the group above it.
 
 ### Through the SDK (WP2, WP6 and WP9)
 
@@ -177,9 +224,20 @@ over: the SDK keeps no body state of its own, a body moves its entity, a rule's 
 the body, a scene that does not name the step does no body work, and in a match no dynamic body is run
 ahead until `SESSION`'s H27 qualifies it.
 
-WP6's workshop is primitive geometry under a fixed camera: a floor, a stack of crates, a ramp and a ball.
-It is played headlessly, on the Mac and in Chrome from the same rules, and an agent reads velocities,
-normals, impulses and sleep through the tool.
+**One workshop in three stages.** Keep primitive geometry, a fixed camera and the same SDK rules and
+inputs headlessly, on the Mac and in Chrome. Game code and the inspection tool read the same named tick.
+Inspection never advances the world.
+
+- **WP6** opens a playable floor, stack and ramp. Drop a crate onto the stack, push the top crate
+  off-centre and change floor friction. Repeat the same shove on low and high friction to see the
+  difference in sliding. Pause and replay the first fall from a save. Expose mass, inertia, applied
+  forces and their points, linear and angular velocities, contacts with normals and impulses, and sleep
+  to rules and inspection. Keep the tick's applied forces readable after the step consumes them.
+- **WP7** adds a fast ball the player fires at the stack. Save before impact, reload and replay the
+  shot. The first struck crate, contact tick, impulse and subsequent body digests match the original.
+- **WP8** puts WP2's limited hinge on a real suspended load in this workshop. Vary its limits, swing
+  it to a stop and read the configured limits and achieved angle from game code and inspection. The
+  workshop now supplies the impact, mass ratio, friction and joint limits for `PLAYTEST` WP9.
 
 ## Range and proof
 
