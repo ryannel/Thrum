@@ -361,7 +361,7 @@
     {
       "id": "WP20",
       "name": "A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "Red Dead Redemption 2's Tall Trees forest floor and Mount Shann approach for close grass tufts, understory and shadows in motion; Horizon Forbidden West's trail-to-skyline forest for mid-to-far crown crossovers.",
       "items": [
@@ -370,8 +370,8 @@
           "statement": "On Mac Metal and hardware Chrome WebGPU, run the identical Thrum-owned proving-ground walk and turn (1280x720 output, banded foreground grass tufts, two-tier understory shrubs, Full/Reduced/Impostor trees and the basin mirror, with reflected basin plants placed clear of WATERS's 0.13% 858x482 mirror-aspect border) before (against the named pre-WP19 thrum-asset-gpu revision with render_extent step selection and jittered culling) and after under three render-scale arms: Native (100%), held Half (50%, 640x360 internal) and live dynamic stepping (100% -> 67% -> 50% -> 100%). Match cooked family publications, placements, poses, ticks, wind and light. Verify that the before half-scale arm reproduces the ~4 m foreground tuft dropout and scale-step instance jumps, while the after arms keep identical main and Sun-caster staged tier and tuft counts (and identical reflected basin stand counts) across 100%, 67% and 50% at matched poses, zero single-frame full-to-zero plant drops, zero coarse-cascade double-casting, and capture-off CPU staging, foliage forward, Sun shadow and whole-frame timings (with host load, active instances, transition_overlap and terminal-fading counts) within the canopy collapse tripwire on both targets. Record: paired before-and-after T2 fixed and realtime receipts and capture-off workload and frame-cost records in the WP20 working folder.",
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/VEGETATION/WP20/verify.py",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP20/verify.py over record.json and cost.json (08997e31a walks and Mac costs, 8e2ae9deb Chrome CPU and GPU cost retakes in repeat-1 and repeat-2, both with pre-WP19 controls)",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP20-review.md"
         },
@@ -396,12 +396,13 @@
           "review": ".orchestrate/evidence/VEGETATION/WP20-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Chrome capture-off cost records no CPU staging time",
+          "name": "Chrome cost samples stop before the turn and return",
           "item": "WP20.1",
+          "different": "CPU render time is now present and gated. The 600-sample browser buffer truncates all timing series after warmup, so the recorded arms cover different opening portions of the walk.",
           "repeat": false
         }
       ]

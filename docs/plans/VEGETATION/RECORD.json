@@ -628,7 +628,7 @@
         {
           "verdict": "fail",
           "commit": "7ff9bf132653ffaa50e913989492f329ef8eb20c",
-          "review": ".orchestrate/evidence/VEGETATION/WP20-review.md",
+          "review": ".orchestrate/evidence/VEGETATION/WP20-review-1.md",
           "items": {
             "WP20.1": "fail",
             "WP20.2": "pass",
@@ -658,6 +658,41 @@
             "turns": 1
           },
           "at": "2026-12-20T16:18:07Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "0bce24ecf223b0d4084c912b4321b051e6748aad",
+          "review": ".orchestrate/evidence/VEGETATION/WP20-review.md",
+          "items": {
+            "WP20.1": "fail",
+            "WP20.2": "pass",
+            "WP20.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Chrome cost samples stop before the turn and return",
+              "item": "WP20.1",
+              "different": "CPU render time is now present and gated. The 600-sample browser buffer truncates all timing series after warmup, so the recorded arms cover different opening portions of the walk.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails WP20.1 because the Chrome cost records cover different opening portions of the walk and omit the turn and return. The earlier CPU omission is fixed, but all eight repeats stop recording CPU and GPU timings at submission 599. The visual inspections pass on Mac Metal and hardware Chrome WebGPU.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.179.0-alpha.5.1",
+          "path": "headless",
+          "usage": {
+            "input": 171983,
+            "cached": 12328195,
+            "output": 18423,
+            "turns": 1
+          },
+          "at": "2026-12-20T20:07:08Z"
         }
       ],
       "authorised": {
