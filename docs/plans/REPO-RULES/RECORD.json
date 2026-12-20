@@ -277,6 +277,39 @@
         "by": "plan",
         "task": "The owner asked on 20 Dec 2026, in chat, to tidy /Users/ryannel/Workspace, which had dozens of thrum-* folders, by putti",
         "at": "2026-12-20T11:00:07Z"
+      },
+      "ready_for_review": {
+        "commit": "b0e1d18123907018843d2dd838081632844e4a2b",
+        "checked": "2addf962232f09a7bf8692167ce9f6280749414e",
+        "at": "2026-12-20T11:56:49Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 92750,
+          "cached": 3477303,
+          "output": 17957,
+          "cost_usd": 1.920269,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 92750,
+          "cached": 3477303,
+          "output": 17957,
+          "cost_usd": 1.920269,
+          "turns": 4
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "b0e1d18123907018843d2dd838081632844e4a2b",
+        "checked": "2addf962232f09a7bf8692167ce9f6280749414e",
+        "at": "2026-12-20T11:56:49Z"
       }
     }
   },

@@ -213,7 +213,7 @@
     {
       "id": "WP7",
       "name": "Thrum's folders outside the checkout sit in one `thrum-projects` folder, and the game gate, the display audit and the evidence store find them there",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "A move nobody notices afterwards, as when a team gathers its sibling repositories under one parent folder: every command works as it did, from every worktree, and no page sends a reader to a place that is gone.",
       "items": [
