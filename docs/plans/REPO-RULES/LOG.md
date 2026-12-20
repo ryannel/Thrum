@@ -118,3 +118,8 @@
 - 2026-12-13 Registered WP6's `layering` rule with 60 frame runtime references and one presenter reference.
   The graph and pass timing each counted zero. WP6.1 passed on the Apple M3 Max, including fixtures for
   imports, direct paths, count reductions and test-only modules. [Proof](../../../.orchestrate/evidence/REPO-RULES/WP6/README.md).
+- 2026-12-20 The owner, in chat, about dozens of `thrum-*` folders in `/Users/ryannel/Workspace`: "If these still
+  need to exist can we move them to a containing folder so my workspace stays clean?", then "Yes, clean it up".
+  Planned WP7 ahead of WP3 for `thrum-games` and `thrum-evidence-store`
+  ([design](DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7)). The manifest's `store` values and two
+  other designs keep the old path. [What planning found](../../../.orchestrate/evidence/REPO-RULES/WP7-plan/README.md).

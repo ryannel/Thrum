@@ -1,6 +1,7 @@
 # Game split: the game in its own repository, the engine proved without it
 
 14 November 2026, revised 15 November after [its design reviews](../../../.orchestrate/evidence/GAME-SPLIT/design-review.md).
+Revised 20 December 2026 for [the games repository's new place](../REPO-RULES/DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7).
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
 [the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md), theme T5 (H02, H13, H19, H20, M72, M73) ·
@@ -17,9 +18,12 @@ The lead's task carries the decisions already made:
   engine host/shell code moves into engine crates …, qualification moves into the owning crates or an engine-side
   harness, shared fixtures move to engine test support, and repo_check enforces the boundary. Stage it: first make
   the boundary real inside this repository, then move the game out."
-- The showcase moves as a history-free copy to `/Users/ryannel/Workspace/thrum-games/v1-game`, with no remote
-  until the owner asks for one. Its Cargo path dependencies point to the sibling engine checkout so the gate
-  can test the showcase against a particular engine change. Switching the showcase to pinned Git revisions is
+- The showcase moves as a history-free copy to a repository of its own, `thrum-games`, with no remote
+  until the owner asks for one. It was made at `/Users/ryannel/Workspace/thrum-games` and sits at
+  `/Users/ryannel/Workspace/thrum-projects/thrum-games` from [REPO-RULES WP7](../REPO-RULES/DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7),
+  after the owner asked on 20 December 2026 for Thrum's folders in one containing folder. Its Cargo path
+  dependencies say `../../thrum/crates/…`, which the gate's folder of links resolves to the engine checkout
+  under test, so the gate can test the showcase against a particular engine change. Switching the showcase to pinned Git revisions is
   a later step once the engine has releases. The [1 December decision](../VISION.md#the-request)
   gives the swarm-survival game its own repository and a pinned GitHub dependency on the public `thrum` crate.
 - "V1 still exits through the showcase game, so keep its work packages buildable throughout and say how the V1 gate
@@ -51,11 +55,12 @@ thrum/                       the engine, and nothing that is a game
   crates/thrum-test-support  the GPU gate and the test device (dev-dependency only)
   crates/thrum-fixtures      scene data that engine tests and the proving ground both draw
   examples/                  kit scenes that teach the public API, and the proving ground
-thrum-games/                 a sibling Git repository, local, no remote
-  v1-game/                   the showcase game: scenes, rules, controls, routes, launcher, its baselines
+thrum-projects/              beside the main checkout: Thrum's folders that are not the checkout
+  thrum-games/               a Git repository of its own, local, no remote
+    v1-game/                 the showcase game: scenes, rules, controls, routes, launcher, its baselines
 ```
 
-- **The showcase** depends on packages under the engine's `crates/` by sibling path, and on nothing else of the
+- **The showcase** depends on packages under the engine's `crates/` by the relative path the gate resolves, and on nothing else of the
   engine's. It holds what a second game would not copy: scenes, rules, controls, content, entry points.
 - **The proving ground** is engine test content. It keeps a frozen copy of everything the engine's baselines and
   approved checks draw and read ([the frozen qualification content](#the-frozen-qualification-content)), the
@@ -71,9 +76,10 @@ from the games repository against the engine checkout the command runs in, and r
 It is how a builder in a worktree, the loop's clean checkout and a reviewer each test the game against the exact
 engine commit in question, when the game's manifests say `../../thrum/crates/…`.
 
-- It finds the games repository beside the main checkout (through Git's common directory, so it works from any
-  worktree). When `THRUM_GAMES` is set, that path is the only place it looks. Nothing else in Thrum locates the
-  games repository.
+- It finds the games repository at `thrum-projects/thrum-games` beside the main checkout (through Git's common
+  directory, so it works from any worktree). [REPO-RULES](../REPO-RULES/DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7)
+  owns that place. When `THRUM_GAMES` is set, that path is the only place it looks. The display audit reads the
+  same definition, and nothing else in Thrum works the place out.
 - It builds through a folder of links in which `thrum` is the checkout under test and `thrum-games` is the game's
   tree. Cargo resolves a path dependency's `..` lexically, so the game's manifests need no change. This was tried
   while planning: one game built against two engine trees, the sibling and a linked one, and each build ran the

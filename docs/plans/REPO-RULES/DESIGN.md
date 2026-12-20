@@ -3,6 +3,7 @@
 14 November 2026, revised 15 November after [the first design review](../../../.orchestrate/evidence/REPO-RULES/design-review-1.md),
 and again that day when WP1's first landing was refused ([log](LOG.md)).
 Revised 24 November after [the migration review](../../../.orchestrate/evidence/REPO-RULES/design-review.md).
+Revised 20 December 2026: [one folder for what sits outside the checkout](#one-folder-for-what-sits-outside-the-checkout-wp7).
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
 [the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md) ·
@@ -135,7 +136,8 @@ See the [storage rules](../../ASSET-LIFECYCLE.md#bulk-review-evidence) for the c
   and selected stills in the working folder. When a reviewer needs the bytes, `evidence_store.py put` stores
   them locally and adds a **local** entry with the logical path, byte count, SHA-256, date and store location.
   The builder tracks the manifest entry.
-- **The local store is one folder for the whole repository**, `thrum-evidence-store` beside the main checkout,
+- **The local store is one folder for the whole repository**, `thrum-evidence-store` in
+  [`thrum-projects` beside the main checkout](#one-folder-for-what-sits-outside-the-checkout-wp7) from WP7,
   found through Git's common directory and so the same folder from every worktree: a builder's `put` is restored
   by the reviewer's clean checkout on this Mac. `THRUM_EVIDENCE_STORE` overrides the place. Files are stored
   under their SHA-256, so two worktrees that put the same bytes agree. It has no remote and no service.
@@ -203,7 +205,8 @@ no dependency on WP3 or WP4.
 | Interface | For | Defined here |
 |---|---|---|
 | `shape_rules.py check [--rule R] [--zero PATH…]`, the baseline file, and how a module adds a rule with fixtures | Every module that proves a crate clean | Mechanisms 1 to 3 |
-| `evidence_store.py check`, `restore`, `put`; tracked `.config/evidence-manifest.json` with its history and local entries; the one local store beside the main checkout | Every builder and reviewer | Mechanism 4 |
+| `evidence_store.py check`, `restore`, `put`; tracked `.config/evidence-manifest.json` with its history and local entries; the one local store in `thrum-projects` | Every builder and reviewer | Mechanism 4 |
+| Where Thrum's folders outside the checkout sit: `thrum-projects` beside the main checkout, which holds the games repository and the local store; `THRUM_GAMES` and `THRUM_EVIDENCE_STORE` override | [GAME-SPLIT](../GAME-SPLIT/DESIGN.md#mechanisms)'s game gate, `PLATFORM-RUNTIME-MAC`'s display audit, every builder and reviewer | [One folder for what sits outside the checkout](#one-folder-for-what-sits-outside-the-checkout-wp7) |
 
 ## What it must not do
 
@@ -252,3 +255,53 @@ host already holds, or writes the proposal in its module's log. The growth since
 undone; undoing it needs the frame host to hold its scene through an interface, which no module plans. WP3's
 items are unchanged: it renames the scene renderer, moves the rule to the new name, and puts each counted
 reference on record with the type it needs.
+
+## One folder for what sits outside the checkout (WP7)
+
+Added 20 December 2026. The owner, in chat that day, about dozens of `thrum-*` folders in
+`/Users/ryannel/Workspace`: "If these still need to exist can we move them to a containing folder so my workspace
+stays clean?", and then "Yes, clean it up". The lead removed the old worktrees and moved four folders into
+`/Users/ryannel/Workspace/thrum-projects/`. Two stayed where they were, because scripts find them beside the main
+checkout: the games repository `thrum-games` ([GAME-SPLIT](../GAME-SPLIT/DESIGN.md#mechanisms)) and the local
+store `thrum-evidence-store` (mechanism 4). WP7 moves both and is the one place that says where they are.
+
+- **One folder beside the main checkout, `thrum-projects`, holds every Thrum folder that is not the checkout.**
+  On this Mac it is `/Users/ryannel/Workspace/thrum-projects/`, with the games repository at
+  `thrum-projects/thrum-games` and the local store at `thrum-projects/thrum-evidence-store`. Nothing of Thrum's
+  is left directly beside the main checkout, a link included.
+- **A script finds the folder as it found the two before**: from Git's common directory, which gives the main
+  checkout from any worktree, then the main checkout's parent, then `thrum-projects/<name>`.
+  `game_gate.games_repository` gives the games repository and `evidence_store.store` the local store, and the
+  display audit reads the games repository's place from the same definition. The folder's name is written once
+  in `scripts/`, so a later move changes one line.
+- **`THRUM_GAMES` and `THRUM_EVIDENCE_STORE` override as before**, and a set variable is the only place looked.
+- **The old places are not a fallback.** A script that tried both would read a stray folder left at the old path
+  without saying so. A checkout that does not hold WP7's commit looks only in the old places: its game gate
+  exits 3 with the path it wanted, its display audit leaves the games repository out, and its store reports
+  local entries as not on this machine. It takes `main`, or sets the two variables.
+- **Each folder moves as it is, by a rename.** The games repository has no remote, so it is never copied and
+  deleted. On this Mac the local store is a symbolic link to
+  `/Volumes/personal_folder-1/Backups/thrum/evidence-store`, a volume that is not always mounted: the link moves
+  and its target stays.
+- **A game sees no change.** The game gate still builds through its folder of links, where `thrum` and
+  `thrum-games` sit side by side, so a game's manifests keep `../../thrum/crates/…`. That folder of links is now
+  the only place those paths resolve: a `cargo` command run inside the games repository finds no engine at
+  `../../thrum`, and the gate is how the game is built, as `AGENTS.md` already says.
+- **What names the new place**: the three lookups and their tests, `AGENTS.md`, the `thrum-engineering` skill,
+  `README.md`, `docs/REPOSITORY.md`, `docs/ASSET-LIFECYCLE.md`, the proving ground's `README.md` and crate
+  comment, the docstring of `scripts/run_v1_showcase.py`, and the games repository's own `README.md`.
+- **What stays as written**: every `RECORD.json`, `DONE.json` and `LOG.md`, the archived pushes under
+  `tests/fixtures/gate-time/`, and the `store` value of each local entry in `.config/evidence-manifest.json`.
+  That value records where a file was first put, `restore` quotes it as that when the bytes are missing, the
+  manifest already holds thirteen different ones, and nothing finds a file by it.
+- Two approved designs write the old path of the games repository in passing and are read as the new one until a
+  planner next revises them: [PLATFORM-RUNTIME-MAC](../PLATFORM-RUNTIME-MAC/DESIGN.md), where it says what the
+  display host is, and [V1-FRAME-COST](../V1-FRAME-COST/DESIGN.md), where it says which exit configuration to
+  use.
+
+Proof is the commands themselves from a worktree with neither variable set: the two lookups give the new
+places, `game_gate.py v1-game boundary` passes, the display audit lists the games repository there, and the
+suites that build scratch copies of the layout pass. `boundary` is the gate's proof of place, because it finds,
+copies and checks the game; `test` and the exit rows build the same copy wherever the repository sits.
+`evidence_store.py check` is not part of the proof: it already fails on this Mac for the 828 history entries of
+commit `c845020524bf`, which the local object store does not hold, and that is not WP7's to repair.

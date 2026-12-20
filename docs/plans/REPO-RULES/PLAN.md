@@ -12,7 +12,7 @@ work package. The scheduled `exact-images` check covers changes to `scripts/` af
 - Assumption: the rules bind every builder from the day WP1 lands, running builders included. A rule only stops new violations, never code that was already there, and its message says what to write instead. The cap on evidence files binds from WP2, when a refused file has somewhere to go.
 - Assumption: code that reaches main before the rules do counts as already there. `WATERS` WP1 added eight `#[path]` attributes to its tests on 15 November, against the patterns reference and before any check could refuse them; they enter the baseline, and `TEST-SUPPORT` WP2 removes them with the rest. The other choice, which WP1's builder asked for, holds WP1 until `WATERS` removes them, and holds it again for each violation another builder lands first.
 - Assumption: the cap on an evidence file is 2 MiB, the review's figure. About 2.3 GiB of 3.7 GiB leaves the checkout and about 1.4 GiB of smaller files stays. A lower cap removes more; say so and WP2's cap changes.
-- Assumption: files that leave stay recoverable from Git history on this Mac and on the remote, by one command. New large captures go to one folder beside the main checkout, `/Users/ryannel/Workspace/thrum-evidence-store`, shared by every worktree, with no remote copy and no service, so a lost disk loses them.
+- Assumption: files that leave stay recoverable from Git history on this Mac and on the remote, by one command. New large captures go to one folder, `/Users/ryannel/Workspace/thrum-projects/thrum-evidence-store` from WP7, shared by every worktree, with no remote copy and no service, so a lost disk loses them.
 - Assumption: a rule counts a kind of violation across the whole repository and that count can only go down. A change that removes one violation and adds another of the same kind passes, because the repository is no worse; that is what lets a file be moved or split without an exception.
 - Assumption: `thrum-render` stays one crate, and its frame runtime and presenter go on naming the scene renderer's types. The review wanted that dependency turned round and the crate split in three. A rename cannot do it and no module plans the interface it needs, so a rule stops the dependency growing and holds the graph and timing clean. Say so and the interface is planned as its own work package.
 - Assumption: nothing is built now to stop a stalled browser tick from changing one record's identity in a Chrome capture, which is what stopped WP1. It is known twice, each costing one more verifier run of about 17 minutes, and no image is wrong. The fix changes a covered path, so landing it alone makes every builder with an open proof run the verifier again. Say so and it becomes an item of `HOST` WP2, which rewrites that policy, or a work package of its own now.
@@ -21,22 +21,7 @@ work package. The scheduled `exact-images` check covers changes to `scripts/` af
 
 ## WP1 A change that adds a string error, a hidden reach across packages, an environment read in a library or a copied device request is refused by `./dev check`
 
-The rule engine, its fixtures, the ratchet tests and the finishing helper are built on branch `build/repo-rules`
-at `9ac94c46`, and the handoff on that branch, `.orchestrate/evidence/REPO-RULES/WP1-handoff.md`, says what each run
-proved. WP1.1 to WP1.5 have their proof there and WP1.6 is open: the verifier at `db4a38fc` refused one Chrome
-identity with every image equal. [The module list](../ARCHITECTURE.md#a-fixed-capture-that-stalls) settles that
-as a stalled tick. Nothing is owed by `APPLE-TILE` and no reference moves, so the handoff's wait for an owning
-resolution is over: rebase, run the verifier unchanged, and complete the record that ruling asks for, whose
-failed half is on the branch. The eight `#[path]` attributes in
-`crates/thrum-water-model/tests/` reached main before the rules, so they enter the baseline under
-[main moves before a rule lands](DESIGN.md#mechanisms). Leave them, and every other module's code, as written:
-`TEST-SUPPORT` WP2.3 takes them to zero. The branch's own commits hold baselines from before main moved, down to
-33 for `path-attribute`, and the check reads them as accepted history, so the branch can land only once each rule
-is first listed with the counts of the main it lands on. Builders land while you work: measure again whenever
-your base moves, and put each difference in WP1.5's record with the commit that made it. WP1.2 gained the
-moved-base case and WP1.5 the differences; a pass on any item needs proof at the commit you claim.
-`.config/architecture.toml` has no `test_role` yet (`TEST-SUPPORT` WP1 adds it), so `library-env`'s exemption is
-proved on a scratch registry.
+Done. [The log](LOG.md) holds what its landing took, under its earlier name, M1.
 
 ## WP2 The checkout no longer carries bulk media: every file that left is listed, comes back by one command, and every link still resolves
 
@@ -77,6 +62,22 @@ rendered images on main after merges.
 Register the rule as [the design](DESIGN.md#the-layering-count-is-registered-ahead-of-the-rename-wp6) says, in
 `scripts/shape_rules.py`, `scripts/shape_matchers.py` and `.config/shape-baseline.json`, as the other counted
 rules are. Rename nothing and move no code: that is WP3's.
+
+## WP7 Thrum's folders outside the checkout sit in one `thrum-projects` folder, and the game gate, the display audit and the evidence store find them there
+
+Read [one folder for what sits outside the checkout](DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7).
+This work package works outside this repository, on the owner's word of 20 December ([log](LOG.md)). Use one
+`mv` for each folder into `/Users/ryannel/Workspace/thrum-projects/`, which exists, and copy or delete nothing.
+`thrum-evidence-store` is a symbolic link: move the link itself.
+
+Change and test the lookups first, against scratch layouts. Move last, straight before the merge check, and
+land in the same session, because until your commit is on `main` every other checkout looks in the old places:
+the game gate exits 3, and `test_background_launch.py` fails in any merge that selects it. If the landing cannot
+go through in that session, move both back.
+
+The games repository's `README.md` links the engine as `../thrum` and says it sits beside the engine checkout:
+put both right and commit there, since the gate refuses a games tree with uncommitted changes.
+In `AGENTS.md` and the `thrum-engineering` skill, change the path where it stands and add no sentence.
 
 ## WP3 Names describe their jobs and the renderer's layers point one way
 

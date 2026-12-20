@@ -211,6 +211,31 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP7",
+      "name": "Thrum's folders outside the checkout sit in one `thrum-projects` folder, and the game gate, the display audit and the evidence store find them there",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "A move nobody notices afterwards, as when a team gathers its sibling repositories under one parent folder: every command works as it did, from every worktree, and no page sends a reader to a place that is gone.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "On this Mac, from a worktree with `THRUM_GAMES` and `THRUM_EVIDENCE_STORE` unset: the games repository is at `thrum-projects/thrum-games` and the local evidence store's entry at `thrum-projects/thrum-evidence-store`, in the `thrum-projects` folder beside the main checkout, and nothing is left at `thrum-games` or `thrum-evidence-store` beside the main checkout, a link included. `game_gate.games_repository` and `evidence_store.store` return those two places. `python3 scripts/game_gate.py v1-game boundary` passes. `python3 scripts/display_host.py audit --json` has a row for the games repository at its new place. `scripts/test_game_gate.py`, `scripts/test_evidence_store.py` and the two tests of `scripts/test_background_launch.py` that read the real games repository (the games repository creates no display; the checkout audit names every checkout) pass.",
+          "check": "sh -c 'W=$(dirname \"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\") && P=\"$W/thrum-projects\" && { test -d \"$P/thrum-games/.git\" || { echo \"no games repository at $P/thrum-games\"; exit 1; }; } && { test -L \"$P/thrum-evidence-store\" || test -d \"$P/thrum-evidence-store\" || { echo \"no evidence store at $P/thrum-evidence-store\"; exit 1; }; } && for old in \"$W/thrum-games\" \"$W/thrum-evidence-store\"; do if test -e \"$old\" || test -L \"$old\"; then echo \"still there: $old\"; exit 1; fi; done && unset THRUM_GAMES THRUM_EVIDENCE_STORE && python3 -c \"import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import game_gate, evidence_store; p = Path(sys.argv[2]); g = Path(game_gate.games_repository(game_gate.ROOT)); s = Path(evidence_store.store(evidence_store.ROOT)); assert g == p / sys.argv[3], g; assert s == p / sys.argv[4], s\" scripts \"$P\" thrum-games thrum-evidence-store && python3 scripts/game_gate.py v1-game boundary && python3 scripts/display_host.py audit --json | grep -qF \"\\\"path\\\": \\\"$P/thrum-games\\\"\" && python3 scripts/test_game_gate.py && python3 scripts/test_evidence_store.py && python3 -m unittest discover -s scripts -p test_background_launch.py -k the_games_repository_creates_no_display -k the_checkout_audit_names_every_checkout'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "No tracked file outside `docs/plans`, `.config/evidence-manifest.json` and `tests/fixtures/gate-time` names `/Users/ryannel/Workspace/thrum-games` or `/Users/ryannel/Workspace/thrum-evidence-store`. Each of these seven names `thrum-projects/thrum-games` where it says where the games repository is: `AGENTS.md`, `README.md`, `docs/REPOSITORY.md`, `.agents/skills/thrum-engineering/SKILL.md`, `examples/v1-game/README.md`, `examples/v1-game/src/lib.rs` and `scripts/run_v1_showcase.py`. `docs/ASSET-LIFECYCLE.md` names `thrum-projects/thrum-evidence-store` as the default local store. `python3 scripts/repo_check.py` passes.",
+          "check": "sh -c '! git grep -nI -e \"Workspace/thrum-games\" -e \"Workspace/thrum-evidence-store\" -- . \":(exclude)docs/plans\" \":(exclude).config/evidence-manifest.json\" \":(exclude)tests/fixtures/gate-time\" && for f in AGENTS.md README.md docs/REPOSITORY.md .agents/skills/thrum-engineering/SKILL.md examples/v1-game/README.md examples/v1-game/src/lib.rs scripts/run_v1_showcase.py; do grep -qF \"thrum-projects/thrum-games\" \"$f\" || { echo \"$f does not name thrum-projects/thrum-games\"; exit 1; }; done && grep -qF \"thrum-projects/thrum-evidence-store\" docs/ASSET-LIFECYCLE.md && python3 scripts/repo_check.py'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP3",
       "name": "Names describe their jobs and the renderer's layers point one way",
       "status": "not_started",

@@ -111,3 +111,10 @@
   `args.exit` branches in `scripts/run_v1_showcase.py`, restored `cargo check` (exit 6 on compile failure) + cache
   pruning in `scripts/game_gate.py` with guard test in `scripts/test_game_gate.py`, and added non-Git digest fallback
   in `showcase_motion.py`. [WP4 evidence](../../../.orchestrate/evidence/GAME-SPLIT/WP4/README.md).
+- 2026-12-20 The owner, in chat, about the `thrum-*` folders in `/Users/ryannel/Workspace`: "If these still need
+  to exist can we move them to a containing folder so my workspace stays clean?", then "Yes, clean it up".
+  [REPO-RULES WP7](../REPO-RULES/DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7) moves the games repository to
+  `/Users/ryannel/Workspace/thrum-projects/thrum-games` and changes where the game gate looks. The design's
+  request, end state and mechanism 1 give the new place. No item of this module changed: the games repository's
+  manifests keep `../../thrum/crates/…`, which resolve in the gate's folder of links and no longer beside the
+  repository itself.
