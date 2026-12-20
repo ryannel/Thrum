@@ -1,10 +1,10 @@
 {
   "module": "DYNAMICS-3D",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/DYNAMICS-3D/design-review.md",
-    "commit": "9c06053e4404544050a7217b07b90c3a5ab74efc",
-    "hash": "bcad621dd2dfbad1fffa8b5735122768b62105ca2556b57c2507a776f0455ea2",
+    "commit": "834ccf95f35c07b4c998e38c04705fe8ef8e609c",
+    "hash": "c595431509d3031a5ee415688486facb45f8e96ed421d837d4a3163951d443e4",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 46977,
-      "cached": 459104,
-      "output": 2560,
+      "input": 31032,
+      "cached": 244868,
+      "output": 1904,
       "turns": 1
     },
-    "at": "2026-12-20T18:31:56Z"
+    "at": "2026-12-20T18:48:31Z"
   },
   "work_packages": {
     "WP1": {
@@ -57,5 +57,30 @@
   "planner": {
     "host": "codex",
     "at": "2026-12-20T18:44:24Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/DYNAMICS-3D/design-review-1.md",
+      "commit": "9c06053e4404544050a7217b07b90c3a5ab74efc",
+      "hash": "bcad621dd2dfbad1fffa8b5735122768b62105ca2556b57c2507a776f0455ea2",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 46977,
+        "cached": 459104,
+        "output": 2560,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:31:56Z"
+    }
+  ]
 }
