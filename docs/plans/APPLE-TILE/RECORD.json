@@ -1174,12 +1174,12 @@
       }
     },
     "WP19": {
-      "definitions": "b35c244edd372f421585af5b53c2bcc15df88fff6dc20f2a15937d3a973aaa00",
+      "definitions": "ab64d3810419c8a0da004e2e2c50ff32e40579ff0e4dc8aa9679be31076c11a3",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Main regression. The exact-images main check fails twice on 3155ad0f2 (passed on 99fd123ce): baseline apple-tile-native,",
-        "at": "2026-12-20T14:13:06Z"
+        "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes to the main-regre",
+        "at": "2026-12-20T14:29:47Z"
       },
       "ends_stretch": true
     }
@@ -1271,11 +1271,15 @@
     {
       "task": "Main regression. The exact-images main check fails twice on 3155ad0f2 (passed on 99fd123ce): baseline apple-tile-native, owner APPLE-TILE, comparison stage apple_tile_m1: 'exact retained comparison failed: portable-sdr-approach'. Logs: .git/orchestrate/main-checks/exact-images/logs/20261220-140618-* and 20261220-140648-*. The only render changes in that range are the owner's Codex crossing session's: 369c5c9c4 (V4 optional filmic response; it promised an exact default on other scenes), 5525bd9c6 (ATMOSPHERE WP30 mist shadow samples), 33d0b7320 (ATMOSPHERE: share receiver and contact light across water, hulls and shores) and three WATERS commits. Find which commit changed the picture and whether the change is intended there (then the baseline needs re-recording by its owner) or a regression in the default path. That session holds the water, air, weather and display files, so if the cause is in its commits, don't plan edits to them: say so in the log with the commit and what changed, so the lead can take it to that session. If the fix belongs in APPLE-TILE, add a small fix work package. Leave your work uncommitted.",
       "at": "2026-12-20T14:13:06Z"
+    },
+    {
+      "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes to the main-regression fix (WP19, refreshing the exact references that commit 33d0b7320 moved). Resolve its Must Fix findings. Leave your work uncommitted.",
+      "at": "2026-12-20T14:29:47Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-20T14:13:06Z"
+    "host": "antigravity",
+    "at": "2026-12-20T14:29:47Z"
   },
   "design_history": [
     {
