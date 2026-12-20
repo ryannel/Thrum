@@ -1794,6 +1794,35 @@
         "by": "plan",
         "task": "Main regression. The workspace-tests main check fails on 99fd123ce in the doc tests: crates/thrum/src/game/screen.rs Tes",
         "at": "2026-12-20T10:31:57Z"
+      },
+      "ready_for_review": {
+        "commit": "b96009373239e50c4af2ad851b79e02d3a95b45e",
+        "checked": "3bd05b3856cb526b858d59c105199fa2e1733c20",
+        "at": "2026-12-20T12:36:59Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 67019,
+          "cached": 2052603,
+          "output": 1404,
+          "incomplete_turns": 6,
+          "turns": 8,
+          "cost_usd": 1.205579
+        },
+        "session_usage": {
+          "input": 67019,
+          "cached": 2052603,
+          "output": 1404,
+          "incomplete_turns": 6,
+          "turns": 8,
+          "cost_usd": 1.205579
+        }
       }
     }
   },

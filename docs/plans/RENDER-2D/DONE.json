@@ -1238,7 +1238,7 @@
     {
       "id": "WP18",
       "name": "The test screen's example of reading a scene's lights passes when run, and every documentation example in the engine passes again",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "A game maker who copies a documented example gets what it shows, as with the examples in Rust's standard library, every one of which is run as a test. No look is judged here.",
       "items": [
         {
