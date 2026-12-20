@@ -958,7 +958,33 @@
     },
     "WP10": {
       "definitions": "a2854d564a808aa0851f816cdc1629a83951f1f9ee75b3966aece3a18af8ada4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "64ac2c31cceeaeaa4ef0c669750aea4d3ee52d07",
+          "review": ".orchestrate/evidence/SIM-2D/WP10-review.md",
+          "items": {
+            "WP10.1": "pass"
+          },
+          "summary": "WP10 passes. Both trial programs (300 rocks with wells and a shatter rule, and a yard with a stack, a pushed crate, a lift and a sleeper) compile and step against a signature sketch under `use thrum::prelude::*`. Neither changes the engine. Each puts `physics::step` among its own rules, with forces before the step and contacts read after it. A game with no body builds unchanged. The log records the friction for WP13's planner. Nothing is a Must Fix. One Suggestion matters to the lead: WP10's evidence should be kept until WP13's planner has read it.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 69594,
+            "cached": 1029485,
+            "output": 12076,
+            "cost_usd": 1.004033,
+            "turns": 1
+          },
+          "at": "2026-12-20T05:22:03Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
@@ -990,6 +1016,13 @@
           "cost_usd": 3.218255,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "64ac2c31cceeaeaa4ef0c669750aea4d3ee52d07",
+        "review": ".orchestrate/evidence/SIM-2D/WP10-review.md",
+        "checked": "da8c6c9047f44384b959c319c4f23dc7fd739bab",
+        "at": "2026-12-20T05:22:03Z"
       }
     },
     "WP11": {
