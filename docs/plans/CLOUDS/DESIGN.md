@@ -5025,8 +5025,11 @@ near the camera and this module's trace beyond it.
   and absorption at [Hyytiälä](https://acp.copernicus.org/articles/11/4445/2011/), 20.1 per
   million metres at 550 nm. Scale by the square of the radius ratio and divide the dry
   exponent 1.5 by that ratio. These are optical approximations for a mixed population.
-  Local condensate stays in the volume. A wind shift changes both clear-air targets through
-  the existing ramp. `WeatherPublisher::aerosol` reads the committed values for the same
+  Local condensate stays in the volume. In a wind shift, the well-mixed background keeps a
+  fraction exp(−speed × step / fetch) of its previous aerosol. Mix extinction at 550 nm and
+  weight the exponents by each population's contribution to it, preserving the spectral
+  derivative there. The surface exchange supplies the same fetch. Apply the existing rate
+  limit to the new targets. `WeatherPublisher::aerosol` reads the committed values for the same
   [sky, light and reflections](../ATMOSPHERE/DESIGN.md#the-view-volume-haze-fog-and-light-near-the-camera) at each endpoint.
 - **The query.** A point query also answers, for any world point at any height: the condensate's extinction in
   m⁻¹, the visual range there (3.912 over the extinction of condensate and haze together), and through the

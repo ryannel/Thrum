@@ -120,7 +120,7 @@ impl Local {
                 },
                 step,
             );
-            take.update_wind(state, &self.config.fog, wind)?;
+            take.update_wind(state, &self.config.fog, wind, dt)?;
         }
         let body = self.motion.sweep(take, tick, dt);
         take.advance_mist(
@@ -332,6 +332,7 @@ impl Passage {
         state: &mut State,
         ground: &Ground,
         wind: Option<([f64; 2], f64)>,
+        dt: f64,
     ) -> Result<(), WeatherError> {
         let Some((wind, share)) = wind else {
             return Ok(());
@@ -345,8 +346,8 @@ impl Passage {
             wind,
             ..state.parameters()
         })?;
-        super::haze::change(state, air)?;
         let (source, fetch) = forcing.surface.ok_or(WeatherError::Invalid)?;
+        super::haze::change(state, air, wind[0].hypot(wind[1]) * dt / fetch)?;
         state
             .ground_mut()
             .set_surface_air(ground, 0, air, source, fetch)
@@ -427,7 +428,7 @@ impl Passage {
                 if tick == 0 {
                     state.clone_from(&initial);
                 } else {
-                    self.update_wind(&mut state, &model, wind)
+                    self.update_wind(&mut state, &model, wind, step.as_secs_f64())
                         .expect("incoming air");
                     self.advance_mist(
                         &mut state,

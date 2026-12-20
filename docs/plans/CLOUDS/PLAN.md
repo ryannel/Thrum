@@ -24,7 +24,8 @@ Keep the [moving cost check](../../../.orchestrate/evidence/CLOUDS/crossing-ligh
 beside the fixed view. Frame gaps still exceed the 30 Hz budget.
 
 The sky and the lake now follow the incoming air's [particle growth](../../../.orchestrate/evidence/CLOUDS/crossing-light/humidity/README.md).
-Check `drift` against its damp control and keep `crossing.pair.solar` for direct glare.
+Check the [wind shift](../../../.orchestrate/evidence/CLOUDS/crossing-light/renewal/README.md)
+against its damp control and keep `crossing.pair.solar` for direct glare.
 
 Review the [display response](../../../.orchestrate/evidence/CLOUDS/crossing-light/filmic/README.md),
 [near mist](../../../.orchestrate/evidence/CLOUDS/crossing-light/intervals/README.md)

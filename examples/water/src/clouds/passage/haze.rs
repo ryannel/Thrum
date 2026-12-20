@@ -1,7 +1,7 @@
 //! One population of background particles for the outdoor weather
 //! passages. The same incoming air drives aerosol and surface exchange.
 use super::{Sounding, State};
-use thrum_cloud_model::{Error, GroundState, visual_range};
+use thrum_cloud_model::{Error, GroundState, aerosol_extinction, visual_range};
 
 /// Green gas extinction in the Earth profile, in inverse metres.
 pub(super) const GAS: f64 = 11.6e-6;
@@ -20,11 +20,25 @@ pub(super) fn initial(air: Sounding) -> Result<GroundState, Error> {
     GroundState::new(vec![], 0., range)?.with_angstrom_exponent(exponent)
 }
 
-pub(super) fn change(state: &mut State, air: Sounding) -> Result<(), Error> {
+// A well-mixed column loses a fraction of its old particles each time
+// the wind crosses the fetch. Mix optical cross sections, then take the
+// logarithmic wavelength derivative at green for the effective exponent.
+pub(super) fn change(state: &mut State, air: Sounding, crossings: f64) -> Result<(), Error> {
     let (range, exponent) = haze(air)?;
     let ground = state.ground_mut();
-    ground.set_targets(&[], 0., range)?;
-    ground.set_angstrom_target(exponent)
+    let range_now = ground.visual_range();
+    let slope = ground.angstrom_exponent();
+    if crossings == 0.
+        || (range_now.to_bits() == range.to_bits() && slope.to_bits() == exponent.to_bits())
+    {
+        return Ok(());
+    }
+    let old = aerosol_extinction(range_now, GAS)?;
+    let incoming = aerosol_extinction(range, GAS)?;
+    let replaced = -(-crossings).exp_m1();
+    let mixed = old + replaced * (incoming - old);
+    ground.set_targets(&[], 0., visual_range(mixed, GAS)?)?;
+    ground.set_angstrom_target(slope + (replaced * incoming / mixed) * (exponent - slope))
 }
 
 #[cfg(test)]
@@ -43,15 +57,28 @@ mod tests {
         let slope = state.ground().angstrom_exponent();
         assert!((21_000.0..22_000.0).contains(&start));
         assert!((0.50..0.53).contains(&slope));
-        change(&mut state, incoming).unwrap();
+        let dt = 1. / 60.;
+        let fraction = 3.8 * dt / take.forcing().surface.unwrap().1;
+        change(&mut state, incoming, fraction).unwrap();
         assert_eq!(state.ground().visual_range(), start);
         for tick in 1..=240 {
-            state.step_day(tick, 1. / 60., 15., &ground).unwrap();
+            if tick > 1 {
+                change(&mut state, incoming, fraction).unwrap();
+            }
+            state.step_day(tick, dt, 15., &ground).unwrap();
             still.step_day(tick, 1. / 60., 15., &ground).unwrap();
         }
         assert_eq!(still.ground().visual_range(), start);
-        assert!(state.ground().visual_range() > 100_000.);
-        assert!(state.ground().angstrom_exponent() > 1.3);
+        let (range, exponent) = haze(incoming).unwrap();
+        let initial = aerosol_extinction(start, GAS).unwrap();
+        let final_air = aerosol_extinction(range, GAS).unwrap();
+        let held = (-240. * fraction).exp();
+        let b = held * initial + (1. - held) * final_air;
+        let power = (held * initial * slope + (1. - held) * final_air * exponent) / b;
+        assert!(state.ground().visual_range() > start);
+        assert!(state.ground().visual_range() < range);
+        assert!((state.ground().visual_range() - visual_range(b, GAS).unwrap()).abs() < 1e-6);
+        assert!((state.ground().angstrom_exponent() - power).abs() < 1e-10);
         assert_eq!(still.ground().surface_air(0), state.ground().surface_air(0));
     }
 }
