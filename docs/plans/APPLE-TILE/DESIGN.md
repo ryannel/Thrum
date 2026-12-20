@@ -628,3 +628,38 @@ Inspect the shipping combination at the two west stops, night and the two full-r
 the held Chrome fleck positions. Then promote the reviewed defaults, retire temporary selections, and
 align the render specification with the display operator that ships. Return the landing revision,
 the per-set disposition and the matched controls to SHOWCASE.
+
+## Following the shared receiver light (WP19)
+
+Commit `33d0b7320` moved the end of the opaque forward fragment into `opaque_radiance`, a function that
+scene materials and the hull and shore contributions share. The WGSL is unchanged in meaning, and Metal
+compiles the new shape to slightly different arithmetic, which moved `apple-tile-native`
+([diagnosis](../../../.orchestrate/evidence/APPLE-TILE/main-regression-2026-12-20/README.md)). Under
+[the ruling on the shared receiver light](../ARCHITECTURE.md#ruling-on-the-shared-receiver-light) the commit
+stays and WP19 refreshes the references, as the owner's planned refresh.
+
+**What is known.** On both recipes' SDR routes, 43 pixels of the approach checkpoint and one or two pixels
+of each other checkpoint differ. In scene-linear storage most are single pixels one binary16 step apart,
+and 50 pixels on dune crests of the approach checkpoint change by up to 13%. Sample and exposure identities
+are equal. The Sun and night stills, the letterbox files, `apple_tile_m2` and the four Chrome sets are
+unmeasured, because the verifier stops at its first failing comparison.
+
+**What WP19 absorbs.** Only that commit's change. Main has taken render commits since, and a failing first
+comparison hides whatever they changed. So WP19 draws its candidate twice: as claimed, and with the move
+undone and nothing else changed. The build with the move undone must pass the full verifier against the
+references as they stand before WP19. On `3155ad0f2`, reversing the commit's `crates/thrum-render/src`
+changes reproduces all five checkpoints of the portable SDR route. If that build fails a comparison, another commit moved the
+picture: record the set, the sample and the commit range in the log and end `BLOCKED`, replacing nothing.
+The build with the move undone is scratch and never lands.
+
+**The refresh.** Pair samples by [WP17's identity rules](#reviewing-the-exit-sun-references-wp17). No
+identity field and none of the eight exposure words may change in a replaced file. Regenerate only the sets
+that moved, with the owner's tools, from the claimed revision. Keep exact equality, the sampling and every
+comparison file. Follow the
+[refresh procedure](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard): each replaced
+set takes its computed `pin` and a `refresh` naming `ruling-on-the-shared-receiver-light`, `APPLE-TILE` and
+`WP19`, and the references and the registry land together. Record the cause and each replaced set's old
+and new hash in this module's log and in `ATMOSPHERE`'s.
+
+**What WP19 leaves alone.** The forward shader, and every water, air, weather and display file. The owner's
+crossing session holds them.

@@ -1415,6 +1415,39 @@ Keep exact equality, sampling and comparison definitions. Record each set's disp
 hashes for replacements in the owner and affected producer logs. If all five reproduce, activate with
 the existing references and pins. SHOWCASE's thresholded route grids follow its own WP7 refresh rule.
 
+<a id="ruling-on-the-shared-receiver-light"></a>
+
+**Ruling on the shared receiver light (with `APPLE-TILE`), 20 December 2026.** The `exact-images` check failed
+twice on `3155ad0f2` at `portable-sdr-approach`, its first native comparison, after passing on `99fd123ce`.
+Commit `33d0b7320` ("ATMOSPHERE: share receiver and contact light across water, hulls and shores") changed
+the picture. It moved the end of the opaque forward fragment into one function, `opaque_radiance`, which
+scene materials and opaque contributions now share. The WGSL computes the same values in the same order as
+before, and Metal compiles the new shape to slightly different arithmetic
+([diagnosis](../../.orchestrate/evidence/APPLE-TILE/main-regression-2026-12-20/README.md)). With that commit's
+`crates/thrum-render/src` changes reversed on `3155ad0f2`, all five checkpoints of the portable SDR route equal
+the retained bytes, so `369c5c9c4`, `5525bd9c6` and the `WATERS` commits of that range leave the default exact.
+
+- **What moved.** On both recipes' SDR routes: 43 pixels of the approach checkpoint and one or two pixels of each
+  other checkpoint. In scene-linear storage most are single pixels one binary16 step apart. The exception is 50
+  pixels along dune crests on the approach checkpoint, where direct Sun light at a grazing angle changes by up to
+  13% (10 SDR levels on 15 pixels of one row, one or two levels elsewhere).
+- **It is a refresh, not a fault to repair.** The old and the new picture are two roundings of one calculation,
+  and neither is the more correct. The move is the one shape of the forward pass, which the hull and shore
+  contributions now use, so, as for [`CULLING` WP3](#ruling-on-culling-m3), it is not built behind a
+  selection. `33d0b7320` stays on main, and rule 2's revert after an hour does not apply to it.
+- **Which baselines move.** `apple-tile-native` is known to. The verifier stopped at its first comparison, so
+  the rest of both native matrices and the four Chrome sets are unmeasured.
+- **Who refreshes them.** [`APPLE-TILE` WP19](APPLE-TILE/DESIGN.md#following-the-shared-receiver-light-wp19),
+  as rule 2's planned refresh. It measures all five sets and regenerates only those that moved, with the
+  owner's tools, keeping exact equality, sampling and every comparison file. Each refreshed set takes its
+  computed `pin` and a `refresh` naming `ruling-on-the-shared-receiver-light`, `APPLE-TILE` and `WP19`. The cause
+  and the old and new hashes go in `APPLE-TILE`'s and `ATMOSPHERE`'s logs.
+- **What WP19 may absorb.** Only what `33d0b7320` changed. While `exact-images` fails at its first comparison it
+  hides any later image change on main. WP19 therefore shows that a build with that one move undone reproduces
+  every set it replaces. A difference that remains belongs to another commit: WP19's builder names the set, the
+  sample and the commit range in its log and ends `BLOCKED`, and that difference is traced as any failure on
+  main is.
+
 <a id="ruling-on-the-valley-fix"></a>
 
 **Ruling on the valley's lookout rim and sunrise stop (with `SHOWCASE`, `APPLE-TILE`, `CULLING`, `EFFECT-GRAPH`
@@ -5949,3 +5982,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-20 Added [track 14](#track-14-lighting-and-the-camera-as-one-design) from the owner's words in chat that day: "I think we're post V1 already. Let's get GI in now and just start fleshing out and polishing up Thrum. Please look at each of these feature requests holistically. Assess what fits in a modern powerful game engine, compare it to how unreal and unity or other major engines implement it and build in a cohesive design. Rejecting a feature as something the game will need to develop is a viable answer." The deferral of global illumination in [the post-V1 section](#held-open-for-after-v1-cluster-level-of-detail-dynamic-gi-and-virtual-shadow-maps) is lifted; [the decision](../design/decisions/LIGHTING-AND-CAMERA.md) judges the five requests and the coverage list against Unreal, Unity, Godot and Bevy. Two new modules, `LIGHTING` (row 53: a screen-space bounce, a probe volume, the thin translucent closure, screen-space reflection) and `POST-PROCESS` (row 54: bloom, depth of field, motion blur, the scene-luminance meter, the grade and lens stage), each with a design, plan and done-when file. `RAY-TRACING` gains WP11, a compute tracer for rays where a device has none. C07 and C08 gained the lines, the vision and scope document records the owner's words as decision 9, and the glossary twelve proposed names. Rulings 1 to 8, six interface rows and owner decisions 86 to 91. `POST-PROCESS` WP4 to WP6 are parked and `ATMOSPHERE` WP32 is a heading, on a hold the lead lifts for the Codex session working on water, air and weather; nothing was written in `WATERS`, `CLOUDS`, `SEA`, `RIVERS`, `PUDDLES`, `ENVIRONMENT`, `PARTICLES`, `VEGETATION`, `RENDER-2D` or `SIM-2D`, and `WATERS` WP41 and its consumers are as they were. Log lines in `ATMOSPHERE`, `RAY-TRACING`, `COOKED-DRAW`, `APPLE-PRESENTATION`, `APPLE-TILE`, `CREATOR` and `GAME-SDK`. No running or Done work package's item changed.
 - 2026-12-20 The owner, in chat, about dozens of `thrum-*` folders in `/Users/ryannel/Workspace`: "If these still need to exist can we move them to a containing folder so my workspace stays clean?", then "Yes, clean it up". The lead moved four folders into `/Users/ryannel/Workspace/thrum-projects/`, and `REPO-RULES` gained WP7, ahead of its WP3, for the two that scripts find beside the main checkout: the games repository `thrum-games` and the local evidence store `thrum-evidence-store` ([the design](REPO-RULES/DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7)). `REPO-RULES` owns where those folders sit; `GAME-SPLIT`'s design gives the games repository's new place, and row 26, the track 4 ownership and interface tables and seam ruling 2 say it here. No item of another module changed. The designs of `PLATFORM-RUNTIME-MAC` and `V1-FRAME-COST` write the old path of the games repository once each, in passing, and are read as the new one until a planner next revises them.
 - 2026-12-20 Returned `SIM-2D` WP13 to the build queue on the lead's task, now that WP10's trial and WP11 and WP12 are Done. [Seam ruling 5](#the-second-batch-from-all-three-games) no longer parks it: the 2D body names are settled in [`GAME-SDK`'s entry](GAME-SDK/DESIGN.md#rigid-bodies-in-2d), a control function that takes its `Body2d` joins the rows of its control table that are not run ahead, and what each call must do is in [`SIM-2D`'s design](SIM-2D/DESIGN.md#through-the-sdk-wp13). No module, row of the module table or interface between modules changed.
+- 2026-12-20 [Exact baselines](#ruling-on-the-shared-receiver-light) gained a ruling on the shared receiver light, on the lead's task after `exact-images` failed twice on `3155ad0f2`. Commit `33d0b7320` moved the end of the opaque forward fragment into one shared function, and Metal compiles the new shape to slightly different arithmetic. `APPLE-TILE` WP19 refreshes the sets that moved. No interface between modules changed.

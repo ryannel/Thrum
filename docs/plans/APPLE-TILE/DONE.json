@@ -644,6 +644,35 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP19",
+      "name": "The exact-image check on main passes again, with references that follow the shared receiver light",
+      "status": "not_started",
+      "quality_bar": "The picture main drew before commit 33d0b7320 is the reference: the refreshed bytes are that picture apart from the commit's change in compiled arithmetic, which the diagnosis measured as single binary16 steps and one run of dune-crest pixels. The existing exact comparisons, byte for byte, are the measure.",
+      "items": [
+        {
+          "id": "WP19.1",
+          "statement": "Every reference this work package replaces differs from the one it replaces only by what commit 33d0b7320's move of the opaque light into `opaque_radiance` changed. Record: a build of the claimed revision with that move undone passes the full verifier on both native matrices and all four Chrome sets against the references as they were before this work package; and, for each of the five registered sets, whether it moved and, for each replaced file, the count of changed pixels and the largest change. Every sample identity and all eight exposure words of each replaced file equal the retained ones.",
+          "ask": "Is the move of the opaque light the only difference between the build with it undone and the claimed revision, and does that build's verifier record pass all five sets against the earlier references? Does the record give each set's disposition and each replaced file's changed pixels? Do the sample identities and the eight exposure words of every replaced file equal the retained ones? Is any file replaced in a set that the record doesn't show moved?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP19.2",
+          "statement": "Each set that moved lands with its regenerated references, its computed pin and a refresh naming `ruling-on-the-shared-receiver-light`, `APPLE-TILE` and `WP19`; a set that did not move keeps its references, pin and refresh. The full verifier passes both native matrices and all four Chrome sets on the claimed revision. No comparison file, sampling or baseline definition changes. APPLE-TILE's and ATMOSPHERE's logs give the cause and each replaced set's old and new hash. Guard: `apple-tile-native` names the ruling, and the registry guard verifies every pin.",
+          "check": "python3 -c \"import json; r={b['id']: b['refresh'] for b in json.load(open('.config/exact-baselines.json'))['baselines']}['apple-tile-native']; assert (r['anchor'], r['module'], r['milestone']) == ('ruling-on-the-shared-receiver-light', 'APPLE-TILE', 'WP19'), r\" && python3 scripts/exact_baselines.py guard",
+          "ask": "Does the full verifier record at the claimed revision pass both native matrices and all four Chrome sets with the existing byte, exposure and sample comparisons? Does the landing change only the references of the sets that moved and those sets' `pin` and `refresh` fields in the registry? Do both logs give the cause and the old and new hash of each replaced set?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }
