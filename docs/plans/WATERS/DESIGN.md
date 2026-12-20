@@ -2040,6 +2040,26 @@ while retaining damping against the hull's own vertical motion, powered steering
 buoyancy-dependent righting. WP5.4's keel geometry, contact measurement, fleet and query cadence
 define the comparison.
 
+The restoring force depends on submerged volume. There is also a momentum cost to
+replacing water under the moving hull. Model one displaced mass passing the
+hull per transit. For horizontal velocity relative to the water at a station,
+resolve the components along the hull and across the beam. The transit frequency
+is the length of `(fore / L, side / B)`, with full length L and full beam B.
+Use the same bounded displaced fraction as horizontal drag. The additional
+resistance per unit body mass is the station's share of that fraction times
+the transit frequency, divided by `1 + |slope|²`. This last term projects the
+vertical speed difference onto the water normal and the impulse back onto the
+vertical. It suppresses impulses from a near-vertical wake face.
+
+Apply this resistance to the same bounded encounter rate minus the station's
+vertical speed as the still-water damping. Include the same coefficient in
+the positive external work ledger. At a fixed waterline the contribution is
+dissipative. It vanishes when dry or moving with the current. No force
+constrains the hull to remain attached. The model applies only to the launch.
+The floats and the single pressure source keep their previous roles. The
+[gale replay](../../../.orchestrate/evidence/CLOUDS/crossing-light/gale/README.md)
+compares the two laws at a steep crest with the new displacement held fixed.
+
 ### Interaction waves
 
 Interaction waves are what bodies and impacts raise on any water: a hull's wake, the rings from a dropped stone,

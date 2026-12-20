@@ -261,12 +261,13 @@ impl Body {
         dt: f64,
         mut water: impl FnMut(usize, DVec3) -> (Surface, Option<f64>),
     ) -> Work {
-        let (_, _, draft) = self.hull.dimensions();
+        let (length, beam, draft) = self.hull.dimensions();
         let head = self.hull.head();
         let damping = 2.05 * (GRAVITY / head).sqrt() * STATION_WEIGHT;
         let waterline_speed_limit = 2.0 * (GRAVITY * head).sqrt();
         let keel = self.hull.keel_depth();
         let forward = self.rotation * DVec3::X;
+        let lateral = self.rotation * DVec3::Z;
         let mut force = -GRAVITY * DVec3::Y;
         let mut torque = DVec3::ZERO;
         let mut buoyancy = 0.0;
@@ -311,9 +312,23 @@ impl Body {
                     // The wetted keel can drag down on a rising hull as long
                     // as the waterline still crosses some of it.
                     let wetted = (1.0 + immersion / keel).clamp(0.0, 1.0);
-                    let vertical_drag = damping * wetted * (waterline_rate - v.y);
                     let displacement = fraction.min(1.5);
                     let relative = (flow - v).with_y(0.0);
+                    // Water passing under a hull replaces one displaced mass
+                    // per transit. Resolve that flux along the hull and across
+                    // its beam. Project the velocity deficit onto the water
+                    // normal and the resulting impulse back onto vertical.
+                    let exchange = match self.hull {
+                        Hull::Craft => {
+                            let fore = relative.dot(forward) / (2.0 * length);
+                            let side = relative.dot(lateral) / (2.0 * beam);
+                            let rate = (fore * fore + side * side).sqrt();
+                            STATION_WEIGHT * displacement * rate / (1.0 + slope.length_squared())
+                        }
+                        Hull::Float => 0.0,
+                    };
+                    let resistance = damping * wetted + exchange;
+                    let vertical_drag = resistance * (waterline_rate - v.y);
                     let along = relative.dot(forward.with_y(0.0)) * forward.with_y(0.0);
                     let drag = match self.hull {
                         Hull::Craft => 0.55 * along + 1.8 * (relative - along),
@@ -324,7 +339,7 @@ impl Body {
                     self.drag_power += drag.dot(relative) * displacement * STATION_WEIGHT;
                     work.water += dt
                         * ((lift * encounter_rate).max(0.0)
-                            + (damping * wetted * waterline_rate * v.y).max(0.0)
+                            + (resistance * waterline_rate * v.y).max(0.0)
                             + (drag.dot(flow.with_y(0.0)) * displacement * STATION_WEIGHT)
                                 .max(0.0));
                 }
@@ -546,6 +561,36 @@ mod tests {
             probe.advance(dt, |_, _| (water, None));
             assert!((gradient + probe.water_reaction - GRAVITY).abs() < 1e-6);
         }
+    }
+
+    #[test]
+    fn one_hull_transit_exchanges_the_loaded_mass() {
+        let dt = 1.0 / 60.0;
+        let measure = |speed: DVec3, current: DVec3, rise: f64, wet: bool| {
+            let mut boat = Body::new(0, Hull::Craft, [0.; 2], 0., 0.);
+            boat.velocity = speed + DVec3::Y;
+            let mut sea = Surface {
+                wet,
+                ..Surface::default()
+            };
+            sea.sample.velocity = current.with_y(rise).to_array();
+            sea.sample.height_dt = rise;
+            let work = boat.advance(dt, |_, _| (sea, None));
+            (boat.water_reaction, work.water)
+        };
+        // One transit per second in either direction. A co-moving
+        // current removes this term, even if the ground speed is high.
+        let rest = measure(DVec3::ZERO, DVec3::ZERO, 0., true).0;
+        for speed in [5.2 * DVec3::X, -1.74 * DVec3::Z] {
+            let load = measure(speed, DVec3::ZERO, 0., true).0;
+            assert!((rest - load - 1.0).abs() < 1e-8);
+            assert!((measure(speed, speed, 0., true).0 - rest).abs() < 1e-8);
+            assert_eq!(measure(speed, DVec3::ZERO, 0., false), (0., 0.));
+        }
+        let moving = measure(5.2 * DVec3::X, DVec3::ZERO, 0.5, true);
+        let still = measure(DVec3::ZERO, DVec3::ZERO, 0.5, true);
+        assert!((still.0 - moving.0 - 0.5).abs() < 1e-8);
+        assert!(((moving.1 - still.1) / dt - 0.5).abs() < 1e-8);
     }
 
     #[test]

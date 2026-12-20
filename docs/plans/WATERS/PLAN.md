@@ -138,6 +138,10 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
 
 ## WP31 The powered craft stays in contact with the open sea through a ten-minute gale
 
+Keep the [three-speed Metal check](../../../.orchestrate/evidence/CLOUDS/crossing-light/gale/README.md)
+with the immersed-volume model. In particular run the 15 m/s head sea past tick 12,556.
+The calm equilibrium and the CPU swell alone missed the loss of contact there.
+
 ## WP14 Still water mirrors what the camera cannot see: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP14-review.md)
