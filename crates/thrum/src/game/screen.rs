@@ -1046,6 +1046,10 @@ impl TestScreen<'_> {
 
     /// Each element of the submitted interface, with any text's style left out, for tests that
     /// prove a style changes nothing but its texts.
+    ///
+    /// ```
+    /// fn elements(screen: &mut thrum::TestScreen) -> usize { screen.__interface_elements().len() }
+    /// ```
     #[doc(hidden)]
     pub fn __interface_elements(&mut self) -> Vec<String> {
         use crate::frame::ui::Element;

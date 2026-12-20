@@ -102,7 +102,15 @@ pub enum Panel {
     /// ```
     /// let _ = thrum::Style::new().panel(thrum::Panel::Color(thrum::Color::rgba(0.0, 0.0, 0.0, 0.5)));
     /// ```
-    Color(Color),
+    Color(
+        /// The panel's colour, its alpha the panel's opacity.
+        ///
+        /// ```
+        /// let thrum::Panel::Color(colour) = thrum::Panel::Color(thrum::Color::WHITE) else { return };
+        /// assert_eq!(colour, thrum::Color::WHITE);
+        /// ```
+        Color,
+    ),
 }
 
 impl Style {
