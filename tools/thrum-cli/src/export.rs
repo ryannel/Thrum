@@ -73,6 +73,7 @@ pub(crate) fn run(
         true,
         false,
         legacy.and(environment.fixture.clone()),
+        false,
     )
     .map_err(|error| {
         format!(

@@ -49,6 +49,9 @@ pub struct ProcessEnvironment {
     sound_tap: Vec<String>,
     /// A match service's launch contract, passed to `thrum serve`'s host as launch options.
     launch_contract: Vec<std::ffi::OsString>,
+    /// How long a trace's replay may go without committing a tick before the tool gives up,
+    /// when a test sets it shorter than the tool's own.
+    trace_silence: Option<std::time::Duration>,
 }
 
 impl ProcessEnvironment {
@@ -84,6 +87,11 @@ impl ProcessEnvironment {
                 Some("THRUM_IOS_TOUCH_SCRIPT") => selected.ios.touch_script = Some(value),
                 Some("THRUM_SOUND_TAP") => tap = value.into_string().ok(),
                 Some("THRUM_SOUND_TAP_SECONDS") => tap_seconds = value.into_string().ok(),
+                Some("THRUM_TRACE_SILENCE_MS") => {
+                    if let Some(ms) = value.to_str().and_then(|ms| ms.parse().ok()) {
+                        selected.trace_silence = Some(std::time::Duration::from_millis(ms));
+                    }
+                }
                 Some(
                     name @ ("THRUM_HOST_BIND"
                     | "THRUM_HOST_EMPTY_SECONDS"
@@ -287,6 +295,8 @@ fn prepared_game<T>(
         command.mode == Mode::Check,
         command.json,
         legacy.and(environment.fixture.clone()),
+        // A trace's replay has a store of its own, which a second trace waits for.
+        command.trace_size.is_some(),
     )?;
     let mut cargo = rules::Cargo {
         directory,

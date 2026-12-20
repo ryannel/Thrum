@@ -29,6 +29,7 @@ mod sound_catalog;
 mod templates;
 mod tools_page;
 mod version_match;
+mod whole_game_trace_cli;
 
 mod match_prediction;
 mod match_prediction_3d;

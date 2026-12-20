@@ -392,7 +392,7 @@ mod clock_control {
         let mut replay = description().open_recording(recording)?;
         replay.authority.profile = Some(clock(&replay));
         let input = replay.playback.take().unwrap();
-        let prepared = Prepared::new(&mut replay, input, Assets::default(), 78, None, [640, 480])?;
+        let prepared = Prepared::new(&mut replay, input, Assets::default(), 78, None, [640, 480], &mut |_| {})?;
         assert_eq!(replay.committed_tick(), 77);
         assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
         let observed = prepared.finish(&mut replay)?;
@@ -612,7 +612,7 @@ mod retention {
         game.step()?;
         let mut replay = menu().open_recording(game.finish_recording().expect("recorded tick"))?;
         replay.park_trace(crate::game::assets::Assets::default());
-        replay.prepare_trace(1, None, [640, 480])?;
+        replay.prepare_trace(0, 1, None, [640, 480])?;
         let tints = |game: &crate::TestGame| {
             game.trace_paint()
                 .expect("submitted rows")

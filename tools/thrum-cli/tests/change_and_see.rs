@@ -685,7 +685,7 @@ fn published_pixels(agent: &mut Agent) {
 }
 
 #[cfg(unix)]
-fn use_test_host(dir: &Path) {
+pub(super) fn use_test_host(dir: &Path) {
     let save =
         |name: &str, text: &str| fs::write(dir.join(name), text).expect("write host fixture");
     save("use-test-host", "");

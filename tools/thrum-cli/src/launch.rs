@@ -257,6 +257,11 @@ fn launch_game(
         }
         let digest =
             crate::rules::check_saved(cargo, output, edition.map(|edition| &edition.inputs))?;
+        if command.trace_size.is_some()
+            && let Some(recording) = &command.replay
+        {
+            recorded_under(recording, &digest)?;
+        }
         game_binary(
             cargo,
             &digest,
@@ -333,6 +338,30 @@ fn launch_game(
         session,
         live,
     })
+}
+
+/// A replay reproduces a recording's digests only under the rules that made it, so a trace of one
+/// made under other rules is refused before the game is built, naming both rule-set identities.
+fn recorded_under(recording: &Path, current: &str) -> Result<()> {
+    let bytes = fs::read(recording)?;
+    let header = bytes
+        .strip_prefix(b"THRUM RUN 1\n".as_slice())
+        .map_or(bytes.as_slice(), |stream| {
+            stream.split(|&byte| byte == b'\n').next().unwrap_or_default()
+        });
+    let recorded = serde_json::from_slice::<serde_json::Value>(header)
+        .ok()
+        .and_then(|run| run["rules"].as_str().map(str::to_owned));
+    match recorded {
+        Some(recorded) if recorded != current => Err(format!(
+            "{} was recorded under the rule set {recorded}, and this game's rule set is {current}. \
+             Record the run again under these rules, or replay its inputs under the new rules \
+             with play_recording in a test.",
+            recording.display()
+        )
+        .into()),
+        _ => Ok(()),
+    }
 }
 
 fn chrome(session: &Session, address: &str) -> Result<Child> {

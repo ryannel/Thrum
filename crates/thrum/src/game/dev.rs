@@ -713,7 +713,7 @@ impl TestGame {
                 input,
                 viewport,
             } => self
-                .prepare_trace(tick, input.as_deref(), viewport)
+                .prepare_trace(id, tick, input.as_deref(), viewport)
                 .map(Reply::Now),
             #[cfg(all(
                 feature = "dev",

@@ -29,6 +29,9 @@ pub(crate) fn tool_schemas() -> Vec<Value> {
 const PROTOCOL: &str = "2025-11-25";
 const POLL: Duration = Duration::from_millis(12);
 const DEADLINE: Duration = Duration::from_secs(15);
+/// How long a trace's replay may commit no tick before the tool gives up on it. A replay of any
+/// length succeeds while it keeps committing ticks.
+const TRACE_SILENCE: Duration = Duration::from_secs(15);
 const WATCH_WAIT: Duration = Duration::from_secs(120);
 const MAX_EVENTS: usize = 256;
 const MAX_REQUEST: usize = 256 * 1024;
@@ -393,6 +396,8 @@ impl<'a> Session<'a> {
     fn batch(&mut self, pending: Vec<Value>) -> Result<Vec<Value>> {
         let timeout = if pending.len() == 1 && pending[0]["request"] == "await_edits" {
             WATCH_WAIT
+        } else if pending.len() == 1 && pending[0]["request"] == "trace_prepare" {
+            self.environment.trace_silence.unwrap_or(TRACE_SILENCE)
         } else {
             DEADLINE
         };
@@ -426,11 +431,26 @@ impl<'a> Session<'a> {
             .filter_map(|row| row["request"].as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        let start = Instant::now();
+        let asked = pending
+            .iter()
+            .find(|row| row["request"] == "trace_prepare")
+            .and_then(|row| row["tick"].as_u64());
+        let mut reached = None;
+        // The deadline is a silence: a replay's report of the tick it reached starts it again.
+        let mut start = Instant::now();
         loop {
             let (messages, waited) = self.poll_link(&pending, true)?;
             pending.clear();
             for mut message in messages {
+                if let Some(tick) = message["progress"]["tick"].as_u64()
+                    && message["id"]
+                        .as_u64()
+                        .is_some_and(|id| id >= first && id <= self.serial)
+                {
+                    reached = Some(tick);
+                    start = Instant::now();
+                    continue;
+                }
                 message["session"] = self.generation.into();
                 if message["event"] == "disconnected" && requests == "status" {
                     self.remember(message);
@@ -461,6 +481,17 @@ impl<'a> Session<'a> {
                 }
                 if requests == "status" {
                     return Err("the game did not answer status. A Mac window needs an active display to draw. For a watched window, restore the display and attach to the same thrum run again.".into());
+                }
+                if let Some(asked) = asked {
+                    let reached = reached.map_or_else(
+                        || "reported no tick".to_owned(),
+                        |tick| format!("reached tick {tick}"),
+                    );
+                    return Err(format!(
+                        "the replay {reached} of the tick {asked} asked for, and committed no tick for {:.1} s",
+                        deadline.as_secs_f64()
+                    )
+                    .into());
                 }
                 return Err(format!("the game did not answer {requests}").into());
             }

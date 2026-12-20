@@ -271,7 +271,9 @@ impl Broker {
         let Some(route) = self.routes.get(&id) else {
             return;
         };
-        let retire = message.get("error").is_some() || !route.watch;
+        // A replay's report of the tick it has reached comes before its answer.
+        let retire =
+            message.get("error").is_some() || !route.watch && message.get("progress").is_none();
         message["id"] = route.id.into();
         if let Some(observer) = self.clients.get_mut(&route.client) {
             if observer.events.len() >= MAX_EVENTS {

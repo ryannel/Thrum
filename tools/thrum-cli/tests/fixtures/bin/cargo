@@ -37,6 +37,12 @@ if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
     fi
     case "$1" in
         rustc|build)
+            # A replay launches the built game itself: hand back the CPU test host.
+            if [ "$1" = build ] && [ -f "$THRUM_FIXTURE/replay-host" ]; then
+                printf '{"reason":"compiler-artifact","fresh":true,"package_id":"engine","target":{"name":"thrum","kind":["lib"]},"filenames":["%s/target/libthrum.rlib"]}\n' "$THRUM_FIXTURE"
+                printf '{"reason":"compiler-artifact","fresh":true,"package_id":"game","target":{"name":"game","kind":["bin"]},"filenames":["%s/test-host"],"executable":"%s/test-host"}\n' "${0%/*}" "${0%/*}"
+                exit 0
+            fi
             if [ "$1" = rustc ] && [ "$THRUM_DEV_WEB_LIBRARY" = 1 ]; then
                 test -z "$THRUM_CHECKED_RULES_DIGEST" || exit 47
                 test -z "$THRUM_SDK_CONTENT_JSON" || exit 48

@@ -14,6 +14,13 @@ use crate::{
 pub(super) use picture::changes;
 use serde_json::{Value, json};
 use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
+
+/// How often a replay to a traced tick reports the tick it has reached.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
 struct Screen {
     assets: Assets,
@@ -123,7 +130,8 @@ impl Game {
             .unwrap_or_default();
         let mut game = self.open_recording(run)?;
         let replay = game.playback.take().ok_or_else(|| invalid_tick(tick))?;
-        Prepared::new(&mut game, replay, assets, tick, input, viewport)?.finish(&mut game)
+        Prepared::new(&mut game, replay, assets, tick, input, viewport, &mut |_| {})?
+            .finish(&mut game)
     }
 }
 
@@ -162,6 +170,7 @@ impl Prepared {
         tick: u64,
         input: Option<&str>,
         viewport: [u32; 2],
+        progress: &mut dyn FnMut(u64),
     ) -> Result<Self> {
         if !replay.compare {
             return Err(other_rules(
@@ -176,7 +185,14 @@ impl Prepared {
         let mut screen = Screen::new(viewport, assets)?;
         game.screen()
             .touch_viewport(viewport.map(|n| n as f32), [0.0; 4]);
+        // However long the replay takes, the tool hears the tick it has reached at this interval,
+        // and gives up only on a silence.
+        let mut reported = Instant::now();
         for entry in replay.remaining {
+            if reported.elapsed() >= PROGRESS_INTERVAL {
+                progress(game.committed_tick());
+                reported = Instant::now();
+            }
             if game.committed_tick().checked_add(1) != Some(entry.tick) {
                 return Err(invalid_tick(entry.tick));
             }
@@ -603,8 +619,10 @@ impl TestGame {
         self.replay_finished = true;
     }
 
+    /// Replay to the tick before `tick`, telling the tool on request `id` the tick reached as it goes.
     pub(in crate::game) fn prepare_trace(
         &mut self,
+        id: u64,
         tick: u64,
         input: Option<&str>,
         viewport: [u32; 2],
@@ -614,6 +632,7 @@ impl TestGame {
         };
         self.trace_session = Some(Session::Frozen(None));
         let (replay, assets) = *waiting;
+        let mut link = self.dev_link.take();
         let prepared = Prepared::new(
             self,
             replay.ok_or_else(|| invalid_tick(tick))?,
@@ -621,7 +640,15 @@ impl TestGame {
             tick,
             input,
             viewport,
-        )?;
+            &mut |reached| {
+                if let Some(link) = &mut link {
+                    link.send(&json!({"id": id, "tick": reached, "progress": {"tick": reached, "asked": tick}}));
+                    link.flush();
+                }
+            },
+        );
+        self.dev_link = link;
+        let prepared = prepared?;
         self.trace_session = Some(Session::Before(Box::new(prepared)));
         Ok(json!({"tick":self.committed_tick()}))
     }
