@@ -1,16 +1,16 @@
 //! The values a picture's sprite shader reads from this screen.
 
 /// The values this screen set for its scene's sprite shader, as the renderer takes them, in the
-/// recycled vector `values`. A scene with no shader takes none.
+/// recycled vector. A scene with no shader takes none.
 pub(super) fn fill(
-    screen: &crate::frame::ScreenState,
-    shader: Option<crate::ShaderAsset>,
-    mut values: Vec<thrum_render::sprite::SpriteShaderValue<'static>>,
+    game: &crate::TestGame,
+    recycled: &mut Vec<thrum_render::sprite::SpriteShaderValue<'static>>,
 ) -> Vec<thrum_render::sprite::SpriteShaderValue<'static>> {
-    let Some(shader) = shader else {
+    let mut values = std::mem::take(recycled);
+    let Some(shader) = game.views[game.authority.state.scene].shader else {
         return values;
     };
-    screen.with_value::<crate::ShaderInputs, _>(|inputs| {
+    game.screen.with_value::<crate::ShaderInputs, _>(|inputs| {
         values.extend(
             inputs
                 .into_iter()

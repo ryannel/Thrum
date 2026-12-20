@@ -2246,11 +2246,7 @@ impl Source {
             ambient,
             lights,
             clocks: game.screen.shader_clocks,
-            shader_values: shader_inputs::fill(
-                &game.screen,
-                game.views[state.scene].shader,
-                std::mem::take(&mut self.shader_values),
-            ),
+            shader_values: shader_inputs::fill(&game, &mut self.shader_values),
         })
     }
 }
