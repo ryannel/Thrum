@@ -345,25 +345,46 @@ def arm_cost(path, target):
             'identity': read(path / 'wp20-identity.json')}
 
 
+# What the tripwire reads per target, as for WP21: Apple GPU pass intervals overlap (docs/CAPTURE.md),
+# so on Mac the whole-frame span and the CPU render; on Chrome the whole frame and the largest Sun
+# and forward-opaque pass readings. Every reading is still recorded.
+TRIPWIRE_KEYS = {'mac-metal': ('frame_ms', 'cpu_render_ms'),
+                 'chrome-webgpu': ('frame_ms', 'sun_span_ms', 'opaque_ms')}
+
+
 def cost(args):
-    """Capture-off before and after walks per target and scale; fail only on a collapse."""
-    result = {'rule': 'canopy collapse tripwire: after median <= 1.5 x before + 1 ms, per target and scale: '
-                      'whole-frame GPU span, CPU render (Mac) and the largest Sun and opaque pass readings',
+    """Capture-off before and after walks per target and scale; fail only on a collapse.
+
+    Each arm may be taken several times (OUTPUT and every `--also` root); the tripwire reads the
+    repeat with the lowest whole-frame median of each arm, so a burst of host load on a shared
+    machine does not read as a collapse. All repeats are recorded.
+    """
+    roots = [args.output] + list(args.also or [])
+    result = {'rule': 'canopy collapse tripwire: after median <= 1.5 x before + 1 ms, per target and scale, '
+                      'on the best of the repeats of each arm: whole-frame GPU span and CPU render on Mac '
+                      '(its pass intervals overlap), whole-frame GPU and the largest Sun and forward-opaque '
+                      'pass readings on Chrome',
               'targets': {}, 'failures': []}
     for target in TARGETS:
         for scale in ('native', 'half'):
-            pair = {arm: arm_cost(take_dir(args.output, arm, target, f'cost-{scale}'), target)
-                    for arm in ('before', 'after')
-                    if (take_dir(args.output, arm, target, f'cost-{scale}') / 'manifest.json').exists()}
+            pair = {}
+            for arm in ('before', 'after'):
+                runs = [arm_cost(take_dir(root, arm, target, f'cost-{scale}'), target) for root in roots
+                        if (take_dir(root, arm, target, f'cost-{scale}') / 'manifest.json').exists()]
+                if runs:
+                    best = min(runs, key=lambda r: r['frame_ms'])
+                    pair[arm] = best | {'repeats': [{k: r[k] for k in ('frame_ms', 'sun_span_ms', 'opaque_ms',
+                                                                         'cpu_render_ms', 'load_1m')} for r in runs]}
             if len(pair) < 2:
                 continue
-            for key in ('frame_ms', 'sun_span_ms', 'opaque_ms', 'cpu_render_ms'):
+            for key in TRIPWIRE_KEYS[target]:
                 before, after = pair['before'][key], pair['after'][key]
                 if before is not None and after is not None and after > 1.5 * before + 1.0:
                     result['failures'].append(f'{target} {scale} {key}: {before:.2f} -> {after:.2f} ms')
             result['targets'].setdefault(target, {})[scale] = pair
             print(target, scale, {arm: (round(v['frame_ms'], 2), round(v['sun_span_ms'], 2), round(v['opaque_ms'], 2),
-                                        v['cpu_render_ms'] and round(v['cpu_render_ms'], 2), v['load_1m'])
+                                        v['cpu_render_ms'] and round(v['cpu_render_ms'], 2), v['load_1m'],
+                                        len(v['repeats']))
                                   for arm, v in pair.items()})
     args.evidence.mkdir(parents=True, exist_ok=True)
     write(args.evidence / 'cost.json', result)
@@ -380,6 +401,7 @@ if __name__ == '__main__':
     parser.add_argument('--take')
     parser.add_argument('--store', type=Path)
     parser.add_argument('--builds', type=Path, default=Path('tmp/wp20/builds'))
+    parser.add_argument('--also', type=Path, action='append', help='further capture roots of repeated cost takes')
     parser.add_argument('--evidence', type=Path, default=Path('.orchestrate/evidence/VEGETATION/WP20'))
     opts = parser.parse_args()
     {'capture': capture, 'analyse': analyse, 'retain': retain, 'cost': cost}[opts.action](opts)
