@@ -123,3 +123,10 @@
   Planned WP7 ahead of WP3 for `thrum-games` and `thrum-evidence-store`
   ([design](DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7)). The manifest's `store` values and two
   other designs keep the old path. [What planning found](../../../.orchestrate/evidence/REPO-RULES/WP7-plan/README.md).
+- 2026-12-20 WP7 moved `thrum-games` and the `thrum-evidence-store` link into `thrum-projects` with one `mv`
+  each. `scripts/thrum_projects.py` names the folder once; the game gate, the store and the display audit
+  (through the gate's lookup) read it, with no fallback to the old places. The games repository's `README.md`
+  now links `../../thrum` (its commit `0d38aaa`). Verified on the M3 Max with neither variable set: WP7.1 and
+  WP7.2's checks, the audit row at the new place, and a new gate test that a folder at the old place exits 3.
+  Not verified: other open checkouts see the old places until they take `main`.
+  [Proof](../../../.orchestrate/evidence/REPO-RULES/WP7/).
