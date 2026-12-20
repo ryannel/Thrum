@@ -1,10 +1,10 @@
 {
   "module": "LIGHT-BAKING",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/LIGHT-BAKING/design-review.md",
-    "commit": "e3b01dbcc2034fee339e5e405423bae20d3f9e63",
-    "hash": "5a49615db5db3a801e3b0a1aff38f1737bd8b679f9b60b2131384fc0736dc9bd",
+    "commit": "d0ad185183ae5ee94f57fc873eb69e3311b6e747",
+    "hash": "784eaeadf1da95926a8f3a38735dc458619ba6bb6d9222a0d5c27d1944f22ce0",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 36581,
-      "cached": 252698,
-      "output": 2010,
+      "input": 24639,
+      "cached": 149341,
+      "output": 1414,
       "turns": 1
     },
-    "at": "2026-12-20T19:10:47Z"
+    "at": "2026-12-20T19:45:57Z"
   },
   "work_packages": {
     "WP1": {
@@ -48,5 +48,30 @@
   "planner": {
     "host": "codex",
     "at": "2026-12-20T19:43:41Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/LIGHT-BAKING/design-review-1.md",
+      "commit": "e3b01dbcc2034fee339e5e405423bae20d3f9e63",
+      "hash": "5a49615db5db3a801e3b0a1aff38f1737bd8b679f9b60b2131384fc0736dc9bd",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 36581,
+        "cached": 252698,
+        "output": 2010,
+        "turns": 1
+      },
+      "at": "2026-12-20T19:10:47Z"
+    }
+  ]
 }
