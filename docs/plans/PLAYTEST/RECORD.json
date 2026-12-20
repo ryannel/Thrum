@@ -1,6 +1,28 @@
 {
   "module": "PLAYTEST",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/PLAYTEST/design-review.md",
+    "commit": "6933a8c98f4db446f0e75ba45718c574a77694eb",
+    "hash": "ed45bfd8b957c83608d28931b8ad44d759d3ebb52a64fd5178329e488b8da08a",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "path": "headless",
+    "usage": {
+      "input": 33818,
+      "cached": 250841,
+      "output": 2043,
+      "turns": 1
+    },
+    "at": "2026-12-20T20:08:05Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "f35e5787ec2f0befe4890713700d7ac39bf81d95c4cbebb99804c727644ec1fa",
