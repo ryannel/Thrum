@@ -280,4 +280,4 @@ fn a_hit_sparks() -> Result {
 }
 ```
 
-[Save progress and replays](saves.md)
+[Light a scene at night](lights.md)

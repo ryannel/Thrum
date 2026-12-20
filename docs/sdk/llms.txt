@@ -16,6 +16,7 @@
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
 - [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
 - [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
+- [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
 - [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
 - [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
 - [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.

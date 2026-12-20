@@ -9,7 +9,7 @@
 //!   screen's, for one picture or the lasting time the draw names.
 //!
 //! After the frame functions run, the SDK gathers the picture's lights at the poses the
-//! picture shows ([`PictureLights`]). The test screen reads them, and the play host hands
+//! picture shows (`ScreenLights::gather`). The test screen reads them, and the play host hands
 //! them to the renderer through the picture callback as that picture's ambient colour and
 //! lights. Nothing here writes a component, a resource or the tick page.
 
