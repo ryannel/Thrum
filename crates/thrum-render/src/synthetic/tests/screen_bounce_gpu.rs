@@ -498,3 +498,51 @@ fn screen_bounce_gpu_serves_alone_without_occlusion_and_beside_traced_occlusion(
     println!("bounce beside traced occlusion: off {off:?}, on {on:?}");
     assert!(redness(on) >= redness(off) + 3);
 }
+
+/// The eye `step` small moves along from the fixture's, looking at the same point.
+fn moved(step: u32) -> SyntheticView {
+    #[expect(clippy::cast_precision_loss, reason = "a few frames")]
+    let along = 0.01 * step as f32;
+    SyntheticView::perspective(
+        [3.2, 2.2, -2.6 + along],
+        [0.6, 0.2, 0.0],
+        [0.0, 1.0, 0.0],
+        0.9,
+        1.0,
+        0.05,
+        50.0,
+    )
+    .unwrap()
+}
+
+#[test]
+fn screen_bounce_gpu_holds_its_tint_while_the_camera_moves() {
+    let Some(gpu) = portable("bounce while the camera moves") else {
+        return;
+    };
+    let mut still = Draw::new(&gpu, with_bounce(scene(RED)));
+    let settled = still.settled();
+    let mut off = Draw::new(&gpu, scene(RED));
+    let mut on = Draw::new(&gpu, with_bounce(scene(RED)));
+    for draw in [&mut off, &mut on] {
+        draw.settled();
+    }
+    let frames = 2 * SCREEN_OCCLUSION_SETTLE_FRAMES;
+    let (mut off_bytes, mut on_bytes) = (Vec::new(), Vec::new());
+    for step in 1..=frames {
+        for draw in [&mut off, &mut on] {
+            draw.scene.view = moved(step);
+        }
+        let capture = step == frames;
+        off_bytes = off.frame(capture);
+        on_bytes = on.frame(capture);
+    }
+    let view = moved(frames);
+    let [off_beside, on_beside] = [&off_bytes, &on_bytes].map(|bytes| rgb(&view, bytes, beside()));
+    let still_beside = rgb(&scene(RED).view, &settled, beside());
+    println!("beside, moving: off {off_beside:?}, on {on_beside:?}; still on {still_beside:?}");
+    assert!(
+        redness(on_beside) >= redness(off_beside) + 3,
+        "the tint stays on the floor while the camera moves"
+    );
+}

@@ -105,7 +105,10 @@ fn frame(scene: &mut Scene, device: &wgpu::Device) -> Result<SubmittedImage, Str
     }
 }
 
-fn submitted(scene: &mut Scene, device: &wgpu::Device) -> Result<SubmittedImage, Box<dyn std::error::Error>> {
+fn submitted(
+    scene: &mut Scene,
+    device: &wgpu::Device,
+) -> Result<SubmittedImage, Box<dyn std::error::Error>> {
     let deadline = Instant::now() + WAIT;
     while !scene.step()?.submitted {
         if Instant::now() >= deadline {
@@ -140,7 +143,15 @@ fn fixed(
                 scene.recycle(image);
             }
             let image = submitted(scene, device)?;
-            save(&image, output, &format!("{}-{}", view.0, hour.0), &mut timestamps, index, 0, 0)?;
+            save(
+                &image,
+                output,
+                &format!("{}-{}", view.0, hour.0),
+                &mut timestamps,
+                index,
+                0,
+                0,
+            )?;
             scene.recycle(image);
             index += 1;
         }

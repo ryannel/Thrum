@@ -26,11 +26,7 @@ impl SceneContribution for Mover {
         let device = surface.device;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("lighting mover"),
-            entries: &[binding::uniform(
-                0,
-                wgpu::ShaderStages::VERTEX_FRAGMENT,
-                0,
-            )],
+            entries: &[binding::uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT, 0)],
         });
         let placement = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("lighting mover"),
@@ -72,7 +68,16 @@ impl SceneContribution for Mover {
         queue.write_buffer(
             placement,
             0,
-            bytemuck::cast_slice(&[now[0], now[1], now[2], 0.0, previous[0], previous[1], previous[2], 0.0]),
+            bytemuck::cast_slice(&[
+                now[0],
+                now[1],
+                now[2],
+                0.0,
+                previous[0],
+                previous[1],
+                previous[2],
+                0.0,
+            ]),
         );
     }
 

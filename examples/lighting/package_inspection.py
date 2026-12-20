@@ -13,9 +13,8 @@ import subprocess
 WIDTH, HEIGHT = 1920, 1080
 # Native-size crops: view-hour still, then x, y, width, height in pixels.
 CROPS = {
-    "red-foot": ("red", (560, 560, 800, 450)),
-    "grey-foot": ("grey", (560, 560, 800, 450)),
-    "roof-underside": ("porch", (560, 0, 800, 450)),
+    "red-foot": ("red", (560, 300, 800, 450)),
+    "grey-foot": ("grey", (560, 300, 800, 450)),
 }
 
 

@@ -66,11 +66,26 @@ pub fn build() -> Result<SkyGame, Box<dyn Error>> {
 /// Returns invalid control declarations, scene data or cooked placements.
 pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
     let mut controls = Controls::new();
-    let x = controls.slider("camera.x", "Eye east", -20.0..=20.0).default(0.0).add()?;
-    let y = controls.slider("camera.y", "Eye height", 0.3..=30.0).default(1.7).add()?;
-    let z = controls.slider("camera.z", "Eye south", -20.0..=40.0).default(15.0).add()?;
-    let yaw = controls.slider("camera.yaw", "Turn right", -180.0..=180.0).default(0.0).add()?;
-    let pitch = controls.slider("camera.pitch", "Look down", -60.0..=89.0).default(6.0).add()?;
+    let x = controls
+        .slider("camera.x", "Eye east", -20.0..=20.0)
+        .default(0.0)
+        .add()?;
+    let y = controls
+        .slider("camera.y", "Eye height", 0.3..=30.0)
+        .default(1.7)
+        .add()?;
+    let z = controls
+        .slider("camera.z", "Eye south", -20.0..=40.0)
+        .default(15.0)
+        .add()?;
+    let yaw = controls
+        .slider("camera.yaw", "Turn right", -180.0..=180.0)
+        .default(0.0)
+        .add()?;
+    let pitch = controls
+        .slider("camera.pitch", "Look down", -60.0..=89.0)
+        .default(6.0)
+        .add()?;
     let elevation = controls
         .slider("sun.elevation", "Sun elevation", -18.0..=89.0)
         .default(22.0)
@@ -79,11 +94,18 @@ pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
         .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
         .default(245.0)
         .add()?;
-    let game = SkyGame::new(controls, camera([0.0, 1.7, 15.0], 0.0, 6.0), move |c, sky| {
-        sky.camera = camera([c.get(x), c.get(y), c.get(z)], c.get(yaw), c.get(pitch));
-        sky.sun_elevation_degrees = c.get(elevation);
-        sky.sun_azimuth_degrees = c.get(azimuth);
-    })
+    let game = SkyGame::new(
+        controls,
+        camera([0.0, 1.7, 15.0], 0.0, 6.0),
+        move |c, sky| {
+            sky.camera = camera([c.get(x), c.get(y), c.get(z)], c.get(yaw), c.get(pitch));
+            sky.sun_elevation_degrees = c.get(elevation);
+            sky.sun_azimuth_degrees = c.get(azimuth);
+            // The eye moves continuously: keep occlusion and bounce history across its
+            // edits rather than treating each one as a camera cut.
+            sky.temporal_inputs = true;
+        },
+    )
     .with_ground(None)
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?
     .with_ambient_occlusion(AmbientOcclusionRequest::Radius {
@@ -96,7 +118,9 @@ pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
     })?;
     Ok(game
         .with_meshes(placements())?
-        .with_contribution(Box::new(mover::Mover::default()), || ContentStatus::Drawn(1)))
+        .with_contribution(Box::new(mover::Mover::default()), || {
+            ContentStatus::Drawn(1)
+        }))
 }
 
 /// A camera at `eye`, turned `yaw` degrees right of north and looking `pitch` degrees down.
