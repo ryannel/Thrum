@@ -5,6 +5,8 @@ mod lease;
 mod mix;
 pub mod output;
 mod record;
+mod rooms;
+pub use rooms::{RoomConfig, RoomPath, RoomScene};
 mod samples;
 mod spatial;
 mod tracks;

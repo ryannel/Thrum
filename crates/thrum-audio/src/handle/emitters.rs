@@ -7,6 +7,7 @@ pub(super) struct Emitter {
     pub(super) sound: SoundId,
     pub(super) settings: VoiceSettings,
     pub(super) held: bool,
+    pub(super) path: crate::rooms::Path,
     pub(super) revision: u64,
     slot: Option<usize>,
 }
@@ -68,6 +69,7 @@ impl Emitters {
             sound,
             settings,
             held: false,
+            path: crate::rooms::Path::Dry,
             revision: 1,
             slot: None,
         });

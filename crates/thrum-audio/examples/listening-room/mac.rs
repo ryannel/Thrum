@@ -14,6 +14,32 @@ use thrum_audio::{
     output::{AppleOutput, OutputMode},
 };
 
+// Analytic wall at z=2. The CPU fixture tests the same routes with solid
+// boxes and independently obstructs each side passage on its approach.
+enum Door {
+    Open,
+    Short,
+    Long,
+    Shut,
+    Unloaded,
+}
+
+impl thrum_audio::RoomScene for Door {
+    fn openings(&self) -> Option<&[[f32; 3]]> {
+        match self {
+            Self::Unloaded => None,
+            Self::Short => Some(&[[-5., 0., 2.], [3., 0., 2.]]),
+            Self::Long => Some(&[[-5., 0., 2.]]),
+            _ => Some(&[]),
+        }
+    }
+
+    fn clear(&self, from: [f32; 3], to: [f32; 3]) -> Option<bool> {
+        // Side legs end or begin at an open point in the partition.
+        Some(matches!(self, Self::Open) || (from[2] - 2.) * (to[2] - 2.) >= 0.)
+    }
+}
+
 struct Room {
     handle: Handle,
     knock: SoundId,
@@ -41,6 +67,7 @@ impl Room {
                 writeln!(io::stdout().lock(), "play {action} {}", number.0)?;
             }
             "left" | "center" | "right" => {
+                self.handle.set_listener(thrum_audio::Listener::default());
                 let x = match action {
                     "left" => -1.25,
                     "right" => 1.25,
@@ -52,6 +79,7 @@ impl Room {
                 });
                 if let Some(id) = self.emitter {
                     self.handle.move_emitter(id, place);
+                    self.handle.update_room(id, &Door::Unloaded);
                 } else {
                     self.emitter = Some(self.handle.start_emitter(
                         self.motor,
@@ -61,6 +89,43 @@ impl Room {
                         },
                     )?);
                 }
+            }
+            "outside" | "open" | "shut" | "side" | "long" | "unload" => {
+                let door = match action {
+                    "shut" => Door::Shut,
+                    "side" => Door::Short,
+                    "long" => Door::Long,
+                    "unload" => Door::Unloaded,
+                    _ => Door::Open,
+                };
+                self.handle.set_listener(thrum_audio::Listener {
+                    position: if action == "outside" {
+                        [0., 0., 3.]
+                    } else {
+                        [0.; 3]
+                    },
+                    ..Default::default()
+                });
+                let place = Some(Place {
+                    position: [0., 0., 4.],
+                    radius: 12.,
+                });
+                let id = if let Some(id) = self.emitter {
+                    self.handle.move_emitter(id, place);
+                    id
+                } else {
+                    let id = self.handle.start_emitter(
+                        self.motor,
+                        VoiceSettings {
+                            place,
+                            ..Default::default()
+                        },
+                    )?;
+                    self.emitter = Some(id);
+                    id
+                };
+                let path = self.handle.update_room(id, &door);
+                writeln!(io::stdout().lock(), "room {path:?}")?;
             }
             "park" => {
                 if let Some(id) = self.emitter.take() {
@@ -155,7 +220,10 @@ fn write_tap(output: &AppleOutput, path: &Path) -> Result<(), Box<dyn Error>> {
 
 pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse()?;
-    let (mut handle, mix) = Handle::new(Config::default())?;
+    let (mut handle, mix) = Handle::new(Config {
+        rooms: Some(thrum_audio::RoomConfig::default()),
+        ..Config::default()
+    })?;
     let knock = handle.add_cooked_sound(include_bytes!("assets/knock.sound"))?;
     let chime = handle.add_cooked_sound(include_bytes!("assets/chime.sound"))?;
     let motor = handle.add_cooked_sound(include_bytes!("assets/motor.sound"))?;
@@ -188,7 +256,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     if !args.script {
         writeln!(
             io::stdout().lock(),
-            "Enter knock, chime, left, center, right, park, disco, swamp, layers, L, silence, or quit."
+            "Enter knock, chime, left, center, right, outside, open, shut, side, long, unload, park, disco, swamp, layers, L, silence, or quit."
         )?;
         thread::spawn(move || {
             for line in io::stdin().lock().lines() {

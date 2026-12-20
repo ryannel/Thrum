@@ -12,6 +12,8 @@ thrum-audio-format = { version = "=0.1.0", path = "../thrum-audio-format" }
 rtrb = { version = "0.4.1", default-features = false }
 
 [dev-dependencies]
+thrum-core = { path = "../thrum-core" }
+thrum-sim3d = { path = "../thrum-sim3d" }
 thrum-test-support = { path = "../thrum-test-support" }
 
 [[test]]

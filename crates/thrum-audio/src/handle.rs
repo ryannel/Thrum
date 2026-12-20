@@ -90,7 +90,10 @@ impl Handle {
             .and_then(|count| count.checked_add(2))
             .filter(|&count| count <= isize::MAX as usize / 256)
             .ok_or(Error::Config)?;
-        if config.commands == 0
+        if config
+            .rooms
+            .is_some_and(|room| !room.valid(config.emitters))
+            || config.commands == 0
             || config.outcomes == 0
             || config.outcomes > isize::MAX as usize / 256
             || !(1..=MAX_MUSIC_LAYERS).contains(&config.music_layers)
@@ -352,6 +355,9 @@ impl Handle {
                 "nonfinite audio voice settings"
             );
         } else if let Some(entry) = self.emitters.get_mut(emitter) {
+            if settings.place.is_none() {
+                entry.path = crate::rooms::Path::Dry;
+            }
             entry.settings = settings;
             entry.revision += 1;
         }
@@ -363,8 +369,43 @@ impl Handle {
             self.local_record.bad_values += 1;
             debug_assert!(spatial::place_finite(place), "nonfinite emitter place");
         } else if let Some(entry) = self.emitters.get_mut(emitter) {
+            if place.is_none() {
+                entry.path = crate::rooms::Path::Dry;
+            }
             entry.settings.place = place;
             entry.revision += 1;
+        }
+    }
+
+    /// Recompute after moving either endpoint or changing the committed scene,
+    /// before calling update. Disabled rooms and unplaced emitters issue no queries.
+    pub fn update_room(
+        &mut self,
+        emitter: EmitterId,
+        scene: &impl crate::RoomScene,
+    ) -> crate::RoomPath {
+        let Some(config) = self.config.rooms else {
+            return crate::RoomPath::Unknown;
+        };
+        let Some(place) = self.emitters.get(emitter).and_then(|e| e.settings.place) else {
+            return crate::RoomPath::Unknown;
+        };
+        let path = config.path(scene, place.position, self.listener.position);
+        self.apply_room(emitter, path);
+        path
+    }
+
+    pub(crate) fn apply_room(&mut self, emitter: EmitterId, result: crate::RoomPath) {
+        if let Some(config) = self.config.rooms
+            && let Some(entry) = self.emitters.get_mut(emitter)
+            && let Some(place) = entry.settings.place
+        {
+            let path =
+                crate::rooms::Path::new(result, config, place.position, self.listener.position);
+            if path != entry.path {
+                entry.path = path;
+                entry.revision += 1;
+            }
         }
     }
 
@@ -744,6 +785,7 @@ impl Handle {
             sound: entry.sound,
             settings: entry.settings,
             held: entry.held,
+            path: entry.path,
             samples: samples.lease(slot),
         })
     }

@@ -431,6 +431,13 @@ thrum-audio::it	record::queue_pressure_keeps_only_the_latest_state	cpu	workspace
 thrum-audio::it	record::recent_outcomes_are_retained_across_both_producers	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-audio::it	record::same_event_two_plays_are_matched_by_play_number	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-audio::it	record::sound_table_errors_are_typed_and_leave_existing_sample_intact	cpu	workspace	crates/thrum-audio/tests/record.rs
+thrum-audio::it	rooms::crossing_epoch_clears_live_reflections	cpu	workspace	crates/thrum-audio/tests/rooms.rs
+thrum-audio::it	rooms::crossing_linear_outputs_and_sends_keep_phase	cpu	workspace	crates/thrum-audio/tests/rooms.rs
+thrum-audio::it	rooms::crossing_warmed_update_and_pull	cpu	workspace	crates/thrum-audio/tests/rooms.rs
+thrum-audio::it	rooms::paths_choose_clear_legs_and_require_coverage	cpu	workspace	crates/thrum-audio/tests/rooms.rs
+thrum-audio::it	rooms::paths_fail_closed_to_unknown	cpu	workspace	crates/thrum-audio/tests/rooms.rs
+thrum-audio::it	rooms::response_stereo_arrival_loss_treble_and_tail	cpu	workspace	crates/thrum-audio/tests/rooms.rs
+thrum-audio::it	rooms::response_unplaced_effect_stays_dry	cpu	workspace	crates/thrum-audio/tests/rooms.rs
 thrum-cli	catalog::tests::catalog_lists_frames_clips_and_tiles	cpu	workspace	tools/thrum-cli/src/catalog.rs
 thrum-cli	launch::ios::tests::c_objects_take_the_exports_path_remaps_in_order	cpu	workspace	tools/thrum-cli/src/launch/ios.rs
 thrum-cli	launch::live::tests::reload_keeps_compiler_findings_addressable	cpu	workspace	tools/thrum-cli/src/launch/live.rs

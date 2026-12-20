@@ -1,5 +1,6 @@
 pub(crate) mod music;
 mod restore;
+mod rooms;
 pub(crate) mod snapshot;
 mod voice;
 #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
@@ -38,6 +39,7 @@ pub(crate) struct EmitterVoice {
     pub(crate) sound: SoundId,
     pub(crate) settings: VoiceSettings,
     pub(crate) held: bool,
+    pub(crate) path: crate::rooms::Path,
     pub(crate) samples: Lease,
 }
 
@@ -89,12 +91,17 @@ impl VoiceSlots {
             .map(|&index| self.slots[index].as_ref().expect("active slot is occupied"))
     }
 
-    fn render(&mut self, config: Config, frame: &mut crate::buses::Sums) -> usize {
+    fn render(
+        &mut self,
+        config: Config,
+        frame: &mut crate::buses::Sums,
+        mut rooms: Option<&mut rooms::Rooms>,
+    ) -> usize {
         let sounding = self.active.len();
         self.active.retain(|&index| {
             let slot = &mut self.slots[index];
             let voice = slot.as_mut().expect("active slot is occupied");
-            let live = voice.render(config, frame);
+            let live = voice.render(config, frame, rooms.as_deref_mut().map(|r| (r, index)));
             let still_sounding = live && voice.sounding();
             if !live {
                 *slot = None;
@@ -109,6 +116,7 @@ impl VoiceSlots {
 /// Dropping it closes the connection and expires plays that had yet to start.
 pub struct Mix {
     config: Config,
+    rooms: Option<rooms::Rooms>,
     shots: VoiceSlots,
     emitters: VoiceSlots,
     tails: Vec<Voice>,
@@ -146,6 +154,7 @@ impl Mix {
         Self {
             config,
             music: Music::new(tracks),
+            rooms: rooms::Rooms::new(config),
             shots: VoiceSlots::new(config.one_shots),
             emitters: VoiceSlots::new(config.emitters),
             tails: Vec::with_capacity(tail_capacity(config).expect("configuration was validated")),
@@ -225,6 +234,9 @@ impl Mix {
             .filter(|voice| voice.emitter.is_none())
             .count() as u64;
         self.tails.clear();
+        if let Some(rooms) = &mut self.rooms {
+            rooms.clear();
+        }
         self.resume.restart(self.config.ramp_frames);
         self.apply_waiting();
         self.publish();
@@ -383,6 +395,9 @@ impl Mix {
                 .enumerate()
             {
                 *slot = request.take().map(|request| {
+                    if let Some(rooms) = &mut self.rooms {
+                        rooms.set(index, request.path, true);
+                    }
                     let retained = slot
                         .take()
                         .filter(|voice| voice.emitter == Some(request.identity));
@@ -527,6 +542,9 @@ impl Mix {
         if let (Some(voice), Some(next)) = (&mut self.emitters.slots[index], &new)
             && voice.emitter == Some(next.identity)
         {
+            if let Some(rooms) = &mut self.rooms {
+                rooms.set(index, next.path, restoring || next.settings.place.is_none());
+            }
             let was_sounding = voice.sounding();
             voice.set(
                 next.settings,
@@ -556,6 +574,9 @@ impl Mix {
             self.tail(voice, leaving_radius);
         }
         if let Some(next) = new {
+            if let Some(rooms) = &mut self.rooms {
+                rooms.set(index, next.path, true);
+            }
             let mut voice = Self::new_emitter(
                 next.identity,
                 next.sound,
@@ -628,12 +649,17 @@ impl Mix {
 
     fn render_frame(&mut self, output: &mut [f32; 2]) {
         let mut frame = crate::buses::Sums::default();
-        let sounding = self.shots.render(self.config, &mut frame)
-            + self.emitters.render(self.config, &mut frame)
+        let sounding = self.shots.render(self.config, &mut frame, None)
+            + self
+                .emitters
+                .render(self.config, &mut frame, self.rooms.as_mut())
             + self.tails.len();
         self.record.peak_voices = self.record.peak_voices.max(sounding);
         self.tails
-            .retain_mut(|voice| voice.render(self.config, &mut frame) && !voice.tail_done());
+            .retain_mut(|voice| voice.render(self.config, &mut frame, None) && !voice.tail_done());
+        if let Some(rooms) = &mut self.rooms {
+            rooms.reflect(&mut frame.effects);
+        }
         let music = self.music.render();
         let (frame, music) = if let Some(processor) = &mut self.buses {
             processor.process(

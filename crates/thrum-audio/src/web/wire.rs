@@ -12,6 +12,7 @@ use crate::{
             checkpoint::{MusicCheckpoint, StreamCheckpoint},
         },
     },
+    rooms::Path,
     samples::Lease,
 };
 
@@ -169,6 +170,12 @@ pub(super) fn snapshot_emitter(row: &mut Row, revision: u64, slot: usize, voice:
         u64::from(voice.held),
     ]);
     row[9..16].copy_from_slice(&settings(voice.settings));
+    row[16] = match voice.path {
+        Path::Dry => 0,
+        Path::Direct => 1,
+        Path::Wall => 2,
+        Path::Opening(delay) => 3 + u64::from(delay),
+    };
 }
 
 pub(super) fn read_command(
@@ -222,6 +229,12 @@ pub(super) fn read_command(
                 sound: SoundId(row[6]),
                 settings: read_settings(&row[9..]),
                 held: row[8] != 0,
+                path: match row[16] {
+                    0 => Path::Dry,
+                    1 => Path::Direct,
+                    2 => Path::Wall,
+                    n => Path::Opening(u32::try_from(n - 3).unwrap_or_default()),
+                },
                 samples: lease(index(row[7])),
             }),
             row[3].checked_sub(1),

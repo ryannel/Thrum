@@ -25,6 +25,7 @@ pub(super) struct Voice {
     envelope: Envelope,
     held: bool,
     outgoing: bool,
+    released_sample: Option<f32>,
 }
 
 impl Voice {
@@ -69,6 +70,7 @@ impl Voice {
             envelope: Envelope::default(),
             held: false,
             outgoing: false,
+            released_sample: None,
         }
     }
 
@@ -139,7 +141,12 @@ impl Voice {
         clippy::float_cmp,
         reason = "exact routing endpoints preserve the original sample arithmetic"
     )]
-    pub(super) fn render(&mut self, config: Config, sums: &mut crate::buses::Sums) -> bool {
+    pub(super) fn render(
+        &mut self,
+        config: Config,
+        sums: &mut crate::buses::Sums,
+        room: Option<(&mut super::rooms::Rooms, usize)>,
+    ) -> bool {
         let frame = if matches!(self.route, Route::Speech) {
             sums.speaking |= self.audible();
             &mut sums.speech
@@ -160,11 +167,26 @@ impl Voice {
             } else {
                 f32::midpoint(left, right)
             };
+            // Keep the last filtered value for the short release ramp when
+            // another emitter takes this slot and its history immediately.
+            if let Some((rooms, index)) = room {
+                self.released_sample = self.settings.place.map(|_| {
+                    rooms.process(
+                        index,
+                        f32::midpoint(left, right),
+                        self.gains,
+                        self.envelope.value,
+                        config.ramp_frames,
+                    )
+                });
+            }
             let samples = [left, right];
             for (channel, output) in frame.iter_mut().enumerate() {
                 let gain = self.gains[channel];
                 let dry = self.dry[channel];
-                let sample = if clip.channels == 1 || dry == gain {
+                let sample = if let Some(filtered) = self.released_sample {
+                    filtered * gain
+                } else if clip.channels == 1 || dry == gain {
                     samples[channel] * gain
                 } else if dry == 0.0 {
                     mono * gain

@@ -3,6 +3,8 @@ use std::{error, fmt, num::NonZeroUsize};
 /// Sizes and tuning chosen when the mix is created.
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
+    /// Optional room paths for placed emitters. Disabled by default.
+    pub rooms: Option<crate::RoomConfig>,
     /// Voice slots for sounds that happen.
     pub one_shots: usize,
     /// Voice slots for emitters.
@@ -28,6 +30,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            rooms: None,
             one_shots: 48,
             emitters: 16,
             commands: 256,

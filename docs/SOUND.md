@@ -21,6 +21,28 @@ answer layer in or out in step. Enter `silence` to fade the music out, and `quit
 Mac's default sound output. For a silenced run with a tap, add
 `-- --silenced --script --tap tmp/listening-room.f32le` after creating `tmp`.
 
+### Walk through the doorway on Mac
+
+Enter these commands one at a time. Leave the motor running and listen for a click at each change.
+Start with `outside` beside the motor, then `open` to cross the doorway. Stay there and alternate
+`shut` (quieter and duller) with `side` (a short route round the wall) and `long` (the far opening).
+Try `unload` to hear distance alone after the last reflection, then `shut` to restore the wall.
+The terminal reports each path and its length in metres when known. Use `park` to stop the loop.
+
+For a game, opt in with `Config.rooms = Some(RoomConfig::default())`. After changing the listener,
+source or scene, call `Handle::update_room` for each placed emitter before `update`. Implement
+`RoomScene` over one committed revision. Return `None` for incomplete coverage, missing candidates
+or a failed ray. An empty complete list means there are no side openings. Unknown uses distance
+alone with no new reflections. The default allows eight openings, 343 metres per second and
+1,024 frames of extra delay. An opening passes 65% with a 20% previous-sample weight, a wall
+22% with a 46% previous-sample weight. The default send is half. Reflections return at 10, 22,
+36 and 52 ms with gains of 1/4, 1/8, 1/16 and 1/32. A change fades over `ramp_frames`.
+On Chrome pass a `rooms` object with optional `delayFrames`, `speed` and `send` to `AudioHandle.create`.
+Forward the game-side result with `setRoomPath(emitter, kind, length)` before updating. Kinds
+are `direct`, `opening`, `occluded` and `unknown`. Length is the full route in placement units.
+
+### Chrome listening room
+
 On Chrome, build the mixer and serve the checkout over loopback.
 
 ```sh

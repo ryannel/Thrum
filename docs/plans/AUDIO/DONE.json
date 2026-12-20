@@ -743,7 +743,7 @@
     {
       "id": "WP8",
       "name": "A closing door muffles a source and an opening carries sound round the corner",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP3"
       ],

@@ -146,8 +146,18 @@ extern "C" fn audio_web_init(
     knee: f32,
     emitter_margin: f32,
     music_layers: usize,
+    rooms: bool,
+    delay_frames: u32,
+    speed: f32,
+    send: f32,
 ) -> bool {
     let config = Config {
+        rooms: rooms.then_some(crate::RoomConfig {
+            speed,
+            delay_frames,
+            send,
+            ..crate::RoomConfig::default()
+        }),
         one_shots,
         emitters,
         commands,
@@ -372,6 +382,18 @@ extern "C" fn audio_web_set_emitter(slot: usize, id: u64) {
             .handle
             .set_emitter(EmitterId(slot, id), settings);
     });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_room(slot: usize, id: u64, kind: u32, length: f64) {
+    use crate::RoomPath;
+    let path = match kind {
+        1 => RoomPath::Direct(length),
+        2 if length.is_finite() && length >= 0. => RoomPath::Opening(length),
+        3 => RoomPath::Occluded(length),
+        _ => RoomPath::Unknown,
+    };
+    with_web(|web| web.connection.handle.apply_room(EmitterId(slot, id), path));
 }
 
 #[unsafe(no_mangle)]

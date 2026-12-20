@@ -17,4 +17,5 @@ mod output_found;
 mod output_open;
 mod place;
 mod record;
+mod rooms;
 mod support;

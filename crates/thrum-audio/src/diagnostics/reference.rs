@@ -235,6 +235,7 @@ impl ReferenceRun {
                     StateChange::Emitter(
                         slot,
                         Some(EmitterVoice {
+                            path: crate::rooms::Path::Dry,
                             identity: slot as u64 + 1,
                             sound,
                             settings,

@@ -9,7 +9,9 @@ export const maxPieceBytes = 256 * 1024;
 export function initMix(wasm, worklet, config) {
     const { oneShots, emitters, commands, outcomes, sounds, rampFrames, glideStep, knee, emitterMargin, musicLayers } = config;
     return wasm.audio_web_init(worklet, oneShots, emitters, commands, outcomes, sounds,
-        rampFrames, glideStep, knee, emitterMargin, musicLayers);
+        rampFrames, glideStep, knee, emitterMargin, musicLayers,
+        Boolean(config.rooms), config.rooms?.delayFrames ?? 1024,
+        config.rooms?.speed ?? 343, config.rooms?.send ?? 0.5);
 }
 
 export function rows(wasm, count) {
