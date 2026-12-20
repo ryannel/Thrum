@@ -645,12 +645,16 @@ are equal. The Sun and night stills, the letterbox files, `apple_tile_m2` and th
 unmeasured, because the verifier stops at its first failing comparison.
 
 **What WP19 absorbs.** Only that commit's change. Main has taken render commits since, and a failing first
-comparison hides whatever they changed. So WP19 draws its candidate twice: as claimed, and with the move
-undone and nothing else changed. The build with the move undone must pass the full verifier against the
-references as they stand before WP19. On `3155ad0f2`, reversing the commit's `crates/thrum-render/src`
-changes reproduces all five checkpoints of the portable SDR route. If that build fails a comparison, another commit moved the
-picture: record the set, the sample and the commit range in the log and end `BLOCKED`, replacing nothing.
-The build with the move undone is scratch and never lands.
+comparison hides whatever they changed. So WP19 draws its candidate twice: from the claimed revision, and
+from the reversed build, which is the claimed revision with `33d0b7320`'s `crates/thrum-render/src` changes
+reversed and nothing else changed. The reversal takes back all of the commit's renderer changes, not only
+the move into `opaque_radiance`: the contact-light return, the open-contact early return and the submerged
+Sun path go back with it. Only the whole reversal is shown to reproduce the references; undoing the
+contact-light return alone still leaves 57 changed scene-linear pixels on the approach checkpoint. The reversed build must
+pass the full verifier against the references as they stand before WP19. On `3155ad0f2` it reproduces all
+five checkpoints of the portable SDR route, and the reversal still applies cleanly at `617ccf644`. If the
+reversed build fails a comparison, another commit moved the picture: record the set, the sample and the
+commit range in the log and end `BLOCKED`, replacing nothing. The reversed build is scratch and never lands.
 
 **The refresh.** Pair samples by [WP17's identity rules](#reviewing-the-exit-sun-references-wp17). No
 identity field and none of the eight exposure words may change in a replaced file. Regenerate only the sets
@@ -659,7 +663,8 @@ comparison file. Follow the
 [refresh procedure](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard): each replaced
 set takes its computed `pin` and a `refresh` naming `ruling-on-the-shared-receiver-light`, `APPLE-TILE` and
 `WP19`, and the references and the registry land together. Record the cause and each replaced set's old
-and new hash in this module's log and in `ATMOSPHERE`'s.
+and new hash in this module's log and in `ATMOSPHERE`'s, taking the old pin from the registry at the claimed
+revision rather than from an earlier log table.
 
 **What WP19 leaves alone.** The forward shader, and every water, air, weather and display file. The owner's
 crossing session holds them.

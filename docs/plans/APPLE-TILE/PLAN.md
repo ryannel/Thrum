@@ -113,5 +113,5 @@ their exact-reference disposition and give SHOWCASE the shipping revision.
 ## WP19 The exact-image check on main passes again, with references that follow the shared receiver light
 
 `exact-images` fails on main until this lands, so every later image change there is hidden behind it: prove
-the build with the move undone before replacing anything. Change no renderer, water, air, weather or
-display file. [Refresh and its limit](DESIGN.md#following-the-shared-receiver-light-wp19)
+the reversed build, with all of `33d0b7320`'s renderer changes reversed, before replacing anything. Change
+no renderer, water, air, weather or display file. [Refresh and its limit](DESIGN.md#following-the-shared-receiver-light-wp19)
