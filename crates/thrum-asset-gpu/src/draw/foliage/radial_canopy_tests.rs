@@ -8,6 +8,7 @@
 use glam::{Mat4, Vec3};
 use thrum_render::contribution::ShadowBounds;
 
+use super::Caster;
 use super::impostor::{impostor_admits, impostor_role};
 use super::select::{BandedPlants, CasterVolume, PlantHistory, StageView, sun_pass_runs};
 use crate::foliage::{
@@ -160,6 +161,10 @@ impl CasterVolume for Layer {
             .map(|p| 2.0 / p.truncate().length())
             .into_iter()
             .fold(f32::INFINITY, f32::min)
+    }
+
+    fn main_camera_cascade(&self) -> bool {
+        false
     }
 }
 
@@ -542,4 +547,51 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
     v.radial = None;
     let staged = Track::cold(3, 1).stage(&stand, FoliageDetailBand::full, v);
     assert!(staged.iter().all(|&(n, _)| n == 0));
+}
+
+/// One of the main camera's own Sun cascades, over the same square as [`Layer`].
+struct MainLayer(Layer);
+
+impl CasterVolume for MainLayer {
+    fn overlaps(&self, bounds: ShadowBounds) -> bool {
+        self.0.overlaps(bounds)
+    }
+
+    fn lateral_width_m(&self) -> f32 {
+        self.0.lateral_width_m()
+    }
+
+    fn main_camera_cascade(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn foliage_radial_canopy_casters_skip_only_main_cascades_their_shadow_cannot_reach() {
+    let tree = |x: f32| ShadowBounds::new([x - 2.0, 0.0, -2.0], [x + 2.0, 20.0, 2.0]);
+    // Three staged casters in one run; the middle one's shadow misses the camera's receivers.
+    let mut casters = vec![
+        Caster::new(tree(-6.0), 20.0),
+        Caster::new(tree(0.0), 20.0),
+        Caster::new(tree(6.0), 20.0),
+    ];
+    casters[1].receives = false;
+    let layer = layer_over(0.0, 0.0, 40.0);
+    assert_eq!(
+        sun_pass_runs(&casters, 3, false, Some(&layer)),
+        vec![0..3],
+        "a shared or secondary layer keeps it"
+    );
+    let main = MainLayer(layer);
+    assert_eq!(
+        sun_pass_runs(&casters, 3, false, Some(&main)),
+        vec![0..1, 2..3],
+        "a main cascade skips it"
+    );
+    // Without a fitted volume every staged caster is drawn, and nothing is unstaged.
+    assert_eq!(
+        sun_pass_runs(&casters, 3, false, None::<&MainLayer>),
+        vec![0..3]
+    );
+    assert!(Caster::new(tree(0.0), 20.0).with_receivers(None).receives);
 }

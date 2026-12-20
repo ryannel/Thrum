@@ -754,12 +754,13 @@ impl BoundImpostorBatch {
                     continue;
                 }
                 boxes.push((
-                    super::Caster {
-                        bounds: self.plant_boxes[i]
+                    super::Caster::new(
+                        self.plant_boxes[i]
                             .expanded([pad, 0.0, pad])
                             .or(Some(self.plant_boxes[i])),
-                        crown_m: crown_height * plant.scale,
-                    },
+                        crown_height * plant.scale,
+                    )
+                    .with_receivers(frame.sun_casters.as_ref()),
                     caster_coarse[i],
                 ));
                 let (tri, weights) =

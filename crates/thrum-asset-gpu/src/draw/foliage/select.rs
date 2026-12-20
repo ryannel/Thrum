@@ -7,7 +7,7 @@
 
 use std::ops::Range;
 
-use thrum_render::contribution::{SecondaryShadowCascade, ShadowBounds};
+use thrum_render::contribution::{SecondaryShadowCascade, ShadowBounds, SunLayerKey};
 
 use super::{Caster, Instance, caster_runs, geometry_casts};
 use crate::foliage::{FoliageDetailBand, FoliageInstance, RadialView, plant_phase};
@@ -18,6 +18,8 @@ pub(in crate::draw) trait CasterVolume {
     fn overlaps(&self, bounds: ShadowBounds) -> bool;
     /// World width of the volume's narrower lateral axis.
     fn lateral_width_m(&self) -> f32;
+    /// One of the main camera's own cascades, which only that camera's receivers sample.
+    fn main_camera_cascade(&self) -> bool;
 }
 
 impl CasterVolume for SecondaryShadowCascade {
@@ -27,6 +29,10 @@ impl CasterVolume for SecondaryShadowCascade {
 
     fn lateral_width_m(&self) -> f32 {
         Self::lateral_width_m(self)
+    }
+
+    fn main_camera_cascade(&self) -> bool {
+        matches!(self.key, SunLayerKey::Cascade { slot: None, .. })
     }
 }
 
@@ -157,10 +163,7 @@ impl BandedPlants<'_> {
                     0.0
                 },
             };
-            let caster = Caster {
-                bounds: plant_box,
-                crown_m: self.band.crown_height_m * plant.scale,
-            };
+            let caster = Caster::new(plant_box, self.band.crown_height_m * plant.scale);
             if in_view {
                 pending.drawn[i] = true;
                 instances.push(instance);

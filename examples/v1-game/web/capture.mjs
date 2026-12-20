@@ -849,10 +849,14 @@ async function captureCloudView(view, extent) {
     const measureFrom = JSON.parse(game.haze_cost()).frames
       .reduce((last, frame) => Math.max(last, frame.submission), -1);
     record.measure_from_submission = measureFrom;
+    // A canopy route is timed across its whole motion; other views hold for three seconds.
+    const canopy = view.motion?.kind === 'vegetation_canopy' ? view.motion.route : null;
+    const timedMs = canopy ? view.duration_seconds * 1000 : 3000;
     const start = performance.now();
-    while (performance.now() - start < 3000) {
+    while (performance.now() - start < timedMs) {
       await new Promise(requestAnimationFrame);
       if (hidden) fail('vegetation timing view became hidden');
+      if (canopy) game.vegetation_canopy(canopy, (performance.now() - start) / 1000);
       if (game.route_slot_ready()) game.frame(heldTime);
     }
     record.cost = JSON.parse(game.haze_cost());

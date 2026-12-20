@@ -9,7 +9,7 @@ use thrum_render::{
     binding,
     contribution::{
         ContributionFrame, EffectTime, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
-        SecondaryViewFrame, ShadowBounds,
+        SecondaryViewFrame, ShadowBounds, SunCasterVolume,
     },
 };
 use wgpu::util::DeviceExt;
@@ -727,12 +727,35 @@ pub(super) fn geometry_casts(crown_m: f32, cascade: &impl CasterVolume) -> bool 
 pub(super) struct Caster {
     pub(super) bounds: Option<ShadowBounds>,
     pub(super) crown_m: f32,
+    /// The box, extruded away from the Sun, can reach the main camera's receiver frustum
+    /// ([`SunCasterVolume`]). Admission and tier stay rotation-invariant; this only spares the
+    /// main camera's cascades a caster whose shadow cannot land on anything it sees.
+    pub(super) receives: bool,
 }
 
 impl Caster {
-    /// Conservative volume test; a caster without a box is kept.
+    pub(super) fn new(bounds: Option<ShadowBounds>, crown_m: f32) -> Self {
+        Self {
+            bounds,
+            crown_m,
+            receives: true,
+        }
+    }
+
+    /// Mark whether the caster's shadow can reach the main camera's receivers.
+    pub(super) fn with_receivers(self, receivers: Option<&SunCasterVolume>) -> Self {
+        Self {
+            receives: receivers
+                .is_none_or(|volume| self.bounds.is_none_or(|bounds| volume.overlaps(bounds))),
+            ..self
+        }
+    }
+
+    /// Conservative volume test; a caster without a box is kept. In a main-camera cascade a
+    /// caster whose shadow misses the camera's receivers is skipped as well.
     pub(super) fn reaches(self, cascade: &impl CasterVolume) -> bool {
-        self.bounds.is_none_or(|bounds| cascade.overlaps(bounds))
+        (self.receives || !cascade.main_camera_cascade())
+            && self.bounds.is_none_or(|bounds| cascade.overlaps(bounds))
     }
 }
 
@@ -834,7 +857,12 @@ impl Batch {
                     bytemuck::cast_slice(&selection.instances),
                 );
             }
-            *self.caster_boxes.borrow_mut() = selection.casters;
+            let receivers = frame.sun_casters.as_ref();
+            *self.caster_boxes.borrow_mut() = selection
+                .casters
+                .into_iter()
+                .map(|caster| caster.with_receivers(receivers))
+                .collect();
             (
                 selection.visible,
                 u32::try_from(selection.instances.len()).unwrap_or(0),
