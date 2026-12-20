@@ -556,6 +556,36 @@
         "by": "plan",
         "task": "Route four findings from the external valley showcase to the modules that own them, as general Thrum capabilities or fix",
         "at": "2026-12-15T17:02:26Z"
+      },
+      "ready_for_review": {
+        "commit": "e57cb7e9283fe06f9f1c8e761c60bf9644117b53",
+        "checked": "5e4121badbb98ca023e85b5be204b3007eb4c51e",
+        "at": "2026-12-20T08:51:19Z",
+        "reused": [
+          "WP19.1"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 37132,
+          "cached": 3311714,
+          "output": 11590,
+          "cost_usd": 23.463399,
+          "turns": 5
+        },
+        "session_usage": {
+          "input": 37132,
+          "cached": 3311714,
+          "output": 11590,
+          "cost_usd": 23.463399,
+          "turns": 5
+        }
       }
     },
     "WP20": {

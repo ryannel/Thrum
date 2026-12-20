@@ -313,7 +313,7 @@
     {
       "id": "WP19",
       "name": "Plants keep their range across render-scale changes and blend detail continuously",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
