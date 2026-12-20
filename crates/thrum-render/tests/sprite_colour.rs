@@ -777,7 +777,7 @@ mod lit {
                            device: &wgpu::Device,
                            queue: &wgpu::Queue,
                            caps: &thrum_render::capabilities::DeviceCapabilities,
-                           extent: [u32; 2],
+                           (extent, format): ([u32; 2], wgpu::TextureFormat),
                            generation: u64| {
                 let mut fresh = lit::host_at(
                     caps,
@@ -785,9 +785,13 @@ mod lit {
                     extent,
                     source.clone(),
                     lit::scene(lit::lighting(false)),
-                    fixture::FORMAT,
+                    format,
                 );
-                let source = thrum_render::synthetic::CaptureSource::Sdr;
+                let source = if format == fixture::FORMAT {
+                    thrum_render::synthetic::CaptureSource::Sdr
+                } else {
+                    thrum_render::synthetic::CaptureSource::SceneLinear
+                };
                 let actual = fixture::capture(live, device, extent, source);
                 let expected = fixture::capture(&mut fresh, device, extent, source);
                 assert_eq!(actual.device_generation, generation, "{label}");
@@ -808,12 +812,69 @@ mod lit {
             ));
             extent = [150, 90];
             assert!(host.resize_scene_surface(extent).expect("admit the resize"));
-            compare("resize", &mut host, &device, &queue, &caps, extent, 1);
+            let sdr = |extent| (extent, fixture::FORMAT);
+            compare("resize", &mut host, &device, &queue, &caps, sdr(extent), 1);
+            // The app's window resize and display-mode switch build the new extent
+            // detached, inside a validation scope, and publish it.
+            let detached = |host: &mut lit::LitHost, extent, format| {
+                let inputs = host
+                    .extent_prepare_inputs_for_format(extent, format)
+                    .expect("retain the extent inputs");
+                let built = inputs
+                    .build(&std::sync::atomic::AtomicBool::new(false))
+                    .expect("a lit scene builds its new extent detached")
+                    .expect("an extent candidate");
+                assert!(host.publish_extent(built), "publish the detached extent");
+            };
+            extent = [120, 72];
+            detached(&mut host, extent, fixture::FORMAT);
+            compare(
+                "detached resize",
+                &mut host,
+                &device,
+                &queue,
+                &caps,
+                sdr(extent),
+                1,
+            );
+            // The display-mode switch goes one way, to the float mode, so it has its own host.
+            #[cfg(target_os = "macos")]
+            {
+                let mut edr = lit::host_at(
+                    &caps,
+                    &queue,
+                    EXTENT,
+                    source.clone(),
+                    lit::scene(lit::lighting(false)),
+                    fixture::FORMAT,
+                );
+                drop(fixture::capture(
+                    &mut edr,
+                    &device,
+                    EXTENT,
+                    thrum_render::synthetic::CaptureSource::Sdr,
+                ));
+                detached(&mut edr, extent, fixture::FLOAT);
+                let float = (extent, fixture::FLOAT);
+                compare(
+                    "detached float switch",
+                    &mut edr,
+                    &device,
+                    &queue,
+                    &caps,
+                    float,
+                    1,
+                );
+            }
+            extent = [150, 90];
+            assert!(host.resize_scene_surface(extent).expect("admit the resize"));
             let inputs = host
                 .device_prepare_inputs()
                 .expect("retain scene inputs for recovery");
             let (replacement, replacement_queue, replacement_caps) =
                 fixture::metal(&gpu.fresh_adapter(), recipe, 2);
+            // Watched before the scene is prepared on it, which a recovering app does detached.
+            lit::watch_device(&replacement);
             let mut candidate = pollster::block_on(inputs.prepare(
                 &replacement_caps,
                 &replacement_queue,
@@ -832,7 +893,7 @@ mod lit {
                 &replacement,
                 &replacement_queue,
                 &replacement_caps,
-                extent,
+                sdr(extent),
                 2,
             );
         }
@@ -840,13 +901,24 @@ mod lit {
 
     #[test]
     fn lit_scene_on_metal_meets_every_reading() {
+        // Each reading also leaves no uncaptured error on any device it drew with: an
+        // invalid object would be logged and skipped, and the pixels could still pass.
         lit_scene_on_metal_darkens_by_the_ambient_colour_and_leaves_unlit_rows();
+        lit::assert_no_device_error("readings (1), (5) and (7)");
         lit_scene_on_metal_leaves_authored_codes_under_white_light();
+        lit::assert_no_device_error("reading (2)");
         lit_scene_on_metal_falls_off_round_a_light_and_adds_overlapping_lights();
+        lit::assert_no_device_error("readings (3) and (4)");
         lit_scene_on_metal_keeps_a_light_in_the_world_as_the_view_moves();
+        lit::assert_no_device_error("reading (6)");
         lit_scene_on_metal_puts_texel_edges_where_they_fall_unlit();
+        lit::assert_no_device_error("reading (7)");
         #[cfg(target_os = "macos")]
-        lit_scene_on_metal_keeps_light_above_white_in_the_float_mode();
+        {
+            lit_scene_on_metal_keeps_light_above_white_in_the_float_mode();
+            lit::assert_no_device_error("reading (8)");
+        }
         lit_scene_on_metal_equals_a_fresh_scene_after_resize_and_device_replacement();
+        lit::assert_no_device_error("reading (9)");
     }
 }

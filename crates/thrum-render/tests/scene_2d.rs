@@ -826,7 +826,8 @@ mod lighting {
         let mut record = String::new();
         let mut passes = Vec::new();
         for recipe in fixture::RECIPES {
-            let (_device, queue, caps) = fixture::metal(gpu, recipe, 1);
+            let (device, queue, caps) = fixture::metal(gpu, recipe, 1);
+            lit::watch_device(&device);
             for format in [fixture::FORMAT, fixture::FLOAT] {
                 let extent = [16, 12];
                 let sheet = fixture::sheet(
@@ -1079,8 +1080,12 @@ mod lighting {
 
     #[test]
     fn lighting_costs_nothing_unasked() {
+        // No case leaves an uncaptured error on a device it prepared a scene on.
         lighting_costs_nothing_unasked_in_the_pass_list_and_storage();
+        lit::assert_no_device_error("pass lists and storage");
         lighting_costs_nothing_unasked_and_dithers_only_a_lit_scene();
+        lit::assert_no_device_error("dither");
         lighting_costs_nothing_unasked_when_lights_appear_multiply_or_change();
+        lit::assert_no_device_error("lights appear, multiply and change");
     }
 }

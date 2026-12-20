@@ -362,21 +362,45 @@ impl SpritePass {
         device: &wgpu::Device,
         light_buffer: Option<wgpu::TextureView>,
     ) -> SpriteBindings {
-        let mut bindings = self.bind_for_pipeline(device, &self.pipeline);
-        if let (Some(lights), Some(light_buffer)) = (&self.lights, light_buffer) {
-            let light = lights.bind(device, &bindings.view, light_buffer);
-            bindings.group =
-                self.bind_group(device, &bindings.view, Some(&light.view), 0, &self.pipeline);
-            bindings.light = Some(light);
+        let view = buffer(
+            device,
+            "sprite view",
+            VIEW_BYTES,
+            wgpu::BufferUsages::UNIFORM,
+        );
+        // A lit scene's pipeline layout has the light buffer at binding 13, so its one
+        // group is built with it; a group without it would be invalid for that layout.
+        let light = match (&self.lights, light_buffer) {
+            (Some(lights), Some(light_buffer)) => Some(lights.bind(device, &view, light_buffer)),
+            (None, None) => None,
+            (Some(_), None) => panic!("a lit sprite scene is bound with its light buffer"),
+            (None, Some(_)) => panic!("only a lit sprite scene is bound with a light buffer"),
+        };
+        SpriteBindings {
+            group: self.bind_group(
+                device,
+                &view,
+                light.as_ref().map(|light| &light.view),
+                0,
+                &self.pipeline,
+            ),
+            view,
+            count: 0,
+            sheet_revision: 0,
+            light,
         }
-        bindings
     }
 
+    /// Bindings for another pipeline of an unlit scene's layout, such as the interface's float stage.
     pub(super) fn bind_for_pipeline(
         &self,
         device: &wgpu::Device,
         pipeline: &wgpu::RenderPipeline,
     ) -> SpriteBindings {
+        assert!(
+            self.lights.is_none(),
+            "a lit sprite scene binds through `bind` with its light buffer"
+        );
         let view = buffer(
             device,
             "sprite view",
@@ -524,8 +548,13 @@ impl SpritePass {
         if bindings.sheet_revision == self.cooked.revision {
             return false;
         }
-        bindings.group =
-            self.bind_group(device, &bindings.view, None, scene.cooked.len(), pipeline);
+        bindings.group = self.bind_group(
+            device,
+            &bindings.view,
+            bindings.light.as_ref().map(|light| &light.view),
+            scene.cooked.len(),
+            pipeline,
+        );
         bindings.sheet_revision = self.cooked.revision;
         true
     }

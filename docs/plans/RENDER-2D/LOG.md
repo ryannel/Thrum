@@ -589,3 +589,11 @@
   run the creation-counter assertions. The evidence includes a run with the feature. The check should add it,
   as the other creation-counter items in this plan do. Probably true, not proven: a light whose quad only
   grazes the view's edge is packed, even when its falloff there rounds to nothing.
+- 2026-12-20 WP12 round 2, after the review's Must Fix 1. Established: `SpritePass::bind` built a group without the
+  light buffer against the lit layout before it built the right one. Unscoped, wgpu logged that and carried on;
+  the scoped detached extent build refused every lit scene. `bind` now builds the one group with the light buffer.
+  Verified: every lit device reading and WP12.3 case fail on any uncaptured device error. Reading (9) also runs the
+  detached resize and the float switch, and the device replacement runs under the error watch. Both pass on both
+  recipes. Two controls on the old binding fail, one at the error watch and one at the detached build. Probably
+  true, not run: the app's render actor resizes, switches and recovers a lit scene, because it calls these same
+  paths.

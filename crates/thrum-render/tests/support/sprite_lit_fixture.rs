@@ -227,6 +227,7 @@ pub(crate) fn host_at(
     scene: SpriteScene,
     format: wgpu::TextureFormat,
 ) -> LitHost {
+    watch_device(caps.site());
     pollster::block_on(FrameHost::new_2d(
         caps,
         queue,
@@ -240,6 +241,29 @@ pub(crate) fn host_at(
         SpriteSceneRequests::default(),
     ))
     .expect("prepare the lit sprite scene")
+}
+
+/// Device errors that reached no error scope, from every device a lit host was prepared on.
+static DEVICE_ERRORS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Record `device`'s uncaptured errors (an invalid object anywhere a lit host creates one)
+/// for [`assert_no_device_error`]. wgpu would otherwise log them and carry on.
+pub(crate) fn watch_device(device: &wgpu::Device) {
+    device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
+        DEVICE_ERRORS
+            .lock()
+            .expect("device error record")
+            .push(error.to_string());
+    }));
+}
+
+/// Fails when any watched device recorded an uncaptured error since the last call.
+pub(crate) fn assert_no_device_error(what: &str) {
+    let errors = std::mem::take(&mut *DEVICE_ERRORS.lock().expect("device error record"));
+    assert!(
+        errors.is_empty(),
+        "{what}: uncaptured device errors {errors:#?}"
+    );
 }
 
 /// The submitted 8-bit display image.

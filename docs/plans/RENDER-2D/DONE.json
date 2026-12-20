@@ -1089,8 +1089,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --run-ignored all -E 'test(/lit_scene_on_metal/)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP12/wp12.2-metal.log, .orchestrate/evidence/RENDER-2D/WP12/wp12.2-metal-creation-counters.log, .orchestrate/evidence/RENDER-2D/WP12/round2-old-binding-control.log, .orchestrate/evidence/RENDER-2D/WP12/round2-old-binding-detached-control.log, .orchestrate/evidence/RENDER-2D/WP12/README.md#round-2-after-the-reviews-must-fix-1",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RENDER-2D/WP12-review.md"
         },
