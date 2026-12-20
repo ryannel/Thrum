@@ -87,7 +87,7 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
     let wake=wake_at(point,dt);
     let level=row.row.water.x+wave.displacement.y+wake.x;
     if row.has_bed && level<=row.bed {return;}
-    let flow=current+wave.velocity.xz;
+    let flow=current+wave.velocity.xz+wake_velocity(point,dt);
     if hit {
         // A common origin and launch time keep all rim sectors joined.
         let i=source-HULL_LIMIT;

@@ -319,7 +319,8 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: Surf
     if !SURF_CACHE_ENABLED && row.track.w == 0. && pattern_side() <= 1u {
         wet = smoothstep(0.002, 0.021, sample.stocks.w);
         if wet > 0. {
-            wake = wake_lace(point.xz, sample.stocks, row.current, footprint, grain);
+            let flow = row.current + wake_velocity(point.xz, 0.);
+            wake = wake_lace(point.xz, sample.stocks, flow, footprint, grain);
             if wet == 1. {
                 return vec4(air, wake, fresh_share(sample.stocks), stocks.w);
             }

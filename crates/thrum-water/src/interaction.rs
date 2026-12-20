@@ -1,5 +1,6 @@
 //! Body-following interaction waves. The GPU owns height and potential, and the
 //! renderer and body query sample the same committed endpoint buffers.
+mod entry;
 mod gpu;
 mod regions;
 mod static_dent;
@@ -9,6 +10,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub use entry::Entry;
 use thrum_water_model::Impulse;
 
 const GRID_WIDTH: u32 = 256;
@@ -87,9 +89,17 @@ struct Page {
     refused_bodies: u64,
 }
 
+// Both lobes of an entry are one source for capacity, regional
+// admission and projection. A rejected source cannot leave a lone lobe.
+#[derive(Clone, Copy)]
+struct Kick {
+    impulse: Impulse,
+    couple: Option<[f32; 2]>,
+}
+
 #[derive(Default)]
 struct ImpulsePage {
-    impulses: Vec<Impulse>,
+    impulses: Vec<Kick>,
     impulse_ids: BTreeSet<u64>,
     refused_impulses: u64,
 }
@@ -212,6 +222,14 @@ impl Mailbox {
     /// # Panics
     /// Panics if another thread poisoned the mailbox.
     pub fn post_impulse(&self, impulse: Impulse) {
+        self.post_kick(Kick {
+            impulse,
+            couple: None,
+        });
+    }
+
+    fn post_kick(&self, kick: Kick) {
+        let impulse = kick.impulse;
         if !impulse.place.iter().all(|v| v.is_finite())
             || !impulse.vertical.is_finite()
             || !impulse.radius.is_finite()
@@ -228,8 +246,10 @@ impl Mailbox {
         }
         let page = pages.impulses.entry(impulse.tick).or_default();
         if page.impulse_ids.insert(impulse.id) {
-            let index = page.impulses.partition_point(|entry| entry.id < impulse.id);
-            page.impulses.insert(index, impulse);
+            let index = page
+                .impulses
+                .partition_point(|entry| entry.impulse.id < impulse.id);
+            page.impulses.insert(index, kick);
             if page.impulses.len() > self.limits.impulses as usize {
                 page.impulses.pop();
                 page.refused_impulses += 1;

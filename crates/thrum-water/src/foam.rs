@@ -106,7 +106,7 @@ impl Waterline {
     // At normalized distance x from the middle, subtract a fraction of
     // the total narrowing: (1-k) x² + k x¹⁰. Solve k by integrating each
     // half. Clamp to the monotone family. The centre has a common tangent.
-    fn parameters(self, [length, beam]: [f32; 2]) -> Option<[f32; 4]> {
+    pub(crate) fn parameters(self, [length, beam]: [f32; 2]) -> Option<[f32; 4]> {
         if !(0.0..=beam).contains(&self.transom)
             || !self.yaw.is_finite()
             || !self.areas.into_iter().all(|v| v.is_finite() && v > 0.)

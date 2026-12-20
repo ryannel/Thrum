@@ -2670,6 +2670,10 @@ thrum-ui::text_runs	wraps_at_the_last_space_that_fits	cpu	workspace	crates/thrum
 thrum-water	canopy::packed::tests::box_edge_reaches_are_continuous_but_unfiltered_columns_do_not_mix	cpu	workspace	crates/thrum-water/src/canopy/packed.rs
 thrum-water	foam::gpu::tests::foam_settings_match_the_shader_layout	cpu	workspace	crates/thrum-water/src/foam/gpu/tests.rs
 thrum-water	fresnel_tests::unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror	device	workspace	crates/thrum-water/src/fresnel_tests.rs
+thrum-water	interaction::entry::response::tests::a_pair_travels_with_the_water_and_does_not_change_volume	cpu	workspace	crates/thrum-water/src/interaction/entry/response.rs
+thrum-water	interaction::entry::response::tests::initial_rate_is_the_radial_gaussian_moment	cpu	workspace	crates/thrum-water/src/interaction/entry/response.rs
+thrum-water	interaction::entry::tests::drag_limits_paired_waves_and_a_turn_loads_the_outer_bow	cpu	workspace	crates/thrum-water/src/interaction/entry.rs
+thrum-water	interaction::entry::tests::entry_follows_the_current_and_forgets_unspent_work_after_a_gap	cpu	workspace	crates/thrum-water/src/interaction/entry.rs
 thrum-water	interaction::gpu::tests::interaction_records_match_the_shader_layout	cpu	workspace	crates/thrum-water/src/interaction/gpu/tests.rs
 thrum-water	map_gpu::bounded_track::tests::reference_follows_separate_runs_in_both_directions	cpu	workspace	crates/thrum-water/src/map_gpu/bounded_track.rs
 thrum-water	map_gpu::bounded_track::tests::sampled_river_reference_stays_continuous_across_opposing_currents	cpu	workspace	crates/thrum-water/src/map_gpu/bounded_track.rs

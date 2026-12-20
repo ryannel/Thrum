@@ -2187,6 +2187,69 @@ amplitude is therefore the body's weight at rest and its load in motion: a physi
 the same at any grid size (C09's reaction, returned once). Body records over the profile's source capacity are
 refused in ID order, counted and reported.
 
+**Short waves from the bow.** A powered hull with a measured waterplane may
+post an `interaction::Entry` each fixed tick. On each side of the entry curve
+below, integrate the positive normal speed times the length element. Its
+first moment locates the centre of incoming volume. Integrate half the
+density times the cube of that speed over the same elements and one hub
+depth. The sum limits both shoulders together to the smaller of this power
+and 1/32 of the dissipated horizontal drag power. Divide it between them
+in proportion to their incoming power. This allocation is additional to the
+film's third and eighth. Hub depth, the allocation and the length scale
+are closure assumptions. The two sides feel different entry in a turn.
+
+Each side accumulates that work while the centroid travels one diameter
+relative to the current. Here the Gaussian radius σ is one third of the
+immersed half-beam. Stagger the sides by half an interval and rotate
+successive axes by the golden angle in hull coordinates. This represents
+unresolved overturns. The wave solver receives one pair of equal and opposite
+vertical impulses at ±σ along the axis. Together they occupy one impulse
+slot, sample one region and add no net vertical impulse or impact spray.
+In Fourier space their difference costs one sine per bin on emission.
+Repeating a tick cannot spend the work twice. Breaking contact clears it.
+
+A single Gaussian of integrated impulse J at rest in deep water has
+kinetic energy `J² / (16 √π ρ σ³)` by integrating
+`k exp(−k²σ²) J² / (2ρ)` over horizontal Fourier space. Use the triangle
+inequality to limit four times this value to the accumulated work. This
+bounds the isolated input from rest. Interference with existing waves can
+either add or remove energy. The short waves ride on the submitted field.
+
+**Entry at the six force stations.** Before moving either launch, add the
+contribution of both hulls' prescribed pairs to the distributed pressure
+head at the previous endpoint. A render readback would make roll and
+pitch depend on presentation. Project the same input analytically in
+deep, unbounded water, carried at the local current. For one lobe with
+integrated downward impulse J, let s² = σ² + Δx²/6 include the variance
+of the near window's linear interpolation. At range r and elapsed time t,
+put R = r/s, T = t √(g/s) and u = √(ks). The surface response is
+
+`−J / (2π ρ s³ √(g/s)) ∫ 2u⁴ exp(−u⁴/2) J₀(u² R) sin(u T) du`
+
+over positive u. J₀ is the angular mean of the Fourier phase. Subtract
+the response of the opposite lobe. Use the midpoint of the emission
+tick and the solver's 0.997 decay each tick. This is free surface height
+only. Damping keeps the incident encounter velocity.
+
+The two axes of one shared 193² table run from 0 to 24 by eighths.
+At setup integrate up to u = √6 with 64 radial and 48 quarter-circle
+samples. Fade out the last fifth of each axis and retire old inputs.
+Keep at most 192 pairs per hull. Distance rejects are a dot product
+before the two bilinear samples. The table costs 291 KiB and no extra
+device work. The projection omits shore loss, source refusal, finite
+depth, hitches and window boundaries. It estimates the load only. The
+submitted solver still owns water height and velocity for pictures and
+queries. Check the first crest against that solver and both hulls'
+stations against independent probes throughout the crossing.
+
+**Horizontal motion.** Take centred differences of the submitted surface
+potential at the four surrounding nodes and interpolate in space and time
+like the wave slopes. Add this horizontal velocity to the body query,
+encounter, film transport and the flow that carries its pattern. A static
+dent carries no flow. Only readers needing velocity sample the second
+channel, a further twelve node reads per active level and endpoint before
+any reuse of the height loads. No extra field, pass or readback is needed.
+
 **The static dent.** A pressure patch at rest settles to a dent of depth `p/ρg` under the hull: the hull's own
 displacement. A body that read that dent as the water level would sink into its own hole. So the query adds
 `p/ρg` of the asking body's own patch back at its points. At rest the body then reads the undisturbed level, and

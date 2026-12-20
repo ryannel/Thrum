@@ -38,6 +38,7 @@ fn moving_pressure_answers_from_its_submitted_endpoints() {
     let probes = [[-7.25, 2.5], [-5.375, 2.75], [-3.0, 3.0], [-10.0, -2.5]];
     let mut peak = 0.0_f64;
     let mut error = 0.0_f64;
+    let mut speed = 0.0_f64;
     let mut final_place = [0.0; 2];
     for tick in (8..=240).step_by(8) {
         for tick in (tick - 7)..=tick {
@@ -84,6 +85,17 @@ fn moving_pressure_answers_from_its_submitted_endpoints() {
             let expected = f64::from(witness.height(point));
             peak = peak.max(expected.abs());
             error = error.max((actual - expected).abs());
+            let velocity = answer.surface.sample.velocity;
+            for (v, model) in [velocity[0], velocity[2]]
+                .into_iter()
+                .zip(witness.horizontal_velocity(point))
+            {
+                speed = speed.max(v.abs());
+                assert!(
+                    (v - f64::from(model)).abs() < 2e-5,
+                    "tick {tick}, {point:?}: orbital speed {v} vs {model}"
+                );
+            }
             assert!(
                 (actual - expected).abs() < 0.000_02,
                 "tick {tick}, {point:?}: {actual} != {expected}"
@@ -94,6 +106,7 @@ fn moving_pressure_answers_from_its_submitted_endpoints() {
         peak > 0.015,
         "proof requires a wave far above its 20 micrometre tolerance"
     );
+    assert!(speed > 0.01, "must excite an observable current: {speed}");
     eprintln!("Metal endpoint query peak {peak:.6} m, maximum error {error:.7} m");
 
     // Move more than either entire window on one frame, with no source.
@@ -268,6 +281,100 @@ fn impact_is_applied_once_at_the_named_tick_and_scales_with_impulse() {
     let witness = fixture.read();
     assert!(witness.height([120.0, 0.0]) < -0.005);
     assert!(witness.endpoint.endpoints[1].origins[0][0] > 80.0);
+    check_entry_pair(&mut fixture);
+}
+
+// Compare the compact Fourier source to two ordinary Gaussian impulses
+// on a clean timeline, including the sign and amplitude of both lobes.
+fn check_entry_pair(fixture: &mut Fixture) {
+    use std::f64::consts::PI;
+    use thrum_water::{
+        foam::{Contact, Hull, Propeller, Waterline},
+        interaction::{DENSITY, Entry},
+    };
+    let contact = Contact {
+        hull: Hull {
+            place: [0.; 2],
+            forward: [1., 0.],
+            extent: [3., 0.75],
+            velocity: [6., 0.],
+            drag_power: 3200.,
+        },
+        waterline: Some(Waterline {
+            transom: 0.6,
+            areas: [4., 3.],
+            yaw: 0.,
+        }),
+        propeller: Some(Propeller {
+            thrust: [1000., 0.],
+            depth: 0.45,
+        }),
+    };
+    fixture.timeline(3);
+    fixture.draw(14);
+    let mut entry = Entry::new(0);
+    for tick in 15..=17 {
+        entry.post(fixture.mailbox(), tick, 1. / 60., contact, [0.; 2]);
+        fixture.mailbox().post_bodies(
+            tick,
+            Some(0),
+            vec![BodyPressure {
+                force: 0.,
+                ..pressure(0, [0.; 2], 0.)
+            }],
+        );
+        fixture.draw(tick);
+    }
+    let paired = fixture.read();
+    fixture.timeline(4);
+    fixture.draw(18);
+    // Parabolic bow, normal flux proportional to x. Midpoint rule
+    // moments of x and 1-x² at N=16.
+    let d = 1. / (4. * 16. * 16.);
+    let at = [2. * (1. - d), 0.375 * (1. + 2. * d)];
+    let (sin, cos) = (17. * PI * (3. - 5_f64.sqrt())).sin_cos();
+    let radius = 0.25_f64;
+    let energy = 3200. / 64. * 3. / 60.;
+    let j = (energy * 4. * PI.sqrt() * f64::from(DENSITY) * radius.powi(3)).sqrt();
+    for (id, s) in [(0, 1.), (1, -1.)] {
+        fixture.mailbox().post_impulse(Impulse {
+            tick: 19,
+            id,
+            place: [at[0] + s * radius * cos, at[1] + s * radius * sin],
+            radius,
+            vertical: s * j,
+        });
+    }
+    fixture.mailbox().post_bodies(
+        19,
+        Some(0),
+        vec![BodyPressure {
+            force: 0.,
+            ..pressure(0, [0.; 2], 0.)
+        }],
+    );
+    fixture.draw(19);
+    let explicit = fixture.read();
+    let (mut peak, mut error) = (0_f32, 0_f32);
+    let mut force_error = 0_f64;
+    for i in -5..6 {
+        for k in -5..6 {
+            let at = [2. + 0.25 * i as f32, 0.5 + 0.25 * k as f32];
+            let expected = explicit.height(at);
+            peak = peak.max(expected.abs());
+            error = error.max((expected - paired.height(at)).abs());
+            let head = entry.head(at.map(f64::from));
+            force_error = force_error.max((head - f64::from(paired.height(at))).abs());
+        }
+    }
+    assert!(
+        peak > 1e-4 && error < 1e-3 * peak,
+        "entry peak {peak:.7} m, projection residual {error:.8} m"
+    );
+    assert!(
+        force_error < 0.25 * f64::from(peak),
+        "entry peak {peak:.7} m, force estimate residual {force_error:.8} m"
+    );
 }
 
 #[test]

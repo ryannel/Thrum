@@ -64,7 +64,13 @@
                     plane += (source.impulse*shape)*rotation;
                 } else {
                     let strength = -source.impulse * exp(-0.5 * dot(q, q));
-                    impulse += strength * rotation;
+                    if source.couple != 0u {
+                        // One Gaussian at +sigma minus the one at -sigma.
+                        // Their phase difference is -2i sin(k_parallel sigma).
+                        impulse += (2.0 * strength * sin(q.x)) * vec2(rotation.y, -rotation.x);
+                    } else {
+                        impulse += strength * rotation;
+                    }
                 }
             }
             if last >= 0.0 {

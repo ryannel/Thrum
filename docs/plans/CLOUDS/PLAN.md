@@ -17,7 +17,9 @@ from 77 to 7 cm at the same speed. Calibrating [displacement](../../../.orchestr
 against the immersed triangles then put that gap near 10 cm with at
 least 68 cm over the stern keel in the measured turn. The stripe is
 paint. Test immersion against the shell. [Powered wash](../../../.orchestrate/evidence/CLOUDS/crossing-light/drive/README.md)
-now carries the film, but the stern trail still breaks up early. Check
+carries the film. [Bow entry](../../../.orchestrate/evidence/CLOUDS/crossing-light/entry/README.md)
+now sends shorter waves through it. Check the outside bow in the turn
+and the breakup of the reflected Sun along the trailing ridges. Check
 the window openings in direct and reflected views against the
 [measured foreground light](../../../.orchestrate/evidence/CLOUDS/crossing-light/light/README.md).
 Keep the [moving cost check](../../../.orchestrate/evidence/CLOUDS/crossing-light/map/README.md)

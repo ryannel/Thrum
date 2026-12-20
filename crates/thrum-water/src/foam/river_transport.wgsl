@@ -46,8 +46,11 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
             // the fine level, near the whitecap fractions measured at sea.
             let whitecap = pow(smoothstep(5.0, 18.0, length(wind)), 1.30) * crest *
                 3.2 * smoothstep(0.54, 0.26, compression);
-            var wash = vec2(0.0);
-            let hull = hull_births(point, row.row.water.yz, spacing, &wash);
+            // Advect with the same orbital velocity that changes the
+            // encounter. hull_births adds only the local sweep and jet.
+            let orbital = wake_velocity(point, dt_column);
+            var wash = orbital;
+            let hull = hull_births(point, row.row.water.yz + orbital, spacing, &wash);
             let wake_break = 0.6 * max(0.0, length(wake.yz) - 0.46) *
                 (1.0 - hull.z) * smoothstep(0.08, 0.30, abs(wake.w));
             let shore = shore_rates(level, local, loss * 0.39);

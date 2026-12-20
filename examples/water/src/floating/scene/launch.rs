@@ -12,6 +12,7 @@ use thrum_water_model::{Field, Map};
 pub(crate) struct Launch {
     front: Front,
     response: radiation::Response,
+    entry: [interaction::Entry; 2],
     craft: CraftAndFloats,
     field: Field,
     waves: interaction::Mailbox,
@@ -64,6 +65,7 @@ impl Launch {
             Self {
                 front: Front::underway(),
                 response: radiation::Response::new(),
+                entry: [interaction::Entry::new(0), interaction::Entry::new(1)],
                 craft,
                 field,
                 waves,
@@ -106,8 +108,19 @@ impl Launch {
         }
         // The last completed endpoint drives every station before either
         // hull moves. Replaying a seek resets both the bodies and the load.
-        let response = self.response.advance(&fleet.current, dt, tick == 0);
+        let mut response = self.response.advance(&fleet.current, dt, tick == 0);
+        if tick != 0 {
+            for (body, heads) in fleet.current.iter().zip(&mut response) {
+                for (i, head) in heads.iter_mut().enumerate() {
+                    let p = body.station(i);
+                    for entry in &self.entry[..fleet.current.len()] {
+                        *head += entry.head([p.x, p.z]);
+                    }
+                }
+            }
+        }
         let mut sweeps = [None; 2];
+        let mut contacts = [None; 2];
         let seconds = tick as f64 * dt;
         for (i, sweep) in sweeps.iter_mut().enumerate().take(fleet.current.len()) {
             let previous = fleet.current[i];
@@ -126,6 +139,11 @@ impl Launch {
                     (surface, lake.bed().height(xz))
                 });
             }
+            let contact = foam_contact(launch);
+            contacts[i] = Some(contact);
+            if let Some(sample) = lake.sample(contact.hull.place.map(f64::from)) {
+                self.entry[i].post(&self.waves, tick, dt, contact, sample.row.current);
+            }
             *sweep = Some(self.front.sweep(&previous, launch));
         }
         let bodies = &fleet.current;
@@ -140,7 +158,7 @@ impl Launch {
             &planes[..bodies.len()],
         );
         self.foam
-            .post_contacts(tick, bodies.iter().map(foam_contact));
+            .post_contacts(tick, contacts.into_iter().flatten());
         sweeps
     }
 }

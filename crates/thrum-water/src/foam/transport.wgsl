@@ -38,8 +38,11 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
             // Only the most compressed crests break, and they whiten fast, so a
             // gale holds bright caps on open water: about 15% steady cover in
             // the fine level, near the whitecap fractions measured at sea.
-            var wash = vec2(0.0);
-            let hull = hull_births(point, row.row.water.yz, spacing, &wash);
+            // Advect with the same orbital velocity that changes the
+            // encounter. hull_births adds only the local sweep and jet.
+            let orbital = wake_velocity(point, dt_column);
+            var wash = orbital;
+            let hull = hull_births(point, row.row.water.yz + orbital, spacing, &wash);
             var breaking = smoothstep(0.54, 0.26, compression);
             let shape = water.crest_now;
             if shape.anchor_gain.w > 0.0 {

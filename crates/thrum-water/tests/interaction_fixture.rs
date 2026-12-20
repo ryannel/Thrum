@@ -601,29 +601,53 @@ impl Field {
         &self.cells[start..start + Witness::SIDE.pow(2)]
     }
 
+    pub(super) fn height(&self, point: [f32; 2]) -> f32 {
+        self.sample(point, None)
+    }
+
+    pub(super) fn horizontal_velocity(&self, point: [f32; 2]) -> [f32; 2] {
+        std::array::from_fn(|axis| self.sample(point, Some(axis)))
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "coordinates already lie strictly inside the window"
     )]
-    pub(super) fn height(&self, point: [f32; 2]) -> f32 {
+    fn sample(&self, point: [f32; 2], derivative: Option<usize>) -> f32 {
         let endpoint = self.endpoint.endpoints[1];
         let sample = |origin: [f32; 2], spacing, values: &[[f32; 2]]| {
-            let [x, z] = std::array::from_fn(|i| (point[i] - origin[i]) / spacing);
-            if !(0.0..(Witness::SIDE - 1) as f32).contains(&x)
-                || !(0.0..(Witness::SIDE - 1) as f32).contains(&z)
-            {
-                return 0.0;
-            }
-            let offset = z.floor() as usize * Witness::SIDE + x.floor() as usize;
-            let lerp = |a: f32, b: f32, blend| a + (b - a) * blend;
-            let a = lerp(values[offset][0], values[offset + 1][0], x.fract());
-            let b = lerp(
-                values[offset + Witness::SIDE][0],
-                values[offset + Witness::SIDE + 1][0],
-                x.fract(),
-            );
-            lerp(a, b, z.fract())
+            let at = |point: [f32; 2], channel: usize| {
+                let [x, z] = std::array::from_fn(|i| (point[i] - origin[i]) / spacing);
+                if !(0.0..(Witness::SIDE - 1) as f32).contains(&x)
+                    || !(0.0..(Witness::SIDE - 1) as f32).contains(&z)
+                {
+                    return 0.0;
+                }
+                let offset = z.floor() as usize * Witness::SIDE + x.floor() as usize;
+                let lerp = |a: f32, b: f32, blend| a + (b - a) * blend;
+                let a = lerp(
+                    values[offset][channel],
+                    values[offset + 1][channel],
+                    x.fract(),
+                );
+                let b = lerp(
+                    values[offset + Witness::SIDE][channel],
+                    values[offset + Witness::SIDE + 1][channel],
+                    x.fract(),
+                );
+                lerp(a, b, z.fract())
+            };
+            let Some(axis) = derivative else {
+                return at(point, 0);
+            };
+            // Difference *after* bilinear interpolation as an independent
+            // reference for the shader, which interpolates node velocities.
+            let mut plus = point;
+            let mut minus = point;
+            plus[axis] += spacing;
+            minus[axis] -= spacing;
+            (at(plus, 1) - at(minus, 1)) / (2. * spacing)
         };
         let base: f32 = (0..2)
             .map(|level| {

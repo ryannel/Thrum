@@ -1,6 +1,6 @@
 use super::{
     BodyPressure, CELL_METRES, CELLS, DENSITY, FAR, FINE, FINE_TICKS, FineEndpoint, FineReport,
-    GRAVITY, GRID_CELLS, GRID_WIDTH, MAX_TICKS, Mailbox, NEAR, Report, SIDE, Witness,
+    GRAVITY, GRID_CELLS, GRID_WIDTH, Kick, MAX_TICKS, Mailbox, NEAR, Report, SIDE, Witness,
     regions::{
         CARRIAGE_COUNTS, Cell, CellCarriage, DEPTHS, DRY, REST, RegionActivity, Schedule,
         WetHollows, Window,
@@ -61,7 +61,7 @@ struct Patch {
     impulse: f32,
     spread: f32,
     age: f32,
-    padding: f32,
+    couple: u32,
 }
 
 #[repr(C)]
@@ -130,6 +130,7 @@ enum Cause {
     Pressure(usize),
     Impact(thrum_water_model::Impulse),
     Plunge,
+    Entry,
 }
 
 struct Source {
@@ -260,8 +261,11 @@ fn admit_currents(
 impl Interaction {
     pub(crate) fn sample_source(group: u32, storage: u32, uniform: u32, enabled: bool) -> String {
         if !enabled {
-            return "fn wake_at(_point: vec2<f32>, _dt: f32) -> vec4<f32> { return vec4(0.0); }"
-                .into();
+            return concat!(
+                "fn wake_at(_point: vec2<f32>, _dt: f32) -> vec4<f32> { return vec4(0.0); }\n",
+                "fn wake_velocity(_point: vec2<f32>, _dt: f32) -> vec2<f32> { return vec2(0.0); }",
+            )
+            .into();
         }
         shader_constants()
             + &format!(
@@ -692,8 +696,8 @@ impl Interaction {
                 }
             }
             origin = body.place;
-        } else if let Some(impulse) = impact {
-            origin = impulse.place;
+        } else if let Some(kick) = impact {
+            origin = kick.impulse.place;
             direction = [0.0; 2];
         }
         let mut origins = CELL_METRES.map(|metres| {
@@ -893,7 +897,7 @@ impl Interaction {
                                 },
                                 spread: pressure.spread as f32,
                                 age: (last - tick) as f32,
-                                padding: 0.0,
+                                couple: 0,
                             },
                             region: window.source_region(place, body.place, &self.wet_hollows),
                             tick,
@@ -916,21 +920,27 @@ impl Interaction {
                         .into_iter()
                         .flat_map(|impacts| impacts.impulses(tick))
                         .take((mailbox.limits.impulses as usize).saturating_sub(game_count));
-                    for (i, impulse) in game.copied().chain(fall).enumerate() {
+                    let fall = fall.map(|impulse| Kick {
+                        impulse,
+                        couple: None,
+                    });
+                    for (i, Kick { impulse, couple }) in game.copied().chain(fall).enumerate() {
                         let place = local(impulse.place);
                         self.candidates.push(Source {
                             patch: Patch {
                                 place,
-                                axis: [1.0, 0.0],
+                                axis: couple.unwrap_or([1.0, 0.0]),
                                 footprint: [impulse.radius as f32; 2],
                                 impulse: impulse.vertical as f32,
                                 spread: 0.0,
                                 age: 0.0,
-                                padding: 0.0,
+                                couple: u32::from(couple.is_some()),
                             },
                             region: window.source_region(place, impulse.place, &self.wet_hollows),
                             tick,
-                            cause: if i < game_count {
+                            cause: if couple.is_some() {
+                                Cause::Entry
+                            } else if i < game_count {
                                 Cause::Impact(impulse)
                             } else {
                                 Cause::Plunge
@@ -1023,7 +1033,7 @@ impl Interaction {
                             {
                                 self.impacts.push(hit);
                             }
-                            Cause::Impact(_) | Cause::Plunge => {}
+                            Cause::Impact(_) | Cause::Plunge | Cause::Entry => {}
                         }
                     }
                     let mut load = true;

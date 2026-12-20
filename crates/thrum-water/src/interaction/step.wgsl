@@ -23,7 +23,7 @@ struct Patch {
     impulse: f32,
     spread: f32,
     age:f32,
-    padding:f32,
+    couple:u32,
 }
 @group(0) @binding(0) var<uniform> step: Step;
 @group(0) @binding(1) var<storage, read_write> endpoints: array<vec2<f32>>;

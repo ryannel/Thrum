@@ -209,13 +209,52 @@ fn foam_cadence_defers_the_step_and_integrates_the_elapsed_ticks() {
     fixture.draw(4);
     assert_eq!(fixture.foam().0.report.ticks, [2, 3]);
     assert_eq!(bank(&fixture), 0.);
+    let midpoint = fixture.read();
     fixture.draw(5);
+    impact_drift(&fixture, &midpoint);
     let deposited = bank(&fixture);
     assert!(deposited > 0.1, "deposited {deposited}");
     fixture.draw(7);
     assert!(bank(&fixture) < 1.1 * deposited);
+    // The impact now carries film beyond its source. Give the shaft
+    // the same two-tick cadence on genuinely still water.
+    fixture.timeline(2);
+    fixture.draw(5);
+    fixture.draw(7);
     propeller_cadence(&mut fixture);
     bow_cadence(&mut fixture);
+}
+
+// The impact was consumed at the held tick. The two-tick transport
+// samples that midpoint's potential together with the wind drift.
+fn impact_drift(f: &Fixture, midpoint: &interaction_fixture::Field) {
+    let (page, parcels) = f.foam_parcels();
+    let spacing = page.spacing[0];
+    let [x0, z0] = page.origins[0][0];
+    let scale = 2. * Fixture::STEP.as_secs_f32() / spacing;
+    let mut peak = 0_f32;
+    for z in 0..page.active_side {
+        for x in 0..page.active_side {
+            let at = [
+                x0 + (x as f32 + 0.5) * spacing,
+                z0 + (z as f32 + 0.5) * spacing,
+            ];
+            if (at[0] - 6.).hypot(at[1]) > 1.5 {
+                continue;
+            }
+            let velocity = midpoint.horizontal_velocity(at);
+            let shift = parcels[(z * page.side + x) as usize][1];
+            for (i, wind) in [9., -2.].into_iter().enumerate() {
+                let expected = ((velocity[i] + 0.027 * wind) * scale).clamp(-2., 2.);
+                peak = peak.max(velocity[i].abs());
+                assert!(
+                    (shift[i] - expected).abs() < 2e-5,
+                    "at {at:?} drift {shift:?}, axis {i} expected {expected}"
+                );
+            }
+        }
+    }
+    assert!(peak > 0.1);
 }
 
 // Read the shader's own source parcels at the same held cadence. An
@@ -317,8 +356,8 @@ fn bow_cadence(f: &mut Fixture) {
             .map(|pair| (pair[0], pair[1]))
             .collect::<Vec<_>>()
     };
-    // Clear the earlier impulse before testing kinetic head in still water.
-    f.timeline(2);
+    // Clear the earlier jet before testing kinetic head in still water.
+    f.timeline(3);
     f.draw(14);
     contacts.post_with_propellers(16, [(hull, Some(shaft))]);
     f.draw(16);
