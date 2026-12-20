@@ -47,7 +47,10 @@ impl Fixture {
             .expect("check the fixture's rules");
         assert!(check.status.success(), "{check:?}");
         let report: Value = serde_json::from_slice(&check.stdout).expect("check report");
-        let rules = report["digest"].as_str().expect("rule-set identity").to_owned();
+        let rules = report["digest"]
+            .as_str()
+            .expect("rule-set identity")
+            .to_owned();
         let fixture = Self { game, rules };
         fixture.record("run.thrum-rec", &fixture.rules.clone());
         fixture
@@ -67,7 +70,13 @@ impl Fixture {
     fn trace(&self, tick: u64, silence: Option<Duration>) -> Child {
         tool(
             self.path(),
-            &["trace", "run.thrum-rec", "--tick", &tick.to_string(), "--message-format=json"],
+            &[
+                "trace",
+                "run.thrum-rec",
+                "--tick",
+                &tick.to_string(),
+                "--message-format=json",
+            ],
             silence,
         )
         .stdout(Stdio::piped())
@@ -142,13 +151,22 @@ fn serve(base: &Path, replay: Replay) {
                         while begun.elapsed() < length {
                             thread::sleep(every);
                             tick += 1;
-                            send(stream, json!({"id":id,"tick":tick,"progress":{"tick":tick,"asked":asked}}));
+                            send(
+                                stream,
+                                json!({"id":id,"tick":tick,"progress":{"tick":tick,"asked":asked}}),
+                            );
                         }
-                        send(stream, json!({"id":id,"tick":asked - 1,"result":{"tick":asked - 1}}));
+                        send(
+                            stream,
+                            json!({"id":id,"tick":asked - 1,"result":{"tick":asked - 1}}),
+                        );
                     }
                     Replay::Stalls { last } => {
                         for tick in 1..=last {
-                            send(stream, json!({"id":id,"tick":tick,"progress":{"tick":tick,"asked":asked}}));
+                            send(
+                                stream,
+                                json!({"id":id,"tick":tick,"progress":{"tick":tick,"asked":asked}}),
+                            );
                         }
                     }
                 }
@@ -251,7 +269,9 @@ fn two_traces_started_together_both_succeed_and_the_second_says_it_waited() {
 fn a_store_whose_holder_is_gone_is_taken_without_waiting() {
     let fixture = Fixture::new();
     // A process that has ended, named as the store's holder.
-    let mut gone = Command::new("/usr/bin/true").spawn().expect("a short process");
+    let mut gone = Command::new("/usr/bin/true")
+        .spawn()
+        .expect("a short process");
     let pid = gone.id();
     gone.wait().expect("the process ended");
     let store: PathBuf = fixture.path().join("target/sdk/game/mcp-trace/store");

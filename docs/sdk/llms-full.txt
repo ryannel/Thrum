@@ -3057,6 +3057,68 @@ no entity as a `DrawnSprite`. `texts` lists each text, title and button label in
 panel its style gave it, whether it adds to the picture at all and how many of its characters the font
 lacks ([Style a line and fade it in](interface.md#style-a-line-and-fade-it-in)).
 
+## Record a test's run
+
+A test can keep what it played as a recording, to replay later or to look into one of its ticks
+with `thrum trace`. A recording holds where the run starts and every input the rules admitted, with
+the digest of the world after each tick. Recording needs the game's own `game()`, which declares its
+rules module, and a passing `thrum check`, as [Save progress and replays](saves.md) explains.
+
+Where the recording starts depends on what the test did first:
+
+- `start_recording` before the test changes anything starts it from the game's seed and first
+  scene, at tick 0.
+- A change the test makes between ticks is not an input, so it starts the recording again from an
+  image of the world as the change left it. That is `go_to`, `go_to_phase`, `spawn`, `despawn`,
+  `set`, `set_resource`, or a `run` that changed the world. The ticks before the change are dropped,
+  and the recording's first tick is the tick of the change. `restore` is kept: it steps ticks with
+  the save as their input.
+- `first_tick` says where a recording starts. So a test may `go_to` a late scene and record from
+  there.
+
+```rust
+use thrum::prelude::*;
+use thrum::Recording;
+
+#[derive(Scene, Default)]
+pub struct Shore;
+
+#[derive(Scene, Default)]
+pub struct Summit;
+
+fn game() -> Game {
+    Game::new("Climb")
+        .scene(|_: &mut Scene<Shore>| {})
+        .scene(|_: &mut Scene<Summit>| {})
+}
+
+#[test]
+fn the_summit_run_is_kept() -> Result {
+    let mut played = game().test()?;
+    played.start_recording()?;
+    played.step_ticks(30)?;
+    played.go_to(Summit)?;
+    played.step_ticks(60)?;
+    let run: Recording = played.finish_recording().expect("recording");
+    assert_eq!(run.first_tick(), 30);
+    run.write("summit.thrum-rec")?;
+    Ok(())
+}
+```
+
+Notice that the recording starts at tick 30, where `go_to` left the world, so its replay starts at
+the summit.
+
+`thrum trace summit.thrum-rec --tick 75` replays the recording to the tick before 75, then commits
+tick 75 and explains it. A replay of thousands of ticks takes as long as it takes: the tool gives
+up only if the replay commits no tick for 15 seconds, and then names the tick it reached. A tick
+before the recording's first is refused with the first tick. Two traces of one game started
+together both run: the second waits for the first's cooked content and says so on one line.
+
+A recording replays to its digests only under the rules that made it. After a rules edit,
+`thrum trace` refuses it, naming both rule sets. Record the run again, or replay its inputs under
+the new rules with `play_recording` in a test, which shows what the new rules do with them.
+
 ## Read a refusal
 
 Every refusal is an `Error`. `Error::Invalid` names a value a rule refused with `Error::invalid`;
@@ -14784,6 +14846,19 @@ Whether this recording starts from an installed reload world image.
 fn from_image(run: &thrum::Recording) -> bool { run.starts_from_image() }
 ```
 
+### `Recording::first_tick`
+
+```rust
+pub const fn first_tick(&self) -> u64
+```
+
+The tick this recording starts at: 0 for one begun at the game's entry, or the tick of
+its world image.
+
+```rust
+fn first(run: &thrum::Recording) -> u64 { run.first_tick() }
+```
+
 ## `thrum::Rect`
 
 ```rust
@@ -17983,13 +18058,17 @@ fn buy(game: &mut thrum::TestGame) { let _ = game.send(Buy(12)); }
 pub fn start_recording(&mut self) -> Result
 ```
 
-Record admitted inputs from the start of this game.
+Record admitted inputs from this point of the game.
+
+A recording begun at the game's entry starts from its seed and first scene. One begun
+after the test changed the world, or after it stepped, starts from an image of the world
+as it is now, and its first tick is this one.
 
 ```rust
 fn start(game: &mut thrum::TestGame) -> thrum::Result { game.start_recording() }
 ```
 #### Errors
-The rules are not checkable or the game is not at its original entry.
+The rules are not checkable or the world cannot be written as an image.
 
 ### `TestGame::finish_recording`
 

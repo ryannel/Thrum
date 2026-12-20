@@ -119,7 +119,11 @@ impl Game {
             return Err(other_rules(&run.0.rules, current));
         }
         if !run.0.ticks.iter().any(|entry| entry.tick == tick) {
-            let last = run.0.ticks.last().map_or(run.0.initial_tick(), |entry| entry.tick);
+            let last = run
+                .0
+                .ticks
+                .last()
+                .map_or(run.0.initial_tick(), |entry| entry.tick);
             return Err(outside_recording(tick, run.0.initial_tick(), last));
         }
         let assets = self
@@ -130,8 +134,16 @@ impl Game {
             .unwrap_or_default();
         let mut game = self.open_recording(run)?;
         let replay = game.playback.take().ok_or_else(|| invalid_tick(tick))?;
-        Prepared::new(&mut game, replay, assets, tick, input, viewport, &mut |_| {})?
-            .finish(&mut game)
+        Prepared::new(
+            &mut game,
+            replay,
+            assets,
+            tick,
+            input,
+            viewport,
+            &mut |_| {},
+        )?
+        .finish(&mut game)
     }
 }
 

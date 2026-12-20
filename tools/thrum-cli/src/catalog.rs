@@ -160,7 +160,7 @@ impl Assets {
                 tracks: Vec::new(),
                 sound: false,
                 wait_for_store: false,
-            held: None,
+                held: None,
             });
         }
         let inventory = if has_sheets || has_shader {

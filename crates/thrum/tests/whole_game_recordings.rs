@@ -239,7 +239,9 @@ fn every_kind_of_test_change_starts_a_recording_that_replays() -> Result {
     let walker = |game: &TestGame| game.single::<With<Walker>>();
     let changes: [(&str, Change); 6] = [
         ("go_to_phase", |game| game.go_to_phase(Stage::Rest)),
-        ("spawn", |game| game.spawn((Walker { x: 7, steps: 0 },)).map(drop)),
+        ("spawn", |game| {
+            game.spawn((Walker { x: 7, steps: 0 },)).map(drop)
+        }),
         ("despawn", |game| {
             let entity = game.single::<With<Walker>>()?;
             game.despawn(entity).map(drop)
@@ -277,7 +279,10 @@ fn every_kind_of_test_change_starts_a_recording_that_replays() -> Result {
             );
             let (last, digest) = *digests.last().expect("a tick");
             let replayed = game_replay(&run, name)?;
-            assert_eq!((replayed.committed_tick(), replayed.digest()), (last, digest));
+            assert_eq!(
+                (replayed.committed_tick(), replayed.digest()),
+                (last, digest)
+            );
             continue;
         }
         assert_eq!(run.first_tick(), 40, "{name}");
@@ -357,7 +362,12 @@ mod traces {
             .trace_input(run, 250, None, [960, 540])
             .expect_err("other rules");
         let message = refused.to_string();
-        for part in ["whole-game rules", "edited rules", "Record the run again", "play_recording"] {
+        for part in [
+            "whole-game rules",
+            "edited rules",
+            "Record the run again",
+            "play_recording",
+        ] {
             assert!(message.contains(part), "{message}");
         }
         Ok(())

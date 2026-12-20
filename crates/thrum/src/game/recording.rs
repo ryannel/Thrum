@@ -837,7 +837,10 @@ impl Game {
         feature = "ui",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     )),
-    expect(dead_code, reason = "only a trace names the recording's rules and range")
+    expect(
+        dead_code,
+        reason = "only a trace names the recording's rules and range"
+    )
 )]
 pub(super) struct Playback {
     compare: bool,

@@ -344,11 +344,15 @@ fn launch_game(
 /// made under other rules is refused before the game is built, naming both rule-set identities.
 fn recorded_under(recording: &Path, current: &str) -> Result<()> {
     let bytes = fs::read(recording)?;
-    let header = bytes
-        .strip_prefix(b"THRUM RUN 1\n".as_slice())
-        .map_or(bytes.as_slice(), |stream| {
-            stream.split(|&byte| byte == b'\n').next().unwrap_or_default()
-        });
+    let header =
+        bytes
+            .strip_prefix(b"THRUM RUN 1\n".as_slice())
+            .map_or(bytes.as_slice(), |stream| {
+                stream
+                    .split(|&byte| byte == b'\n')
+                    .next()
+                    .unwrap_or_default()
+            });
     let recorded = serde_json::from_slice::<serde_json::Value>(header)
         .ok()
         .and_then(|run| run["rules"].as_str().map(str::to_owned));
