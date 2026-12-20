@@ -249,19 +249,10 @@
   and kerning. MF2: WP9 now depends on `GAME-SDK:WP100`, in the items, the plan file and module list row 24,
   and adds the font's sheet to WP100's slot report, building none of its own. Suggestions 1 to 6 taken; 7 and
   `Style::small()` left. [What changed for each](../../../.orchestrate/evidence/GAME-UI/design-revision.md)
-- 2026-12-20 WP7 built: `Style` (colour, alpha, alignment, size, tabular digits, panel) on `ui.text`,
-  `ui.title`, `ui.status` and `ui.time` through the `TextView` they now return, and `ui.styled(s, |ui| ..)`
-  for a block; the test screen's `texts()` reports each text's look. A group whose elements agree keeps its
-  one panel; otherwise each element gets its own, and a text at alpha 0 adds no paint. The embedded Roboto
-  product was recooked with the default character set so `·` and the other punctuation `Style` users write
-  are drawn (978 KB compressed, was 340 KB; 18 MB inflated, was 5.8 MB). `thrum shot` takes
-  `--shot-density`. `ui.text` returning its view breaks a closure or match arm that ended in
-  `ui.text(..)` as its value; one test and two guide examples were changed to statements.
-  Verified: the seven `ui_style` tests; the unstyled paint of a status display, a wrapped line and a modal
-  is byte-identical to dc8b7adfd's at densities 1 and 2
-  ([comparison](../../../.orchestrate/evidence/GAME-UI/WP7/unstyled-paint/README.md)); the outside game's
-  `thrum shot` readings in wide and tall windows at densities 1 and 2
-  ([readings](../../../.orchestrate/evidence/GAME-UI/WP7/outside-mac-metal.json)) and the same readings in
-  hardware Chrome at steps 45 and 120 through engine capture
-  ([readings](../../../.orchestrate/evidence/GAME-UI/WP7/outside-chrome-webgpu.json)); `./dev check`.
-  Probably true but not measured: the larger font costs no frame time, since its sheets upload once.
+- 2026-12-20 WP7 built: `Style` on `ui.text`, `title`, `status` and `time` through the `TextView` they now
+  return, `ui.styled` for a block, and `texts()` on the test screen. The embedded font was recooked with the
+  default set so `·` draws (978 KB compressed, was 340 KB). `ui.text` returning its view breaks a closure or
+  match arm that ended in it; one test and two guide examples now end in statements. Verified: the seven
+  `ui_style` tests, unstyled paint byte-identical to dc8b7adfd's, and the outside game's readings on Metal
+  and in hardware Chrome. Probably true, not measured: the larger font costs no frame time.
+  [Notes and evidence](../../../.orchestrate/evidence/GAME-UI/WP7/NOTES.md)
