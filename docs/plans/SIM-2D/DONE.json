@@ -678,8 +678,7 @@
     {
       "id": "WP10",
       "name": "Two small games try the proposed 2D body calls",
-      "status": "parked",
-      "park_reason": "The owner's scope keeps rigid bodies out of the first release (GAME-SDK's O4 and O8). Planned from the systems demo game's request of 19 December 2026; the lead reopens it when the owner says 2D rigid bodies are wanted now.",
+      "status": "not_started",
       "quality_bar": "Godot's RigidBody2D and Unity's Rigidbody2D: a body is one component, a force is one call and a contact is one event. This work package proves call shape only. The systems game's ENGINE-FEEDBACK entry 1 says what one maker wrote by hand.",
       "items": [
         {
@@ -700,8 +699,7 @@
     {
       "id": "WP11",
       "name": "Circles and boxes fall, bounce, slide, roll and come to rest, and report how hard they met, the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "parked",
-      "park_reason": "The owner's scope keeps rigid bodies out of the first release (GAME-SDK's O4 and O8). Planned from the systems demo game's request of 19 December 2026; the lead reopens it when the owner says 2D rigid bodies are wanted now.",
+      "status": "not_started",
       "quality_bar": "Box2D 3: bodies that settle without jitter at four sub-steps, and one result on every device. Each case is judged by what it does, never against a reference solver's numbers.",
       "items": [
         {
@@ -752,8 +750,7 @@
     {
       "id": "WP12",
       "name": "Stacks stand and piles sleep, capsules and polygons collide, and a fast body does not pass through a wall",
-      "status": "parked",
-      "park_reason": "The owner's scope keeps rigid bodies out of the first release (GAME-SDK's O4 and O8). Planned from the systems demo game's request of 19 December 2026; the lead reopens it when the owner says 2D rigid bodies are wanted now.",
+      "status": "not_started",
       "quality_bar": "Box2D 3's samples: a pyramid that stands still, a pile that settles and goes quiet, a bullet that stops at a thin wall. A pile at rest costs a tick nothing.",
       "items": [
         {
@@ -824,7 +821,7 @@
       "id": "WP13",
       "name": "A game gives a thing a body, pushes it and reads how hard two things met",
       "status": "parked",
-      "park_reason": "The owner's scope keeps rigid bodies out of the first release (GAME-SDK's O4 and O8). Planned from the systems demo game's request of 19 December 2026; the lead reopens it when the owner says 2D rigid bodies are wanted now, and only after WP10 is Done. Its items were written before WP10's trial, against the calls GAME-SDK's design proposed on 27 November 2026, so the planner who reopens it, for SIM-2D and GAME-SDK together, first reads the friction WP10 logged, writes the settled names into GAME-SDK's reference and rewrites any item the trial changes.",
+      "park_reason": "Waits for WP10's trial, and for nothing else: the owner brought 2D rigid bodies into the first release on 20 December 2026 (\"Yes, build them\"). Its items were written before the trial, against the calls GAME-SDK's design proposed on 27 November 2026. When WP10 is Done the lead starts a planner for SIM-2D and GAME-SDK together, which reads the friction WP10 logged, writes the settled names into GAME-SDK's reference, rewrites any item the trial changes and reopens it.",
       "quality_bar": "Godot's RigidBody2D and Unity's Rigidbody2D for what a game maker writes: a body is one component on a prefab, a push is one call in a rule, a contact is one event and the step is one name in the scene's rules. Angry Birds' block towers for what a player sees: a stack that stands still, a struck pile that tumbles with weight and comes to rest, and nothing that sinks, creeps or shimmers. One world on every device and every peer, as the reference crowd gives. The systems game's ENGINE-FEEDBACK entry 1 says what one maker wrote by hand.",
       "items": [
         {

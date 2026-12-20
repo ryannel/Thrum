@@ -14,10 +14,9 @@ its code was thrown away on purpose, so build from the design.
 
 - Assumption: "thousands" is proved at 2,000, 5,000 and 10,000 bodies, and 10,000 is the largest crowd claimed.
 - Assumption: the devices are the Mac, Chrome and the iPhone simulator. The simulator shares the Mac's processor, so it proves only that the rules build and run there. A physical iPhone, an x86 PC, Android and other browsers are designed for and not run.
-- Assumption: bodies are circles. Boxes and capsules are shapes a game can ask about, and no rigid-body physics (stacking, joints, spinning) is built.
-- Assumption: the owner's scope still keeps rigid bodies out of the first release (`GAME-SDK`'s O4 and O8), so the 2D rigid bodies the systems demo game asked for are planned and parked (WP10 to WP13). The lead reopens them when the owner says they are wanted now.
+- Assumption: a crowd's bodies are circles, and boxes and capsules are shapes a game can ask about. A rigid body (WP10 to WP13) is a circle, a box, a capsule or a convex polygon of up to eight points.
 - Assumption: a game's rigid bodies are proved through the SDK as its crowd was: one game, `bodies-sdk`, stepped from a retained trace on the Mac, in Chrome and on the iPhone simulator, and a match of two peers with a late joiner. Seen in real time they are judged against Angry Birds' block towers.
-- Assumption: when built, the solver is this module's own, on the profile number, after Box2D 3's published soft step with four sub-steps; a pair's contacts are world state; bodies at rest sleep and wake a whole island at a time, so a touch wakes all of a pile; joints, shapes of several parts and stopping two fast small bodies from passing through each other are not built.
+- Assumption: the solver is this module's own, on the profile number, after Box2D 3's published soft step with four sub-steps; a pair's contacts are world state; bodies at rest sleep and wake a whole island at a time, so a touch wakes all of a pile; joints, shapes of several parts and stopping two fast small bodies from passing through each other are not built.
 - Assumption: a world is finite. Positions keep millimetre resolution within 16 km of the origin at one unit per metre, queries are refused beyond 16,777,216 units, and an endless map is not built.
 - Assumption: devices agree for one build of one rule set. A recording made on one engine version is not promised to replay on a later one.
 - Assumption: rules may not use atomics, locks, lazily initialised statics, thread-locals or unsafe code at all, not only in statics, because the lint that refuses them sees types. A rule package's tests are held to this too, as they are to the older refusals. No rule code uses one today; one test in `thrum-npc` counts with an atomic, and WP4 changes its counter.
@@ -51,8 +50,9 @@ its code was thrown away on purpose, so build from the design.
 
 ## WP10 Two small games try the proposed 2D body calls
 
-Parked with WP11 to WP13: [the design, and why parked](DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13). Call shape
-only. Write the friction in the log, for a planner.
+First of the four on [rigid bodies in 2D](DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13), which the owner
+brought into the first release on 20 December 2026. Call shape only. Write the friction in the log, for a
+planner: WP13 stays parked until one has read it.
 
 ## WP11 Circles and boxes fall, bounce, slide, roll and come to rest, and report how hard they met, the same on the Mac, in Chrome and on the iPhone simulator
 
@@ -66,8 +66,8 @@ was tried in the log: [a planner weighs a crate](DESIGN.md#how-bodies-work) behi
 
 ## WP13 A game gives a thing a body, pushes it and reads how hard two things met
 
-Criteria: WP13.1–WP13.7 in the done-when file. Parked with WP10 to WP12, and it stays parked until WP10 is
-Done: its items were written before WP10's trial, and
+Criteria: WP13.1–WP13.7 in the done-when file. Parked until WP10 is Done, while WP11 and WP12 build: its
+items were written before WP10's trial, and
 [the planner who reopens it](DESIGN.md#through-the-sdk-wp13) settles the names and rewrites what the trial
 changes.
 

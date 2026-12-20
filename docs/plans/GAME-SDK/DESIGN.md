@@ -101,8 +101,8 @@ Each is the owner's. A builder builds what it says and nothing it rules out.
 - **O3 The owner approves the design** before any build. Met on 27 November 2026 (O7).
 - **O4 First-release scope** ("Planner's default"): 2D queries and sprite animation are in; rigid bodies,
   skeletal animation and audio are out. The owner changed it on 27 November 2026 (O8): audio is in, in its
-  small form, and so are 3D collision queries with a kinematic move. Rigid bodies and skeletal animation stay
-  out.
+  small form, and so are 3D collision queries with a kinematic move. The owner changed it again on
+  20 December 2026 (O14): rigid bodies in 2D are in. Rigid bodies in 3D and skeletal animation stay out.
 
 **26 November 2026.** The owner answered "Yes I agree" to all four decisions and all ten recommendations of
 [the review](../../../.orchestrate/evidence/GAME-SDK/owner-review-2026-11-26.md).
@@ -140,7 +140,8 @@ Each is the owner's. A builder builds what it says and nothing it rules out.
   O3 is met, and builders start with WP1.
 - **O8 What the first release builds**, which is the planner's recommendation on each of
   [the scope questions](#scope-questions-for-the-owner), as the owner approved them in O7:
-  1. 3D collision queries and a kinematic character move are in, with no rigid bodies.
+  1. 3D collision queries and a kinematic character move are in, with no rigid bodies. That is 3D, and it
+     stands. Rigid bodies in 2D came in on 20 December 2026 (O14).
   2. Gamepads are in.
   3. Audio is in, in its small form.
   4. Predicted projectiles and predicted contact are not. They come first in the release after.
@@ -185,6 +186,16 @@ Each is the owner's. A builder builds what it says and nothing it rules out.
   `MaterialReload`; `GATE-TIME` keeps merge and main test tiers rather than the inner edit loop; and
   [rulings 18 and 19 of track 8](../ARCHITECTURE.md#seam-rulings-for-track-8) cover the narrow hooks in
   `thrum-render`, `thrum-app` and `thrum-ui`. Public Rust semantics (O2) and D1 determinism stay intact.
+
+**20 December 2026.**
+
+- **O14 Rigid bodies in 2D are in the first release.** The systems demo game asked for them on 19 December
+  ([W1](#engine-or-game)), and they were planned and parked under O4. Asked in chat whether to bring 2D
+  rigid bodies into scope now, the owner answered: "Yes, build them".
+  [`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) builds them in its WP10 to WP13, and a game
+  reaches them through `thrum`. The answer was about 2D: rigid bodies in 3D stay out (O8, item 1), and so
+  does skeletal animation. It changes O4 and nothing else in the core: a body is an addition, as
+  [its entry in the extension map](#the-extension-map) shows.
 
 **What seven games found.** On 26 November three agents each wrote a whole game against the design as the
 review amended it, and the design was rewritten from their reports. On 27 November four more wrote a 2D
@@ -456,7 +467,9 @@ from a command are part of the product.
 2. Players, typed action maps with input contexts, bound to keys, the pointer, touch and gamepads (O8), a
    controlled character, bots, commands, offers and the standard lobby.
 3. 2D space: colliders, queries on the world as it stands, a level's fixed collision loaded from content, tile
-   maps, and a character move that reports its contacts.
+   maps, and a character move that reports its contacts. Rigid bodies in 2D (O14), which fall, collide,
+   stack and rest and report how hard they met, built in
+   [`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13).
 4. 3D space (O8): the same colliders, queries, fixed collision and character move with a 3 on them, over a
    terrain and solid models, with a camera that pitches and a boom that avoids the level. No rigid bodies.
 5. 2D and 3D looks under one vocabulary: sprites and clips cooked from source images, shapes and tile layers;
@@ -485,7 +498,7 @@ from a command are part of the product.
 **Not in the first release**, by the owner's scope (O4, O8) and the engine as built. Each has an entry in
 [the extension map](#the-extension-map).
 
-- Rigid-body physics and skeletal animation (O4, O8).
+- Rigid bodies in 3D and skeletal animation (O4, O8).
 - Navigation, and a 3D ground's dressing and scatter.
 - Text fields, scrolling lists and sliders (O8), which `GAME-UI` does not build.
 - Predicted projectiles and contact, and hits judged as the shooter saw them, which come in the release after
@@ -548,11 +561,11 @@ the extension map shows. [The work packages](#the-work-packages) say where each 
 ### Physics, animation and audio
 
 Decided by the owner on 25 November 2026 ("Planner's default"), and changed by the owner on 27 November 2026
-(O8).
+(O8) and on 20 December 2026 (O14, "Yes, build them").
 
 | | The first release |
 |---|---|
-| **Physics** | **2D and 3D queries in, rigid bodies out.** Within queries: rectangles and capsules beside the engine's circles, and in 3D spheres, capsules and cuboids; a level's fixed collision; and a character move that slides and reports its contacts. Nothing pushes anything |
+| **Physics** | **2D and 3D queries in, rigid bodies in for 2D and out for 3D.** Within queries: rectangles and capsules beside the engine's circles, and in 3D spheres, capsules and cuboids; a level's fixed collision; and a character move that slides and reports its contacts. Among these nothing pushes anything. A rigid body in 2D is what the engine moves and what pushes: it falls, meets other bodies and the level, bounces, slides, spins, rests and reports each contact with how hard it was ([`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) WP10 to WP13) |
 | **Animation** | **Sprite animation in**: a clip a screen plays (`Shown<Sprite>`) and a clip that loops in step for everyone (`Sprite::looping`). **Skeletal animation out**, and first among the engine modules planned after the release |
 | **Audio** | **In, in its small form** ([entry](#audio)): a sound that happens, a sound a thing makes, music and three volumes. No effects, no mixing graph |
 
@@ -1465,7 +1478,10 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
 
 ### 7. Space and the level
 
-- **Colliders detect and never push.** There are no rigid bodies (O4). A collider is on one layer. Its sizes
+- **Colliders detect and never push.** That holds for a collider on an entity with no rigid body. A rigid
+  body in 2D (O14) is [`SIM-2D`'s](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13), by the names
+  [the extension map's entry](#the-extension-map) proposes until its WP13 settles them, and there are none
+  in 3D. A collider is on one layer. Its sizes
   are full widths and heights, a capsule's length includes its caps, and it is centred on its entity's
   position unless `.offset(..)` says otherwise. In a 3D scene a `Collider2d` lies on the ground plane, x and
   z, so triggers, pick-ups and catch radii work in a 3D game with the first release's queries.
@@ -4387,7 +4403,7 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **Events from inside `par_each`** | After the first release | 1 | `foes.par_each_emit(&mut tells, \|(foe, at), out\| if foe.winds_up() { out.send(WoundUp { at: at.position }) })` | Each worker keeps its own events and they are joined in the query's order, so the result is the serial loop's. Until then the loop writes a component and a later rule sends the event |
 | **A timeline inside a phase** | After the first release | 5 | `scene.phase(Stage::Night).at(seconds(90), ring_of_shades).at(seconds(300), call_the_bell)` | Each runs once, in the block's place in the written order, and a phase resumed past one does not run it again. A timeline from a content file stays a rule with a cursor |
 | **Space queries from a frame function** | After the first release | 2 | `fn prompt(me: Me, space: Space3d, mut ui: Ui)` | It answers from the newer published tick and costs each screen an index. Until then a rule writes what a screen needs, such as a `Focus` component |
-| **Rigid bodies** | Out by the owner's scope (O4). Planned and parked for 2D on 20 December 2026 as [`SIM-2D` WP10 to WP13](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) | 1 | `scene.rules((apply_thrust, physics::step, crates_break))`, `Body2d::dynamic().mass(4.0)` and `Events<Contact2d>` | The step is a rule the game places in its written order. Colliders stay detect-only on an entity with no body. In a match bodies are confirmed state, as a crowd is |
+| **Rigid bodies** | In 2D: in the first release by the owner's decision of 20 December 2026 (O14), built as [`SIM-2D` WP10 to WP13](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13). The calls here are proposals until WP10 has tried them and a planner has settled the names for WP13. In 3D: out by the owner's scope (O4, O8) | 1 | `scene.rules((apply_thrust, physics::step, crates_break))`, `Body2d::dynamic().mass(4.0)` and `Events<Contact2d>` | The step is a rule the game places in its written order. Colliders stay detect-only on an entity with no body. In a match bodies are confirmed state, as a crowd is |
 | **Data packs** | The year-one commitment (D4) | 5, 7 | `Game::new("Swarm").packs("packs")`, and in a rule `entities.spawn(kind.base.with(Health(kind.health)).at_point(p))` | A pack adds records without a recompile, and declares no prefab name: every name is still made in a `prefabs!` block. A new kind of enemy is a record that names a declared prefab as its base with the values that differ, which the game's rule applies as it spawns. The IDs and prefabs a pack names are checked as it is loaded, and the packs are part of the rule-set identity. New mechanics stay Rust |
 | **Water, clouds and weather** | When `WATERS` and `CLOUDS` are built | 5, 1 | `scene.water(Water::sea())`, and in a rule `level.water_height(x, z, tick)` | What one screen shows of it is `Screen<T>`. Where play depends on it, a rule asks the level |
 | **Host migration** | After the first release. Needs `SESSION` | 5 | `Multiplayer::players(1..=4).host_migration(true)` | Every machine already holds the whole world and steps it from input, so another takes over as host at a tick. No rule changes |
@@ -6718,7 +6734,7 @@ that give the core its shape, and what would change each:
 | State | Owner | The SDK's part |
 |---|---|---|
 | Entities, components, resources, the tick, rewind, publication | `thrum-core` (G1, G2S) | Registers what the game's description names; adapts rule functions to registered systems; asks for the barrier after each |
-| The rules profile, the digest, the 2D index, fixed collision and the character move | `SIM-2D` | `Num` and friends are its numbers; `Space2d` is its index, one for each layer; `Level2d` is its fixed collision |
+| The rules profile, the digest, the 2D index, fixed collision and the character move; rigid bodies in 2D, their contacts and what sleeps (O14) | `SIM-2D` | `Num` and friends are its numbers; `Space2d` is its index, one for each layer; `Level2d` is its fixed collision. The SDK names the step, a body and a contact, and keeps no body state of its own |
 | The 3D index, fixed collision from meshes and a heightfield, and the 3D character move | `SIM-3D`, a new module (O8) | `Space3d` is its index, one for each layer; `Level3d` is its fixed collision, built from the level's recipe |
 | The mix, its voices and each target's sound output | `AUDIO`, a new module (O8) | `Audio`, the `Sound` look and `Screen<Music>` say what should be heard. Nothing heard is world state |
 | The frame, the recipe, reconstruction, EDR, the governor | `APPLE-TILE`, `APPLE-PRESENTATION` | None. A game gets them by default |
@@ -9975,7 +9991,7 @@ No engine-or-game question arises. Each is fixed first.
 | S11 | Shift, digits and punctuation as keys | Every key | Every key | Every key | `KeyCode` | **Engine.** WP110 |
 | S9 | An enum in a content record | Exported enums | Serialised enums | `UENUM` in data assets | Reflected enums | **Engine.** WP111 |
 | E13 | Several players on one machine and one screen | Input by device, by hand | `PlayerInputManager` | Local players | Gamepads as entities | **Engine.** All four give each device to a player. WP112 tries the calls and WP113 builds them. [`SPLIT-SCREEN`](../SPLIT-SCREEN/DESIGN.md#local-input-and-sound-wp2-and-wp3) WP2 plans the same binding of a pad to a player for two views, behind the showcase; the planner who gives WP113 its items settles the two as one |
-| W1 | 2D rigid bodies with contact events | `RigidBody2D` | `Rigidbody2D` | Chaos, held to a plane | Not shipped; `avian2d`, `bevy_rapier2d` | **Engine**, and the owner's O4 keeps rigid bodies out of the first release, so [`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) plans it parked |
+| W1 | 2D rigid bodies with contact events | `RigidBody2D` | `Rigidbody2D` | Chaos, held to a plane | Not shipped; `avian2d`, `bevy_rapier2d` | **Engine.** Three of the four ship it, and Bevy's games take one of two crates. In the first release by the owner's decision of 20 December 2026 (O14, "Yes, build them"), which lifted O4 for 2D: [`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) WP10 to WP13 |
 | S6, W6, E2 | Interface text with a style, images and the game's fonts; text in the world | `Label`, themes, `FontFile`, `TextureRect` | TextMeshPro, UI Toolkit | UMG | `Text`, `TextFont`, `ImageNode`, `Text2d` | **Engine.** [`GAME-UI`](../GAME-UI/DESIGN.md#what-the-three-demo-games-asked-for-wp7-to-wp9) WP7 to WP9 |
 | S15, S16, W7 | Rectangles, lines and circles; particle effects | `draw_rect`, `Line2D`, `GPUParticles2D` | `LineRenderer`, Particle System | Canvas draws, Niagara | `Mesh2d`; not shipped, `bevy_hanabi` | **Engine.** [`RENDER-2D`](../RENDER-2D/DESIGN.md#what-the-three-demo-games-asked-for-wp16-and-wp17) WP16 and WP17 |
 

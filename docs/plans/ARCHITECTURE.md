@@ -27,7 +27,7 @@ still consume WP10. Their own schedules are unchanged.
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close the original slice, WP41 before surveyed registration and WP49 for River Bend, WATERS WP51, ATMOSPHERE WP24 after WP27–28 and CLOUDS WP51 for WP19, after [round one](ARCHITECTURE.md#river-bend-priority) |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close |
-| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; rigid bodies that fall, collide and rest are planned and parked for the owner | NPC WP13 for WP8’s bank replay |
+| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; 2D rigid bodies fall, collide, stack and rest | NPC WP13 for WP8’s bank replay |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser | |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 |
@@ -2473,7 +2473,8 @@ as tripwires. The quality bar is a shipped game, named for each work package by 
 
 Planned on 13 November 2026: [design](SIM-2D/DESIGN.md), [plan](SIM-2D/PLAN.md). It waits for nothing. Its planner settled the two
 choices these planning notes carried: rules compute in `f32` held to exactly rounded operations, not fixed point, and the
-queries sit beside `thrum-core` in a new crate. Three work packages; `SESSION` needs WP3, because its first work package works in
+queries sit beside `thrum-core` in a new crate. Three work packages then, and WP10 to WP13 since
+20 December 2026 for [rigid bodies in 2D](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13); `SESSION` needs WP3, because its first work package works in
 the same files, and quotes WP1's record of tick, rewind and replay costs. If WP1's three targets cannot be made equal, the
 builder stops and [mechanism 1](#mechanisms-settled-here) is replanned.
 
@@ -4705,7 +4706,7 @@ Godot, Unity, Unreal and Bevy do. No module is new. E15 to E17 of the swarm game
 | E9 | Tiles drawn by the cells in view, outside the sprite budget | **Engine.** Every tile renderer in use | `GAME-SDK` WP56, rewritten and moved up |
 | S6, W6, E2 | A style on interface text, images, a game's own fonts, text in the world | **Engine.** All four. **Game** for a fade or a roll over time | `GAME-UI` WP7 to WP9, under [ruling 6](#seam-rulings-for-game-ui) |
 | S15, S16, W7 | Rectangles, lines, discs and rings; particle effects | **Engine.** All four draw shapes; three ship particles. **Game** for what an effect looks like | `RENDER-2D` WP16 and WP17, under [ruling 7](#seam-rulings-for-render-2d) |
-| W1 | 2D rigid bodies with contact events | **Engine**, and the owner's scope (O4) keeps rigid bodies out of the first release | `SIM-2D` WP10 to WP13, **parked** for the owner |
+| W1 | 2D rigid bodies with contact events | **Engine.** Three of the four ship it. In the first release by the owner's decision of 20 December 2026, "Yes, build them" ([decision 38](#owner-decisions)) | `SIM-2D` WP10 to WP13 |
 | S7, W9, E5, E7, E11 | `Phase`, a bundle of parameters and `Me` in a frame function | **Engine.** The SDK's reference already lists all three | `GAME-SDK` WP107 |
 | S8, W4, S10, E14 | Helper modules for rules; a clash of names; a catalog written without a launch | **A docs fix and clearer refusals**, and `thrum cook`. Shared code goes under `src/rules/`, held to the rules check | `GAME-SDK` WP108 |
 | S17, W11 | Pictures at many ticks from one replay | **Engine** | `GAME-SDK` WP109 |
@@ -4717,7 +4718,8 @@ Godot, Unity, Unreal and Bevy do. No module is new. E15 to E17 of the swarm game
 **Order.** Bugs first: `GAME-SDK` WP103 to WP105 stand straight after WP85, with WP106 behind them, ahead
 of the first batch's WP99 and WP100. WP56 follows WP100. `GAME-UI` and `SIM-2D` have no other open work
 package and `RENDER-2D`'s new two follow its WP15, so text starts as soon as its design is reviewed and is
-built beside `GAME-SDK`'s queue. `GAME-SDK` WP107 to WP113 follow WP102. `RENDER-2D` WP12 and `VEGETATION`
+built beside `GAME-SDK`'s queue. So do `SIM-2D` WP10 to WP12, since 20 December 2026; its WP13 follows WP10's
+trial ([ruling 5](#the-second-batch-from-all-three-games)). `GAME-SDK` WP107 to WP113 follow WP102. `RENDER-2D` WP12 and `VEGETATION`
 WP9, which were being built, are unchanged.
 
 **Seam rulings.** Each is built by the builder of the work package named, in files another module owns,
@@ -4733,15 +4735,17 @@ module changes, and a game that uses none of it builds and submits what it did.
 4. **The cook store's wait, in `GAME-SDK` WP104** (`CONTENT-LOOP`; the store's lock in `thrum-cook`). A
    tool that finds the store locked by a live process waits for it, and takes the lock of a process that is
    gone. An addition: what a holder of the lock may do is unchanged.
-5. **The SDK's 2D bodies, in `SIM-2D` WP13** (`GAME-SDK`; `crates/thrum`, a chapter under `docs/sdk`). Parked
-   with WP10 to WP12. The names are those `GAME-SDK`'s reference gives after WP10's trial.
+5. **The SDK's 2D bodies, in `SIM-2D` WP13** (`GAME-SDK`; `crates/thrum`, a chapter under `docs/sdk`). The
+   names are those `GAME-SDK`'s reference gives after WP10's trial. WP13 is parked until that trial is Done
+   and a planner for the two modules has written the names in, and for nothing else: WP10 to WP12 are in
+   the build queue by the owner's decision of 20 December 2026.
 
 | Interface | Provider → consumers | Defined in |
 |---|---|---|
 | **Tile rows by view**: a level's tiles reach the sprite pass as frame rows for the cells a picture's view covers | `GAME-SDK`, over `RENDER-2D`'s frame rows, which do not change | [GAME-SDK](GAME-SDK/DESIGN.md#a-level-draws-every-tile-it-has-within-a-limit-the-scene-sets-wp56) |
 | **Styled text, images and fonts in `Ui`; text in the world** | `GAME-UI` → `GAME-SDK`'s `Ui` and `Draw2d` | [GAME-UI](GAME-UI/DESIGN.md#what-the-three-demo-games-asked-for-wp7-to-wp9) |
 | **Drawn shapes and particle effects**, as frame rows of the one draw | `RENDER-2D` → `GAME-SDK`'s `Draw2d` | [RENDER-2D](RENDER-2D/DESIGN.md#12-drawn-shapes) |
-| **Rigid bodies in 2D** (parked): a step over the profile number, contacts as world state, contact events | `SIM-2D` → `GAME-SDK` | [SIM-2D](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) |
+| **Rigid bodies in 2D**: a step over the profile number, contacts as world state, contact events | `SIM-2D` → `GAME-SDK` | [SIM-2D](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) |
 
 ### The third batch, from the swarm game
 
@@ -4890,7 +4894,10 @@ For [track 7](#track-7-the-game-sdk), each recorded as an assumption in
     should keep the planner's default or add physics and audio: "Planner's default". On 27 November 2026 the
     owner took the planner's recommendations (decision 44), which change that default in two places: audio
     is in, in its small form, behind `AUDIO`, and 3D collision queries with a kinematic move are in, behind
-    `SIM-3D`. Rigid bodies and skeletal animation stay out
+    `SIM-3D`. Rigid bodies and skeletal animation stayed out. On 20 December 2026, asked in chat whether to
+    bring 2D rigid bodies into scope now, the owner said: "Yes, build them". So rigid bodies in 2D are in
+    the first release, built as [`SIM-2D` WP10 to WP13](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13)
+    ([GAME-SDK's O14](GAME-SDK/DESIGN.md#decisions)). Rigid bodies in 3D and skeletal animation stay out
     ([the table](GAME-SDK/DESIGN.md#physics-animation-and-audio)).
 39. **When SDK builders start.** The plan reads "V1 first" as: beside the road to V1, behind every V1
     work package for a builder. The owner can hold them until the exit closes.
@@ -4906,7 +4913,7 @@ For [track 7](#track-7-the-game-sdk), each recorded as an assumption in
 44. **The SDK's first-release scope: answered.** [Eleven questions](GAME-SDK/DESIGN.md#scope-questions-for-the-owner),
     each with the planner's recommendation, which the owner took on 27 November 2026 with the approval in
     decision 37. In the first release: 3D collision queries with a kinematic character move and no rigid
-    bodies, gamepads, audio in its small form, multiplayer for 3D games, a host with no window, and a profile
+    bodies in 3D (rigid bodies in 2D came in on 20 December 2026, decision 38), gamepads, audio in its small form, multiplayer for 3D games, a host with no window, and a profile
     for every player. Not in it: predicted projectiles and contact, which come first in the release after;
     hits judged as the shooter saw them, after those; skeletal animation, which is the first engine module
     planned after the release; a text field and scrolling lists; and levels from an editor's file, which
@@ -5750,3 +5757,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-19 Added [track 13](#track-13-what-the-story-led-2d-game-asked-for) from the lead's task on the story-led 2D game's first five engine requests, with the owner's words: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." All five are engine work, each with a part left to the game. `RENDER-2D` gains WP12 to WP15 (2D light, and values for a game's shader) with rulings 5 and 6; `GAME-SDK` gains WP99 and WP100 after WP85 (the camera rig, packed sheets) and WP101 and WP102 after WP47 (a whole-screen fill, backdrop layers), with ruling 21 of track 8 for `GAME-UI`'s fill. No module is new, and no item of a running or Done work package changed.
 - 2026-12-20 Added [the second batch](#the-second-batch-from-all-three-games) to track 13 from the lead's task on what the three demo games asked, with the owner's words: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." `GAME-SDK` gains three bug fixes ahead of everything else it has not started (WP103 to WP105), WP106 to WP112 and a heading for WP113, an item on WP99 for zoom and an offset, and WP56 rewritten to draw a level by the cells in view. `GAME-UI` gains WP7 to WP9 (styled text, images and fonts, text in the world) under its ruling 6, `RENDER-2D` WP16 and WP17 (shapes, particle effects) under its ruling 7, and `SIM-2D` WP10 to WP13 (2D rigid bodies), parked because the owner's O4 keeps rigid bodies out of the first release. No module is new, and no item of a running or Done work package changed.
 - 2026-12-20 Added [the third batch](#the-third-batch-from-the-swarm-game) to track 13 from the lead's task on the swarm game's E15 to E17, under the owner's words of 19 December quoted in the entries above. All three are `GAME-SDK`'s: WP114 (a match stays paused while any player's pausing modal is open; a bug, placed straight after the running WP103), WP115 (with no window the screen's clock is the ticks run) and WP116 (a game dresses the standard lobby, and a second description of one scene type is refused). No module, interface or seam ruling changed.
+- 2026-12-20 The owner, asked in chat whether to bring 2D rigid bodies into scope now: "Yes, build them". `SIM-2D` WP10 to WP12 are back in the build queue with no statement or proof changed, and WP13 stays parked for WP10's trial alone. Row 20 of the module table, row W1, the order and seam ruling 5 of [the second batch](#the-second-batch-from-all-three-games), its interface row and owner decisions 38 and 44 now say rigid bodies in 2D are in the first release; `GAME-SDK`'s design records it as O14 and amends O4 and O8. Rigid bodies in 3D and skeletal animation stay out. The vision and scope document does not speak of rigid bodies and is unchanged. No work package or item of `GAME-SDK`, or of any running work package, changed.

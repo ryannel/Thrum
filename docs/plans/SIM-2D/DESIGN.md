@@ -46,10 +46,12 @@ through `std::hash`, which hashes `usize` at the machine's width and type identi
 cannot be compared between a Mac and a browser. There are no spatial queries.
 
 **Commissioned.** The six mechanisms below, proved by a reference crowd on `mac-metal`, `chrome-webgpu` and
-`ios-sim`.
+`ios-sim`. And, by the owner's decision of 20 December 2026,
+[rigid bodies in 2D](#rigid-bodies-in-2d-wp10-to-wp13), which fall, collide, stack, spin and rest.
 
-**Not built.** Rigid-body physics (stacking, joints, rotation, friction), which is
-[designed and parked](#rigid-bodies-in-2d-wp10-to-wp13); shapes other than circles as bodies;
+**Not built.** Joints and a rigid body of several shapes, which are
+[not planned now](#rigid-bodies-in-2d-wp10-to-wp13); rigid bodies in 3D; shapes other than circles as a
+crowd's bodies in the index;
 navigation or path-finding; trigonometry in the profile; a baseline or join image (that is `SESSION`'s); any
 change to the V1 game's rules, which stay outside the profile; drawing.
 
@@ -613,10 +615,12 @@ this change cannot join one match.
 
 ## Rigid bodies in 2D (WP10 to WP13)
 
-20 December 2026. **Parked.** The owner's scope keeps rigid bodies out of the first release
-([`GAME-SDK`'s O4 and O8](../GAME-SDK/DESIGN.md#physics-animation-and-audio): "2D and 3D queries in, rigid
-bodies out"). This section is the design and the work packages for when the owner lifts that for 2D. Nothing
-here is built until then.
+20 December 2026. **In the first release, by the owner's decision.** The owner's scope had kept rigid bodies
+out of the first release ([`GAME-SDK`'s O4 and O8](../GAME-SDK/DESIGN.md#physics-animation-and-audio): "2D
+and 3D queries in, rigid bodies out"), so this section was planned and parked. On 20 December 2026, asked in
+chat whether to bring 2D rigid bodies into scope now, the owner answered: "Yes, build them". That lifts the
+scope for 2D, and is [`GAME-SDK`'s O14](../GAME-SDK/DESIGN.md#decisions). WP10 to WP12 are in the build queue, and [WP13 follows WP10's trial](#through-the-sdk-wp13).
+The answer was about 2D: rigid bodies in 3D stay out, as [`SIM-3D`'s design](../SIM-3D/DESIGN.md) has them.
 
 **The request.** The owner asked on 19 December for three demo games built on the SDK from outside the
 engine, to find what Thrum lacks, and said: "be careful to assess each feature request and test to see if it
@@ -766,7 +770,8 @@ tumbles with weight and rests, nothing that sinks, creeps or shimmers.
 
 **Written before the trial.** WP13's items were written on 20 December 2026, before WP10 ran, against the
 calls `GAME-SDK`'s design proposed on 27 November. They say what a game can do and leave each name to
-`GAME-SDK`'s reference. WP13 stays parked until WP10 is Done. The planner who reopens it works on
+`GAME-SDK`'s reference. The owner's decision of 20 December 2026 put WP10 to WP12 in the build queue.
+WP13 stays parked until WP10 is Done, and that is now all it waits for. The planner who reopens it works on
 `SIM-2D` and `GAME-SDK` together: it reads the friction WP10 logged, writes the settled names into
 `GAME-SDK`'s reference, and rewrites any item of WP13 the trial changes.
 
