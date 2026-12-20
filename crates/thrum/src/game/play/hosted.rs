@@ -1123,18 +1123,6 @@ impl TestGame {
         }
     }
 
-    // With no display each tick supplies one interval. Reading the same
-    // tick again advances neither effects nor shader clocks.
-    #[cfg(all(feature = "dev", target_os = "macos"))]
-    fn picture_dt(&mut self, display: f32) -> f32 {
-        if let Some(link) = &mut self.dev_link
-            && link.offscreen_extent.is_some()
-        {
-            return std::mem::take(&mut link.pending_screen_dt);
-        }
-        display
-    }
-
     fn presentation_paused(&self) -> bool {
         self.frozen_trace() || self.authority.state.paused()
     }

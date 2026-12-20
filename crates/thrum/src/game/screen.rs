@@ -99,6 +99,18 @@ impl TestGame {
         }
     }
 
+    // With no display each tick supplies one interval. Reading the same
+    // tick again advances neither effects nor shader clocks.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    pub(super) fn picture_dt(&mut self, display: f32) -> f32 {
+        if let Some(link) = &mut self.dev_link
+            && link.offscreen_extent.is_some()
+        {
+            return std::mem::take(&mut link.pending_screen_dt);
+        }
+        display
+    }
+
     /// The host draws the last tick of a batch. If another tick comes first,
     /// consume the previous tick's events and start its effect lifetimes here.
     #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
