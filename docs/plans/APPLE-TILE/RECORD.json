@@ -22,7 +22,10 @@
       "output": 2245,
       "turns": 1
     },
-    "at": "2026-12-06T17:21:51Z"
+    "at": "2026-12-06T17:21:51Z",
+    "items_owed": [
+      "WP19"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -1175,6 +1178,16 @@
         "checked": "ebc3c0811517069ac033a82f00a3e6711b13c71b",
         "at": "2026-12-07T23:13:24Z"
       }
+    },
+    "WP19": {
+      "definitions": "b35c244edd372f421585af5b53c2bcc15df88fff6dc20f2a15937d3a973aaa00",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main regression. The exact-images main check fails twice on 3155ad0f2 (passed on 99fd123ce): baseline apple-tile-native,",
+        "at": "2026-12-20T14:13:06Z"
+      },
+      "ends_stretch": true
     }
   },
   "decisions": [
@@ -1260,11 +1273,15 @@
     {
       "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-4.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-5.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-6.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md. What failed in each review: review 1 (2026-12-05): Distant scatter still flashes in the authored Chrome held day (WP25.2), new; Fine terrain texture blurs during a slow camera pan (outside the items), new; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), new | review 2 (2026-12-05): Pale ridge groups lose their silhouettes at governed half draw (WP25.2), new; Held reconstruction suppresses continuously supported bright detail (WP25.1), new | review 3 (2026-12-06): A nearer opaque beam disappears where it crosses a previously visible post (outside the items), new; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), repeated; Distant scatter still flashes in the authored Chrome held day (WP25.2), repeated | review 4 (2026-12-06): A nearer opaque beam disappears where it crosses a previously visible post (outside the items), repeated; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), repeated; Distant scatter still flashes in the authored Chrome held day (WP25.2), repeated. A plan you keep ends with `KEEP APPLE-PRESENTATION WP25: ...`. Lead direction: the bar is a plausible shipped high-end game look and speed, not reference accuracy. Judge each persistent finding by whether a player would notice it in play. Where a finding keeps recurring and isn't a player-visible defect at that bar, change or drop the item; where it is, but its fix lies outside this work package's reach (for example the opaque beam crossing a post, or the pale-ridge silhouettes at half draw), split it into a bounded later work package with its own items rather than holding WP25 open. Keep WP25 small enough to pass on its next review.\n\nAn earlier turn on this stopped on the host.",
       "at": "2026-12-06T17:16:26Z"
+    },
+    {
+      "task": "Main regression. The exact-images main check fails twice on 3155ad0f2 (passed on 99fd123ce): baseline apple-tile-native, owner APPLE-TILE, comparison stage apple_tile_m1: 'exact retained comparison failed: portable-sdr-approach'. Logs: .git/orchestrate/main-checks/exact-images/logs/20261220-140618-* and 20261220-140648-*. The only render changes in that range are the owner's Codex crossing session's: 369c5c9c4 (V4 optional filmic response; it promised an exact default on other scenes), 5525bd9c6 (ATMOSPHERE WP30 mist shadow samples), 33d0b7320 (ATMOSPHERE: share receiver and contact light across water, hulls and shores) and three WATERS commits. Find which commit changed the picture and whether the change is intended there (then the baseline needs re-recording by its owner) or a regression in the default path. That session holds the water, air, weather and display files, so if the cause is in its commits, don't plan edits to them: say so in the log with the commit and what changed, so the lead can take it to that session. If the fix belongs in APPLE-TILE, add a small fix work package. Leave your work uncommitted.",
+      "at": "2026-12-20T14:13:06Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-06T17:16:26Z"
+    "host": "claude",
+    "at": "2026-12-20T14:13:06Z"
   },
   "design_history": [
     {
