@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 use thrum_asset::{AssetStore, HeadWatcher, Ktx2, Ktx2Format, MeshProduct, ProductKind, Profile};
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 
-struct Fixture {
+pub(super) struct Fixture {
     root: thrum_test_support::Scratch,
 }
 
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = thrum_test_support::Scratch::new("cook-test");
         std::fs::create_dir_all(root.join("source/meshes")).expect("create source");
         std::fs::create_dir_all(root.join("source/textures")).expect("create source");
@@ -25,7 +25,7 @@ impl Fixture {
         self.root.join("source")
     }
 
-    fn config(&self) -> CookConfig {
+    pub(super) fn config(&self) -> CookConfig {
         CookConfig {
             source: self.source(),
             store: self.root.join("store"),
@@ -35,7 +35,7 @@ impl Fixture {
         }
     }
 
-    fn store(&self) -> AssetStore {
+    pub(super) fn store(&self) -> AssetStore {
         AssetStore::new(self.root.join("store"))
     }
 }

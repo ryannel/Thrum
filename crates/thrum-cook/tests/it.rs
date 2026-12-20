@@ -2,6 +2,8 @@
 //! mechanism 10). A new test file is declared here; a file runs as a target of its own only while
 //! something names its binary or it has to run apart, as `[[test]]` in Cargo.toml says.
 
+mod breakable;
+mod breakable_absent;
 mod cook_loop;
 mod decode_once;
 mod edit_to_visible;

@@ -898,6 +898,10 @@ thrum-cook::font_hostile	font_addition_and_edits_keep_sibling_bindings_and_the_g
 thrum-cook::font_hostile	malformed_product_and_unusable_edits_are_named_and_last_good_is_retained	cpu	workspace	crates/thrum-cook/tests/font_hostile.rs
 thrum-cook::font_hostile	refused_grid_rename_preserves_the_last_manifest_even_after_reopen	cpu	workspace	crates/thrum-cook/tests/font_hostile.rs
 thrum-cook::font_hostile	refused_outline_size_allows_a_new_sibling_texture_after_reopen	cpu	workspace	crates/thrum-cook/tests/font_hostile.rs
+thrum-cook::it	breakable::bridge	cpu	workspace	crates/thrum-cook/tests/breakable.rs
+thrum-cook::it	breakable::contact_limit_and_named_refusals	cpu	workspace	crates/thrum-cook/tests/breakable.rs
+thrum-cook::it	breakable::wall	cpu	workspace	crates/thrum-cook/tests/breakable.rs
+thrum-cook::it	breakable_absent::ordinary_products_keep_their_addresses	cpu	workspace	crates/thrum-cook/tests/breakable_absent.rs
 thrum-cook::it	cook_loop::a_broken_source_keeps_the_previous_product_published	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::a_damaged_head_does_not_restart_generations	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::a_damaged_product_behind_an_action_record_is_recooked_not_republished	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs

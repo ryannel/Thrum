@@ -13,6 +13,7 @@ mod error;
 pub use error::{OriginError, TextureEncodeError, TripwireError};
 mod animation;
 mod audio;
+pub mod breakable;
 mod cas;
 mod cooker;
 pub mod demo;

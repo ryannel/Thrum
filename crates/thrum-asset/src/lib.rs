@@ -28,6 +28,7 @@ pub mod audio {
     };
 }
 pub mod animation;
+pub mod breakable;
 mod bytes;
 mod container;
 mod error;

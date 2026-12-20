@@ -723,7 +723,7 @@
     {
       "id": "WP25",
       "name": "A breakable wall and a bridge are cooked into pieces with stable identities, shapes, mass and bonds, and their mass adds up to the whole",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP3"
       ],

@@ -18,7 +18,7 @@ workspace = true
 fault-probe = []
 
 [dependencies]
-glam = { version = "0.33.12", default-features = false, features = ["std"] }
+glam = { version = "0.33.12", default-features = false, features = ["std", "f64"] }
 astcenc-rs = "0.2.0"
 blake3 = { version = "1.8.7", default-features = false, features = ["std", "rayon"] }
 bytemuck = { version = "1.25.2", features = ["derive"] }
@@ -42,13 +42,13 @@ rubato = { version = "0.16.2", default-features = false }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset", features = ["audio-products"] }
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 thrum-nav = { version = "=0.1.0", path = "../thrum-nav" }
+thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 
 [dev-dependencies]
 thrum-asset-gpu = { path = "../thrum-asset-gpu" }
 # AUDIO's mix rendered to a buffer plays a cooked track in the music tests.
 thrum-audio = { path = "../thrum-audio" }
 thrum-nav-fixtures = { path = "../thrum-nav-fixtures" }
-thrum-sim3d = { path = "../thrum-sim3d" }
 thrum-render = { path = "../thrum-render" }
 pollster = "1.0.1"
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
