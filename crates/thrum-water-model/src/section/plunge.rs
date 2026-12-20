@@ -8,6 +8,8 @@ mod cycle;
 mod impact;
 mod mesh;
 mod potential;
+mod runup;
+pub use runup::{Runup, RunupProfile};
 mod step;
 mod train;
 use super::BreakerSection;
@@ -35,6 +37,7 @@ pub struct BreakerRun {
     impact: Option<(f64, Contact)>,
     reach: f64,
     vertical: f64,
+    runup: Option<Runup>,
 }
 
 impl BreakerSection {
@@ -120,6 +123,7 @@ impl BreakerSection {
             impact: run.impact,
             reach,
             vertical,
+            runup: None,
         }));
         Ok(section)
     }

@@ -1,4 +1,6 @@
 //! A plane beach, its independent CPU waterline and the submitted depth cut.
+mod runup;
+
 use crate::frame_fixture::{Clock, Source};
 use std::{
     sync::{Arc, Mutex},
@@ -298,4 +300,10 @@ fn submitted_depth_waterline_matches_the_cpu_wave_at_display_time() {
             assert_eq!(travel, 0, "zero swash has a fixed waterline");
         }
     }
+
+    // On the resolved breaker the flow reverses over a partially wet
+    // column. Compare both the submitted vertices and the tick query
+    // to the same CPU surface using this device.
+    drop(host);
+    runup::check(&device, &queue, &caps);
 }

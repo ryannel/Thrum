@@ -557,8 +557,8 @@ impl SurfSheet<'_> {
         }
     }
 
-    fn kinematics(&self, rest: [f64; 2], time: f64) -> (SheetPoint, [f64; 3]) {
-        let mut transport = [0.0; 3];
+    fn kinematics(&self, rest: [f64; 2], time: f64) -> (SheetPoint, [f64; 4]) {
+        let mut transport = [0.0; 4];
         // Horizontal displacement may carry a rest place across a chart seam.
         // Both sides must evaluate that place from the map's one owning row,
         // rather than continuing two different bodies through the same column.
@@ -718,10 +718,11 @@ impl SurfSheet<'_> {
             }
         }
         if let (Some(run), Some(wave)) = (run, driver) {
-            let (q, weight) = run.blended_sample::<true>(rest, time, wave, row, depth, survey);
+            let (q, weight, across) =
+                run.blended_sample::<true>(rest, time, wave, row, depth, survey);
             height += (q[1] - height) * weight;
             let axis = run.transect().1;
-            transport = [q[2], q[3], weight];
+            transport = [q[2], q[3], weight, across];
             for k in 0..2 {
                 displacement[k] += (axis[k] * q[0] - displacement[k]) * weight;
             }
@@ -823,7 +824,7 @@ impl SurfSheet<'_> {
             (jac[0][2] * jac[1][1] - jac[1][2] * jac[0][1]) / det,
             (jac[1][2] * jac[0][0] - jac[0][2] * jac[1][0]) / det,
         ];
-        let (position, [along, up, weight]) = self.kinematics(rest, self.time);
+        let (position, [along, up, weight, across]) = self.kinematics(rest, self.time);
         if weight > 0.0
             && let Some(run) = self.surf.profile.section.breaker()
         {
@@ -832,7 +833,7 @@ impl SurfSheet<'_> {
             // the interpolated interface and take its tangential speed
             // from the pressure solution (or the bore flux after contact).
             let [x, z] = run.transect().1;
-            let flow = [along * x, up, along * z];
+            let flow = [along * x - across * z, up, along * z + across * x];
             let normal = [-slope[0], 1.0, -slope[1]];
             let slip = std::array::from_fn::<_, 3, _>(|i| flow[i] - velocity[i]);
             let vn = (normal[0] * slip[0] + slip[1] + normal[2] * slip[2])

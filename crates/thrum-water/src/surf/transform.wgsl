@@ -12,6 +12,8 @@ struct SurfRecord {
     reach: vec4<f32>, // datum, entry, spacing, panels
     strike: vec4<f32>, // first contact time, station, elevation, speed
     jet: vec4<f32>, // fall speed, void span, spectral columns, spectral rows
+    beach: vec4<f32>, // start, overlap and the two spacings (m)
+    strip: vec4<u32>, // cross-shore columns, rows, phases and first texture row
     bodies: array<ShoreBody, BODY_LIMIT>,
     shoaling: array<vec4<f32>, SHOALING_ROWS>,
 }

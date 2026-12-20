@@ -83,7 +83,8 @@
         if PLUNGING_SURF && input.surf_weight > 0.0 {
             // The transported stock rides on the free surface. A lip may
             // overhang a completely aerated patch without carrying its foam.
-            let above = smoothstep(0.07, 0.87, input.world.y - row.level);
+            let datum=select(row.level,max(row.level,row.bed),RUNUP_SURF);
+            let above = smoothstep(0.07, 0.87, input.world.y - datum);
             let separated = max(above, incline);
             let tip = smoothstep(0.04, 0.74, face);
             let contact = 1.0 - separated * (1.0 - tip);

@@ -152,7 +152,8 @@ struct SurfPoint {
     section_throw: vec2<f32>,
     phase_step: f32,
     jet: vec4<f32>,
-    transport: vec3<f32>,
+    transport: vec4<f32>, // normal to shore, up, weight, along shore
+    runup: vec3<f32>, // share of transport, turnover power, material offset
     incident_phase: f32,
     agitation:f32,
 }
@@ -233,6 +234,10 @@ fn bore_moments(p: vec2<f32>) -> vec4<f32> {
 // plus splash fraction. Charge for submerging air through one rise
 // length AND ejecting an equal liquid volume at the turbulent speed.
 // Return air flux per plan area and ballistic spray coverage.
+fn swash_budget(power:f32)->vec2<f32> {
+    return vec2(pow(max(power,0.),2.0/3.0),power);
+}
+
 fn roller_release(budget:vec2<f32>) -> vec2<f32> {
     let flux=0.065*budget.y/(9.81*0.637+budget.x);
     let flight=2.0*sqrt((2.0/3.0)*budget.x)/9.81;
@@ -440,7 +445,8 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     section_throw *= scale;
     var jet = vec4(0.0);
     var agitation=0.0;
-    var transport = vec3(0.0);
+    var transport = vec4(0.0);
+    var runup = vec3(0.0);
     var face_index = index;
     if ordinary.pulse >= 1.0 && abs(row.water.x-surf.reach.x)<0.0001 && depth>0.0 {
         let axis = surf.transect.zw;
@@ -456,8 +462,33 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
         lip = mix(lip,pulse.fold,w);
         jet = vec4(pulse.field.zw,pulse.shed*column.survey,pulse.hit*w);
         agitation=pulse.agitation;
-        transport = vec3(pulse.field.zw, w*(1.0-inner));
+        transport = vec4(pulse.field.zw, w*(1.0-inner),0.0);
         face_index = 1.0 + 0.35*pulse.fold*column.survey + jet.w;
+    }
+    if SURF_RUNUP_ENABLED && ordinary.pulse>=1.0 && abs(row.water.x-surf.reach.x)<0.0001 {
+        let flow=beach_at(point,ordinary.pulse-1.0);
+        let w=flow.weight*column.survey*clamp(row.gains.x,0.0,1.0);
+        if w>0.0 {
+            let from_wave=transport.z*(1.0-w);
+            let total=w+from_wave;
+            transport=(transport*from_wave+vec4(flow.field.y,0.,0.,flow.field.z)*w)/total;
+            transport.z=total;
+            runup=vec3(w/total,flow.field.w,flow.label*w);
+            height=mix(height,flow.field.x-depth,w);
+            height_dt=mix(height_dt,flow.rates.z,w);
+            slope=mix(slope,flow.rates.xy,w);
+            height_per_depth=mix(height_per_depth,-1.,w);
+            horizontal*=1.0-w;
+            section_throw*=1.0-w;
+            lip*=1.0-w;
+            inner*=1.0-w;
+            direction=mix(direction,surf.transect.zw,w);
+            agitation*=1.0-w;
+            let burst=roller_release(swash_budget(flow.field.w));
+            face_index+=w*(burst.y-jet.w);
+            jet.w=mix(jet.w,burst.y,w);
+            jet.z*=1.-w;
+        }
     }
     var short_weight = 1.0;
     if support > 0.0 {
@@ -488,5 +519,5 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     }
     return SurfPoint(vec3(horizontal.x, height, horizontal.y), face_index, phase,
         variance * (1.0 - scale * scale), variance, direction, fade, lip, short_weight,
-        vec4(slope, height_dt, height_per_depth), section_throw, phase_step,jet,transport,ordinary.pulse,agitation);
+        vec4(slope, height_dt, height_per_depth), section_throw, phase_step,jet,transport,runup,ordinary.pulse,agitation);
 }

@@ -1158,8 +1158,7 @@ pub(super) fn new(
         foam.as_ref(),
         gather.as_ref(),
         surf_cache.as_ref(),
-        map.surf_profile()
-            .is_some_and(|s| s.section.breaker().is_some()),
+        map.surf_profile().and_then(|s| s.section.breaker()),
         has_shore(map),
         tidal_grid,
         match (ambient.is_some(), rain.is_some()) {
@@ -1468,7 +1467,7 @@ fn surface_pipelines(
     foam: Option<&Foam>,
     gather: Option<&Gather>,
     cache: Option<&Cache>,
-    plunging: bool,
+    breaker: Option<&thrum_water_model::BreakerRun>,
     shore: bool,
     tidal_grid: bool,
     waves: SurfaceWaves,
@@ -1493,6 +1492,8 @@ fn surface_pipelines(
     use std::fmt::Write;
 
     let under = gather.is_some_and(|gather| gather.underwater);
+    let plunging = breaker.is_some();
+    let runup = breaker.is_some_and(|r| r.runup().is_some());
     let surface_gather = gather.filter(|gather| gather.surface);
     let mirror = entries
         .iter()
@@ -1510,7 +1511,7 @@ fn surface_pipelines(
         && !matches!(waves, SurfaceWaves::Still);
     let assemble = |optics, track_history| {
         let mut source = format!(
-            "const PLUNGING_SURF: bool = {plunging};\nconst HOLLOW_MIRROR_ENABLED: bool = {mirror};\n"
+            "const PLUNGING_SURF: bool = {plunging};\nconst RUNUP_SURF: bool = {runup};\nconst HOLLOW_MIRROR_ENABLED: bool = {mirror};\n"
         );
         source.push_str(&shader_source(
             surface,
@@ -2131,7 +2132,8 @@ const FALL_OPTICAL_PATHS: &str = concat!(
 fn lend_shore_support(source: &str) -> String {
     const SUPPORT: &str = "let reach = 0.175 * row.swash;
     let above = row.bed - row.level;
-    let fade_start = 0.0;";
+    let fade_start = 0.0;
+    let residual = RUNUP_SURF;";
     let (before, after) = source.split_once(SUPPORT).expect("shore film support");
     format!(
         "{before}let wet_shore_row = film_wet_shore(ground, answer.body, answer.body == map.size_count_sea.w);
@@ -2140,7 +2142,8 @@ fn lend_shore_support(source: &str) -> String {
     let reach = select(0.175 * row.swash, wet_shore_edge(wet_shore_row) - level, has_wet_shore);
     let above = select(row.bed, ground.y, has_wet_shore) - level;
     // Keep the basin sheen visible across its support, then feather the rim.
-    let fade_start = select(0.0, 0.85 * reach, wet_shore_row.w == 2.0);{after}"
+    let fade_start = select(0.0, 0.85 * reach, wet_shore_row.w == 2.0);
+    let residual = RUNUP_SURF && !has_wet_shore;{after}"
     )
 }
 

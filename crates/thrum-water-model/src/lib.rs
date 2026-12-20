@@ -46,7 +46,7 @@ pub use river::{
 };
 pub use routing::{RiverRouting, RiverStep};
 pub use samples::{ChartSamples, FlowSample, Gauge, River, mix_fall};
-pub use section::{BreakerRun, BreakerSection, SectionPoint};
+pub use section::{BreakerRun, BreakerSection, Runup, RunupProfile, SectionPoint};
 pub use shore::{Lag, ShoreConfig, ShoreTransform, Source, dispersion, shoaling};
 pub use surf::{SurfProfile, SurfSheet, ThrowReach, shore_sector};
 pub use waves::{Field, Limited, ShelterEnergies, Surface, limit, shelter};

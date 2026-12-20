@@ -48,7 +48,7 @@ fn cavity_discharge(sample:SurfPoint,point:vec2<f32>,spacing:f32) -> vec2<f32>{
 }
 
 // The horizontal carrier band packs two consecutive rows per texel.
-fn shore_carrier(point:vec2<f32>,sample:SurfPoint)->vec4<f32> {
+fn section_carrier(point:vec2<f32>,sample:SurfPoint)->vec4<f32> {
     if sample.transport.z<=0.0 {return vec4(0.0);}
     let s=dot(point-surf.transect.xy,surf.transect.zw);
     let p=vec2(s/surf.reach.z,(sample.incident_phase-1.)*surf.coarse.w);
@@ -69,6 +69,17 @@ fn shore_carrier(point:vec2<f32>,sample:SurfPoint)->vec4<f32> {
     let b=mix(textureLoad(breaker_section,t+vec2(0,1),0).xy,
         textureLoad(breaker_section,t+vec2(1,1),0).xy,fract(p.x));
     return vec4(mix(a.zw,b,fract(p.y))+extra,budget);
+}
+
+fn shore_carrier(point:vec2<f32>, sample:SurfPoint)->vec4<f32> {
+    if sample.runup.x<=0.0 {return section_carrier(point,sample);}
+    // The shallow strip already uses horizontal columns. Its turnover
+    // law loses k^(3/2) per plan area. Recover the equivalent k.
+    let power=max(sample.runup.y,0.);
+    let budget=swash_budget(power);
+    if sample.runup.x>=1.0 {return vec4(0.0,sample.transport.x,budget);}
+    let old=section_carrier(point,sample);
+    return vec4(old.x*(1.-sample.runup.x),sample.transport.x,mix(old.zw,budget,sample.runup.x));
 }
 
 @compute @workgroup_size(8, 8)
@@ -122,7 +133,9 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
                     let upward = short.velocity.y + wake.w + sample.swash_rates.z;
                     birth.uprush = swash_drift(surface_slope - bed_slope, upward, depth, swash);
                 }
-                birth.uprush = mix(birth.uprush, surf.transect.zw*carrier.y, sample.transport.z);
+                let axis=surf.transect.zw;
+                let drift=axis*carrier.y+vec2(-axis.y,axis.x)*sample.transport.w;
+                birth.uprush = mix(birth.uprush, drift, sample.transport.z);
                 let short_loss = lost_wave_power(vec4(0.0, answer.row.gains.yzw),
                     vec4(0.0, gains.yzw), water.heights);
                 let roller=roller_release(carrier.zw)*sample.transport.z;
@@ -139,8 +152,18 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
                 // A column equivalent of 12 cm of escaping air renews
                 // one e-fold of entrained stock. Foam renews more slowly.
                 // Do not add a second source on top of a venting cavity.
-                let entrained=max(discharge.x,roller.x)/0.12;
-                birth.rates = vec4(distributed+0.38*entrained, distributed * 0.22+entrained,
+                let air_flux=max(discharge.x,roller.x);
+                let entrained=air_flux/0.12;
+                // Air rising through the mixing depth in one turnover
+                // reaches the film. Use the same bubble radius, 2.4 s
+                // life and rise length as the entrainment budget.
+                let rise_speed=0.637/2.4;
+                let radius=0.00125;
+                let projected=3.*roller.x/(4.*radius);
+                let fraction=1.-exp(-rise_speed*inverseSqrt(max(1.e-6,carrier.z)));
+                // Apply the same 60% surface survival as age_stocks.
+                let surfaced=0.60*sample.runup.x*projected*fraction;
+                birth.rates = vec4(distributed+0.38*entrained+surfaced, distributed * 0.22+entrained,
                     sample.loss * 0.39 * aeration * breaking_strength(sample), breaking_face(sample));
                 birth.face = vec4(direction, sample.phase, sample.lip);
                 if SHORE_SPRAY {

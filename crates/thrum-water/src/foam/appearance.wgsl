@@ -140,7 +140,12 @@ fn foam_grain(p:vec2<f32>)->vec3<f32>{
 
 fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprint:f32,
         active_face:f32,grain:ptr<function,vec4<f32>>)->f32 {
-    let fraction=1.0-(1.0-clamp(stocks.y+stocks.z,0.,1.))*exp(-active_face*stocks.x);
+    let film=stocks.y+stocks.z;
+    // In a bore the projected bubbles overlap. Use the probability of
+    // intercepting at least one bubble instead of painting a solid
+    // patch at unit summed area. The thin jet keeps its area coverage.
+    let open_area=select(1.-clamp(film,0.,1.),exp(-film),RUNUP_SURF);
+    let fraction=1.-open_area*exp(-active_face*stocks.x);
     if fraction<=0.0001 || fraction>=0.999 {return fraction;}
     // For smoothstep-filtered uniform noise, sigma=(26/35)/sqrt(12).
     // Dividing the sum of the gradient variances by twelve times
@@ -156,10 +161,12 @@ fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprin
     // 2.5 mm mean bubble diameter. Keep its unresolved variance
     // even on a magnified crest. A zero-width contour gives
     // connected lines on the face even at tiny film fractions.
-    var place=rest*4.;
+    // The shallow pressure solve has a material map on the bed.
+    // Carry its smaller eddies with the same map as its larger ones.
+    var place=select(rest,label,RUNUP_SURF)*4.;
     var mean=0.;
     var variance=0.;
-    var diameter=4.*footprint;
+    var diameter=4.*select(footprint,size,RUNUP_SURF);
     let rotation=mat2x2(vec2(0.8,0.6),vec2(-0.6,0.8));
     // Six logarithmic bands from 4 to 400 cycles per metre.
     // The projected area per logarithmic radius interval is
@@ -187,7 +194,9 @@ fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprin
         diameter*=scale;
     }
     // Give a fully resolved isotropic bubble field unit mean square slope.
-    *grain=vec4(normal*(1.8345*active_face),0.,0.);
+    let young=stocks.y/max(0.0001,film);
+    let strength=select(active_face,max(active_face,0.5*young*local),RUNUP_SURF);
+    *grain=vec4(normal*(1.8345*strength),0.,0.);
     return gaussian_lower_tail((film_quantile(local)-inv_sigma*mean)*inverseSqrt(1.-variance));
 }
 

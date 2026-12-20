@@ -1507,6 +1507,32 @@ bounded profile driven by the existing swell and reuses the existing foam stocks
   Use the plane-beach regular-wave case and the failed trade-wind cut to diagnose the handoff through advance
   and retreat. WP13 judges the look in submitted motion.
 
+**Run-up after a resolved plunge.** On a surveyed beach `BreakerSection::from_beach`
+continues the same incident component past impact. It replaces the regular swash above inside
+a measured strip. Match the lowest bed-connected arrival in the wet overlap, removing its
+cycle-mean transport by a uniform return velocity. Take the incoming characteristic there
+and let the other leave from the beach. The column nearest dry land must stay dry. The two
+alongshore ends are open. Blend in fixed positions and incident phase, with the original
+section beyond the strip. A reef without a dry continuation keeps `from_swell`.
+
+Advance depth, both discharges and unresolved energy with shallow-water HLL fluxes. Reconstruct
+to a shared face halfway down the measured grade. A sill at the higher centre arrested thin
+backwash on the coarse grid, a [known limitation](https://arxiv.org/abs/1206.4986).
+Balance pressure at rest, limit each face to twice the mean depth and shorten the step for
+positive depth. Apply quadratic bed drag. The net mechanical loss before friction feeds
+unresolved motion at dissipating cells. Its decay powers agitation, bubbles and material
+detail. Recover the signed centre thickness of partially flooded cells from stored volume
+and local grade. The fluctuating relief consumes at most half the thickness. The query,
+mesh, foam transport and short ripples share this response and the same wet boundary.
+
+Prepare ten periods once and interpolate the last at 128 phases, with at most 16,384
+columns. The sea walk uses 71 by 169 columns and drag 0.005. Its four f32 channels
+take 23.4 MiB and a material offset adds 5.9 MiB on the device. Other waters omit the strip.
+This is one-way coupling for a steady periodic swell and a fixed bed. Outgoing water
+cannot change the offshore train. No infiltration, sediment transport or evolving sand
+wetness is implied. [Gauges and grid study](../../../.orchestrate/evidence/CLOUDS/crossing-light/runup/README.md)
+show remaining under-travel near the dry edge.
+
 **Readers.** The transform, section and swash are one function, in `thrum-water-model` in f64 and in WGSL,
 read by the field cache, the query and the foam's births and carriage. Use the final sheet for wet/dry,
 depth, normals and motion, including in the overlap. On the GPU the lags are one array
@@ -1516,7 +1542,7 @@ displaced sheet it is. Inside a chart's join the
 transform is the joined body's, taken at the join's weight, so it follows from the row as the swash depth
 does and the surface still meets across an end.
 
-**Declared approximations.** Linear ray theory up to the break: no set-up of the mean level, no longshore or
+**Declared approximations of the regular swash.** Linear ray theory up to the break: no set-up of the mean level, no longshore or
 rip current, no reflection from a steep shore and no diffraction, so energy neither gathers on a headland nor
 leaks into a lee. The first arrival leaves a crease where two fronts meet behind an island, in water the
 exposure has already calmed. The outer bore follows the incoming phase at the floored depth, then gives way

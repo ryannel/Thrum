@@ -233,7 +233,7 @@ impl Foam {
 
     fn shore_source(surf: Option<&SurfGpu>, shore_spray: bool) -> String {
         if let Some(surf) = surf {
-            SurfGpu::source(0, SURF_FIRST, surf.has_joins())
+            SurfGpu::source(0, SURF_FIRST, surf.features())
                 + &format!("const SHORE_SPRAY = {shore_spray};\n")
                 + &format!(
                     "const RIM_START={}u; const RIM_SAMPLES={}u; const JET_SAMPLES={}u;\n",

@@ -112,8 +112,10 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     let reach = 0.175 * row.swash;
     let above = row.bed - row.level;
     let fade_start = 0.0;
+    let residual = RUNUP_SURF;
     let seaward_fade = -0.46 * row.swash;
-    if reach <= 0.0 || above >= reach || above <= seaward_fade { discard; }
+    let limit = select(reach, row.swash, residual);
+    if reach <= 0.0 || above >= limit || above <= seaward_fade { discard; }
     // The depth already on screen must belong to the ground. A hull, a hill
     // in front of the beach, or the visible sheet above the bed masks the film.
     let bed_error = abs(ground.y - row.bed);
@@ -124,23 +126,41 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     if !SURF_CACHE_ENABLED && shore_is_wet(ground.xz, row.gains, -above) { discard; }
     // The ground's optical weight depends on elevation. Stranded foam is
     // patterned separately so a dense stock cannot paint a solid white sheet.
-    let sheen = (1.0 - smoothstep(fade_start, reach, above)) * smoothstep(seaward_fade, -0.10 * row.swash, above);
     let stocks = foam_at(ground.xz, vec4(0.0), vec2(0.0)).stocks;
+    // The returned sheet may leave bubbles above the regular wave band.
+    // The surviving film fraction sets a lower bound on wetted area.
+    // Do not extend the sheen onto land beyond the deposited stock.
+    let fraction=select(0.,min(1.,stocks.y+stocks.z),residual);
+    let seaward=smoothstep(seaward_fade,-0.10*row.swash,above);
+    let sheen = max(fraction,1.0 - smoothstep(fade_start, reach, above))*seaward;
+    if sheen<=0. {discard;}
     let openings = foam_noise(ground.xz * vec2(0.87, 1.53));
     let porous = mix(0.10, 0.60, smoothstep(0.22, 0.76, openings));
     let stranded = vec4(stocks.x, stocks.yz * vec2(0.54, 1.0) * porous, stocks.w);
-    let foam = ranked_cover(stranded, ground.xz, footprint) * sheen * grounded;
+    let mask=select(sheen,seaward,residual);
+    let foam = ranked_cover(stranded, ground.xz, footprint) * mask * grounded;
     let v = normalize(view.camera_xyz_time.xyz - ground);
     let ray = reflect(-v, bed_normal);
     let sky = environment_sky_radiance(ray);
     let fresnel = water_fresnel(max(0.0, dot(v, bed_normal)));
-    let incident = environment_diffuse(vec3(0.0, 1.0, 0.0)) + water_sun(ground) * max(0.0, environment_sun_direction().y);
+    var direct=water_sun(ground);
+    if residual {direct*=point_sun_visibility(ground);}
+    let sun=environment_sun_direction();
+    let incident = environment_diffuse(vec3(0.0, 1.0, 0.0)) + direct * max(0.0, sun.y);
     // The thin film follows the drawn bed, and does not pool on a cut bank.
     // Fade its reflection on grades steeper than the 1:5 beach range.
     let retained_film = 1.0 - smoothstep(0.20, 0.34, bank_grade);
     let reflection = sheen * fresnel * 0.72 * (1.0 - foam) * retained_film * grounded;
     let opacity = reflection + foam;
-    let light = (reflection * sky + foam * froth(0.) * incident) / max(1e-6, opacity);
+    var shine=reflection*sky;
+    if residual && reflection>0. {
+        // Use the wet-film minimum squared roughness for the two
+        // unresolved slope variances. The disc response includes Fresnel.
+        let c=vec3(0.00125,0.,0.00125);
+        let glint=solar_glitter(-bed_normal.xz/bed_normal.y,c,v,sun,water.long_covariance[5].w);
+        shine+=direct*(reflection*min(48.,glint)/max(1e-6,fresnel));
+    }
+    let light = (shine + foam * froth(0.) * incident) / max(1e-6, opacity);
     let air = environment_aerial(ground, uv);
     let colour = (light * air.transmission + air.scatter) * environment_storage_scale();
     return Output(vec4(colour, opacity), vec2(0.0), foam);

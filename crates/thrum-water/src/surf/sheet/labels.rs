@@ -107,6 +107,47 @@ pub(super) fn offsets(rows: &[&[Station]], step: f64, period: f64) -> Vec<f32> {
             )
         })
         .collect();
+    let mut out = periodic(&rates, step);
+    out.extend_from_within(..width);
+    out
+}
+
+// The shallow solution uses fixed horizontal columns instead of
+// redistributed panels. Integrate its measured cross-shore velocity
+// with the same periodic map. Alongshore drift stays in the stocks.
+pub(in super::super) fn append_shore(
+    table: &mut Vec<[f32; 4]>,
+    strip: &thrum_water_model::Runup,
+    period: f64,
+) {
+    let [nx, ny, count] = strip.size();
+    let step = strip.grid()[2];
+    let dt = period / count as f64;
+    let base = table.len();
+    let n = strip.samples().len();
+    table.resize(base + n.div_ceil(4), [0.; 4]);
+    let mut rates = vec![vec![0.; nx]; count];
+    for j in 0..ny {
+        for (t, row) in rates.iter_mut().enumerate() {
+            let at = (t * ny + j) * nx;
+            for (p, sample) in row.iter_mut().zip(&strip.samples()[at..at + nx]) {
+                *p = f64::from(sample[1]) * dt / step;
+            }
+        }
+        let shifts = periodic(&rates, step);
+        for (t, row) in shifts.chunks_exact(nx).enumerate() {
+            let first = (t * ny + j) * nx;
+            for (i, &v) in row.iter().enumerate() {
+                table[base + (first + i) / 4][(first + i) % 4] = v;
+            }
+        }
+    }
+}
+
+fn periodic(rates: &[Vec<f64>], step: f64) -> Vec<f32> {
+    let count = rates.len();
+    let width = rates[0].len();
+    debug_assert!(count.is_power_of_two());
     let mut paths = vec![Trace::default(); width * count];
     for (t, row) in paths.chunks_exact_mut(width).enumerate() {
         backward(row, &rates[t], &rates[(t + count - 1) % count]);
@@ -122,12 +163,11 @@ pub(super) fn offsets(rows: &[&[Station]], step: f64, period: f64) -> Vec<f32> {
         clippy::cast_possible_truncation,
         reason = "GPU material coordinates in metres"
     )]
-    let mut out: Vec<f32> = paths
+    let out: Vec<f32> = paths
         .iter()
         .enumerate()
         .map(|(i, p)| ((p.mean - (i % width) as f64) * step) as f32)
         .collect();
-    out.extend_from_within(..width);
     out
 }
 

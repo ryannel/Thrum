@@ -579,12 +579,17 @@ fn prepare_waves(
             section: if site.reef() {
                 reef_section(map.bed(), &spectrum)?
             } else {
-                thrum_water_model::BreakerSection::from_swell(
+                thrum_water_model::BreakerSection::from_beach(
                     map.bed(),
                     0.0,
                     [80.0, 0.0],
                     [3.0, 0.0],
                     spectrum.long[0],
+                    thrum_water_model::RunupProfile {
+                        inland: 16.,
+                        half_width: bed::HALF_COAST as f64,
+                        drag: 0.005,
+                    },
                 )
                 .map_err(|e| format!("{e:?}"))?
             },

@@ -57,6 +57,7 @@ fn each_walk_builds_with_the_shipping_water_profile() {
             let (origin, axis) = run.transect();
             let x = origin[0] + axis[0] * s;
             let (incident, _) = run.incident();
+            swash(&chart, std::f64::consts::TAU / incident.frequency());
             let swell = bed::forcing(site).swells.remove(0);
             let height = 8.0_f64.sqrt() * incident.amplitude;
             assert!((height - swell.significant_height).abs() < 1e-10);
@@ -65,6 +66,67 @@ fn each_walk_builds_with_the_shipping_water_profile() {
             let _game = clouds.over_walk(scene.game).expect("open-sky clouds");
         }
     }
+}
+
+// Follow one period through the shipping query. The centre transect
+// straddles the rolling front, still shoreline, returning sheet and dune.
+fn swash(chart: &thrum_water_model::Map, period: f64) {
+    let spectrum = super::incoming(&bed::forcing(Site::Sea)).unwrap();
+    let profile = crate::island::surf_water_profile(&spectrum);
+    let field = crate::floating::fallback(&spectrum, profile.waves.choppiness).unwrap();
+    let gauge = |x: f64, fraction: f64| {
+        let p = [x, 0.];
+        let row = chart.sample(p).unwrap();
+        let bed = row.bed.unwrap();
+        let s = chart.surf_sheet(&field, 0, period * fraction).unwrap();
+        let q = s.surface_on_row(p, row).unwrap();
+        let thickness = q.sample.height - bed;
+        assert_eq!(thickness > 0., q.wet);
+        (thickness, q.sample.velocity[0])
+    };
+    // Measure from the trough at the offshore gauge. The first rise
+    // must reach successive gauges in order, even across a phase wrap.
+    let mut previous = 0;
+    for (x, level) in [
+        (4., 0.55),
+        (0., 0.26),
+        (-2., 0.15),
+        (-4., 0.09),
+        (-5., 0.045),
+    ] {
+        let p = [x, 0.];
+        let bed = chart.bed().height(p).unwrap();
+        // The previous pulse may still be draining here at the start.
+        let mut below = false;
+        let tick = (0..128)
+            .find(|j| {
+                let time = period * (0.74 + f64::from(*j) / 128.);
+                let s = chart.surf_sheet(&field, 0, time).unwrap();
+                let top = s.forward(p);
+                assert!((top.world[0] - x).abs() < 0.001);
+                below |= top.height < bed + 0.75 * level;
+                below && top.height > bed + level
+            })
+            .expect("arrival");
+        assert!(
+            tick > previous,
+            "arrival at {x} m, tick {tick} after {previous}"
+        );
+        previous = tick;
+    }
+    let dry = gauge(-4., 0.25);
+    let inward = gauge(-4., 0.4375);
+    let slack = gauge(-4., 0.625);
+    let drain = gauge(-4., 0.9375);
+    assert!(
+        dry.0 < 0. && inward.0 > 0.08 && inward.1 < -0.75,
+        "{dry:?} {inward:?}"
+    );
+    assert!(slack.0 > inward.0 && slack.1.abs() < 0.4, "{slack:?}");
+    assert!(drain.0 > 0. && drain.0 < 0.08 && drain.1 > 0.4, "{drain:?}");
+    let returning = gauge(-4., 1.);
+    let start = gauge(-4., 0.);
+    assert!((returning.0 - start.0).abs() < 0.001 && (returning.1 - start.1).abs() < 0.02);
 }
 
 // Exhaust a strip of the constant cross-shore transect in material order.

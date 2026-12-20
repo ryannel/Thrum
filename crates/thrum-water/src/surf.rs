@@ -43,8 +43,26 @@ struct SurfRecord {
     reach: [f32; 4],
     strike: [f32; 4],
     jet: [f32; 4],
+    beach: [f32; 4],
+    strip: [u32; 4],
     bodies: [ShoreBody; BODY_LIMIT],
     shoaling: [[f32; 4]; shoaling::ROWS],
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct SurfFeatures {
+    pub(crate) joins: bool,
+    pub(crate) runup: bool,
+}
+
+impl SurfFeatures {
+    fn new(map: &Map, runup: bool) -> Self {
+        let joins = (0..BODY_LIMIT).filter_map(|id| map.body(id)).any(|body| {
+            matches!(&body.kind, thrum_water_model::BodyKind::Chart(chart)
+                if chart.ends.iter().any(|end| !end.is_brink()))
+        });
+        Self { joins, runup }
+    }
 }
 
 pub(crate) struct SurfGpu {
@@ -54,9 +72,50 @@ pub(crate) struct SurfGpu {
     pyramid: TextureView,
     settings: wgpu::Buffer,
     bytes: [u64; 4],
-    joins: bool,
+    features: SurfFeatures,
     splash_duration: f32,
     pub(super) section_axis: [f32; 2],
+}
+
+// Keep the first four bands in their original order. The optional
+// run-up grid occupies complete rows at the end of the texture.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "device format and validated texture dimensions"
+)]
+fn append_breaker(
+    table: &mut Vec<[f32; 4]>,
+    run: Option<&thrum_water_model::BreakerRun>,
+    width: usize,
+) -> ([f32; 4], [u32; 4]) {
+    let empty = ([0.; 4], [0; 4]);
+    let Some(run) = run else {
+        return empty;
+    };
+    let (_, cell) = run.grid();
+    for (samples, vent) in run.rows().zip(run.venting()) {
+        table.extend(samples.iter().map(|q| q.map(|x| x as f32)));
+        table.push(vent.map(|x| x as f32));
+        let (rim, rest) = sheet::rim(samples, cell);
+        table.push(rim);
+        table.push([rest, 0.0, 0.0, 0.0]);
+        table.resize(table.len() + width - samples.len() - 3, [0.0; 4]);
+    }
+    sheet::append_run(table, run, width);
+    drift::append(table, run, width);
+    let Some(b) = run.runup() else {
+        return empty;
+    };
+    let start = table.len() / width;
+    let [nx, ny, n] = b.size();
+    table.extend_from_slice(b.samples());
+    let period = std::f64::consts::TAU / run.incident().0.frequency();
+    sheet::labels::append_shore(table, b, period);
+    table.resize(table.len().next_multiple_of(width), [0.; 4]);
+    (
+        b.grid().map(|v| v as f32),
+        [nx, ny, n, start].map(|v| v as u32),
+    )
 }
 
 impl SurfGpu {
@@ -69,16 +128,20 @@ impl SurfGpu {
             + include_str!("surf/transform.wgsl")
     }
 
-    pub(crate) fn source(group: u32, first: u32, joins: bool) -> String {
+    pub(crate) fn source(group: u32, first: u32, features: SurfFeatures) -> String {
         Self::transform_source(group, first)
-            + &format!("const SURF_JOIN_ENABLED = {joins};\n")
+            + &format!(
+                "const SURF_JOIN_ENABLED = {};\nconst SURF_RUNUP_ENABLED = {};\n",
+                features.joins, features.runup
+            )
             + include_str!("surf/join.wgsl")
+            + include_str!("surf/runup.wgsl")
             + include_str!("surf.wgsl")
             + include_str!("surf/shoaling.wgsl")
     }
 
-    pub(crate) fn query_source(group: u32, first: u32, joins: bool) -> String {
-        Self::source(group, first, joins)
+    pub(crate) fn query_source(group: u32, first: u32, features: SurfFeatures) -> String {
+        Self::source(group, first, features)
             + &format!(
                 "const ONE_SHEET = {QUERY_ONE_SHEET}u; const WAVE_LANES = {QUERY_WAVE_LANES}u;\n"
             )
@@ -120,7 +183,13 @@ impl SurfGpu {
         let base_rows = section_rows.len();
         let (solved, extra_rows) = drift::layout(run);
         let width_used = phase_count.max(solved[0] + 4);
-        let height_used = base_rows + extra_rows;
+        let beach = run.and_then(thrum_water_model::BreakerRun::runup);
+        let begin = base_rows + extra_rows;
+        let height_used = begin
+            + beach.map_or(0, |b| {
+                let n = b.samples().len();
+                (n + n.div_ceil(4)).div_ceil(width_used)
+            });
         let section = texture(
             "breaker section",
             [width_used, height_used, 1],
@@ -210,17 +279,9 @@ impl SurfGpu {
             strike = [t, x, y, u].map(|v| v as f32);
             jet[0] = fall as f32;
             jet[1] = span as f32;
-            for (samples, vent) in run.rows().zip(run.venting()) {
-                table.extend(samples.iter().map(|q| q.map(|x| x as f32)));
-                table.push(vent.map(|x| x as f32));
-                let (rim, rest) = sheet::rim(samples, cell);
-                table.push(rim);
-                table.push([rest, 0.0, 0.0, 0.0]);
-                table.resize(table.len() + width_used - solved[0] - 3, [0.0; 4]);
-            }
-            sheet::append_run(&mut table, run, width_used);
-            drift::append(&mut table, run, width_used);
         }
+        let (beach, strip) = append_breaker(&mut table, run, width_used);
+        debug_assert_eq!(table.len(), width_used * height_used);
         write(
             queue,
             &section,
@@ -274,6 +335,8 @@ impl SurfGpu {
             reach,
             strike,
             jet,
+            beach,
+            strip,
             bodies,
             shoaling: shoaling::table(),
         };
@@ -293,10 +356,7 @@ impl SurfGpu {
             section_axis: [transect[2], transect[3]],
             // Passage time across the closing cavity at the jet speed.
             splash_duration: jet[1] / jet[0].hypot(strike[3]).max(1.0e-6),
-            joins: (0..BODY_LIMIT).filter_map(|id| map.body(id)).any(|body| {
-                matches!(&body.kind, thrum_water_model::BodyKind::Chart(chart)
-                    if chart.ends.iter().any(|end| !end.is_brink()))
-            }),
+            features: SurfFeatures::new(map, strip[2] > 0),
         })
     }
 
@@ -304,8 +364,8 @@ impl SurfGpu {
         self.splash_duration
     }
 
-    pub(crate) fn has_joins(&self) -> bool {
-        self.joins
+    pub(crate) fn features(&self) -> SurfFeatures {
+        self.features
     }
 
     pub(crate) fn layout(

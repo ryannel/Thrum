@@ -21,6 +21,10 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
    WP49 graded reflections. For WP20 vary physical inputs independently and follow
    approach, overturn, contact and spray from shore and inside. Compare both optical
    modes at chart edges, on bright crests and through the viewport boundary.
+   The sea walk continues the resolved plunge onto the surveyed beach. Recheck
+   [run-up and return](../../../.orchestrate/evidence/CLOUDS/crossing-light/runup/README.md)
+   with variable trains, finer spacing and oblique approach. Keep the still-water,
+   pulse, five shore gauges and device query checks. Sand drying remains open.
 4. Qualify WP42–48 and WP50–51 with matched device controls. The valley recorder
    separates depth counts from timing. Compare compact depth, colour and motion
    with the rectangle through a crossing. WP37 needs the settings matrix, real-time takes,

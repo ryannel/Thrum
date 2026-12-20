@@ -6,7 +6,7 @@ use thrum_water_model::{
     Profile, River, RiverRouting, Stage, WaterError,
 };
 
-const HALF_COAST: usize = 84;
+pub(super) const HALF_COAST: usize = 84;
 pub(crate) const POOL: f64 = -0.10;
 pub(crate) const POOL_START: f64 = 23.0;
 pub(crate) const RATES: [f64; 5] = [0.0, 4.0, 9.0, 15.0, 23.0];

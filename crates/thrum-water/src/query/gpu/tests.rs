@@ -359,6 +359,13 @@ fn surf_query_passes_parse_with_all_shared_bindings() {
         + crate::flow::UNIFORM_CARRIAGE
         + &super::sampling_source(true, false, true)
         + &crate::map_gpu::declarations_at(super::SURF_GROUP)
-        + &crate::surf::SurfGpu::query_source(super::SURF_GROUP, super::SURF_BINDING, true);
+        + &crate::surf::SurfGpu::query_source(
+            super::SURF_GROUP,
+            super::SURF_BINDING,
+            crate::surf::SurfFeatures {
+                joins: true,
+                runup: false,
+            },
+        );
     records::named("surf body query passes", &source, &[]);
 }

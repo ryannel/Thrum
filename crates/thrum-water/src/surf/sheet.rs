@@ -3,7 +3,7 @@
 //! the two horizons and the material coordinate from the solved motion.
 
 mod aperture;
-mod labels;
+pub(super) mod labels;
 
 use glam::{DVec2, DVec3};
 

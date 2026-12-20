@@ -2717,6 +2717,7 @@ thrum-water-model	compartment::slosh::cylinder::tests::off_axis_inflow_preserves
 thrum-water-model	compartment::slosh::impulse::tests::directed_impulses_reverse_and_attenuate_without_exceeding_the_incoming_energy	cpu	workspace	crates/thrum-water-model/src/compartment/slosh/impulse.rs
 thrum-water-model	flow::tests::each_band_holds_its_rms_and_turns_on_the_loop	cpu	workspace	crates/thrum-water-model/src/flow.rs
 thrum-water-model	section::plunge::agitation::tests::fluctuations_preserve_the_mean_and_respect_the_pressure_and_velocity_budgets	cpu	workspace	crates/thrum-water-model/src/section/plunge/agitation.rs
+thrum-water-model	section::plunge::agitation::tests::runup_relief_is_periodic_zero_mean_and_leaves_water_on_the_bed	cpu	workspace	crates/thrum-water-model/src/section/plunge/agitation.rs
 thrum-water-model	section::plunge::bore::roller::tests::roller_spends_no_more_than_the_measured_loss_and_keeps_the_liquid	cpu	workspace	crates/thrum-water-model/src/section/plunge/bore/roller.rs
 thrum-water-model	surf::projection::tests::the_measured_section_meets_the_incident_sea_on_both_open_sides	cpu	workspace	crates/thrum-water-model/src/surf/projection/tests.rs
 thrum-water-model::it	bed::fallback_only_fills_uncovered_centres	cpu	workspace	crates/thrum-water-model/tests/bed.rs
@@ -4023,6 +4024,8 @@ water-scene	shore::stride::tests::only_a_real_landing_spends_two_advance_queries
 thrum-water-model	routing::tests::the_closed_spring_carries_no_flow_up_to_the_first_wet_cell	cpu	workspace	crates/thrum-water-model/src/routing.rs
 thrum-water-model	section::plunge::impact::tests::swept_contact_lies_on_the_moving_segment	cpu	workspace	crates/thrum-water-model/src/section/plunge/impact.rs
 thrum-water-model	section::plunge::impact::tests::volume_is_conserved_through_the_last_fractional_step	cpu	workspace	crates/thrum-water-model/src/section/plunge/impact.rs
+thrum-water-model	section::plunge::runup::flow::tests::a_pulse_climbs_and_drains_with_only_boundary_exchange	cpu	workspace	crates/thrum-water-model/src/section/plunge/runup/flow.rs
+thrum-water-model	section::plunge::runup::flow::tests::a_sloping_dry_boundary_does_not_disturb_still_water	cpu	workspace	crates/thrum-water-model/src/section/plunge/runup/flow.rs
 thrum-water-model	section::plunge::step::tests::arc_length_motion_does_not_impart_speed	cpu	workspace	crates/thrum-water-model/src/section/plunge/step.rs
 thrum-water-model	shore::clearance::tests::skipping_deep_cells_preserves_every_half_cell_result	cpu	workspace	crates/thrum-water-model/src/shore/clearance.rs
 thrum-water	surf::sheet::tests::a_fold_sees_the_first_exit_and_the_flat_sea_has_none	cpu	workspace	crates/thrum-water/src/surf/sheet.rs

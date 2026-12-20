@@ -1,6 +1,6 @@
 mod plunge;
 use crate::WaterError;
-pub use plunge::BreakerRun;
+pub use plunge::{BreakerRun, Runup, RunupProfile};
 use std::f64::consts::TAU;
 
 /// One table entry, in units of the limited long-wave envelope.

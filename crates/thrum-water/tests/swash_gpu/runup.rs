@@ -1,0 +1,226 @@
+//! A sloping shore. Check the transported liquid, material query velocity
+//! and submitted mesh against the f64 model, including above datum.
+use crate::frame_fixture::{Clock, QUERY_EXTENT, query_host};
+use std::{
+    f64::consts::TAU,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use thrum_render::runtime::SurfaceOutput;
+use thrum_sea_model::{Cascade, Component, LongWaves, Spectrum};
+use thrum_water::{
+    Profile, Water,
+    query::{BodyQuery, QueryLimits, QueryPoint},
+};
+use thrum_water_model::{
+    Bed, Body, BodyKind, BreakerSection, Field, Map, RunupProfile, Sheet, Stage, SurfProfile,
+};
+
+fn beach() -> (Map, Spectrum, Field) {
+    let bed = Bed::new(
+        [-24., -24.],
+        1.,
+        [129, 49],
+        (0..49)
+            .flat_map(|_| (-24..=104).map(|x| -f64::from(x) / 12.))
+            .collect(),
+    )
+    .expect("survey of the beach");
+    let theta = 3.34_f64;
+    let k = TAU * TAU / (9.81 * 6.4 * 6.4);
+    let wave = Component {
+        wave_vector: [k * theta.cos(), k * theta.sin()],
+        amplitude: 2.1 / 8.0_f64.sqrt(),
+        phase: -82. * k * theta.cos() - TAU * 2.7 / 6.4,
+    };
+    let section = BreakerSection::from_beach(
+        &bed,
+        0.,
+        [80., 0.],
+        [3., 0.],
+        wave,
+        RunupProfile {
+            inland: 20.,
+            half_width: 18.,
+            drag: 0.005,
+        },
+    )
+    .expect("periodic breaker with a dry dune");
+    let mut map = Map::prepare(
+        bed,
+        vec![Body {
+            name: "beach".into(),
+            kind: BodyKind::Sea,
+            level: 0.,
+            stage: Stage {
+                min: 0.,
+                max: 0.,
+                value: 0.,
+            },
+            fetch: 28000.,
+            gains: [1.; 4],
+        }],
+        thrum_water_model::Profile {
+            margin_height: 3.5,
+            swash_ratio: 0.45,
+        },
+    )
+    .expect("sloping water map");
+    map.enable_surf(SurfProfile {
+        section,
+        ..Default::default()
+    })
+    .expect("shore transform");
+    let spectrum = Spectrum {
+        long: vec![wave],
+        cascades: [160., 37., 9.].map(|size| Cascade::new(size, &[]).expect("calm bands")),
+        tail_slope_variance: 0.,
+    };
+    let field = Field {
+        layers: std::array::from_fn(|i| {
+            LongWaves::new(
+                if i == 0 {
+                    spectrum.long.clone()
+                } else {
+                    vec![]
+                },
+                0.2,
+            )
+            .expect("incident wave")
+        }),
+    };
+    (map, spectrum, field)
+}
+
+pub(super) fn check(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    capabilities: &thrum_render::capabilities::DeviceCapabilities,
+) {
+    let (mut host, target) =
+        query_host(device, queue, capabilities, Clock::new(true), QUERY_EXTENT);
+    host.source_mut().view = thrum_render::synthetic::SyntheticView::perspective(
+        [0., 15., 0.],
+        [0.; 3],
+        [0., 0., -1.],
+        60_f32.to_radians(),
+        1.5,
+        0.1,
+        500.,
+    )
+    .expect("submitted view");
+    let output = SurfaceOutput {
+        view: &target,
+        extent: QUERY_EXTENT,
+    };
+    let (map, spectrum, field) = beach();
+    let mut profile = Profile {
+        query: Some(QueryLimits {
+            points: 128,
+            max_age: 3,
+        }),
+        ..Profile::default()
+    };
+    profile.waves.choppiness = 0.2;
+    let mut water = Water::mapped(Arc::new(Mutex::new(map.clone())), spectrum, profile)
+        .expect("water contribution");
+    let tap = water.tap_surf();
+    let queries = water.query_mailbox().expect("body query mailbox");
+    host.set_scene_contribution(Box::new(water))
+        .expect("attach water");
+    let step = Duration::from_secs_f64(1. / 60.);
+    assert!(
+        host.drive(Duration::ZERO, Some(&output))
+            .expect("seed frame")
+            .submitted,
+        "{:?}",
+        host.contribution_error()
+    );
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("seed completion");
+    let points = (0_u16..128)
+        .map(|i| QueryPoint {
+            position: [
+                -9.83 + 0.48 * f32::from(i % 32),
+                1.37 * f32::from(i / 32) - 2.17,
+            ],
+            radius: 0.,
+            use_tick: 2,
+        })
+        .collect();
+    queries.post(
+        host.world().endpoint(1),
+        vec![BodyQuery {
+            id: 7,
+            generation: 1,
+            points,
+        }],
+    );
+    assert!(
+        host.drive(step + step / 4, Some(&output))
+            .expect("query frame")
+            .submitted,
+        "{:?}",
+        host.contribution_error()
+    );
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("query completion");
+    let answer = queries
+        .drain(host.world().endpoint(2), step)
+        .pop()
+        .expect("query");
+    let mut dry = 0;
+    let mut inland = 0;
+    for hit in answer.points {
+        let at = hit.point.position.map(f64::from);
+        let reference = map
+            .surface(&field, at, 2. * step.as_secs_f64())
+            .expect("reference surface");
+        let got = hit.surface;
+        assert_eq!(got.wet, reference.wet, "{at:?} {got:?} {reference:?}");
+        assert!(
+            (got.sample.height - reference.sample.height).abs() < 0.004,
+            "{at:?} {got:?} {reference:?}"
+        );
+        if got.wet && at[0] < -1.0 {
+            inland += 1;
+            for k in [0, 2] {
+                assert!(
+                    (got.sample.velocity[k] - reference.sample.velocity[k]).abs() < 0.04,
+                    "{at:?} {got:?} {reference:?}"
+                );
+            }
+        }
+        dry += usize::from(!got.wet);
+    }
+    assert!(dry > 8 && inland > 8, "{inland} inland, {dry} dry");
+    let witness = tap.witness().expect("submitted wave cache");
+    let clock = host.last_submitted_clock().expect("submitted clock");
+    let seconds = f64::from(clock.presentation_alpha) * step.as_secs_f64();
+    let sheet = map.surf_sheet(&field, 0, seconds).expect("reference sheet");
+    let positions = thrum_test_support::readback::buffer(device, queue, &witness.nodes, ..);
+    let samples = thrum_test_support::readback::buffer(device, queue, &witness.samples, ..);
+    let [ox, oz] = witness.anchor.map(f32::floor);
+    let mut checked = 0;
+    let vertices: &[[f32; 4]] = bytemuck::cast_slice(&positions);
+    let motion: &[[f32; 12]] = bytemuck::cast_slice(&samples);
+    for (&[x, z, pitch, slot], q) in vertices.iter().zip(motion) {
+        let at = [f64::from(ox + x), f64::from(oz + z)];
+        if slot == 0.
+            && pitch <= 0.5
+            && q[3] != 0.
+            && (-7.0..=4.0).contains(&at[0])
+            && at[1].abs() <= 3.
+        {
+            let wet = sheet.forward(at);
+            assert!(
+                (f64::from(q[1]) - wet.height).abs() < 0.004,
+                "{at:?} {q:?} {wet:?}"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 100, "{checked} measured");
+}

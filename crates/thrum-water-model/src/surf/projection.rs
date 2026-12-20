@@ -12,14 +12,39 @@ impl BreakerRun {
         row: Row,
         depth: f64,
         survey: f64,
-    ) -> ([f64; 4], f64) {
-        if survey == 0.0 || (row.level - self.incident().1).abs() >= 0.0001 || depth <= 0.0 {
-            return ([0.; 4], 0.);
+    ) -> ([f64; 4], f64, f64) {
+        if survey == 0.0 || (row.level - self.incident().1).abs() >= 0.0001 {
+            return ([0.; 4], 0., 0.);
         }
-        let (q, weight) = self.sample::<VERTICAL>(rest, time, wave);
+        let gain = survey * row.gains[0].clamp(0., 1.);
+        let (q, weight) = if depth > 0. {
+            let (q, w) = self.sample::<VERTICAL>(rest, time, wave);
+            (q, w * gain * smooth(depth / self.grid().1))
+        } else {
+            ([0.; 4], 0.)
+        };
+        let Some(strip) = self.runup() else {
+            return (q, weight, 0.);
+        };
+        let (uv, blend) = strip.coordinates(self, rest);
+        let wet = blend * gain;
+        if wet == 0. {
+            return (q, weight, 0.);
+        }
+        let total = weight * (1. - wet) + wet;
+        let part = wet / total;
+        // The shallow strip uses fixed horizontal columns. Blend out
+        // material displacement with exactly the same weight for culling.
+        let [h, u, v, _] = if VERTICAL {
+            strip.sample(self, uv, time, wave)
+        } else {
+            [0.; 4]
+        };
+        let target = [0., h - depth, u, 0.];
         (
-            q,
-            survey * weight * smooth(depth / self.grid().1) * row.gains[0].clamp(0.0, 1.0),
+            std::array::from_fn(|i| q[i] + part * (target[i] - q[i])),
+            total,
+            v * part,
         )
     }
 }
@@ -79,7 +104,7 @@ impl SurfSheet<'_> {
             // The interval is centred on the transported point. Only
             // the part of the displacement left to the spectrum can vary.
             let (offset, weight) = incident.map_or(([0.; 2], 0.), |(run, wave)| {
-                let (q, weight) = run.blended_sample::<false>(
+                let (q, weight, _) = run.blended_sample::<false>(
                     p,
                     self.time,
                     wave,

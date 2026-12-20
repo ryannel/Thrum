@@ -109,11 +109,16 @@ fn cache_evaluate(column: SurfColumn, point: vec2<f32>, row: MapRow,
     let chop = cache_settings.chop_dt.x;
     var result: CachePair;
     result.now = surf_column_result(column, point, row, chop, ordinary.now, swash.now);
-    if current && ordinary.now.pulse >= 1.0 && result.now.transport.z > 0.0 && footprint != CACHE_LATTICE {
+    // Only the overturning sheet carries the jet label and roof.
+    // The shallow flow is Eulerian. Extending the label to that grid
+    // left a jump in the short-wave footprint at the last wet panel.
+    result.drift=result.now.runup.z;
+    let sheet=result.now.transport.z*(1.-result.now.runup.x);
+    if current && ordinary.now.pulse >= 1.0 && sheet > 0.0 && footprint != CACHE_LATTICE {
         let opening = exit_plane(point,ordinary.now.pulse);
-        result.roof = opening.plane * result.now.transport.z;
-        result.horizon = opening.horizon * result.now.transport.z;
-        result.drift = opening.drift * result.now.transport.z;
+        result.roof = opening.plane * sheet;
+        result.horizon = opening.horizon * sheet;
+        result.drift += opening.drift * sheet;
     }
     if both {
         result.before = surf_column_result(column, point, row, chop, ordinary.before, swash.before);

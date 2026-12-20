@@ -56,9 +56,67 @@ fn modes([k, _, source, age]: [f64; 4], l: f64, amplitude: f64) -> [f64; 2] {
     [speed * rise, speed * lift]
 }
 
+// The swash grid carries the turnover power P = k^(3/2). Reconstruct
+// the same pressure and vertical-velocity limited response over fixed
+// columns, using the nearest harmonics of the inflow period for a
+// continuous wrap. Limit even a fully coherent peak to half the depth.
+pub(super) fn runup(
+    depth: f64,
+    power: f64,
+    s: f64,
+    l: f64,
+    phase: f64,
+    wave: super::Component,
+) -> f64 {
+    if power <= 0.0 || depth <= 0.0 {
+        return 0.;
+    }
+    let k = power.powf(2. / 3.);
+    let scale = TAU / (8. * wave.amplitude);
+    let omega = wave.frequency();
+    let mut rise = 0.;
+    let mut peak = 0.;
+    let mut variance = 0.;
+    for (a, b) in [(3.0_f64, 4.), (-4., 7.), (6., 11.), (-9., 17.)] {
+        let n = ((G * scale * a.hypot(b)).sqrt() / omega).round().max(1.);
+        let inv = 1. / (omega * n);
+        rise += (scale * (a * s + b * l) - n * TAU * phase).cos() * inv;
+        variance += 0.5 * inv * inv;
+        peak += inv;
+    }
+    let speed = (2. * k / (3. * G * variance.sqrt())).min((k / 3.).sqrt());
+    speed.min(0.5 * depth / peak) * rise
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn runup_relief_is_periodic_zero_mean_and_leaves_water_on_the_bed() {
+        let wave = thrum_sea_model::Component {
+            wave_vector: [-0.08, 0.02],
+            amplitude: 1.9,
+            phase: 0.5,
+        };
+        for h in [-0.03, 0., 0.0001, 0.2, 1.7] {
+            for power in [0., 0.001, 12.] {
+                let rise = |t| runup(h, power, 0.4, -2.91, t, wave);
+                let mut mean = 0.;
+                let mut motion = 0.;
+                for i in 0..256 {
+                    let t = f64::from(i) / 256.;
+                    let x = rise(t);
+                    assert!(x.abs() <= 0.5 * h.max(0.));
+                    assert!((x - rise(t + 1.)).abs() < 1e-12);
+                    mean += x / 256.;
+                    motion += x.abs();
+                }
+                assert!(mean.abs() < 1e-12);
+                assert_eq!(motion > 0., h > 0. && power > 0.);
+            }
+        }
+    }
+
     #[test]
     fn fluctuations_preserve_the_mean_and_respect_the_pressure_and_velocity_budgets() {
         for k in [0.0, 0.07, 0.26, 1.3, 4.2] {
