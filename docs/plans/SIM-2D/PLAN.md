@@ -17,6 +17,8 @@ its code was thrown away on purpose, so build from the design.
 - Assumption: a crowd's bodies are circles, and boxes and capsules are shapes a game can ask about. A rigid body (WP10 to WP13) is a circle, a box, a capsule or a convex polygon of up to eight points.
 - Assumption: a game's rigid bodies are proved through the SDK as its crowd was: one game, `bodies-sdk`, stepped from a retained trace on the Mac, in Chrome and on the iPhone simulator, and a match of two peers with a late joiner. Seen in real time they are judged against Angry Birds' block towers.
 - Assumption: the solver is this module's own, on the profile number, after Box2D 3's published soft step with four sub-steps; a pair's contacts are world state; bodies at rest sleep and wake a whole island at a time, so a touch wakes all of a pile; joints, shapes of several parts and stopping two fast small bodies from passing through each other are not built.
+- Assumption: in a match a character steered through its own rigid body answers at the confirmed tick, a round trip late, and its control line says `.unpredicted()`; a character that must answer at once is a kinematic body moved by the kinematic move, which pushes bodies and is not pushed by them.
+- Assumption: every rigid body meets every other and the level, whatever their layers; a scene has one report threshold; a body does not pass up through a one-way piece; and `Space2d` finds a turned rect or capsule as if it were not turned, and a polygon by the circle that bounds it. Each is said in the book as not built.
 - Assumption: a world is finite. Positions keep millimetre resolution within 16 km of the origin at one unit per metre, queries are refused beyond 16,777,216 units, and an endless map is not built.
 - Assumption: devices agree for one build of one rule set. A recording made on one engine version is not promised to replay on a later one.
 - Assumption: rules may not use atomics, locks, lazily initialised statics, thread-locals or unsafe code at all, not only in statics, because the lint that refuses them sees types. A rule package's tests are held to this too, as they are to the older refusals. No rule code uses one today; one test in `thrum-npc` counts with an atomic, and WP4 changes its counter.
@@ -48,33 +50,34 @@ its code was thrown away on purpose, so build from the design.
 ## WP9 A random reachable point is drawn from the corrected draw, and the folded draw is gone: done
 [review](../../../.orchestrate/evidence/SIM-2D/WP9-review.md)
 
-## WP10 Two small games try the proposed 2D body calls
+## WP10 Two small games try the proposed 2D body calls: done
+[review](../../../.orchestrate/evidence/SIM-2D/WP10-review.md)
 
-First of the four on [rigid bodies in 2D](DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13), which the owner
-brought into the first release on 20 December 2026. Call shape only. Write the friction in the log, for a
-planner: WP13 stays parked until one has read it.
+## WP11 Circles and boxes fall, bounce, slide, roll and come to rest, and report how hard they met, the same on the Mac, in Chrome and on the iPhone simulator: done
+[review](../../../.orchestrate/evidence/SIM-2D/WP11-review.md)
 
-## WP11 Circles and boxes fall, bounce, slide, roll and come to rest, and report how hard they met, the same on the Mac, in Chrome and on the iPhone simulator
-
-Criteria: WP11.1–WP11.4 in the done-when file. The step is new code in `crates/thrum-sim2d`. The package the
-conformance run steps is a new registered rule package, `bodies-2d`, with its retained trace.
-
-## WP12 Stacks stand and piles sleep, capsules and polygons collide, and a fast body does not pass through a wall
-
-Criteria: WP12.1–WP12.6 in the done-when file. If the stacks cannot be made to stand, stop and write what
-was tried in the log: [a planner weighs a crate](DESIGN.md#how-bodies-work) behind the same step.
+## WP12 Stacks stand and piles sleep, capsules and polygons collide, and a fast body does not pass through a wall: done
+[record](RECORD.json)
 
 ## WP13 A game gives a thing a body, pushes it and reads how hard two things met
 
-Criteria: WP13.1–WP13.7 in the done-when file. Parked until WP10 is Done, while WP11 and WP12 build: its
-items were written before WP10's trial, and
-[the planner who reopens it](DESIGN.md#through-the-sdk-wp13) settles the names and rewrites what the trial
-changes.
+Criteria: WP13.1–WP13.7 in the done-when file, rewritten on 20 December 2026 from
+[what WP10's trial settled](DESIGN.md#through-the-sdk-wp13). The names are in
+[`GAME-SDK`'s entry](../GAME-SDK/DESIGN.md#rigid-bodies-in-2d); a spelling you change goes in a line of the
+log and of that entry.
 
 Built in `GAME-SDK`'s crate, `crates/thrum`, with a chapter under `docs/sdk`, under
 [the track's ruling](../ARCHITECTURE.md#the-second-batch-from-all-three-games). The step, the bodies and
 the contacts are `thrum-sim2d`'s, from WP11 and WP12; the SDK names them and
-[keeps no body state of its own](DESIGN.md#through-the-sdk-wp13). `bodies-sdk` is a new game under
-`examples/`. `examples/crowd-sdk`, its runner `crowd-sdk-run` and its entry in `.config/architecture.toml`
+[keeps no body state of its own](DESIGN.md#through-the-sdk-wp13). Two things are new in `thrum-sim2d`,
+which is this module's own crate: a body that holds its turn, and the step meeting a level's fixed
+collision if it cannot yet. Neither may move a retained digest of `bodies-2d`.
+
+`bodies-sdk` is a new game under `examples/`. WP10's two programs and their sketch are in
+`.orchestrate/evidence/SIM-2D/WP10/trial/`, in the shared working folder and nowhere in Git: carry
+`rocks` and `yard` into `bodies-sdk` on the real calls. They set `Space2d::cells` without need, and
+`bodies-sdk` sets none. The rocks program's header says Waterbearer wrote "about 250 lines", which is the
+game's own feedback; the trial counted 211 at `98c5e2e`. If the game or the chapter cites a count, cite
+one with its source. `examples/crowd-sdk`, its runner `crowd-sdk-run` and its entry in `.config/architecture.toml`
 show how an SDK game is registered for the conformance run, with its witnesses and its retained trace. The
 conformance runner takes Chrome and the simulator itself for each of its turns.

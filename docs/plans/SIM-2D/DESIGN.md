@@ -50,7 +50,8 @@ cannot be compared between a Mac and a browser. There are no spatial queries.
 [rigid bodies in 2D](#rigid-bodies-in-2d-wp10-to-wp13), which fall, collide, stack, spin and rest.
 
 **Not built.** Joints and a rigid body of several shapes, which are
-[not planned now](#rigid-bodies-in-2d-wp10-to-wp13); rigid bodies in 3D; shapes other than circles as a
+[not planned now](#rigid-bodies-in-2d-wp10-to-wp13), with [the rest a game is told of](#through-the-sdk-wp13);
+rigid bodies in 3D; shapes other than circles as a
 crowd's bodies in the index;
 navigation or path-finding; trigonometry in the profile; a baseline or join image (that is `SESSION`'s); any
 change to the V1 game's rules, which stay outside the profile; drawing.
@@ -619,7 +620,8 @@ this change cannot join one match.
 out of the first release ([`GAME-SDK`'s O4 and O8](../GAME-SDK/DESIGN.md#physics-animation-and-audio): "2D
 and 3D queries in, rigid bodies out"), so this section was planned and parked. On 20 December 2026, asked in
 chat whether to bring 2D rigid bodies into scope now, the owner answered: "Yes, build them". That lifts the
-scope for 2D, and is [`GAME-SDK`'s O14](../GAME-SDK/DESIGN.md#decisions). WP10 to WP12 are in the build queue, and [WP13 follows WP10's trial](#through-the-sdk-wp13).
+scope for 2D, and is [`GAME-SDK`'s O14](../GAME-SDK/DESIGN.md#decisions). WP10 to WP12 are built, and
+[WP13, with the calls WP10's trial settled](#through-the-sdk-wp13), is in the build queue.
 The answer was about 2D: rigid bodies in 3D stay out, as [`SIM-3D`'s design](../SIM-3D/DESIGN.md) has them.
 
 **The request.** The owner asked on 19 December for three demo games built on the SDK from outside the
@@ -653,7 +655,12 @@ body is moved by a rule and pushes without being pushed. A dynamic body has a ma
 from its shape and a density, a linear and an angular velocity, a bounce (restitution), a friction, a
 damping of each velocity and a share of gravity. A body's shape is a circle, a box, a capsule or a convex
 polygon of up to eight points: the shapes [the queries](#5-the-index-and-its-queries) already ask about, and
-the polygon. One body has one shape. A level's fixed collision is static shapes.
+the polygon. One body has one shape. A level's fixed collision is static shapes. Every body meets every
+other body and the level, with no filter. A dynamic body may be **upright**: it never turns, whatever
+strikes it or pushes it off its centre, and moves as any dynamic body does otherwise. That is a
+character's body (Unity's `freezeRotation`, Godot's `lock_rotation`), which WP10's trial asked for and
+WP13 adds to `thrum-sim2d`, where a body could not hold its turn. An upright body's turn stays what it was
+given.
 
 **7b. The step is one function over the profile number.** It is a rule's call, placed by the game in its
 written order, so forces applied before it act in the same tick and contacts are read after it. It rebuilds
@@ -693,8 +700,10 @@ to game makers.
 static body joins none, so two piles on one floor that do not touch each other are two islands. An island
 whose every body has stayed under a small speed for half a second sleeps: the step skips it until something
 wakes it. It wakes whole, every body in the same tick: when an awake body touches one of its bodies, when a
-rule applies a force or an impulse to one of them or changes it, or when a body one of them touches moves or
-is removed. An island nothing reached stays asleep. Sleep is world state. So a settled pile costs a tick
+rule calls one of them to set a velocity, apply a force, an impulse or an acceleration, move it to a new
+place or wake it, or when a body or a piece of the level one of them touches moves or is removed. **It
+wakes on a call and never on a borrow**: a rule that visits every body mutably each tick and calls none of
+these leaves a sleeping pile asleep, or nothing would ever sleep. An island nothing reached stays asleep. Sleep is world state. So a settled pile costs a tick
 nothing and does not creep, and a ball that lands on a settled pile wakes all of that pile, the far side
 with the near. Waking only the bodies near a touch is not built.
 
@@ -704,15 +713,18 @@ threshold the game sets, with that impulse; and one when it ends. They are the t
 are.
 
 **7h. Forces.** A rule sets a body's velocities and applies an impulse or a force, at the centre or at a
-point, before the step. Gravity is a resource a rule may change, and a body has its own share of it. A well
-that pulls toward a planet is the game's rule applying a force.
+point, before the step. It may also apply an acceleration, which changes velocity whatever the mass, as
+gravity does. Gravity and the report threshold of 7g are one resource a rule may change, and a body has
+its own share of gravity. The sub-steps of 7c are set with them by the scene, and no rule changes them. A
+well that pulls toward a planet is the game's rule applying an acceleration.
 
 **In a match** bodies are confirmed state, as a crowd is, and are not run ahead. The kinematic character move
-of the SDK is unchanged: a game that wants its character among bodies gives it a body.
+of the SDK is unchanged: a game that wants its character among bodies gives it a body, in
+[one of two ways](#through-the-sdk-wp13).
 
-**The names a game writes** are `GAME-SDK`'s. Its design proposed `Body2d::dynamic().mass(4.0)`,
-`physics::step` and `Events<Contact2d>` on 27 November; WP10 tries them in two small games before WP13
-builds them.
+**The names a game writes** are `GAME-SDK`'s, in
+[its entry for rigid bodies](../GAME-SDK/DESIGN.md#rigid-bodies-in-2d). WP10 tried the calls proposed on
+27 November in two small games, and the entry holds what that trial settled.
 
 ### Range and proof
 
@@ -740,40 +752,96 @@ three targets.
 ### Through the SDK (WP13)
 
 WP13 gives the step, the bodies and the contacts their names in `GAME-SDK`'s crate, under
-[seam ruling 5](../ARCHITECTURE.md#the-second-batch-from-all-three-games). It adds nothing to how they work.
+[seam ruling 5](../ARCHITECTURE.md#the-second-batch-from-all-three-games). The names are in
+[`GAME-SDK`'s entry](../GAME-SDK/DESIGN.md#rigid-bodies-in-2d): `Body2d`, `Collider2d::polygon`,
+`Physics2d` with `scene.physics2d(..)`, `Contact2d` with its `ContactKind`, and `physics::step`. A spelling
+is the builder's to change, in a line of the log and of that entry. What each must do is here.
 
 - **The SDK keeps no body state of its own.** A body, a pair's contacts (7d) and what sleeps (7f) are
   `thrum-sim2d`'s world state, registered in the game's world. The digest, the undo journal, a recording
   and the world image a late joiner receives then cover them with no SDK code. A table the SDK kept beside
   the world would be missed by all four, and would show only as a peer that disagrees.
-- **The step is a rule the game names** in a scene's written order (7b). A scene that does not name it does
-  no body work, and a game with no body builds and submits what it did.
+- **A body is one component, and its shape is the entity's collider.** A dynamic body's mass and inertia
+  come from that shape and a density, or from a mass the game gives, and a rule reads the mass in the tick
+  the body is spawned, before any step. The collider is centred on its entity. An entity with a body always
+  has a collider: a prefab that breaks this is refused at startup by name, and a rule that would is refused
+  with its tick. A convex polygon is a collider of its own kind, refused the same way for more than eight
+  points or a concave set.
+- **The step is a rule the game names** in a scene's written order (7b), once. A scene that does not name
+  it does no body work, and a game with no body builds and submits what it did.
+- **One resource holds what the step steps with** (7h): gravity and the report threshold, which a rule may
+  change, set by one line of the scene with the sub-steps. A scene that names the step and sets nothing
+  gets gravity of 9.81 units a second a second downward, four sub-steps and no threshold, and with no
+  threshold no press is reported. A scene has one threshold. The step's index is its own (7b), with the
+  engine's cell size, and a scene's query grid does not reach it: a game of bodies sets no cell size for
+  them.
 - **A body moves its entity.** After the step the entity's `Transform2d` holds the body's place and turn,
   so a sprite, a camera and a `Space2d` query find it there. How the unit pair of 7b becomes the
   transform's `Angle` is the builder's, inside the profile's operations; the SDK's `Angle::of` reads a
   direction today.
-- **A collider with no body detects and never pushes,** as before.
-- **In a match** a player's own character may be run ahead, as now, and no dynamic body is: its place on
-  every machine is the confirmed tick's. What a run-ahead character's own body does between the confirmed
-  tick and the predicted one is open. The planner who reopens WP13 settles it, with
-  [`SESSION`'s predicted controller](../SESSION/DESIGN.md#11-the-predicted-controller) in view.
+- **A rule's write to a body's `Transform2d` moves the body**, and the step sees it as a place that differs
+  from the one it wrote last. For a dynamic body it is a teleport: the body stands there with the velocity
+  it had, and its island wakes. For a kinematic body it is a move the step carries out across the tick, so
+  the body pushes what is in its way as one moved by its velocity does, and it ends the tick at exactly the
+  place and turn the rule wrote, bit for bit. For a static body it is a move, and what rests on it wakes.
+- **The level is met as static shapes** (7a), every solid piece on every layer. A one-way piece is a thin
+  solid shelf to a body: it holds what lands on it and stops what rises into it. A piece a rule adds or
+  removes wakes the islands that touch it. A contact with the level is world state as any pair's is, in a
+  fixed place in the pairs' order, which the builder chooses from the body's identity and the piece's
+  place in the level's recipe.
+- **A contact event names its entities** (7g): two, or one where a body met the level. It carries the
+  kind, a point, the normal, the speed of approach and the tick's normal impulse, which `thrum-sim2d`'s
+  event already holds for all three kinds.
+- **A collider with no body detects and never pushes,** as before. `Space2d` finds a body as it finds any
+  collider: a circle exactly, a rect and a capsule where the entity stands and not turned, and a polygon
+  by the circle that bounds it. A layer filters what `Space2d` finds and nothing the step does.
+- **In a match no dynamic body is run ahead**: its place on every machine is the confirmed tick's. Where a
+  body lands is the step's result over every body, and other machines move those. So a player's character
+  among bodies is one of two things, and the game chooses:
+  - *A dynamic body, usually upright, that its control function steers by a call on its `Body2d`.* It is
+    pushed and pushes with its weight. That function reads what cannot be run ahead, so with multiplayer on
+    the game refuses to start until its control line says `.unpredicted()`, by
+    [`GAME-SDK`'s startup refusal](../GAME-SDK/DESIGN.md#5-players-actions-and-control), and the character
+    answers at the confirmed tick, a round trip late. Alone, nothing is asked.
+  - *A kinematic body moved by the SDK's kinematic move against the level.* Its control function writes its
+    `Transform2d` and takes no `Body2d`, so it runs ahead as it does today
+    ([`SESSION`'s predicted controller](../SESSION/DESIGN.md#11-the-predicted-controller)). On every
+    machine the step carries the body to the confirmed place, where it pushes dynamic bodies and is not
+    pushed or stopped by them. The step leaves its transform bit for bit as the function wrote it, so the
+    prediction is not corrected for having a body.
+
+**What a game is told is not built**, each in a sentence of the chapter: joints; a body of several shapes;
+which bodies meet which, by layer; a body's own report threshold (Godot's contact monitor is per body);
+passing up through a one-way piece; `Space2d` meeting a turned rect or capsule, or a polygon, exactly; and
+two small fast bodies stopping each other (7e).
 
 **Proof.** Tests with no window against the public API. A match of two peers on the SDK's test harness,
-with a guest that joins while a pile settles. And `bodies-sdk`, a game under `examples/` that names only
-`thrum`, made from WP10's two programs: 300 rocks under gravity and a well, shattered by a rule when a
-contact is hard enough, and a yard of crates with a stack, a pushed crate, a lift and a pile that sleeps.
+with a guest that joins while a pile settles, a character of each of the two kinds, and the startup
+refusal. And `bodies-sdk`, a game under `examples/` that names only `thrum`, made from WP10's two programs:
+300 rocks under gravity and two wells that pull, shattered by a rule when a contact is hard enough, and a
+yard of crates with a stack, a crate an upright character pushes, a lift and a pile that sleeps.
 The [conformance run](#6-the-check-that-enforces-the-profile) steps its retained trace of 2,000 ticks on
 the three targets, as it steps `crowd-sdk`'s, with a witness for each thing the trace must show happening.
 The sizes are WP11's and are not costs. Seen in real time on the Mac, `bodies-sdk` is judged against the
 block towers of Angry Birds, a shipped game on Box2D: a stack that stands still, a struck pile that
-tumbles with weight and rests, nothing that sinks, creeps or shimmers.
+tumbles with weight and rests, nothing that sinks, creeps or shimmers. `bodies-2d`'s two retained traces
+hold with no value changed: holding a turn adds nothing that moves them.
 
-**Written before the trial.** WP13's items were written on 20 December 2026, before WP10 ran, against the
-calls `GAME-SDK`'s design proposed on 27 November. They say what a game can do and leave each name to
-`GAME-SDK`'s reference. The owner's decision of 20 December 2026 put WP10 to WP12 in the build queue.
-WP13 stays parked until WP10 is Done, and that is now all it waits for. The planner who reopens it works on
-`SIM-2D` and `GAME-SDK` together: it reads the friction WP10 logged, writes the settled names into
-`GAME-SDK`'s reference, and rewrites any item of WP13 the trial changes.
+**The run's record names the witnesses.** A row of `bodies-sdk`'s run carries `contacts_begun`,
+`contacts_pressed`, `shattered`, `push_ticks` (ticks the character pushed a crate), `lift_ticks` (ticks the
+lift carried a crate), `slept`, `woken` and `changed_rewinds`, and WP13.3 to WP13.5 read the record for a
+row in which each is more than nothing, as [WP12's items read theirs](#range-and-proof).
+
+**What the trial changed** (20 December 2026). WP13's items were first written before WP10 ran, against the
+calls of 27 November. [The trial's friction](../../../.orchestrate/evidence/SIM-2D/WP10/friction.md) and
+[its review](../../../.orchestrate/evidence/SIM-2D/WP10-review.md) settled these, and the items were
+rewritten from them: one line of the scene and one resource for gravity, the threshold and the sub-steps;
+`fixed` for a static body; a polygon as a collider; mass from a density or given, read at the spawn; an
+acceleration beside the force and the impulse; an upright body; a write to a body's transform as a move;
+waking by a call and never by a borrow; one contact event with a kind; and a control function that takes
+its body as not run ahead. The sketch's `hardness()` is not taken: it gave an impulse for one kind and a
+speed for the others, and the engine's event carries the impulse on all three. WP10's two programs are
+kept in `.orchestrate/evidence/SIM-2D/WP10/trial/` until WP13 is Done.
 
 **A conformance item names no lock.** `scripts/sim2d_conformance.py` takes Chrome and the simulator
 itself, for each of its turns. An item that also named the lock would hold it while its own runner waited

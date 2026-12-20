@@ -1358,13 +1358,14 @@ in [R3](#r3-what-a-rule-may-take); `Pause` and `Request` in [R4](#r4-what-a-fram
 
   | Parameter | In a match, for the local player's character |
   |---|---|
-  | Its own components, `&A`, `Tick`, `Entity`, `Random`, `Content<T>` | Run ahead exactly. Content and the seed never change, and everything `Tick` gives counts from entries the step's state carries |
+  | Its own components other than a `Body2d`, `&A`, `Tick`, `Entity`, `Random`, `Content<T>` | Run ahead exactly. Content and the seed never change, and everything `Tick` gives counts from entries the step's state carries |
   | `Res<T>`, `Phase<P>`, `Level2d`, `Level3d` | Run ahead with the value at the last confirmed tick. A change arrives a moment later, as a correction. Free for settings, the phase, the level and anything that changes rarely |
   | `Emit<E>` | The event reaches this screen's frame functions when it is predicted, once, so a jump's dust is not late. Rules read it at the confirmed tick |
   | `Query`, `Single`, `Space2d`, `Space3d`, `Inputs`, `Players`, `Family`, `Events<E>`, `Commands<T>`, `Restored<T>`, `Keep` | **Not run ahead.** They read what other machines move or send |
+  | `&Body2d` and `&mut Body2d`, the character's own [rigid body](#rigid-bodies-in-2d) | **Not run ahead.** `physics::step` moves a body among every other body, and other machines move those. A character that must answer at once moves by `Level2d::move_shape` and takes no `Body2d` parameter |
   | `ResMut`, `Entities`, `PhaseMut`, `Scenes`, `Offers`, `LevelMut2d`, `LevelMut3d`, `PlayersMut`, `BotInputs`, `Saving` | **Not run ahead.** They change more than the character |
 
-  A function that takes anything from the last two rows still works everywhere, with its character shown as
+  A function that takes anything from the last three rows still works everywhere, with its character shown as
   the host confirms it, a round trip late. So that nobody pays that by accident, a game with multiplayer on
   refuses to start until that line says `.unpredicted()`, and the message names the parameter that costs
   prediction. Alone, nothing is asked. A new rule parameter joins one row of this table when it is added, and
@@ -1480,7 +1481,7 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
 
 - **Colliders detect and never push.** That holds for a collider on an entity with no rigid body. A rigid
   body in 2D (O14) is [`SIM-2D`'s](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13), by the names
-  [the extension map's entry](#the-extension-map) proposes until its WP13 settles them, and there are none
+  [its entry](#rigid-bodies-in-2d) gives, and there are none
   in 3D. A collider is on one layer. Its sizes
   are full widths and heights, a capsule's length includes its caps, and it is centred on its entity's
   position unless `.offset(..)` says otherwise. In a 3D scene a `Collider2d` lies on the ground plane, x and
@@ -2273,6 +2274,8 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Startup, in `run()`, with multiplayer on or given a recording | The game is a sketch | [How to turn the sketch into a checked game](#1-a-game-one-crate-one-package-one-value) |
 | Startup, in `run()` | The check has recorded no pass for the rule sources the program was built from: they changed since it last passed, or were never checked | That the rules are not the ones the check passed, and `cargo play` or `cargo play --check` |
 | Startup | With multiplayer on: a control function reads what cannot be run ahead | The parameter and `.unpredicted()` |
+| Startup | A prefab has a `Body2d` and no `Collider2d`, or a collider with an offset; a `Collider2d::polygon` has fewer than three points or more than eight, or is not convex, or is on a prefab with no `Body2d`; a body's density or mass is not above zero; a scene's rules name `physics::step` twice | The prefab or the scene, what is wrong and what to write |
+| Running | A rule spawns or inserts a `Body2d` on an entity with no `Collider2d`, or removes the collider of an entity that has a body | The rule and the entity. The tick is refused |
 | Check, with multiplayer on | A component a control function writes is also written by a rule, such as a `Diver` that holds both a kick and a cargo | A note, not a refusal: the control line, the component and the rules that write it; that each such write reaches the player as a correction; and to split the component |
 | Startup, in `run()` | No asset store, a stale asset catalog, or a missing prerequisite | What is missing and the command that provides it |
 | Running | A spawn of a component the world does not know; a spawn past the world's size; more fixed shapes than the level's recipe holds | The rule, what ran out or is unknown, and the line to add |
@@ -2437,8 +2440,9 @@ with the flags above, until WP10.
 Every name a game touches in the first release, once, with its methods, so that a reader finds a name and
 does not guess one (K10). [The core](#the-core) says what each means and what always holds. An entry of
 [the extension map](#the-extension-map) lists its own names, and the entries the first release builds
-([3D space](#3d-space-and-a-kinematic-character), [camera pitch](#camera-pitch-and-rigs),
-[gamepads](#gamepads) and [audio](#audio)) are part of this reference. A spelling here is
+([3D space](#3d-space-and-a-kinematic-character), [rigid bodies in 2D](#rigid-bodies-in-2d),
+[camera pitch](#camera-pitch-and-rigs), [gamepads](#gamepads) and [audio](#audio)) are part of this
+reference. A spelling here is
 [a builder's to change](#what-a-builder-may-change), in a line of the log.
 
 **Index.** The group that holds each type:
@@ -2462,6 +2466,8 @@ does not guess one (K10). [The core](#the-core) says what each means and what al
 `TestMatchSetup` R6 · `TestScreen` R6 · `TestSetup` R6 · `Text` R2 · `Tick` R3 · `TickNumber` R2 · `Tile` R3 · `Tilemap` R3 ·
 `Tileset` R1 · `Timer` R2 · `Touch` R1 · `Transform2d` R2 · `Transform3d` R2 · `Ui` R5 · `Vec2` R2 · `Vec3` R2 · `With` R3 ·
 `WithDisabled` R3 · `Without` R3
+
+`Body2d`, `Physics2d`, `Contact2d` and `ContactKind` are in [rigid bodies in 2D](#rigid-bodies-in-2d).
 
 ### R1. Describing a game
 
@@ -2496,6 +2502,7 @@ scene.phase(Stage::Wave)
 scene.accepts::<Level>()  .accepts_from_anyone::<Level>()  .unpausable()
 scene.deals(hand_for) | .deals((weapon_hand, shield_hand))   // the named functions `.choices_with` may be given here
 scene.space2d(Space2d::cells(4.0))  .level_shapes(n)       // part of the rules, so the same for every player
+scene.physics2d(Physics2d::gravity(vec2(0, -9.81)))        // rigid bodies in 2D: what `physics::step` steps with
 scene.tiles(Tileset::new(art::TILES)                       // how this scene reads a tile map
     .solid('#', TERRAIN)  .one_way('=', TERRAIN)  .marks('@', START)
     .spawns('o', COIN)  .spawns('m', moth_at)              // a prefab, or a read-only function given `Placed`
@@ -2664,6 +2671,7 @@ Transform3d:  Transform3d::at(x, y, z) .turned_y(angle) .facing(direction) .scal
               scale;  teleport(point)  follow(&moved)  face(direction)  turn_y(angle)  forward() -> Vec3
               heading() -> Angle;  turn_toward(direction, at_most): a turn about y toward that way, limited to a rate
 Collider2d:   Collider2d::circle(r), ::rect(w, h), ::capsule(r, length)   .offset(x, y)  .on(LAYER)
+              ::polygon(&points): a convex polygon of three to eight points, the shape of a rigid body
 Side:         Left | Right.  Kept in a component as any name is
 
 // Action kinds: the fields of an action map (section 5).
@@ -3056,6 +3064,110 @@ fn walk(at: &mut Transform3d, body: &mut Body, shape: &Collider3d, ground: Level
 }
 // The valley was loaded with `level.load(&vale.terrain, TERRAIN)` and its boulders added on SOLID.
 let in_sight = space.ray(eye, chest).on((TERRAIN, SOLID)).first_hit().is_none();   // a hill hides as a boulder does
+```
+
+### Rigid bodies in 2D
+
+***In the first release** (O14). Built as [`SIM-2D` WP13](../SIM-2D/DESIGN.md#through-the-sdk-wp13) in this
+crate, under [seam ruling 5](../ARCHITECTURE.md#the-second-batch-from-all-three-games). Extension points 1
+and 5. Needs `SIM-2D`'s step, bodies and contacts, which its WP11 and WP12 built.*
+
+[`SIM-2D`'s design](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) owns how a body behaves. This entry
+owns what a game writes. The calls of 27 November were tried in two small games by `SIM-2D` WP10, and the
+names below are what that trial settled on 20 December 2026.
+
+- **A body is one component beside the entity's collider.** `Body2d` says how the thing moves, and the
+  `Collider2d` on the same entity is its shape, as Unity's `Rigidbody2D` takes a `Collider2D`. One entity,
+  one body, one shape. `Collider2d` gains `::polygon(&points)`, a convex polygon of three to eight points,
+  which is a body's shape only. A body's collider is centred on its entity. A body with no collider, a
+  collider with an offset under a body, and a polygon with no body are refused, by prefab name at startup
+  and by rule when a rule makes one.
+- **Three kinds.** `Body2d::dynamic()` is moved by the step. `Body2d::kinematic()` is moved by a rule, and
+  pushes without being pushed. `Body2d::fixed()` is a static body, which never moves: `static` is a Rust
+  keyword, so the call says `fixed`.
+- **Mass comes from the shape.** A dynamic body's mass and inertia are worked out from its collider and
+  `.density(d)`, which is 1 unless said, or from `.mass(m)`, which sets the density that gives that mass.
+  `mass_now()` reads it, and it is right from the spawn, before any step.
+- **`.upright()` is a dynamic body that never turns**, for a character: contacts and forces move it and do
+  not tip it.
+- **The step is a rule the game names**, `physics::step`, in the scene's written order, once. Forces a rule
+  applies before it act in the same tick, and a rule after it reads that tick's contacts. A scene that does
+  not name it does no body work. It is a rule of the SDK's own, so the checked routes admit it by name.
+- **One line sets what the step steps with**: `scene.physics2d(Physics2d::gravity(vec2(0, -9.81)))`, beside
+  `scene.space2d(..)`. A scene that names the step and has no such line gets gravity of 9.81 units a second
+  a second downward, four sub-steps and no pressed contacts. `Physics2d` is one resource: a rule reads it
+  with `Res` and changes its gravity and its report threshold with `ResMut`. The sub-steps are part of the
+  rule-set identity, so the scene sets them and no rule does. The step's index is its own: its cell size is
+  the engine's, and `scene.space2d(..)` does not reach it.
+- **A rule moves a body by calling it**: `set_velocity`, `set_spin`, `push` and `push_at` (a force),
+  `impulse` and `impulse_at`, and `accelerate`, which changes velocity whatever the mass, as gravity does,
+  so a well that pulls reads no mass. Each of these wakes the body's island, and so does `wake()`. A
+  mutable borrow that calls none of them wakes nothing, so a rule may visit every body every tick and a
+  settled pile still sleeps.
+- **A body moves its entity.** After the step the entity's `Transform2d` holds the body's place and turn.
+  A rule's write to the `Transform2d` of a dynamic body is a teleport: the body stands there with the
+  velocity it had, and its island wakes. A write to a kinematic body's is a move the step carries out
+  across the tick, so the body pushes what is in its way and ends the tick exactly where the rule put it.
+  A write to a fixed body's moves it and wakes what rests on it.
+- **Contacts are one event type**, `Contact2d`, with a `ContactKind` of `Began`, `Pressed` or `Ended`, read
+  with `Events<Contact2d>` in a rule after the step. `a` is the entity with the lower identity and `b` the
+  other, or `None` where `a` met the level. Each carries a point, the normal from `a`, the speed of approach
+  and the normal impulse of the tick, so `impulse` is how hard the two met on any of them. `Pressed` comes
+  each tick a pair's impulse is above the scene's `report_above`, and never while none is set.
+- **Every body meets every other body and the level's solid pieces, whatever their layers.** A collider's
+  layer is for `Space2d`, which finds a body as it finds any collider: a circle exactly, a rect and a
+  capsule where the entity stands and not turned, as today, and a polygon by the circle that bounds it.
+- **In a match bodies are confirmed state**, as a crowd is, and no dynamic body is run ahead. A control
+  function that takes its character's `Body2d` is on [the control table](#5-players-actions-and-control)'s
+  rows that are not run ahead, so with multiplayer on its line says `.unpredicted()` and the character
+  answers at the confirmed tick. A character that must answer at once is a kinematic body moved by
+  `Level2d::move_shape` and `follow`: its function takes no `Body2d`, it runs ahead as now, and on every
+  machine the step carries its body to the confirmed place, where it pushes dynamic bodies and is not pushed.
+- **Not built, and said in the chapter:** joints; a body of several shapes; which bodies meet which, by
+  layer; a body's own report threshold; passing up through a one-way piece, which is a thin solid shelf to
+  a body; `Space2d` meeting a turned rect or capsule, or a polygon, exactly; and stopping two small fast
+  bodies from passing through each other.
+
+```rust
+Body2d:       Body2d::dynamic() | ::kinematic() | ::fixed()
+              .density(d) | .mass(m)   .bounce(b)  .friction(f)  .damping(linear, angular)
+              .gravity_scale(share)  .upright()  .moving(velocity)  .spinning(spin)
+              read:   velocity()  spin() (an Angle a second)  mass_now()  asleep()
+              change: set_velocity(v)  set_spin(spin)  push(force)  push_at(force, point)
+                      impulse(i)  impulse_at(i, point)  accelerate(a)  wake()
+Collider2d:   ::polygon(&points), beside ::circle, ::rect and ::capsule (R2)
+Physics2d:    Physics2d::gravity(v)  .report_above(impulse)  .substeps(n)       // scene.physics2d(..)
+              in a rule: gravity()  set_gravity(v)  report_above() -> Option<Num>  set_report_above(impulse)
+ContactKind:  Began | Pressed | Ended
+Contact2d:    fields kind, a: Entity, b: Option<Entity>, point, normal, speed, impulse
+              entities(): the one or two entities;  involves(e);  other(e) -> Option<Entity>
+physics::step: a rule, named once in a scene's rules
+
+fn rock(at: Vec2, radius: Num) -> impl Spawn {
+    (Transform2d::at(at.x, at.y), Body2d::dynamic().density(2).bounce(0.4), Collider2d::circle(radius).on(ROCKS))
+}
+fn field(scene: &mut Scene<Field>) {
+    scene.physics2d(Physics2d::gravity(vec2(0, -2)).report_above(SHATTER));
+    scene.rules((pull_to_wells, physics::step, shatter));     // forces, then the step, then its contacts
+}
+fn pull_to_wells(wells: Query<(&Transform2d, &Well)>, mut rocks: Query<(&mut Body2d, &Transform2d), With<Rock>>) {
+    for (body, at) in &mut rocks {
+        for (well_at, well) in &wells {
+            let to = well_at.position - at.position;
+            body.accelerate(to.normalized_or_zero() * (well.pull / to.length_squared().max(num(1.0))));
+        }
+    }
+}
+fn shatter(contacts: Events<Contact2d>, rocks: Query<&Rock>, mut entities: Entities) {
+    for contact in contacts.read().filter(|c| c.kind == ContactKind::Pressed) {
+        for rock in contact.entities() {
+            if rocks.get(rock).is_some_and(|r| r.tier > 1) { entities.despawn(rock); /* and spawn its parts */ }
+        }
+    }
+}
+// A character among bodies, alone or `.unpredicted()` in a match: a dynamic body that stays upright.
+fn worker() -> impl Spawn { (Body2d::dynamic().mass(70).friction(0.9).upright(), Collider2d::capsule(0.4, 1.0)) }
+fn walk(body: &mut Body2d, input: &Walk) { body.set_velocity(vec2(input.walk.x * num(4.0), body.velocity().y)); }
 ```
 
 ### Gamepads
@@ -3910,7 +4022,7 @@ each is worth, their needs, and what they do in each state, as ordinary rules. *
 intent and none moves a body**: one movement rule of the game's, or the SDK's `npc::walk`, is the only writer of
 a character's place, until the game takes the body for a move of its own, by the one way below.
 
-- **The engine's passes are rules in the scene's written order**, as `physics::step` is to be, and
+- **The engine's passes are rules in the scene's written order**, as `physics::step` is, and
   `npc::standard()` writes them all in [the standard order](#characters-at-a-glance): `npc::tiers`,
   `npc::neighbours`, `npc::sense`, `npc::think(f)`, `npc::act`, `nav::routes`, `npc::steer`, `npc::avoid` and
   `npc::walk`. They are rules of the SDK's own, so the checked routes admit them by name, and what a line did
@@ -4403,7 +4515,7 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **Events from inside `par_each`** | After the first release | 1 | `foes.par_each_emit(&mut tells, \|(foe, at), out\| if foe.winds_up() { out.send(WoundUp { at: at.position }) })` | Each worker keeps its own events and they are joined in the query's order, so the result is the serial loop's. Until then the loop writes a component and a later rule sends the event |
 | **A timeline inside a phase** | After the first release | 5 | `scene.phase(Stage::Night).at(seconds(90), ring_of_shades).at(seconds(300), call_the_bell)` | Each runs once, in the block's place in the written order, and a phase resumed past one does not run it again. A timeline from a content file stays a rule with a cursor |
 | **Space queries from a frame function** | After the first release | 2 | `fn prompt(me: Me, space: Space3d, mut ui: Ui)` | It answers from the newer published tick and costs each screen an index. Until then a rule writes what a screen needs, such as a `Focus` component |
-| **Rigid bodies** | In 2D: in the first release by the owner's decision of 20 December 2026 (O14), built as [`SIM-2D` WP10 to WP13](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13). The calls here are proposals until WP10 has tried them and a planner has settled the names for WP13. In 3D: out by the owner's scope (O4, O8) | 1 | `scene.rules((apply_thrust, physics::step, crates_break))`, `Body2d::dynamic().mass(4.0)` and `Events<Contact2d>` | The step is a rule the game places in its written order. Colliders stay detect-only on an entity with no body. In a match bodies are confirmed state, as a crowd is |
+| **Rigid bodies** | In 2D: in the first release by the owner's decision of 20 December 2026 (O14), built as [`SIM-2D` WP13](../SIM-2D/DESIGN.md#through-the-sdk-wp13). [Its entry](#rigid-bodies-in-2d) holds the names, settled on 20 December 2026 from what `SIM-2D` WP10's two trial games found. In 3D: out by the owner's scope (O4, O8) | 1, 5 | `scene.rules((pull_to_wells, physics::step, shatter))`, `Body2d::dynamic().density(2)` and `Events<Contact2d>` | The step is a rule the game places in its written order. Colliders stay detect-only on an entity with no body. In a match bodies are confirmed state, as a crowd is |
 | **Data packs** | The year-one commitment (D4) | 5, 7 | `Game::new("Swarm").packs("packs")`, and in a rule `entities.spawn(kind.base.with(Health(kind.health)).at_point(p))` | A pack adds records without a recompile, and declares no prefab name: every name is still made in a `prefabs!` block. A new kind of enemy is a record that names a declared prefab as its base with the values that differ, which the game's rule applies as it spawns. The IDs and prefabs a pack names are checked as it is loaded, and the packs are part of the rule-set identity. New mechanics stay Rust |
 | **Water, clouds and weather** | When `WATERS` and `CLOUDS` are built | 5, 1 | `scene.water(Water::sea())`, and in a rule `level.water_height(x, z, tick)` | What one screen shows of it is `Screen<T>`. Where play depends on it, a rule asks the level |
 | **Host migration** | After the first release. Needs `SESSION` | 5 | `Multiplayer::players(1..=4).host_migration(true)` | Every machine already holds the whole world and steps it from input, so another takes over as host at a tick. No rule changes |

@@ -2003,7 +2003,8 @@ Proposed: the planner chose the name; the game SDK's design used `Style` on 27 N
 ### Rigid body
 
 In 2D: a thing with a shape, a mass and velocities that the engine moves, so that it falls, meets other bodies
-and the level, bounces, slides, spins and comes to rest. It is static, kinematic or dynamic. In the first
+and the level, bounces, slides, spins and comes to rest. It is static, kinematic or dynamic; the game SDK
+writes a static body `Body2d::fixed()`, because `static` is a Rust keyword. In the first
 release in 2D, by the owner's decision of 20 December 2026, and not built in 3D. Defined in
 [SIM-2D's design](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13). `SIM-2D`'s older use of "body" for a
 circle in its index stands: say "rigid body" for this.
