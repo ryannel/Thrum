@@ -21,7 +21,10 @@
       "output": 1572,
       "turns": 1
     },
-    "at": "2026-12-20T18:25:01Z"
+    "at": "2026-12-20T18:25:01Z",
+    "items_owed": [
+      "WP11"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1408,6 +1411,16 @@
         "checked": "48c237a1857bff0bfbdc879fab814a4fe058c21b",
         "at": "2026-12-06T01:41:32Z"
       }
+    },
+    "WP11": {
+      "definitions": "d95b875eea7a822e9a667c2ee387eb120e152e96cac8cd6d4c7ecfd187e6e1f4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module SESSION, up to WP11: write their items in its done-when file. Its plan names them ",
+        "at": "2026-12-20T18:35:08Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1462,11 +1475,15 @@
     {
       "task": "Owner (5 Dec) released every hold: \"Let's get everything out of held, now's the time to get stuff done.\" GAME-SDK WP5 (crowd hosted on the Mac, joined from Chrome and a second Mac process) is Blocked: needs dependency: \"Land a SESSION contract for owned prediction snapshots with exact comparison, and approve a test-tier placement for the SDK rehearsals.\" Resolve it: plan the SESSION contract work with its producer and consumers (SESSION is otherwise done), decide the rehearsals' test tier under the tiered-test rules (small worlds, CPU first, soaks on main, no long merge checks), and leave WP5 buildable after that dependency.\n\nA planner limited to GAME-SDK stopped. The end of its report:\n Add `SESSION:WP10` for independently owned, cloneable prediction snapshots. Compare complete snapshots by reference using exact encoding equality. SESSION keeps its 64-tick history and owns reconciliation. Prove the contract on a small CPU world with a non-`Copy` resource whose value changes while the character stands still. That change must trigger correction and replay, and the existing crowd controller must still pass. Update the SESSION-to-GAME-SDK interface and add `SESSION:WP10` to WP5\u2019s `depends_on`. Both the live guest and `TestMatch` then use that predictor. [Current contract](crates/thrum-network/src/session/prediction.rs) \u00b7 [SDK prediction design](docs/plans/GAME-SDK/DESIGN.md#11-multiplayer)\n\n**Test-tier decision.** Keep the named SDK rehearsals on the smallest CPU worlds that expose each fault, using simulated time and the existing test binary. Keep merge cases within the repository\u2019s roughly ten-second limit per case. Add a WP5 done-when item authorizing `thrum-engine features=multiplayer,dev lib` in `.config/long-tests.txt` and the corresponding guard-version update. Merge compiles those feature-gated library tests and main runs them. Full-size soaks belong on main when their item identifies a scale-only fault. The Mac host, Chrome join and second Mac process remain WP5 acceptance evidence. [Tier rules](ORCHESTRATE.md#what-keeps-the-merge-tier-fast)\n\nBLOCKED: needs SESSION's files to plan the owned-snapshot contract in SESSION:WP10 and wire GAME-SDK WP5 to it.",
       "at": "2026-12-05T19:00:03Z"
+    },
+    {
+      "task": "Plan the next work packages of module SESSION, up to WP11: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-20T18:35:08Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T19:00:03Z"
+    "at": "2026-12-20T18:35:08Z"
   },
   "design_history": [
     {
