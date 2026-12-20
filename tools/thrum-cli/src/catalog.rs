@@ -330,6 +330,9 @@ impl Assets {
         }
         let owner = store.join("OWNER");
         let mut waited = false;
+        // The holder names itself just after it takes the lock, so a waiter gives it up to a
+        // second to do so before saying whom it waits for.
+        let mut attempts = 0_u32;
         loop {
             match Cooker::open(CookConfig {
                 source: self.root.clone(),
@@ -348,11 +351,16 @@ impl Assets {
                 Err(thrum_cook::CookError::Io(error))
                     if self.wait_for_store && error.kind() == io::ErrorKind::WouldBlock =>
                 {
-                    if !waited {
+                    attempts += 1;
+                    let named = fs::read_to_string(&owner)
+                        .ok()
+                        .map(|pid| pid.trim().to_owned())
+                        .filter(|pid| !pid.is_empty());
+                    if !waited && (named.is_some() || attempts > 20) {
                         waited = true;
-                        let holder = fs::read_to_string(&owner).map_or_else(
-                            |_| "another process".to_owned(),
-                            |pid| format!("process {}", pid.trim()),
+                        let holder = named.map_or_else(
+                            || "another process".to_owned(),
+                            |pid| format!("process {pid}"),
                         );
                         writeln!(
                             io::stderr().lock(),

@@ -182,8 +182,20 @@ mod stand_in {
         }
     }
 
-    pub(super) fn finish(child: Child) -> (Output, Duration) {
+    pub(super) fn finish(mut child: Child) -> (Output, Duration) {
         let begun = Instant::now();
+        while child.try_wait().expect("poll thrum trace").is_none() {
+            if begun.elapsed() > Duration::from_secs(8) {
+                let _killed = child.kill();
+                let output = child.wait_with_output().expect("stopped thrum trace");
+                panic!(
+                    "thrum trace still running after 8 s\n{}\n{}",
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
         let output = child.wait_with_output().expect("thrum trace ends");
         (output, begun.elapsed())
     }
