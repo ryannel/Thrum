@@ -12,7 +12,7 @@ Before any work package, read [Mechanisms](DESIGN.md#mechanisms) and [Proof and 
 
 - Assumption: a deformable that a rule reads is stepped in the tick in the rules profile, and one that no rule reads (a cape, a banner, hair) is advanced between ticks and may be thinned or dropped by a quality setting.
 - Assumption: the only change of shape by cutting is a rope cut at a point a rule names. Cloth does not tear.
-- Assumption: a rope pulls on a rigid body a tick after the body moved, never within the same solve.
+- Assumption: rigid bodies receive reactions from authoritative pins and contacts one tick after the particle solve that produced them, including rope tension.
 
 ## WP1 A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator
 

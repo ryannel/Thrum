@@ -64,7 +64,7 @@ GPU for the presentation tier) is compared with the serial result before it is p
 
 | Tier | Runs | Numbers | State | For |
 |---|---|---|---|---|
-| **Authoritative** | In the tick, as a rule the game places | The rules profile's | World state: particle positions and velocities, each constraint's multiplier where the next tick needs it, pins and cuts. In the digest, the undo journal and a baseline | Anything a rule, a query or a match reads: a rope that holds a load, a soft body something stands on |
+| **Authoritative** | In the tick, around the rigid step when coupled | The rules profile's | World state includes particle positions and velocities, constraint multipliers needed next tick, pins, cuts and pending reactions on bodies. All enter the digest, undo journal and baseline | Anything a rule, a query or a match reads: a rope that holds a load, a soft body something stands on |
 | **Presentation** | Between ticks, from the published ticks | Any | Frame state, rebuilt after a cut or a seek | A cape, a banner, hair: what no rule reads |
 
 A deformable is made on one tier and stays there. A lower visual quality may thin a presentation
@@ -73,15 +73,20 @@ quality.
 
 ### 3. Meeting the level and bodies (WP1 to WP4)
 
-A particle has a radius and is kept outside `SIM-3D`'s fixed collision by a contact constraint found with
-its queries. Against a rigid body the contact is two-way on the authoritative tier: the particle is pushed
-out, and the impulse that did it is given to the body once, through
-[`DYNAMICS-3D`'s force at a point](../DYNAMICS-3D/DESIGN.md#interfaces), before that module's step of the
-same tick. One order holds for every scene: forces from deformables are computed from the state at the
-tick's start, the rigid step runs, then the deformables step against the bodies' new poses. That is C03's
-"derive forces from a stated state, integrate, publish": no solve crosses the two modules within a tick.
-Cloth meets itself through particle contacts between particles that are not neighbours, found with a
-spatial hash rebuilt each sub-step.
+A particle has a radius. A contact constraint from `SIM-3D`'s queries keeps it outside fixed collision.
+Cloth meets itself through contacts between particles that are not neighbours, found with a spatial hash
+rebuilt each sub-step. Only authoritative deformables send reactions to dynamic bodies.
+
+Under C03, tick n starts with the reactions left by tick n−1 (initially none). Before the one rigid
+step, apply each once in stable order through [`DYNAMICS-3D`'s impulse at a point](../DYNAMICS-3D/DESIGN.md#interfaces)
+and consume it. Then solve the particles against the resulting body poses. For each sub-step's contact
+or pin correction, save the opposite of the impulse imparted to the particle, the body's stable identity
+and the point of application for tick n+1. This includes tension at each attached rope end. A pause
+consumes nothing. A restore resumes with the saved reactions even if the contact has already separated.
+
+WP2 checks delivery at both rope ends. In WP4 a body starts clear and moves into the block during the
+rigid step. Save after the first correction. The straight run, rewind and baseline restore must each
+show the matching reaction at its point once before the next rigid step, with the same body motion.
 
 ### 4. Ropes, cloth and volumes
 
@@ -97,12 +102,24 @@ spatial hash rebuilt each sub-step.
 
 ## Range and proof
 
-WP1's three fixtures set the pattern: a pinned strand, a hanging patch and a compressed volume, against
-fixed obstacles. Each is run at 1, 2, 4, 8 and 16 sub-steps, and the stretch, bend and volume error at each
-is the record that the documented default is chosen from. The bounds the items hold are tripwires for a
-collapse, set wide of what small-step solvers achieve, and the record is the baseline. Each fixture also
-proves stable identities, a pause, a restore taken mid-motion, a reversed build order and the three
-targets. Later work packages add their own worst case to the same set.
+WP1 runs the same three fixtures for 600 ticks at 60 Hz with 1, 2, 4, 8 and 16 sub-steps per tick.
+Keep geometry, loads and compliance fixed across the comparison. Each run must show the response to load.
+
+- Release the level strand from rest. Its free end swings past the vertical through the pin and the
+  segments bend as tension checks the fall.
+- Drop the flat patch from clear of a triangulated sphere and a box edge, with one edge pinned.
+  Both supports deflect it. Measure the fold between adjacent triangles while the patch is supported.
+- Press the block between two boxes for 120 ticks, then release it. Change fixed collision at tick
+  boundaries. Measure thickness as the mean distance between corresponding particles on opposite
+  loaded faces. Sliding or rotating the whole block leaves that distance unchanged.
+
+Record the worst tick-end errors over all elements and ticks. Stretch is excess length over rest length
+as a fraction of rest length. Bend is the turn between successive strand segments or between consistently
+oriented normals of adjacent patch triangles, zero when straight or flat. Only the excess over the
+fixtures' 90° bend limit counts as error. Volume error is the absolute change in each tetrahedron's
+signed volume divided by its positive rest volume. WP1.1 bounds these peaks independently at each
+setting. Damping can change their order. Choose and document the default from the table, then check
+the final shape, pause, restore, reversed build order and three targets at that setting.
 
 How it looks, folds and hangs is judged in motion by a reviewer from WP3, against a shipped game named in
 that work package. Costs are taken at 1,000 and 10,000 particles as baselines.
@@ -113,7 +130,7 @@ that work package. Costs are taken at 1,000 and 10,000 particles as baselines.
 
 | Interface | To | What it is |
 |---|---|---|
-| **Deformables on the authoritative tier** | `GAME-SDK` | A rope, a cloth and a soft body as world state, stepped by a rule the game places after the rigid step |
+| **Deformables on the authoritative tier** | `GAME-SDK` | World state for ropes, cloth and soft bodies. The game places delivery of pending reactions before the rigid step and the particle solve after it |
 | **Deformables on the presentation tier** | `GAME-SDK`, `ANIMATION` | The same model advanced from published ticks, pinned to evaluated bones or entities |
 | **Constraint error and cost** | Agents, through the SDK's inspection | Per deformable: worst stretch, bend and volume error this tick, particles, constraints and sub-steps |
 
@@ -123,9 +140,7 @@ No contract's text changes.
 
 ## Risks
 
-- **Coupling order shows as lag**: a load on a rope sags a tick late. It is bounded by one tick and
-  measured in WP2. A joint solve across the two modules is the alternative, and C03 asks for a declared
-  solver before one is built.
+- **Coupling delays reactions by one tick.** WP2 measures the lag under tension and WP4 checks first impact.
 - **Self-contact is the cost.** WP3 records it apart, and a presentation cloth may turn it off.
 - **Authoritative cloth in a match** is a large state to confirm. It stays unpredicted until `SESSION`'s
   H27 qualifies a coupled state.
