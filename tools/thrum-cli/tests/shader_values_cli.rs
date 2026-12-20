@@ -97,7 +97,11 @@ fn a_shader_with_no_inputs_has_only_its_own_constant() {
 /// Each refusal names the file, the line and the column of what it refuses.
 #[test]
 fn the_check_refuses_what_the_engine_cannot_bind_at_its_place() {
-    let seventeen: String = (0..17).map(|n| format!("    f{n}: f32,\n")).collect();
+    let seventeen = (0..17).fold(String::new(), |mut text, n| {
+        use std::fmt::Write as _;
+        let _ = writeln!(text, "    f{n}: f32,");
+        text
+    });
     let cases = [
         (
             "a field of another type",
@@ -250,7 +254,12 @@ fn sdk_libraries() -> (PathBuf, Vec<PathBuf>) {
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("libthrum-") && name.ends_with(".rlib"))
+                .is_some_and(|name| {
+                    name.starts_with("libthrum-")
+                        && Path::new(name)
+                            .extension()
+                            .is_some_and(|e| e.eq_ignore_ascii_case("rlib"))
+                })
         })
         .collect();
     libraries.sort_by_key(|path| {

@@ -8,12 +8,15 @@ use thrum::{TestGame, prelude::*};
 
 // The constants the catalog writes for `assets/dusk.wgsl`, whose Inputs has four fields.
 mod art {
-    pub const DUSK: thrum::ShaderAsset = thrum::ShaderAsset::new("dusk");
-    pub mod dusk {
-        pub const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
-        pub const DRIFT: thrum::ShaderInput<[f32; 2]> = thrum::ShaderInput::new("dusk", "drift");
-        pub const GLOW: thrum::ShaderInput<[f32; 3]> = thrum::ShaderInput::new("dusk", "glow");
-        pub const TINT: thrum::ShaderInput<[f32; 4]> = thrum::ShaderInput::new("dusk", "tint");
+    pub(super) const DUSK: thrum::ShaderAsset = thrum::ShaderAsset::new("dusk");
+    pub(super) mod dusk {
+        pub(crate) const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+        pub(crate) const DRIFT: thrum::ShaderInput<[f32; 2]> =
+            thrum::ShaderInput::new("dusk", "drift");
+        pub(crate) const GLOW: thrum::ShaderInput<[f32; 3]> =
+            thrum::ShaderInput::new("dusk", "glow");
+        pub(crate) const TINT: thrum::ShaderInput<[f32; 4]> =
+            thrum::ShaderInput::new("dusk", "tint");
     }
 }
 
