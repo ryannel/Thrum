@@ -104,9 +104,15 @@ fn pause_menu(mut ui: Ui<'_>, saves: Saves<'_>) {
             saves.save::<Checkpoint>(Slot::AUTO);
         }
         match saves.status(Slot::AUTO) {
-            SaveStatus::Writing => ui.text("Saving"),
-            SaveStatus::Written { .. } => ui.text("Saved"),
-            SaveStatus::Failed(why) => ui.text(format!("Not saved: {why}")),
+            SaveStatus::Writing => {
+                ui.text("Saving");
+            }
+            SaveStatus::Written { .. } => {
+                ui.text("Saved");
+            }
+            SaveStatus::Failed(why) => {
+                ui.text(format!("Not saved: {why}"));
+            }
             SaveStatus::Idle => {}
         }
     })

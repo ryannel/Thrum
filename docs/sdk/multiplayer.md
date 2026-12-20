@@ -404,7 +404,9 @@ fn match_menu(mut ui: Ui<'_>, mut session: Session<'_>) {
                 ui.text(ticket);
             }
         }
-        SessionState::Joining { progress } => ui.text(progress),
+        SessionState::Joining { progress } => {
+            ui.text(progress);
+        }
         SessionState::Playing => {
             if ui.button("Leave").clicked() {
                 session.leave();

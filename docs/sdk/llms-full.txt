@@ -3753,9 +3753,15 @@ fn pause_menu(mut ui: Ui<'_>, saves: Saves<'_>) {
             saves.save::<Checkpoint>(Slot::AUTO);
         }
         match saves.status(Slot::AUTO) {
-            SaveStatus::Writing => ui.text("Saving"),
-            SaveStatus::Written { .. } => ui.text("Saved"),
-            SaveStatus::Failed(why) => ui.text(format!("Not saved: {why}")),
+            SaveStatus::Writing => {
+                ui.text("Saving");
+            }
+            SaveStatus::Written { .. } => {
+                ui.text("Saved");
+            }
+            SaveStatus::Failed(why) => {
+                ui.text(format!("Not saved: {why}"));
+            }
             SaveStatus::Idle => {}
         }
     })
@@ -5088,7 +5094,9 @@ fn match_menu(mut ui: Ui<'_>, mut session: Session<'_>) {
                 ui.text(ticket);
             }
         }
-        SessionState::Joining { progress } => ui.text(progress),
+        SessionState::Joining { progress } => {
+            ui.text(progress);
+        }
         SessionState::Playing => {
             if ui.button("Leave").clicked() {
                 session.leave();
