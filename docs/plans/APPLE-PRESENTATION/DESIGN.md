@@ -750,6 +750,24 @@ removes the named occluders and examines exposed pixels for nine submissions bef
 light check follows the moving footprint and vacated neutral receivers at fixed exposure. Both
 cover native and half draw. They guard different uses of history from an opaque foreground arriving.
 
+**Cost of the opaque footprint.** At half draw the output can contain
+four pixels per source pixel. An invocation that handles a silhouette
+may inspect 25 taps. Keep the 25 scalar weights between determining
+the depth split and resolving the two layers. Read the depth and colour
+of the positive taps again from the same immutable textures, at the same
+clamped coordinates in row order. This removes private storage for 25
+depths and 25 colour-depth tuples (500 bytes of WGSL values per invocation).
+The probes still exclude the sky from the wide opaque pair. Zero weights
+carry that rejection to the gather. The stored weights also keep the
+rounding at the boundary between the two loops. Recomputing them in a
+trial changed three half-float outputs in the ten-frame comparison.
+
+Compare native and reduced draw with the WP25 and WP26 Chrome checks.
+For cost, alternate the two shaders on the same passage with capture off.
+The tone and present intervals on Metal overlap earlier work. Use the
+whole timed span alongside the reconstruction interval.
+[Replay and timing](../../../.orchestrate/evidence/CLOUDS/crossing-light/reconstruction/README.md)
+
 ### Opaque beam crossing a post (WP26)
 
 The player should see an unbroken beam when it moves in front of a post and stops. In the reviewed

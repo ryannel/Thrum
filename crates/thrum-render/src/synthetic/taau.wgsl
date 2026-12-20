@@ -599,22 +599,21 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         resolved = guided.colour;
         retained = guided.state;
     } else if opaque_edge {
-        // Complete the fractional-phase support, reusing current taps
-        // already loaded for clipping. Carry no coverage into a newly
-        // exposed footprint without both corresponding layers.
+        // Find the two depths and the support of each tap. Retain only
+        // the weights across the split. Rereading this small neighbourhood
+        // avoids a private array of 25 RGBA taps and 25 probe depths per
+        // invocation, even in groups with just one silhouette pixel.
         let widen = params.state.y != 0.0 || undersampled;
         var edge_near = nearest;
         var edge_far = furthest;
         var edge_front = front;
         var edge_back = back;
-        var taps: array<vec4<f32>,25>;
         var tap_weights: array<f32,25>;
         let phase = params.jitter.xy+phase_offset;
         let native_lo = select(vec2(-1),vec2<i32>(floor(phase))-1,widen);
         let reduced_lo = vec2<i32>(floor(phase+0.5))-2;
         var front_probe = 0u;
         var back_probe = 0u;
-        var probe_depth: array<f32,25>;
         if undersampled {
             // Validate that the wider footprint supports an interruption
             // of foreground, not one side of a broad receiving surface.
@@ -623,13 +622,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                 for (var x = 0; x < 5; x++) {
                     let r = vec2(x,y)+reduced_lo;
                     let i = y*5+x;
-                    var z: f32;
-                    if all(r >= vec2(-1)) && all(r <= vec2(1)) {
-                        z = local_depth[r.y+1][r.x+1];
-                    } else {
-                        z = textureLoad(depth,bounded(p+r,extent),0);
-                    }
-                    probe_depth[i] = z;
+                    let z = textureLoad(depth,bounded(p+r,extent),0);
                     if z == 0.0 { continue; }
                     let bit = 1u << u32(i);
                     front_probe |= select(0u,bit,z > mid);
@@ -655,19 +648,15 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                 let w = select(0.0,held_weight,widen);
                 if all(r >= vec2(-1)) && all(r <= vec2(1)) {
                     let k = (r.y+1)*3+r.x+1;
-                    taps[i] = vec4(local_colour[k],local_depth[r.y+1][r.x+1]);
                     tap_weights[i] = mix(local_weights[k],w,select(select(0.0,slow,undersampled),1.0,params.state.y != 0.0));
                 } else if w > 0.0 {
                     let at = bounded(p+r,extent);
-                    var z: f32;
-                    if wide_filter { z = probe_depth[i]; }
-                    else { z = textureLoad(depth,at,0); }
+                    let z = textureLoad(depth,at,0);
                     // This pixel's original footprint is opaque. A sky sample
                     // in the extended support is not either opaque layer.
                     // Mask it rather than switching both layers back to the
                     // signed spatial kernel as the jitter approaches the ridge.
                     if wide_filter && z == 0.0 { continue; }
-                    taps[i] = vec4(textureLoad(colour,at,0).rgb,z);
                     tap_weights[i] = w*select(slow,1.0,params.state.y != 0.0);
                     edge_sky = edge_sky || z == 0.0;
                     if z > edge_front { edge_front = z; edge_near = at; }
@@ -688,15 +677,17 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         for (var i = 0; i < side*side; i++) {
             let w = tap_weights[i];
             if w > 0.0 {
-                let sample = taps[i].rgb;
+                let r = vec2(i%side,i/side)+lo;
+                let at = bounded(p+r,extent);
+                let sample = textureLoad(colour,at,0).rgb;
                 let yy = ycocg(sample).x;
                 let tap = w*vec4(sample,1.0);
                 var broad = w;
                 if wide_filter {
-                    let delta = vec2<f32>(vec2(i%side,i/side)+lo)-phase;
+                    let delta = vec2<f32>(r)-phase;
                     broad = coverage_filter(delta.x,true)*coverage_filter(delta.y,true);
                 }
-                if taps[i].a > split {
+                if textureLoad(depth,at,0) > split {
                     f += tap;
                     broad_mass.x += broad;
                     front_mask |= 1u << u32(i);
