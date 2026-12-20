@@ -1544,9 +1544,14 @@
         "at": "2026-12-19T22:20:43Z"
       },
       "ready_for_review": {
-        "commit": "3b3d62c7d00b0011ffbe873aa25626fd4f9f0f33",
-        "checked": "3b3d62c7d00b0011ffbe873aa25626fd4f9f0f33",
-        "at": "2026-12-19T23:52:13Z",
+        "commit": "f251e3ac09134084d8b613ab780d2da4a4b026e9",
+        "checked": "f251e3ac09134084d8b613ab780d2da4a4b026e9",
+        "at": "2026-12-20T01:00:54Z",
+        "reused": [
+          "WP12.1",
+          "WP12.2",
+          "WP12.3"
+        ],
         "host": "claude",
         "model": "claude-opus-5-5",
         "effort": "medium",
@@ -1556,18 +1561,18 @@
         "cli": "2.1.319 (Claude Code)",
         "path": "headless",
         "usage": {
-          "input": 440951,
-          "cached": 25811375,
-          "output": 155957,
-          "cost_usd": 12.046243,
+          "input": 48046,
+          "cached": 5671696,
+          "output": 23881,
+          "cost_usd": 1.996079,
           "turns": 1
         },
         "session_usage": {
-          "input": 440951,
-          "cached": 25811375,
-          "output": 155957,
-          "cost_usd": 12.046243,
-          "turns": 1
+          "input": 488997,
+          "cached": 31483071,
+          "output": 179838,
+          "cost_usd": 14.042322,
+          "turns": 2
         }
       }
     },
