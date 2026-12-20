@@ -337,6 +337,13 @@ thrum-audio::it	allocations::layered_pulls_cross_loops_wait_for_bytes_and_end_st
 thrum-audio::it	allocations::layered_registration_allocates_only_compressed_bytes_and_fixed_storage	cpu	workspace	crates/thrum-audio/tests/allocations.rs
 thrum-audio::it	allocations::layered_registration_on_a_full_table_refuses_before_validation_or_allocation	cpu	workspace	crates/thrum-audio/tests/allocations.rs
 thrum-audio::it	allocations::pulls_over_reference_and_an_interruption_do_not_allocate	cpu	workspace	crates/thrum-audio/tests/allocations.rs
+thrum-audio::it	buses::continuity::bypass	cpu	workspace	crates/thrum-audio/tests/buses.rs
+thrum-audio::it	buses::continuity::interruption	cpu	workspace	crates/thrum-audio/tests/buses.rs
+thrum-audio::it	buses::continuity::warmed_pull	cpu	workspace	crates/thrum-audio/tests/buses.rs
+thrum-audio::it	buses::reference::glide_hold_mute	cpu	workspace	crates/thrum-audio/tests/buses.rs
+thrum-audio::it	buses::reference::overlapping_lines_span_layered_transition	cpu	workspace	crates/thrum-audio/tests/buses.rs
+thrum-audio::it	buses::reference::stereo_low_pass	cpu	workspace	crates/thrum-audio/tests/buses.rs
+thrum-audio::it	buses::reference::stopped_speech_keeps_its_route_until_the_last_release_sample	cpu	workspace	crates/thrum-audio/tests/buses.rs
 thrum-audio::it	codec::decoder_matches_pinned_reference_sample_for_sample_without_allocating	cpu	workspace	crates/thrum-audio/tests/codec.rs
 thrum-audio::it	emitters::a_panned_emitter_leaves_its_radius_by_at_most_one_glide_step	cpu	workspace	crates/thrum-audio/tests/emitters.rs
 thrum-audio::it	emitters::audible_and_unplaced_emitters_obey_margin_and_age	cpu	workspace	crates/thrum-audio/tests/emitters.rs

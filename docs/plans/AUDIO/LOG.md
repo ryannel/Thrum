@@ -187,3 +187,7 @@
   The caller supplies coverage so an unloaded wall stays unknown. The optional headphone path uses
   forward as well as right to distinguish front from rear. Both packages compare silent pulls and
   leave the audible comparison in the listening room under the existing GAME-SDK WP19 policy.
+- 2026-12-20 WP7 added speech routing, three bus gains and filters, and one duck after the music
+  cross-fade. Both Mac offline selectors passed on 300ceb112, including the retained digest,
+  restart, stopped speech and zero heap activity. Apple and Chrome paths were traced in code.
+  No listening or device result is claimed. [WP7 proof](../../../.orchestrate/evidence/AUDIO/WP7/README.md)
