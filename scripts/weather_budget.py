@@ -33,10 +33,11 @@ def distribution(values):
             'max': values[-1]}
 
 
-def analyse(record):
+def analyse(record, height=1440):
     """Align the scheduled requests, actual drive calls and completed jobs by submission."""
     start, stop = record['warmup_ms'], record['end_ms']
-    if (record['capture'] or record['extent'] != [2560, 1440] or stop <= start
+    if (record['capture'] or height not in (720, 1080, 1440)
+            or record['extent'] != [height * 16 // 9, height] or stop <= start
             or record.get('passed') is False):
         raise ValueError('wrong recording conditions')
     native = record['clock'] == 'elapsed-120'
@@ -102,7 +103,7 @@ def analyse(record):
         raise ValueError('missing frame target storage')
     resources = record.get('cloud_resources')
     return {
-        'clock': record['clock'], 'measured_ms': duration, 'requests': len(calls),
+        'clock': record['clock'], 'extent': record['extent'], 'measured_ms': duration, 'requests': len(calls),
         'host_misses': expected - len(calls) if native else None,
         'missed_views': len(calls) - len(presented), 'submitted': len(ids),
         'visible_submissions': len(presented), 'submitted_hz': 1000 * len(presented) / duration,
@@ -131,7 +132,7 @@ def revision():
             'diff_sha256': hashlib.sha256(git('diff', 'HEAD')).hexdigest()}
 
 
-def measure(folder, target, settings, seconds, scale, recipe):
+def measure(folder, target, settings, seconds, scale, recipe, height=1440):
     mode, passage, preset, arm = settings
     destination = folder / target / mode / passage / preset
     destination.mkdir(parents=True, exist_ok=True)
@@ -139,6 +140,8 @@ def measure(folder, target, settings, seconds, scale, recipe):
     enabled = dict(ARMS)[arm]
     identity = {**revision(), 'passage': passage, 'preset': preset, 'mode': mode,
                 'target': target, 'arm': arm, 'seconds': seconds, 'scale': scale, 'recipe': recipe}
+    if height != 1440:
+        identity['output_height'] = height
     if file.exists():
         saved = json.loads(file.read_text())
         if saved['identity'] != identity:
@@ -151,6 +154,7 @@ def measure(folder, target, settings, seconds, scale, recipe):
             env.update(THRUM_WEATHER_PASSAGE=passage, THRUM_WATER_QUALITY=preset,
                        THRUM_WATER_CLOUD_CAPTURE=mode, THRUM_WEATHER_SECONDS=str(seconds),
                        THRUM_WATER_OUTPUT=tmp, THRUM_WATER_COMMIT=identity['commit'], THRUM_REQUIRE_GPU='1')
+            env['THRUM_WEATHER_HEIGHT'] = str(height)
             if scale != 100:
                 env['THRUM_WATER_RENDER_SCALE'] = str(scale)
             if recipe != 'scene':
@@ -193,7 +197,7 @@ def measure(folder, target, settings, seconds, scale, recipe):
         raise ValueError(f'wrong weather contribution for {file}')
     if enabled and trace['front_quality'] != min(PRESETS.index(preset), 2):
         raise ValueError(f'wrong trace quality for {file}')
-    row = analyse(raw)
+    row = analyse(raw, height)
     expected = tuple((n * scale + 50) // 100 for n in raw['extent'])
     if row['render_extents'] != [expected]:
         raise ValueError(f'wrong internal resolution for {file}')
@@ -203,10 +207,12 @@ def measure(folder, target, settings, seconds, scale, recipe):
 
 
 def fixed_passage(name):
-    """Allow stationary observations. The budget runner sets playback to 1×."""
+    """Allow stations and the two-launch crossing. The budget runner sets playback to 1×."""
     station, *flags = name.split('.')
     if not re.fullmatch('[a-z]+', station):
         return False
+    if station == 'crossing' and 'pair' in flags:
+        return len(flags) == 1 or (len(flags) == 2 and 'solar' in flags)
     seen = set()
     for flag in flags:
         token = re.fullmatch(r'(seed|at)[0-9]+', flag)
@@ -220,13 +226,15 @@ def fixed_passage(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', required=True, choices=['metal', 'chrome'])
-    parser.add_argument('--passage', action='append', help='stationary passage at 1x, e.g. squall.at1270')
+    parser.add_argument('--passage', action='append', help='station or crossing.pair at 1x, e.g. squall.at1270')
     parser.add_argument('--quality', action='append', choices=PRESETS)
     parser.add_argument('--mode', action='append', choices=MODES)
     parser.add_argument('--seconds', type=int, default=4, choices=range(1, 8))
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--height', type=int, default=1440, choices=(720, 1080, 1440),
+                        help='output height in pixels at 16:9')
     parser.add_argument('--scale', type=int, default=100, choices=(100, 85, 75, 67, 50),
-                        help='internal render scale as a percentage of 2560 by 1440')
+                        help='internal render scale as a percentage of the output dimensions')
     parser.add_argument('--recipe', default='scene', choices=('scene', 'portable', 'apple-tile'),
                         help='compare forced recipes on Metal with the ordinary scene path')
     options = parser.parse_args()
@@ -235,11 +243,11 @@ def main():
     for mode in options.mode or MODES:
         for case in options.passage or CASES:
             if not fixed_passage(case):
-                parser.error('expected a fixed station, optional weather conditions and start age')
+                parser.error('expected a station or crossing.pair with optional .solar')
             for preset in options.quality or PRESETS:
                 for arm, _ in ARMS:
                     row = measure(options.output, options.target, (mode, case + '.rate1', preset, arm),
-                                  options.seconds, options.scale, options.recipe)
+                                  options.seconds, options.scale, options.recipe, options.height)
                     print(json.dumps({k: v for k, v in row.items() if k != 'passes_ms'}), flush=True)
 
 

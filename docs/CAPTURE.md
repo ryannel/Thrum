@@ -593,11 +593,19 @@ See the [comparison design](plans/CLOUDS/DESIGN.md#what-counts-as-a-pass).
 
 Run `scripts/weather_budget.py` from the same clean revision on each
 target. This drives the example at 1× with capture off and the output
-held at 2560 × 1440. Allow two seconds for warm-up. Measure four
+at 2560 × 1440 by default. Allow two seconds for warm-up. Measure four
 seconds by default. Chrome's history holds 600 completions, so use at
 most seven measured seconds on the 60 Hz headless host. A missing
 completion fails the run. Use separate output folders for changes
-of recipe, scale, duration or revision.
+of recipe, scale, output height, duration or revision.
+
+To isolate output work, compare `--height 1440 --scale 50` with
+`--height 720 --scale 100`. Both render at 1280 × 720. The second
+also changes the reconstruction path to a matching grid. Hold the
+output height fixed and vary scale for the complementary comparison.
+Use `--passage crossing.pair --seconds 7` for the moving turn from
+2 to 9 seconds. The weather-off arms retain the launches. Add
+`.solar` to the passage name for the alternate Sun position.
 
 ```sh
 python3 scripts/weather_budget.py --target metal --output tmp/sky/live

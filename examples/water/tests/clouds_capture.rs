@@ -62,7 +62,13 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
     }
     let commit = std::env::var("THRUM_WATER_COMMIT").expect("captured revision");
     let extent = match mode {
-        "cost" | "fixed" | "cadence" | "passes" => [2560, 1440],
+        "cost" | "fixed" => [2560, 1440],
+        "cadence" | "passes" => {
+            let height = std::env::var("THRUM_WEATHER_HEIGHT")
+                .map_or(1440_u32, |s| s.parse().expect("output height"));
+            assert!(matches!(height, 720 | 1080 | 1440));
+            [height * 16 / 9, height]
+        }
         "realtime" => [1280, 720],
         "scout" => [960, 540],
         _ => panic!("unknown weather capture mode {mode}"),

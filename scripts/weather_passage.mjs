@@ -13,10 +13,13 @@ export function weatherRoute(env) {
   const step = Number(env.THRUM_WEATHER_TICKS ?? 1);
   assert(Number.isInteger(count) && count > 0 && count <= 21601);
   assert(Number.isInteger(step) && step > 0 && step <= 3600);
-  const extent = env.THRUM_WATER_CLOUD_CAPTURE === 'scout' ? [960,540] : [2560,1440];
+  let extent = env.THRUM_WATER_CLOUD_CAPTURE === 'scout' ? [960,540] : [2560,1440];
   const mode = env.THRUM_WATER_CLOUD_CAPTURE;
   const seconds = Number(env.THRUM_WEATHER_SECONDS ?? 4);
   if (mode === 'cadence' || mode === 'passes') {
+    const height = Number(env.THRUM_WEATHER_HEIGHT ?? 1440);
+    assert([720,1080,1440].includes(height));
+    extent = [height*16/9,height];
     query.set('measure','weather');
     // Keep within the shell's 600 frames at the headless 60 Hz rate.
     assert(Number.isInteger(seconds) && seconds >= 1 && seconds <= 7);

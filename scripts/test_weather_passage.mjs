@@ -91,3 +91,13 @@ test('a live passage keeps missed animation frames and never arms a capture', as
   assert.equal(result.quality.asked,'high');
   assert.equal(result.quality.runs,'medium');
 });
+
+test('only capture-off weather uses the requested budget extent', () => {
+  const env = {THRUM_WEATHER_PASSAGE:'crossing.pair.rate1',THRUM_WEATHER_HEIGHT:'720'};
+  const extent = mode => weatherRoute({...env,THRUM_WATER_CLOUD_CAPTURE:mode}).extent;
+  for (const mode of ['cadence','passes']) assert.deepEqual(extent(mode),[1280,720]);
+  assert.deepEqual(extent('scout'),[960,540]);
+  assert.deepEqual(extent('fixed'),[2560,1440]);
+  env.THRUM_WEATHER_HEIGHT = '900';
+  assert.throws(() => extent('passes'));
+});

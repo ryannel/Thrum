@@ -28,6 +28,23 @@ class BudgetTests(unittest.TestCase):
                      'hollow.at47000.at10', 'hollow..at400', '../crossing', 'fog/shore'):
             self.assertFalse(fixed_passage(case))
 
+    def test_crossing_keeps_both_launches_on_their_original_clock(self):
+        for name in ('crossing.pair', 'crossing.pair.solar'):
+            self.assertTrue(fixed_passage(name))
+        for name in ('mist.pair', 'crossing.pair.at10', 'crossing.pair.pair',
+                     'crossing.across.pair', 'crossing.pair.rate8'):
+            self.assertFalse(fixed_passage(name))
+
+    def test_output_must_match_the_requested_height_and_aspect(self):
+        for height in (720, 1080):
+            record = dict(self.record, extent=[height * 16 // 9, height])
+            self.assertEqual(analyse(record, height)['extent'], record['extent'])
+            with self.assertRaises(ValueError):
+                analyse(record)
+            record['extent'][0] += 1
+            with self.assertRaises(ValueError):
+                analyse(record, height)
+
     def test_separates_late_requests_dropped_views_and_long_gaps(self):
         result = analyse(self.record)
         self.assertEqual((result['requests'], result['host_misses'], result['missed_views']), (4, 8, 1))
