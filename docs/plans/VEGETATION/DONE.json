@@ -249,7 +249,7 @@
     {
       "id": "WP21",
       "name": "Dappled sunlight under a canopy stays continuous across centimetre steps and turns on Mac and Chrome",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
