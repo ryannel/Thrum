@@ -62,8 +62,9 @@ has a form for each.
 `chrome-webgpu` and `ios-sim`: a status display, a modal choice and a join screen over `RENDER-2D`'s sprite
 scene, and text over the 3D valley.
 
-**Not built, and recorded as unqualified.** Scripts that need shaping or reordering (Arabic, Hebrew, Indic, CJK),
-right-to-left layout, a localisation system, typed text and IME, accessibility bridges and screen readers, a
+**Outside WP1–WP9.** WP10 adds language selection, fallback and bidirectional shaping to prompts.
+Scripts beyond the tested set remain unqualified. Still outside scope are translation tools,
+typed text and IME, accessibility bridges and screen readers, a
 gamepad. Also not built: scrolling and clipped regions, an animation or transition system, an authored file
 format for trees, rich text, text selection, sound. Fonts that change size continuously. The game's own screens,
 art and font: the engine loads a game's font and images ([WP8](#images-and-a-games-own-fonts-wp8)) and the game
@@ -862,3 +863,21 @@ door, title lettering that scrolls with the level. The reference's older word fo
 - It is this screen's and lasts one picture unless it says `.lasting`. No rule reads it.
 
 Text on a 3D scene's models is not built.
+
+## Localised prompts (WP10)
+
+Track 15 U1 builds on WP2's cooked fonts and WP4's focus tree after the WP8 font work. The game supplies
+messages, language, fallback language and ordered fonts. Resolve exact language, base language and game
+fallback before measuring. Shape authored runs at cook time using Unicode bidirectional order and script
+shaping, falling back by whole cluster. Keep advances, cluster boundaries and break opportunities with
+the glyphs. Reorder per line at layout. A missing cluster uses the counted missing glyph. Keep WP2's
+simple Latin path. Settle any cooked product extension with CONTENT-LOOP before writing items.
+
+One semantic node retains its key through a language, font or text scale change. Invalidate affected
+runs and ancestors only. Compute wrapping, safe area, clipping, paint, label, focus and hit boxes together
+before routing the next event (C11). Tab follows logical tree order even where the inline start flips.
+Use a short prompt, a longer translation and joined Arabic with embedded numerals, a fallback mark and a
+missing glyph. Switch while focused at ordinary and enlarged sizes on a narrow safe area. Compare labels,
+keyboard traversal in both directions, pointer hits, clipping and submitted contrast on light and dark
+backdrops. Check warm layout reuse and changed glyph bytes. WP135 and WP136 in GAME-SDK reuse that tree.
+Platform accessibility bridges need their own qualification.

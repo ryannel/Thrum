@@ -420,3 +420,5 @@
   Occlusion drew at most half of Frustum on 1,918 mixed-mesh and 1,917 sprite ticks, out of 1,930 paired ticks in each.
   The every-tick option follows the same capture and equality path by inspection, not a separate run. The branch repository
   check passed. [WP4.1 target evidence](../../../.orchestrate/evidence/CULLING/WP4/README.md).
+
+- 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). D10 → WP5. Headings only.

@@ -177,3 +177,5 @@
   On mac-metal, M1 and M2 retained their writer-hash failures across byte restoration and standalone
   retry. The fixed checkpoint reread also recorded a mismatch. The native pin records the verdict change.
   [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/matrix-verdict.md).
+
+- 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). D1 → WP6. Headings only.

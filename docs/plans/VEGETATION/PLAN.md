@@ -139,3 +139,5 @@ Link CONTENT-LOOP’s validated COLOR_0 delivery before release. Use the
 ## WP4 Walk an unbroken forest floor that thins away without an edge
 
 SHOWCASE WP15 is blocked on this. [A continuous forest floor](DESIGN.md#a-continuous-forest-floor-wp4) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)
+
+## WP22 Pin a windblown plant and follow the primitive and detail actually drawn

@@ -406,6 +406,39 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP9",
+      "name": "A creator can separate exclusive, shared and missing GPU time by system",
+      "status": "not_started",
+      "quality_bar": "The completed frame cost report reconciles one clock to its measured span. A fused pass stays shared and a missing measurement stays visible.",
+      "depends_on": [
+        "GAME-SDK:WP85"
+      ],
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "Two successive timing batches reuse a pass name with different contributors. Each completed sample keeps its own submission, graph pass names, owners and endpoints. A fused ground and plant draw keeps both owners. A discarded batch or a late result after device replacement cannot supply either sample. Guard: device-free renderer tests at the timing feed.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/pass_ownership/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Trace one single-system and one fused draw from their actual declarations to the completed timing record. Do the owners come from the participating systems, with no inference from labels or broad categories, extra GPU commands or collection when disabled?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "The profiler's completed rows match the feed's pass names and report the design's nested example as 4 sky, 3 water, 2 shared and 1 uncovered. A lone fused interval is entirely shared. Adjacent endpoints share nothing. Unknown ownership, not run, cleared, unmeasured and an absent batch remain distinguishable without invented zero durations. Guard: CPU cases on the shared Mac and Chrome row producer.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib -E 'test(/system_cost_rows/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do both shells use the same per-submission attribution before formatting or averaging, with the original pass durations retained for drill-down and no host time added to GPU time?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

@@ -91,3 +91,9 @@ Keep private inputs out of fixtures, qualification, evidence and Git.
 ## WP4 A shader samples the layers of the surface being drawn
 
 [Design](DESIGN.md#sampling-the-current-surface). Extend WP2 and exercise both submissions with independent fixtures.
+
+## WP10 Trace a submitted primitive to one placement and count shared geometry once
+
+## WP11 Edit and undo wetness, a scuff and weathering on one layered surface
+
+## WP12 Two actors sharing one material blink and wrinkle independently as the view turns

@@ -2046,3 +2046,13 @@ three policies; a creation with no policy in force, which attaches the archive a
 policy), GAP1-3 (no merge check compares the vendored crates with their patches), GAP1-5 (the cooked-stage
 key's toolchain identity is written by hand), GAP1-4 and GAP1-6 are in the same files and have other causes.
 They wait for the medium round, and U2's review reads the whole patch in any case.
+
+## Valid motion at a point (WP31)
+
+Track 15 D8, after WP2 and T2-CAPTURE WP6. Retain validity beside the submitted vector from the
+existing history decision before reconstruction. Keep its convention, scale, jitter and view key.
+Compare an unchanged object with valid zero motion, the first frame after a cut with missing history,
+and a moving object after recovery. Reject a preceding generation or another view. A discarded frame
+cannot restore validity. Neither vector magnitude nor the reactive mask establishes history.
+Keep reconstruction, cadence and the panel qualification unchanged.
+Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).

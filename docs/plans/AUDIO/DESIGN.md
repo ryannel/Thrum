@@ -47,20 +47,20 @@ probe's code was thrown away on purpose.
 A game says what should be heard, and the engine makes it heard: on the Mac's output, in a Chrome tab and in
 the iPhone simulator, from one mix, without the sound ever waiting for a frame or a frame for the sound.
 
-**Consumer.** `GAME-SDK`, in WP18: its `Audio` parameter, its `Sound` look, `Screen<Music>` and its `Mix`
+**First consumer.** `GAME-SDK`, in WP18: its `Audio` parameter, its `Sound` look, `Screen<Music>` and its `Mix`
 setting are written over [what this module provides](#what-audio-provides). A game written on the engine's own
-API may use it the same way. Nothing else uses it.
+API may use it the same way. Track 15 adds the inputs to GAME-SDK WP135, WP144 and WP147.
 
-**What exists.** No sound code. `thrum-asset` and `thrum-cook` hold five product kinds and none is a sound.
+**Before WP1.** No sound code. `thrum-asset` and `thrum-cook` hold five product kinds and none is a sound.
 The shells in `thrum-app` open no audio device.
 
 **Commissioned.** The thirteen mechanisms below, for the behaviours in the next section.
 
-**Not built.** Effects of any kind: reverb, filters, occlusion, doppler. A mixing graph, or any volume beyond
-the three. Ducking. Surround or binaural output: the mix is stereo. More than one listener. A sound scheduled
-for an exact future frame or on a beat. Loudness normalisation. Microphone input, voice chat, synthesis.
-Music fetched from the network while it plays: a track is fetched whole. An output on Linux or Windows, where
-the crate builds and renders to a buffer only. Safari and Firefox are designed for and not run. A physical
+**Beyond the initial release.** [Track 15](#named-buses-wp7) adds optional effects, bus gains,
+headphone spatialisation and progressive playback in WP7–WP10. Existing calls keep their stereo mix,
+three volumes and whole-track delivery. Outside scope are a general mixing graph, surround, multiple
+listeners, scheduling for an exact future frame or beat, loudness normalisation, microphone input,
+voice chat and synthesis. On Linux and Windows the crate builds and renders to a buffer only. Safari and Firefox are designed for and not run. A physical
 iPhone is not run (the vision and scope document, "Where it runs").
 
 **Limits carried from the vision and scope document.** No GPL or share-alike code or data comes in, and a
@@ -775,9 +775,10 @@ device.
 3. On the audio thread, a pull first takes a new output epoch if one has begun, then frees the voices that
    rendered their last frame, then applies the commands that have arrived, in order.
 4. For each sounding voice it reads the sound through the cubic at the voice's pitch, multiplies by the two
-   gliding gains and adds into the stereo sum.
-5. Each music stream decodes the samples this pull needs, takes its fade gain and is added.
-6. The sum takes the master gain, passes the clip, and the record is published.
+   gliding gains and adds into the stereo sum for its route.
+5. Each music stream decodes the samples this pull needs, takes its fade gain and is added to music.
+6. With [bus processing](#named-buses-wp7) enabled, the mix applies the bus gains, filters and ducking.
+   The player volumes, resume ramp and final clip apply as before, and the record is published.
 7. The frames go to the device: 512 at a time on this Mac, 128 in Chrome.
 
 ## Proof
@@ -916,7 +917,7 @@ These hold in every work package.
 
 ## The work packages
 
-Six, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds its items.
+The first six, in build order. WP7–WP10 extend these below. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds its items.
 
 | Work package | Builds | Waits for |
 |---|---|---|
@@ -924,8 +925,51 @@ Six, in the order they are built. [The plan](PLAN.md) names each and [the done-w
 | WP2 | Mechanisms 8 and 9: the two product kinds, the cook, the codec, and music in the buffer | Nothing |
 | WP3 | The Apple output, on the Mac and in the simulator, with the silenced opening, the output tap, the output epoch across a suspend, and the handle run on both | Nothing |
 | WP4 | The Chrome output with its bounded port, the handle run in Chrome, the build command for the mix module, the engine's guide to sound with the listening room as its example, and the maturity entry. `GAME-SDK` WP18 waits for it | Nothing |
-| WP5 | Mechanism 13: music in layers and a replaced track, in the buffer, in the cook and the cooked form's reader, in the reference script and the handle run for layers on the Mac's output and in Chrome's worklet, across a Chrome output opened again, with the guide's page for both. The simulator's output is the Mac's code and was proved in WP3, so it is not run again. **`GAME-SDK` WP18 waits for this too**, and it is the module's last | Nothing |
+| WP5 | Mechanism 13: music in layers and a replaced track, in the buffer, in the cook and the cooked form's reader, in the reference script and the handle run for layers on the Mac's output and in Chrome's worklet, across a Chrome output opened again, with the guide's page for both. The simulator's output is the Mac's code and was proved in WP3, so it is not run again. **`GAME-SDK` WP18 waits for this too** | Nothing |
 | WP6 | [A lost device is found again](#a-lost-device-is-found-again), in the Mac output's owner, with the stand-in narrowed to Core Audio's calls and the crate's guide and README saying what an owner does. From the code review of 12 December, finding AU1-1. No consumer changes | Nothing |
 
 The owner's judgement of how it sounds is not a work package here. It is `GAME-SDK` WP19's
 ([what only an ear can judge](#what-only-an-ear-can-judge)).
+
+## Named buses (WP7)
+
+Track 15 S1, after WP1 and WP5. With two voices speaking over a change of layered music, hear both
+lines, the effect at its own level and one dip in the music that ends after the last line. Route a play
+once, including its release, into speech or effects (the existing default). Both streams of a transition
+feed music after WP5's layer gains and cross-fade. These are three fixed stereo sums inside the existing
+mix. The handle sends bounded changes through the same command queue. No new SDK setting.
+
+Apply a gliding bus gain and an optional low-pass to each sum. For each channel update the stored output
+toward input by `y += a * (x - y)`, with `0 < a <= 1`. Duck music once while any admitted non-muted speech is playing. Glide its multiplier
+toward the configured floor while active and back to unity afterwards, by the configured attack and release
+steps per sample, stopping at the target. A second line cannot restart the envelope. Use the existing
+effects volume for effects and speech, music volume for music and master, resume and clipping once on the
+result. With no routing requested preserve the original arithmetic, including its order. Reset filter and
+ducking history on a new output epoch. C11 still consumes interrupted one-shots.
+
+Use two small programs in the tests before extending the interface further, one for dialogue
+over a loop and one for the layered transition. Compare generated below-knee signals at each sample against
+separately calculated sums, including the first silent frame after speech. Use a single-channel impulse
+with a = 1/2 for the filter. Split a pull across speech end and track change. Cost is constant storage
+and three updates per stereo frame beyond voice work. Compare warmed pull time and heap activity on and
+off with the same voices. Keep automated runs silent and listening in the existing listening room.
+
+## Rooms, moving sources and a crowd (WP8–WP10)
+
+- **S2, WP8** follows WP7 and `SIM-3D` WP3. Outside the callback, use bounded rays against the committed
+  room and candidate openings. Compare direct sound with diffraction via the shortest open path.
+  Send smoothed attenuation, low-pass, delay and room send to the mix. Keep a bounded reverb tail. Missing geometry reports unknown and fades
+  to distance-only sound. On a two-room crossing compare clear, closed, around a corner and unloaded
+  impulse responses and transitions offline. Keep the audible crossing for the owner's click check.
+- **S3, WP9** uses WP7 and C11's one selected listener. Compare matched front and rear passes in ordinary
+  stereo and optional headphone HRTF, with distance gain and bounded Doppler from relative radial velocity.
+  Stereo alone need not disambiguate front and back. Zero relative velocity leaves pitch unchanged.
+  Reset velocity on a teleport or listener switch. Fall back to stereo with a reason when the headphone path is unavailable.
+  Measure channel responses, pitch and active filter cost. Judge placement only on actual output.
+- **S4, WP10** uses WP7 and WP6 recovery. In the opt-in crowded mix rank priority ahead of loudness,
+  retaining stable ties and the pool cap. Advance virtual voices for loops by elapsed mix frames and pitch, respecting
+  hold, then fade back at that phase. Keep WP5 layers together. Feed validated compressed blocks from a
+  bounded queue outside the pull. Start before the final block arrives. On starvation silence the group
+  and resume together. Stall and interrupt a local chunk source during a burst above capacity. Check speech
+  admission, no repeated events, loop phase and queue high water without blocking play. Compare speech
+  clarity on actual output under the same listening policy. No network service or new content format.

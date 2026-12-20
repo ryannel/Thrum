@@ -94,3 +94,5 @@ Adapt its existing consumers in `match-proof`, including the crowd and the alter
 update the session guide and C13 with the owned-snapshot contract in this landing.
 Use the public client on the in-memory link with simulated time. GAME-SDK WP5 supplies the
 registered control function and its captured values after this package lands.
+
+## WP11 Correct a delayed push on a jointed stack and rejoin while a body sleeps

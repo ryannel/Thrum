@@ -844,3 +844,15 @@ On both targets, pair the selected and vegetation-disabled whole frames, record 
 WP1's close-range reference is the on-foot approach to Mount Shann in Red Dead Redemption 2. Compare the branches, rooted trunks and shadows together at walking distance in low light. WP2 keeps Horizon Forbidden West's trail-to-skyline reference for the slow approach, reverse retreat, orbit and view from above. [Evening walk up to Mount Shann](https://www.youtube.com/watch?v=Du84P1o9l4o).
 
 Epic documents the pixel cost of blending impostor views and the trade with card overdraw. Its experimental virtualized foliage uses assemblies, voxels and skinning. The forest starts with portable instances and measured geometry/impostor crossover on both devices. These sources inform the comparison and supply no runtime dependency. [Impostor Baker](https://dev.epicgames.com/documentation/en-us/unreal-engine/impostor-baker-plugin-in-unreal-engine), [Nanite Foliage](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-foliage).
+
+## Pinning a windblown plant (WP22)
+
+Track 15 D4 follows T2-CAPTURE WP6 and TERRAIN WP6. Pin the authored instance and its submitted
+record, without forcing a cell to stay resident or overriding detail selection. Join the winning
+post-wind, post-cutout primitive to its cell generation, wind sample, ground selection, surface,
+normal, chosen detail and instance allocation with bytes. Preserve both draws during a detail blend.
+Report per-view cell and instance decisions from the existing lists. Overlap two swaying plants,
+occlude the pinned one and switch detail. Verify the winner and distinguish hidden, evicted and removed
+on reuse of a slot. Keep the original record readable for the pin's bounded lifetime. No external
+bank input, new wind format or change to WP20.
+Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).

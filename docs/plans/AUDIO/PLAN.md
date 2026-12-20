@@ -10,7 +10,7 @@ what was measured before the design was written. Its code was thrown away on pur
 
 ## Open for the user
 
-- Assumption: "audio in its small form" is sounds that happen, with a limit on how many of one play at once; looping sounds heard from a place; music that streams, loops and cross-fades; and three volumes. It is stereo, with no effects and no mixing graph.
+- Assumption: through WP6, "audio in its small form" is sounds that happen, with a limit on how many of one play at once; looping sounds heard from a place; music that streams, loops and cross-fades; and three volumes. It is stereo, with no effects and no mixing graph.
 - Assumption: you judge how the engine sounds once, in `GAME-SDK` WP19, with the games built on the SDK. Nothing in this module waits for you. If you hear a fault there, its fix is planned here from your words. A small listening program on the Mac and in Chrome comes with the engine's guide, for telling an engine fault from a game's, and nobody has to run it. Agents prove what was mixed and what the operating system was handed, with the output silenced so builds make no noise on your Mac. They cannot prove what a speaker played.
 - Assumption: music is kept in a light compressed form, QOA, at about 2.3 MB a minute in stereo, because its small decoder runs the same way on every target. It is lossy. If you hear hiss or grit in music at that sitting, the codec is changed inside this module and no game changes.
 - Assumption: the targets are the Mac, Chrome and the iPhone simulator, which proves function only. A physical iPhone, Safari, Firefox, Windows and Linux are designed for and not run.
@@ -18,7 +18,7 @@ what was measured before the design was written. Its code was thrown away on pur
 - Assumption: "layered music" means up to four recordings of one piece, cut to one length, that play in step while the game turns each up and down. Moving from one section of a piece to another on a beat is not built.
 - Assumption: a saved music file is heard in the running game from its start, with a one-second cross-fade, and not from where the old one had reached.
 - Assumption: a saved music file is swapped into the music that is playing only when it keeps its list of layers: a recording saved over, or a new loop point. A file saved with a layer added, removed, renamed or moved is not swapped in. The old music plays on until the game has been built again with the new list, because the game's code names its layers and would otherwise turn the wrong recording up or down.
-- Assumption: "streamed music" means a track is played from its compressed form and never held decoded. In Chrome the game still downloads the whole compressed track before it can start, about 2.3 MB for each minute of stereo, so a track's first play waits for that download. Music that starts while it is still downloading is left out.
+- Assumption: "streamed music" means a track is played from its compressed form and never held decoded. In Chrome the game still downloads the whole compressed track before it can start, about 2.3 MB for each minute of stereo, so a track's first play waits for that download. WP10 adds progressive playback as an option.
 
 ## WP1 A program plays sounds into a buffer with no device, placed, pitched, looped and limited, and a test reads exactly what would be heard: done
 [review](../../../.orchestrate/evidence/AUDIO/WP1-review.md)
@@ -52,3 +52,13 @@ what each one claims: the epoch closed once, what a working opening restores, an
 restarted. WP6's own tests are named under `output_found::` in the same test binary, which is why the two
 checks fail until they exist. The iPhone output is not in this work package: it must still compile, and its
 session path is left as it is.
+
+## WP7 Speech lowers music without silencing effects or losing the beat
+
+Use the [offline mix](DESIGN.md#named-buses-wp7) from WP1 and WP5. In the existing integration target, put the reference and continuity cases under `buses::reference` and `buses::continuity`. Keep the old reference script unchanged.
+
+## WP8 A closing door muffles a source and an opening carries sound round the corner
+
+## WP9 Follow a moving source past the listener in stereo or on headphones
+
+## WP10 Speech survives a crowd and a distant loop returns in phase while music streams

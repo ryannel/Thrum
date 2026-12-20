@@ -15,7 +15,7 @@ written; its code was thrown away on purpose, so build from the design.
 
 - Assumption: GAME-UI waits for all of `RENDER-2D`, because its first work package runs the sprite pass a second time and checks itself against the sprite scene `RENDER-2D` leaves in the shells, in both display modes. It also waits for `APPLE-PRESENTATION` WP6, because the interface is drawn inside the EDR present pass that work package builds.
 - Assumption: an iPhone app for a second game is engine work, so it is built here (WP6) with the crowd view, and not later inside the game.
-- Assumption: "2D support in the engine" includes text and interface drawn in the frame, and this module builds the smallest part of that the game uses: text in Latin letters with accents (the languages of Western and Central Europe), bars, panels, buttons, one level of modal, and a join screen. Other scripts (Arabic, Hebrew, Chinese, Japanese, Korean, Indic), right-to-left text, translation tools, typed text, screen readers, scrolling lists and animated transitions are not built.
+- Assumption: "2D support in the engine" includes text and interface drawn in the frame, and this module builds the smallest part of that the game uses: text in Latin letters with accents (the languages of Western and Central Europe), bars, panels, buttons, one level of modal, and a join screen. WP10 extends this to localised prompts and right-to-left text. Translation tools, typed text, screen readers, scrolling lists and animated transitions stay out.
 - Assumption: keys, pointer and touch only. No gamepad.
 - Assumption: nobody types a join ticket, because it is about a hundred characters. It is pasted, or it arrives in a link that opens the game. There is no text field and no on-screen keyboard. On an iPhone it arrives by link only.
 - Assumption: text is made crisp by rasterising each font ahead of time at the sizes the game names, for displays of 1×, 2× and 3×. On a display in between (Windows at 125% or 150%, a zoomed browser) the interface takes the nearest of those, so it stays crisp and is a little larger or smaller than the system's own. The other choice rasterises text while the game runs, at any size, which puts font code in the shipped game and changes `RENDER-2D`'s approved design.
@@ -71,3 +71,5 @@ Waits for `GAME-SDK` WP100, which packs a game's sheets and reports slots. The f
 
 Waits for `RENDER-2D` WP13 for `.unlit()`, and for `GAME-SDK` WP100, which builds the slot report of
 `thrum check` that WP9 adds the font's sheet to. See the [WP9 items](DONE.json).
+
+## WP10 A prompt changes language, direction, font and scale without losing focus

@@ -91,3 +91,7 @@ in `9cefe8412`: `TRACED_HARDWARE`, `TRACED_APPLE_TILE`, `prefers_traced`, and
 macOS, wasm32 or tests, and the iPhone compiles the `sky` module without them. Nothing else in that
 run failed. The iPhone gets no ambient-occlusion behaviour from this work package; it only compiles
 clean. No merge check compiles the iPhone configuration, so run WP8.1 yourself before you merge.
+
+## WP9 A creator can separate exclusive, shared and missing GPU time by system
+
+After GAME-SDK WP85. Use the [completed sample](DESIGN.md#system-costs-wp9). Name the renderer CPU cases with `pass_ownership` and the shared profiler cases with `system_cost_rows`.

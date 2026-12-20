@@ -55,3 +55,5 @@ Resume from the typed-error implementation and the WP5.1 and WP5.2 results in th
 the reference pins on the candidate. The shared `exact-images` run on main compares fresh Mac and Chrome output
 with the retained references after merge. Wait for [REPO-RULES WP5](../REPO-RULES/PLAN.md#wp5-the-repository-gate-passes-with-migrated-plans)
 to land before merging HOST WP5, so `./dev check` can read the current work-package plans.
+
+## WP6 Recover the last committed tick and submitted frame after a crash or device loss

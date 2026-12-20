@@ -665,3 +665,13 @@ the lead batches for every module. No work package waits for that window.
 | Is a clip-distance variant a measured win on the Apple recipe? | After WP3, as a recipe proposal in the log |
 | How far is a view's air from true transport? | Not this module's: it is `ATMOSPHERE`'s aerial product from the plane, unqualified there until that module's own campaign |
 | Should the aerial pass stop a column at the ground, which thins haze just above the horizon near sea level? | `ATMOSPHERE`'s next plan; proposed in its log. A view follows the pass |
+
+## The reflected sample (WP6)
+
+Track 15 D6 extends WP5 after T2-CAPTURE WP6. Keep the secondary view's own identity picture,
+coverage and transform. Pair the contributing mirror sample with the main receiver by submission
+and distinct view keys. In the generated pool, keep one object beyond the main frustum. Trace its
+primitive and measure its contribution after coverage and receiver weight, including a zero-weight
+case. Swapping the main and mirror records must fail. Raw mirror colour alone cannot say what reached
+the receiver. WATERS retains its own wet coverage and water weighting under D5.
+Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).

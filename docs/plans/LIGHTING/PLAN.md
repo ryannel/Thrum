@@ -91,12 +91,12 @@ Brief label L2. After `LIGHTING` WP8.
 
 ## WP15 Coated wood and brushed metal catch the light along their grain
 
-Brief label M2. After M1 (`COOKED-DRAW`, left).
+Brief label M2. After `COOKED-DRAW` WP11.
 
 ## WP16 Cloth sheen, velvet and hair shade as cloth and hair
 
-Brief label M3. After M1 (`COOKED-DRAW`, left).
+Brief label M3. After `COOKED-DRAW` WP11.
 
 ## WP17 Glass, a thin leaf and an iridescent sample pass and split light
 
-Brief label M4. After `LIGHTING` WP3, M1 (`COOKED-DRAW`, left).
+Brief label M4. After `LIGHTING` WP3, `COOKED-DRAW` WP11.

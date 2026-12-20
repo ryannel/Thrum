@@ -428,3 +428,22 @@ serially and verify retained selected roots before reusing their space. Longer/H
 The design reviewer starts with the brief and independently derives coverage before reading the design/JSON. Check
 single ownership, final submitted-image correspondence, real-time versus synthetic clocks, output-stage/UI limits,
 nonblocking bounded readback and the attended Mac cadence boundary. No proof item is passed by this plan.
+
+## Submitted depth and identity (WP6)
+
+Track 15 D1 extends WP0 and WP1 on Mac and hardware Chrome. GAME-SDK WP94 needs the winning sample
+from the actual view. Before items, agree the depth store and identity attachment with the frame graph
+and draw owners on both recipes, including transient depth and attachment limits. Use a generated
+overlap and cutout with known primitive codes so D1 can prove the tap without waiting for D2–D8.
+
+A request selects view and layers before encoding. The pass that wins coverage after deformation,
+cutout and depth testing emits a compact identity into the identity picture. Keep the corresponding
+depth before reconstruction. Record stage, units, encoding, depth convention, extent, viewport, scale,
+jittered inverse transform and world origin. Freeze the code table and publication at submission.
+Return sky separately from unavailable or ambiguous correspondence. Never rerender or infer a hit.
+
+Use the existing bounded tap and generation checks. Join by capture session, device generation,
+submission, view and publication. Reject a switched layer, view, stale table or callback after slot reuse.
+Discard publishes nothing. Resize with a pending copy and lose a device, then capture again. Verify
+the winning pixels and matching depth on each side of the change, explicit omissions and no stale joins.
+Compare staging bytes, frame cost and completion lag on and off. Disabled adds no attachment, copy or wait.

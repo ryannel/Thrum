@@ -139,3 +139,19 @@ Unit tests hold the recipe, the fault watch, the policy and the outcome mapping,
 without the fix. Each target then runs its own lifecycle: a real window, a real Chrome and the iPhone simulator,
 through the checks the platform modules left, unedited. The simulator proves function only. The verifier holds the
 image in every work package.
+
+## Local failure report (WP6)
+
+Track 15 U5 follows PLAY-REVIEW WP1. The shell can retain a small local report keyed by that build
+revision and, when available, a take identity. Use the last world commit and the last submitted frame
+with its own shown tick and generation. A paused or dropped frame need not match the commit. Mark a
+missing field unavailable. Record only those identifiers, clean shutdown state and bounded diagnostic
+codes from the existing typed fault path. Exclude paths, free text, inputs, source assets and secrets.
+
+Coalesce updates in bounded storage off the tick and render threads. Replace one of two versioned,
+checksummed records at a time. On restart read the newest complete one and distinguish an unclean exit
+from a reported device loss. Give the last durable tick if a later commit never reached disk. No crash
+handler needs the device or a working allocator. Inject loss during recovery and kill a local fixture
+mid-write after a known commit. Recover the prior record, reject a torn replacement, verify a clean quit
+and check a seeded secret and private path never reach disk. No upload or change to recovery policy.
+Measure writer lag and bytes with reporting enabled. Disabled adds no storage traffic.

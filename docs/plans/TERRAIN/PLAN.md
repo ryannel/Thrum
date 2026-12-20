@@ -23,3 +23,5 @@ Start after round one, before WP4. Try both [callers](DESIGN.md#the-drawn-ground
 ## WP3 Stand on a bank of litter, moss and weathered rock beside a riffle that breaks white
 
 SHOWCASE WP15 is blocked on this. Read [the design](DESIGN.md#wp3-stand-on-a-bank-of-litter-moss-and-weathered-rock-beside-a-riffle-that-breaks-white) and the [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md) first. Reshape the bed before the material work, because every later take is on the new binding. WP3.3's test reads the solved river file, so it needs no GPU. Extend `scripts/route_cost_terrain.py` to take `WP3` for WP3.5 and WP3.6.
+
+## WP6 Read the submitted ground triangle on either side of a changing seam

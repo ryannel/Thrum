@@ -707,6 +707,36 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP7",
+      "name": "Speech lowers music without silencing effects or losing the beat",
+      "status": "not_started",
+      "quality_bar": "One 48 kHz mix. Offline pulls reproduce the routing, transitions and bypass sample for sample without any device or listening claim.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "With two overlapping speech plays, one effect and a two-layer track fading to another, independently calculated stereo frames match a pull through attack, overlap, release and the next loop. Muting each bus separately isolates its contribution. A left impulse on the filtered bus has the stated decay and no right tail. Guard: CPU bus reference cases through the public handle.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^buses::reference/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Trace the overlap and impulse tests. Do their expected frames come from the input signals and the design equations independently of the mix, with speech triggering a single reduction even across a change of track?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "Bypass preserves the existing reference digest and the unprocessed transition's levels and phase across uneven pulls. An interruption during ducking clears old speech and filter history on restart without replay. With all buses active a warmed pull across a loop and release allocates and frees nothing. Guard: CPU bypass, epoch and heap cases.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^buses::continuity/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Follow a routed play and a change of gain through the handle, queue and pull. Are the outputs and the offline test pulling the same mix, with fixed bus storage, no locks, scene queries or I/O on the callback and unchanged calls for an existing game?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

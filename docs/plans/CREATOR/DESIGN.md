@@ -323,7 +323,7 @@ reason to the frame runtime, and one call in `examples/v1-game` that declares th
 its builder wires completed-frame `Game::observe_frame` delivery in `thrum_app::web::WebShell` without forcing GPU
 timing demand on while the profiler is off ([`PLATFORM-RUNTIME-WEB`](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam)),
 applies indirect-only material occlusion and occlusion-only `orm.gb` gating in `thrum-render`, and adds cooked
-material occlusion placements and `CookedSurface.occlusion` in `thrum-asset-gpu`. Any other change
+material occlusion placements and `CookedSurface.occlusion` in `thrum-asset-gpu`. WP9 adds [pass ownership](#system-costs-wp9). Any other change
 to the frame runtime, the shells' policy or the V1 game goes in the log as a proposal for the module list.
 
 ## Declarations replaced whole
@@ -533,3 +533,25 @@ ray-traced AO on Mac Metal, AO + greyscale cooked material occlusion, and an alb
 control that exhibits the unwanted direct-Sun dark ring, with live completed-frame observation,
 profiler readouts (preserving zero timestamp work while the profiler is off) and capture-off
 frame-cost tripwires.
+
+## System costs (WP9)
+
+Track 15 D9 uses GAME-SDK WP85's pass endpoints. Under [track 15](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages)
+extend only timing metadata and the common profiler rows. At pass declaration take participating
+system identities from the actual work, including contributors fused in a forward draw. Keep the
+bounded set with the timing slot through completion and expose it alongside the existing pass order.
+A category such as Forward cannot identify contributors. Preserve names, categories, durations and
+unmodified offsets. Retire on discard or loss with the batch. No extra query or readback.
+
+For each completed sample sweep half-open intervals clipped to its measured GPU span. Charge nested
+work by the same system once, a union of several systems to shared time once with participants, and
+a covered interval with any unknown owner to unassigned time. Keep uncovered gaps distinct.
+Mark missing or invalid endpoints unavailable. Never reconstruct them from durations. For [0,10) ms with sky [0,6),
+nested sky [1,3) and water [4,9), the rows show 4 sky, 3 water, 2 shared and 1 uncovered. Retain
+inclusive pass rows, and separate missing timing, cleared, skipped and unsupported states. Keep host
+time on its own clock. Aggregate only after attribution. Share the numeric result with the future
+SDK report. Keep WP85's existing per-pass split intact. Maintain active counts by system
+at each endpoint instead of rescanning every pass. Test the real declaration and completion paths
+with injected counters and compare pass names to the timing feed. For p passes reuse O(p) storage and O(p log p) work off submission.
+Measure processing time and retained bytes on identical batches with attribution on and off.
+No extra collection while disabled.

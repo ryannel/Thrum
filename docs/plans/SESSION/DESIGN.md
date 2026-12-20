@@ -924,3 +924,22 @@ Use the in-memory transport with a small roster, queue and world and step simula
 boundaries. Still drive the reliable lane to backpressure, drain and acknowledge on the same link, advance
 beyond the old send deadline, and compare terminal authority and replica digests. Preserve the sibling
 persistent-full deadline test if it shares the fixture.
+
+## A delayed push and a sleeping rejoin (WP11)
+
+Track 15 H27, after WP3 and DYNAMICS-3D WP5 and WP8. Use the existing rule-set negotiation to bind
+the physical scene, solver settings and joint definitions. Reject a changed scene before installing an
+image or consuming a slot. Bodies, joint state, sleep and contact warm-start impulses travel in the same
+authoritative world image and digest as the rules (C03, C13). Keep prediction off for unqualified
+coupled state. Correct only the qualified local controller from its confirmed snapshot under WP10.
+Advance the stack from host-admitted sets. A late frame cannot revise an earlier commit. Never blend
+simulation state or play a confirmed contact twice.
+
+On the in-memory link delay a player's push past its barrier while the other player pushes the
+jointed stack. Check the refused input and local correction, then admit the next push on time.
+Compare confirmed contact IDs and order, impulses, joint state and digests against the same accepted
+inputs without delay. Rejoin into a fresh client while one body sleeps. Install a new baseline,
+discard pending inputs from the old epoch and verify sleep and cached impulses survive. Compare
+the very next tick and a wake with the uninterrupted run. Keep the first mismatch. Record
+image bytes and correction work. Preserve the existing cross-target agreement and transport rules.
+BENCHMARKS WP8 times this case separately.

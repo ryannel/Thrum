@@ -326,3 +326,5 @@
   and `thrum-app` lints clean for wasm32 with warnings denied. Mac and wasm32 compile the same code as at `b37f0fe18`, so WP7's device records stand.
   [Evidence](../../../.orchestrate/evidence/CREATOR/WP8/README.md).
 - 2026-12-20 Planner, from the owner's words of that day ("Let's get GI in now and just start fleshing out and polishing up Thrum"): under [ruling 6 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14) the sky kit gains one request method for each new capability (global illumination, reflections, the camera's stages and effects, the scene meter), written by the work package of `LIGHTING` or `POST-PROCESS` that builds it, each off unless set and shaped as `with_ambient_occlusion` is. The kit stays this module's until `GAME-SDK` WP10. No work package or item of this module changed.
+
+- 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). D9 → WP9. First checks use WP85’s endpoints.

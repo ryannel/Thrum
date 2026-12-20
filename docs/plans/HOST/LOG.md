@@ -103,3 +103,5 @@
 - 2026-11-24 Fixed the WP5 review findings. The display override parser returns a matchable error
   and V1 still emits the same invalid-input diagnostic. On the Mac, the shape check, associated error
   bound, parser regression and V1 rejection passed. [Review-fix evidence](../../../.orchestrate/evidence/HOST/WP5/review-fix/README.md)
+
+- 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). U5 → WP6. Headings only.

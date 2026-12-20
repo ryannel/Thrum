@@ -342,3 +342,5 @@
   into both caster callbacks. [Mac CPU tests and trace](../../../.orchestrate/evidence/SCENE-VIEWS/WP5/proof.md)
   verified lateral coverage and texel scale against the final caster matrices across cuts, changed requests
   and depth extension. ANIMATION WP3 owns herd pose selection.
+
+- 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). D6 → WP6. Headings only.

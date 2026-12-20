@@ -24,46 +24,46 @@ still consume WP10. Their own schedules are unchanged.
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss | |
 | 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
-| 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, skip main-view work for off-camera static meshes, and light rock relief and cooked surface occlusion on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2, WP24 for WP7 and WP23 for WP4; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP8 and WP5; VEGETATION WP12 for WP6 |
+| 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, skip main-view work for off-camera static meshes, and light rock relief and cooked surface occlusion on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2, WP24 for WP7 and WP23 for WP4; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP8 and WP5; VEGETATION WP12 for WP6; T2-CAPTURE WP6 for WP10, GAME-SDK WP76 for WP11, ANIMATION WP15 for WP12 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 |
-| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls, requests ambient and material occlusion on SkyGame, and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6; COOKED-DRAW WP8, GATE-TIME WP47, WATERS WP41 and CLOUDS WP48 for WP7 |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25; ATMOSPHERE WP31 for WP29 |
+| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls, requests ambient and material occlusion on SkyGame, and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6; COOKED-DRAW WP8, GATE-TIME WP47, WATERS WP41 and CLOUDS WP48 for WP7; GAME-SDK WP85 for WP9 |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25; ATMOSPHERE WP31 for WP29; T2-CAPTURE WP6 for WP31 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
-| 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 |
+| 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4; COOKED-DRAW WP10 for WP5 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9; SHOWCASE WP8 and WP17 and SIM-3D WP3 for route streaming in WP10 |
 | 13 | SHOWCASE | The V1 exit and then the forest valley showcase on Mac and in Chrome | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting; APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21 and WP22 and APPLE-TILE WP18 before the final visual retake; after the exit GAME-SPLIT WP4, TERRAIN WP2 and WP3, VEGETATION WP2 and WP4 and FOREST-ASSETS WP8 for WP15, FAUNA WP2, CREATOR WP6 and CLOUDS WP27 for WP16, APPLE-PRESENTATION WP17 for WP17 |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close; PARTICLES WP1 for hull spray and splashes and WP2 for spray off breaking waves; RAY-TRACING WP8 for reflection by ray, RIVERS WP16 for graded reflections and WP18 for surveyed surface cost; GATE-TIME WP47 and CLOUDS WP48 for WP53 |
-| 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 |
+| 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3; T2-CAPTURE WP6 for WP6 |
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close the original slice, WP41 before surveyed registration and WP49 for River Bend, WATERS WP51, ATMOSPHERE WP24 after WP27–28 and CLOUDS WP51 for WP19, after [round one](ARCHITECTURE.md#river-bend-priority) |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; 2D rigid bodies fall, collide, stack and rest | NPC WP13 for WP8’s bank replay |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser | |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth |
-| 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 |
+| 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7; DYNAMICS-3D WP5 and WP8 for WP11 |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, text in a game's own style and font, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6; GAME-SDK WP100 for WP8 and WP9, and RENDER-2D WP13 for WP9 |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, names and layout are put right once, and Thrum's folders outside the checkout sit in one folder | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors |
 | 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test |
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors |
-| 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 |
+| 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1; PLAY-REVIEW WP1 for WP6 |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename |
 | 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, props are grounded by ray-traced ambient occlusion, and a reflected ray sees the lit scene, which water uses for its reflections; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today; where a device has no ray hardware, a compute tracer answers a lighting system's rays, in Chrome too | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close; LIGHTING WP2 for the compute tracer in WP11 |
 | 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close |
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide; RENDER-2D WP18 for the doc tests a merge runs |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, each module's record of what it copied is tracked in Git, and the maturity ledger is one short row for each capability | Nothing to start; TEST-SUPPORT WP2 for its WP4 |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, reloads, traces, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89, PLATFORM-RUNTIME-MAC WP21 for the watched-window wake record of WP98; RENDER-2D WP13 for the fade and the backdrops of WP101 and WP102 in a lit scene |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, reloads, traces, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89, PLATFORM-RUNTIME-MAC WP21 for the watched-window wake record of WP98; RENDER-2D WP13 for the fade and the backdrops of WP101 and WP102 in a lit scene, AUDIO WP7 and GAME-UI WP10 for WP135, GAME-UI WP10 for WP136, further inputs for the parked observations and proving scenes in [track 15](#where-each-candidate-goes-track-15) |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 |
-| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
+| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | SIM-3D WP3 for WP8 |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain |
-| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1; FOREST-ASSETS WP7 for WP3's ground materials, track 12 round one for WP5 |
-| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1; FOREST-ASSETS WP7 and TERRAIN WP3 for WP4's forest floor, TERRAIN WP5 for WP16–18; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP9, WP11, WP21, WP19 and WP12 |
+| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1; FOREST-ASSETS WP7 for WP3's ground materials, track 12 round one for WP5; T2-CAPTURE WP6 for WP6 |
+| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1; FOREST-ASSETS WP7 and TERRAIN WP3 for WP4's forest floor, TERRAIN WP5 for WP16–18; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP9, WP11, WP21, WP19 and WP12; T2-CAPTURE WP6 and TERRAIN WP6 for WP22 |
 | 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock; the owner's approval of track 10's design for WP3 |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification |
@@ -72,14 +72,14 @@ still consume WP10. Their own schedules are unchanged.
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start |
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](#river-bend-priority); CONTENT-LOOP WP24 for WP4 |
-| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome |
+| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17 |
 | 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; the lead's lifting of the hold for the adapting exposure and the grade (WP4 to WP6); LIGHTING WP2 for WP6 |
 | 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking |
 | 56 | DEFORMABLES | Ropes, cloth and soft bodies deform, meet the world and pull on what they are tied to | SIM-3D WP3 to start; DYNAMICS-3D WP4 and WP8 to pull on bodies |
 | 57 | LIGHT-BAKING | An agent bakes the lighting that does not change, apart from the game, and nothing a person does waits for it | CONTENT-LOOP WP12 to start; CONTENT-LOOP WP26 and RAY-TRACING WP11 for lightmaps; GAME-SDK WP119 for its commands |
 | 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course |
 | 59 | PLAYTEST | A game is played thousands of times with no window, variants are compared on the same seeds, and any result opens in the playable game | Nothing to start; PLAY-REVIEW WP2 to open a run |
-| 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared | Nothing to start; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2 |
+| 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared | Nothing to start; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, PLAYTEST WP9 and SESSION WP11 for WP8 |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
 are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Rows 42 to 46 deliver [the forest valley showcase](#the-forest-valley-showcase). Row 47 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). Rows 48 to 50 are [track 10](#track-10-game-ai), game AI, every work package parked until the owner approves its design. Rows 53 and 54 are [track 14](#track-14-lighting-and-the-camera-as-one-design), lighting and the camera, planned on 20 December 2026 when the owner said V1 was behind us and asked for global illumination now. Rows 55 to 60 are [track 15](#track-15-creative-development-and-first-class-3d-physics), 3D physics and the tools a designer and an agent iterate with, planned the same day. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
@@ -3558,7 +3558,7 @@ small worlds, and the cost of a query and a move recorded beside `SIM-2D`'s as a
 chooses the index and the tests from the field's current practice. `GAME-SDK`'s planner names the work
 package that delivers the move in WP16's `depends_on` when it gives WP16 its items.
 
-**`AUDIO`**, to be planned. The owner's answer: audio in its small form. Its consumer's needs are
+**`AUDIO`**, initial scope before [track 15](#where-each-candidate-goes-track-15). The owner's answer: audio in its small form. Its consumer's needs are
 [the SDK's audio](GAME-SDK/DESIGN.md#audio) and [the interface it asks for](GAME-SDK/DESIGN.md#interfaces):
 one-shot sounds with a voice limit, looped sounds with a place, streamed music with a cross-fade and three
 volumes, with no effects and no mixing graph. Its planner chooses how each target's device is reached and
@@ -5039,6 +5039,18 @@ folder and no done-when file, and nothing depends on it.
 | `GAME-SDK` | WP119 the tool's command table and WP120 what Thrum can cook and inspect, after WP115 | None in the plan file, which is at its size limit. WP121 to WP147 are named in [its design](GAME-SDK/DESIGN.md#the-later-work-packages-wp121-to-wp147) | O15 and O16. Every "no rigid bodies in 3D" of the first-release scope is marked superseded |
 | `LIGHTING` | None. WP1 to WP6 keep their items and their order | WP10 to WP17, with WP7 to WP9 as they stood | The exclusion of baking becomes "nothing waits for a bake", with the rule for answering each contribution once |
 | `SIM-2D` | None | None | Two sentences that said rigid bodies in 3D stay out |
+| `AUDIO` | WP7 (S1) | WP8–WP10 (S2–S4) | One mix routes speech, effects and layered music, then adds room paths, spatial sound and voice priority |
+| `GAME-UI` | None | WP10 (U1) | One semantic layout across languages and scales |
+| `HOST` | None | WP6 (U5) | Local recovery of a bounded failure report |
+| `SESSION` | None | WP11 (H27) | Correction and rejoin with joint and sleep state |
+| `COOKED-DRAW` | None | WP10–WP12 (D2, M1, F5) | Submitted primitive attribution, layered edits and per-actor face detail |
+| `T2-CAPTURE` | None | WP6 (D1) | Depth and identity travel with one submission |
+| `TERRAIN` | None | WP6 (D3) | Resolve the actual stitched triangle |
+| `VEGETATION` | None | WP22 (D4) | Pin the drawn plant through wind and detail changes |
+| `SCENE-VIEWS` | None | WP6 (D6) | Resolve the mirror sample separately |
+| `APPLE-PRESENTATION` | None | WP31 (D8) | Read motion validity before reconstruction |
+| `CREATOR` | WP9 (D9) | None | Attribute overlapping and fused work on the completed frame |
+| `CULLING` | None | WP5 (D10) | Report decisions by kind, stage and view |
 
 ### Order, and what can start (track 15)
 
@@ -5048,6 +5060,7 @@ built, from what the built work found.
 
 | Stretch | Work packages, side by side | What can be seen or done |
 |---|---|---|
+| **Sound and profiling** | `AUDIO` WP7 ∥ `CREATOR` WP9 (the latter after `GAME-SDK` WP85) | The offline mix isolates speech over a music transition. The profiler separates exclusive, shared and missing time |
 | **First physics** | `DYNAMICS-3D` WP1 ∥ `ANIMATION` WP12 ∥ `SIM-3D` WP7 ∥ `DEFORMABLES` WP1 ∥ `CONTENT-LOOP` WP25 | A crate falls and is struck under each candidate solver and one is chosen; a skeleton's ragdoll rig is drawn over it; a car's wheels read a course; a strand, a patch and a block hold their shape; a wall is cooked into pieces |
 | **First creative tools** | `PLAYTEST` WP1 ∥ `BENCHMARKS` WP1 ∥ `GAME-SDK` WP119 then WP120 ∥ `ANIMATION` WP13 then WP14 | A course flown on any number of workers with the same result; the edit loop timed stage by stage; an agent asks what Thrum can cook; a human rig and a head evaluate as their sources say |
 | **Lighting in parallel** | `LIGHT-BAKING` WP1 ∥ `CONTENT-LOOP` WP26, beside `LIGHTING` WP1 to WP6, which do not wait | A bake job is stalled, crashed and starved while a cook, a run, a capture and a quit all complete; a model gains lightmap coordinates outside the ordinary cook |
@@ -5066,15 +5079,15 @@ lifts a hold, publishes content or changes [the V1 exit](VISION.md#the-milestone
 ### Where each candidate goes (track 15)
 
 All 132 draft labels of the brief, in its order. **Items**: the work package has done-when items now
-(16). **Heading**: it is named in its module's plan with an ID that will not change, and a planner writes
-its items when its stretch comes (60). **Named in the design**: `GAME-SDK`'s plan file is at its size limit,
+(18). **Heading**: it is named in its module's plan with an ID that will not change, and a planner writes
+its items when its stretch comes (75). **Named in the design**: `GAME-SDK`'s plan file is at its size limit,
 so [its design's table](GAME-SDK/DESIGN.md#the-later-work-packages-wp121-to-wp147) names these with IDs
 that will not change, and a planner adds each heading with its items (27). **Heading that stood**: an
 existing heading already covered it (5).
-**Left**: the owning module's folder was not written in this change, for the reason under
-[left for a later planner](#left-for-a-later-planner-track-15), and the label has no ID yet (24).
-`After` gives each one's prerequisites in the plan's IDs. It is the brief's dependency list, and a
-`depends_on` is written from it when the work package gets items.
+**Left** means a [held producer](#left-for-a-later-planner-track-15) with no ID yet (7).
+That gives 125 outcomes with IDs. The ten deferred trials are separate.
+`After` gives the brief's prerequisites using plan IDs wherever assigned. Within a module the
+queue sets the order. When adding items, put cross-module prerequisites in `depends_on`.
 
 **Play review and sharing.**
 
@@ -5091,16 +5104,16 @@ existing heading already covered it (5).
 
 | Label | Outcome | Module and work package | State | After |
 |---|---|---|---|---|
-| D1 | Depth and identity are kept for the submitted view | `T2-CAPTURE` | Left | `T2-CAPTURE` WP0, `T2-CAPTURE` WP1 |
-| D2 | A submitted primitive names its cooked placement, surface and normal | `COOKED-DRAW` | Left | D1 (`T2-CAPTURE`, left) |
-| D3 | A picked ground pixel names its tile, level, triangle and surface | `TERRAIN` | Left | D1 (`T2-CAPTURE`, left), `TERRAIN` WP5 |
-| D4 | A windblown plant is pinned and names its primitive, detail and allocation | `VEGETATION` | Left | D1 (`T2-CAPTURE`, left), D3 (`TERRAIN`, left) |
-| D5 | Wet coverage and the water reflection are read at a point | `WATERS` | Left | D1 (`T2-CAPTURE`, left) |
-| D6 | A reflected-only object and the mirror's contribution are identified | `SCENE-VIEWS` | Left | D1 (`T2-CAPTURE`, left), `SCENE-VIEWS` WP5 |
-| D7 | The Sun's depth and caster are identified on the main submission | `ATMOSPHERE` | Left | D1 (`T2-CAPTURE`, left) |
-| D8 | Motion validity tells a still object from missing history | `APPLE-PRESENTATION` | Left | D1 (`T2-CAPTURE`, left), `APPLE-PRESENTATION` WP2 |
-| D9 | Timed passes are attributed to the system that owns them | `CREATOR` | Left | `GAME-SDK` WP85 |
-| D10 | Visible and rejected counts are returned by kind | `CULLING` | Left | D2 (`COOKED-DRAW`, left) |
+| D1 | Depth and identity are kept for the submitted view | `T2-CAPTURE` WP6 | Heading | `T2-CAPTURE` WP0, `T2-CAPTURE` WP1 |
+| D2 | A submitted primitive names its cooked placement, surface and normal | `COOKED-DRAW` WP10 | Heading | `T2-CAPTURE` WP6 |
+| D3 | A picked ground pixel names its tile, level, triangle and surface | `TERRAIN` WP6 | Heading | `T2-CAPTURE` WP6, `TERRAIN` WP5 |
+| D4 | A windblown plant is pinned and names its primitive, detail and allocation | `VEGETATION` WP22 | Heading | `T2-CAPTURE` WP6, `TERRAIN` WP6 |
+| D5 | Wet coverage and the water reflection are read at a point | `WATERS` | Left | `T2-CAPTURE` WP6 |
+| D6 | A reflected-only object and the mirror's contribution are identified | `SCENE-VIEWS` WP6 | Heading | `T2-CAPTURE` WP6, `SCENE-VIEWS` WP5 |
+| D7 | The Sun's depth and caster are identified on the main submission | `ATMOSPHERE` | Left | `T2-CAPTURE` WP6 |
+| D8 | Motion validity tells a still object from missing history | `APPLE-PRESENTATION` WP31 | Heading | `T2-CAPTURE` WP6, `APPLE-PRESENTATION` WP2 |
+| D9 | Timed passes are attributed to the system that owns them | `CREATOR` WP9 | Items | `GAME-SDK` WP85 |
+| D10 | Visible and rejected counts are returned by kind | `CULLING` WP5 | Heading | `COOKED-DRAW` WP10 |
 | D11 | A game reports each live allocation once, by product and owner, through staging and eviction | `CONTENT-LOOP` WP32 | Heading | `CONTENT-LOOP` WP13 |
 
 **Balance and autonomous playtests.**
@@ -5134,7 +5147,7 @@ existing heading already covered it (5).
 | F1 | A small animated head is cooked with its joints, named shape weights, correctives and clip channels, and evaluates as its source says | `ANIMATION` WP14 | Items | `ANIMATION` WP11 |
 | F2 | The animated head is drawn in motion on the Mac and in Chrome: eyelids, lips, jaw and silhouette | `ANIMATION` WP15 | Heading | `ANIMATION` WP14 |
 | F4 | Skin, wax and snow scatter light beneath their surface | `LIGHTING` WP7 | Heading that stood | `ANIMATION` WP15 |
-| F5 | Two actors sharing a material blink and wrinkle independently, with eye reflections | `COOKED-DRAW` | Left | `ANIMATION` WP15 |
+| F5 | Two actors sharing a material blink and wrinkle independently, with eye reflections | `COOKED-DRAW` WP12 | Heading | `ANIMATION` WP15 |
 | F6 | Hair guides follow a moving scalp, clear the ears and answer the wind | `ANIMATION` WP17 | Heading | `ANIMATION` WP15 |
 | F7 | A small human rig is cooked from its own sources and poses as they say: bind pose, rising from a chair, two planted steps and a gaze | `ANIMATION` WP13 | Items | `ANIMATION` WP11, `ANIMATION` WP8 |
 | F8 | A sleeve and hair are swapped on a paused actor and stay fitted through a head turn | `ANIMATION` WP18 | Heading | `ANIMATION` WP13 |
@@ -5151,10 +5164,10 @@ existing heading already covered it (5).
 | L2 | A crowded row of lamps, a rectangular light and a bright sign each light the scene once, within a cap | `LIGHTING` WP14 | Heading | `LIGHTING` WP8 |
 | L3 | Mist in a room is lit by the room (a held heading) | `ATMOSPHERE` WP32 | Heading that stood | `LIGHTING` WP8 |
 | L4 | Smooth surfaces on the Mac reflect by ray what the screen cannot supply | `LIGHTING` WP9 | Heading that stood | `LIGHTING` WP4, `RAY-TRACING` WP8 |
-| M1 | A layered material is authored through typed parameters and hooks, with wetness, a decal and weathering on one instance | `COOKED-DRAW` | Left | `COOKED-DRAW` WP4, `COOKED-DRAW` WP5, `GAME-SDK` WP76 |
-| M2 | Coated wood and brushed metal catch the light along their grain | `LIGHTING` WP15 | Heading | M1 (`COOKED-DRAW`, left) |
-| M3 | Cloth sheen, velvet and hair shade as cloth and hair | `LIGHTING` WP16 | Heading | M1 (`COOKED-DRAW`, left) |
-| M4 | Glass, a thin leaf and an iridescent sample pass and split light | `LIGHTING` WP17 | Heading | `LIGHTING` WP3, M1 (`COOKED-DRAW`, left) |
+| M1 | A layered material is authored through typed parameters and hooks, with wetness, a decal and weathering on one instance | `COOKED-DRAW` WP11 | Heading | `COOKED-DRAW` WP4, `COOKED-DRAW` WP5, `GAME-SDK` WP76 |
+| M2 | Coated wood and brushed metal catch the light along their grain | `LIGHTING` WP15 | Heading | `COOKED-DRAW` WP11 |
+| M3 | Cloth sheen, velvet and hair shade as cloth and hair | `LIGHTING` WP16 | Heading | `COOKED-DRAW` WP11 |
+| M4 | Glass, a thin leaf and an iridescent sample pass and split light | `LIGHTING` WP17 | Heading | `LIGHTING` WP3, `COOKED-DRAW` WP11 |
 | K1 | A follow camera gets through a doorway, shortens at a wall and recovers | `GAME-SDK` WP127 | Named in the design | `GAME-SDK` WP17, `SIM-3D` WP4 |
 | K2 | A game sequences a camera rail, a focus change, a cut and the return to the player | `GAME-SDK` WP128 | Named in the design | `GAME-SDK` WP62, `GAME-SDK` WP127 |
 | K3 | Camera effects and graphics settings | `GAME-SDK` WP118 | Heading that stood | `POST-PROCESS` WP6, `LIGHTING` WP6 |
@@ -5194,11 +5207,11 @@ existing heading already covered it (5).
 
 | Label | Outcome | Module and work package | State | After |
 |---|---|---|---|---|
-| S1 | Speech, effects and music run through named buses with gain, ducking and a filter | `AUDIO` | Left | `AUDIO` WP1, `AUDIO` WP5 |
-| S2 | A sound is muffled by a closed door and bends round an open one | `AUDIO` | Left | S1 (`AUDIO`, left), `SIM-3D` WP3 |
-| S3 | A passing source is placed in front or behind, with distance and Doppler | `AUDIO` | Left | S1 (`AUDIO`, left) |
-| S4 | A crowded encounter keeps speech clear by priority and virtual voices | `AUDIO` | Left | S1 (`AUDIO`, left), `AUDIO` WP6 |
-| S5 | A line is spoken with captions in the chosen language, and a missing recording falls back to text | `GAME-SDK` WP135 | Named in the design | S1 (`AUDIO`, left), U1 (`GAME-UI`, left) |
+| S1 | Speech, effects and music run through named buses with gain, ducking and a filter | `AUDIO` WP7 | Items | `AUDIO` WP1, `AUDIO` WP5 |
+| S2 | A sound is muffled by a closed door and bends round an open one | `AUDIO` WP8 | Heading | `AUDIO` WP7, `SIM-3D` WP3 |
+| S3 | A passing source is placed in front or behind, with distance and Doppler | `AUDIO` WP9 | Heading | `AUDIO` WP7 |
+| S4 | A crowded encounter keeps speech clear by priority and virtual voices | `AUDIO` WP10 | Heading | `AUDIO` WP7, `AUDIO` WP6 |
+| S5 | A line is spoken with captions in the chosen language, and a missing recording falls back to text | `GAME-SDK` WP135 | Named in the design | `AUDIO` WP7, `GAME-UI` WP10 |
 
 **3D games through the public SDK.**
 
@@ -5242,20 +5255,20 @@ existing heading already covered it (5).
 | H24 | A wall breaks where it is hit, and what loses its support falls | `DYNAMICS-3D` WP12 | Heading | `CONTENT-LOOP` WP25, `DYNAMICS-3D` WP7, `DYNAMICS-3D` WP8 |
 | H25 | A character walks through a broken wall and round its rubble, and a reloaded save blocks the same way | `GAME-SDK` WP140 | Named in the design | `DYNAMICS-3D` WP12, `DYNAMICS-3D` WP6 |
 | H26 | Seeded workshop trials find tunnelling, unstable rest and invalid states, and each replays from a marker | `PLAYTEST` WP9 | Heading | `DYNAMICS-3D` WP6, `DYNAMICS-3D` WP7, `DYNAMICS-3D` WP8, `PLAYTEST` WP1, `PLAY-REVIEW` WP2 |
-| H27 | A delayed two-player push on a jointed stack is corrected, and a player rejoins while a body sleeps | `SESSION` | Left | `DYNAMICS-3D` WP5, `DYNAMICS-3D` WP8, `SESSION` WP3 |
+| H27 | A delayed two-player push on a jointed stack is corrected, and a player rejoins while a body sleeps | `SESSION` WP11 | Heading | `DYNAMICS-3D` WP5, `DYNAMICS-3D` WP8, `SESSION` WP3 |
 | H28 | A falling character and broken pieces cross a region boundary and are there on return | `CONTENT-LOOP` WP31 | Heading | `GAME-SDK` WP139, `DYNAMICS-3D` WP12, `CONTENT-LOOP` WP17 |
 | H29 | A crate floats and tips on calm water and in a current | `WATERS` | Left | `DYNAMICS-3D` WP4, `WATERS` WP5 |
-| H30 | Physics is timed empty, asleep, in a pile and in dense joints at rising loads | `BENCHMARKS` WP8 | Heading | `PLAYTEST` WP9, H27 (`SESSION`, left) |
+| H30 | Physics is timed empty, asleep, in a pile and in dense joints at rising loads | `BENCHMARKS` WP8 | Heading | `PLAYTEST` WP9, `SESSION` WP11 |
 
 **Production and hardware.**
 
 | Label | Outcome | Module and work package | State | After |
 |---|---|---|---|---|
-| U1 | One layout resolves language, font fallback, right-to-left and scalable text | `GAME-UI` | Left | `GAME-UI` WP2, `GAME-UI` WP4 |
-| U2 | A controller is rebound, pulled out mid-choice and plugged back in on another seat | `GAME-SDK` WP136 | Named in the design | U1 (`GAME-UI`, left), `GAME-SDK` WP15, `GAME-SDK` WP49 |
+| U1 | One layout resolves language, font fallback, right-to-left and scalable text | `GAME-UI` WP10 | Heading | `GAME-UI` WP2, `GAME-UI` WP4 |
+| U2 | A controller is rebound, pulled out mid-choice and plugged back in on another seat | `GAME-SDK` WP136 | Named in the design | `GAME-UI` WP10, `GAME-SDK` WP15, `GAME-SDK` WP49 |
 | U3 | An old save loads after an asset was renamed, and a save that cannot load is kept | `GAME-SDK` WP137 | Named in the design | `GAME-SDK` WP13, `GAME-SDK` WP48 |
 | U4 | An optional content pack updates by what changed, survives an interrupted transfer and rolls back | `CONTENT-LOOP` WP28 | Heading | `CONTENT-LOOP` WP12, `CONTENT-LOOP` WP27 |
-| U5 | A crash or a lost device leaves a local report with the last committed tick | `HOST` | Left | `PLAY-REVIEW` WP1 |
+| U5 | A crash or a lost device leaves a local report with the last committed tick | `HOST` WP6 | Heading | `PLAY-REVIEW` WP1 |
 | U6 | One route is compared on Apple tile, portable Metal and Chrome, through heat and low memory | `BENCHMARKS` WP6 | Heading | `GAME-SDK` WP123, `APPLE-PRESENTATION` WP11 |
 | U7 | A game picks a graphics preset the device can afford and shows the choice | `GAME-SDK` WP138 | Named in the design | `BENCHMARKS` WP6, `GAME-SDK` WP27 |
 
@@ -5273,10 +5286,10 @@ existing heading already covered it (5).
 | Label | Outcome | Module and work package | State | After |
 |---|---|---|---|---|
 | Q1 | The Journey: a walk from a forest river to a ridge and back through changed weather | `GAME-SDK` WP143 | Named in the design | `GAME-SDK` WP123, `GAME-SDK` WP126, `CONTENT-LOOP` WP29, `PLAY-REVIEW` WP8 |
-| Q2 | The Tavern: in from the rain, a door shut, past fire, cloth, wet wood and glass | `GAME-SDK` WP144 | Named in the design | `GAME-SDK` WP130, `LIGHTING` WP8, `ATMOSPHERE` WP32, M1 (`COOKED-DRAW`, left), `LIGHTING` WP16, `LIGHTING` WP17, S2 (`AUDIO`, left), E1 (`PARTICLES`, left) |
+| Q2 | The Tavern: in from the rain, a door shut, past fire, cloth, wet wood and glass | `GAME-SDK` WP144 | Named in the design | `GAME-SDK` WP130, `LIGHTING` WP8, `ATMOSPHERE` WP32, `COOKED-DRAW` WP11, `LIGHTING` WP16, `LIGHTING` WP17, `AUDIO` WP8, E1 (`PARTICLES`, left) |
 | Q3 | The Adventurer: a climb, a reach, a swim, a fall down steps and getting up in a doorway | `GAME-SDK` WP145 | Named in the design | `GAME-SDK` WP129, `GAME-SDK` WP133, `GAME-SDK` WP128, `PLAY-REVIEW` WP8, `GAME-SDK` WP139 |
 | Q4 | The Workshop: a crate on a hung platform, a load swung through a wall and a fast ball at the stack | `GAME-SDK` WP146 | Named in the design | `DYNAMICS-3D` WP9, `DYNAMICS-3D` WP8, `DEFORMABLES` WP2, `GAME-SDK` WP140, `PLAYTEST` WP9 |
-| Q5 | The Battlefield: hundreds through a choke point under fire, with a delayed peer | `GAME-SDK` WP147 | Named in the design | `GAME-SDK` WP132, `PLAYTEST` WP7, `GAME-SDK` WP134, S4 (`AUDIO`, left), `NPC` WP6, `GAME-SDK` WP14, `ANIMATION` WP16, `GAME-SDK` WP140, H27 (`SESSION`, left) |
+| Q5 | The Battlefield: hundreds through a choke point under fire, with a delayed peer | `GAME-SDK` WP147 | Named in the design | `GAME-SDK` WP132, `PLAYTEST` WP7, `GAME-SDK` WP134, `AUDIO` WP10, `NPC` WP6, `GAME-SDK` WP14, `ANIMATION` WP16, `GAME-SDK` WP140, `SESSION` WP11 |
 Seven labels were placed in a different module from the brief's draft, each for a reason of ownership or
 order. **H10, H11 and H2** (the 3D body calls, the workshop and a carried crate) are `DYNAMICS-3D`'s and
 **H22** is `DEFORMABLES`', built through the SDK under [ruling 3](#seam-rulings-for-track-15), as `SIM-2D`
@@ -5372,6 +5385,42 @@ agent's bake commands) is `LIGHT-BAKING`'s, in its own folder of the tool.
 | **Takes, markers and variants** | `PLAY-REVIEW` → designers, agents, `PLAYTEST`, `BENCHMARKS`, `LIGHTING` | [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md#mechanisms) |
 | **Scenarios, trials and sweep reports; the course** | `PLAYTEST` → agents, `PLAY-REVIEW`, `BENCHMARKS` | [PLAYTEST](PLAYTEST/DESIGN.md#mechanisms) |
 | **Benchmark records** | `BENCHMARKS` → every module, the owner | [BENCHMARKS](BENCHMARKS/DESIGN.md#mechanisms) |
+| **Named buses and playback** | `AUDIO` → `GAME-SDK` WP135, WP144 and WP147 | C11, [AUDIO](AUDIO/DESIGN.md#named-buses-wp7) |
+| **Localised prompts** | `GAME-UI` → `GAME-SDK` WP135 and WP136 | C11, [GAME-UI](GAME-UI/DESIGN.md#localised-prompts-wp10) |
+| **Local failure report** | `HOST` reads build and take identities from `PLAY-REVIEW` when present | [HOST](HOST/DESIGN.md#local-failure-report-wp6) |
+| **Confirmed physical state** | `DYNAMICS-3D` → `SESSION` → `BENCHMARKS` WP8 and `GAME-SDK` WP147 | C03, [SESSION](SESSION/DESIGN.md#a-delayed-push-and-a-sleeping-rejoin-wp11) |
+| **Layered surface edits and face detail** | `COOKED-DRAW` reads `ANIMATION` weights and supplies the material inputs to `LIGHTING` WP15–WP17 | C08, [COOKED-DRAW](COOKED-DRAW/DESIGN.md#editing-a-layered-material-wp11) |
+
+### Observations for the parked SDK packages
+
+Decision 10 keeps the existing game SDK, dev link and game rules authoritative. Rulings 1, 6 and 7
+apply throughout. On Mac and hardware Chrome opt in before submission. Use the same session, device
+generation, submission, view and drawn publication for every join. Preserve stage, units, validity
+and reason for a missing sample. Freeze bounded records before reuse and reject stale callbacks.
+Use the actual winning sample and the submitted draw decisions. No observer advances the world,
+listener or history. Compare lag, retained bytes and work on and off on the same generated scene.
+No extra stamps, allocation scans, readbacks or waits when off. Costs alone never request images.
+
+- **Frame ownership.** [T2-CAPTURE WP6](T2-CAPTURE/DESIGN.md#submitted-depth-and-identity-wp6)
+  supplies D1. Before writing items, settle the attachment and depth lifetime on both renderer paths with
+  the graph and draw owners. D2–D4, D6 and D8 supply their own records against that key. D5 and D7
+  wait for clearance. D10 reads D2's decisions. D11 owns distinct allocation accounting.
+- **Timing ownership.** As an addition to [track 8 ruling 20](#seam-rulings-for-track-8),
+  [CREATOR WP9](CREATOR/DESIGN.md#system-costs-wp9) may carry owner sets from pass declarations
+  through `thrum-render`'s timing feed (shared with APPLE-TILE and APPLE-PRESENTATION). Keep the
+  existing timing contract and draw work intact. CREATOR supplies the common cost calculation
+  and profiler rows. No edits to held producers. Resolve overlapping files with their owners before
+  building. Report unavailable attribution explicitly.
+
+These are future links for the planner at release. Keep all five SDK packages parked. Recheck
+the walk WP73, replay WP77 and full producer coverage for WP94–WP96 before linking them.
+
+| GAME-SDK consumer | Release checks and future links |
+|---|---|
+| WP94 | D1–D8 from T2-CAPTURE WP6, COOKED-DRAW WP10, TERRAIN WP6, VEGETATION WP22, held WATERS D5, SCENE-VIEWS WP6, held ATMOSPHERE D7 and APPLE-PRESENTATION WP31 |
+| WP95 | WP94, VEGETATION WP22 (D4) and ATMOSPHERE D7 |
+| WP96 | COOKED-DRAW WP7 and WP10, TERRAIN WP6, VEGETATION WP22, CREATOR WP9, CULLING WP5 and CONTENT-LOOP WP32 (texture totals, D2–D4 and D9–D11) |
+| WP81 and WP82 | Preserve their separate edit and invalidation gates. Neither follows automatically from the observations |
 
 ### Roadmap only: the creation tools (track 15)
 
@@ -5399,19 +5448,24 @@ and each stage is the owner's to start.
 
 ### Left for a later planner (track 15)
 
-Twenty-four labels belong to fifteen modules whose folders this change did not write in. Each row of
-[the coverage table](#where-each-candidate-goes-track-15) names its module. The lead starts a planner for
-a module when its turn comes.
+Seven outcomes still lack an ID under [ruling 6](#seam-rulings-for-track-15). The lead must
+clear the affected work with the water, air and weather session before a planner allocates IDs.
+The prerequisites below alone cannot lift a hold.
 
-- **Held for the Codex session on water, air and weather** (ruling 6): `WATERS` (D5, H29), `PARTICLES` (E1
-  to E4) and `ATMOSPHERE` (D7, and L3 on the held heading WP32).
-- **The missing 3D observations**, which the brief says to "keep parked until the full producer contracts
-  are covered": `T2-CAPTURE` (D1), `COOKED-DRAW` (D2), `TERRAIN` (D3), `VEGETATION` (D4), `SCENE-VIEWS` (D6),
-  `APPLE-PRESENTATION` (D8), `CREATOR` (D9) and `CULLING` (D10), with D5 and D7 above and D11, which has a
-  heading in `CONTENT-LOOP`. When they are planned, D1 to D8 join `GAME-SDK` WP94's `depends_on`, D4 and D7
-  WP95's, and D2 to D4 and D9 to D11 WP96's.
-- **Finished or busy modules with later work**: `AUDIO` (S1 to S4), `GAME-UI` (U1), `HOST` (U5), `SESSION`
-  (H27) and `COOKED-DRAW` (M1 and F5 as well as D2). `VEGETATION` has a work package in review.
+| Owner | Labels without IDs | Trigger after clearance |
+|---|---|---|
+| `WATERS` | D5, H29 | Attach wet coverage and reflection to T2-CAPTURE WP6. Plan buoyancy after DYNAMICS-3D WP4 and WATERS WP5 |
+| `PARTICLES` | E1–E4 | Plan E1 on WP1 and WP2, then E2, E3 and E4 against that emitter |
+| `ATMOSPHERE` | D7 | Agree the Sun path files and attach caster and depth to T2-CAPTURE WP6's main submission |
+
+L3 already has the held `ATMOSPHERE` WP32 heading. It and `POST-PROCESS` WP4–WP6 still require
+the lead's release. [SDK observation dependencies](#observations-for-the-parked-sdk-packages) remain
+planning links only. The new headings follow existing queues, including `VEGETATION` WP20.
+In COOKED-DRAW the three headings have independent inputs. Schedule whichever is ready first
+when writing items, without making face shading or layered edits wait for picking.
+Before writing items, settle the font product for U1 and use the actual take, joint, hook and pose
+interfaces for U5, H27, M1 and F5 respectively. No new public SDK spelling is approved here.
+
 - **`GAME-SDK` WP35**: the SDK's words for reading a clip's marks are a heading. `ANIMATION` WP7 and WP20
   and `GAME-SDK` WP134 wait on it.
 - **Devices that are not here**: a physical iPhone and iPad, Windows and Linux desktops and Android are
@@ -6480,3 +6534,5 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-20 Returned `SIM-2D` WP13 to the build queue on the lead's task, now that WP10's trial and WP11 and WP12 are Done. [Seam ruling 5](#the-second-batch-from-all-three-games) no longer parks it: the 2D body names are settled in [`GAME-SDK`'s entry](GAME-SDK/DESIGN.md#rigid-bodies-in-2d), a control function that takes its `Body2d` joins the rows of its control table that are not run ahead, and what each call must do is in [`SIM-2D`'s design](SIM-2D/DESIGN.md#through-the-sdk-wp13). No module, row of the module table or interface between modules changed.
 - 2026-12-20 [Exact baselines](#ruling-on-the-shared-receiver-light) gained a ruling on the shared receiver light, on the lead's task after `exact-images` failed twice on `3155ad0f2`. Commit `33d0b7320` moved the end of the opaque forward fragment into one shared function, and Metal compiles the new shape to slightly different arithmetic. `APPLE-TILE` WP19 refreshes the sets that moved. No interface between modules changed.
 - 2026-12-20 Added [track 15](#track-15-creative-development-and-first-class-3d-physics) from the owner's words as the lead gave them: "Ok fold this all into the orchestrator plan". It applies decisions 10 to 13 of the vision and scope document (`82cb0fc78`) and brings in the reviewed brief, `docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md`. Six new modules, rows 55 to 60: `DYNAMICS-3D`, `DEFORMABLES`, `LIGHT-BAKING`, `PLAY-REVIEW`, `PLAYTEST` and `BENCHMARKS`. All 132 of the brief's engine candidates have a module in [the coverage table](#where-each-candidate-goes-track-15): 16 work packages have items, 65 are headings with fixed IDs, 27 are named with fixed IDs in `GAME-SDK`'s design because its plan file is at its size limit, and 24 are left with fifteen modules whose folders were not written in. `SIM-3D` gains WP7 ahead of WP6, `ANIMATION` WP12 to WP14 ahead of WP5, `CONTENT-LOOP` WP25 and WP26 ahead of WP23, and `GAME-SDK` WP119 and WP120 after WP115. Owner decisions 38, 44, 87 and 89 are amended in the owner's words and 92 to 99 added. C03, C05 and C08 gained lines. The ten creation-tools trials are roadmap only and `CREATION-TOOLS` is not a module. No item, proof or `depends_on` of an existing work package changed, no hold was lifted, and nothing was written in the folders track 14's ruling 7 holds.
+
+- 2026-12-20 Continued [track 15](#where-each-candidate-goes-track-15) for “Ok fold this all into the orchestrator plan”. Of 24 labels left, 17 gained IDs in twelve modules. AUDIO WP7 and CREATOR WP9 have items. Fifteen gained headings. Seven await clearance under ruling 6. No earlier work package, hold or creation trial changed.

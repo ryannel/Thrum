@@ -348,3 +348,5 @@
   On the Mac CPU, a resource-only change at an admitted stationary tick corrected one predicted branch.
   The replay matched an independent calculation and the crowd isolation regression passed.
   [Checks and ownership trace](../../../.orchestrate/evidence/SESSION/WP10/README.md)
+
+- 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). H27 → WP11. Headings only.

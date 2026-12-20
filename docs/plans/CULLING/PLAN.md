@@ -78,3 +78,5 @@ THRUM_REQUIRE_GPU=1 cargo test --locked --offline --release -p v1-game --test fi
 
 Record both named passes, the pixel-comparison and draw-count summaries, and the concurrent workload.
 This is the existing long test. The reviewer can use this run alongside the change to the wait.
+
+## WP5 Read visible and rejected counts by kind and culling path

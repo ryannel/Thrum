@@ -610,3 +610,14 @@ with [the module list](../ARCHITECTURE.md#who-judges-frame-cadence).
 | Does Occlusion win on realistic meshes at 1080p on this Mac? | WP2's paired rows |
 | Which of the five registered reference sets does the coverage output move? | WP3.10's record |
 | What does the coverage output cost on the valley? | WP3.13's paired rows, and its investigation if a tripwire is crossed |
+
+## Decisions by kind (WP5)
+
+Track 15 D10 follows COOKED-DRAW WP10. Freeze the selected path and reason with the submitted
+candidate lists. Reuse per-stage counters. Join delayed results by submission before reporting
+candidates = kept + rejected within each kind and view. Keep instances, meshlets, transition copies,
+main, caster and secondary lists distinct. Take tile and cell decisions from their owners when supplied.
+Compare a fixed generated view with visible, off-camera and occluded instances against Direct,
+matching final visible identities while accounting for overdraw. Direct retains actual CPU tests and
+marks bypassed GPU stages inapplicable. A failed readback has a reason and cannot become a zero.
+Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).

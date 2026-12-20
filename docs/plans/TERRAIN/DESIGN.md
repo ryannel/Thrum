@@ -194,3 +194,13 @@ above.
 For each package, sample the bank and ridge on the same recorded walk on native Mac and hardware Chrome. Retain the build, target recipe, render extent and concurrent load with whole-frame times, visible tile counts by selected level, submitted triangles, material samples per terrain shading path and uploaded bytes. Before preload, enumerate the pinned resident set for that package and target and compute its expected logical bytes from product dimensions, formats and counts, including tile levels, shared products counted once and simultaneous decode/upload staging. Record expected resident and staging bytes separately. Compare the measured peak on the same accounting basis and reconcile the difference by allocation. A second resident copy must show up as excess bytes. Missing measurements or a performance collapse fail the tripwire. SHOWCASE WP17 qualifies full-display refresh. High-speed streaming stays with CONTENT-LOOP WP10.
 
 The bounded route and existing cooked mesh path favour fixed tiles. Epic documents per-component LOD and authoring linear landscape features. [Landscape documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/landscape-manage-mode-in-unreal-engine)
+
+## Picking across a seam (WP6)
+
+Track 15 D3 joins T2-CAPTURE WP6's winning sample to WP5's frozen selection. Retain the tile, page
+generation, level, stitched face, surface and final normal with the primitive code. In the four-tile
+fold inspect both sides of the seam before and after a detail switch and a restitch. Match the drawn
+triangle, including a face absent at fine collision detail. A missing page or replaced generation cannot
+borrow a hit. Return per-view tile decisions and distinct resident allocation keys and bytes, including
+retained levels. Use selection deltas, avoiding a scan of all pages.
+Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).

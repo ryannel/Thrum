@@ -707,3 +707,38 @@ to set. Both default to none, every existing `CookedMaterial` literal and hook k
 bytes it drew, and a cooked scene with no transmission composes no closure text. `SkinnedPlacement` and
 `FoliageBatch` draws carry the values as they carry occlusion. This module's work packages WP6 and WP4 do not
 change. The plant families take the closure in a `VEGETATION` work package a later planner writes.
+
+## Submitted placements (WP10)
+
+Track 15 D2 follows T2-CAPTURE WP6. Carry the winning primitive through draw compaction into that
+submission's identity picture. Index its immutable table by compact code, resolving to author placement,
+source and product hashes, mesh, representation, tier or fallback, surface and final world normal.
+Preserve the submitted generation through retirement. Swap draw slots between two differently transformed
+placements of one mesh, hide one behind a cutout and evict it. Check the visible primitive on Mac and
+Chrome and reject an old table on the next submission. Reference shared geometry by allocation identity
+once, even across views. Keep WP7 texture bytes separate. Supply meshlet decisions by submission to
+CULLING WP5 and allocation keys for CONTENT-LOOP WP32. Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+
+## Editing a layered material (WP11)
+
+Track 15 M1, after WP4, WP5 and GAME-SDK WP76. Try typed values in two generated scenes before
+freezing the interface. An ordered procedural stack evaluates the existing surface hook over authored inputs
+and instance overrides. Blend weathering, a masked scuff decal and wetness into the surface before C08,
+preserving WP4's hook order and applying live weather only once. Wetness here is a material parameter. It needs no water simulation or bake.
+Prepare and validate changed layers off the draw path. Publish only a complete revision at a frame
+boundary and retain the prior one for undo. Share unchanged textures and pipelines. Count changed bytes
+and variants, with no stack work on an ordinary surface.
+
+Reload one of two placements sharing the base. Inspect submitted values, masks and order with each
+layer alone and together at grazing and normal angles. A bad type or rejected hook keeps the last
+appearance and reports the cause. Undo restores the prior revision. LIGHTING WP15–WP17 use this input.
+
+## Face details (WP12)
+
+Track 15 F5 takes ANIMATION WP15's evaluated shape weights and deformed normals in the same frame.
+Sample optional wrinkle maps by those weights per actor and use the current view and light query
+for the eye reflection. Keep textures shared and update only changed actor values. Alternate blinks
+on two generated heads sharing a material, turn the camera, seek backward and return to neutral.
+Inspect the reflection moving with the view, creases relaxing and the untouched face staying still.
+With companions absent, report the missing detail and retain the base GLB appearance and cost.
+No external character tool, extra pose writer or lighting bake.

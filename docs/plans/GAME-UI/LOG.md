@@ -256,3 +256,5 @@
   `ui_style` tests, unstyled paint byte-identical to dc8b7adfd's, and the outside game's readings on Metal
   and in hardware Chrome. Probably true, not measured: the larger font costs no frame time.
   [Notes and evidence](../../../.orchestrate/evidence/GAME-UI/WP7/NOTES.md)
+
+- 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). U1 → WP10. Headings only.

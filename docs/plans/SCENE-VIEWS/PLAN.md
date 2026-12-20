@@ -57,3 +57,5 @@ Follow [ruling 6](../ARCHITECTURE.md#seam-rulings-for-scene-views) and [Sun laye
 Compare upload data with the final caster matrices and viewport sizes in the renderer's CPU tests.
 The [ANIMATION handoff](../../../.orchestrate/evidence/ANIMATION/WP3/shadow-fit.md) explains the ordering.
 ANIMATION WP3 tests the herd separately.
+
+## WP6 Identify a reflected object outside the main view and its contribution

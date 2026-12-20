@@ -151,3 +151,5 @@ Run the same cooked-stage load proof with both cache patches present and again w
 patch. Put the removal steps in
 [the pin provenance](../../provenance/APPLE-PRESENTATION.md). Exercise the release notice with a
 known-positive case while the live release is still outside Thrum's control.
+
+## WP31 Tell a still surface from missing motion history after a cut

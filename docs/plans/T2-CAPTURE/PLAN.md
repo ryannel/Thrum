@@ -56,3 +56,5 @@ passing runs. [The design](DESIGN.md#capture-verdict-tests-under-builder-load-wp
 deliberate controls from the cost of exercising them. Keep the suite in xtask's ordinary discovery. Record the
 suite duration and load before and after the change using the targeted unittest run. Use those observations
 to report the cost removed without making elapsed seconds a correctness assertion.
+
+## WP6 Keep depth and identity with the submitted view across resize, discard and loss

@@ -8665,15 +8665,14 @@ Measure retained bytes, observation cost and report lag with the same trace on a
   show the selections actually made, including CPU tile and plant tests. Mark bypassed GPU lists
   inapplicable. A missing readback has a reason. Neither state is a measured zero.
 
-**Provider requests before WP96 can start.** These identify missing evidence for the lead to plan
-across modules. They make no change here to the shared frame timing feed or provider interfaces. The one
-change to the feed is WP85's, each pass's begin and end, under
+**Provider requests before WP96 can start.** The [track 15 producers](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages)
+own these additions. CREATOR WP9 supplies attribution over the endpoints WP85 added under
 [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8).
 [What has landed of each](#what-the-3d-observations-wait-for-wp94-to-wp96) was checked on 19 December 2026.
 
 | Owner | What the existing observations lack |
 |---|---|
-| Frame runtime (APPLE-TILE timing feed) and CREATOR | PassTiming publishes durations, and each pass's begin and end once WP85 has built [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8). Preserve system ownership through completion, including fused work and coverage. Expose measured host scopes and pending depth where available. CREATOR projects exclusive, shared and missing costs into the existing profiler rows. |
+| Frame runtime (APPLE-TILE timing feed) and CREATOR | The timing feed supplies durations and endpoints under [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8). Preserve system ownership through completion, including fused work and coverage. Expose measured host scopes and pending depth where available. CREATOR projects exclusive, shared and missing costs into the existing profiler rows. |
 | CONTENT-LOOP and COOKED-DRAW | Extend committed mesh and detail accounting to distinct allocations across generations, promoting needed draw-probe texture and instance totals to supported observations. Associate delayed meshlet counts with the actual submission. |
 | TERRAIN and VEGETATION | Identify terrain allocations and tile decisions, and plant cell and instance decisions per view alongside existing foliage and transition totals. |
 | CULLING | Reuse FrameSample camera counts for active and drawn. Supply missing per-kind attribution and distinguish bypass from failed collection. |
@@ -9892,18 +9891,19 @@ and says its author was not recorded. It is never given a neighbour's.
 
 ### What the 3D observations wait for (WP94 to WP96)
 
-Checked against the code on 19 December 2026. Each also waits on this module's own walk and measured
+Code checked on 19 December 2026, producer IDs updated on 20 December. Each also waits on this module's own walk and measured
 replay, WP73 and WP77, and on the 3D scene they draw.
 
 | Observation | Landed | Still needed, and from whom | Planned |
 |---|---|---|---|
-| Frame costs on the walk (WP96) | Pass durations by name and category with not-run, unmeasured and cleared passes and the timed span; host time for tick, extract, upload and encode; three ordered delayed timing reports (`APPLE-PRESENTATION` WP21); camera culling counts with their mode and the reason it was selected; the drawn content's generation and manifest hash (`CONTENT-LOOP` WP6) | A system owner for each pass, fused work included, from the frame timing feed, and `CREATOR`'s rows for exclusive, shared and missing cost. Distinct allocations by owner for meshes, terrain and instances (`CONTENT-LOOP`, `COOKED-DRAW`, `TERRAIN`). Tile and plant decisions for each view (`TERRAIN`, `VEGETATION`). Culled counts by kind (`CULLING`) | Each pass's begin and end, which this module's WP85 adds to the feed under [seam ruling 20](../ARCHITECTURE.md#seam-rulings-for-track-8). `COOKED-DRAW` WP7, the sampled texture total, which WP96 names in `depends_on`. Nothing else |
-| Layers of a 3D frame (WP94) | Submitted colour stages with session, submission and device generation (`T2-CAPTURE`); render extent, output scale and jitter phase on every frame sample; the ground selection reader (`TERRAIN` WP5); Sun cascade coverage and texel size for the main and mirror views (`SCENE-VIEWS` WP5) | Depth and identity readbacks tied to the submitted frame through discard, resize and device loss (`T2-CAPTURE`). Visible identity, surface and normal outputs (`COOKED-DRAW`, `TERRAIN`, `VEGETATION`). Wet coverage and reflection contributions (`WATERS`, `SCENE-VIEWS`). Motion validity (`APPLE-PRESENTATION`) | Nothing |
-| A valley pixel and the close join (WP95) | What WP94 has | WP94 itself. Submitted primitive, detail and wind records for one instance, with pinned selection (`VEGETATION`). Sun depth, caster identity and coverage tied to the main submission (`T2-CAPTURE`, `ATMOSPHERE`) | Nothing |
+| Frame costs on the walk (WP96) | Pass durations by name and category with not-run, unmeasured and cleared passes and the timed span; host time for tick, extract, upload and encode; three ordered delayed timing reports (`APPLE-PRESENTATION` WP21); camera culling counts with their mode and the reason it was selected; the drawn content's generation and manifest hash (`CONTENT-LOOP` WP6) | A system owner for each pass, fused work included, from the frame timing feed, and `CREATOR`'s rows for exclusive, shared and missing cost. Distinct allocations by owner for meshes, terrain and instances (`CONTENT-LOOP`, `COOKED-DRAW`, `TERRAIN`). Tile and plant decisions for each view (`TERRAIN`, `VEGETATION`). Culled counts by kind (`CULLING`) | Keep `COOKED-DRAW` WP7 and WP85's endpoints. Link `COOKED-DRAW` WP10, `TERRAIN` WP6, `VEGETATION` WP22, `CREATOR` WP9, `CULLING` WP5 and `CONTENT-LOOP` WP32 before release |
+| Layers of a 3D frame (WP94) | Submitted colour stages with session, submission and device generation (`T2-CAPTURE`); render extent, output scale and jitter phase on every frame sample; the ground selection reader (`TERRAIN` WP5); Sun cascade coverage and texel size for the main and mirror views (`SCENE-VIEWS` WP5) | Depth and identity readbacks tied to the submitted frame through discard, resize and device loss (`T2-CAPTURE`). Visible identity, surface and normal outputs (`COOKED-DRAW`, `TERRAIN`, `VEGETATION`). Wet coverage and reflection contributions (`WATERS`, `SCENE-VIEWS`). Motion validity (`APPLE-PRESENTATION`) | `T2-CAPTURE` WP6, `COOKED-DRAW` WP10, `TERRAIN` WP6, `VEGETATION` WP22, `SCENE-VIEWS` WP6 and `APPLE-PRESENTATION` WP31. Still held without IDs are D5 and D7 |
+| A valley pixel and the close join (WP95) | What WP94 has | WP94 itself. Submitted primitive, detail and wind records for one instance, with pinned selection (`VEGETATION`). Sun depth, caster identity and coverage tied to the main submission (`T2-CAPTURE`, `ATMOSPHERE`) | WP94, `VEGETATION` WP22 and held D7 |
 
-The three stay parked, each with these needs as its reason. They reopen, with a `depends_on` on each
-provider's work package, when a planner for the whole project has planned those deliveries. This module's
-planner cannot write another module's work packages.
+Keep all three parked. At release recheck the full producer contracts and add each cross-module
+`depends_on` under [track 15](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+WP96 uses CREATOR's attribution and CONTENT-LOOP's unique allocation totals, retaining reasons for
+missing measurements. A heading alone does not clear a dependency.
 
 ## What the story-led 2D game asked for (WP99 to WP102)
 
@@ -10570,8 +10570,8 @@ to WP147.
 | WP122, WP123, WP126, WP129 to WP132 | Starters: a first-person walk, the outdoor scene, an open world, third person, architecture, a physical car, strategy | WP4, WP16 and WP17 here, then each one's own inputs in [the coverage table](../ARCHITECTURE.md#where-each-candidate-goes-track-15) |
 | WP124 | The 2D stack's marked failure replayed with the friction changed | `SIM-2D` WP13, `PLAY-REVIEW` WP2 |
 | WP127, WP128 | A follow camera that gets through a doorway; a sequenced camera | WP17 and WP62 here, `SIM-3D` WP4 |
-| WP133 to WP135 | Traversal by ladder and swimming; effects and sound fired once from events; spoken lines with captions | `ANIMATION` WP20, [WP35's marks](#the-work-packages), and `PARTICLES`, `AUDIO` and `GAME-UI` work no planner has written |
-| WP136 to WP138 | Rebinding and reconnecting a controller; a save migrated across a rename; a graphics preset chosen for the device | WP48 and WP49 here, `BENCHMARKS` WP6 |
+| WP133 to WP135 | Traversal by ladder and swimming; effects and sound fired once from events; spoken lines with captions | `ANIMATION` WP20, [WP35's marks](#the-work-packages), held `PARTICLES` E3 and E4, `AUDIO` WP7 and `GAME-UI` WP10 |
+| WP136 to WP138 | Rebinding and reconnecting a controller; a save migrated across a rename; a graphics preset chosen for the device | WP48 and WP49 here, `GAME-UI` WP10 for WP136, `BENCHMARKS` WP6 |
 | WP139, WP140 | Getting up from a ragdoll; walking through a broken wall | `ANIMATION` WP16, `DYNAMICS-3D` WP6 and WP12, `SIM-3D` WP8 |
 | WP141, WP142 | A settlement partly baked; a wall broken while a bake is pending | `LIGHT-BAKING` WP6, `BENCHMARKS` WP7 |
 | WP143 to WP147 | The five proving scenes: the Journey, the Tavern, the Adventurer, the Workshop and the Battlefield | Each scene's inputs in the coverage table. They collect proofs across modules and no one builder builds their features |
@@ -10579,5 +10579,5 @@ to WP147.
 WP134 and `ANIMATION` WP20 both need the SDK's words for reading a clip's marks, which WP35 builds. A
 planner gives WP35 its items before either is scheduled.
 
-`WP81`, `WP82` and `WP94` to `WP96` stay parked, with their reasons. Track 15 names the eleven deliveries
-they wait for (the brief's D1 to D11) and their owners, and plans none of them.
+`WP81`, `WP82` and `WP94` to `WP96` stay parked, with their reasons. [Track 15](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages)
+maps the producers for WP94–WP96. WP81 and WP82 retain their own edit and invalidation gates.

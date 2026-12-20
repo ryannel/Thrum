@@ -189,3 +189,5 @@
   by deadline is theirs to make or authorise.
   [Diagnosis](../../../.orchestrate/evidence/COOKED-DRAW/cooked-island-flake-diagnosis.md)
 - 2026-12-20 Planner, from the owner's words of that day ("Let's get GI in now and just start fleshing out and polishing up Thrum"): [ruling 4 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14) lets `LIGHTING` WP3 add a transmission amount and colour to a cooked placement and to `CookedSurface`, by the route material occlusion took. No work package or item of this module changed. [Design](DESIGN.md#transmission-on-cooked-surfaces-lighting-wp3-seam)
+
+- 2026-12-20 Owner, via the lead, “Ok fold this all into the orchestrator plan” (track 15, decisions 10–13). D2 → WP10. M1 → WP11. F5 → WP12. Headings only.

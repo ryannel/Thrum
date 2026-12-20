@@ -43,4 +43,4 @@ Brief label I13. After `BENCHMARKS` WP3, `CONTENT-LOOP` WP30, `PLAY-REVIEW` WP7.
 
 ## WP8 Physics is timed empty, asleep, in a pile and in dense joints at rising loads
 
-Brief label H30. After `PLAYTEST` WP9, H27 (`SESSION`, left).
+Brief label H30. After `PLAYTEST` WP9, `SESSION` WP11.
