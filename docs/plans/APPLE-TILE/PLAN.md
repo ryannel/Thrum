@@ -112,6 +112,8 @@ their exact-reference disposition and give SHOWCASE the shipping revision.
 
 ## WP19 The exact-image check on main passes again, with references that follow the shared receiver light
 
-`exact-images` fails on main until this lands, so every later image change there is hidden behind it: prove
-the reversed build, with all of `33d0b7320`'s renderer changes reversed, before replacing anything. Change
-no renderer, water, air, weather or display file. [Refresh and its limit](DESIGN.md#following-the-shared-receiver-light-wp19)
+Before replacing anything, verify the old references with all of `2a54df887` reversed and all of
+`33d0b7320`'s `crates/thrum-render/src` changes reversed. With only `2a54df887` reversed, verify that
+the claimed revision's images still match exactly. Both builds are scratch. Refresh from the claimed
+revision alone. Leave renderer, water, air, weather and display files out of the landing.
+[Refresh and its limit](DESIGN.md#following-the-shared-receiver-light-wp19)

@@ -641,20 +641,27 @@ stays and WP19 refreshes the references, as the owner's planned refresh.
 **What is known.** On both recipes' SDR routes, 43 pixels of the approach checkpoint and one or two pixels
 of each other checkpoint differ. In scene-linear storage most are single pixels one binary16 step apart,
 and 50 pixels on dune crests of the approach checkpoint change by up to 13%. Sample and exposure identities
-are equal. The Sun and night stills, the letterbox files, `apple_tile_m2` and the four Chrome sets are
-unmeasured, because the verifier stops at its first failing comparison.
+are equal.
 
-**What WP19 absorbs.** Only that commit's change. Main has taken render commits since, and a failing first
-comparison hides whatever they changed. So WP19 draws its candidate twice: from the claimed revision, and
-from the reversed build, which is the claimed revision with `33d0b7320`'s `crates/thrum-render/src` changes
-reversed and nothing else changed. The reversal takes back all of the commit's renderer changes, not only
-the move into `opaque_radiance`: the contact-light return, the open-contact early return and the submerged
-Sun path go back with it. Only the whole reversal is shown to reproduce the references; undoing the
-contact-light return alone still leaves 57 changed scene-linear pixels on the approach checkpoint. The reversed build must
-pass the full verifier against the references as they stand before WP19. On `3155ad0f2` it reproduces all
-five checkpoints of the portable SDR route, and the reversal still applies cleanly at `617ccf644`. If the
-reversed build fails a comparison, another commit moved the picture: record the set, the sample and the
-commit range in the log and end `BLOCKED`, replacing nothing. The reversed build is scratch and never lands.
+The later commit `2a54df887` skips unreachable blocker radii on the last Sun cascade. With the old forward
+fragment it moved 14 approach SDR pixels on each recipe. With the shared receiver light the approach SDR
+frame still matched `3155ad0f2` byte for byte on `a12c7e7d6`. Matching pixel counts elsewhere cannot prove
+byte equality, and the four Chrome sets were unmeasured on that revision.
+[Builder's comparisons](../../../.orchestrate/evidence/APPLE-TILE/WP19/README.md)
+
+**What WP19 absorbs.** Only the effect of `33d0b7320`'s changes under `crates/thrum-render/src`. Hold the
+Sun optimization out of both sides of that comparison, then check its effect with shared receiver light
+in place. Use two scratch builds from the same claimed revision. Neither reversal lands.
+
+| Build | Only changes from the claimed revision | Required result on both native matrices and all four Chrome sets |
+|---|---|---|
+| Reversed build | Reverse all of `2a54df887` and all of `33d0b7320` under `crates/thrum-render/src` | Full verifier passes against the pre-WP19 references |
+| Control | Reverse only `2a54df887` in full | Every sample matches the claimed revision byte for byte under the existing comparisons |
+
+The reversed build takes back the contact-light return, the open-contact early return and the submerged
+Sun path along with the move into `opaque_radiance`. The control keeps all four. This isolates the one
+change the ruling allows. Record both comparisons before replacing anything. If either comparison differs,
+log the set, sample and commit range and end `BLOCKED` without replacing any references.
 
 **The refresh.** Pair samples by [WP17's identity rules](#reviewing-the-exit-sun-references-wp17). No
 identity field and none of the eight exposure words may change in a replaced file. Regenerate only the sets
