@@ -575,13 +575,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - A game maker makes a scene night with one line and a lamp with one component: lamps a rule lights, a flicker, a flash and a glow that stays bright, on the Mac and in Chrome, taught by a chapter of the book (RENDER-2D WP13): Not Started · [plan](RENDER-2D/PLAN.md)
-- A game gives its interface text a colour, an opacity, an alignment and no panel, so a story line fades in over the scene (GAME-UI WP7): Ready for Review · [plan](GAME-UI/PLAN.md)
 - A camera that follows shows what it follows in every picture: in a test, a shot, an MCP picture and a trace (GAME-SDK WP103): Ready for Review · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - Plants keep their range across render-scale changes and blend detail continuously (VEGETATION WP19): Not Started · [plan](VEGETATION/PLAN.md)
 
 ### Recently done
 
+- A game gives its interface text a colour, an opacity, an alignment and no panel, so a story line fades in over the scene (GAME-UI WP7), 20 Dec · [review](../../.orchestrate/evidence/GAME-UI/WP7-review.md)
 - Dappled sunlight under a canopy stays continuous across centimetre steps and turns on Mac and Chrome (VEGETATION WP21), 20 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP21-review.md)
 - A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew (RENDER-2D WP12), 20 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP12-review.md)
 - Branches stay in view as the eye passes the plant (VEGETATION WP11), 20 Dec
@@ -717,7 +717,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP13 of 17 · Not Started |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
-| 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, text in a game's own style and font, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6; GAME-SDK WP100 for WP8 and WP9, and RENDER-2D WP13 for WP9 | WP7 of 9 · Ready for Review |
+| 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, text in a game's own style and font, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6; GAME-SDK WP100 for WP8 and WP9, and RENDER-2D WP13 for WP9 | Waiting: On Dependency, GAME-SDK:WP100 |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors | Done 24 Nov |
 | 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | Done 13 Dec |
