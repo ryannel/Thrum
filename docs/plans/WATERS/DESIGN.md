@@ -1999,6 +1999,37 @@ body in ID order, counted and reported.
 **Where bodies are integrated.** In the game. The engine owns the query and the wake source; the example scene
 owns hydrostatics, drag, thrust and the rigid-body step, as game code, until Thrum has a physics owner.
 
+#### Displacement from the loaded shell
+
+A boat's painted stripe has no role in the force law. One outward-wound shell
+describes the launch for drawing and for loading. The reusable
+`thrum_water_model::DisplacementCurve` prepares displaced volume V(h) in local
+metres. With Y up, the flux of (0, y − h, 0) through the submerged shell gives
+the enclosed volume. The cap at h contributes zero. Integrate the positive
+depth of each triangle analytically, including the two partial cuts. Reject
+open edges, inconsistent winding, non-finite coordinates and decreasing volume.
+The author still supplies a simple solid.
+
+Use 256 vertical intervals. Linearly interpolate the two adjacent volume
+samples and integrate that same segment for potential energy. Preparation
+costs 257 values and prefix integrals per hull, about 4 KiB plus temporary
+triangles and the edge check. Sampling a station has constant cost, independent
+of the number of hull triangles. Solve for V = mass / density once. The
+local slope A is the waterplane area, so the damping scale uses V/A. The
+first moment of depth is the integral of volume. Dividing by V locates the
+upright centre of buoyancy below the waterline.
+
+At 3,600 kg and the interaction solver's 1,025 kg/m³ the launch needs
+3.5122 m³. That places still water 0.378 m above the station origins and
+0.838 m above the keel datum. The former 0.52 m offset enclosed 4.4915 m³.
+The game shares the normalized immersed volume equally between the six
+stations at their respective heads, and uses the same fraction for wetted
+drag up to its cap. Righting uses the loaded vertical arm. The inertia box
+uses the keel and deck, independent of the waterline. The mooring float
+retains a constant-area spring. The station model approximates pitch and
+roll. It does not integrate a new tilted polyhedron or solve planing lift
+at every tick.
+
 #### Craft contact in a head sea (WP31)
 
 Each of the craft's six stations feels vertical drag from the difference between the speed of the

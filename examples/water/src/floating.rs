@@ -15,6 +15,7 @@ pub use scene::{
     CraftAndFloats, FloatingScene, OPTICS_COST_CASTER, WakeDemo, WakeView, WhitewaterDemo, build,
     build_optics_arm, build_paired, build_wake, build_wake_paired,
 };
+use section::load::CRAFT;
 use std::time::Duration;
 use thrum_sea_model::{LongWaves, Spectrum};
 use thrum_water::query::{BodyAnswers, BodyQuery, QueryMailbox, QueryPoint};
@@ -23,7 +24,6 @@ use thrum_water_model::{Field, Surface};
 const GRAVITY: f64 = 9.80665;
 const SAMPLES: usize = 6;
 const STATION_WEIGHT: f64 = 1.0 / 6.0;
-const MAX_LIFT: f64 = 3.5 * GRAVITY * STATION_WEIGHT;
 
 /// Appearance and waterplane of an example body.
 #[derive(Clone, Copy, Debug)]
@@ -45,15 +45,42 @@ impl Hull {
     /// Distance below the hydrostatic station that still has wetted hull area.
     pub fn keel_depth(self) -> f64 {
         match self {
-            Self::Craft => 0.46,
+            Self::Craft => f64::from(section::KEEL),
             Self::Float => 0.1,
         }
     }
 
     fn dimensions(self) -> (f64, f64, f64) {
         match self {
-            Self::Craft => (2.6, 0.87, 0.52),
+            Self::Craft => (2.6, 0.87, CRAFT.level),
             Self::Float => (0.40, 0.40, 0.33),
+        }
+    }
+
+    // Each station carries an equal share of the immersed hull. Load
+    // and work are normalized by the displaced volume at rest.
+    fn head(self) -> f64 {
+        match self {
+            Self::Craft => CRAFT.head,
+            Self::Float => self.dimensions().2,
+        }
+    }
+
+    fn lift(self, immersion: f64) -> f64 {
+        match self {
+            Self::Craft => CRAFT.lift(immersion),
+            Self::Float => (immersion / self.head()).clamp(0., 3.5),
+        }
+    }
+
+    fn work(self, immersion: f64) -> f64 {
+        match self {
+            Self::Craft => CRAFT.work(immersion),
+            Self::Float => {
+                let h = immersion.max(0.);
+                let spring = h.min(3.5 * self.head());
+                0.5 * spring.powi(2) / self.head() + 3.5 * (h - spring)
+            }
         }
     }
 
@@ -72,7 +99,7 @@ pub struct Body {
     pub id: u32,
     /// Hull whose waterplane and weight displace water.
     pub hull: Hull,
-    /// World-space origin at the bottom of the buoyant columns.
+    /// World-space body datum at the six station origins.
     pub position: DVec3,
     /// Proper rotation from the hull to the world.
     pub rotation: DQuat,
@@ -141,7 +168,7 @@ impl Body {
         }
     }
 
-    /// The displacement implied by the waterplane loading at equilibrium.
+    /// Equilibrium waterline above the station origins, in metres.
     pub fn draft(&self) -> f64 {
         self.hull.dimensions().2
     }
@@ -174,10 +201,14 @@ impl Body {
 
     fn inertia(&self) -> DVec3 {
         let (length, width, draft) = self.hull.dimensions();
+        let half_height = match self.hull {
+            Hull::Craft => 0.5 * f64::from(section::DECK + section::KEEL),
+            Hull::Float => draft,
+        };
         DVec3::new(
-            width * width + draft * draft,
+            width * width + half_height * half_height,
             length * length + width * width,
-            length * length + draft * draft,
+            length * length + half_height * half_height,
         ) / 3.0
     }
 
@@ -197,14 +228,8 @@ impl Body {
 
     fn energy_at_stations(&self, mut height: impl FnMut(usize) -> f64) -> f64 {
         let omega = self.rotation.conjugate() * self.angular;
-        let stiffness = GRAVITY * STATION_WEIGHT / self.draft();
-        let spring_limit = MAX_LIFT / stiffness;
         let hydrostatic: f64 = (0..SAMPLES)
-            .map(|i| {
-                let immersion = (height(i) - self.station(i).y).max(0.0);
-                let spring = immersion.min(spring_limit);
-                0.5 * stiffness * spring.powi(2) + MAX_LIFT * (immersion - spring)
-            })
+            .map(|i| GRAVITY * STATION_WEIGHT * self.hull.work(height(i) - self.station(i).y))
             .sum();
         GRAVITY * self.position.y
             + self
@@ -234,9 +259,9 @@ impl Body {
         mut water: impl FnMut(usize, DVec3) -> (Surface, Option<f64>),
     ) -> Work {
         let (_, _, draft) = self.hull.dimensions();
-        let stiffness = GRAVITY * STATION_WEIGHT / draft;
-        let damping = 2.05 * (GRAVITY / draft).sqrt() * STATION_WEIGHT;
-        let waterline_speed_limit = 2.0 * (GRAVITY * draft).sqrt();
+        let head = self.hull.head();
+        let damping = 2.05 * (GRAVITY / head).sqrt() * STATION_WEIGHT;
+        let waterline_speed_limit = 2.0 * (GRAVITY * head).sqrt();
         let keel = self.hull.keel_depth();
         let forward = self.rotation * DVec3::X;
         let mut force = -GRAVITY * DVec3::Y;
@@ -279,13 +304,14 @@ impl Body {
                     };
                     // A submerged station has finite displacement and wetted area.
                     // Bound the impulse of a broken-up short crest on a small hull.
-                    let lift = (stiffness * immersion).clamp(0.0, MAX_LIFT);
+                    let fraction = self.hull.lift(immersion);
+                    let lift = GRAVITY * STATION_WEIGHT * fraction;
                     buoyancy += lift;
                     // The wetted keel can drag down on a rising hull as long
                     // as the waterline still crosses some of it.
                     let wetted = (1.0 + immersion / keel).clamp(0.0, 1.0);
                     let vertical_drag = damping * wetted * (waterline_rate - v.y);
-                    let displacement = (immersion / draft).clamp(0.0, 1.5);
+                    let displacement = fraction.min(1.5);
                     let relative = (flow - v).with_y(0.0);
                     let along = relative.dot(forward.with_y(0.0)) * forward.with_y(0.0);
                     let drag = match self.hull {
@@ -316,7 +342,7 @@ impl Body {
             // of mass. The keel also resists roll when the hull is in contact
             // with the water. Both moments disappear when it leaves the water.
             let up = self.rotation * DVec3::Y;
-            torque += (draft * 0.5 * buoyancy) * up.cross(DVec3::Y);
+            torque += (CRAFT.buoyancy_height * buoyancy) * up.cross(DVec3::Y);
             let roll_rate = self.angular.dot(forward);
             let support = (buoyancy / GRAVITY).min(1.0);
             torque -= forward * (2.5 * inertia.x * support * roll_rate);
@@ -488,6 +514,38 @@ fn advance_fleet(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_launch_carries_its_mass_at_the_drawn_displacement() {
+        let water = Surface {
+            wet: true,
+            ..Surface::default()
+        };
+        let mut boat = Body::new(1, Hull::Craft, [0.; 2], 0., 0.);
+        // Independent clipped tetrahedra on this shell, with the original
+        // keel fan and sheer. The loaded volume is 3.512195 m³.
+        assert!((boat.draft() - 0.378_005).abs() < 1e-5);
+        assert!((boat.hull.head() - 3.512_195 / 6.612_37).abs() < 0.001);
+        assert!(CRAFT.lift(0.52) > 1.27);
+        assert!(CRAFT.lift(-0.2) > 0. && CRAFT.lift(-boat.hull.keel_depth()) < 1e-10);
+        let dt = 1. / 60.;
+        boat.advance(dt, |_, _| (water, None));
+        assert!(boat.velocity.length() < 1e-10 && boat.angular.length() < 1e-10);
+        // Vertical work must use the same displaced volume, even while
+        // the water level is crossing the bottom of the former springs.
+        for h in [-0.32, 0., 0.22, 0.64, 1.05] {
+            let at = |dy| {
+                let mut trial = boat;
+                trial.position.y = -h + dy;
+                trial.mechanical_energy(|_| 0.)
+            };
+            let gradient = (at(1e-6) - at(-1e-6)) / 2e-6;
+            boat.position.y = -h;
+            let mut probe = boat;
+            probe.advance(dt, |_, _| (water, None));
+            assert!((gradient + probe.water_reaction - GRAVITY).abs() < 1e-6);
+        }
+    }
 
     #[test]
     fn only_a_driven_submerged_shaft_posts_its_actual_thrust() {

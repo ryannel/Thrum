@@ -1,4 +1,8 @@
-//! The launch section, shared by its air displacement and its mesh.
+//! One launch section for air, water displacement and drawing.
+pub(super) mod load;
+pub(super) mod shell;
+pub(super) const KEEL: f32 = 0.46;
+
 use super::{Body, Hull};
 use glam::DVec3;
 use thrum_cloud_model::AirMotion;
@@ -96,9 +100,9 @@ mod tests {
     fn air_meets_the_projected_bow_before_midships() {
         let front = Front::underway();
         // Fine vertical strips through the waterplane, sheer and cabin
-        // give 2.89 m² centred 1.56 m ahead and 1.38 m above the datum.
-        assert!((std::f64::consts::PI * front.radius.powi(2) - 2.89).abs() < 0.02);
-        let expected = DVec3::new(1.56, 1.38, 0.);
+        // give 3.14145 m² centred 1.60 m ahead and 1.30 m above the datum.
+        assert!((std::f64::consts::PI * front.radius.powi(2) - 3.141_45).abs() < 0.02);
+        let expected = DVec3::new(1.60, 1.30, 0.);
         assert!(front.local.distance(expected) < 0.02);
         let mut a = Body::new(4, Hull::Craft, [-2., 4.], 0., 0.);
         let mut b = a;
@@ -106,7 +110,7 @@ mod tests {
         b.position += DVec3::new(0.1, 0., -0.1);
         let turning = front.sweep(&a, &b);
         assert!(DVec3::from_array(turning.from).distance(a.position + expected) < 0.02);
-        let across = b.position + DVec3::new(0., 1.38, -1.56);
+        let across = b.position + DVec3::new(0., 1.30, -1.60);
         assert!(DVec3::from_array(turning.to).distance(across) < 0.02);
         a.position.x += 1.;
         let next = front.sweep(&b, &a);

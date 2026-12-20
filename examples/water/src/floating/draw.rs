@@ -95,7 +95,7 @@ impl Draw {
             opaque,
             visible_count,
             float_scale: 1.0,
-            craft_draft: 0.46,
+            craft_draft: super::section::KEEL,
             reflected: false,
             shadow_bounds: None,
         }

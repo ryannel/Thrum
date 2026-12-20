@@ -3,7 +3,7 @@
 mod radiation;
 
 use super::{Body, CraftAndFloats, Hull, foam_contact};
-use crate::floating::section::Front;
+use crate::floating::section::{DECK, Front};
 use glam::DVec3;
 use thrum_cloud_model::AirMotion;
 use thrum_water::{foam, interaction};
@@ -84,10 +84,12 @@ impl Launch {
             let t = f64::from(alpha);
             let position = last.position.lerp(now.position, t);
             let attitude = last.rotation.slerp(now.rotation, t);
+            // The bracket is fixed 59 cm above the deck datum.
+            let eye = f64::from(DECK) + 0.59;
             let mount = if i == 0 {
-                DVec3::new(-1.30, now.draft() + 1.35, -1.20)
+                DVec3::new(-1.30, eye, -1.20)
             } else {
-                DVec3::new(1.35, now.draft() + 1.35, 1.08)
+                DVec3::new(1.35, eye, 1.08)
             };
             (position + attitude * mount).as_vec3().to_array()
         }

@@ -3160,6 +3160,7 @@ water-scene	floating::dock::tap::tests::falling_sections_carry_the_emitted_flow_
 water-scene	floating::scene::launch::radiation::tests::motion_drives_trim_and_reaches_the_other_hull_in_either_order	cpu	workspace	examples/water/src/floating/scene/launch/radiation.rs
 water-scene	floating::scene::launch::radiation::tests::resting_displacement_is_excluded_and_a_reseek_clears_radiation	cpu	workspace	examples/water/src/floating/scene/launch/radiation.rs
 water-scene	floating::tests::only_a_driven_submerged_shaft_posts_its_actual_thrust	cpu	workspace	examples/water/src/floating.rs
+water-scene	floating::tests::the_launch_carries_its_mass_at_the_drawn_displacement	cpu	workspace	examples/water/src/floating.rs
 water-scene	island::dive::tests::high_lake_startup_shelters_every_band_except_the_authored_trade_short_modes	cpu	workspace	examples/water/src/island/dive/tests.rs
 water-scene	island::dive::tests::high_lake_trade_and_strong_keep_the_basis_and_select_distinct_powers	cpu	workspace	examples/water/src/island/dive/tests.rs
 water-scene	island::rain_yard::tests::yard_fills_and_parts_with_stable_map_identity	cpu	workspace	examples/water/src/island/rain_yard.rs
@@ -4016,6 +4017,9 @@ water-scene	shore::reef::tests::only_a_contact_inside_the_survey_can_launch_a_je
 water-scene	shore::reef::tests::reef_inputs_use_physical_units_on_native_and_web	cpu	workspace	examples/water/src/shore/reef.rs
 water-scene	shore::wind::tests::short_waves_keep_the_phase_lattice_and_integrated_slope	cpu	workspace	examples/water/src/shore/wind.rs
 thrum-water-model	surf::projection::tests::trimmed_breaker_keeps_every_crossing_and_the_same_highest_branch	cpu	workspace	crates/thrum-water-model/src/surf/projection/tests.rs
+thrum-water-model	displacement::tests::reject_invalid_loads_and_shells	cpu	workspace	crates/thrum-water-model/src/displacement.rs
+thrum-water-model	displacement::tests::sloping_tetrahedron_recovers_cubic_volume	cpu	workspace	crates/thrum-water-model/src/displacement.rs
+thrum-water-model	displacement::tests::v_bottom_load_and_work_follow_the_submerged_section	cpu	workspace	crates/thrum-water-model/src/displacement.rs
 thrum-water	records::recovery::tests::coherent_reconstruction_preserves_the_full_tensor_during_renewal	cpu	workspace	crates/thrum-water/src/records/recovery.rs
 thrum-water	records::recovery::tests::cubic_power_matches_subtexel_wave_sampling	cpu	workspace	crates/thrum-water/src/records/recovery.rs
 thrum-water	surf::cavity::tests::a_fold_keeps_air_beneath_the_lip_and_liquid_below_the_floor	cpu	workspace	crates/thrum-water/src/surf/cavity.rs

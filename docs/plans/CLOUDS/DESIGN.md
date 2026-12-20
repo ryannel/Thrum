@@ -4887,12 +4887,12 @@ waterplane and drag power to the lake. The same pose endpoints drive the
 view and sweep the projected front of the launch through the air.
 
 For the powered crossing, approximate the incident direction by the bow
-axis. Integrate the projected area from the loaded stripe up to the sheer
+axis. Integrate the projected area from the loaded waterline up to the sheer
 at each pair of narrowing offsets. Include the rake of the stem. Above
 that contour add the casings, closed windscreen and roof, excluding their
 overlap with the bow. Preserve the frontal area and first moments with
-one equivalent disk, about 2.89 m² centred 1.56 m ahead of the origin,
-1.38 m above the hydrostatic stations. The fixed section is prepared once.
+one equivalent disk, about 3.141 m² centred 1.60 m ahead of the origin,
+1.30 m above the hydrostatic stations. The fixed section is prepared once.
 Rotating the arm with each endpoint includes the bow's swing during a
 turn. Treating the hull centre as the point of first contact was about a
 third of a second late at 4.7 m/s. The air frame still owns relative travel,
@@ -4910,7 +4910,8 @@ The camera stands in the shallows looking along the wake.
 At each endpoint, publish the vertical water reaction once over a rectangular
 waterplane. Centre it on the launch, use the transom arm and working half beam
 (2.43 and 0.82 m), and spread each edge by a unit-integral tent. Its standard
-deviation is the immersed depth to the keel (0.52 + 0.46 m). This approximates
+deviation is the immersed depth to the keel, 0.378 + 0.46 m at this
+[load](../WATERS/DESIGN.md#displacement-from-the-loaded-shell). This approximates
 the loss of short pressure waves with depth and preserves the total force.
 The interaction solver evolves H = η + P/(ρg) for this load. Its static
 depression is already excluded. Neither rendering nor the asking body's query

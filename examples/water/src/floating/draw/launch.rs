@@ -3,7 +3,10 @@
 mod pilot;
 mod rails;
 use super::{Vertex, cap, dock_mesh::block, strip, triangle};
-use crate::floating::section::{DECK, OFFSETS, rake_at, sheer};
+use crate::floating::section::{
+    DECK, OFFSETS, sheer,
+    shell::{self, COUNT, Ring},
+};
 use glam::{Vec3, vec3};
 pub(super) use pilot::panes;
 use rails::tube;
@@ -20,26 +23,12 @@ const METAL: [f32; 3] = [-0.46, 0.45, 0.42];
 const GLASS: [f32; 3] = [0.016, 0.039, -0.05];
 const BRASS: [f32; 3] = [-0.52, 0.31, 0.097];
 
-const COUNT: usize = OFFSETS.len() * 2 - 1;
-fn station(i: usize) -> (f32, f32) {
-    let (x, w) = OFFSETS[if i < OFFSETS.len() {
-        OFFSETS.len() - 1 - i
-    } else {
-        i - OFFSETS.len()
-    }];
-    (x, if i < OFFSETS.len() { w } else { -w })
-}
-fn level(y: f32, width: f32, rake: f32) -> [Vec3; COUNT] {
-    std::array::from_fn(|i| {
-        let (x, w) = station(i);
-        vec3(rake_at(x, rake), y + sheer(x), w * width)
-    })
-}
 // Average the port and starboard runs separately. The transom corners,
 // stem and changes of section around the chine retain hard normals.
-fn topsides(out: &mut Vec<Vertex>, bottom: &[Vec3; COUNT], top: &[Vec3; COUNT], colour: [f32; 3]) {
+fn topsides(out: &mut Vec<Vertex>, pair: &[Ring; 2], colour: [f32; 3]) {
     let start = out.len();
-    strip(out, *bottom, *top, colour);
+    shell::side(pair, |p| triangle(out, p, colour));
+    let [bottom, top] = pair;
     let face = |i: usize| {
         let j = (i + 1) % COUNT;
         let across = bottom[j] + top[j] - bottom[i] - top[i];
@@ -64,44 +53,29 @@ fn topsides(out: &mut Vec<Vertex>, bottom: &[Vec3; COUNT], top: &[Vec3; COUNT], 
 }
 
 pub(super) fn craft(out: &mut Vec<Vertex>, draft: f32) {
-    let mut lower = level(-draft, 0.21, 1.3);
-    let mut underside = lower;
-    underside.reverse();
-    cap(out, underside, INK);
-    for (y, width, rake, c) in [
-        (-draft * 0.55, 0.51, 0.98, INK),
-        (0.18, 0.81, 0.56, [0.14, 0.038, 0.021]),
-        (0.45, 0.94, 0.34, [0.18, 0.048, 0.024]),
-        (0.5, 0.953, crate::floating::section::STRIPE_RAKE, BRIGHT),
-        (0.72, 0.995, 0.22, STRAKE),
-        (0.76, 1.005, 0.21, [0.013, 0.112, 0.135]),
-        (1.103, 1.018, 0.06, STRAKE),
-        (1.135, 1.018, 0.054, [0.72, 0.51, 0.21]),
-        (1.15, 1.018, 0.054, STRAKE),
-        (1.20, 1.04, 0.03, INK),
-        (DECK - 0.045, 1.04, 0.0, COAMING),
-        (DECK, 1.01, 0.0, WOOD),
-    ] {
-        let upper = level(y, width, rake);
-        topsides(out, &lower, &upper, c);
-        lower = upper;
+    let rows = shell::rings(draft);
+    shell::bottom(&rows[0], |p| triangle(out, p, INK));
+    let paint = [
+        INK,
+        [0.14, 0.038, 0.021],
+        [0.18, 0.048, 0.024],
+        BRIGHT,
+        STRAKE,
+        [0.013, 0.112, 0.135],
+        STRAKE,
+        [0.72, 0.51, 0.21],
+        STRAKE,
+        INK,
+        COAMING,
+        WOOD,
+    ];
+    for (pair, colour) in rows.array_windows().zip(paint) {
+        topsides(out, pair, colour);
     }
-    deck(out, &lower);
+    shell::deck(&rows[rows.len() - 1], |p| triangle(out, p, WOOD));
     pilot::cabin(out);
     handrails(out);
     fittings(out);
-}
-
-fn deck(out: &mut Vec<Vertex>, edge: &[Vec3; COUNT]) {
-    // Follow the sheer across the boat. A fan from the stem leaves the
-    // middle of a curved deck at the wrong height.
-    let board = |i: usize| if i == 0 { edge[0] } else { edge[COUNT - i] };
-    for i in 1..OFFSETS.len() {
-        triangle(out, [edge[i - 1], board(i), edge[i]], WOOD);
-        if i > 1 {
-            triangle(out, [edge[i - 1], board(i - 1), board(i)], WOOD);
-        }
-    }
 }
 
 fn handrails(out: &mut Vec<Vertex>) {

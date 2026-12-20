@@ -13,7 +13,6 @@ const BINS: usize = ORDER as usize;
 const SPAN: f64 = 64.;
 const STEP: f64 = TAU / SPAN;
 const GRAVITY: f64 = 9.81;
-const DENSITY: f64 = 1025.;
 
 pub(super) fn plane(body: &Body) -> Waterplane {
     let load = super::super::pressure(body);
@@ -91,7 +90,11 @@ impl Projection {
         let area = sinc(x * load.half_extent[0]) * sinc(z * load.half_extent[1]);
         // Pair conjugates. Omit DC so a load cannot change the lake level.
         self.origin.at(i, j)
-            * (2. * load.force / (DENSITY * GRAVITY * SPAN * SPAN) * area * edge * edge)
+            * (2. * load.force
+                / (f64::from(thrum_water::interaction::DENSITY) * GRAVITY * SPAN * SPAN)
+                * area
+                * edge
+                * edge)
     }
 }
 

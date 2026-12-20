@@ -4,6 +4,7 @@ mod bed;
 mod compartment;
 mod conformance;
 mod cut;
+mod displacement;
 mod fall;
 mod fall_bank;
 mod flow;
@@ -25,6 +26,7 @@ pub use compartment::slosh::{CylindricalSlosh, RectangularSlosh, SurfaceTransfer
 pub use compartment::{Compartment, Exchange, Opening};
 pub use conformance::{Conformance, Provider, compare};
 pub use cut::{Column, CutConfig, Sheet, SheetPoint, WholeCut, cut, highest_triangle};
+pub use displacement::{Displacement, DisplacementCurve};
 pub use fall::{
     Below, Births, Fall, FallSegment, GRAVITY, Impulse, PathPoint, PatternLoop, Plunge,
     PlungeProfile, SheetPattern, SheetProfile, SheetSample, WATER_DENSITY, loop_ticks,
