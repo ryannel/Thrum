@@ -210,7 +210,7 @@
     {
       "id": "WP11",
       "name": "Branches stay in view as the eye passes the plant",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",

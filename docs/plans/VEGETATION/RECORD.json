@@ -451,6 +451,39 @@
         "by": "plan",
         "task": "A foliage defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round",
         "at": "2026-12-13T22:57:02Z"
+      },
+      "ready_for_review": {
+        "commit": "124dc215cd5006342a39d3f3a8bfa0140c629f44",
+        "checked": "124dc215cd5006342a39d3f3a8bfa0140c629f44",
+        "at": "2026-12-20T00:17:46Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 2320,
+          "cached": 385297,
+          "output": 1222,
+          "cost_usd": 4.362956,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 2320,
+          "cached": 385297,
+          "output": 1222,
+          "cost_usd": 4.362956,
+          "turns": 1
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "124dc215cd5006342a39d3f3a8bfa0140c629f44",
+        "checked": "124dc215cd5006342a39d3f3a8bfa0140c629f44",
+        "at": "2026-12-20T00:17:46Z"
       }
     },
     "WP12": {
