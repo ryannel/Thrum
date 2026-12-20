@@ -23,6 +23,12 @@
 use std::marker::PhantomData;
 
 mod sealed {
+    /// Only the four shader field types are shader values.
+    ///
+    /// ```
+    /// fn takes<T: thrum::ShaderValue>(_: T) {}
+    /// takes(1.0_f32);
+    /// ```
     pub trait Sealed {}
     impl Sealed for f32 {}
     impl Sealed for [f32; 2] {}
@@ -38,9 +44,25 @@ mod sealed {
 /// ```
 pub trait ShaderValue: Copy + sealed::Sealed + 'static {
     /// How many `f32`s the field holds.
+    ///
+    /// ```
+    /// assert_eq!(<f32 as thrum::ShaderValue>::COMPONENTS, 1);
+    /// ```
     const COMPONENTS: u8;
+    /// The value as four `f32`s, the unused ones zero.
+    ///
+    /// ```
+    /// use thrum::ShaderValue;
+    /// assert_eq!([1.0_f32, 2.0].to_components(), [1.0, 2.0, 0.0, 0.0]);
+    /// ```
     #[doc(hidden)]
     fn to_components(self) -> [f32; 4];
+    /// The value from its first `COMPONENTS` of four `f32`s.
+    ///
+    /// ```
+    /// use thrum::ShaderValue;
+    /// assert_eq!(<[f32; 2]>::from_components([1.0, 2.0, 3.0, 4.0]), [1.0, 2.0]);
+    /// ```
     #[doc(hidden)]
     fn from_components(components: [f32; 4]) -> Self;
 }
