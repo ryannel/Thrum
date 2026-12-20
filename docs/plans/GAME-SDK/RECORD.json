@@ -6475,7 +6475,34 @@
     },
     "WP117": {
       "definitions": "906f6f7debae6687f2ee08e30e4c1f62dee2f92f419014f78fbc29b2425dbf20",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "90fd97c66df4ca88904d09eb6cac68593572b691",
+          "review": ".orchestrate/evidence/GAME-SDK/WP117-review.md",
+          "items": {
+            "WP117.1": "pass",
+            "WP117.2": "pass"
+          },
+          "summary": "WP117 passes. The fix is one flag that the trace sets before its own picture after the tick. `settle`, the one function that settles the camera, reads it, and it skips only WP103's landing for pictures with no screen time. So a trace of a recording that drew pictures leaves the camera where the recording's last picture put it, and a trace of a recording with no pictures still lands it. I re-ran both checks from this commit. Both pass. With the fix removed, the guard test fails exactly where it should, and the outside game's four Metal pictures are centred on the figure.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 91386,
+            "cached": 2571680,
+            "output": 17753,
+            "cost_usd": 1.600204,
+            "turns": 1
+          },
+          "at": "2026-12-20T07:50:32Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Main regression. The workspace-tests main check fails on ea706ce3b twice in a row, deterministically (it passed on dc8b7",
@@ -6507,6 +6534,13 @@
           "cost_usd": 1.507518,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "90fd97c66df4ca88904d09eb6cac68593572b691",
+        "review": ".orchestrate/evidence/GAME-SDK/WP117-review.md",
+        "checked": "d453ce00f378fa803e188c002ceece9b0d21c9d3",
+        "at": "2026-12-20T07:50:32Z"
       }
     }
   },

@@ -2367,7 +2367,7 @@
     {
       "id": "WP117",
       "name": "A trace of a run that drew pictures shows the camera where its last picture left it, and a following camera is still on its target in a test, a shot, an MCP picture and a windowless trace",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Talos causal input tracing and deterministic replay debugging, as WP91 took them: a trace shows what the traced tick changed on screen, and no camera move the run never showed. Godot's Camera2D and Unity's Cinemachine, as WP103 took them: a following camera is on its target in the first frame.",
       "items": [
         {
@@ -2378,8 +2378,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP117/README.md#wp1171-windowless-tests",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP117-review.md"
         },
         {
           "id": "WP117.2",
@@ -2389,8 +2389,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP117/README.md#wp1172-outside-game-offscreen-metal",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP117-review.md"
         }
       ],
       "failed_reviews": 0,
