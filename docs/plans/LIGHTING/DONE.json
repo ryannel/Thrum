@@ -81,7 +81,7 @@
         "RAY-TRACING:WP8",
         "RAY-TRACING:WP10"
       ],
-      "quality_bar": "Indirect light as Fortnite shows it with Lumen on, and as Avatar: Frontiers of Pandora shows it under canopy and indoors: a room is lit by the light that comes through its openings, shade outdoors is filled by the sky it can see, and nothing glows through a wall or pulses.",
+      "quality_bar": "Indirect light at the scale of a room, as Fortnite shows it with Lumen on and Avatar: Frontiers of Pandora shows it under canopy and indoors: a room is lit by the light that comes through its openings, shade outdoors is filled by the sky it can see, and nothing glows through a wall or pulses. The fine per-pixel detail of Lumen's final gather is not part of this bar.",
       "items": [
         {
           "id": "WP2.1",
@@ -271,7 +271,7 @@
       "depends_on": [
         "RAY-TRACING:WP11"
       ],
-      "quality_bar": "The same room and courtyard as on the Mac, by the bar of WP2: Fortnite with Lumen on and Avatar: Frontiers of Pandora indoors and under canopy.",
+      "quality_bar": "The same room and courtyard as on the Mac, by the bar of WP2: indirect light at the scale of a room, as Fortnite with Lumen on and Avatar: Frontiers of Pandora show it indoors and under canopy, without the fine per-pixel detail of Lumen's final gather.",
       "items": [
         {
           "id": "WP5.1",

@@ -5,7 +5,8 @@ through thin things. [Design](DESIGN.md) · [done-when file](DONE.json), which o
 [log](LOG.md) · [module list](../ARCHITECTURE.md#track-14-lighting-and-the-camera-as-one-design)
 
 Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff),
-[Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselines) and
+[Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselines),
+[the occlusion loss](DESIGN.md#where-the-query-sits-in-the-light-step-and-the-occlusion-loss) and
 [the seam rulings for track 14](../ARCHITECTURE.md#seam-rulings-for-track-14).
 
 ## Open for the user
@@ -19,26 +20,33 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP1 Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome
 
+Waits on the lead's build hold `crossing-frame`:
+[the reason](DESIGN.md#files-shared-with-the-codex-session-and-the-hold-on-wp1).
+
 Creates [the lighting example](DESIGN.md#proof-and-builder-handoff). The gather is `ATMOSPHERE`'s pass, edited
 under ruling 1: `synthetic/screen_occlusion` and its history show how occlusion is filtered and how the next
-frame's light step reads it. `ATMOSPHERE` WP14.2's test shows how a preparation failure is injected. Build on a
-`main` that has the Codex session's filmic response, which changes `crates/thrum-app/src/sky.rs`.
+frame's light step reads it. `ATMOSPHERE` WP14.2's test shows how a preparation failure is injected. The bounce
+joins `AmbientResponse.indirect` and never its `loss`.
 
 ## WP2 A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac
 
 The hit's indirect term is edited in `RAY-TRACING`'s `raytrace/hit_radiance.wgsl` under ruling 2, and nothing
-else of that module's. `WATERS` is not a caller yet, so no water reference moves. Majercik and others'
-[2021 paper](https://jcgt.org/published/0010/02/01/) covers probe relocation, states and scrolling grids.
+else of that module's. The far field replaces the environment's diffuse product inside the one environment
+evaluation, so `AmbientResponse`'s two values read the same probes. `WATERS` is not a caller yet, so no water
+reference moves. Majercik and others' [2021 paper](https://jcgt.org/published/0010/02/01/) covers probe
+relocation, states and scrolling grids.
 
 ## WP3 Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome
 
 `CookedSurface.occlusion` and `MeshPlacement::occlusion` (`CREATOR` WP7) show the route a cooked surface's
-value takes to the light step. No plant family changes here.
+value takes to the light step. No plant family changes here. `opaque_radiance` keeps its parameters, because
+the water example's shaders call it.
 
 ## WP4 Wet ground, polished floors and smooth metal mirror the scene around them, on the Mac and in Chrome
 
 Wet the ground through the renderer's existing wetness provider, read only. Nothing under `crates/thrum-water`
-or `examples/water` is edited: those files are held by the Codex session.
+or `examples/water` is edited: those files are held by the Codex session. A reflection hit takes no occlusion
+loss.
 
 ## WP5 The room is lit through its door in Chrome too
 

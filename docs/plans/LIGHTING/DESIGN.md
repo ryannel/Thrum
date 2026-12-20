@@ -125,12 +125,14 @@ draws the bytes it drew (C04). Every work package holds that with a test.
 surface the forward pass shades:
 
 ```text
-diffuse  = open * far_field(position, normal) + bounce(pixel)
+diffuse  = material_occlusion * (open * far_field(position, normal) + bounce(pixel))
 glossy   = hit ? scene_image(hit) : environment_reflection(direction, roughness) * open_sky(position, normal)
 ```
 
-- `open` is the scene's ambient occlusion value (with the material's occlusion, as today), and 1 where a scene
-  selects none.
+- `open` is the scene's ambient occlusion value, which the code calls contact, and 1 where a scene selects
+  none.
+- `material_occlusion` is the material's own, as today. It scales the bounce too, so the bounce does not fill
+  a cavity the material darkened.
 - `far_field` is the probe volume's irradiance at the position where the scene resolved to `Probes`, and the
   environment's diffuse product by direction where it did not.
 - `bounce` is the screen-space bounce, and zero where the scene did not select it.
@@ -141,10 +143,56 @@ The rule the split rests on: a blocked direction's light is the blocker's own li
 direction's light is the far field. Occlusion removes exactly the directions the bounce fills, so the bounce
 never brightens open ground and never counts twice with the probes.
 
-A ray hit takes `far_field` alone, by position: it has no pixel. `LIGHTING` WP2 changes the hit's indirect term
-in `RAY-TRACING`'s function to the composed query, by
+A ray hit takes `far_field` alone, by position: it has no pixel, no contact and no occlusion loss. `LIGHTING`
+WP2 changes the hit's indirect term in `RAY-TRACING`'s function to the composed query, by
 [ruling 2 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14). In a scene without probes that term is
 the sky's diffuse light, and the hit returns the bytes it returned.
+
+### Where the query sits in the light step, and the occlusion loss
+
+Since `33d0b7320` on `main` (20 December 2026, by the Codex session working on water, air and weather) every
+opaque receiver is shaded through `opaque_radiance`, the water example's hull, dock and shore among them, and
+that function evaluates the environment once
+([`ATMOSPHERE`'s rule](../ATMOSPHERE/DESIGN.md#one-environment-evaluation-per-opaque-receiver)). A scene with no
+ambient occlusion calls `indirect_radiance`. A scene with screen-space or traced occlusion calls
+`ambient_indirect`, which returns `AmbientResponse { indirect, loss }`:
+
+- `indirect` is the indirect light before contact, with the material's occlusion in it. The surface is stored
+  with it and it passes through the air with the rest of the surface's light.
+- `loss`, the occlusion loss, is the part of `indirect` that contact blocks. It is subtracted after the air,
+  scaled by the air's transmission between the surface and the camera.
+
+`ATMOSPHERE` owns both and the subtraction. So in a scene with occlusion the query's `open * far_field`, under
+the material's occlusion, is the diffuse part of `indirect - loss`, and `loss` is the only light blocked at
+contact that the light step counts. This module's terms compose into that one evaluation, in both functions,
+and keep the split:
+
+| Term | Its part in `indirect` | Its part in `loss` |
+|---|---|---|
+| `far_field` | The probe volume's irradiance where the scene resolved to `Probes`, in place of the environment's diffuse product, at the material's occlusion | The share of that same value that contact blocks |
+| `bounce` | Added, at the material's occlusion | None. Contact already removed the directions the bounce fills, and the bounce can be brighter than the far field it stands in for, which a loss bounded by `indirect` cannot express |
+| The environment's reflection times `open_sky` | Scaled by `open_sky` | Scaled the same |
+| A reflection hit (WP4) | The hit's colour, for the share of the glossy term the fade gives it | None for that share, because the hit is the blocker's own light. Contact's loss on the glossy term applies to the environment's share |
+| The closure's near side (WP3) | Diffuse scaled by `1 - transmission` | Scaled the same |
+| The closure's far side, from the query (WP3) | `far_field` at the reversed normal, by the closure's equation | Its share at the same contact value. The gather measures the near side only, and the two sides of a thin surface stand in the same surroundings |
+| The closure's far side, from the Sun and the lamps (WP3) | None: it is direct light | None. Contact darkens neither direct light nor emission, as today |
+
+Four rules follow, and each of WP1 to WP4 holds them:
+
+- **`loss` stays inside the far field's terms.** In every channel it is no more than the part of `indirect`
+  that came from the far field and the environment's reflection, so the stored colour less the loss never
+  takes away bounce or a reflection hit.
+- **One evaluation.** No term adds a second copy of the environment terms to a shader. The far side's read
+  is one more irradiance lookup inside the evaluation. Two copies lost the WebGPU device in Chrome on the M3
+  Max while the coast was prepared, and `scene_source`'s test of `opaque_radiance` holds the rule. A work
+  package that changes the environment terms also prepares the water example's `squall.at1270.walk` in
+  Chrome once, the case `ATMOSPHERE`'s rule names, as a smoke run.
+- **`opaque_radiance` keeps its parameters**, because the water example's shaders call it and are the
+  session's files. A caller that selects nothing of this module is unchanged, and one in a scene that selects
+  the bounce, the probes or reflections gets them with no edit.
+- **One notion of blocked light.** The "transmission" in the comment on `AmbientResponse` is the air's. The
+  closure's transmission amount is a different thing: it moves a share of the diffuse light to the far side
+  and blocks none. Nothing in this module darkens for contact a second time.
 
 ### The screen-space bounce (WP1)
 
@@ -224,6 +272,8 @@ the Sun's visibility at the surface, each lamp's likewise, and the query's `far_
 The near side's diffuse term is scaled by `1 - transmission`, so the surface never returns more than it
 receives. Specular is unchanged. The Sun's visibility for the far side is asked at the same point with the
 receiver offset toward the Sun, so a leaf does not shadow its own back.
+[The occlusion loss](#where-the-query-sits-in-the-light-step-and-the-occlusion-loss) says which of these terms
+contact darkens.
 
 - **Where the values come from.** For a cooked surface, a placement's transmission amount and colour and
   `CookedSurface.transmission` from a `cooked_surface` hook, as material occlusion arrived
@@ -287,6 +337,7 @@ what a query returns to a game. Ultra withholds nothing.
 | The global illumination and reflections requests and what they resolved to | `LIGHTING` |
 | The bounce output of the screen-space gather, and its history | `LIGHTING`, inside `ATMOSPHERE`'s pass |
 | The occlusion value, its method and the pass | `ATMOSPHERE` |
+| `opaque_radiance`, `AmbientResponse` and the occlusion loss with its subtraction after the air | `ATMOSPHERE` |
 | The probe grids, their scroll and their update state | `LIGHTING` |
 | The scene structure, the hit table, the radiance at a hit, both ray providers | `RAY-TRACING` |
 | The last frame's scene colour and depth | `LIGHTING` |
@@ -309,7 +360,37 @@ package that finds a registered image changed has a defect, not a refresh.
 
 `crates/thrum-app/src/sky.rs` gains a request method for each capability, by
 [ruling 6 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14). The Codex session's filmic response
-changes that file and is in the merge queue on 20 December 2026: build on a `main` that has it.
+changed that file and is on `main` as `369c5c9c4`.
+
+### Files shared with the Codex session, and the hold on WP1
+
+The Codex session working on water, air and weather (branches `codex/crossing-*`) changes the forward light
+step as well, and asked that file overlap be agreed with it before building. `33d0b7320` on `main`
+(20 December 2026; its commits `6791fa99a` and `30e243005`) moved the opaque light step into `opaque_radiance`
+and made `ambient_indirect` return `AmbientResponse`, as
+[the occlusion loss](#where-the-query-sits-in-the-light-step-and-the-occlusion-loss) describes. The files it
+changed that this module's work packages edit, under `crates/thrum-render/src`:
+
+| Files | What the session has there | Edited here by |
+|---|---|---|
+| `shaders.rs`: the opaque forward, indirect and output compositions and the environment terms | Which indirect query a variant calls, and where the loss is subtracted | WP1 to WP4 |
+| `synthetic/forward/opaque_input.wgsl`, `opaque_store.wgsl`, `material_lighting.wgsl` | `opaque_radiance`: the Sun, the lamps, the indirect term and emission added once | WP1 (the bounce's read), WP3 (the closure) |
+| `synthetic/forward/ambient_output.wgsl`, `synthetic/raytrace/ambient_plain.wgsl`, `ambient_environment_entry.wgsl`, `ambient_environment_result.wgsl` | `AmbientResponse`, `ambient_indirect` and the subtraction | WP1, WP2 (the far field), WP3, WP4 (the glossy term) |
+| `synthetic/forward/default_sun.wgsl`, `water_sun.wgsl`, `water_sun_unshadowed.wgsl`, `sun_path_aerial.wgsl`, `sun_path.rs` | The Sun's visibility on each Sun path and the air a submerged receiver takes | WP3 (the far side's Sun visibility) |
+| `synthetic/scene_source.rs`, `synthetic/secondary.rs` | Which text a variant composes, and the test of one evaluation | WP1 to WP4 |
+
+**WP1 waits on the lead's build hold `crossing-frame`**, set on 20 December 2026 for this overlap, which
+`ready` shows and the lead lifts with `human unhold`. Work packages build in order, so WP2 to WP6 wait behind
+it. The hold asks that `33d0b7320` be on `main` and that this module build on it. It is on `main`, and after
+it no `codex/crossing-*` branch held a further change to these files. WP2 to WP4 edit the same files after
+WP1, and the lead holds one of them the same way if the session has work pending in these files when it is
+next.
+
+Each of WP1 to WP4 builds on `main` as it stands when it starts, composes against `AmbientResponse` by the
+four rules of [the occlusion loss](#where-the-query-sits-in-the-light-step-and-the-occlusion-loss), and edits
+no file under `examples/water`, `crates/thrum-water` or the other folders
+[ruling 7 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14) names. The water example's three shaders
+that call `opaque_radiance` are among those, which is why the function keeps its parameters.
 
 ## Cost account
 
@@ -331,6 +412,14 @@ Each work package records its cost under load as a tripwire. No budget is invent
 - **Probes pulsing.** Too few rays or too fast a blend shows as slow flicker. WP2's list asks at rest.
 - **The bounce following the camera.** A screen-space answer changes as blockers leave the screen. `Probes`
   hides most of it; at `Screen` the list asks whether it reads as a glow that turns with the view.
+- **A glint bounced as diffuse light.** The gather reads the frame's lit colour, which holds the last frame's
+  mirror highlights and emission, so the Sun's glint on the metal sphere would bounce as colour and move with
+  the view. A limit on what one sample may add, or a read weighted toward diffuse colour, bounds it; the
+  builder chooses, and WP1's list asks about the glow.
+- **The session changes the light step again.** The lead's hold covers what the session has pending when a
+  work package is next. A later change to the shared files reaches a builder as a merge on `main`, and the
+  four rules of
+  [the occlusion loss](#where-the-query-sits-in-the-light-step-and-the-occlusion-loss) say what to keep.
 - **Reflections of the last frame.** A fast mover's reflection lags it by a frame, and a reflection of a
   reflection is a frame older each time. The fade on motion bounds the first.
 - **The compute tracer's cost in Chrome.** Unknown until measured. WP5 lands after it, and Chrome has `Screen`

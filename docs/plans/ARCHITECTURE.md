@@ -4845,6 +4845,9 @@ module's last record.
 | 5 | `LIGHTING` WP5, then WP6 | The room lit in Chrome; lighting presets and their cost | Chrome; both |
 | Held | `POST-PROCESS` WP4, WP5, then WP6 | The picture adapts indoors; the grade, vignette and fringing; the whole camera together | Mac and Chrome, once the lead lifts the hold |
 
+Step 1 starts once the lead lifts the build hold on `LIGHTING` WP1 that
+[ruling 7](#seam-rulings-for-track-14) records.
+
 ### Seam rulings for track 14
 
 1. **The screen-space bounce is a second output of `ATMOSPHERE`'s occlusion gather** (`LIGHTING` WP1;
@@ -4893,10 +4896,18 @@ module's last record.
    wait on a hold the lead lifts by reopening them: `POST-PROCESS` WP4 (the exposure resolve and the sky
    kit's exposure, which the session's weather exposure reads), WP5 (the display shader, where its filmic
    response is landing) and WP6, which closes the module after them. `ATMOSPHERE` WP32 (the view volume) is
-   a heading with no items and waits the same way. Two more files the session's filmic branch changes are
-   touched additively by work that is not held, and each such work package's note says to build on a `main`
-   that has that branch: `crates/thrum-app/src/sky.rs` (every request method of ruling 6) and
-   `synthetic/display.rs` (`POST-PROCESS` WP1's change of the display pass's input).
+   a heading with no items and waits the same way. `LIGHTING` WP1 to WP4 overlap the session's files too:
+   they edit the forward light step that the session reshaped in `33d0b7320` and still works in, which is
+   `shaders.rs`'s opaque and environment compositions, `opaque_radiance` and `material_lighting.wgsl` under
+   `synthetic/forward`, `ambient_indirect` and `AmbientResponse` under `synthetic/raytrace` and
+   `synthetic/forward/ambient_output.wgsl`, the Sun path files and `synthetic/scene_source.rs`.
+   [`LIGHTING`'s design](LIGHTING/DESIGN.md#files-shared-with-the-codex-session-and-the-hold-on-wp1) lists
+   them and says how the query composes with the session's occlusion loss. `LIGHTING` WP1 waits on the lead's
+   build hold `crossing-frame`, which the lead lifts with `human unhold`, and the rest of `LIGHTING`,
+   `POST-PROCESS` WP1 and `RAY-TRACING` WP11 start after it. Two more files the session's
+   filmic branch changes are touched additively by work that is not held, and each such work package's note
+   says to build on a `main` that has that branch: `crates/thrum-app/src/sky.rs` (every request method of
+   ruling 6) and `synthetic/display.rs` (`POST-PROCESS` WP1's change of the display pass's input).
 8. **What reads the environment as a source keeps doing so.** A medium and water's own optics read the
    environment's products by direction (C08). The air, the clouds, water, spray and particles are not lit by
    the probe volume or the bounce in this track.
