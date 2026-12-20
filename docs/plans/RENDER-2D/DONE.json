@@ -1070,7 +1070,7 @@
     {
       "id": "WP12",
       "name": "A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Submitted pixels match CPU references built from the scene's own colours and the rules of the design's mechanism 10, within one 8-bit code, as the sprite_rows and blend fixtures do. No look is judged here: WP14 judges the lit scene in motion.",
       "items": [
         {
@@ -1091,7 +1091,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP12/wp12.2-metal.log, .orchestrate/evidence/RENDER-2D/WP12/wp12.2-metal-creation-counters.log, .orchestrate/evidence/RENDER-2D/WP12/round2-old-binding-control.log, .orchestrate/evidence/RENDER-2D/WP12/round2-old-binding-detached-control.log, .orchestrate/evidence/RENDER-2D/WP12/README.md#round-2-after-the-reviews-must-fix-1",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RENDER-2D/WP12-review.md"
         },
         {
@@ -1108,14 +1108,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Lit target binding makes an invalid bind group, so the detached extent build refuses every lit scene",
-          "item": "WP12.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP13",

@@ -1506,7 +1506,7 @@
         {
           "verdict": "fail",
           "commit": "9c890cd21325c9a9ff30d9ba25ea64139a829774",
-          "review": ".orchestrate/evidence/RENDER-2D/WP12-review.md",
+          "review": ".orchestrate/evidence/RENDER-2D/WP12-review-1.md",
           "items": {
             "WP12.1": "pass",
             "WP12.2": "fail",
@@ -1536,6 +1536,33 @@
             "turns": 1
           },
           "at": "2026-12-20T00:29:00Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a3df32821e89fe44389f1e2b58d71ec353d22c11",
+          "review": ".orchestrate/evidence/RENDER-2D/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "pass"
+          },
+          "summary": "WP12 passes. The earlier Must Fix is resolved: a lit scene's sprite group is now built once, with its light buffer, so the scoped detached extent build that the app uses for a resize or a float-mode switch builds and publishes lit scenes on both recipes, and no lit case leaves an uncaptured device error. All three item checks pass when I run them, with and without creation counters, and my own probes of the hooked lit path and of repeated detached builds agree.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 82049,
+            "cached": 2503942,
+            "output": 15447,
+            "cost_usd": 1.465832,
+            "turns": 1
+          },
+          "at": "2026-12-20T01:09:35Z"
         }
       ],
       "authorised": {
@@ -1574,6 +1601,13 @@
           "cost_usd": 14.042322,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a3df32821e89fe44389f1e2b58d71ec353d22c11",
+        "review": ".orchestrate/evidence/RENDER-2D/WP12-review.md",
+        "checked": "f251e3ac09134084d8b613ab780d2da4a4b026e9",
+        "at": "2026-12-20T01:09:35Z"
       }
     },
     "WP13": {
