@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/DEFORMABLES/design-review.md",
-    "commit": "14bde5ecef4bce098506a835934a33888f52c6f2",
-    "hash": "ab8a4bf758e3f64b35153333574a6112f0090c9f434b6cc77a2f2b82215e8f86",
+    "commit": "e0c620363c6b5cd3ea178ef7a2412add5d7b9a64",
+    "hash": "9f3d7195549344bc90a336c829134f76a2874d7112ca0b929071e9fe34827d85",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -16,16 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 32520,
-      "cached": 209884,
-      "output": 1524,
+      "input": 41067,
+      "cached": 402920,
+      "output": 2031,
       "turns": 1
     },
-    "at": "2026-12-20T19:08:35Z",
-    "items_owed": [
-      "WP2",
-      "WP3"
-    ]
+    "at": "2026-12-20T19:20:46Z"
   },
   "work_packages": {
     "WP1": {
@@ -99,6 +95,33 @@
         "turns": 1
       },
       "at": "2026-12-20T18:54:01Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/DEFORMABLES/design-review-2.md",
+      "commit": "14bde5ecef4bce098506a835934a33888f52c6f2",
+      "hash": "ab8a4bf758e3f64b35153333574a6112f0090c9f434b6cc77a2f2b82215e8f86",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 32520,
+        "cached": 209884,
+        "output": 1524,
+        "turns": 1
+      },
+      "at": "2026-12-20T19:08:35Z",
+      "items_owed": [
+        "WP2",
+        "WP3"
+      ]
     }
   ]
 }
