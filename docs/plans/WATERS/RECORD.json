@@ -5508,6 +5508,33 @@
         "by": "plan",
         "task": "The owner authorised on 20 Dec 2026, in chat, a fix to the water tests in examples/water, which are the owner's code: 'Y",
         "at": "2026-12-20T04:30:25Z"
+      },
+      "ready_for_review": {
+        "commit": "dc2b988ae8ea4af1f7ab7be756cea475f2a07ec4",
+        "checked": "dc2b988ae8ea4af1f7ab7be756cea475f2a07ec4",
+        "at": "2026-12-20T05:46:47Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 72841,
+          "cached": 2181039,
+          "output": 16824,
+          "cost_usd": 1.355136,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 72841,
+          "cached": 2181039,
+          "output": 16824,
+          "cost_usd": 1.355136,
+          "turns": 1
+        }
       }
     }
   },
