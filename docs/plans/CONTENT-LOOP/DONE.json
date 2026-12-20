@@ -792,7 +792,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP26.2",
