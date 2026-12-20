@@ -4919,7 +4919,34 @@
     },
     "WP51": {
       "definitions": "88ad8e33b610f2883e639ae84afa9fd444a7fa8ef70d37324de747d0ca452ee7",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "a24454dd51b649e54cf408d52060b414c28ceaf5",
+          "review": ".orchestrate/evidence/GATE-TIME/WP51-review.md",
+          "items": {
+            "WP51.1": "pass",
+            "WP51.2": "pass"
+          },
+          "summary": "WP51 passes both items. A merge now catches broken doc examples and feature-only CPU assertions in changed packages and declared readers, while a dependant\u2019s tests stay on main. Both planted failures named the offending test, and I matched all 987 active feature-line CPU cases on the recorded candidate to exactly one successful result each.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.179.0-alpha.5.1",
+          "path": "headless",
+          "usage": {
+            "input": 112034,
+            "cached": 1912253,
+            "output": 8863,
+            "turns": 1
+          },
+          "at": "2026-12-20T20:37:50Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Doc-test breaks are reaching main. Twice in two days a work package merged a doc example that fails in the workspace-tes",
@@ -4950,6 +4977,13 @@
           "output": 15157,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a24454dd51b649e54cf408d52060b414c28ceaf5",
+        "review": ".orchestrate/evidence/GATE-TIME/WP51-review.md",
+        "checked": "bd8c32002563ff2ecad499f978bc8be46bfffd35",
+        "at": "2026-12-20T20:37:50Z"
       }
     }
   },

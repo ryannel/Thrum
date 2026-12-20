@@ -2062,7 +2062,7 @@
     {
       "id": "WP51",
       "name": "A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "RENDER-2D:WP18"
       ],
@@ -2074,7 +2074,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/touched_package_builds/)'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP51/record.md"
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP51/record.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP51-review.md"
         },
         {
           "id": "WP51.2",
@@ -2083,8 +2085,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP51/record.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP51-review.md"
         }
       ],
       "failed_reviews": 0,
