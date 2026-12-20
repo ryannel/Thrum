@@ -14,7 +14,7 @@ use crate::{
     frame::{
         pad::PadIntent,
         touch::{ActiveStick, TouchButtonDraw, TouchOverlay},
-        ui::{Element, Glyph, Group, Place, Prompt},
+        ui::{Align, Element, Glyph, Group, INK, Look, Place, Prompt, SURFACE},
     },
 };
 
@@ -83,8 +83,6 @@ const PROMPT_PAD: u32 = 8;
 const PROMPT_KEY: u32 = 9;
 const PROMPT_HEIGHT: f64 = 30.0;
 const ACCENT: [f32; 4] = [0.20, 0.63, 0.85, 1.0];
-const SURFACE: [f32; 4] = [0.012, 0.024, 0.045, 0.96];
-const INK: [f32; 4] = [0.94, 0.97, 1.0, 1.0];
 const SECONDARY: [f32; 4] = [0.61, 0.73, 0.84, 1.0];
 // Separate rounding of ascent and descent must fit at every cooked scale.
 const TITLE_HEIGHT: f64 = 36.0;
@@ -100,6 +98,8 @@ const WHITE: Image = Image {
 enum Identity {
     Group(usize, u8),
     Element(usize, usize),
+    /// The panel behind one element of a group whose elements' panels differ.
+    ElementPanel(usize, usize),
     Prompt(usize, usize, u8),
     Control(u64, u8),
     TouchStick(u8),
@@ -146,7 +146,7 @@ impl Display {
         let font = FontProduct::open(ProductBytes::copy_from(
             &miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(
                 include_bytes!("../../../../assets/interface/roboto.font.zlib"),
-                6 * 1024 * 1024,
+                24 * 1024 * 1024,
             )
             .map_err(super::rejected)?,
         ))
@@ -321,8 +321,8 @@ impl Display {
     ) -> Result<PaintList, TreeError> {
         let (scale, insets) = self.scale_and_insets();
         let mut keys = HashMap::new();
-        let same = same_structure(&self.description, description, |value, title, width| {
-            text_lines(&self.font, value, title, width)
+        let same = same_structure(&self.description, description, |value, look, width| {
+            text_lines(&self.font, value, look, width)
         }) && self.touch_overlay == touch;
         let modal = description.iter().any(|group| group.place == Place::Modal);
         let new_tree = if self.tree.is_none() || !same {
@@ -395,12 +395,12 @@ impl Display {
                             tree.set_text(detail, value);
                         }
                     }
-                    Element::Text(value, _) => {
+                    Element::Text(value, title, style) => {
+                        let look = Look::of(style.as_ref(), *title);
                         let id = self.id(Identity::Element(index, element));
-                        self.tree
-                            .as_mut()
-                            .expect("prepared tree")
-                            .set_text(id, value);
+                        let tree = self.tree.as_mut().expect("prepared tree");
+                        tree.set_text(id, value);
+                        tree.set_tint(id, look.tint());
                     }
                     Element::Bar(value) => {
                         let id = self.id(Identity::Element(index, element));
@@ -411,6 +411,29 @@ impl Display {
                     }
                     // A prompt's glyph and caption are its structure.
                     Element::Prompt(_) => {}
+                }
+            }
+        }
+        for (index, group) in description.iter().enumerate() {
+            match shared_panel(group) {
+                Some(Some(tint)) => {
+                    let id = self.id(Identity::Group(index, 1));
+                    self.tree
+                        .as_mut()
+                        .expect("prepared tree")
+                        .set_tint(id, tint);
+                }
+                Some(None) => {}
+                None => {
+                    for (element, value) in group.elements.iter().enumerate() {
+                        if let Some(tint) = element_panel(value) {
+                            let id = self.id(Identity::ElementPanel(index, element));
+                            self.tree
+                                .as_mut()
+                                .expect("prepared tree")
+                                .set_tint(id, tint);
+                        }
+                    }
                 }
             }
         }
@@ -461,10 +484,12 @@ impl Display {
             .as_ref()
             .is_none_or(|old| !Arc::ptr_eq(&old.layout_rows, &paint.rows))
         {
+            // A text faded to nothing adds nothing to the picture's paint.
             let rows = paint
                 .rows
                 .iter()
                 .copied()
+                .filter(|row| row.tint[3] > 0.0 || row.additive != 0.0)
                 .map(|mut row| {
                     if let Some(frame) = self
                         .font
@@ -495,17 +520,20 @@ impl Display {
         panel.anchor = placement(group.place);
         let gap = if modal { 10.0 } else { 6.0 };
         let inner = inner_width(group.place);
-        let height = group
+        let heights: Vec<f64> = group
             .elements
             .iter()
             .map(|value| match value {
-                Element::Text(value, title) => text_height(&self.font, value, *title, inner),
+                Element::Text(value, title, style) => {
+                    text_height(&self.font, value, &Look::of(style.as_ref(), *title), inner)
+                }
                 Element::Bar(_) => 7.0,
                 Element::Prompt(_) => PROMPT_HEIGHT,
                 Element::Control(control) if control.detail.is_some() => 64.0,
                 Element::Control(_) => 46.0,
             })
-            .sum::<f64>()
+            .collect();
+        let height = heights.iter().sum::<f64>()
             + (0..group.elements.len().saturating_sub(1))
                 .map(|_| gap)
                 .sum::<f64>()
@@ -517,9 +545,48 @@ impl Display {
             Size::fixed(width + margin_x),
             Size::fixed(height + margin_y),
         ];
-        let mut background = Node::new(self.id(Identity::Group(index, 1)), NodeKind::Fill(SURFACE));
-        background.size = [Size::fixed(width), Size::fixed(height)];
-        panel.children.push(background);
+        let padding = if modal {
+            [20.0, 18.0, 20.0, 18.0]
+        } else {
+            [12.0, 8.0, 12.0, 8.0]
+        };
+        match shared_panel(group) {
+            // The panel of a group whose elements agree: the one fill an unstyled group has always had.
+            Some(tint) => {
+                if let Some(tint) = tint {
+                    let mut background =
+                        Node::new(self.id(Identity::Group(index, 1)), NodeKind::Fill(tint));
+                    background.size = [Size::fixed(width), Size::fixed(height)];
+                    panel.children.push(background);
+                }
+            }
+            // Otherwise each element has its own panel, the gaps between them shared out, so
+            // neighbours with the default panel still read as one.
+            None => {
+                let mut top = 0.0;
+                let mut bottom = padding[1];
+                let last = group.elements.len().saturating_sub(1);
+                for (element, (value, height)) in group.elements.iter().zip(&heights).enumerate() {
+                    bottom += height;
+                    let end = if element == last {
+                        bottom + padding[3]
+                    } else {
+                        bottom + gap / 2.0
+                    };
+                    if let Some(tint) = element_panel(value) {
+                        let mut fill = Node::new(
+                            self.id(Identity::ElementPanel(index, element)),
+                            NodeKind::Fill(tint),
+                        );
+                        fill.anchor = [Anchor::Point(0.0), Anchor::Point(top)];
+                        fill.size = [Size::fixed(width), Size::fixed(end - top)];
+                        panel.children.push(fill);
+                    }
+                    top = end;
+                    bottom += gap;
+                }
+            }
+        }
         let mut column = Node::new(
             self.id(Identity::Group(index, 2)),
             NodeKind::Stack {
@@ -529,18 +596,19 @@ impl Display {
             },
         );
         column.size[0] = Size::fixed(width);
-        column.padding = if modal {
-            [20.0, 18.0, 20.0, 18.0]
-        } else {
-            [12.0, 8.0, 12.0, 8.0]
-        };
+        column.padding = padding;
         for (element, value) in group.elements.iter().enumerate() {
             match value {
-                Element::Text(value, title) => {
+                Element::Text(value, title, style) => {
+                    let look = Look::of(style.as_ref(), *title);
                     let id = self.id(Identity::Element(index, element));
-                    let mut line = text(id, value, if *title { 24.0 } else { 16.0 }, inner, INK);
+                    let mut line = text(id, value, look.points(), inner, look.tint());
+                    if let NodeKind::Text(text) = &mut line.kind {
+                        text.options.alignment = alignment(look.align);
+                        text.options.tabular_digits = look.tabular;
+                    }
                     // Longer text wraps onto as many lines as it needs, so a message is read whole.
-                    line.size[1] = Size::fixed(text_height(&self.font, value, *title, inner));
+                    line.size[1] = Size::fixed(text_height(&self.font, value, &look, inner));
                     column.children.push(line);
                 }
                 Element::Bar(fraction) => {
@@ -749,9 +817,57 @@ impl Display {
             "layout": keys.iter().map(|(node, key, at)| {
                 serde_json::json!({"node": node, "key": key.to_string(), "origin": at.origin.map(|v| v * unit), "size": at.size.map(|v| v * unit)})
             }).collect::<Vec<_>>(),
+            "texts": self.text_witness(),
             "layouts_built": stats.map(|stats| stats.layouts),
             "paint_lists": stats.map(|stats| stats.lists),
         })
+    }
+
+    /// Each text's laid-out box in output pixels, with its alignment and the cooked side bearings of
+    /// its first and last glyphs at the scale in use, so a proof can find a run's advance box from
+    /// its ink.
+    fn text_witness(&self) -> Vec<serde_json::Value> {
+        let scale = self.last_viewport.map_or(1, |viewport| viewport.scale);
+        let bearings = |character: char, points: f32| -> Option<[i64; 2]> {
+            let strike = self.font.strike(points, scale)?;
+            let glyph = strike.glyph(character)?;
+            let frame = self.font.sheet(scale)?.frame_at(glyph.frame)?;
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a glyph's pivot is a whole texel"
+            )]
+            let left = i64::from(frame.trim[0]) - frame.pivot[0].round() as i64;
+            Some([
+                left,
+                i64::from(glyph.advance) - left - i64::from(frame.size[0]),
+            ])
+        };
+        let mut texts = Vec::new();
+        for (index, group) in self.description.iter().enumerate() {
+            for (element, value) in group.elements.iter().enumerate() {
+                let Element::Text(text, title, style) = value else {
+                    continue;
+                };
+                let look = Look::of(style.as_ref(), *title);
+                let Some(id) = self.identities.get(&Identity::Element(index, element)) else {
+                    continue;
+                };
+                let rect = self.tree.as_ref().and_then(|tree| tree.bounds(*id));
+                let unit = f64::from(scale);
+                texts.push(serde_json::json!({
+                    "text": text,
+                    "place": format!("{:?}", group.place),
+                    "align": format!("{:?}", look.align),
+                    "points": look.points(),
+                    "tint": look.tint(),
+                    "origin": rect.map(|rect| rect.origin.map(|v| v * unit)),
+                    "size": rect.map(|rect| rect.size.map(|v| v * unit)),
+                    "first": text.chars().next().and_then(|c| bearings(c, look.points())),
+                    "last": text.chars().last().and_then(|c| bearings(c, look.points())),
+                }));
+            }
+        }
+        texts
     }
 
     fn push_touch_stick(&mut self, root: &mut Node, stick: ActiveStick, insets: [f64; 4]) {
@@ -994,7 +1110,7 @@ fn end_margins(place: Place) -> [f64; 2] {
 }
 
 /// Lines the text takes when it wraps at the column width.
-fn text_lines(font: &FontProduct, value: &str, title: bool, width: f64) -> usize {
+fn text_lines(font: &FontProduct, value: &str, look: &Look, width: f64) -> usize {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -1002,13 +1118,13 @@ fn text_lines(font: &FontProduct, value: &str, title: bool, width: f64) -> usize
     )]
     let width = width as u32;
     let options = TextOptions {
-        points: if title { 24.0 } else { 16.0 },
+        points: look.points(),
         scale: 1,
         extent: [width, 1 << 16],
         alignment: Alignment::Left,
         wrap: true,
         elision: Elision::End,
-        tabular_digits: true,
+        tabular_digits: look.tabular,
         outlined: false,
     };
     let height = |value: &str| TextRun::new(font, value, options).map(|run| run.size()[1]);
@@ -1020,11 +1136,56 @@ fn text_lines(font: &FontProduct, value: &str, title: bool, width: f64) -> usize
     }
 }
 
-fn text_height(font: &FontProduct, value: &str, title: bool, width: f64) -> f64 {
-    let line = if title { TITLE_HEIGHT } else { TEXT_HEIGHT };
+fn text_height(font: &FontProduct, value: &str, look: &Look, width: f64) -> f64 {
+    let line = if look.points() > 16.0 {
+        TITLE_HEIGHT
+    } else {
+        TEXT_HEIGHT
+    };
     #[expect(clippy::cast_precision_loss, reason = "a handful of lines")]
-    let lines = text_lines(font, value, title, width) as f64;
+    let lines = text_lines(font, value, look, width) as f64;
     line * lines
+}
+
+fn alignment(align: Align) -> Alignment {
+    match align {
+        Align::Left => Alignment::Left,
+        Align::Center => Alignment::Centre,
+        Align::Right => Alignment::Right,
+    }
+}
+
+/// The panel tint an element asks for: a text's from its look, the default for everything else.
+fn element_panel(element: &Element) -> Option<[f32; 4]> {
+    match element {
+        Element::Text(_, title, style) => Look::of(style.as_ref(), *title).panel_tint(),
+        _ => Some(SURFACE),
+    }
+}
+
+/// The one panel tint every element of a group asks for, `Some(None)` when they all ask for
+/// none, or `None` when they differ and each element takes its own.
+fn shared_panel(group: &Group) -> Option<Option<[f32; 4]>> {
+    let mut panels = group.elements.iter().map(element_panel);
+    let first = panels.next().unwrap_or(Some(SURFACE));
+    panels
+        .all(|panel| {
+            panel.map(|tint| tint.map(f32::to_bits)) == first.map(|tint| tint.map(f32::to_bits))
+        })
+        .then_some(first)
+}
+
+/// Whether two panels keep the same nodes: a fill or none, alone or per element.
+fn same_panels(before: &Group, after: &Group) -> bool {
+    match (shared_panel(before), shared_panel(after)) {
+        (Some(a), Some(b)) => a.is_some() == b.is_some(),
+        (None, None) => before
+            .elements
+            .iter()
+            .zip(&after.elements)
+            .all(|(a, b)| element_panel(a).is_some() == element_panel(b).is_some()),
+        _ => false,
+    }
 }
 
 fn full() -> [Size; 2] {
@@ -1066,20 +1227,30 @@ fn text(id: NodeId, value: &str, points: f32, width: f64, tint: [f32; 4]) -> Nod
 fn same_structure(
     before: &[Group],
     after: &[Group],
-    lines: impl Fn(&str, bool, f64) -> usize,
+    lines: impl Fn(&str, &Look, f64) -> usize,
 ) -> bool {
     before.len() == after.len()
         && before.iter().zip(after).all(|(old, new)| {
             let width = inner_width(new.place);
             old.place == new.place
                 && old.elements.len() == new.elements.len()
+                && same_panels(old, new)
                 && old
                     .elements
                     .iter()
                     .zip(&new.elements)
                     .all(|(old, new)| match (old, new) {
-                        (Element::Text(old, a), Element::Text(new, b)) => {
-                            a == b && (old == new || lines(old, *a, width) == lines(new, *b, width))
+                        (Element::Text(old, a, old_style), Element::Text(new, b, new_style)) => {
+                            let (before, after) = (
+                                Look::of(old_style.as_ref(), *a),
+                                Look::of(new_style.as_ref(), *b),
+                            );
+                            // Colour and opacity are tints; everything else is the text's node.
+                            a == b
+                                && (before.size, before.align, before.tabular)
+                                    == (after.size, after.align, after.tabular)
+                                && (old == new
+                                    || lines(old, &before, width) == lines(new, &after, width))
                         }
                         (Element::Bar(_), Element::Bar(_)) => true,
                         (Element::Prompt(a), Element::Prompt(b)) => a == b,
@@ -1230,13 +1401,81 @@ fn touch_shapes_sheet() -> EmbeddedSheet {
 
 #[cfg(all(test, feature = "dev"))]
 mod tests {
-    use super::{Display, OutputMetrics, Place, inner_width, text_lines};
+    use super::{Display, Element, Group, Look, OutputMetrics, Place, inner_width, text_lines};
+    use crate::{Panel, Style};
+
+    #[test]
+    fn the_sdk_font_draws_the_set_the_test_screen_reports() {
+        let display = Display::new().expect("interface");
+        let reported: std::collections::BTreeSet<u32> = (0..=0x2fff_u32)
+            .filter_map(char::from_u32)
+            .filter(|&character| crate::frame::ui::drawn(character))
+            .map(u32::from)
+            .collect();
+        assert!(reported.contains(&u32::from('·')));
+        for points in [16.0, 24.0] {
+            for scale in 1..=3 {
+                let strike = display.font.strike(points, scale).expect("cooked strike");
+                let cooked: std::collections::BTreeSet<u32> = strike.glyphs[1..]
+                    .iter()
+                    .map(|glyph| glyph.scalar)
+                    .collect();
+                assert_eq!(cooked, reported, "{points} points at scale {scale}");
+            }
+        }
+    }
+
+    fn rows(display: &mut Display, elements: Vec<Element>) -> usize {
+        let description = [Group {
+            place: Place::BottomCenter,
+            elements,
+        }];
+        display
+            .paint([1280, 720], &description, None, |_| {})
+            .expect("paint")
+            .rows
+            .len()
+    }
+
+    #[test]
+    fn a_panel_is_one_fill_when_a_group_agrees_and_one_an_element_otherwise() {
+        let mut display = Display::new().expect("interface");
+        let line = |style: Option<Style>| Element::Text("A story line".into(), false, style);
+        let plain = rows(&mut display, vec![line(None)]);
+        let bare = rows(
+            &mut display,
+            vec![line(Some(Style::new().panel(Panel::None)))],
+        );
+        let veiled = rows(
+            &mut display,
+            vec![line(Some(Style::new().panel(Panel::Color(
+                crate::Color::rgba(0.0, 0.0, 0.0, 0.5),
+            ))))],
+        );
+        assert_eq!(plain, bare + 1, "a bare line keeps its group's panel");
+        assert_eq!(veiled, plain);
+        // A bare line beside a bar: the bar keeps a panel of its own and the line has none.
+        let bar = rows(&mut display, vec![Element::Bar(0.5)]);
+        let mixed = rows(
+            &mut display,
+            vec![
+                line(Some(Style::new().panel(Panel::None))),
+                Element::Bar(0.5),
+            ],
+        );
+        assert_eq!(mixed, bare + bar);
+        // Faded to nothing, the line and its panel add no row.
+        let faded = rows(&mut display, vec![line(Some(Style::new().alpha(0.0)))]);
+        assert_eq!(faded, 0);
+        let half = rows(&mut display, vec![line(Some(Style::new().alpha(0.5)))]);
+        assert_eq!(half, plain);
+    }
 
     #[test]
     fn a_long_message_wraps_onto_lines_and_a_short_one_keeps_one() {
         let display = Display::new().expect("interface");
         let width = inner_width(Place::Center);
-        let lines = |value| text_lines(&display.font, value, false, width);
+        let lines = |value| text_lines(&display.font, value, &Look::of(None, false), width);
         assert_eq!(lines("Lobby"), 1);
         assert_eq!(lines("The match is full."), 1);
         // The longest lobby lines name a next step, and still fit the centre panel in a few lines.

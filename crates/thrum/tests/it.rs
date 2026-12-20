@@ -33,6 +33,7 @@ mod space;
 mod sprite_looks;
 mod sweeps;
 mod test_screen;
+mod ui_style;
 mod worked_examples;
 
 mod family;

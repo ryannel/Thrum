@@ -318,6 +318,7 @@ fn offscreen(
                 &output,
                 options.shot_witness.as_deref(),
                 options.shot_size.unwrap_or([960, 540]),
+                options.shot_density,
             )
             .map_err(|error| error.to_string()),
         );
@@ -368,6 +369,7 @@ struct LaunchOptions {
     shot: Option<std::path::PathBuf>,
     shot_witness: Option<std::path::PathBuf>,
     shot_size: Option<[u32; 2]>,
+    shot_density: Option<f64>,
     capture: Option<std::path::PathBuf>,
     capture_plan: Option<std::path::PathBuf>,
     costs: Option<std::path::PathBuf>,
@@ -473,6 +475,17 @@ impl LaunchOptions {
                 }
                 "--thrum-shot" => options.shot = Some(value.into()),
                 "--thrum-shot-witness" => options.shot_witness = Some(value.into()),
+                "--thrum-shot-density" => {
+                    let density = value
+                        .to_string_lossy()
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|density| density.is_finite() && *density > 0.0)
+                        .ok_or_else(|| {
+                            Error::invalid("shot density", "expected a positive number")
+                        })?;
+                    options.shot_density = Some(density);
+                }
                 "--thrum-shot-size" => {
                     let value = value.to_string_lossy();
                     let invalid = || Error::invalid("shot size", "expected WIDTHxHEIGHT");
@@ -501,6 +514,7 @@ fn shot(
     file: &Path,
     witness: Option<&Path>,
     extent: [u32; 2],
+    density: Option<f64>,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::METAL;
@@ -513,6 +527,17 @@ fn shot(
     } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
     let target = u64::from(game.rate()) * 3 / 4;
     let mut offscreen = Offscreen::new(game, &device, &capabilities, &queue, extent)?;
+    // A proof's display density: the interface lays out at it, as a window on such a display does.
+    #[cfg(feature = "ui")]
+    if let Some(density) = density {
+        offscreen.interface_output(thrum_app::OutputMetrics {
+            extent,
+            density,
+            insets: [0.0; 4],
+        })?;
+    }
+    #[cfg(not(feature = "ui"))]
+    let _ = density;
     for picture in 0..45_u64 {
         let now = Duration::from_nanos((picture * 1_000_000_000).div_ceil(60));
         offscreen.step_at(now)?;

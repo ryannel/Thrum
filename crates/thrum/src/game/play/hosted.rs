@@ -1344,7 +1344,7 @@ impl World {
             .iter()
             .flat_map(|group| &group.elements)
             .filter_map(|element| match element {
-                crate::frame::ui::Element::Text(text, _) => Some(text.as_str()),
+                crate::frame::ui::Element::Text(text, ..) => Some(text.as_str()),
                 crate::frame::ui::Element::Control(control) => Some(control.label.as_str()),
                 crate::frame::ui::Element::Prompt(prompt) => Some(prompt.label.as_str()),
                 crate::frame::ui::Element::Bar(_) => None,

@@ -38,6 +38,68 @@ fn status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame) {
 }
 ```
 
+## Style a line and fade it in
+
+`ui.text` and `ui.title` return a `TextView`. Call `.style(s)` on it to give that line a `Style` for
+this picture: `.color(c)`, `.alpha(a)` from 0 to 1, `.align(Align::Center)` or `Align::Right`,
+`.size(Size::Title)` or `Size::Text`, `.tabular()` for digits that keep their width, and
+`.panel(Panel::None)` or `.panel(Panel::Color(c))` in place of the default dark panel. A line with no
+style is drawn as before. `ui.styled(s, |ui| ..)` gives a style to every text and title described
+inside it; a control's label, a bar, a prompt and a modal's title keep their looks.
+
+A style lasts one picture, so a line fades when a frame function sets its opacity from a clock the
+world already keeps. Start a `Timer` in a rule and read its fraction in the frame:
+
+```rust
+use thrum::prelude::*;
+
+const GOLD: Color = Color::rgb(1.0, 0.7, 0.2);
+
+#[derive(Resource)]
+struct Story { shown: Timer }
+
+fn shore(scene: &mut Scene) {
+    scene.resource(Story { shown: Timer::IDLE });
+    scene.rules(begin);
+    scene.each_frame(title);
+    scene.each_frame(story);
+}
+
+fn begin(tick: Tick, mut story: ResMut<'_, Story>) {
+    if tick.in_scene() == seconds(1) {
+        story.shown.start(tick, seconds(2));
+    }
+}
+
+fn title(mut ui: Ui<'_>) {
+    ui.top_center(|ui| {
+        ui.title("The Long Tide")
+            .style(Style::new().color(GOLD).align(Align::Center).panel(Panel::None));
+    });
+}
+
+fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame) {
+    let line = Style::new().align(Align::Center).panel(Panel::None);
+    ui.bottom_center(|ui| {
+        ui.text("The lamps went out one by one.")
+            .style(line.alpha(frame.fraction(&story.shown)));
+    });
+}
+```
+
+- The timer is idle until the rule starts it, and an idle timer's fraction is 0, so the line is not
+  drawn before then. At opacity 0 a line and its panel add nothing to the picture.
+- Colours are linear values, and the interface blends in linear light, as sprites do: white at half
+  opacity over black shows as 188 of 255, not 128, and a fading line keeps its hue.
+- Alignment places the line's advance box, so the ink of a centred line stands off its place by the
+  side bearings of its first and last letters.
+- What is described later is drawn over what is described earlier, so a caption described after the
+  status display covers its panel where they overlap.
+- The SDK's font draws the Latin letters of Western and Central Europe and common punctuation, the
+  middle dot among them. A character it lacks draws as an empty box.
+- `screen.texts()` in a test lists each text in the picture as a `ShownText`, with its colour,
+  opacity, alignment, size, digits and panel; [Test a game](testing.md) shows the test screen.
+
 ## Pause and resume
 
 Use a context-free local action so Escape works both in play and in the menu. A modal keeps direction

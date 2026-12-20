@@ -10,7 +10,7 @@ pub use input::{InputContext, MyInput, Pointer, PointerCapture};
 pub use pad::{Binding, Bindings, Device, Pad, Rumble, RumblePulse};
 pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
-pub use ui::{ButtonView, Modal, PromptView, Ui};
+pub use ui::{Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Ui};
 
 use std::{
     cell::{RefCell, RefMut},

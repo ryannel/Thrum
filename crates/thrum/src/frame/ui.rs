@@ -11,6 +11,22 @@ use super::{
     input::{DeviceInput, ScreenInput},
 };
 
+mod style;
+pub(crate) use style::Look;
+#[cfg(all(
+    test,
+    feature = "dev",
+    feature = "ui",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use style::drawn;
+pub use style::{Align, Panel, ShownText, Size, Style};
+#[cfg(all(
+    feature = "ui",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use style::{INK, SURFACE};
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Place {
     TopLeft,
@@ -27,7 +43,8 @@ pub(crate) enum Place {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Element {
-    Text(String, bool),
+    /// A text or, when the flag is set, a title, with the style it was given.
+    Text(String, bool, Option<Style>),
     Bar(f32),
     Control(Control),
     Prompt(Prompt),
@@ -228,26 +245,27 @@ pub struct Ui<'a> {
     input: &'a ScreenInput,
     place: Option<usize>,
     ordinal: usize,
+    style: Option<Style>,
 }
 
 macro_rules! places {
     ($($method:ident => $place:ident),* $(,)?) => {$(
         #[doc = concat!("Describe controls at ", stringify!($method), " of the screen.")]
         #[doc = concat!("```\nfn show(mut ui: thrum::Ui) { ui.", stringify!($method), "(|ui| ui.text(\"Ready\")); }\n```")]
-        pub fn $method(&mut self, content: impl FnOnce(&mut Ui<'_>)) {
+        pub fn $method<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R) {
             self.group(Place::$place, content);
         }
     )*};
 }
 
-impl Ui<'_> {
+impl<'a> Ui<'a> {
     places! {
         top_left => TopLeft, top_center => TopCenter, top_right => TopRight,
         left => Left, center => Center, right => Right,
         bottom_left => BottomLeft, bottom_center => BottomCenter, bottom_right => BottomRight,
     }
 
-    fn group(&mut self, place: Place, content: impl FnOnce(&mut Ui<'_>)) {
+    fn group<R>(&mut self, place: Place, content: impl FnOnce(&mut Ui<'a>) -> R) {
         let mut state = self.state.borrow_mut();
         let ordinal = state
             .draft
@@ -296,16 +314,43 @@ impl Ui<'_> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.modal("Pause", |ui| ui.text("Paused")).pausing(); }
     /// ```
-    pub fn modal(
+    pub fn modal<R>(
         &mut self,
         title: impl Into<String>,
-        content: impl FnOnce(&mut Ui<'_>),
+        content: impl FnOnce(&mut Ui<'a>) -> R,
     ) -> Modal<'_> {
+        // A modal's title keeps its look inside a styled block, as a control's label does.
+        let style = self.style.take();
         self.group(Place::Modal, |ui| {
             ui.title(title);
+            ui.style = style;
             content(ui);
         });
+        self.style = style;
         Modal(self.state)
+    }
+
+    /// Give a style to every text and title described inside `content`. A style a text is given
+    /// itself says the words it names over the block's. A control's label, a bar, a prompt and a
+    /// modal's title keep their looks.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn credits(mut ui: Ui) {
+    ///     ui.styled(Style::new().align(Align::Center).panel(Panel::None), |ui| {
+    ///         ui.center(|ui| {
+    ///             ui.title("Thanks for playing");
+    ///             ui.text("Made with Thrum");
+    ///         });
+    ///     });
+    /// }
+    /// ```
+    pub fn styled<R>(&mut self, style: Style, content: impl FnOnce(&mut Ui<'a>) -> R) -> R {
+        let outer = self.style;
+        self.style = Some(outer.map_or(style, |outer| style.over(outer)));
+        let result = content(self);
+        self.style = outer;
+        result
     }
 
     /// Place text in the current group.
@@ -313,8 +358,8 @@ impl Ui<'_> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.text("Ready"); }
     /// ```
-    pub fn text(&mut self, text: impl Into<String>) {
-        self.push(Element::Text(text.into(), false));
+    pub fn text(&mut self, text: impl Into<String>) -> TextView<'a> {
+        self.push_text(text.into(), false, self.style)
     }
 
     /// Place a heading in the current group.
@@ -322,8 +367,20 @@ impl Ui<'_> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.title("Results"); }
     /// ```
-    pub fn title(&mut self, text: impl Into<String>) {
-        self.push(Element::Text(text.into(), true));
+    pub fn title(&mut self, text: impl Into<String>) -> TextView<'a> {
+        self.push_text(text.into(), true, self.style)
+    }
+
+    fn push_text(&mut self, text: String, title: bool, style: Option<Style>) -> TextView<'a> {
+        let group = self.index();
+        let mut state = self.state.borrow_mut();
+        let elements = &mut state.draft[group].elements;
+        elements.push(Element::Text(text, title, style));
+        TextView {
+            state: self.state,
+            group,
+            element: elements.len() - 1,
+        }
     }
 
     /// Place a progress bar in the current group.
@@ -344,8 +401,8 @@ impl Ui<'_> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.status(thrum::OfferStatus::Sending); }
     /// ```
-    pub fn status(&mut self, status: impl std::fmt::Display) {
-        self.text(status.to_string());
+    pub fn status(&mut self, status: impl std::fmt::Display) -> TextView<'a> {
+        self.text(status.to_string())
     }
 
     /// Show a world clock sampled by the frame, in minutes and seconds.
@@ -353,13 +410,18 @@ impl Ui<'_> {
     /// ```
     /// fn show(mut ui: thrum::Ui, frame: thrum::Frame) { ui.time(frame.in_scene()); }
     /// ```
-    pub fn time(&mut self, seconds: f32) {
+    pub fn time(&mut self, seconds: f32) -> TextView<'a> {
         let elapsed = f64::from(seconds.max(0.0));
-        self.text(format!(
-            "{:.0}:{:02.0}",
-            (elapsed / 60.0).floor(),
-            (elapsed % 60.0).floor()
-        ));
+        // A clock keeps its width as it counts, whatever style it is given.
+        self.push_text(
+            format!(
+                "{:.0}:{:02.0}",
+                (elapsed / 60.0).floor(),
+                (elapsed % 60.0).floor()
+            ),
+            false,
+            Some(self.style.unwrap_or_default().tabular()),
+        )
     }
 
     /// Show the key or pad button an action is bound to, as a glyph for the device the player last used.
@@ -451,7 +513,38 @@ impl FrameArgument for Ui<'_> {
             input: context.input,
             place: None,
             ordinal: 0,
+            style: None,
         })
+    }
+}
+
+/// A text or title just described, which may take a style for this picture.
+///
+/// ```
+/// fn show(mut ui: thrum::Ui) { let view: thrum::TextView<'_> = ui.text("Ready"); view.style(thrum::Style::new()); }
+/// ```
+pub struct TextView<'a> {
+    state: &'a RefCell<Interface>,
+    group: usize,
+    element: usize,
+}
+
+impl TextView<'_> {
+    /// Draw this text in a style. The words the style names are said over those of the
+    /// `ui.styled` block it is in.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn title(mut ui: Ui) {
+    ///     ui.top_center(|ui| ui.title("Chapter One").style(Style::new().color(Color::rgb(1.0, 0.7, 0.2))));
+    /// }
+    /// ```
+    pub fn style(self, style: Style) {
+        if let Element::Text(_, _, slot) =
+            &mut self.state.borrow_mut().draft[self.group].elements[self.element]
+        {
+            *slot = Some(slot.map_or(style, |outer| style.over(outer)));
+        }
     }
 }
 

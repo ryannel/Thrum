@@ -1434,6 +1434,15 @@ thrum-engine::it	test_screen::frame_params_keyed_activation_and_camera_ease_use_
 thrum-engine::it	test_screen::ordinary_queries_and_actions_observe_local_changes_without_a_world_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
 thrum-engine::it	test_screen::ordinary_queries_and_clicks_see_current_world_but_a_discard_keeps_the_old_submission	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
 thrum-engine::it	test_screen::ui_and_outbox_in_rules_explain_where_they_belong	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
+thrum-engine	game::play::hosted::interface::tests::the_sdk_font_draws_the_set_the_test_screen_reports	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/interface.rs
+thrum-engine	game::play::hosted::interface::tests::a_panel_is_one_fill_when_a_group_agrees_and_one_an_element_otherwise	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/interface.rs
+thrum-engine::it	ui_style::each_word_of_a_style_is_reported_for_its_text_and_title	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ui_style.rs
+thrum-engine::it	ui_style::a_text_with_no_style_and_the_controls_report_what_they_did	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ui_style.rs
+thrum-engine::it	ui_style::a_style_lasts_only_the_picture_that_described_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ui_style.rs
+thrum-engine::it	ui_style::a_line_fades_with_a_timer_and_adds_nothing_at_zero	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ui_style.rs
+thrum-engine::it	ui_style::a_text_described_later_is_painted_later_and_the_modal_last	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ui_style.rs
+thrum-engine::it	ui_style::a_line_with_a_middle_dot_draws_every_glyph	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ui_style.rs
+thrum-engine::it	ui_style::styles_leave_the_world_as_it_is	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ui_style.rs
 thrum-engine::it	tiled_geometry::queries_match_the_exterior	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/tiled_geometry.rs
 thrum-engine::it	touch_controls::drawn_button_presses_action_without_leaking_to_stick_or_look	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
 thrum-engine::it	touch_controls::second_finger_on_the_stick_half_never_turns_heading	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs

@@ -55,9 +55,11 @@ pub use frame::look::{
     BurstDraw, ClipAsset, Color, Draw2d, DrawnSprite, EffectAsset, Shape2d, Shown, ShownSprite,
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
+pub use frame::{Align, Panel, ShownText, Size, Style};
 pub use frame::{
     Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,
-    Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse, Screen, Ui,
+    Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse, Screen,
+    TextView, Ui,
 };
 pub use game::{
     Game, NewGame, Recording, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup,
@@ -246,20 +248,21 @@ pub use thrum_derive::Save;
 /// ```
 pub mod prelude {
     pub use crate::{
-        Action, Actions, Angle, Answer, Asked, Audio, Away, Axis, Binding, Bindings, BotInputs,
-        Bundle, Button, Camera2d, CharacterSpawned, ClipAsset, Collider2d, Color, Command,
-        Commands, Component, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d,
+        Action, Actions, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding, Bindings,
+        BotInputs, Bundle, Button, Camera2d, CharacterSpawned, ClipAsset, Collider2d, Color,
+        Command, Commands, Component, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d,
         EffectAsset, Emit, Entities, Entity, Error, Event, Events, Family, Frame, Game, Heading,
         Hit, Id, InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece,
         List, LocalActions, Mark, Mix, Music, MusicAsset, MusicLayer, MyInput, MyOffer, Num, Offer,
-        OfferId, OfferStatus, Offers, Outbox, Pad, Params, Part, Pause, Pending, PerPlayer, Phase,
-        PhaseClock, PhaseMut, Placed, Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft,
-        PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query,
-        Random, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes,
-        Screen, Seconds, Settings, ShaderAsset, Shape2d, Shown, Side, Single, Sound, SoundAsset,
-        Space2d, Spawn, Sprite, SpriteAsset, Stick, Tally, Text, Tick, TickNumber, TileAsset,
-        Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With,
-        WithDisabled, Without, ids, num, prefabs, rules_module, seconds, test_id, vec2, vec3,
+        OfferId, OfferStatus, Offers, Outbox, Pad, Panel, Params, Part, Pause, Pending, PerPlayer,
+        Phase, PhaseClock, PhaseMut, Placed, Player, PlayerAway, PlayerBack, PlayerJoined,
+        PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef,
+        Query, Random, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene,
+        Scenes, Screen, Seconds, Settings, ShaderAsset, Shape2d, Shown, Side, Single, Size, Sound,
+        SoundAsset, Space2d, Spawn, Sprite, SpriteAsset, Stick, Style, Tally, Text, Tick,
+        TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui,
+        Vec2, Vec3, With, WithDisabled, Without, ids, num, prefabs, rules_module, seconds, test_id,
+        vec2, vec3,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{

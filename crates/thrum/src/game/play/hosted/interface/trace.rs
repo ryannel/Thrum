@@ -96,7 +96,7 @@ impl Display {
             .find(|g| g.place == Place::Modal)
             .and_then(|g| {
                 g.elements.iter().find_map(|e| match e {
-                    super::Element::Text(title, _) => Some(title),
+                    super::Element::Text(title, ..) => Some(title),
                     _ => None,
                 })
             });

@@ -986,7 +986,7 @@ impl TestScreen<'_> {
             .iter()
             .flat_map(|group| &group.elements)
             .any(|element| match element {
-                Element::Text(label, _) => label.contains(text),
+                Element::Text(label, ..) => label.contains(text),
                 Element::Control(control) => {
                     control.label.contains(text)
                         || control
@@ -1003,6 +1003,68 @@ impl TestScreen<'_> {
                             .is_some_and(|caption| caption.contains(text))
                 }
             })
+    }
+
+    /// Each text, title and control's label in the current picture, with the look it is drawn in,
+    /// in the order they are painted: what is described later is painted over what is described
+    /// earlier, and a modal over everything else. After an explicit discard, this reads the last
+    /// submitted interface.
+    ///
+    /// ```
+    /// fn faded(screen: &mut thrum::TestScreen) -> bool { screen.texts().iter().any(|text| text.alpha < 1.0) }
+    /// ```
+    pub fn texts(&mut self) -> Vec<crate::ShownText> {
+        use crate::frame::ui::{Element, Look, Place};
+        if self.observe_interface().is_err() {
+            return Vec::new();
+        }
+        let interface = self.0.screen.interface.borrow();
+        let groups = interface.submitted.iter();
+        let painted = groups
+            .clone()
+            .filter(|group| group.place != Place::Modal)
+            .chain(groups.filter(|group| group.place == Place::Modal));
+        painted
+            .flat_map(|group| &group.elements)
+            .filter_map(|element| match element {
+                Element::Text(text, title, style) => Some(crate::ShownText::new(
+                    text,
+                    *title,
+                    false,
+                    &Look::of(style.as_ref(), *title),
+                )),
+                Element::Control(control) => Some(crate::ShownText::new(
+                    &control.label,
+                    false,
+                    true,
+                    &Look::of(None, false),
+                )),
+                Element::Bar(_) | Element::Prompt(_) => None,
+            })
+            .collect()
+    }
+
+    /// Each element of the submitted interface, with any text's style left out, for tests that
+    /// prove a style changes nothing but its texts.
+    #[doc(hidden)]
+    pub fn __interface_elements(&mut self) -> Vec<String> {
+        use crate::frame::ui::Element;
+        if self.observe_interface().is_err() {
+            return Vec::new();
+        }
+        let interface = self.0.screen.interface.borrow();
+        interface
+            .submitted
+            .iter()
+            .flat_map(|group| {
+                group.elements.iter().map(move |element| match element {
+                    Element::Text(text, title, _) => {
+                        format!("{:?} text {text:?} {title}", group.place)
+                    }
+                    other => format!("{:?} {other:?}", group.place),
+                })
+            })
+            .collect()
     }
 
     /// Read diagnostics emitted by this screen.

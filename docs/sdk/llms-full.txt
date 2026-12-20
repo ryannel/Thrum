@@ -3043,7 +3043,10 @@ press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `mu
 picture played ([Give a game sound](sound.md)), `bursts` the effects it drew
 ([Add effects](effects.md)), `sprite_look` an entity's sprite as a `SpriteLook` with the turn,
 scale, mirrors, tint, alpha and layer the picture gave it, and `drawn_sprites` each sprite drawn with
-no entity as a `DrawnSprite`.
+no entity as a `DrawnSprite`. `texts` lists each text, title and button label in the picture as a
+`ShownText`, in the order they are painted, with the colour, opacity, alignment, size, digits and
+panel its style gave it, whether it adds to the picture at all and how many of its characters the font
+lacks ([Style a line and fade it in](interface.md#style-a-line-and-fade-it-in)).
 
 ## Read a refusal
 
@@ -3115,6 +3118,68 @@ fn status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame) {
     });
 }
 ```
+
+## Style a line and fade it in
+
+`ui.text` and `ui.title` return a `TextView`. Call `.style(s)` on it to give that line a `Style` for
+this picture: `.color(c)`, `.alpha(a)` from 0 to 1, `.align(Align::Center)` or `Align::Right`,
+`.size(Size::Title)` or `Size::Text`, `.tabular()` for digits that keep their width, and
+`.panel(Panel::None)` or `.panel(Panel::Color(c))` in place of the default dark panel. A line with no
+style is drawn as before. `ui.styled(s, |ui| ..)` gives a style to every text and title described
+inside it; a control's label, a bar, a prompt and a modal's title keep their looks.
+
+A style lasts one picture, so a line fades when a frame function sets its opacity from a clock the
+world already keeps. Start a `Timer` in a rule and read its fraction in the frame:
+
+```rust
+use thrum::prelude::*;
+
+const GOLD: Color = Color::rgb(1.0, 0.7, 0.2);
+
+#[derive(Resource)]
+struct Story { shown: Timer }
+
+fn shore(scene: &mut Scene) {
+    scene.resource(Story { shown: Timer::IDLE });
+    scene.rules(begin);
+    scene.each_frame(title);
+    scene.each_frame(story);
+}
+
+fn begin(tick: Tick, mut story: ResMut<'_, Story>) {
+    if tick.in_scene() == seconds(1) {
+        story.shown.start(tick, seconds(2));
+    }
+}
+
+fn title(mut ui: Ui<'_>) {
+    ui.top_center(|ui| {
+        ui.title("The Long Tide")
+            .style(Style::new().color(GOLD).align(Align::Center).panel(Panel::None));
+    });
+}
+
+fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame) {
+    let line = Style::new().align(Align::Center).panel(Panel::None);
+    ui.bottom_center(|ui| {
+        ui.text("The lamps went out one by one.")
+            .style(line.alpha(frame.fraction(&story.shown)));
+    });
+}
+```
+
+- The timer is idle until the rule starts it, and an idle timer's fraction is 0, so the line is not
+  drawn before then. At opacity 0 a line and its panel add nothing to the picture.
+- Colours are linear values, and the interface blends in linear light, as sprites do: white at half
+  opacity over black shows as 188 of 255, not 128, and a fading line keeps its hue.
+- Alignment places the line's advance box, so the ink of a centred line stands off its place by the
+  side bearings of its first and last letters.
+- What is described later is drawn over what is described earlier, so a caption described after the
+  status display covers its panel where they overlap.
+- The SDK's font draws the Latin letters of Western and Central Europe and common punctuation, the
+  middle dot among them. A character it lacks draws as an empty box.
+- `screen.texts()` in a test lists each text in the picture as a `ShownText`, with its colour,
+  opacity, alignment, size, digits and panel; [Test a game](testing.md) shows the test screen.
 
 ## Pause and resume
 
@@ -6453,6 +6518,25 @@ use thrum::{Actions, Axis};
 #[derive(Actions)] struct Driving { #[bind(Keys::A_D)] turn: Axis }
 assert_eq!(Driving::default().turn, thrum::Num::ZERO);
 ```
+
+## `thrum::Align`
+
+```rust
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+```
+
+Where a line of interface text sits across its place: the run's advance box at the left edge,
+in the centre or at the right edge.
+
+```rust
+let centred = thrum::Style::new().align(thrum::Align::Center);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `Hash`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ## `thrum::Angle`
 
@@ -12002,6 +12086,23 @@ The glyph a prompt shows for this control: the face letter of the common layout,
 assert_eq!(thrum::Pad::SOUTH.glyph(), "A");
 ```
 
+## `thrum::Panel`
+
+```rust
+pub enum Panel {
+    None,
+    Color(Color),
+}
+```
+
+What is drawn behind a line of interface text in place of the default dark panel.
+
+```rust
+let over_the_scene = thrum::Style::new().panel(thrum::Panel::None);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Params`
 
 ```rust
@@ -15715,6 +15816,32 @@ Hide the sprite for this picture.
 fn hide(sprite: &mut thrum::ShownSprite) { sprite.hide(); }
 ```
 
+## `thrum::ShownText`
+
+```rust
+pub struct ShownText {
+    pub text: String,
+    pub title: bool,
+    pub label: bool,
+    pub color: Color,
+    pub alpha: f32,
+    pub align: Align,
+    pub size: Size,
+    pub tabular: bool,
+    pub panel: Panel,
+    pub painted: bool,
+    pub missing: usize,
+}
+```
+
+A text, title or control's label in the test screen's picture, with the look it is drawn in.
+
+```rust
+fn faded(shown: &thrum::ShownText) -> bool { shown.alpha < 1.0 }
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
 ## `thrum::Side`
 
 ```rust
@@ -15762,6 +15889,23 @@ use thrum::{Component, Entity, Single};
 #[derive(Component)] struct Hero;
 fn find(hero: Single<(Entity, &Hero)>) -> Entity { hero.into_inner().0 }
 ```
+
+## `thrum::Size`
+
+```rust
+pub enum Size {
+    Text,
+    Title,
+}
+```
+
+The size of a line of interface text: one of the SDK font's two cooked sizes.
+
+```rust
+let heading = thrum::Style::new().size(thrum::Size::Title);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ## `thrum::Slot`
 
@@ -16543,6 +16687,116 @@ Hold the given direction, limiting its magnitude to one.
 
 ```rust
 assert_eq!(thrum::Stick::toward(thrum::vec2(3, 0)), thrum::Stick::RIGHT);
+```
+
+## `thrum::Style`
+
+```rust
+pub struct Style {
+    /* private fields */
+}
+```
+
+How a line of interface text looks: its colour, opacity, alignment, size, digits and panel.
+
+A style lasts one picture. A frame function that sets the opacity from a clock fades a line in
+or out; what takes no style is drawn as before.
+
+```rust
+use thrum::prelude::*;
+fn story(mut ui: Ui, frame: Frame, shown: Screen<'_, Timer>) {
+    let line = Style::new().align(Align::Center).panel(Panel::None);
+    ui.bottom_center(|ui| ui.text("The tide came in.").style(line.alpha(frame.fraction(&*shown))));
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Style::new`
+
+```rust
+pub const fn new() -> Self
+```
+
+A style that changes nothing until its other words do.
+
+```rust
+let plain = thrum::Style::new();
+```
+
+### `Style::color`
+
+```rust
+pub const fn color(self, color: Color) -> Self
+```
+
+Draw the text in this colour, in linear values like every [`Color`].
+
+```rust
+let gold = thrum::Style::new().color(thrum::Color::rgb(1.0, 0.7, 0.2));
+```
+
+### `Style::alpha`
+
+```rust
+pub const fn alpha(self, alpha: f32) -> Self
+```
+
+Draw the text and its panel at this opacity, from 0 (nothing is drawn) to 1. An opacity
+outside that range is clamped to it.
+
+```rust
+let faint = thrum::Style::new().alpha(0.5);
+```
+
+### `Style::align`
+
+```rust
+pub const fn align(self, align: Align) -> Self
+```
+
+Set the text's advance box at the left, in the centre or at the right of its place.
+
+```rust
+let centred = thrum::Style::new().align(thrum::Align::Center);
+```
+
+### `Style::size`
+
+```rust
+pub fn size(self, size: impl Into<Size>) -> Self
+```
+
+Draw the text at this size.
+
+```rust
+let large = thrum::Style::new().size(thrum::Size::Title);
+```
+
+### `Style::tabular`
+
+```rust
+pub const fn tabular(self) -> Self
+```
+
+Give every digit the widest digit's width, so a number keeps its width as it counts. Text
+with no style and `ui.time` always do; a styled text sets its digits as prose unless it says
+this.
+
+```rust
+let score = thrum::Style::new().tabular();
+```
+
+### `Style::panel`
+
+```rust
+pub const fn panel(self, panel: Panel) -> Self
+```
+
+Draw this behind the text in place of the default dark panel.
+
+```rust
+let bare = thrum::Style::new().panel(thrum::Panel::None);
 ```
 
 ## `thrum::Swept`
@@ -18713,6 +18967,21 @@ the last submitted interface.
 fn ready(screen: &mut thrum::TestScreen) -> bool { screen.has_text("Ready") }
 ```
 
+### `TestScreen::texts`
+
+```rust
+pub fn texts(&mut self) -> Vec<ShownText>
+```
+
+Each text, title and control's label in the current picture, with the look it is drawn in,
+in the order they are painted: what is described later is painted over what is described
+earlier, and a modal over everything else. After an explicit discard, this reads the last
+submitted interface.
+
+```rust
+fn faded(screen: &mut thrum::TestScreen) -> bool { screen.texts().iter().any(|text| text.alpha < 1.0) }
+```
+
 ### `TestScreen::diagnostics`
 
 ```rust
@@ -19118,6 +19387,36 @@ Whether the text has any bytes.
 
 ```rust
 assert!(thrum::Text::<8>::default().is_empty());
+```
+
+## `thrum::TextView`
+
+```rust
+pub struct TextView<'a> {
+    /* private fields */
+}
+```
+
+A text or title just described, which may take a style for this picture.
+
+```rust
+fn show(mut ui: thrum::Ui) { let view: thrum::TextView<'_> = ui.text("Ready"); view.style(thrum::Style::new()); }
+```
+
+### `TextView::style`
+
+```rust
+pub fn style(self, style: Style)
+```
+
+Draw this text in a style. The words the style names are said over those of the
+`ui.styled` block it is in.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui) {
+    ui.top_center(|ui| ui.title("Chapter One").style(Style::new().color(Color::rgb(1.0, 0.7, 0.2))));
+}
 ```
 
 ## `thrum::Tick`
@@ -19911,7 +20210,7 @@ fn show(mut ui: Ui) { ui.top_left(|ui| ui.text("Ready")); }
 ### `Ui::top_left`
 
 ```rust
-pub fn top_left(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn top_left<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at top_left of the screen.
@@ -19922,7 +20221,7 @@ fn show(mut ui: thrum::Ui) { ui.top_left(|ui| ui.text("Ready")); }
 ### `Ui::top_center`
 
 ```rust
-pub fn top_center(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn top_center<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at top_center of the screen.
@@ -19933,7 +20232,7 @@ fn show(mut ui: thrum::Ui) { ui.top_center(|ui| ui.text("Ready")); }
 ### `Ui::top_right`
 
 ```rust
-pub fn top_right(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn top_right<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at top_right of the screen.
@@ -19944,7 +20243,7 @@ fn show(mut ui: thrum::Ui) { ui.top_right(|ui| ui.text("Ready")); }
 ### `Ui::left`
 
 ```rust
-pub fn left(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn left<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at left of the screen.
@@ -19955,7 +20254,7 @@ fn show(mut ui: thrum::Ui) { ui.left(|ui| ui.text("Ready")); }
 ### `Ui::center`
 
 ```rust
-pub fn center(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn center<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at center of the screen.
@@ -19966,7 +20265,7 @@ fn show(mut ui: thrum::Ui) { ui.center(|ui| ui.text("Ready")); }
 ### `Ui::right`
 
 ```rust
-pub fn right(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn right<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at right of the screen.
@@ -19977,7 +20276,7 @@ fn show(mut ui: thrum::Ui) { ui.right(|ui| ui.text("Ready")); }
 ### `Ui::bottom_left`
 
 ```rust
-pub fn bottom_left(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn bottom_left<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at bottom_left of the screen.
@@ -19988,7 +20287,7 @@ fn show(mut ui: thrum::Ui) { ui.bottom_left(|ui| ui.text("Ready")); }
 ### `Ui::bottom_center`
 
 ```rust
-pub fn bottom_center(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn bottom_center<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at bottom_center of the screen.
@@ -19999,7 +20298,7 @@ fn show(mut ui: thrum::Ui) { ui.bottom_center(|ui| ui.text("Ready")); }
 ### `Ui::bottom_right`
 
 ```rust
-pub fn bottom_right(&mut self, content: impl FnOnce(&mut Ui<'_>))
+pub fn bottom_right<R>(&mut self, content: impl FnOnce(&mut Ui<'a>) -> R)
 ```
 
 Describe controls at bottom_right of the screen.
@@ -20010,7 +20309,7 @@ fn show(mut ui: thrum::Ui) { ui.bottom_right(|ui| ui.text("Ready")); }
 ### `Ui::modal`
 
 ```rust
-pub fn modal(&mut self, title: impl Into<String>, content: impl FnOnce(&mut Ui<'_>)) -> Modal<'_>
+pub fn modal<R>(&mut self, title: impl Into<String>, content: impl FnOnce(&mut Ui<'a>) -> R) -> Modal<'_>
 ```
 
 Describe an exclusive interface over play.
@@ -20019,10 +20318,32 @@ Describe an exclusive interface over play.
 fn show(mut ui: thrum::Ui) { ui.modal("Pause", |ui| ui.text("Paused")).pausing(); }
 ```
 
+### `Ui::styled`
+
+```rust
+pub fn styled<R>(&mut self, style: Style, content: impl FnOnce(&mut Ui<'a>) -> R) -> R
+```
+
+Give a style to every text and title described inside `content`. A style a text is given
+itself says the words it names over the block's. A control's label, a bar, a prompt and a
+modal's title keep their looks.
+
+```rust
+use thrum::prelude::*;
+fn credits(mut ui: Ui) {
+    ui.styled(Style::new().align(Align::Center).panel(Panel::None), |ui| {
+        ui.center(|ui| {
+            ui.title("Thanks for playing");
+            ui.text("Made with Thrum");
+        });
+    });
+}
+```
+
 ### `Ui::text`
 
 ```rust
-pub fn text(&mut self, text: impl Into<String>)
+pub fn text(&mut self, text: impl Into<String>) -> TextView<'a>
 ```
 
 Place text in the current group.
@@ -20034,7 +20355,7 @@ fn show(mut ui: thrum::Ui) { ui.text("Ready"); }
 ### `Ui::title`
 
 ```rust
-pub fn title(&mut self, text: impl Into<String>)
+pub fn title(&mut self, text: impl Into<String>) -> TextView<'a>
 ```
 
 Place a heading in the current group.
@@ -20058,7 +20379,7 @@ fn show(mut ui: thrum::Ui) { ui.bar(0.5); }
 ### `Ui::status`
 
 ```rust
-pub fn status(&mut self, status: impl Display)
+pub fn status(&mut self, status: impl Display) -> TextView<'a>
 ```
 
 Show the status reported by an offer or another display value.
@@ -20070,7 +20391,7 @@ fn show(mut ui: thrum::Ui) { ui.status(thrum::OfferStatus::Sending); }
 ### `Ui::time`
 
 ```rust
-pub fn time(&mut self, seconds: f32)
+pub fn time(&mut self, seconds: f32) -> TextView<'a>
 ```
 
 Show a world clock sampled by the frame, in minutes and seconds.

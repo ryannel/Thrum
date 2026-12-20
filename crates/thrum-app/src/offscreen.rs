@@ -297,6 +297,19 @@ impl<G: Game> Offscreen<G> {
         Ok(())
     }
 
+    /// Report the output's density and safe area to the game's interface, as a window does when
+    /// it opens on a display.
+    /// # Errors
+    /// Returns a game refusal of the edits.
+    #[cfg(feature = "interface")]
+    pub fn interface_output(&mut self, output: crate::OutputMetrics) -> Result<(), OffscreenError> {
+        if self.game.wants_interface_output() {
+            let edits = self.game.interface_output(output);
+            G::apply(&mut self.host, edits).map_err(OffscreenError::Game)?;
+        }
+        Ok(())
+    }
+
     /// The game's accepted control values, in engine units, for provenance.
     pub fn controls(&self) -> &thrum_controls::Controls {
         self.game.controls()

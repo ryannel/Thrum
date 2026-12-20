@@ -104,7 +104,7 @@ impl Screen {
                 .iter()
                 .flat_map(|g| &g.elements)
                 .filter_map(|e| match e {
-                    crate::frame::ui::Element::Text(text, _) => Some(text),
+                    crate::frame::ui::Element::Text(text, ..) => Some(text),
                     _ => None,
                 })
                 .collect::<Vec<_>>()
