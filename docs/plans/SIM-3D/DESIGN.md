@@ -46,7 +46,11 @@ alone.
 **Not built**, each a limit on what a builder may add:
 
 - **No rigid bodies** (the owner's answer to question 1). Colliders detect and never push: nothing here has
-  mass, velocity, stacking, joints or friction, and no shape turns by itself.
+  mass, velocity, stacking, joints or friction, and no shape turns by itself. On 20 December 2026 the owner
+  brought rigid bodies in 3D into scope ([decision 11](../VISION.md#decisions)): "we need to build for 3d
+  as a first class citizen and do it now." They are [`DYNAMICS-3D`'s](../DYNAMICS-3D/DESIGN.md). This
+  module still holds no mass or velocity. It stays the one owner of shapes, pair tests, the collider index,
+  fixed collision and the kinematic move, and [gives that module what it needs](#for-dynamics-3d).
 - **No world state.** Positions stay `thrum-core`'s. Everything here is a pure function of its arguments or is
   derived state, rebuilt from them.
 - **No change to `thrum-core`, `thrum-sim2d`, the profile's lints or `SIM-2D`'s scripts.** The module list
@@ -799,6 +803,15 @@ Six things in this design are the SDK's to read when WP16 gets its items:
 - Touching, depth and the three ways a sweep meets a thing are the SDK's own, measured by this module's public
   distance and depth tests.
 
+<a id="for-dynamics-3d"></a>
+**For `DYNAMICS-3D`**, from 20 December 2026. A dynamic body's shapes are this module's shapes, and a body is
+registered in the collider index for a tick, so a ray, a kinematic move and the physics step find the same
+thing at the same place. Under [ruling 2 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15) a
+`DYNAMICS-3D` work package may add to `thrum-sim3d`, additively: the points two touching shapes share, with
+the features that touch, for the pairs this module already tests; and a shape of several parts. Each
+addition has its own vectors on the three targets, and no retained vector, query order or public item that
+exists changes. The kinematic move's results for a caller with no body stay bit for bit what they are.
+
 **Used.** The rules profile as `SIM-2D` left it. No contract's text changes.
 
 ## Cost
@@ -998,3 +1011,31 @@ Damage, tuning and lap rules belong to the game.
 The fixture applies damage once per impact and changes acceleration on the following tick. Compare resolved
 tick state and ordered impacts on replay and between Mac and Chrome. Record tick cost separately from rendering.
 [Consumer and gate](../ARCHITECTURE.md#track-9-the-engine-for-the-racer).
+
+## A test car's wheels on a course (WP7)
+
+20 December 2026, from [decision 11](../VISION.md#decisions) and the brief's H15. A wheeled vehicle is
+`DYNAMICS-3D`'s to move ([its vehicles](../DYNAMICS-3D/DESIGN.md#6-vehicles-wp10-and-wp11)). What it stands
+on is this module's: each wheel reads the road by a cast down its suspension axis. WP7 proves those casts
+alone, on a course whose geometry is known, before any spring or tyre force exists, so a fault in a vehicle
+later is a fault in forces and not in what the wheels saw.
+
+**The fixture** is tracked test data under `tests/fixtures/sim-3d/`: a car (mass, centre of mass, four
+wheel positions, wheel radius, spring rest length and travel, in metres and kilograms), a recorded path and
+controls for each tick, and a course of fixed collision with four features: a bump, a strip whose left and
+right halves are different pieces so a later test can give them different grip, a banked corner, and a ramp
+with a gap. The car's frame is moved along the recorded path. Nothing integrates it.
+
+**What is proved**: the contact each wheel reports at rest, over the bump, on the strip, in the corner and
+through the jump, against the geometry worked by hand, and the same answer bits on the three targets as a
+`wheel` family of the conformance vectors. A car whose numbers cannot be right is refused by name.
+
+**What does not change**: no shape, query or public item of `thrum-sim3d`. The cast is a ray or a sphere
+cast that exists. The module still has no world state.
+
+## A character among bodies (WP8, a heading)
+
+The brief's H9: a kinematic character walks into a crate that can move, rides a moving floor and steps off.
+The move passes its requested motion and the contacts it found to the same physics step, which resolves
+them once (C03), and a caller with no body keeps today's results. It waits for `DYNAMICS-3D` WP4, and a
+planner writes it then, ahead of WP6.

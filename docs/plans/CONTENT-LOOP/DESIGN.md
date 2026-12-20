@@ -1063,3 +1063,37 @@ copy or frame work. Use small generated meshes and in-memory fetched bytes in CP
   together and preserves B. Deliver separate linear RGB mipmapped normal textures through the
   existing profile recipes and leases, with red along T, green toward increasing V and blue outward.
   Leave material evaluation and deformation to the consumers. Preserve projected rock detail.
+
+## Breakable models (WP25)
+
+20 December 2026, from [decision 11](../VISION.md#decisions) and the brief's H23. A structure that can break
+is cooked ahead of time into a **breakable**: pieces, each with an identity taken from its name, a collision
+shape of [`SIM-3D`'s kinds](../SIM-3D/DESIGN.md#2-shapes-and-the-pair-tests) in the piece's frame, a mass
+from its volume and a density and a centre of mass; and **bonds**, each joining two pieces with the area
+they share and a strength. Unreal's Geometry Collection and NVIDIA's Blast cook the same thing. The source
+is a model with one node for each piece and a file beside it that lists the bonds.
+
+This module owns the product and its checks: the pieces' mass and centre of mass add up to the intact
+model's, identities and bytes do not depend on the order of the source, and a bond that names an unknown
+piece, joins a piece to itself, repeats, or joins pieces that do not touch is refused by name.
+[`DYNAMICS-3D`](../DYNAMICS-3D/DESIGN.md#7-destruction-wp12) owns what breaking does. The first fixtures are
+fractured by hand in the repository, and no fracturing tool is built. A store with no breakable cooks to the
+bytes it cooked to before.
+
+## Lightmap layout (WP26)
+
+20 December 2026, from [decision 12](../VISION.md#decisions) and the brief's I3: "Starting, editing,
+reloading, testing, capturing and playing a game must never wait for lighting to bake."
+
+A bake needs a second set of coordinates on each static surface, in which no two surfaces share a texel.
+The **lightmap layout** is a product of its own, made by a step that only an explicit request runs: charts
+that do not overlap, texels shared out by world surface area under a density the scene sets, a region for
+each instance of a mesh used more than once, padding that keeps a chart's value through the mip levels the
+product declares, and atlases no larger than the device limit it is given. It is keyed by the mesh's
+content and the layout's settings, under [WP12's rule](#a-failed-cook-fails-and-a-cached-product-is-keyed-by-what-made-it-wp12).
+
+What the ordinary cook does is unchanged, and that is the first thing proved: the same product bytes and
+cache keys whether the step has never run, has run, or has had its product deleted, and no layout input
+among the inputs the cook scans. A mesh's material coordinates are never rewritten.
+[`LIGHT-BAKING`](../LIGHT-BAKING/DESIGN.md#3-lightmaps-and-probes-wp3-and-wp4) reads the layout. Streaming of
+baked products by region is WP30, a heading.

@@ -72,8 +72,11 @@ that path is this module's.
 - **No motion matching for animals.** No capture of a four-legged animal is free under the project's bounds
   ([mechanism 10](#10-the-motion-library-and-what-it-may-hold)), and a deer has a handful of authored and Tripo
   preset clips. Animals and birds keep the locomotion set, which was designed for exactly that much data.
-- **No cloth, faces, ragdolls or full-body solver.** None is asked for. Locomotion and reach need only the
-  two-bone case and a short chain.
+- **No full-body solver.** Locomotion and reach need only the two-bone case and a short chain. Faces and
+  ragdolls were excluded here until 20 December 2026, when the owner brought them into scope
+  ([decisions 10 and 11](../VISION.md#decisions)): they are mechanisms [11](#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16)
+  and [12](#12-faces-wp14-and-wp15). Cloth is [`DEFORMABLES`'](../DEFORMABLES/DESIGN.md), pinned to the bones
+  this module evaluates.
 - **No animation graph editor or state-machine asset.** A game picks what plays in Rust, through the SDK.
 
 ## What a consumer must be able to do
@@ -107,7 +110,8 @@ every body gets all of it that its data allows:
 
 So the generation gap the lead named is closed in the base for the bodies that data exists for, and the
 locomotion set stays, because it is the right answer for a deer with six clips and not a stand-in for motion
-matching. Learned controllers, cloth, faces and ragdolls are named expansions.
+matching. Learned controllers are a named expansion. Faces and ragdolls are mechanisms 11 and 12 from
+20 December 2026, and cloth is `DEFORMABLES`'.
 
 ## Mechanisms
 
@@ -315,6 +319,17 @@ and each has its own job:
 
 The floor is one number, defined once and read by all three, so nothing the cooker and the admission pass is
 skipped by the solve at rest. A skipped leg is not reported each frame.
+
+**For WP11's builder.** The code review of 12 December (`tmp/code-review-2026-12-12/result.json` in the main
+checkout, taken at `038917660`) found this as AS4-1, and the files it names had not changed on 13 December.
+Read the finding there by its ID, beside this section. WP11 also takes the empty rig of AS3-3 and, as WP11.4,
+the locomotion set's half of AS4-2. It starts after WP8's rework, which is in
+`crates/thrum-animation/src/body.rs`. Left where they are, for the review's medium round: the second solver in
+`crates/thrum-asset/src/animation/reach.rs` (AS4-5), unknown loop roles and the order of gait bands (AS4-7),
+`crates/thrum-cook/tests/hostile_products.rs` and the fuzz example (the rest of AS4-2), and the cook loop's
+panic isolation (the rest of AS3-3). WP11.4 may show a panic from a word the admission does not check: refuse
+it in the admission. If it shows one outside the set's admission, the leg solve and the pose, write it in the
+log and leave it.
 
 ### 4. Cost that follows the view
 
@@ -578,6 +593,79 @@ motion database.
   accept is cooked by the same cooker into the same product. The engine ships one small library so that
   motion matching is proved and a new game has a character that moves well on its first day.
 
+### 11. The ragdoll rig and the fall (WP12 and WP16)
+
+20 December 2026, from [decision 11](../VISION.md#decisions): "Same for rag dolls and all the rest."
+
+**The rig (WP12).** A **ragdoll rig** is a cooked product beside a skeleton: for each mapped bone a simple
+solid (a capsule, a cuboid or a sphere of `SIM-3D`'s kinds, in the bone's frame) and a share of the body's
+mass; for each joint its kind by [`DYNAMICS-3D`'s names](../DYNAMICS-3D/DESIGN.md#5-joints-wp8), a frame in
+each of its two bones and its angular limits; and the pairs of solids that do not collide, every jointed
+pair among them. Its source is a sibling of the rig's `.thanim`, as a `.thloco` is, and the cook refuses a
+bad one by name. Unreal's physics asset and Jolt's ragdoll are this shape. The rig maps a pose to the
+solids' places and turns, and the solids back to bones. This module owns the rig and the two mappings.
+`DYNAMICS-3D` owns the bodies and joints made from it and every step they take.
+
+**For WP12's builder.** The skeleton is the clearing's two-legged fixture, which WP8 made, and the rig's
+source is a sibling of its `.thanim` as a `.thloco` is (`crates/thrum-cook/src/locomotion.rs` shows a source
+bound to a rig and refused by name). No body generator and no file from outside the repository is used. Joint
+kinds are [`DYNAMICS-3D`'s five names](../DYNAMICS-3D/DESIGN.md#5-joints-wp8), which this work package only
+writes down: nothing here steps a body, and `thrum-animation` gains no dependency on a physics crate. The
+overlay is drawn in the clearing's example.
+
+**The fall (WP16, a heading).** At a tick boundary a rule switches a character, or part of it, to its
+ragdoll. This module gives each body its place and velocity from the pose it was showing and the pose
+before it. The character's kinematic shape is retired in the same tick, so nothing collides twice.
+From then on `DYNAMICS-3D` solves the bodies and this module reads them back into bones each tick: the pose
+has one writer at any tick, the pose stack before the switch and the bodies after it
+([C03](../../design/CONTRACTS.md#c03-authority-and-interaction-ordering--w1-and-p3p4p6): "Ragdoll changes
+authority explicitly"). A partial ragdoll leaves the rest of the stack running on the bones it keeps.
+Getting up again is `GAME-SDK`'s WP139, which blends from the bodies' pose to a get-up activity through
+[inertialised change](#2-the-locomotion-set) once the capsule has room.
+
+A body in a ragdoll is world state, so a rule may read it, which a bone is not. A game that never switches
+a character has no ragdoll work in its tick.
+
+### 12. Faces (WP14 and WP15)
+
+From [the vision's fifth step](../VISION.md#creative-development-after-v1): "Test an animated face and a small
+native rig independently."
+
+A face is deformed by **shape weights** and joints together. A shape weight is a named number that moves a
+set of vertices by a stored offset (a morph target in glTF, a blend shape elsewhere). A **corrective** is a
+shape whose weight is the product of other weights, which repairs what two shapes do badly together. Each
+frame: the clip's channels give the weights, a caller's override replaces any it names, correctives are
+worked out, offsets are added, and then the skin is applied, in glTF's order. That is how glTF, ARKit's
+fifty-two weights and Unreal's morph targets work, so a head from any of those tools cooks without a
+translation layer.
+
+WP14 cooks a head from glTF and proves the evaluation on the CPU against an independent evaluation of the
+same source. WP15 draws it: offsets are applied on the GPU, with the recipe chosen by measurement as
+[mechanism 5](#5-skinning-chosen-for-the-device) chooses skinning, and bounds, normals and motion vectors
+follow the deformed surface. A face is presentation. No rule reads a weight.
+
+The fixtures are generated in the repository. No portrait, scan or likeness of a person is an engine test
+input.
+
+**For WP14's builder.** `crates/thrum-cook/src/mesh.rs` flattens a static scene today, so the head's importer
+is new beside it and that path keeps its results. The head is generated in the repository as glTF, with its
+expected vertices worked out by a second evaluator kept with the fixture. Nothing is drawn: WP15 draws it.
+
+### 13. A native human rig (WP13)
+
+A small human rig is cooked from the engine's own `.thanim` and `.thloco` sources and proved against
+samples an independent evaluator worked out from those sources: the bind pose, a rise from a chair, two
+planted steps and a gaze. It adds no mechanism. It proves that mechanisms 2, 3 and 8 hold for a
+person-shaped rig before a production character exists, and names what the cook reports: skin weights
+dropped beyond four a vertex, and a source whose axes are not the engine's. The pelvis keeps the lift its
+source gives it, and travel along the ground is applied once, by the world, as
+[mechanism 1](#1-presentation-driven-by-committed-motion) says.
+
+**For WP13's builder.** The rig, its mesh, its clips and the second evaluator's samples are generated in the
+repository, as the clearing's fixtures are. The second evaluator is a short script kept with the fixture that
+reads the same sources and shares no code with the cooker or `thrum-animation`. The chair rise is an activity
+under mechanism 8, and the steps use the foot planting of mechanism 3.
+
 ## What the six games changed
 
 The reports are in the main checkout under `tmp/sdk-dogfood-ai/<game>/REPORT.md`. A finding is written as the
@@ -623,7 +711,7 @@ planned, and none changes a mechanism above.
 | An aim offset | More joints in the look chain of mechanism 3 | H |
 | A reach with both hands, or a full-body reach that bends the spine and steps | More chains under one reach target, in layer 5 | The owner's gap 3 |
 | A stride-matched walk for a 2D sprite | The same phase by achieved distance, choosing a frame of a sprite clip, in RENDER-2D's look | C |
-| Ragdolls | Not planned. A body that outlives its entity on one screen is a new idea for the SDK | H |
+| Ragdolls | Not planned when this was written. In scope from 20 December 2026: [mechanism 11](#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16) | H |
 | A rigid body's lean | The bend-and-lean layer of the pose stack for a model with no skeleton: roll, pitch and a bob from the same published achieved motion, advanced with the published ticks | R9 of the second round |
 | A look or gesture on a part's rig | A part with a rig shows the look, the gesture and the activity of the entity it rides when that entity has no rig of its own | R8 of the second round |
 | A time taken from a clip | A cooked clip's length as content in the rule-set identity, which a step may name in place of a number | W12 of the second round |
@@ -701,7 +789,7 @@ changed.
 | Take-off and landing for a body that walks and flies | W2 | It wants a game with birds that walk. Named in NPC with the want that says which the body moves as |
 | A clip whose time a rule paces, as a leap's | W | A gesture and an activity play by committed game time. A fraction a rule writes is a named expansion at the motion source |
 | Two bodies' clips aligned, as two stags spar | W | It comes with NPC's meeting, and nothing in the stack changes for it |
-| Ragdolls | H | Not planned: it needs rigid bodies, which the SDK's scope leaves out |
+| Ragdolls | H | Not planned when this was written, because it needs rigid bodies. The owner brought both into scope on 20 December 2026: [mechanism 11](#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16) |
 | A child drawn as a scaled adult's motion | T14 | The scaled stride of mechanism 2 is that. A child's own capture is data, and buying motion is the owner's |
 
 ## Interfaces
@@ -718,6 +806,8 @@ changed.
 | **The motion database, the wanted motion and the wanted path** | `GAME-SDK`, from WP6 | Mechanisms 6 and 1: a rig's second kind of motion source, the wanted motion a host or a game writes for an entity, and the path this module builds from it |
 | **Gestures and reach** | `GAME-SDK`, from WP10 | Mechanism 9: a gesture's clip and joint mask on the rig, what can reach, and the gesture and reach target a rule writes |
 | **The motion library** | `GAME-SDK`'s templates and any game | Mechanism 10: the walker library, its cooker and its licence record |
+| **The ragdoll rig, and the pose to and from bodies** | `DYNAMICS-3D`, `GAME-SDK`, from WP12 | Mechanism 11: the cooked rig and its two mappings. The bodies and joints are `DYNAMICS-3D`'s |
+| **Shape weights and correctives** | `GAME-SDK`, `COOKED-DRAW`, from WP14 | Mechanism 12: a head's named weights, a caller's override and the deformed surface |
 
 **Used.** FAUNA WP1's cooked skeleton, skin and clip, its binding check and its skinned draw. CONTENT-LOOP's
 publication rule. SIM-3D's ground through the published level. SCENE-VIEWS's mirror and shadow views. The

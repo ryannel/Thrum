@@ -1,0 +1,55 @@
+{
+  "module": "LIGHT-BAKING",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits",
+      "status": "not_started",
+      "depends_on": [
+        "CONTENT-LOOP:WP12"
+      ],
+      "quality_bar": "The owner's words: \"I don't want baking to slow down the development experience at all.\" Unreal's Swarm and Unity's out-of-process bakers are the shape, held to a stricter rule: the foreground never joins, locks against or waits for the worker. The worker here does no light transport, so every failure can be forced.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "With no device, a bake job with a controlled worker that does no light transport: (1) a request returns a job reference while the worker has done no work, and never waits for it; (2) a worker that stalls is reported as running with the age of its last sign of life, and a cancel returns at once and the worker is gone within five seconds; (3) a worker that crashes is reported as failed with its exit, and nothing of its product is visible; (4) a worker that would write past its scratch allowance fails with that reason, and the scratch folder never holds more than the allowance plus one chunk; (5) a product for a lighting revision that a newer request has replaced is not published as current, and is refused again at activation; (6) five requests in a row for five revisions while one job runs leave one job running and one pending, the newest; (7) the bytes the worker reads are those of the snapshot, after the scene's source files are edited. Guard: CPU tests of thrum-lightbake.",
+          "check": "cargo nextest run --locked --offline -p thrum-lightbake --test it -E 'test(/^job::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-lightbake/",
+            "crates/thrum-cook/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "With a bake job's worker stopped by a signal, so that it holds for ever whatever it holds, each of these completes: an ordinary cook of a fixture store; a game with no window that starts, steps, reloads an edited asset and exits; an offscreen T2 capture of one frame; and the exit of the process that asked for the bake. The same four complete with the worker killed and with its scratch allowance exhausted. Guard: the foreground actions against a stopped worker.",
+          "check": "python3 scripts/bake_isolation.py foreground --target mac-metal",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "No package of the workspace depends on thrum-lightbake: not the engine, the cooker, the tool nor any example. Guard: the reverse dependency tree of the package holds the package alone.",
+          "check": "test \"$(cargo tree --locked --offline --workspace -i thrum-lightbake -e normal,build --prefix none | sort -u | wc -l | tr -d ' ')\" = 1",
+          "ask": "Read the job service and where it is called from. 1. Does an ordinary cook, a game's run, a test, an export, a capture or a headless run start a bake, scan for a bake's inputs or read a bake's status when nobody asked for a bake? 2. Does anything outside the worker wait on the worker's exit, hold a lock the worker can hold, or read a pipe the worker writes? 3. Do bake products go anywhere but their own store, by one atomic step? The first two answers must be no.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

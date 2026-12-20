@@ -48,8 +48,11 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 
 **Not built**, with the reason:
 
-- **A bake.** No lightmap, baked probe or cooked transfer. [The decision](../../design/decisions/LIGHTING-AND-CAMERA.md#what-the-engine-does-not-build-and-why)
-  says why.
+- **A bake that anything waits for.** WP1 to WP6 need no lightmap, baked probe or cooked transfer, and a
+  scene lit by them never waits for one. The exclusion of baking was lifted by the owner on 20 December 2026
+  ([decision 12](../VISION.md#decisions)): baked and hybrid lighting are optional products that
+  [`LIGHT-BAKING`](../LIGHT-BAKING/DESIGN.md) makes apart from the game, sampled here under
+  [one rule](#baked-and-hybrid-lighting-wp10-to-wp13).
 - **A per-pixel traced final gather, and reflection by ray on opaque surfaces.** The tier above this one on
   Metal. It needs the guide-buffer prepass (C07) and a denoiser. WP9 is a heading for reflections by ray.
 - **Thick subsurface scattering** for skin, wax and snow. WP7 is a heading, with
@@ -458,3 +461,51 @@ Each work package records its cost under load as a tripwire. No budget is invent
 - Whether the showcase turns any of this on is the game's choice and the owner's, after WP6's record.
 - Whether hardware rays or the compute tracer lights probes on a Mac recipe without ray effects is the
   registry's, by WP5's measurement.
+
+## Baked and hybrid lighting (WP10 to WP13)
+
+20 December 2026. The owner, in chat: "Yes, let's get baked and hybrid lighting into the plan as well.
+Dynamic by default and let the agents bake where it makes sense. I don't want baking to slow down the
+development experience at all." [Decision 12](../VISION.md#decisions) supersedes the exclusion of baking
+above and in [the decision record](../../design/decisions/LIGHTING-AND-CAMERA.md#what-the-engine-does-not-build-and-why),
+and keeps "existing opt-outs, dynamic GI work and unrelated holds intact". WP1 to WP6 are unchanged and
+none depends on a bake. The four work packages here are headings, built after WP6.
+
+| Mode | What supplies the light | First scene |
+|---|---|---|
+| **Dynamic**, the default | The live direct light, shadows and the scene's chosen indirect light, as WP1 to WP6 build them. Nothing is precomputed | Every edit, a moving Sun, weather, generated and streamed scenes |
+| **Baked** | Stable diffuse light on static receivers from a product. Moving receivers read baked probes. What depends on the view stays live | A gallery with fixed walls and lamps |
+| **Hybrid** | Direct light and shadows stay live. Only the stable part of indirect diffuse light is read from a product | A tavern with fixed lamps and people moving |
+
+"Dynamic by default" says how light is made. It does not turn anything on: a scene with global
+illumination off stays off, and the choice between the screen-space bounce and the probe volume stands
+([decision 86](../ARCHITECTURE.md#owner-decisions)).
+
+**One answer for each contribution.** A bake product carries a
+[coverage record](../LIGHT-BAKING/DESIGN.md#2-what-a-bake-may-cover-and-the-coverage-record-wp2): which
+sources' direct and indirect diffuse terms it holds for which receivers. The indirect-light query extends
+[each direction answered once](#the-indirect-light-query-and-each-direction-answered-once) to it. A term a
+product covers is read from the product and is not gathered live, a term it does not cover is gathered
+live, and the live screen-space bounce and probe updates never feed a covered term back in through a lit
+pixel or a ray hit. Occlusion, visibility, emission and the material's response are each counted once.
+Where a receiver's terms cannot be split that way, the receiver takes the whole dynamic answer. The same
+rule holds in secondary views, in reflections and on thin surfaces. It is tested in `LIGHT-BAKING`'s
+reference room with each lamp alone, both together, a moving occluder and all lights off.
+
+**Nothing asked, nothing paid** (WP10). A scene that asks for no baked lighting keeps every request it
+made, and has no lightmap binding, probe file, atlas, shader variant or pass because baking exists. That is
+the same promise the fifth row of [the scope table](#purpose-and-scope) makes for every capability here.
+
+**A product is used only while it is true** (WP11 and WP12). The dynamic fallback is prepared before a
+product is admitted. A product is bound to a lighting revision: geometry, transforms, coordinates,
+materials, lights, environment, settings and the solver's version. An edit that changes any of them makes
+the affected receivers dynamic on the first frame of the changed publication and clears their history. The
+old bake is never shown while a new one is made. A complete, matching product is switched in at a
+submission boundary, when memory allows and it would not hitch. A shipped scene whose product is missing
+or does not match uses its prepared dynamic lighting, and nothing bakes while a game runs.
+
+**Scenarios** (WP13). A scene may keep products for a few fixed states, such as day, night and a power
+cut, and change between compatible ones. An incompatible pair is refused and lit dynamically between
+states. A moving Sun needs none.
+
+`C05` and `C08` hold these rules for every module, from [track 15](../ARCHITECTURE.md#seam-rulings-for-track-15).

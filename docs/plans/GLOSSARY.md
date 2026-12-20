@@ -2178,3 +2178,201 @@ named controls or supplied by the game. With none, the picture is unchanged. Def
 - **Source** — the field's term (colour grading; a LUT is the table).
 
 Proposed: the planner chose "grade" for the thing and keeps "LUT" for its table.
+
+### Physics step
+
+The one function that advances every rigid body of a world by a tick: it finds what touches, solves contacts
+and joints, and leaves each body's new place, turn and velocities. A game places it as a rule among its own,
+so forces applied before it act in that tick and contacts are read after it. In 2D it is
+[SIM-2D's](SIM-2D/DESIGN.md#how-bodies-work), and in 3D [DYNAMICS-3D's](DYNAMICS-3D/DESIGN.md#3-bodies-the-step-and-contacts-wp3-to-wp5).
+
+- **Source** — the field's term (Box2D's `b2World_Step`, Godot's physics step).
+
+Proposed: the planner carried the owner's glossary wording of 20 December 2026 into the designs.
+
+### Joint
+
+A constraint between two rigid bodies that leaves them some ways to move and removes the rest: fixed, ball,
+hinge, slider, or swing-and-twist, with limits, a drive and a break threshold. Defined in
+[DYNAMICS-3D's design](DYNAMICS-3D/DESIGN.md#5-joints-wp8). A [joint palette](#joint-palette) is a different
+thing: the bones of a skin.
+
+- **Source** — the field's term (Jolt's and PhysX's constraints; joints in Box2D, Godot and Unity).
+
+Proposed: the planner chose "joint" over "constraint", which the solver uses for every row it solves.
+
+### Ragdoll rig
+
+A cooked product beside a skeleton that says how the body falls: a simple solid and a share of the mass for
+each mapped bone, a limited joint between neighbours, and the pairs that do not collide. Defined in
+[ANIMATION's design](ANIMATION/DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16). The bodies and
+joints made from it are DYNAMICS-3D's.
+
+- **Source** — the field's term (ragdoll; Unreal's physics asset).
+
+Proposed: the planner chose "ragdoll rig" for the product, and keeps "ragdoll" for a body while physics holds
+its pose.
+
+### Breakable
+
+A model cooked ahead of time into pieces that can come apart: each piece with an identity, a collision shape
+and a mass, joined by bonds. Defined in [CONTENT-LOOP's design](CONTENT-LOOP/DESIGN.md#breakable-models-wp25),
+and broken by [DYNAMICS-3D](DYNAMICS-3D/DESIGN.md#7-destruction-wp12).
+
+- **Source** — the field's terms are destructible (Unreal's Geometry Collection, NVIDIA Blast).
+
+Proposed: the planner chose "breakable" as the plain word.
+
+### Bond
+
+What joins two pieces of a breakable: the two pieces, the area they share and the strength at which it gives.
+
+- **Source** — the field's term (NVIDIA Blast's bonds).
+
+Proposed: the planner chose the name.
+
+### Deformable
+
+A thing whose shape changes as it moves: a rope, cloth or a soft body, made of particles and the constraints
+between them. Defined in [DEFORMABLES' design](DEFORMABLES/DESIGN.md#1-particles-and-constraints-solved-by-position-with-small-steps).
+A rigid body's shape does not change.
+
+- **Source** — the field's term (deformable and soft bodies in PhysX and Jolt).
+
+Proposed: the planner chose "deformable" for all three, and keeps "soft body" for the one with volume.
+
+### Shape weight
+
+A named number that moves a set of a mesh's vertices by a stored offset, such as a blink or a smile. Defined
+in [ANIMATION's design](ANIMATION/DESIGN.md#12-faces-wp14-and-wp15).
+
+- **Source** — the field's terms are morph target weight (glTF, Unreal) and blend shape (Maya, Unity, ARKit).
+
+Proposed: the planner chose "shape weight", which says what a game sets, over two names that mean the same.
+
+### Corrective
+
+A shape whose weight is worked out from other shape weights, to repair what two shapes do badly together,
+such as a smile with an open jaw.
+
+- **Source** — the field's term (corrective shapes; combination shapes).
+
+Proposed: the planner chose the name.
+
+### Take
+
+The kept record of one turn of play: its build, rules, content, settings, start state, seed, timed actions,
+events, readings and the pictures taken of it, named by the hash of what it holds. Defined in
+[PLAY-REVIEW's design](PLAY-REVIEW/DESIGN.md#1-a-take-wp1). A recording is the SDK's record of inputs, which
+a take points at.
+
+- **Source** — film's term for one recorded attempt; the brief's "retained take".
+
+Proposed: the planner chose "take" over "retained turn".
+
+### Marker
+
+One short line of plain text that names a moment in a take, with an optional point in the frame. A designer
+copies it and pastes it beside their own words, and an agent resolves it through the tool. Defined in
+[PLAY-REVIEW's design](PLAY-REVIEW/DESIGN.md#2-a-marker-wp2). Not a mark, which is a moment a clip carries.
+
+- **Source** — the owner: "a copy and paste reference to a point in the simulation".
+
+Proposed: the planner took "marker" from the vision and scope document.
+
+### Variant
+
+A named set of source changes with the takes made under it, so that alternatives can be played and compared
+without overwriting source. Defined in [PLAY-REVIEW's design](PLAY-REVIEW/DESIGN.md#4-variants-wp4).
+
+- **Source** — the field's term (A/B variant).
+
+Proposed: the planner chose the name.
+
+### Scenario
+
+Everything that decides one run of a game with no window: the rule set, a seed, a start state, an input plan
+or a player, parameter values and a stop condition. Defined in
+[PLAYTEST's design](PLAYTEST/DESIGN.md#1-a-scenario-and-a-trial-wp1).
+
+- **Source** — the field's term in simulation testing.
+
+Proposed: the planner chose the name.
+
+### Trial
+
+One run of a scenario, and its result: the game's own metrics at the stop condition, or a failure of the
+worker that ran it, which is never counted as a result.
+
+- **Source** — the field's term in experiments.
+
+Proposed: the planner chose "trial" over "run", which the tool already uses for starting a game.
+
+### Command table
+
+The one list the tool's commands and `thrum mcp`'s tools come from. A module adds a command by adding an
+entry in its own folder. Defined in [the game SDK's design](GAME-SDK/DESIGN.md#the-tools-command-table-wp119).
+A [command](#command) is a different thing: what a player or a tool asks of a running game.
+
+- **Source** — the planner; Cargo and Git find subcommands the same way.
+
+Proposed: the planner chose the name.
+
+### Bake job
+
+One run of the lighting baker: a worker process started for one scene snapshot, which the requester never
+waits for. Defined in [LIGHT-BAKING's design](LIGHT-BAKING/DESIGN.md#1-the-worker-is-another-process-and-nothing-joins-it-wp1).
+
+- **Source** — the field's term (a bake; Unreal's Swarm job).
+
+Proposed: the planner chose the name.
+
+### Bake product
+
+What a bake job publishes: directional lightmaps or baked probes, bound to the lighting revision that made
+them and carrying a coverage record.
+
+- **Source** — the field's terms (lightmap, baked probes); "product" as CONTENT-LOOP uses it.
+
+Proposed: the planner chose the name.
+
+### Coverage record
+
+The list, carried by a bake product, of which sources' direct and indirect diffuse light it holds for which
+receivers. It is what lets the renderer answer each contribution once. Defined in
+[LIGHT-BAKING's design](LIGHT-BAKING/DESIGN.md#2-what-a-bake-may-cover-and-the-coverage-record-wp2).
+
+- **Source** — the planner; Unity's mixed lighting modes and Unreal's light mobility make the same split by
+  setting.
+
+Proposed: the planner chose the name.
+
+### Lighting revision
+
+The hash of everything a bake read: geometry, transforms, lightmap coordinates, materials, lights,
+environment, settings and the solver's version. A bake product is used only while the scene's lighting
+revision is the product's.
+
+- **Source** — the planner, after CONTENT-LOOP's cache identity.
+
+Proposed: the planner chose the name.
+
+### Lightmap layout
+
+A second set of coordinates on a static surface in which no two surfaces share a texel, with its atlas. An
+optional product made outside the ordinary cook. Defined in
+[CONTENT-LOOP's design](CONTENT-LOOP/DESIGN.md#lightmap-layout-wp26).
+
+- **Source** — the field's terms are lightmap UVs and UV2 (Unity, Godot).
+
+Proposed: the planner chose "layout" for the product, which holds the atlas as well as the coordinates.
+
+### Benchmark record
+
+One row for each measured run: what was changed, cold or warm, the device, the scene and a span for each
+stage, with the load on the machine beside it. Defined in
+[BENCHMARKS' design](BENCHMARKS/DESIGN.md#1-the-record-wp1). A baseline or a tripwire, never a gate.
+
+- **Source** — the planner.
+
+Proposed: the planner chose the name.

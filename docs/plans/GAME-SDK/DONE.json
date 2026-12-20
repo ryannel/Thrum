@@ -2521,6 +2521,41 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP119",
+      "name": "A module adds its commands to `thrum` and `thrum mcp` from a folder of its own, without editing the tool's shared files",
+      "status": "not_started",
+      "quality_bar": "Cargo's and Git's subcommands: a command is found from one table, listed by help and refused when its name is taken. Nothing an existing command does changes.",
+      "items": [
+        {
+          "id": "WP119.1",
+          "statement": "With no device, the tool's commands and `thrum mcp`'s tools come from one command table. (1) `thrum help` and `tools/list` are produced from the table and equal, byte for byte, what they were before this work package. (2) Four folders of the tool's source, for play review, playtests, benchmarks and light baking, each give the table an empty list. (3) A command and an MCP tool added by a test in a folder of its own, touching no shared file, are listed by help and by `tools/list`, receive their arguments, and return their result and exit code. (4) A second entry with a name already taken is refused when the tool starts, naming both. Guard: CPU tests of thrum-cli.",
+          "check": "rg -q 'mod command_table;' tools/thrum-cli/tests/it.rs && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^(command_table|named_commands)::/)' --no-tests=fail",
+          "ask": "Could PLAY-REVIEW, PLAYTEST, BENCHMARKS and LIGHT-BAKING each add a command and an MCP tool by editing only files in their own folder? Does any existing command or MCP tool behave differently?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP120",
+      "name": "An agent asks what Thrum can cook and inspect, and tries a model, a rig and a patch of instances from local files with no generator installed",
+      "status": "not_started",
+      "quality_bar": "Godot's import dock and Unity's asset inspector, as text an agent reads: what a file is, what the engine will make of it and why it cannot. A finished model needs no generator, catalogue or network.",
+      "items": [
+        {
+          "id": "WP120.1",
+          "statement": "With no device and no network, through the command and through `thrum mcp`: (1) a report lists every kind of source the installed cooker takes, with its version and what it produces, and agrees with the cooker's own list; (2) a local static model, a local rig with a clip and a local list of instances are each inspected: counts, bounds, materials, joints and clips, and the instances' count and extent; (3) a file of a format the cooker does not take is named as unsupported with the formats that are; (4) a model that names a texture which is missing is reported with the missing input's name; (5) after an inspection that failed, the project's sources and cooked store are byte for byte what they were, and the valid files still inspect and cook; (6) the test runs with an empty PATH but for the tool, and no generator, catalogue service or sibling repository is reached. Guard: CPU tests of thrum-cli.",
+          "check": "rg -q 'mod content_report;' tools/thrum-cli/tests/it.rs && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^content_report::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP106",
       "name": "A frame function draws with a rule's numbers, and a colour is written as an art tool gives it",
       "status": "not_started",

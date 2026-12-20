@@ -1,0 +1,51 @@
+{
+  "module": "BENCHMARKS",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset",
+      "status": "not_started",
+      "quality_bar": "The owner's words: \"Trying to get that workflow working as FAST as possible\". Flutter's hot-reload timings and Talos's inner-loop figures are the kind of record meant: each stage named, a spread and not one number, cold apart from warm. Baselines only: no figure here is a target or a pass mark.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "With no device, the benchmark record: (1) a run's row names what was changed, cold or warm, the device and the scene, and a span for each of save, seen by the watcher, compile, cook, publish and first changed submission; (2) the spans and a named remainder sum to the run's total, tested on synthetic spans that overlap and that leave a gap; (3) a stage with no stamp is `not_measured` with a reason and is never zero; (4) the engine's wait, the model's time and the person's time are three columns, and a scripted run leaves the last two empty; (5) a run whose save was refused is a row under recovery after a refusal and is not dropped; (6) a set of runs reports a median, a tail and a count, tested on synthetic sets, and marks itself unjudged when the recorded load passes the limit the record states. Guard: CPU tests of thrum-bench.",
+          "check": "cargo nextest run --locked --offline -p thrum-bench --test it -E 'test(/^record::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-bench/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "On the Mac, a driver that uses the public tool as a game maker would, on a game made from the 2D template in a scratch folder, records: the cold time from `thrum new` to the first playable frame; and for each of a setting's value, a material, a rule, a shader and an asset, five warm edits made as file saves, each with every stage measured or given a reason. It also records the time to run the book's experiment, to make a comparison, to recover after a refused save and to present a playable result. The load on the Mac is beside every run. It fails only when a measurement is missing without a reason. Record: the first baseline of the edit loop.",
+          "check": "python3 scripts/iteration_bench.py run --target mac-metal --runs 5",
+          "ask": "Read the driver. Does every stage's time come from the stamps the tool and the engine put on the path a game maker uses, with no stopwatch round a wrapper that would add a wait or hide one? Is any figure in the record a target, a budget or a pass mark? The second answer must be no.",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "In Chrome, the same driver records the same cold start and warm edits for the same game. Record.",
+          "check": "python3 scripts/iteration_bench.py run --target chrome-webgpu --runs 5",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

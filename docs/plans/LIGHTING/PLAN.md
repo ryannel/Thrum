@@ -13,7 +13,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 - Assumption: nothing here is on by default. A scene asks for each capability, as it asks for ambient occlusion, and whether the showcase turns any on is decided after WP6's record.
 - Assumption: Chrome gets probe lighting after the Mac, through a compute tracer (WP5). Until then Chrome has the screen-space bounce over the sky's light.
-- Assumption: no bake. Probes are lit while the game runs, so a generated, streamed or edited scene needs no extra step.
+- Assumption: lighting is dynamic by default and never waits for a bake. Probes are lit while the game runs, so a generated, streamed or edited scene needs no extra step. Baked and hybrid lighting are optional products of `LIGHT-BAKING` that a scene asks for (WP10 to WP13), from the owner's decision of 20 December 2026. WP1 to WP6 do not depend on them.
 - Assumption: lamps and glowing surfaces bounce light only where they are on screen.
 - Assumption: thick subsurface scattering for skin, wax and snow waits for a game with a close-up that needs it (WP7).
 - Assumption: `VEGETATION` adopts the translucent closure for its plants in a work package a later planner writes, because a builder is at work in that module on 20 December 2026.
@@ -59,6 +59,44 @@ earlier records needed.
 
 ## WP7 Skin, wax and snow scatter light beneath their surface
 
+Brief label F4: developed against a face in studio light and forest backlight, after `ANIMATION` WP15, with wax and snow as reuse checks.
+
 ## WP8 A lamp behind a wall does not light through it, on the Mac and in Chrome without rays
 
+Brief label L1. After `LIGHTING` WP2, `LIGHTING` WP5.
+
 ## WP9 Smooth surfaces on the Mac reflect by ray what the screen cannot supply
+
+Brief label L4. After `LIGHTING` WP4, `RAY-TRACING` WP8.
+
+## WP10 A scene that asks for no bake keeps every request and buffer it had, and a covered light is answered once
+
+Brief label I1, the run-time half. After `LIGHT-BAKING` WP2, `LIGHTING` WP6.
+
+## WP11 A gallery is lit from its bake, with moving actors, live highlights and the dynamic scene as its fallback
+
+Brief label I7. After `LIGHT-BAKING` WP3, `LIGHT-BAKING` WP4, `LIGHTING` WP10, `LIGHTING` WP1.
+
+## WP12 A tavern mixes baked bounce with live lamps: a door swings, a torch passes and a lamp goes out
+
+Brief label I8. After `LIGHT-BAKING` WP5, `LIGHTING` WP11, `LIGHTING` WP2, `LIGHTING` WP5.
+
+## WP13 A scene keeps baked lighting for day, night and power loss and changes between them
+
+Brief label I15. After `LIGHTING` WP12, `CONTENT-LOOP` WP30.
+
+## WP14 A crowded row of lamps, a rectangular light and a bright sign each light the scene once, within a cap
+
+Brief label L2. After `LIGHTING` WP8.
+
+## WP15 Coated wood and brushed metal catch the light along their grain
+
+Brief label M2. After M1 (`COOKED-DRAW`, left).
+
+## WP16 Cloth sheen, velvet and hair shade as cloth and hair
+
+Brief label M3. After M1 (`COOKED-DRAW`, left).
+
+## WP17 Glass, a thin leaf and an iridescent sample pass and split light
+
+Brief label M4. After `LIGHTING` WP3, M1 (`COOKED-DRAW`, left).

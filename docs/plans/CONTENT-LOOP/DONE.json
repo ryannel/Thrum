@@ -721,6 +721,101 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP25",
+      "name": "A breakable wall and a bridge are cooked into pieces with stable identities, shapes, mass and bonds, and their mass adds up to the whole",
+      "status": "not_started",
+      "depends_on": [
+        "SIM-3D:WP3"
+      ],
+      "quality_bar": "A destructible as Unreal's Geometry Collection or Blast cooks it: pieces fractured ahead of time, each with its own collision and mass, joined by bonds with a strength. Formats are proved by test. Nothing breaks here and nothing is judged by eye.",
+      "items": [
+        {
+          "id": "WP25.1",
+          "statement": "With no device, two fixtures fractured ahead of time and generated in the repository, a wall of blocks and a bridge of planks on two supports, are cooked from a model with one node for each piece and a source beside it that lists the bonds. The product gives each piece an identity taken from its name, a collision shape of SIM-3D's kinds in the piece's frame, a mass from its volume and a density, and a centre of mass; and each bond its two pieces, the area they share and a strength. (1) The pieces' masses sum to the intact model's mass within 0.01%, and their combined centre of mass is the intact one within 0.1 mm. (2) Cooking twice, and cooking with the model's nodes in another order, give the same identities and the same product bytes. (3) Each of these is refused by name: a bond naming an unknown piece, a bond from a piece to itself, the same bond twice, a bond between pieces farther apart than SIM-3D's contact tolerance, two pieces with one name, and a piece of no volume. (4) The cook's report lists pieces, bonds and the pieces no bond reaches. Guard: CPU tests of thrum-cook.",
+          "check": "rg -q 'mod breakable;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^breakable::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-cook/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-sim3d/"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP25.2",
+          "statement": "A store that holds no breakable cooks to the bytes it cooked to before this work package, product for product. Guard: the cooker's identity tests, with a breakable-free fixture store's hashes retained.",
+          "check": "rg -q 'mod breakable_absent;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^breakable_absent::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-cook/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP26",
+      "name": "A model gains lightmap coordinates, texel densities and padded atlases in a step outside the ordinary cook, and a game with none cooks exactly what it did",
+      "status": "not_started",
+      "quality_bar": "The unwrap and packing Unity's and Godot's lightmappers do before a bake: charts that never overlap, texels shared out by surface area, padding that survives the mip chain. The rule above the look: a game that asks for none of it has none of it on its cook's path.",
+      "items": [
+        {
+          "id": "WP26.1",
+          "statement": "With no device, a layout step that only an explicit request runs gives fixture meshes a second set of coordinates and an atlas: a room of walls and a floor, a mesh used twice under two transforms, a mesh whose own material coordinates overlap, a mesh of many small pieces, and a scene too large for one atlas at the device limit it is given. (1) No two charts share a texel, padding included, by a rasterised count. (2) Each instance of the mesh used twice has its own region. (3) Texels are shared out by world surface area: each surface's texels over its area is within 25% of the scene's setting, and a chart never gets fewer than 2 by 2. (4) No atlas is larger than the limit given, and the scene that does not fit is split across atlases. (5) A chart filled with one and surrounded by zero keeps the value one at every texel centre inside it through the mip levels the product declares. (6) The mesh's material coordinates are byte for byte what they were. Guard: CPU tests of thrum-cook.",
+          "check": "rg -q 'mod lightmap_layout;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^lightmap_layout::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-cook/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP26.2",
+          "statement": "The ordinary cook of a fixture store gives the same product bytes and the same cache keys before the layout step has ever run, after it has run, and with its product deleted, and its record of the inputs it scanned names no layout input in any of the three. The layout is a product of its own, keyed by the mesh's content and the layout's settings. Guard: CPU tests of thrum-cook.",
+          "check": "rg -q 'mod lightmap_absent;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^lightmap_absent::/)' --no-tests=fail",
+          "ask": "Read where the layout step is called from. Does `thrum-cook cook`, the watcher, the dev server or any tool command other than an explicit layout or bake request reach it? The answer must be no.",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-cook/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP23",
       "name": "Tiles share filtered maps and repeating layers within one texture budget",
       "status": "not_started",

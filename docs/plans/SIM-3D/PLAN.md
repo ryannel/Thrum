@@ -11,7 +11,7 @@ was measured before the design was written; its code is a stand-in, so build fro
 
 ## Open for the user
 
-- Assumption: shapes are spheres, capsules and cuboids, and a level's fixed collision is models' triangles, terrain heights and boxes, as the game SDK's design names them. A cuboid can be turned and scaled, but nothing spins or is pushed: no rigid bodies.
+- Assumption: shapes are spheres, capsules and cuboids, and a level's fixed collision is models' triangles, terrain heights and boxes, as the game SDK's design names them. A cuboid can be turned and scaled. Nothing in this module has mass: a body that falls, spins and is pushed is [`DYNAMICS-3D`'s](../DYNAMICS-3D/DESIGN.md), from the owner's decision of 20 December 2026, and it reads these shapes and queries.
 - Assumption: a model's triangles and a terrain stop a shape from both sides and have no inside. A box is solid through.
 - Assumption: the sizes proved are 10,000 colliders with up to 2,000 of them asking each tick, V1's representative scene, and worlds within 32,768 units of the origin, which holds the showcase's 36 km terrain. A question asked farther out is refused, because a contact there would be coarser than the game is told it is.
 - Assumption: the first release leaves exact real-number classification of arbitrary tangencies outside scope. WP1 judges boundary accuracy on its [named cases](DESIGN.md#wp1-boundary-cases). The same inputs still give identical answer bits on every target.
@@ -54,6 +54,19 @@ change none of them. The walk's rules may not read files, so its retained-digest
 command stays as the module's tooling, as `SIM-2D`'s does, so a later tripwire run has a baseline beside it;
 its record is evidence, not test data. The simulator's run of every vector family is the arm WP2.7 left to
 this work package.
+
+## WP7 A test car's wheels read the road on a small course: a bump, a split-grip strip, a banked corner and a jump
+
+Brief label H15. [The design](DESIGN.md#a-test-cars-wheels-on-a-course-wp7). It stands ahead of WP6, which waits
+for the forest, so the physics work has a start that the racer does not hold. The course and the car are
+tracked test data under `tests/fixtures/sim-3d/`, which [`DYNAMICS-3D`](../DYNAMICS-3D/DESIGN.md#6-vehicles-wp10-and-wp11)
+reads when it adds springs and grip. The casts are the module's existing queries: no shape, query or public
+item changes, and no retained vector of another family changes. `examples/sim3d-run` gains the `wheel`
+family as it gained `move`.
+
+## WP8 A character pushes a crate, rides a moving floor and steps off
+
+Brief label H9. Waits for `DYNAMICS-3D` WP4. A planner writes its items then and keeps it ahead of WP6.
 
 ## WP6 A mover follows a banked course and reports high-speed impacts to game rules
 

@@ -88,10 +88,18 @@ Five rules make it one design and not five additions.
 
 ## What the engine does not build, and why
 
-- **Baked lightmaps and baked probes.** Thrum's scenes change the Sun, the weather and their content while
-  they run, are built by generators and streamed, and are edited by agents in a loop that a bake would stall.
-  Unity's and Unreal's baked paths exist for hardware that cannot afford anything else; the compute tracer is
-  the answer here for that hardware.
+- **Baked lightmaps and baked probes, as anything a scene needs or waits for.** Thrum's scenes change the
+  Sun, the weather and their content while they run, are built by generators and streamed, and are edited by
+  agents in a loop that a bake would stall. Unity's and Unreal's baked paths exist for hardware that cannot
+  afford anything else; the compute tracer is the answer here for that hardware.
+  **Amended 20 December 2026.** The owner, later the same day: "Yes, let's get baked and hybrid lighting into
+  the plan as well. Dynamic by default and let the agents bake where it makes sense. I don't want baking to
+  slow down the development experience at all." [Decision 12](../../plans/VISION.md#decisions) supersedes the
+  exclusion. Dynamic lighting stays the default and everything this record selects is unchanged. Baked and
+  hybrid lighting are optional products made apart from the game
+  ([`LIGHT-BAKING`](../../plans/LIGHT-BAKING/DESIGN.md)) and sampled under one rule
+  ([`LIGHTING`](../../plans/LIGHTING/DESIGN.md#baked-and-hybrid-lighting-wp10-to-wp13)). The reason above is
+  why the rule is strict: no edit, run, cook or capture waits for a bake, and a stale bake is never shown.
 - **Light propagation volumes and voxel cone tracing.** Older answers to the same question, with leaks the probe
   volume's visibility test does not have.
 - **A per-pixel traced final gather** (Lumen's, ReSTIR). The next tier up on Metal, and a later plan: it needs the

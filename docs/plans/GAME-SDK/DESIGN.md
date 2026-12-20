@@ -102,7 +102,9 @@ Each is the owner's. A builder builds what it says and nothing it rules out.
 - **O4 First-release scope** ("Planner's default"): 2D queries and sprite animation are in; rigid bodies,
   skeletal animation and audio are out. The owner changed it on 27 November 2026 (O8): audio is in, in its
   small form, and so are 3D collision queries with a kinematic move. The owner changed it again on
-  20 December 2026 (O14): rigid bodies in 2D are in. Rigid bodies in 3D and skeletal animation stay out.
+  20 December 2026 (O14): rigid bodies in 2D are in. And once more that day (O15): rigid bodies in 3D are
+  in, with joints, ragdolls, vehicles, deformables and destruction. Skeletal animation is `ANIMATION`'s,
+  planned since 9 December.
 
 **26 November 2026.** The owner answered "Yes I agree" to all four decisions and all ten recommendations of
 [the review](../../../.orchestrate/evidence/GAME-SDK/owner-review-2026-11-26.md).
@@ -140,8 +142,9 @@ Each is the owner's. A builder builds what it says and nothing it rules out.
   O3 is met, and builders start with WP1.
 - **O8 What the first release builds**, which is the planner's recommendation on each of
   [the scope questions](#scope-questions-for-the-owner), as the owner approved them in O7:
-  1. 3D collision queries and a kinematic character move are in, with no rigid bodies. That is 3D, and it
-     stands. Rigid bodies in 2D came in on 20 December 2026 (O14).
+  1. 3D collision queries and a kinematic character move are in, with no rigid bodies. Rigid bodies in 2D
+     came in on 20 December 2026 (O14), and rigid bodies in 3D later that day (O15). The queries and the
+     kinematic move stay as they are.
   2. Gamepads are in.
   3. Audio is in, in its small form.
   4. Predicted projectiles and predicted contact are not. They come first in the release after.
@@ -193,9 +196,22 @@ Each is the owner's. A builder builds what it says and nothing it rules out.
   ([W1](#engine-or-game)), and they were planned and parked under O4. Asked in chat whether to bring 2D
   rigid bodies into scope now, the owner answered: "Yes, build them".
   [`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) builds them in its WP10 to WP13, and a game
-  reaches them through `thrum`. The answer was about 2D: rigid bodies in 3D stay out (O8, item 1), and so
-  does skeletal animation. It changes O4 and nothing else in the core: a body is an addition, as
-  [its entry in the extension map](#the-extension-map) shows.
+  reaches them through `thrum`. The answer was about 2D. It changes O4 and nothing else in the core: a body
+  is an addition, as [its entry in the extension map](#the-extension-map) shows.
+- **O15 Rigid bodies in 3D are in, now.** The owner, in chat on 20 December 2026, correcting a proposal to
+  defer them: "3D rigid-body dynamics - no let's get this in. we need to build for 3d as a first class
+  citizen and do it now. Same for rag dolls and all the rest." It is
+  [decision 11](../VISION.md#decisions) of the vision and scope document, which asks for "dynamic bodies,
+  contacts, joints and the systems they drive" as "part of the public SDK, with the same authoritative
+  simulation in headless tests, play and replay", and keeps "existing queries and kinematic movement
+  available". [`DYNAMICS-3D`](../DYNAMICS-3D/DESIGN.md) builds them and adds their names to `thrum`, as
+  `SIM-2D` WP13 added the 2D ones ([the entry](#rigid-bodies-in-3d-and-what-they-drive)). It supersedes
+  "no rigid bodies in 3D" in O4 and O8, wherever this design still says it of the first release.
+- **O16 Designers and agents iterate on the same game.** [Decision 10](../VISION.md#decisions): "Keep the
+  existing game SDK, dev link and game rules authoritative. Offer first-party creation through the same
+  developer interface with public primitives for custom work." Kept turns, markers, seeded trials and
+  timings are built by `PLAY-REVIEW`, `PLAYTEST` and `BENCHMARKS` on this module's experiment, recordings
+  and tool, through [the tool's command table](#the-tools-command-table-wp119).
 
 **What seven games found.** On 26 November three agents each wrote a whole game against the design as the
 review amended it, and the design was rewritten from their reports. On 27 November four more wrote a 2D
@@ -471,7 +487,8 @@ from a command are part of the product.
    stack and rest and report how hard they met, built in
    [`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13).
 4. 3D space (O8): the same colliders, queries, fixed collision and character move with a 3 on them, over a
-   terrain and solid models, with a camera that pitches and a boom that avoids the level. No rigid bodies.
+   terrain and solid models, with a camera that pitches and a boom that avoids the level. Rigid bodies in
+   3D (O15) are built in [`DYNAMICS-3D`](../DYNAMICS-3D/DESIGN.md).
 5. 2D and 3D looks under one vocabulary: sprites and clips cooked from source images, shapes and tile layers;
    cooked models with materials and textures whether placed or moving, sky, Sun, ground and lights.
 6. Typed content with stable IDs, a typed asset catalog, saves into and out of a running game, and a profile
@@ -498,7 +515,8 @@ from a command are part of the product.
 **Not in the first release**, by the owner's scope (O4, O8) and the engine as built. Each has an entry in
 [the extension map](#the-extension-map).
 
-- Rigid bodies in 3D and skeletal animation (O4, O8).
+- Skeletal animation as the scope stood on 27 November (O4, O8). Rigid bodies in 3D stood beside it
+  here until 20 December 2026 (O15).
 - Navigation, and a 3D ground's dressing and scatter.
 - Text fields, scrolling lists and sliders (O8), which `GAME-UI` does not build.
 - Predicted projectiles and contact, and hits judged as the shooter saw them, which come in the release after
@@ -565,7 +583,7 @@ Decided by the owner on 25 November 2026 ("Planner's default"), and changed by t
 
 | | The first release |
 |---|---|
-| **Physics** | **2D and 3D queries in, rigid bodies in for 2D and out for 3D.** Within queries: rectangles and capsules beside the engine's circles, and in 3D spheres, capsules and cuboids; a level's fixed collision; and a character move that slides and reports its contacts. Among these nothing pushes anything. A rigid body in 2D is what the engine moves and what pushes: it falls, meets other bodies and the level, bounces, slides, spins, rests and reports each contact with how hard it was ([`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) WP10 to WP13) |
+| **Physics** | **2D and 3D queries in, rigid bodies in for 2D, and in for 3D from 20 December 2026 (O15), built by [`DYNAMICS-3D`](../DYNAMICS-3D/DESIGN.md).** Within queries: rectangles and capsules beside the engine's circles, and in 3D spheres, capsules and cuboids; a level's fixed collision; and a character move that slides and reports its contacts. Among these nothing pushes anything. A rigid body in 2D is what the engine moves and what pushes: it falls, meets other bodies and the level, bounces, slides, spins, rests and reports each contact with how hard it was ([`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) WP10 to WP13) |
 | **Animation** | **Sprite animation in**: a clip a screen plays (`Shown<Sprite>`) and a clip that loops in step for everyone (`Sprite::looping`). **Skeletal animation out**, and first among the engine modules planned after the release |
 | **Audio** | **In, in its small form** ([entry](#audio)): a sound that happens, a sound a thing makes, music and three volumes. No effects, no mixing graph |
 
@@ -2996,7 +3014,9 @@ of [the core](#the-core). A game that does not use an entry compiles and pays no
 
 ### 3D space and a kinematic character
 
-***In the first release** (O8, question 1), as queries and a kinematic move with no rigid bodies. Built in
+***In the first release** (O8, question 1), as queries and a kinematic move with no rigid bodies. Rigid
+bodies in 3D came in on 20 December 2026 (O15) as [an entry of their own](#rigid-bodies-in-3d-and-what-they-drive),
+and this entry's queries and move are unchanged by them. Built in
 WP16 with no window and in WP17 on screen. Extension points 1 and 5. Needs the engine module
 [`SIM-3D`](../ARCHITECTURE.md#track-7-the-game-sdk): a deterministic 3D index, fixed collision from meshes and
 a heightfield, and the move.*
@@ -4515,7 +4535,7 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **Events from inside `par_each`** | After the first release | 1 | `foes.par_each_emit(&mut tells, \|(foe, at), out\| if foe.winds_up() { out.send(WoundUp { at: at.position }) })` | Each worker keeps its own events and they are joined in the query's order, so the result is the serial loop's. Until then the loop writes a component and a later rule sends the event |
 | **A timeline inside a phase** | After the first release | 5 | `scene.phase(Stage::Night).at(seconds(90), ring_of_shades).at(seconds(300), call_the_bell)` | Each runs once, in the block's place in the written order, and a phase resumed past one does not run it again. A timeline from a content file stays a rule with a cursor |
 | **Space queries from a frame function** | After the first release | 2 | `fn prompt(me: Me, space: Space3d, mut ui: Ui)` | It answers from the newer published tick and costs each screen an index. Until then a rule writes what a screen needs, such as a `Focus` component |
-| **Rigid bodies** | In 2D: in the first release by the owner's decision of 20 December 2026 (O14), built as [`SIM-2D` WP13](../SIM-2D/DESIGN.md#through-the-sdk-wp13). [Its entry](#rigid-bodies-in-2d) holds the names, settled on 20 December 2026 from what `SIM-2D` WP10's two trial games found. In 3D: out by the owner's scope (O4, O8) | 1, 5 | `scene.rules((pull_to_wells, physics::step, shatter))`, `Body2d::dynamic().density(2)` and `Events<Contact2d>` | The step is a rule the game places in its written order. Colliders stay detect-only on an entity with no body. In a match bodies are confirmed state, as a crowd is |
+| **Rigid bodies** | In 2D: in the first release by the owner's decision of 20 December 2026 (O14), built as [`SIM-2D` WP13](../SIM-2D/DESIGN.md#through-the-sdk-wp13). [Its entry](#rigid-bodies-in-2d) holds the names, settled on 20 December 2026 from what `SIM-2D` WP10's two trial games found. In 3D: in by the owner's decision of 20 December 2026 (O15), built by `DYNAMICS-3D`, whose WP2 tries the calls before [the entry](#rigid-bodies-in-3d-and-what-they-drive) fixes them | 1, 5 | `scene.rules((pull_to_wells, physics::step, shatter))`, `Body2d::dynamic().density(2)` and `Events<Contact2d>` | The step is a rule the game places in its written order. Colliders stay detect-only on an entity with no body. In a match bodies are confirmed state, as a crowd is |
 | **Data packs** | The year-one commitment (D4) | 5, 7 | `Game::new("Swarm").packs("packs")`, and in a rule `entities.spawn(kind.base.with(Health(kind.health)).at_point(p))` | A pack adds records without a recompile, and declares no prefab name: every name is still made in a `prefabs!` block. A new kind of enemy is a record that names a declared prefab as its base with the values that differ, which the game's rule applies as it spawns. The IDs and prefabs a pack names are checked as it is loaded, and the packs are part of the rule-set identity. New mechanics stay Rust |
 | **Water, clouds and weather** | When `WATERS` and `CLOUDS` are built | 5, 1 | `scene.water(Water::sea())`, and in a rule `level.water_height(x, z, tick)` | What one screen shows of it is `Screen<T>`. Where play depends on it, a rule asks the level |
 | **Host migration** | After the first release. Needs `SESSION` | 5 | `Multiplayer::players(1..=4).host_migration(true)` | Every machine already holds the whole world and steps it from input, so another takes over as host at a tick. No rule changes |
@@ -8794,6 +8814,9 @@ the first admitted submission and the headless report to the new decoded faces. 
 old catalog usable on failed replacement. Document the two public examples and refusal
 cases in the installed guide. The game and art stay external.
 
+**For WP89's builder.** Repeat the crossing on real WP84 admission, after WP88. Publish the installed
+examples and report the revision to the lead.
+
 ### Consumer acceptance after SDK proof
 
 The team's 13 December answers distinguish their trial from the independent SDK fixtures. Provide the public
@@ -10472,3 +10495,89 @@ The engine side fixes three things the SDK's names must fit:
 A planner gives WP118 its calls and items once `LIGHTING` WP1 and `POST-PROCESS` WP1 have landed, with a small
 program written against the proposed calls first, as this design did for 3D space. The owner approves the
 names, as for every public name of this crate.
+
+## Creative development and 3D physics (WP119 to WP147)
+
+20 December 2026, from [track 15 of the module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics)
+and O15 and O16 above. The owner, as the lead gave it: "Ok fold this all into the orchestrator plan". The
+proposal is [the creative development brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md), and
+[track 15's coverage table](../ARCHITECTURE.md#where-each-candidate-goes-track-15) gives each of its
+labels a module and a work package. This module gets two work packages with items, WP119 and WP120, and twenty-seven later ones, WP121 to
+WP147, which [the table below](#the-later-work-packages-wp121-to-wp147) names. They wait for their inputs
+and for a planner, who gives each its calls from a small program written against them first, as this design
+did for 3D space.
+
+### The tool's command table (WP119)
+
+`PLAY-REVIEW`, `PLAYTEST`, `BENCHMARKS` and `LIGHT-BAKING` each add commands to `thrum` and tools to
+`thrum mcp`. Four builders editing the tool's argument parser, dispatch and tool list would collide on
+every landing, and this module owns those files. So the tool's commands and MCP tools come from one
+**command table**: each entry has a name, its arguments, its help text, its MCP schema where it has one,
+and the function that runs it. `thrum help` and `tools/list` are produced from the table. Each of the four
+modules has a folder of the tool's source (`review`, `playtest`, `bench` and `bake`) that gives the table
+its list, empty until that module fills it, and the table names the four folders once. A module then adds a
+command by editing only its own folder, under [ruling 4 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15).
+
+Cargo and Git find a subcommand the same way: from one list, with a clash of names refused. Nothing an
+existing command or MCP tool does changes, and `thrum help` and `tools/list` print what they printed.
+A second entry with a taken name is refused when the tool starts.
+
+**For WP119's builder.** It stands ahead of the demo games' requests, because `PLAY-REVIEW` WP1 waits for it
+and the owner asked for that workflow "as FAST as possible". `args.rs`, `lib.rs`, `mcp.rs` and
+`mcp/schemas.rs` hold today's dispatch and tool list, and `tests/named_commands.rs` holds the commands'
+present behaviour, which does not change. The four folders start empty: their modules fill them.
+
+### What Thrum can cook and inspect (WP120)
+
+The brief's C1, from [the vision's sixth step](../VISION.md#creative-development-after-v1): "A finished
+model must work without any generator or catalogue service." An agent asks the tool, by a command and by
+`thrum mcp`, what the installed cooker takes and makes, and inspects a local file before it cooks it: a
+static model, a rig with a clip, a list of instances. The report reads the cooker's own list of sources,
+so the two cannot disagree. A format the cooker does not take, and an input a file names that is missing,
+are each named with what would be accepted. An inspection changes nothing in the project. It needs no
+network, no generator and no other repository. What each device accepts is WP75's, which adds to this
+report when it is built.
+
+**For WP120's builder.** `thrum-cook` already knows what it takes (`crates/thrum-cook/src/cooker.rs`), so the
+report reads that list and does not keep a second one. WP75's discovery of what each target accepts is not
+built yet: this report covers sources and local files, and WP75 adds device limits to it. The fixtures are
+small local files in the tool's test folder, and the rig is the clearing's.
+
+### Rigid bodies in 3D, and what they drive
+
+The names a game writes are this module's to hold and the owner's to approve, and they are not chosen yet:
+[`DYNAMICS-3D` WP2](../DYNAMICS-3D/DESIGN.md#through-the-sdk-wp2-wp6-and-wp9) tries the proposed calls in
+two small programs first, as `SIM-2D` WP10 did, and this entry is written from what it finds. The proposal
+it starts from is the 2D names with a 3: `Body3d`, the entity's `Collider3d` as its shape, `Physics3d` with
+`scene.physics3d(..)`, `Contact3d`, `Joint3d`, and the step as a rule the scene names. Every rule of
+[rigid bodies in 2D](#rigid-bodies-in-2d) carries over: the SDK keeps no body state of its own, a body
+moves its entity, a scene that names no step does no body work, and in a match a body is not run ahead.
+`DYNAMICS-3D`, `DEFORMABLES` and `ANIMATION` add their own names to `crates/thrum` in their own work
+packages, under [ruling 3 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15), and change no name
+the SDK has.
+
+### The later work packages (WP121 to WP147)
+
+These twenty-seven have no heading in [the plan file](PLAN.md), which is at its size limit with the work
+already queued. Their numbers are taken: a planner who schedules one adds its heading and items under the
+number this table and [the coverage table](../ARCHITECTURE.md#where-each-candidate-goes-track-15) give it,
+where each one's name and what it waits for are listed, and no other work package takes a number from WP121
+to WP147.
+
+| Work packages | What | Waits for |
+|---|---|---|
+| WP121, WP125 | A patch built from an instance list, a placement rule and raw geometry; a path cut across a tile border | WP57 to WP59, WP71 and WP87 here, `TERRAIN` WP5 |
+| WP122, WP123, WP126, WP129 to WP132 | Starters: a first-person walk, the outdoor scene, an open world, third person, architecture, a physical car, strategy | WP4, WP16 and WP17 here, then each one's own inputs in [the coverage table](../ARCHITECTURE.md#where-each-candidate-goes-track-15) |
+| WP124 | The 2D stack's marked failure replayed with the friction changed | `SIM-2D` WP13, `PLAY-REVIEW` WP2 |
+| WP127, WP128 | A follow camera that gets through a doorway; a sequenced camera | WP17 and WP62 here, `SIM-3D` WP4 |
+| WP133 to WP135 | Traversal by ladder and swimming; effects and sound fired once from events; spoken lines with captions | `ANIMATION` WP20, [WP35's marks](#the-work-packages), and `PARTICLES`, `AUDIO` and `GAME-UI` work no planner has written |
+| WP136 to WP138 | Rebinding and reconnecting a controller; a save migrated across a rename; a graphics preset chosen for the device | WP48 and WP49 here, `BENCHMARKS` WP6 |
+| WP139, WP140 | Getting up from a ragdoll; walking through a broken wall | `ANIMATION` WP16, `DYNAMICS-3D` WP6 and WP12, `SIM-3D` WP8 |
+| WP141, WP142 | A settlement partly baked; a wall broken while a bake is pending | `LIGHT-BAKING` WP6, `BENCHMARKS` WP7 |
+| WP143 to WP147 | The five proving scenes: the Journey, the Tavern, the Adventurer, the Workshop and the Battlefield | Each scene's inputs in the coverage table. They collect proofs across modules and no one builder builds their features |
+
+WP134 and `ANIMATION` WP20 both need the SDK's words for reading a clip's marks, which WP35 builds. A
+planner gives WP35 its items before either is scheduled.
+
+`WP81`, `WP82` and `WP94` to `WP96` stay parked, with their reasons. Track 15 names the eleven deliveries
+they wait for (the brief's D1 to D11) and their owners, and plans none of them.

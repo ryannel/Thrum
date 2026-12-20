@@ -1,0 +1,112 @@
+{
+  "module": "PLAYTEST",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A course with wind is flown many times with no window, in any order and on any number of workers, and each seed gives the same result",
+      "status": "not_started",
+      "quality_bar": "A trial is as repeatable as a unit test and as cheap as one: the game's rules, a seed and nothing else. Unity's and Unreal's automated playtest farms run whole clients; this runs the rules profile, so every result is exact and can be opened later tick for tick.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "With no device, the course game of the design is flown as trials: (1) 64 seeds run in order, in reverse order, and on 1, 2 and 8 workers give, seed for seed, the same digest and the same outcome; (2) a seed of the no-wind class crosses the target at x = 1 by tick 12 and settles, by the design's definition, and its overshoot and settling tick equal the values worked by hand in the test; (3) a seed whose gust keeps the ship from ten consecutive ticks within 0.05 of the target by tick 120 completes with the outcome that it never settled, and is counted among outcomes; (4) a worker the test kills mid-run is reported as an infrastructure failure with its scenario, is in no outcome count, and every other seed's result is unchanged; (5) a scenario stops at its tick limit or at a condition the game states, whichever comes first; (6) a scenario that sets the game's steering setting to another value changes the outcome with no recompile, and the same value gives the same digest. Guard: CPU tests on the course.",
+          "check": "cargo nextest run --locked --offline -p helm-course --test it -E 'test(/^trials::/)' --no-tests=fail",
+          "ask": "Read the course and the crate. Are the target, the gust, overshoot and settling defined in the course game alone, with nothing about steering, a target or a metric of any game in thrum-playtest or another engine crate? Could a second game with different metrics use the crate unchanged?",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-playtest/",
+            "crates/thrum/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "examples/helm-course/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "The build a trial's worker runs has no renderer, GPU library, audio device or network host among the packages it depends on. Guard: the worker build's dependency tree is listed, is not empty, and names none of them.",
+          "check": "python3 scripts/playtest_tree.py helm-course",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-playtest/",
+            "crates/thrum/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "examples/helm-course/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "scripts/playtest_tree.py"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed",
+      "status": "not_started",
+      "quality_bar": "A report an engineer would trust from an A/B test: paired samples, the size of the difference with its uncertainty and the method named, the sample count, and failures shown and not hidden. The designer judges fun. The report never does.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "With no device, a sweep of three values of the course's steering setting over the same 200 seeds reports, for each value, overshoot and settling time as a least, a median, a ninetieth percentile and a greatest value, the number of runs that never settled, the sample count and the infrastructure failures; and for each value against the baseline, the difference seed by seed as a mean with an interval and the method that made it. On synthetic outcomes whose truth is known: a variant that adds exactly 0.1 to every seed's overshoot reports a difference of 0.1 with an interval of no width; two identical variants report a difference of zero and are not ordered; and two variants whose interval includes zero are reported as not distinguished. On a course built so that it cannot be settled, every run's outcome is that it never settled and the report gives no settling time in place of a number. Guard: CPU tests on the course.",
+          "check": "cargo nextest run --locked --offline -p helm-course --test it -E 'test(/^sweep::/)' --no-tests=fail",
+          "ask": "Read a report from the sweep. Does every comparison give its sample count, its uncertainty and its method? Is any variant called better where the interval of the difference includes zero? Are runs that never settled, and workers that failed, visible beside the numbers they are left out of? The second answer must be no.",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-playtest/",
+            "crates/thrum/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "examples/helm-course/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "A sweep keeps a compact result for every trial, at most 256 bytes each for the course, and a full trace only for the runs it selects: the median seed, the worst failure and the farthest outlier of each variant. Replaying a kept trace gives the trial's digest. Guard: CPU tests on the course.",
+          "check": "cargo nextest run --locked --offline -p helm-course --test it -E 'test(/^sweep_storage::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-playtest/",
+            "crates/thrum/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "examples/helm-course/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

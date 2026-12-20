@@ -78,6 +78,20 @@ naming the kind: the golden test cannot hold it, and the plan changes.
 selection, replacement and errors with small engine fixtures. Hand the result to GAME-SDK and
 PLATFORM-RUNTIME-WEB for the public launch and recovery paths.
 
+## WP25 A breakable wall and a bridge are cooked into pieces with stable identities, shapes, mass and bonds, and their mass adds up to the whole
+
+Brief label H23. [Breakable models](DESIGN.md#breakable-models-wp25). It stands ahead of WP23, which waits for
+`GAME-SDK` WP86, so the physics work starts now. The two fixtures are generated in the repository already
+fractured: no fracturing tool is built or used. Shapes are `SIM-3D`'s kinds, read from `thrum-sim3d`'s public
+types. Nothing breaks here: [`DYNAMICS-3D` WP12](../DYNAMICS-3D/DESIGN.md#7-destruction-wp12) reads the
+product.
+
+## WP26 A model gains lightmap coordinates, texel densities and padded atlases in a step outside the ordinary cook, and a game with none cooks exactly what it did
+
+Brief label I3. [Lightmap layout](DESIGN.md#lightmap-layout-wp26). The step is asked for by name and by
+nothing else: WP12's cache identity and the cook's record of scanned inputs are how WP26.2 shows the
+ordinary cook is untouched. xatlas (MIT) is the field's reference for chart packing and may be read.
+
 ## WP23 Tiles share filtered maps and repeating layers within one texture budget
 
 [Design](DESIGN.md#resident-surface-layers). Use the WP11 placement path and WP12 cache identity. Replay simulated events through production admission and retirement on CPU before streaming. Use a small model only for expected totals.
@@ -131,3 +145,27 @@ Run V09 and V10 on the engine walk. Keep the camera cut separate from the walk a
 ## WP10 Two fast-moving players stream terrain and scenery within one residency budget
 
 Reuse the walk harness with the track 9 speed fixture and two demands. No split-screen compositor, guided move or showcase delivery is required.
+
+## WP27 Two editions of a local pack are staged, a broken third is refused, and a switch and a rollback keep local edits
+
+Brief label C4. After `GAME-SDK` WP120, `CONTENT-LOOP` WP12.
+
+## WP28 An optional content pack updates by what changed, survives an interrupted transfer and rolls back
+
+Brief label U4. After `CONTENT-LOOP` WP12, `CONTENT-LOOP` WP27.
+
+## WP29 A long walk out and back changes biomes, passes far from the origin and returns after eviction
+
+Brief label W5. After `GAME-SDK` WP125, `CONTENT-LOOP` WP19, `CONTENT-LOOP` WP10, `NAVIGATION` WP5, `GAME-SDK` WP89.
+
+## WP30 Baked maps and probes stream by region, and a missing one falls back on the first frame
+
+Brief label I11. After `LIGHT-BAKING` WP5, `LIGHTING` WP11.
+
+## WP31 A falling character and broken pieces cross a region boundary and are there on return
+
+Brief label H28. After `GAME-SDK` WP139, `DYNAMICS-3D` WP12, `CONTENT-LOOP` WP17.
+
+## WP32 A game reports each live allocation once, by product and owner, through staging and eviction
+
+Brief label D11. After `CONTENT-LOOP` WP13.

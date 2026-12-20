@@ -1,0 +1,84 @@
+{
+  "module": "PLAY-REVIEW",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP119"
+      ],
+      "quality_bar": "A take is as trustworthy as a Git object: named by the hash of what it holds, so it is either exactly what was recorded or refused. Unreal's Replay and Godot's movie writer keep a run; this keeps the run tied to its build, rules, content and pictures.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "With no device, the take store: (1) a take written by one process and read by another equals it part for part, and names its build, rule-set identity, content identity, settings, start state, seed, timed actions, events, readings and capture references, none of them empty for the fixture turn; (2) one byte changed in any part is refused with that part's name, and a manifest edited to match the change is refused by the take's identity; (3) under a budget that holds two and a half takes of the fixture's size, with two takes pinned, a third and a fourth unpinned take can each be added, the third has expired after the fourth, and both pinned takes still verify; a third pin is refused with the budget as its reason; (4) a take whose capture file is gone opens and reports that reference as unavailable; (5) a take from another project is refused with both projects' identities. Guard: CPU tests of thrum-review.",
+          "check": "cargo nextest run --locked --offline -p thrum-review --test it -E 'test(/^take::/)' --no-tests=fail",
+          "ask": "Read what a take stores. Is its start state the SDK's save or world image, its actions the SDK's recording, its content identity CONTENT-LOOP's drawn publication and its capture reference T2-CAPTURE's session and submission, each read through the owner's public interface? Is there any second copy of a recording, save or trace format in this crate? The second answer must be no.",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-review/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "Through the tool, in a game made from the 2D template: `thrum mcp` runs the book's six-tick steering turn with a pin and is then ended. A second `thrum mcp`, a new process, lists the pinned take by its label, and replaying it under its recorded rules gives the recorded digest at every tick and pictures with the recorded hashes. An experiment with no pin leaves a take that the budget may expire. Record: the two sessions' transcripts.",
+          "check": "python3 .orchestrate/evidence/PLAY-REVIEW/WP1/retain.py offscreen",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "A designer copies a short marker for a moment of play, and any agent with the project finds the same frame from another session",
+      "status": "not_started",
+      "quality_bar": "The owner's words: \"I think this can be as simple as a copy and paste reference to a point in the simulation.\" A marker is as plain as a Git commit hash with a line number: short, safe to paste anywhere, and either resolved exactly or reported as unavailable.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "With no device, a marker: (1) is one line of at most 160 characters of printable ASCII, and its text holds no path, host name, user name or credential, tested against a take made under a home folder and a host whose names would show; (2) written and parsed gives the same take, tick, fraction and point, and a malformed line or an unknown version is refused by name; (3) carries its point as a share of the frame, so resolving against the take returns the same place in pixels of the recorded extent, tested for two extents of one view; (4) with a point over the sky resolves, and says no object is known there; (5) for a take that is gone says the take is unavailable, names it, and returns no frame from any other take; (6) for a take of another project is refused with both projects' identities. Guard: CPU tests of thrum-review.",
+          "check": "cargo nextest run --locked --offline -p thrum-review --test it -E 'test(/^marker::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-review/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Through the tool, in a game made from the 2D template: one session pauses the steering turn at tick 12 and copies a marker with a point, by the command and by `thrum mcp`, and both give the same text. After that session has ended, a new process resolves the text, by the command and by `thrum mcp`, to the capture session, the submission, the pair of ticks and the interpolation between them, the drawn publication, the view, the extent and the point, each equal to what the first session recorded. The tools page offers the same text for the paused frame. After a save the tool refuses, the marker still resolves to the same values. Record: the two sessions' transcripts.",
+          "check": "python3 .orchestrate/evidence/PLAY-REVIEW/WP2/marker.py offscreen",
+          "ask": "Read how a marker is resolved. Does resolving need anything but the project's takes and the tool: a chat, an upload, a comments store, an account or a network call? The answer must be no.",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

@@ -940,6 +940,79 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP7",
+      "name": "A test car's wheels read the road on a small course: a bump, a split-grip strip, a banked corner and a jump",
+      "status": "not_started",
+      "quality_bar": "Jolt's and PhysX's wheeled vehicles cast each wheel down its suspension axis and take the contact from the cast. Here the casts alone are proved, on a course whose geometry is known, before any force is applied. Nothing is judged by eye.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "A test car and a course are tracked test data: the car's mass, centre of mass, four wheel positions, wheel radius, spring rest length and travel, in metres and kilograms, with a recorded path and controls for each tick; the course is fixed collision with a bump, a strip whose left and right halves are different pieces, a banked corner and a ramp with a gap after it. With no device, moving the car's frame along its recorded path and casting each wheel down its suspension axis with the module's existing queries gives: (1) at rest on flat ground, every wheel's contact at the wheel radius below its hub within the contact tolerance; (2) over the bump, each wheel's contact height following the bump's profile within the tolerance, the front pair before the rear by the wheelbase over the speed; (3) on the strip, the left wheels reporting one piece and the right wheels the other, tick for tick; (4) in the corner, every contact normal tilted by the bank's angle within 0.5 degrees; (5) off the ramp, no contact for any wheel on each airborne tick, and the first contact after it at the tick and place the geometry gives; (6) the fixture's reader refuses, by name, a car whose wheel sits outside its travel, whose mass is zero or whose centre of mass is not finite. No query, shape or public item of thrum-sim3d changes. Guard: CPU tests of thrum-sim3d on the tracked course, in a test target named `vehicle_course`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test vehicle_course --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/sim3d-run/",
+            "scripts/sim3d_conformance.py",
+            "tests/fixtures/sim-3d/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "The course's wheel casts are a vector family of the conformance command, `wheel`, and Chrome returns the retained answer bits for every wheel at every tick. A run that returns only the older families fails. Guard: the conformance vectors.",
+          "check": "python3 scripts/sim3d_conformance.py vectors --require-family wheel --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/sim3d-run/",
+            "scripts/sim3d_conformance.py",
+            "tests/fixtures/sim-3d/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "The iPhone simulator returns the same answer bits for the `wheel` family. Guard: the conformance vectors.",
+          "check": "python3 scripts/sim3d_conformance.py vectors --require-family wheel --target ios-sim",
+          "target": "ios-sim",
+          "lock": "simulator",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/sim3d-run/",
+            "scripts/sim3d_conformance.py",
+            "tests/fixtures/sim-3d/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "A mover follows a banked course and reports high-speed impacts to game rules",
       "status": "not_started",

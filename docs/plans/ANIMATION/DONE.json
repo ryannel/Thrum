@@ -660,6 +660,170 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP12",
+      "name": "A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name",
+      "status": "not_started",
+      "quality_bar": "Unreal's physics asset for a mannequin and Jolt's ragdoll sample: one simple solid for each major bone, about twelve to twenty for a person, swing-and-twist limits at shoulders and hips, hinges at elbows and knees, and neighbours that do not collide. Judged in words against the inspection list, with the skinned body in the same picture.",
+      "items": [
+        {
+          "id": "WP12.1",
+          "statement": "With no device, the clearing's two-legged fixture has a ragdoll source beside its skeleton, and the cook gives a ragdoll rig: (1) for each mapped bone one shape (a capsule, a cuboid or a sphere, in the bone's frame) and a mass, the masses summing to the declared total within 0.01%; (2) for each joint its kind, by DYNAMICS-3D's names, the two bones, a frame in each and its angular limits, with the two frames at the same place in the bind pose within 0.0001 units; (3) the pairs of shapes that do not collide, every jointed pair among them; (4) the same product bytes on a second cook and with the source's entries in another order. Each of these is refused by name when cooked: a bone the skeleton lacks, a joint axis of no length, a limit whose lower bound is above its upper, a shape of no size, a total mass of zero and an excluded pair naming an unknown bone. Guard: CPU tests of thrum-cook.",
+          "check": "rg -q 'mod ragdoll_rig;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^ragdoll_rig::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "crates/thrum-cook/",
+            "examples/clearing/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP12.2",
+          "statement": "With no device, the rig maps a pose to its shapes and back: in the bind pose and in a mid-stride pose of the fixture's walk, each shape's place and turn follow its bone, and the bones recovered from those shapes equal the pose within 0.0001 units and 0.01 degrees. For a pose, the rig reports each joint the pose puts outside its limits, by bone and by how far, and reports none for the bind pose. Guard: CPU tests of thrum-animation.",
+          "check": "rg -q 'mod ragdoll_map;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^ragdoll_map::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "crates/thrum-cook/",
+            "examples/clearing/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP12.3",
+          "statement": "In the clearing, on the Mac, the rig's shapes and joint axes are drawn over the skinned fixture in its bind pose and in mid-stride.",
+          "inspect": "From T2 `still` captures of the fixture with the overlay on, in the bind pose and mid-stride, each from the front, the side and three-quarters above: 1. Seen whole, does it read as a body built of solid parts that would fall as a person falls, with no limb left without a shape and no shape floating off its limb? 2. Does each shape cover its limb's skin from end to end without standing out from it by more than about the limb's own width? 3. Do neighbouring shapes meet at the joint between them in both poses? 4. Do the axes drawn at the elbows and knees lie the way those joints bend? 5. Is the body the same in both poses apart from the pose: no shape left behind in the bind pose's place? Then cook the fixture's bad-axis source and confirm the refusal names the bone.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP13",
+      "name": "A small human rig is cooked from its own sources and poses as they say: bind pose, rising from a chair, two planted steps and a gaze",
+      "status": "not_started",
+      "quality_bar": "The cooked rig plays what its source holds, to the millimetre, as a glTF sample asset does in Khronos's sample viewer. The reference is the source's own samples, drawn in the same frame. How good the motion is as acting is not judged here: the clips are a fixture.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "With no device, a small human rig of about twenty joints, with a skinned mesh, is cooked from a `.thanim` source and its `.thloco` source, both generated in the repository. Beside them, as test data, are samples of every joint's world place at named times, worked out from the sources by a second evaluator that shares no code with the cooker or with thrum-animation. (1) In the bind pose and at four times in each of the chair rise, the two steps and the gaze, every cooked joint is within 1 mm of its sample. (2) The pelvis's height through the chair rise is within 1 mm of the samples at every sampled time. (3) Over the two steps the body's travel along the ground equals the source's travel within 1 mm, and is not twice it. (4) The cook's report gives, for skin weights, how many influences it dropped beyond four a vertex and the largest weight it dropped, and renormalises what it kept. (5) A source whose up axis or handedness is not the engine's is refused by name, or converted with the conversion named in the report, and never cooked wrong in silence: the test cooks one Z-up source and compares it with the same rig authored Y-up. Guard: CPU tests of thrum-cook.",
+          "check": "rg -q 'mod native_rig;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^native_rig::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "crates/thrum-cook/",
+            "examples/clearing/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP13.2",
+          "statement": "With no device, the cooked rig is posed by thrum-animation from a committed walk of two steps: each planted foot holds its world position until it lifts, the look chain turns the head to a target placed 30 degrees to one side, as far as the chain's limits allow, and the chair rise played as an activity ends in the standing idle with no joint jumping between its last frame and the idle's first, each to the tolerance the test states. Guard: CPU tests of thrum-animation.",
+          "check": "rg -q 'mod native_rig;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^native_rig::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "crates/thrum-cook/",
+            "examples/clearing/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP13.3",
+          "statement": "In the clearing, on the Mac, the rig rises from a chair, takes two steps and looks at a marker, with the source's joint samples drawn as points in the same frames.",
+          "inspect": "From a T2 `fixed` sequence of the rise, the two steps and the gaze, seen from the side and from three-quarters front, with the sample points on: 1. Seen whole, is it one body doing what the points do, with no limb, hand or head out of place at any frame? 2. Do the points sit on their joints through the rise and both steps? 3. Does each foot stay where it was put down until it lifts? 4. Does the body cover the ground the feet step over, once? 5. Does the head turn to the marker without the neck twisting past what the source shows? 6. Is the skin free of collapsed or spiking vertices at the shoulders, hips and knees?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP14",
+      "name": "A small animated head is cooked with its joints, named shape weights, correctives and clip channels, and evaluates as its source says",
+      "status": "not_started",
+      "quality_bar": "glTF 2.0's rules for morph targets and skinning, as Khronos's sample viewer evaluates them, with named weights and correctives as an ARKit-style face rig has them. Nothing is drawn here: the cooked head's vertices equal an independent evaluation of its source.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "With no device, a minimal head generated in the repository as glTF (a head joint, a jaw joint and two eye joints; named shape weights for a blink on each side, a smile and an open jaw; one corrective driven by the smile and the open jaw together; and a clip with weight channels and joint channels) is cooked to a product that lists its joints, its named weights in a stable order, each corrective with the weights that drive it, and the clip's channels. No file from a private portrait or a person's likeness is among the test's inputs. Each of these is refused by name when cooked: primitives of one mesh that disagree about their targets, a target with no name, a weight channel whose key width is not the target count, an interpolation the cooker does not support, a weight that is not finite, and a corrective that names an unknown weight. Guard: CPU tests of thrum-cook.",
+          "check": "rg -q 'mod face_cook;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^face_cook::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "crates/thrum-cook/",
+            "examples/clearing/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP14.2",
+          "statement": "With no device, the cooked head's vertex positions are evaluated at four moments and each is within 0.1 mm of test data worked out from the glTF source by a second evaluator that shares no code with the cooker or the engine: neutral; a blink half closed; the smile and the open jaw together, with their corrective; and the jaw joint turned with no weight set. During a head turn in the clip, a weight a caller overrides holds the caller's value while every other weight follows the clip, and releasing it returns it to the clip. Shape weights are applied before the skin, as glTF says. Guard: CPU tests of thrum-animation.",
+          "check": "rg -q 'mod face_eval;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^face_eval::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "crates/thrum-cook/",
+            "examples/clearing/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "A bird flaps, glides and banks from the way it is flying",
       "status": "not_started",

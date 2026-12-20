@@ -51,7 +51,8 @@ cannot be compared between a Mac and a browser. There are no spatial queries.
 
 **Not built.** Joints and a rigid body of several shapes, which are
 [not planned now](#rigid-bodies-in-2d-wp10-to-wp13), with [the rest a game is told of](#through-the-sdk-wp13);
-rigid bodies in 3D; shapes other than circles as a
+rigid bodies in 3D, which the owner brought into scope on 20 December 2026 as
+[`DYNAMICS-3D`'s](../DYNAMICS-3D/DESIGN.md) and which stay outside this module; shapes other than circles as a
 crowd's bodies in the index;
 navigation or path-finding; trigonometry in the profile; a baseline or join image (that is `SESSION`'s); any
 change to the V1 game's rules, which stay outside the profile; drawing.
@@ -622,7 +623,9 @@ and 3D queries in, rigid bodies out"), so this section was planned and parked. O
 chat whether to bring 2D rigid bodies into scope now, the owner answered: "Yes, build them". That lifts the
 scope for 2D, and is [`GAME-SDK`'s O14](../GAME-SDK/DESIGN.md#decisions). WP10 to WP12 are built, and
 [WP13, with the calls WP10's trial settled](#through-the-sdk-wp13), is in the build queue.
-The answer was about 2D: rigid bodies in 3D stay out, as [`SIM-3D`'s design](../SIM-3D/DESIGN.md) has them.
+The answer was about 2D. Later that day the owner brought rigid bodies in 3D in too
+([decision 11](../VISION.md#decisions)): they are [`DYNAMICS-3D`'s](../DYNAMICS-3D/DESIGN.md), which follows
+this section's mechanisms, and nothing here changes for them.
 
 **The request.** The owner asked on 19 December for three demo games built on the SDK from outside the
 engine, to find what Thrum lacks, and said: "be careful to assess each feature request and test to see if it

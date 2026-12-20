@@ -1,0 +1,241 @@
+# DYNAMICS-3D: rigid bodies in 3D that step the same on every device
+
+20 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+[module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
+[the brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md#first-class-3d-physics), whose labels H2 to H30
+the work packages carry. C01, C02, C03, C09, C10 and C13 in [CONTRACTS](../../design/CONTRACTS.md),
+[the play systems design](../../design/modules/PLAY-SYSTEMS.md#p3-physical-representation-queries-and-environmental-exchange)
+and [the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design)
+bind it.
+
+## The request
+
+The owner, in chat on 20 December 2026, correcting a proposal to defer it: "3D rigid-body dynamics - no let's
+get this in. we need to build for 3d as a first class citizen and do it now. Same for rag dolls and all the
+rest." [Decision 11](../VISION.md#decisions) of the vision and scope document: "Start 3D physics now. Build
+it alongside 2D. Keep existing queries and kinematic movement available. Make dynamic bodies, contacts,
+joints and the systems they drive part of the public SDK, with the same authoritative simulation in headless
+tests, play and replay. The 2D body packages, forest acceptance, guided racer and a finished human character
+are independent of this start. This changes the physics scope in decisions 38 and 44. Preserve the existing
+rules for cross-device agreement, authority and performance."
+
+## Purpose and scope
+
+A 3D game gives a thing a body. The engine moves it: it falls, meets other bodies and the level, bounces,
+slides, rolls, stacks, rests and sleeps, hangs from joints, rides on springs and breaks apart, and a rule
+reads how hard two things met. Every device that steps the same rules from the same inputs gets the same
+world, tick for tick, in a headless test, in play, after a rewind and in a peer that joined late.
+
+**Consumers.** The game SDK, which gives a game the names ([the trial](#through-the-sdk-wp2-wp6-and-wp9)
+settles them). `ANIMATION`, whose ragdoll drives bodies from a pose and reads them back
+([H13](../ANIMATION/DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16)). `DEFORMABLES`, whose ropes
+and cloth pull on bodies. `SIM-3D`, whose kinematic character meets bodies (its WP8). `PLAYTEST`, `SESSION`,
+`CONTENT-LOOP`, `WATERS` and `BENCHMARKS` for the shared proofs H26 to H30.
+
+**What exists.** [`SIM-3D`](../SIM-3D/DESIGN.md) answers what touches, what a ray meets and where a moving
+shape is stopped, in the rules profile's numbers, equal on the three targets, and moves a kinematic
+character. [`SIM-2D`](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) steps rigid bodies in 2D with a
+soft-constraint solver, contacts as world state, sleeping islands and contact events. Nothing in 3D has
+mass.
+
+**Commissioned.** A new crate, `thrum-dynamics3d`, registered as a rule package. It depends on `thrum-core`
+and `thrum-sim3d`. The proving ground gains a workshop, `examples/workshop-3d`, and a runner beside it.
+
+**Not built**, each a limit on what a builder may add:
+
+- **No second set of shapes, index or pair tests.** A body's shape is one or more of `SIM-3D`'s shapes, and
+  a body is found by a ray, a kinematic move and the step through the same collider index at a named tick.
+  What the step needs and `SIM-3D` lacks, such as the points two touching shapes share, is added to
+  `thrum-sim3d` under [ruling 2 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15).
+- **No body state outside the game's world.** A body, a pair's contacts, a joint and what sleeps are world
+  state, so the digest, the undo journal, a recording and a late joiner's image cover them with no further
+  code.
+- **No rule of damage, control or response.** A rule reads a contact and decides. The engine has no health,
+  no handling model and no break threshold of its own: a joint's and a bond's thresholds are values the game
+  gives.
+- **No step for a camera, a render frame or an inspection.** A body advances once a tick. Drawing between
+  ticks interpolates.
+- **No deforming shape.** Ropes, cloth and soft bodies are [`DEFORMABLES`'](../DEFORMABLES/DESIGN.md).
+- **No rendering detail that a rule reads.** Cosmetic debris and dust are `PARTICLES`' and a game's.
+
+## What a consumer must be able to do
+
+| Need | Range it must hold over | Plausible wrong substitute, and what rejects it |
+|---|---|---|
+| **N1 One result on every device** | Every body, contact, joint and event below, on `mac-metal`, `chrome-webgpu` and `ios-sim`, development and release builds, straight, after a rewind and from a baseline taken in contact | Equality between the Mac and the simulator only, which share a processor. Rejected by the Wasm run, and by a run with one retained value changed |
+| **N2 Bodies that answer forces** | Static, kinematic and dynamic; a mass from a density or given; a centre of mass off the shape's centre; a body of several shapes turned any way; force, torque and impulse at the centre and at a point | A body that turns about its shape's centre whatever its mass. Rejected by an off-centre impulse against `ω = I⁻¹(r × J)` |
+| **N3 Contacts that settle** | Boxes, spheres, capsules, slopes and terrain; friction and bounce from 0 to 1; a stack of ten and a pile of hundreds; ten seconds at rest | A stack that stands by being put to sleep early. Rejected by drift, penetration and energy measured while awake |
+| **N4 Nothing fast passes through** | A ball and a turning blade against a panel thinner than a tick's travel; two moving bodies that cross | Sub-stepping the whole world until the case passes. Rejected by bounded work on repeated impacts |
+| **N5 Joints** | Fixed, ball, hinge, slider and swing-and-twist, with limits, drives and a break threshold | A joint that holds by teleporting its child. Rejected by momentum through the joint and one break event after a restore |
+| **N6 The rest of the scope** | A kinematic character among bodies, a carried crate, a sprung vehicle that loses traction, a structure that breaks | Each has its own work package and its own failure case |
+| **N7 Know what it costs** | Empty, sleeping, an active pile and dense joints, at rising loads, on the Mac and in Chrome | A figure for a sparse world. Each row names pairs, constraints and iterations beside its time |
+
+## Mechanisms
+
+### 1. Numbers and identity
+
+Every operation on a body's state is one [the rules profile](../SIM-2D/DESIGN.md#1-the-profile-number-f32-held-to-exactly-rounded-operations)
+allows: add, subtract, multiply, divide and square root, each rounded once. A body's turn is a unit
+quaternion, advanced by multiplication and renormalised with a square root, so the step calls no sine or
+cosine, as `SIM-2D`'s unit pair does. Bodies, shapes, joints, contacts and fragments have stable identities
+that do not depend on the order they were added in, and every loop that could change a result walks them in
+identity order.
+
+### 2. Which solver, decided by a trial (WP1)
+
+The owner's brief asks for the choice to be made from a running trial, so this design fixes the gates and
+WP1 measures against them. Three candidates:
+
+| Candidate | What it is | Known before the trial |
+|---|---|---|
+| **A kernel in the profile** | The soft-constraint solver with sub-steps that Box2D 3 publishes ("soft step"; Rapier and Avian use the same family), written over `SIM-3D`'s shapes in the profile's numbers, as [`SIM-2D`'s is](../SIM-2D/DESIGN.md#how-bodies-work) | The 2D kernel stands a ten-box stack at four sub-steps and holds the digest on three targets. Nothing in 3D is written |
+| **Rapier** (`rapier3d`, Apache-2.0) | A Rust solver with an `enhanced-determinism` mode | `SIM-2D` did not take `rapier2d`: its bodies and contacts live in its own sets, outside the undo journal and digest, its arithmetic is outside the profile's check, and it brings a second index and second shapes |
+| **Jolt** (MIT, C++) | The solver of Horizon Forbidden West, with a cross-platform deterministic build | Needs a C++ toolchain for every target, the browser included. [`SIM-3D`](../SIM-3D/DESIGN.md#2-shapes-and-the-pair-tests) read it as a source for its pair tests |
+
+**The gates.** A candidate is taken only if it passes every one:
+
+- **G1** Per-tick body state is bit-equal on `mac-metal`, `chrome-webgpu` and `ios-sim` for one build.
+- **G2** A snapshot taken while bodies touch, restored into a fresh process, continues with the same state
+  at every later tick, warm-start impulses included.
+- **G3** It builds for native, `wasm32-unknown-unknown` and the iPhone simulator from `./dev`, and an SDK
+  game needs no toolchain the SDK does not already ask for.
+- **G4** Its licence is permissive (MIT, Apache-2.0, BSD or zlib), under the settings' licence rule.
+- **G5** Everything the next tick depends on lives in the game's world, or is rebuilt from it by a function
+  of the world alone, so a rewind copies only what changed.
+
+Among those that pass, the step's cost (G6, a record) and the code a builder must keep decide. If neither
+crate passes, the kernel in the profile is the path, and it is the default this design expects from what
+`SIM-2D` found. WP1 writes the measurements and the choice in the log. A planner then writes the items of
+WP3 to WP5 against the chosen path, and nothing a game writes depends on which it was.
+
+### 3. Bodies, the step and contacts (WP3 to WP5)
+
+What holds whichever candidate WP1 chooses:
+
+- **A body** is static, kinematic or dynamic. A dynamic body has a mass, a centre of mass and an inertia
+  tensor from its shapes and a density or as given, linear and angular velocity, damping of each, friction,
+  bounce and a share of gravity. Mass that is zero, negative or not finite is refused when the body is made.
+- **The step is one function, placed by the game as a rule** in its written order, so forces applied before
+  it act in the same tick and contacts are read after it ([C03](../../design/CONTRACTS.md#c03-authority-and-interaction-ordering--w1-and-p3p4p6)).
+  It registers every body's shapes in `SIM-3D`'s collider index for the tick, finds touching pairs from it
+  and solves them in identity order.
+- **A touching pair's contact is world state**: up to four points with the impulses the solver left on
+  them, matched from tick to tick by the features that touch. The index stays derived.
+- **Islands.** Bodies joined by contacts or joints form an island. Islands are independent, so they are the
+  unit of sleep and the unit a parallel recipe may split by. An island sleeps whole and wakes whole, on a
+  touch from an awake body, on a rule's call or when what it rests on moves. Any parallel or accelerated
+  recipe is compared with the serial result and promoted only by a measured win, under
+  [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md).
+- **Sensors** report entry and exit and never push.
+- **Contact events** are the tick's events, in identity order: one when a pair begins to touch, one for each
+  tick its normal impulse passes the game's threshold, one when it ends. Each has a stable identity, so a
+  replay, a correction or a skipped frame emits it once.
+- **Capacity.** A world that would exceed a declared limit of bodies, pairs or joints refuses the tick's
+  addition and commits no partial state.
+- **A lower visual quality changes no contact.** Quality settings reach drawing only.
+
+### 4. Fast bodies (WP7)
+
+A pair that will meet within the tick gets a speculative contact with the gap between them, as in 2D, which
+stops a body at a static shape at any speed. A body marked fast is also swept with `SIM-3D`'s shape cast in
+translation and turn against moving bodies, and takes the earliest impact. The work a tick may spend on
+repeated impacts is bounded and counted.
+
+### 5. Joints (WP8)
+
+A joint is one more row of the solver between two bodies' local frames: fixed, ball, hinge, slider, and
+swing-and-twist with a cone and a twist range. A limit, a drive toward a position or a speed and a break
+threshold are values on the joint. A broken joint emits one event and is removed in the same tick.
+`ANIMATION`'s [ragdoll rig](../ANIMATION/DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16) names
+these kinds, so the names are fixed here: `fixed`, `ball`, `hinge`, `slider`, `swing_twist`.
+
+### 6. Vehicles (WP10 and WP11)
+
+A wheel is a probe down its suspension axis, read from [`SIM-3D`'s course](../SIM-3D/DESIGN.md#a-test-cars-wheels-on-a-course-wp7),
+and a spring and damper force applied to the chassis at the contact point. Traction is a force at the
+contact from slip along and across the wheel, bounded by the load on it and the surface's grip. The step
+records each wheel's load and slip, so an agent can tune handling. The steering law, the gears and what a
+skid costs are the game's.
+
+### 7. Destruction (WP12)
+
+A breakable is [`CONTENT-LOOP`'s cooked product](../CONTENT-LOOP/DESIGN.md#breakable-models-wp25): fragments
+with identities, shapes and mass, and the bonds between them. Intact, it is one body. An impact whose
+impulse passes a bond's strength breaks the bond. The step then finds which fragments are still joined to a
+support, replaces the one body with the bodies that remain in one tick, and gives each the velocity that
+conserves the momentum the whole had. Which bonds are broken is world state.
+
+### Through the SDK (WP2, WP6 and WP9)
+
+The names a game writes are `GAME-SDK`'s, and these work packages add them in `crates/thrum` under
+[ruling 3 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15), as `SIM-2D` WP13 added the 2D ones.
+WP2 tries the calls first, in two small programs against a signature sketch, and a planner writes WP6's
+items from what it finds. The starting proposal is the 2D names with a 3: `Body3d`, the entity's
+`Collider3d` as its shape, `Physics3d` with `scene.physics3d(..)`, `Contact3d`, `Joint3d`, and the step as
+a rule the scene names. The rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry
+over: the SDK keeps no body state of its own, a body moves its entity, a rule's write to a transform moves
+the body, a scene that does not name the step does no body work, and in a match no dynamic body is run
+ahead until `SESSION`'s H27 qualifies it.
+
+WP6's workshop is primitive geometry under a fixed camera: a floor, a stack of crates, a ramp and a ball.
+It is played headlessly, on the Mac and in Chrome from the same rules, and an agent reads velocities,
+normals, impulses and sleep through the tool.
+
+## Range and proof
+
+Each work package repeats, for what it adds: step, pause, save, reload and replay with equal digests; the
+three targets; insertion order reversed; a restore taken in contact; a failure case that must be refused or
+reported; and a cost record with what was visited. Physical plausibility is judged apart from replay
+identity: against a closed-form result where one exists (a fall, an elastic impact, a static sag), and by a
+reviewer watching the motion where none does. Costs are baselines and tripwires. No budget is set.
+
+A new proof is a CPU test in the crate on the smallest world that shows the behaviour. The three-target
+runs go through a conformance command, as `scripts/sim3d_conformance.py` does for `SIM-3D`.
+
+## Interfaces
+
+**Provided.**
+
+| Interface | To | What it is |
+|---|---|---|
+| **The physics step in 3D** | `GAME-SDK`; `SIM-3D` for its character among bodies | Mechanism 3: bodies, the step as a rule, contacts as world state, sleep, sensors and contact events |
+| **Joints** | `GAME-SDK`, `ANIMATION`, `DEFORMABLES` | Mechanism 5, with the five kinds' names |
+| **Body handoff** | `ANIMATION` | A set of bodies takes its poses and velocities from a pose at a tick boundary, and gives solved poses back each tick (C03) |
+| **Forces from outside** | `DEFORMABLES`, `WATERS` | An impulse or force at a point on a body, applied once before the step, with the body's state at the tick's start to compute it from |
+| **Wheel loads and slip** | `GAME-SDK`, a game's tuning | Mechanism 6's record |
+| **Breaking** | `GAME-SDK`, `CONTENT-LOOP` | Mechanism 7: which bonds are broken, and the bodies that replaced the whole |
+
+**Used.** The rules profile and the world as `SIM-2D` left them. `SIM-3D`'s shapes, pair tests, collider
+index and fixed collision, and what ruling 2 adds. `CONTENT-LOOP`'s breakable product. `ANIMATION`'s ragdoll
+rig. C03's text gains two sentences, in [CONTRACTS](../../design/CONTRACTS.md#c03-authority-and-interaction-ordering--w1-and-p3p4p6).
+
+## Cost
+
+The step is the frequent work: a broad phase over every awake body, a narrow phase for each candidate pair
+and solver rows for each contact point and joint, each sub-step. Sleeping islands cost a tick nothing.
+The record of N7 is taken at 100, 1,000 and 5,000 awake bodies and for a settled pile, with pair tests,
+constraints and iterations beside each time, on the Mac and in Chrome. `SIM-2D`'s figures for the same
+counts are written beside them.
+
+## Risks
+
+- **A tall stack does not stand in the profile's `f32`.** The 2D kernel's did. If WP5's cannot be made to
+  in its session, the builder stops and a planner weighs the trial's runner-up behind the same interface.
+- **A crate passes the trial and fails later**, on a joint or a restore the three cases did not reach. The
+  gates are run again on each work package's cases, and the interface hides the path from games.
+- **Contact points from `SIM-3D`'s tests are too few for a face resting on a face.** Ruling 2 lets WP4 add
+  the manifold to `thrum-sim3d`, with its own vectors on the three targets.
+- **The step in a browser is several times slower.** It is recorded, and the capacity a game can declare is
+  stated from the record.
+
+## Proof and builder handoff
+
+Read the mechanisms above and [`SIM-2D`'s body design](../SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13),
+which this follows. Register the crate and its permitted dependencies in `.config/architecture.toml` as a
+rule package. Leave `thrum-core`, `thrum-sim2d` and the profile's lints as they are. A change to
+`thrum-sim3d` is made only under ruling 2, additively, and no retained `SIM-3D` vector changes.
+Write each landing's ledger line by [the five rules](../../design/MATURITY.md#what-a-landing-writes).
+
+## Open questions
+
+None for the owner. The solver path is WP1's to measure, and the SDK's names are WP2's to try.

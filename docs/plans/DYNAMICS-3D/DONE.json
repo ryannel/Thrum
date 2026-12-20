@@ -1,0 +1,91 @@
+{
+  "module": "DYNAMICS-3D",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured",
+      "status": "not_started",
+      "depends_on": [
+        "SIM-3D:WP2"
+      ],
+      "quality_bar": "Box2D 3's claim carried into 3D, beside Jolt's and Rapier's published cross-platform modes: one result on every device, and a restore that continues as if it had never been taken. This is a trial and a decision. Nothing is tuned for looks, and no cost is a pass mark.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "With no device, three cases run under the kernel in the rules profile and under each crate candidate of the design that builds, each against a reference calculation the test carries. (1) A 1 kg crate dropped in gravity of 9.81 has, after 60 ticks at 60 a second, a downward speed of 9.81 within 0.1%, and has not turned. (2) An impulse applied to a free crate at a point off its centre gives the linear velocity J/m and the angular velocity I\u207b\u00b9(r \u00d7 J) within 0.1%, for a crate whose centre of mass is off its shape's centre and for one that is turned. (3) Two equal spheres meeting head-on with a bounce of 1 exchange their velocities within 1%, and with a bounce of 0 leave together with the momentum they had within 1%. A body made with a mass of zero, a negative mass or a mass that is not finite is refused by name. Guard: CPU tests of thrum-dynamics3d for the kernel. Record: the same cases for each crate candidate, kept in the trial's folder.",
+          "check": "cargo nextest run --locked --offline -p thrum-dynamics3d --test it -E 'test(/^trial::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "On the Mac, the three cases stepped for 600 ticks give, for each candidate still standing, a digest of every body's state at every tick that equals the retained one, and a run with one retained value changed fails. A snapshot taken at a tick in which the two spheres touch, restored into a fresh process, continues with the straight run's digest at every later tick. Record: the trial's run and each candidate's digests.",
+          "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "In Chrome, the same build of each candidate still standing gives the same digest at every tick of the three cases and of the restored run. A candidate that does not build for wasm32-unknown-unknown is recorded as failing gate G3, with the build error. Record.",
+          "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "On the iPhone simulator, the same build of each candidate still standing gives the same digest at every tick of the three cases and of the restored run. The simulator proves function, never speed. Record.",
+          "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target ios-sim",
+          "target": "ios-sim",
+          "lock": "simulator",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.5",
+          "statement": "The module's log holds the decision: for each of the three candidates, the result at each gate G1 to G5 of the design with what was run to get it, its licence, the step's cost on the Mac and in Chrome at 100 and 1,000 free bodies with the load on the Mac beside each figure, and for a crate what its state would cost to copy for a rewind each tick. One path is chosen by the gates, and a rejected candidate names the gate that rejected it. Record: the decision, from which a planner writes WP3 to WP5.",
+          "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py decision",
+          "ask": "Read the decision and the trial. 1. Is each gate's result something the trial ran, with nothing taken from a candidate's documentation alone? 2. Is the chosen path the one the gates select, and does it pass G1, G2 and G5 by the trial's own records? 3. If the chosen path is a crate, does the record say how its state reaches the world's digest and undo journal, and what in it stays outside the rules profile's check? 4. Does anything a game would write depend on which path was chosen? The fourth answer must be no.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "Two small programs try the proposed 3D body calls",
+      "status": "not_started",
+      "quality_bar": "Godot's RigidBody3D with its joints, Unity's Rigidbody and Rapier's bodies in Bevy: a body is one component, a force is one call, a joint is one line between two things and a contact is one event. This work package proves call shape only, as SIM-2D WP10 did for 2D.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Two small programs compile against a signature sketch of the proposed calls under thrum's one import, with no engine change: a crate dropped onto a floor, pushed by a force at a point off its centre, read for its contacts and then removed; and a pendulum, a weight on a hinge with limits that a rule drives and reads. Each places the step among its own rules, applies its forces before it and reads its contacts after it. Record: the two programs, the sketch and the friction each met, in the module's log for a planner, who gives WP6 its items from it.",
+          "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP2/trial.py",
+          "ask": "Can both programs give a thing a body and a shape, push it at a point, join two things with a limited joint, read how hard two things met and remove a body, keeping the step in their own rule order, without naming a solver type, an index or an engine crate? Do the 3D names follow the 2D ones a game already writes, differing only where 3D needs it? Does a game with no body write anything new? The last answer must be no.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

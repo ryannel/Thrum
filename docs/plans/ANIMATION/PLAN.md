@@ -4,8 +4,6 @@ Bodies move with weight, from the motion the world committed. [Design](DESIGN.md
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-The owner approved the design on 10 December 2026. Every work package is in the build queue.
-
 ## Open for the user
 
 - Assumption: motion matching is in the base for two-legged characters, on a free motion library from 100STYLE (CC BY 4.0): its neutral style and two more as stances. Animals and birds keep the locomotion set. Learned animation is not built, and buying or capturing motion stays the owner's.
@@ -34,16 +32,7 @@ over the gait is WP10.
 
 ## WP11 A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame
 
-The code review of 12 December (`tmp/code-review-2026-12-12/result.json` in the main checkout, taken at
-`038917660`) found this as AS4-1, and the files it names had not changed on 13 December. Read the finding there
-by its ID, with [the design](DESIGN.md#a-leg-that-cannot-be-solved). The work package also takes the empty rig
-of AS3-3 and, as WP11.4, the locomotion set's half of AS4-2. It starts after WP8's rework, which is in
-`crates/thrum-animation/src/body.rs`. Left where they are, for the review's medium round: the second solver in
-`crates/thrum-asset/src/animation/reach.rs` (AS4-5), unknown loop roles and the order of gait bands (AS4-7),
-`crates/thrum-cook/tests/hostile_products.rs` and the fuzz example (the rest of AS4-2), and the cook loop's
-panic isolation (the rest of AS3-3). WP11.4 may show a panic from a word the admission does not check: refuse
-it in the admission. If it shows one outside the set's admission, the leg solve and the pose, write it in the
-log and leave it.
+[Design and builder's notes](DESIGN.md#a-leg-that-cannot-be-solved)
 
 ## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone
 
@@ -67,6 +56,18 @@ module's inspection uses it. WP4.5's rows are taken
 first, because they set each device's default, and WP4.1 and WP4.2 are captured after it. The skinned-motion
 device case is extended in place and renamed so its name holds `skinning_paths`, which WP4.4's check looks for,
 and its row in `.config/device-tests.tsv` follows the rename.
+
+## WP12 A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name
+
+[Mechanism 11](DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16)
+
+## WP13 A small human rig is cooked from its own sources and poses as they say: bind pose, rising from a chair, two planted steps and a gaze
+
+[Mechanism 13](DESIGN.md#13-a-native-human-rig-wp13)
+
+## WP14 A small animated head is cooked with its joints, named shape weights, correctives and clip channels, and evaluates as its source says
+
+[Mechanism 12](DESIGN.md#12-faces-wp14-and-wp15)
 
 ## WP5 A bird flaps, glides and banks from the way it is flying
 
@@ -106,3 +107,19 @@ already have (`crates/thrum/tests/frame_events.rs`), and changes none of WP35's 
 cannot carry what [the design](DESIGN.md#7-marks) says a report holds, write the proposal in the log and end
 `BLOCKED`. The generator already authors the fixture's footfalls, and the pace take is WP1's. The clearing is not an SDK game, so its footfall witness reads marks from
 `thrum-animation` directly.
+
+## WP15 The animated head is drawn in motion on the Mac and in Chrome: eyelids, lips, jaw and silhouette
+
+## WP16 A running character falls into a ragdoll down steps, and the body follows its bones
+
+After WP12, `DYNAMICS-3D` WP8.
+
+## WP17 Hair guides follow a moving scalp, clear the ears and answer the wind
+
+## WP18 A sleeve and hair are swapped on a paused actor and stay fitted through a head turn
+
+## WP19 A walk and a stop are retargeted to two builds, and root motion is a request the committed move answers once
+
+## WP20 A character moves, turns, aims, reaches and breaks off a gesture on a slope
+
+## WP21 Clips are compressed and streamed, and one evicted mid-transition does not break the pose

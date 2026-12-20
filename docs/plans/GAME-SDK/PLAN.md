@@ -27,7 +27,7 @@
 
 ## WP20 Reliable rules checks: done
 
-[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
+[Checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
 
 ## WP2 Identical 10,000-agent simulation: done
 
@@ -71,7 +71,7 @@
 
 ## WP32 Game control through `thrum mcp`: done
 
-[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP32/index.md)
+[Checks](../../../.orchestrate/evidence/GAME-SDK/WP32/index.md)
 
 ## WP24 `thrum` ready to publish: done
 
@@ -83,7 +83,7 @@
 
 ## WP13 Saves and replays: done
 
-[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md)
+[Checks](../../../.orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md)
 
 ## WP5 Mac-hosted crowd with guests: done
 
@@ -114,7 +114,7 @@
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP18-review.md)
 
 ## WP45 Second `thrum run` compiles nothing: done
-[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
+[Checks](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
 
 ## WP46 Checks reject persistent rule state: done
 
@@ -130,7 +130,7 @@
 
 ## WP91 Replays trace one input: done
 
-[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP91/README.md)
+[Checks](../../../.orchestrate/evidence/GAME-SDK/WP91/README.md)
 
 ## WP92 Input traces with pixel diffs: done
 
@@ -142,7 +142,7 @@
 
 ## WP27 Exports: done
 
-[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP27/check.py)
+[Checks](../../../.orchestrate/evidence/GAME-SDK/WP27/check.py)
 
 ## WP25 Guides match today's SDK: done
 
@@ -171,6 +171,14 @@
 ## WP105 Three traps fixed
 
 ## WP115 Stepped picture clock
+
+## WP119 Modules add their own `thrum` commands
+
+[Design](DESIGN.md#the-tools-command-table-wp119)
+
+## WP120 `thrum` reports what it cooks and inspects
+
+[Design](DESIGN.md#what-thrum-can-cook-and-inspect-wp120)
 
 ## WP106 Screen numbers and colours
 
@@ -320,7 +328,7 @@ Reuse WP73’s walk and profiles.
 
 ## WP89 A game reads grounded pieces after a refined bank returns
 
-Repeat [the crossing](DESIGN.md#grounded-instances-on-return) on real WP84 admission after WP88. Publish the installed examples and report the revision to the lead.
+[Design](DESIGN.md#grounded-instances-on-return)
 
 ## WP94 An agent inspects the layers of a 3D frame
 

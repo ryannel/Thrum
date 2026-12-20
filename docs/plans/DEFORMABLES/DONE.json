@@ -1,0 +1,112 @@
+{
+  "module": "DEFORMABLES",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator",
+      "status": "not_started",
+      "depends_on": [
+        "SIM-3D:WP3"
+      ],
+      "quality_bar": "PhysX 5's and Jolt's soft bodies, which run the same small-step position solver: a rope that does not stretch like rubber, cloth that does not sink through what it lies on and a block that comes back to its volume, with one result on every device. The bounds are tripwires for a collapse. The look of cloth is judged from WP3.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "With no device, three fixtures step on the authoritative tier against SIM-3D's fixed collision: a strand of 32 particles pinned at one end and released from level; a patch of 16 by 16 particles pinned along one edge, falling across a fixed sphere and a box's edge; and a block of 4 by 4 by 4 cells of tetrahedra pressed between two fixed boxes for 120 ticks and released. (1) Each is run at 1, 2, 4, 8 and 16 sub-steps, and the record has the worst stretch, bend and volume error of each run; no error is greater at 16 sub-steps than at 4, or at 4 than at 1. (2) At the default the record names, after ten seconds the strand's length is within 5% of its rest length, no edge of the patch is longer than 110% of its rest length, and the released block's volume is within 10% of its rest volume. (3) No particle ends a tick deeper inside a fixed obstacle than its radius plus SIM-3D's contact tolerance. (4) A constraint of no length, a triangle of no area, a tetrahedron of no or negative volume and a particle whose mass is zero or not finite are each refused when the deformable is built, by name. (5) A tick of no time changes no digest. (6) A world rewound eight ticks mid-fall and stepped again, and a world started from a baseline taken mid-fall, each have the straight run's digest at every tick. (7) Built with its particles and constraints in the reverse order, each fixture gives every particle the same state by identity. Guard: CPU tests of thrum-deformables. Record: the table of errors by sub-step count.",
+          "check": "cargo nextest run --locked --offline -p thrum-deformables --test it -E 'test(/^fixtures::/)' --no-tests=fail",
+          "ask": "Read the step. 1. Is every operation on a particle's state one the rules profile allows, and does the profile's check hold the crate? 2. Are particle state, pins and whatever a constraint carries to the next tick in the world's digest, undo journal and a baseline? 3. Are constraints solved in an order that depends on their stable identities alone? 4. Does a world with no deformable do any of this work? The fourth answer must be no.",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-deformables/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "On the Mac, a registered rule package steps the three fixtures for 600 ticks to the retained digest at every tick, and a run with one retained value changed fails. Record: the conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --target mac-metal",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-deformables/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "scripts/deformables_conformance.py",
+            "examples/"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "In Chrome, the same package gives the same digest at every tick. Record: the conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "reads": [
+            "crates/thrum-deformables/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "scripts/deformables_conformance.py",
+            "examples/"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "On the iPhone simulator, the same package gives the same digest at every tick. Record: the conformance run.",
+          "check": "python3 scripts/deformables_conformance.py run --target ios-sim",
+          "target": "ios-sim",
+          "lock": "simulator",
+          "reads": [
+            "crates/thrum-deformables/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "scripts/deformables_conformance.py",
+            "examples/"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.5",
+          "statement": "The cost of a tick is on record at 1,000 and 10,000 particles for each of the three kinds of fixture at the default sub-steps, on the Mac and in Chrome, with particles, constraints and contacts visited beside each time and the load on the Mac beside each figure. It fails only when a figure is missing. Record: the cost table, a baseline for later work packages.",
+          "check": "python3 scripts/deformables_conformance.py costs --target mac-metal && python3 scripts/deformables_conformance.py costs --target chrome-webgpu",
+          "target": "mac-metal",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

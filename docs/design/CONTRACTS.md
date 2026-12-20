@@ -153,6 +153,14 @@ respond to that result rather than independently moving the body. Pre-step queri
 X[n+1]. Async navigation/query results carry world, region and obstacle generations and are rejected when stale.
 Authoritative contact/event IDs emit once; render interpolation cannot emit duplicate gameplay or audio events.
 
+**Rigid bodies in 3D (20 December 2026, [track 15](../plans/ARCHITECTURE.md#seam-rulings-for-track-15)).**
+One physics step each tick resolves dynamic bodies, their contacts and joints, a kinematic character's
+requested motion against them, and the forces deformables apply at a point; nothing advances a body again
+for a camera, a render frame or an inspection. A body's shapes are the ones spatial queries read, at the
+same named tick. A ragdoll takes its bodies' poses and velocities from the animated pose at a tick boundary,
+the character's kinematic shape is retired in that tick, and from then the solved bodies are the one writer
+of the pose until authority is handed back. A change of visual quality changes no gameplay contact.
+
 Feedback has a defined causal boundary: derive forces/constraints from a stated state, integrate, publish contacts and
 new state, then schedule dependent reactions. Same-step iterative coupling belongs inside one declared solver with
 convergence/iteration policy. No arbitrary event callback may create an implicit circular solver across modules.
@@ -255,6 +263,14 @@ cluster level of detail needs for each meshlet (its error, its parent group's bo
 the groups) enters only by a new container format and cooker version, as a wider element or new sections. A
 reader takes those facts from the product and never infers them, and no record carries a version of its own
 ([the decision](decisions/POST-V1-FOUNDATIONS.md)).
+
+**Optional lighting products (20 December 2026, [track 15](../plans/ARCHITECTURE.md#seam-rulings-for-track-15)).**
+A lightmap layout, a lightmap and a baked probe set are optional products, made only on an explicit request,
+outside import/cook and outside the running game. A project with none has no bake input in its dependency
+scan, no layout step, no background process, no atlas, probe file, shader variant or download on its normal
+path, and its other products keep their bytes and keys. A lighting product is bound to the scene and lighting
+revision that made it and is published complete or not at all. No build, cook, test, export, capture, headless
+run or shipped game starts or waits for a bake.
 
 ## C06 GPU execution and lifetime — V1
 
@@ -478,6 +494,18 @@ presentation quality and increments telemetry. Gameplay visibility never depends
 the chosen source path and cloud/air/fog/water constituents once, including any Hillaire atmosphere LUT and joint
 froxel fog path. An authored HDRI may override dynamic sky appearance, but cannot create a second Sun or apply
 attenuation twice. Overlapping media require a joint integrator or an explicitly measured approximate fallback.
+
+**Dynamic, baked and hybrid lighting (20 December 2026, [track 15](../plans/ARCHITECTURE.md#seam-rulings-for-track-15)).**
+Lighting is dynamic unless a scene asks otherwise, and a scene's explicit choices (indirect light off, the
+screen-space bounce, live probes) stand. A baked product states which sources' direct diffuse and indirect
+diffuse terms it covers for which receivers. A lightmap or a baked probe is an alternative sample of a
+covered term: a complete bake is never added to a complete live gather, occlusion, visibility, emission and
+material response are each counted once, and live bounce and probe updates do not feed a covered term back
+in. Where a receiver's terms cannot be split, it takes the whole dynamic answer. The same holds in secondary
+views, reflections and on thin surfaces. The dynamic fallback is prepared before a product is admitted; an
+edit makes affected receivers dynamic on the first frame of the changed publication and invalidates their
+history; a stale product is never shown; and a missing or mismatched product in a shipped scene uses the
+prepared dynamic lighting.
 
 ## C09 Environmental fields and physical exchange — E1 with P3
 
