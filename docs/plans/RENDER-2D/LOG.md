@@ -597,3 +597,27 @@
   recipes. Two controls on the old binding fail, one at the error watch and one at the detached build. Probably
   true, not run: the app's render actor resizes, switches and recovers a lit scene, because it calls these same
   paths.
+
+- 2026-12-20 WP13 built. A scene is night with `scene.lighting(Lighting2d::ambient(..))` and a lamp is one
+  `Light2d` component. `Light2d` is a world component, published as a picture column beside `Sprite`.
+  `Screen<Lighting2d>` holds this screen's ambient colour. `Shown<Light2d>` dressing and `Draw2d::light` are kept
+  in the screen's `Looks` as `ScreenLights`, and the play host hands each picture's ambient colour and lights to
+  WP12's pass only through `SpritePictureLighting`. `Sprite`, `SpriteDraw` and `BurstDraw` gained `unlit`;
+  `Sprite` and `SpriteDraw` gained `glow`, which sets the row's `additive`. The book has a new chapter,
+  `docs/sdk/lights.md`, placed after Add effects.
+- 2026-12-20 Verified on mac-metal: WP13.1's eight CPU tests pass. `lights_on_metal` passes all six readings at
+  fractions 0.25 and 0.75, with the lamp's centre of brightness under 0.01 px from the mover's pivot and its
+  brightest pixels within 1.3 px. The WP13.3 Chrome WebGPU record reads the same values and pictures, and
+  WP9's `sprite_looks_on_metal` still passes.
+- 2026-12-20 Design choices of mine. One game has one `SpriteScene`, so the host prepares the light pass once:
+  lit when any scene is lit, sharp when any lit scene is sharp, holding the largest light count. A scene that is
+  not lit, in a game that is, draws with white ambient light and no lights; reading (6) shows its pictures are
+  byte-equal with and without a `Light2d`. The picture's light set is found through an index of the slots that
+  hold `Light2d`, kept from each publication's differences, so a picture does not visit the whole world.
+- 2026-12-20 Found while building, not WP13's to fix. `Entities::insert` of a `Light2d` onto an entity spawned
+  in the same `on_enter`, in a game that registers `Light2d` nowhere else, left it off the hosted page with no
+  error the host showed. `TestGame` refuses the same insert with T0301. The proof game now spawns the light
+  with its entity. Probably true, not traced: the host drops the refusal of an `on_enter` rule's write.
+- 2026-12-20 The device count holds at its ratchet. To fit `lights_on_metal`, `sprite_crisp`'s smooth-checker
+  case and its 2× colour-crossing case now run as one device case, with their assertions unchanged. No plan
+  item names either case.
