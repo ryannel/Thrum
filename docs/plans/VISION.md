@@ -61,6 +61,42 @@ That is the build plan's purpose, as it stood on 10 November 2026. Later stateme
   glossy reflections as [one design](../design/decisions/LIGHTING-AND-CAMERA.md). The definition of the V1 exit
   in decision 1 is unchanged, and what the exit still owes is reported on [the status page](STATUS.md).
 
+- **20 December 2026, creative development.** The owner, in chat: "We want to push hard on making this AI
+  first and AI native. Trying to get that workflow working as FAST as possible so designers can work with
+  their agents and iterate at incredible speed around concepts and ideas. Getting feedback both in a
+  playable game but also in terms of balance simulations and simulated play tests, etc." Also: "I think
+  this process is most effective when we give the AI agent and the human the same thing to look at when
+  they are building." The owner wants "screen shots, recorded video and a visual portal where a human
+  can go to explore" and says "we're not going to build a UI level designer for example."
+- **20 December 2026, feedback.** The owner: "I think this can be as simple as a copy and paste reference
+  to a point in the simulation." The designer talks to their agent in their existing conversation.
+  Thrum provides a marker and an optional screenshot. In-engine chat, comment storage and integrations
+  for individual agent harnesses are outside this workflow.
+- **20 December 2026, open creation tools.** "I want to capture the AI native development experience,
+  where the engine is thin and how we bring Thrum Environments into Thrum while keeping the assets
+  separate." The owner is developing
+  [Thrum Characters](https://github.com/ryannel/thrum-characters) separately and asks where it belongs.
+  "I'm also trying to contribute to the community, so I think it's great if our world buider or character
+  builder is usable for other game engines." The intent is open source. Repository moves, licence choices
+  and publication are separate decisions.
+- **20 December 2026, engine breadth.** Returning to the original comparison, engine gaps and AI-native
+  workflow, the owner said "You had some real quality features and capabilities that we should build in
+  here. Let's make sure this is  folded into modules and work packages in the plan where it aligns with
+  out fuller understanding of what we're trying to build." The [delivery outline](#engine-quality-and-creative-tools)
+  keeps both the game people experience and the speed at which they can change it in scope.
+- **20 December 2026, first-class 3D physics.** The owner, correcting the proposed deferral:
+  "3D rigid-body dynamics - no let's get this in. we need to build for 3d as a first class citizen and
+  do it now. Same for rag dolls and all the rest." This supersedes the earlier exclusion of rigid
+  bodies in 3D. The related work in that proposal includes joints, vehicle suspension and traction,
+  ragdoll transitions, soft bodies, cloth, ropes and destruction.
+- **20 December 2026, lighting.** The owner: "Yes, let's get baked and hybrid lighting into the plan
+  as well. Dynamic by default and let the agents bake where it makes sense. I don't want baking to
+  slow down the development experience at all."
+- **20 December 2026, creation tools.** On the proposed split between Thrum, Thrum Creation and
+  Thrum Assets, the owner said "I'm going to keep the character work going in it's own repo for now.
+  Let's just have a plan for how to birng this together. Let's not do any work on environements for
+  now if we don't have to. It sounds like we've got more than enough to do in the engine."
+
 ## Why
 
 A reusable engine that shows what AI-driven engineering can do: performance that uses each device's hardware fully,
@@ -117,6 +153,149 @@ Each is carried from the build plan unless it names another source.
    engines, and built into one cohesive design; "Rejecting a feature as something the game will need to develop
    is a viable answer." [Lighting and the camera](../design/decisions/LIGHTING-AND-CAMERA.md) is planned
    under it.
+
+10. **Designers and agents iterate on the same game.** Start with a playable change, measure the wait,
+    let the designer point back into the result and let the agent reproduce it. Keep the existing game SDK,
+    dev link and game rules authoritative. Offer first-party creation through the same developer interface
+    with public primitives for custom work. Keep Thrum Assets independently usable. The following delivery
+    direction is a planning recommendation in response to the owner. It leaves the V1 exit and the order
+    of the forest and racer intact.
+11. **Start 3D physics now.** Build it alongside 2D. Keep existing queries and kinematic movement
+    available. Make dynamic bodies, contacts, joints and the systems they drive part of the public
+    SDK, with the same authoritative simulation in headless tests, play and replay. The 2D body
+    packages, forest acceptance, guided racer and a finished human character are independent of
+    this start. This changes the physics scope in [decisions 38 and 44](ARCHITECTURE.md#owner-decisions).
+    Preserve the existing rules for cross-device agreement, authority and performance.
+12. **Dynamic lighting by default.** Support baked and hybrid lighting as optional optimisations.
+    Agents may prepare them where they help. Starting, editing, reloading, testing, capturing and
+    playing a game must never wait for lighting to bake. Foreground work takes priority over every
+    bake. This supersedes the exclusion of baking in [track 14](ARCHITECTURE.md#track-14-lighting-and-the-camera-as-one-design)
+    and decisions 87 and 89. Keep existing opt-outs, dynamic GI work and unrelated holds intact.
+13. **Build the engine first.** Characters continues independently in its own repository. Leave
+    Thrum Environments as it is. Plan for [one future creation repository](#bringing-the-creation-tools-together)
+    with independently usable tools and a separate asset library. Keep external adapters, shared
+    generation and repository moves out of current delivery. Engine work must run with all three
+    external checkouts absent. This leaves Thrum's runtime weather, vegetation, streaming, terrain
+    and scene authoring work in scope.
+
+### Lighting without waiting
+
+The designer moves a wall and immediately sees the change under dynamic light. The agent can try a
+bake of the stable parts of the scene, compare matched views and measure the benefit on each target.
+If the designer keeps working, the bake yields. If the scene changes, stale lighting cannot appear.
+When there is no spare capacity, leave the lighting dynamic indefinitely. No automatic bake on save.
+
+Prove this by editing a gallery while a bake is stalled, carrying a torch through a hybrid-lit tavern
+and breaking a wall in a streamed village. Compare edit latency and frame pacing against baking
+disabled. A background job that makes iteration slower must pause or stay off on that device.
+
+### First-class 3D physics
+
+The first playable proof is a 3D workshop. Drop a crate onto a stack, push it off-centre, vary the
+floor's friction, fire a fast ball through the scene and replay the impact from a saved tick. Expose
+mass, inertia, forces, contacts, joint limits and sleep to game code and inspection. A bare-bones test
+rig can fall down steps and recover before a production character is ready.
+
+Start the solver trial, ragdoll rig, vehicle test course, deformable constraints and breakable
+asset preparation in parallel. Integrate each as its inputs arrive. Carry the results into the
+adventurer, battlefield and journey. Test a suspended load, a sprung vehicle losing traction, a
+cloth drape, a compressible object and a breaking structure in motion. Each needs a reproducible
+interaction, failure case, cost record and player-visible result. Keep the 2D workshop as a
+separate regression test.
+
+### Creative development after V1
+
+Start playable review and headless experiments independently, using today's 2D SDK. Bring the
+same workflow to 3D as the public SDK and streaming work land. Use small redistributable fixtures
+for every engine check. Real projects belong to later integration trials under decision 13.
+
+1. **Close the feedback loop first.** A fresh agent working from public docs changes a game, saves a
+   baseline and gives the designer a playable comparison, stills and recorded motion. Try the
+   [six-tick steering example](../sdk/agent.md#repeat-a-turn-from-the-same-tick) in Chrome. Keep the
+   original for displacement, then measure overshoot on a course with a target and seeded gusts. Extend the
+   tools page so the designer can explore, pause and copy a short plain-text marker for the moment,
+   optionally pointing at a spot in the frame. The designer pastes it beside their own words in any
+   agent chat and may attach a screenshot. A fresh agent with access to the project can resolve the
+   marker through the Thrum tool alone. Keep the details with the retained take, including build and
+   content revisions, seed, capture session and submission, drawn publication, tick pair and fraction,
+   view, image extent and any selected point. Object identification is optional. Verify the marker
+   survives reconnect and a failed edit. If the take is unavailable, say so without substituting a
+   newer frame. Report uncertain hits and stale identities.
+   Replay a recording under its original rules. Apply the same input plan to a compatible start under
+   changed rules in a separate run, report divergence and retain both results. Revisit the view after
+   correction. Switching playable versions leaves source edits intact. Keep development controls out
+   of shipped games. Defer conventional editor work.
+2. **Measure creative speed.** Time first playable, save to first changed frame, checkpoint restore,
+   comparable capture and simulation throughput. Separate cold and warm runs, edit types, device and
+   scene. Publish distributions and work repeated, then remove the measured bottleneck and repeat with
+   equivalent content and correctness. Distinguish recorded playback from live cadence. Establish
+   baselines before setting targets.
+3. **Run experiments at scale.** Compare balance variants on paired seeds and inputs with the game's
+   rules headless. Record outcomes, uncertainty, costs and failures. Explore uncovered routes and game
+   states with scripted and goal-directed players. Separate privileged probes from player-visible tests.
+   Reproduce a representative result and a failure in the playable build, let the designer take over,
+   then keep the failure as a regression case. The designer judges fun.
+4. **Make world edits possible through the public SDK.** On a small local patch, inspect geometry,
+   terrain, placement, stable identities, ground support and collisions. Replace one placement rule
+   through public operations. Keep a tree, edit a path, replay the walk and undo the change. The game
+   owns its constraints, seeds, deliberate edits and budgets. Keep authoring tools out of cooked games.
+5. **Prepare the engine for moving characters.** Test an animated face and a small native rig
+   independently. Exercise expressions, skin, eye reflections, hair and swappable parts in motion.
+   Check foot contact, lip closure and a paused outfit change. A copied marker recovers the revision,
+   clip, time and view. Record unsupported controls and fallbacks. Use engine fixtures throughout.
+6. **Accept portable content.** Inspect local source and product versions, digests and notices.
+   Stage two editions, reject a broken cook and roll back without losing edits. The game retains
+   control of its content. A finished model must work without any generator or catalogue service.
+7. **Prove the engine in different games.** Use the same public interfaces to make a journey, a
+   tavern, an adventurer, a workshop and a crowded battle. An agent should be able to inspect,
+   change, replay and measure each one. The human can play each result and copy a marker.
+
+### Bringing the creation tools together
+
+This is the destination for a later planning change. No repository move or Environments work is
+scheduled by this decision.
+
+| Repository | Responsibility |
+|---|---|
+| `thrum` | Engine, public SDK, import, cooking, play, simulation, rendering and review. Agents use the tool and MCP, with public operations available to custom generators. |
+| `thrum-creation` (future) | Independently installable character and environment tools, single-asset creation and portable exporters. Share proven reconstruction, mesh and material processing, evaluation and offline replay. Preserve specialist commands, recipes, skills and viewers. |
+| `thrum-assets` | Independently usable, versioned models, editable sources, materials and recipes with provenance and notices. Contributions require separate review. Keep private inputs and game caches local. |
+
+1. **Now.** The owner continues the [Characters roadmap](https://github.com/ryannel/thrum-characters/blob/aea0fa80320b2b00acdca3e7dacca23521936e15/docs/roadmap.md).
+   Thrum develops against its own examples. Keep the existing Environments release usable as it stands.
+2. **When integration resumes.** Exchange versioned files first. Compare an animated character in
+   Thrum, Three.js and standalone Godot. Try the same sculpt as a stone bust, then test a nonhuman
+   object. Check an existing procedural world in Thrum and Godot. Rebuild accepted recipes offline
+   without new AI calls. Preserve dedicated procedural growth for trees and habitat rules.
+3. **After two consumers demonstrate reuse.** Bring the creation tools together incrementally.
+   Preserve existing entry points, pinned releases and separate installs. Verify matched outputs,
+   costs, licences and rollback before switching defaults. Keep Thrum Assets separate throughout.
+
+### Engine quality and creative tools
+
+The proposal in `docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md` maps this direction to candidate work
+packages, owners, prerequisites and tests. Six proposed engine modules cover 3D dynamics,
+deformables, light baking, play review, automated playtests and comparative measurements.
+Reserve CREATION-TOOLS for the later integration. Issue no packages for it in this change.
+Start the [3D physics work](#first-class-3d-physics) alongside retained turns, seeded trials, edit
+timings, local content inspection and animation fixtures. The [module list](ARCHITECTURE.md) and
+its done-when files describe the current queue. The following are proposed outcomes for the change planner.
+
+| What the designer gets | Work to extend | First joint test |
+|---|---|---|
+| A physical 3D world from the first stage | [3D collision](SIM-3D/PLAN.md), dynamics, deformables, [animation](ANIMATION/PLAN.md) and SDK | Throw a crate, swing a load, knock down a character and replay the same contacts |
+| A playable alternative in seconds, with a durable reference to a moment | [Game SDK](GAME-SDK/PLAN.md), [capture](T2-CAPTURE/PLAN.md), play review and iteration measurements | Correct overshoot after reconnecting, then share a clean browser build |
+| Balance results with playable counterexamples | [Simulation](SIM-2D/PLAN.md), [sessions](SESSION/PLAN.md) and headless playtesting | Recover the precise failing seed and take control before the failure |
+| A convincing 3D starting point and a world that survives edits | SDK templates, [content streaming](CONTENT-LOOP/PLAN.md), [navigation](NAVIGATION/PLAN.md) and [weather](ENVIRONMENT/PLAN.md) | Change a path through the forest, leave and return with the same tree, paint and collision |
+| A face that performs and a character that moves with weight | [Animation](ANIMATION/PLAN.md), [cooked surfaces](COOKED-DRAW/PLAN.md), [movement](SIM-3D/PLAN.md) and the camera | Compare a facial performance, then test a reach and an obstructed follow camera independently |
+| Beautiful interiors and outdoor scenes under changing light | [Lighting](LIGHTING/PLAN.md), materials, [post-processing](POST-PROCESS/PLAN.md), [particles](PARTICLES/PLAN.md) and [sound](AUDIO/PLAN.md) | Walk from rain into firelight and close a door. Inspect reflections, smoke, the light leak and the sound behind it |
+| Lighting optimised without delaying edits | [Dynamic, baked and hybrid lighting](#lighting-without-waiting), offline baking, content delivery and agent comparisons | Start a bake, move a wall twice and keep playing. The older bake must never light the new room |
+| Games that survive real players and real devices | [Input and access](GAME-UI/PLAN.md), saves, packaging, diagnostics and hardware trials | Reconnect a controller, recover an interrupted update and replay a crowded match under loss |
+| Evidence of where Thrum helps | [Performance](../design/AI-PERFORMANCE.md), [native recipes](../design/decisions/HARDWARE-NATIVE-ENGINE.md) and comparative trials | Measure the same scene and the same agent task with costs, visible results and failed attempts intact |
+
+Preserve the [lighting decisions](../design/decisions/LIGHTING-AND-CAMERA.md) as amended by decision 12, unrelated holds and
+device limits. Keep creation tools available to agents through public interfaces.
+Conventional designer editors, in-engine messaging and changes to other repositories stay outside this draft.
 
 <a id="active-gate-order-and-budgets"></a>
 

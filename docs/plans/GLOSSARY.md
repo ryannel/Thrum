@@ -264,8 +264,9 @@ Proposed: the planner carried SIM-3D's name into the game SDK.
 ### Kinematic move
 
 One call that moves a character's shape through the level by a motion, slides it along what it meets, climbs a
-step, keeps it to the ground downhill and reports every contact. Nothing pushes the shape and it pushes
-nothing: there are no rigid bodies. Defined in [SIM-3D's design](SIM-3D/DESIGN.md#6-the-kinematic-move); in
+step, keeps it to the ground downhill and reports every contact. The move alone applies no impulses.
+Interaction with a dynamic body belongs to the [physics step](VISION.md#first-class-3d-physics).
+Defined in [SIM-3D's design](SIM-3D/DESIGN.md#6-the-kinematic-move); in
 game code it is `move_shape`.
 
 - **Source** — the field's term (kinematic character controller; move and slide in Godot).
@@ -2012,11 +2013,11 @@ Proposed: the planner chose the name; the game SDK's design used `Style` on 27 N
 
 ### Rigid body
 
-In 2D: a thing with a shape, a mass and velocities that the engine moves, so that it falls, meets other bodies
-and the level, bounces, slides, spins and comes to rest. It is static, kinematic or dynamic; the game SDK
-writes a static body `Body2d::fixed()`, because `static` is a Rust keyword. In the first
-release in 2D, by the owner's decision of 20 December 2026, and not built in 3D. Defined in
-[SIM-2D's design](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13). `SIM-2D`'s older use of "body" for a
+An object whose shape stays fixed as it moves and rotates in 2D or 3D. A static body stays in place,
+a kinematic body follows prescribed motion and a dynamic body responds to forces and impulses according
+to its mass and inertia. In 2D the game SDK writes a static body `Body2d::fixed()`, because `static`
+is a Rust keyword. See [2D dynamics](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) and the
+[owner's 3D scope decision](VISION.md#first-class-3d-physics). `SIM-2D`'s older use of "body" for a
 circle in its index stands: say "rigid body" for this.
 
 - **Source** — the field's term (Box2D, Godot's `RigidBody2D`, Unity's `Rigidbody2D`).
