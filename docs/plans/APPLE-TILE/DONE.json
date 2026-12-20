@@ -648,7 +648,7 @@
     {
       "id": "WP19",
       "name": "The exact-image check on main passes again, with references that follow the shared receiver light",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The picture main drew before commit 33d0b7320 is the reference: the refreshed bytes are that picture apart from what the commit's `crates/thrum-render/src` changes moved, which the diagnosis measured as single binary16 steps and one run of dune-crest pixels. The existing exact comparisons, byte for byte, are the measure.",
       "items": [
         {
