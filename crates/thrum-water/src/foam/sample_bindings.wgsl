@@ -12,10 +12,11 @@ struct FoamSettings {
     long_bounds: vec4<f32>,
     hulls: array<FoamHull, HULL_LIMIT>,
     components: array<Component, COMPONENT_LIMIT>,
-    window: vec4<u32>, // size, old size, linked-sheet seconds, tick lead (both in f32 bits)
-    hold: vec4<f32>, // elapsed hold, presentation seconds, open crest foam, impact count
     strikes:array<vec4<f32>,IMPACT_LIMIT>, // XZ, radius, downward impulse
     release:array<vec4<f32>,IMPACT_LIMIT>, // time, salt, slot, unused
+    // Fixed footer read by the submitted-frame browser probe.
+    window: vec4<u32>, // size, old size, linked-sheet seconds, tick lead (both in f32 bits)
+    hold: vec4<f32>, // elapsed hold, presentation seconds, open crest foam, impact count
 }
 struct SprayParcel {
     origin_time: vec4<f32>,

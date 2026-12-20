@@ -8,6 +8,14 @@ impl records::Kind for super::HullRecord {
 
 #[test]
 fn foam_settings_match_the_shader_layout() {
+    // The submitted-frame browser probe reads these without Rust reflection.
+    // Keep the footer locatable as the two arrays of sources grow.
+    assert_eq!(std::mem::offset_of!(Settings, banks), 64);
+    assert_eq!(std::mem::offset_of!(Settings, time_wind), 80);
+    assert_eq!(
+        std::mem::offset_of!(Settings, window),
+        size_of::<Settings>() - 32
+    );
     let source = include_str!("../../field.wgsl").to_owned()
         + crate::flow::UNIFORM_CARRIAGE
         + &Foam::source(true, true);
@@ -24,9 +32,10 @@ fn foam_settings_match_the_shader_layout() {
             long_bounds,
             hulls,
             components,
+            strikes,
+            release,
             window,
             hold,
-            strikes,release,
         )],
     );
 }

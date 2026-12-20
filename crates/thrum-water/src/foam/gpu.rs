@@ -87,10 +87,11 @@ struct Settings {
     long_bounds: [f32; 4],
     hulls: [HullRecord; HULL_LIMIT],
     components: [Component; COMPONENT_LIMIT],
-    window: [u32; 4],
-    hold: [f32; 4],
     strikes: [[f32; 4]; IMPACT_LIMIT],
     release: [[f32; 4]; IMPACT_LIMIT],
+    // Fixed footer read by the submitted-frame browser probe.
+    window: [u32; 4],
+    hold: [f32; 4],
 }
 
 #[derive(Clone, Copy)]

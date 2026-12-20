@@ -5093,6 +5093,13 @@ windows share into the target bank at `[tick, tick]`, leaves `report.resets` unc
 outside the new `0..active_side` window unread (`foam_inside` in `crates/thrum-water/src/foam/sample.wgsl`
 bounds loads to `active_side`).
 
+The browser reads `window` from the last 32 bytes of the submitted foam settings. Keep
+the window and hold records together there, after the impact and release arrays. This
+prevents an unused release slot reading as a zero-sized foam level. The layout test checks
+the Rust offsets against both the observer and the shader. Probe the running film with
+`node scripts/check_water_browser.mjs --case foam`, remove the hull and compare the
+remaining stocks against their later decay.
+
 `foam_gpu::resizing_active_foam_recovers_both_endpoint_banks` in `crates/thrum-water/tests/foam_gpu.rs` has
 failed the hourly `gpu-tests` check since `8a6a297e6` because it still asserts the pre-WP36 cold reset
 (`report.resets + 1` and all backing cells `0.0`), and its `patch` helper sums the entire allocated
