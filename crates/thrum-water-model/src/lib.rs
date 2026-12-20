@@ -20,6 +20,7 @@ mod section;
 mod shore;
 mod surf;
 mod waves;
+mod wind;
 
 pub use bed::Bed;
 pub use compartment::slosh::{CylindricalSlosh, RectangularSlosh, SurfaceTransfer};
@@ -50,6 +51,7 @@ pub use section::{BreakerRun, BreakerSection, Runup, RunupProfile, SectionPoint}
 pub use shore::{Lag, ShoreConfig, ShoreTransform, Source, dispersion, shoaling};
 pub use surf::{SurfProfile, SurfSheet, ThrowReach, shore_sector};
 pub use waves::{Field, Limited, ShelterEnergies, Surface, limit, shelter};
+pub use wind::wind_chop;
 
 /// Surface tension over water density, in m³/s², for capillary-gravity waves.
 pub const CAPILLARY_COEFFICIENT: f64 = 7.28e-5;

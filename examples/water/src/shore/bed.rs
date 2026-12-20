@@ -412,7 +412,7 @@ mod tests {
                 );
             } else {
                 assert_eq!(body.fetch.to_bits(), forcing(site).fetch.to_bits());
-                let spectrum = super::super::wind::spectrum(&forcing(site)).unwrap();
+                let spectrum = thrum_water_model::wind_chop(&forcing(site)).unwrap();
                 for (gain, energy) in body.gains.into_iter().zip(spectrum.band_variances()) {
                     assert!(
                         energy < 1e-14 || gain.to_bits() == 1.0_f64.to_bits(),

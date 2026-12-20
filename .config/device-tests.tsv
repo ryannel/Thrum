@@ -4068,11 +4068,14 @@ water-scene	floating::dock::controls::tests::opening_the_middle_plate_does_not_o
 water-scene	floating::draw::dock_mesh::staves::tests::puncture_clears_the_wood_and_any_overlapping_hoop	cpu	workspace	examples/water/src/floating/draw/dock_mesh/staves.rs
 water-scene	shore::reef::tests::only_a_contact_inside_the_survey_can_launch_a_jet	cpu	workspace	examples/water/src/shore/reef.rs
 water-scene	shore::reef::tests::reef_inputs_use_physical_units_on_native_and_web	cpu	workspace	examples/water/src/shore/reef.rs
-water-scene	shore::wind::tests::short_waves_keep_the_phase_lattice_and_integrated_slope	cpu	workspace	examples/water/src/shore/wind.rs
 thrum-water-model	surf::projection::tests::trimmed_breaker_keeps_every_crossing_and_the_same_highest_branch	cpu	workspace	crates/thrum-water-model/src/surf/projection/tests.rs
 thrum-water-model	displacement::tests::reject_invalid_loads_and_shells	cpu	workspace	crates/thrum-water-model/src/displacement.rs
 thrum-water-model	displacement::tests::sloping_tetrahedron_recovers_cubic_volume	cpu	workspace	crates/thrum-water-model/src/displacement.rs
 thrum-water-model	displacement::tests::v_bottom_load_and_work_follow_the_submerged_section	cpu	workspace	crates/thrum-water-model/src/displacement.rs
+thrum-water-model	wind::tests::growth_competes_with_loss_over_the_group_travel_time	cpu	workspace	crates/thrum-water-model/src/wind.rs
+thrum-water-model	wind::tests::short_waves_keep_the_phase_lattice_and_integrated_slope	cpu	workspace	crates/thrum-water-model/src/wind.rs
+thrum-water-model	wind::tests::survival_is_continuous_across_neutral_growth	cpu	workspace	crates/thrum-water-model/src/wind.rs
+thrum-water-model	wind::tests::swell_cannot_be_silently_removed	cpu	workspace	crates/thrum-water-model/src/wind.rs
 thrum-water	records::recovery::tests::coherent_reconstruction_preserves_the_full_tensor_during_renewal	cpu	workspace	crates/thrum-water/src/records/recovery.rs
 thrum-water	records::recovery::tests::cubic_power_matches_subtexel_wave_sampling	cpu	workspace	crates/thrum-water/src/records/recovery.rs
 thrum-water	surf::cavity::tests::a_fold_keeps_air_beneath_the_lip_and_liquid_below_the_floor	cpu	workspace	crates/thrum-water/src/surf/cavity.rs

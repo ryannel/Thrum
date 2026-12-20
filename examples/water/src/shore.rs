@@ -5,7 +5,6 @@ mod reef;
 mod stride;
 pub(crate) mod turn;
 pub mod valley;
-mod wind;
 pub use reef::Reef;
 pub use valley::Reach;
 
@@ -431,7 +430,7 @@ fn incoming(
     // The local wind spectrum remains independent of the incoming packet.
     let mut wind = forcing.clone();
     wind.swells.clear();
-    let mut spectrum = wind::spectrum(&wind)?;
+    let mut spectrum = thrum_water_model::wind_chop(&wind)?;
     let swell = forcing.swells[0];
     let (z, x) = swell.direction.sin_cos();
     let k = std::f64::consts::TAU / swell.wavelength;
@@ -572,7 +571,7 @@ fn prepare_waves(
     let spectrum = if site.ocean() {
         incoming(forcing)?
     } else {
-        wind::spectrum(forcing)?
+        thrum_water_model::wind_chop(forcing)?
     };
     if site.ocean() {
         map.enable_surf(SurfProfile {

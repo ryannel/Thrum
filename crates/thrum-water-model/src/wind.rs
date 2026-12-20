@@ -30,6 +30,7 @@ struct Wind {
     capillary: f64,
     peak_speed: f64,
     minimum: f64,
+    fetch: f64,
 }
 impl Wind {
     fn new(speed: f64, fetch: f64) -> Self {
@@ -52,7 +53,27 @@ impl Wind {
             capillary: 0.01 * (1.0 + small * drift.ln()).max(0.0) * minimum,
             peak_speed,
             minimum,
+            fetch,
         }
+    }
+
+    // Plant input and bulk viscous loss are rates of change of variance,
+    // per second. The developed spectrum already accounts for saturation.
+    // Only propagate a net loss while the packet crosses this fetch.
+    fn surviving(&self, k: f64, c: f64) -> f64 {
+        // Reference clean water, near 20 °C. No surface film or thermal model.
+        const VISCOSITY: f64 = 1.0e-6;
+        let shear = self.drift * self.minimum;
+        let input = 0.04 * shear * shear * k / c;
+        let loss = 4.0 * VISCOSITY * k * k;
+        if input >= loss {
+            return 1.;
+        }
+        let capillary = (k / KM).powi(2);
+        // d omega/dk with omega² = g k (1 + k² / km²).
+        let group = 0.5 * c * (1.0 + 3.0 * capillary) / (1.0 + capillary);
+        let decay = (loss - input) * (self.fetch / group);
+        (-decay).exp()
     }
 
     // Omnidirectional slope variance per log wavenumber and the
@@ -69,16 +90,25 @@ impl Wind {
             + 4.0 * (c / self.peak_speed).powf(2.5)
             + 0.13 * self.drift * (self.minimum / c).powf(2.5))
         .tanh();
-        (power, spread)
+        (power * self.surviving(k, c), spread)
     }
 }
 
-pub(super) fn spectrum(forcing: &Forcing) -> Result<Spectrum, SeaError> {
+/// Build wind chop over a body's fetch on the existing SEA phase lattice.
+/// Keeps the long wind component, filters the three short-wave bands and
+/// their slope tail together. Add incident swell separately.
+///
+/// # Errors
+/// Returns the SEA validation error on invalid forcing. Returns
+/// [`SeaError::InvalidInput`] for a forcing that includes swell.
+pub fn wind_chop(forcing: &Forcing) -> Result<Spectrum, SeaError> {
+    if !forcing.swells.is_empty() {
+        return Err(SeaError::InvalidInput);
+    }
     let basis = Spectrum::build(forcing)?;
     if forcing.wind_speed < 0.01 {
         return Ok(basis);
     }
-    debug_assert!(forcing.swells.is_empty());
     let wind = Wind::new(forcing.wind_speed, forcing.fetch);
     let (z, x) = forcing.wind_direction.sin_cos();
     let mut amplitudes: Vec<_> = basis.long.iter().map(|m| m.amplitude).collect();
@@ -116,14 +146,20 @@ pub(super) fn spectrum(forcing: &Forcing) -> Result<Spectrum, SeaError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shore::{Site, bed};
+    fn forcing(speed: f64, fetch: f64) -> Forcing {
+        Forcing {
+            wind_speed: speed,
+            wind_direction: 3.34,
+            fetch,
+            swells: vec![],
+        }
+    }
 
     #[test]
     fn short_waves_keep_the_phase_lattice_and_integrated_slope() {
-        for site in [Site::Lake, Site::River, Site::Sea] {
-            let mut forcing = bed::forcing(site);
-            forcing.swells.clear();
-            let wave = spectrum(&forcing).unwrap();
+        for (speed, reach) in [(1.116, 71.), (1.92, 71.), (3., 24.), (7.1, 28_000.)] {
+            let forcing = forcing(speed, reach);
+            let wave = wind_chop(&forcing).unwrap();
             let basis = Spectrum::build(&forcing).unwrap();
             let mut power = wave.tail_slope_variance;
             for (fixed, changed) in basis.cascades.iter().zip(&wave.cascades) {
@@ -147,8 +183,54 @@ mod tests {
                 .sum::<f64>();
             assert!(
                 integral > 0. && (power / integral - 1.).abs() < 0.01,
-                "{site:?}: {power} vs {integral}"
+                "{speed} over {reach}: {power} vs {integral}"
             );
         }
+    }
+
+    #[test]
+    fn growth_competes_with_loss_over_the_group_travel_time() {
+        let w = Wind::new(1.116, 71.);
+        let k: f64 = 52.;
+        let omega = |q: f64| (G * q * (1. + (q / KM).powi(2))).sqrt();
+        let phase = omega(k) / k;
+        let group = (omega(k + 1e-4) - omega(k - 1e-4)) / 2e-4;
+        let net = 0.04 * (friction(1.116) / phase).powi(2) * omega(k) - 4.0e-6 * k * k;
+        let mut energy = 1.0;
+        let steps = 32_768;
+        let dt = w.fetch / (group * f64::from(steps));
+        for _ in 0..steps {
+            energy += dt * net * energy;
+        }
+        let remaining = w.surviving(k, phase);
+        assert!(remaining > 0. && remaining < 0.5);
+        assert!((energy - remaining).abs() < 1e-5);
+        assert_eq!(
+            Wind::new(7.1, 28_000.).surviving(k, phase).to_bits(),
+            1_f64.to_bits()
+        );
+    }
+
+    #[test]
+    fn survival_is_continuous_across_neutral_growth() {
+        let w = Wind::new(1.116, 71.);
+        let k: f64 = 52.;
+        let critical = 4.0e-6 * k * k;
+        let phase = 0.04 * (w.drift * w.minimum).powi(2) * k / critical;
+        assert!((1. - w.surviving(k, phase)).abs() < 1e-12);
+        assert!(w.surviving(k, phase * 1.00001) < 1.);
+        assert!(w.surviving(k, phase * 1.00001) > 0.999);
+        assert_eq!(w.surviving(k, phase * 0.99999).to_bits(), 1_f64.to_bits());
+    }
+
+    #[test]
+    fn swell_cannot_be_silently_removed() {
+        let mut wind = forcing(3., 90.);
+        wind.swells.push(thrum_sea_model::Swell {
+            significant_height: 1.0,
+            wavelength: 50.,
+            direction: 0.,
+        });
+        assert!(matches!(wind_chop(&wind), Err(SeaError::InvalidInput)));
     }
 }

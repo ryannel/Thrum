@@ -264,10 +264,26 @@ bounded to a short traversal. A proven dry lens bypasses this work.
 The four walks keep SEA's phase lattice. Wind speed and the body's fetch set short-wave
 power through the [Elfouhaily spectrum](https://archimer.ifremer.fr/doc/00091/20226/17877.pdf)
 with a neutral [COARE drag estimate](https://journals.ametsoc.org/doi/full/10.1175/JPO-D-12-0173.1).
-The local spectrum is built once. The walks extrapolate the wind model to sheltered,
-short reaches. There is no local air-flow solve around individual trees. A test compares
-the lattice and unresolved tail with a separate radial integral. The long component
-and its shoaling solution remain separate from this wind chop.
+On short fetches the developed spectrum can assign almost the same surface slope
+to a light breath of air as to twice that wind. `thrum_water_model::wind_chop`
+checks whether the wind sustains each wave. For angular wave number k, phase
+speed c and friction velocity u★, compare the [Plant input rate](https://doi.org/10.1029/2008JC005238)
+0.04 (u★/c)² kc with [bulk viscous loss](https://doi.org/10.1103/PhysRevFluids.8.104801)
+4νk². Both are rates of change of variance per second.
+
+**Fetch approximation.** Where losses exceed input, reduce variance by
+exp(−(loss − input) fetch / group speed). Differentiate the spectrum's
+gravity–capillary dispersion for the group speed. Leave positive growth
+to the developed spectrum. This is a finite travel estimate for clean water
+(ν = 10⁻⁶ m²/s). Wind variability, surface films, temperature-dependent
+viscosity and airflow around individual obstacles remain unresolved.
+
+Prepare once per forcing. Apply the same rule to the short-wave lattice and
+the statistical slope tail, keeping the phases and SEA's long wind component.
+Incident swell, shoaling and wakes have separate sources and receive no such
+filter. The live wind response blends the resulting powers. Tests check the
+phase identities and total slope energy against radial integration, and the
+travel estimate against a numerical group speed and time integration.
 
 Above the lowest surface detail setting the optics pass resolves the visible part of
 the 1–7 cm tail in 24 directions. It subtracts the corresponding slope variance from

@@ -31,7 +31,7 @@ impl Turn {
         let mut next = forcing.clone();
         next.wind_speed = x.hypot(z);
         next.wind_direction = z.atan2(x);
-        let target = super::wind::spectrum(&next)?;
+        let target = thrum_water_model::wind_chop(&next)?;
         Ok(Self {
             field: Arc::new(Mutex::new(None)),
             first: PreparedForcing::new(basis.clone())?.with_wind(wind)?,
