@@ -31,10 +31,13 @@
 //! ```
 
 mod ambient;
+mod global_illumination;
 pub use ambient::{AmbientOcclusionObserver, AmbientOcclusionReport, ambient_occlusion_gpu_ns};
+pub use global_illumination::GlobalIlluminationObserver;
 pub use thrum_render::capabilities::{
     AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
-    RayStructureSelection,
+    GlobalIlluminationFallback, GlobalIlluminationMethod, GlobalIlluminationRequest,
+    GlobalIlluminationSelection, RayStructureSelection,
 };
 #[cfg(target_arch = "wasm32")]
 mod browser;
@@ -833,6 +836,8 @@ pub struct SkyGame {
     cooked_stats: Option<Arc<Mutex<CookedStats>>>,
     ambient_occlusion: AmbientOcclusionRequest,
     ambient_observer: AmbientOcclusionObserver,
+    global_illumination: GlobalIlluminationRequest,
+    global_illumination_observer: GlobalIlluminationObserver,
 }
 
 impl SkyGame {
@@ -856,6 +861,34 @@ impl SkyGame {
     #[must_use]
     pub fn ambient_occlusion(&self) -> AmbientOcclusionRequest {
         self.ambient_occlusion
+    }
+
+    /// Ask for bounced light. [`GlobalIlluminationRequest::Screen`] tints shade with the
+    /// colour of what the Sun strikes beside it on screen, on every recipe, Chrome included;
+    /// its reach is the ambient occlusion radius where screen-space occlusion is on.
+    /// [`GlobalIlluminationRequest::Probes`] resolves to `Screen` until the probe volume
+    /// lands, and the [`GlobalIlluminationSelection`] names the reason. Off unless set.
+    /// # Errors
+    /// [`GameError::InvalidScene`] when the reach is not a positive finite distance.
+    pub fn with_global_illumination(
+        mut self,
+        request: GlobalIlluminationRequest,
+    ) -> Result<Self, GameError> {
+        global_illumination::check(request)?;
+        self.global_illumination = request;
+        Ok(self)
+    }
+
+    /// The requested global illumination.
+    #[must_use]
+    pub fn global_illumination(&self) -> GlobalIlluminationRequest {
+        self.global_illumination
+    }
+
+    /// A handle reporting what the prepared scene's global illumination resolved to.
+    #[must_use]
+    pub fn observe_global_illumination(&self) -> GlobalIlluminationObserver {
+        self.global_illumination_observer.clone()
     }
 
     /// A handle reporting the prepared and newest completed frame's ambient occlusion
@@ -1041,6 +1074,8 @@ impl SkyGame {
             cooked_stats: None,
             ambient_occlusion: AmbientOcclusionRequest::Off,
             ambient_observer: AmbientOcclusionObserver::default(),
+            global_illumination: GlobalIlluminationRequest::Off,
+            global_illumination_observer: GlobalIlluminationObserver::default(),
         }
     }
 
@@ -1721,8 +1756,10 @@ impl SkyGame {
         });
         let world = self.take_world();
         ambient::check(self.ambient_occlusion)?;
+        global_illumination::check(self.global_illumination)?;
         let mut scene = ground_scene(self.ground, &self.local_lights)?;
         scene.ambient_occlusion = self.ambient_occlusion;
+        scene.global_illumination = self.global_illumination;
         scene.star_catalogue = self.stars.as_ref().map(|stars| stars.catalogue);
         scene.sky_overlay = self.sky_overlay.is_some();
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
@@ -1764,6 +1801,8 @@ impl SkyGame {
         }
         self.ambient_observer
             .prepared(host.ambient_occlusion_selection());
+        self.global_illumination_observer
+            .prepared(host.global_illumination_selection());
         if governor
             && !host.enable_governor(thrum_render::governor::DisplayRecord {
                 interval: Duration::from_secs_f64(1.0 / 60.0),
