@@ -643,7 +643,7 @@ async fn thin_blocker_crossing_probe(gpu: &thrum_test_support::Opened) {
 async fn side_light(gpu: &thrum_test_support::Opened) {
     use thrum_render::{abi::MaterialRecord, synthetic::SyntheticScene};
     let sun = [0.979_795_9, 0.2, 0.0];
-    let receiver = |post: Option<f32>| {
+    let receiver = |distance: f32, post: Option<(f32, f32)>| {
         let mut scene = SyntheticScene::grid(if post.is_some() { 2 } else { 1 }).expect("slab");
         scene.sun_shadows = true;
         scene.materials[0] = MaterialRecord {
@@ -651,28 +651,34 @@ async fn side_light(gpu: &thrum_test_support::Opened) {
             surface: [1.; 4],
             ..MaterialRecord::default()
         };
-        scene.instances[0] = box_instance(0, [0., 40., 64.5], [42., 15., 0.5]);
-        if let Some(z) = post {
-            scene.instances[1] = box_instance(1, [12., 40., z], [0.5, 14., 3.5]);
+        scene.instances[0] = box_instance(0, [0., 40., distance + 0.5], [42., 15., 0.5]);
+        if let Some((z, half_length)) = post {
+            scene.instances[1] = box_instance(1, [12., 40., z], [0.5, 14., half_length]);
         }
         scene
     };
     let red = |im: &[[f32; 4]]| im[32 * 64 + 32][0];
-    let sky =
-        red(&crossing_with_sun(gpu, receiver(None), fill_crossing_diffuse_only, 0., sun).await);
-    let lit = red(&crossing_with_sun(gpu, receiver(None), fill_crossing_direct, 0., sun).await);
-    assert!(lit > sky, "the open slab must receive sunlight");
-    for z in [36., 42.5] {
-        let measured =
-            red(&crossing_with_sun(gpu, receiver(Some(z)), fill_crossing_direct, 0., sun).await);
-        let loss = (lit - measured) / (lit - sky);
-        let t = |metres: f32| (-0.02 * metres).exp();
-        let expected = (t(z - 3.5) - t(z + 3.5)) / (1. - t(64.));
-        // Allow for filtered edges, angular pixel width and depth sampling.
-        assert!(
-            (loss - expected).abs() < 0.025,
-            "post {z} open {lit} sky {sky} measured {measured} lost {loss}, expected {expected}"
-        );
+    // At 7.5 m the volume's cell spans the blocker. The last two
+    // midpoints of a quadratic 16-step ray are at 6.17 and 7.05 m.
+    // The thin post lies entirely in the gap between them.
+    for (d, half, positions) in [(64., 3.5, &[36., 42.5][..]), (7.5, 7.5 / 32., &[6.64][..])] {
+        let open = receiver(d, None);
+        let sky =
+            red(&crossing_with_sun(gpu, open.clone(), fill_crossing_diffuse_only, 0., sun).await);
+        let lit = red(&crossing_with_sun(gpu, open, fill_crossing_direct, 0., sun).await);
+        assert!(lit > sky, "the open slab must receive sunlight");
+        for &z in positions {
+            let post = receiver(d, Some((z, half)));
+            let measured = red(&crossing_with_sun(gpu, post, fill_crossing_direct, 0., sun).await);
+            let loss = (lit - measured) / (lit - sky);
+            let t = |metres: f32| (-0.02 * metres).exp();
+            let expected = (t(z - half) - t(z + half)) / (1. - t(d));
+            // Allow for filtered edges, angular pixel width and depth sampling.
+            assert!(
+                (loss - expected).abs() < 0.025,
+                "post {z} open {lit} sky {sky} measured {measured} lost {loss}, expected {expected}"
+            );
+        }
     }
 }
 

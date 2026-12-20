@@ -79,7 +79,12 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
         let extra = steps > VOLUME_FORWARD_INTERVALS && (i & 1u) != 0u;
         let edge = select(f32(i), f32(i - 1u) + split, extra);
         let fraction = edge / f32(steps);
-        let next_distance = select(distance * fraction * fraction, distance, i == steps);
+        // A quadratic partition leaves almost twice the mean spacing
+        // next to the hit. In mist use equal lengths to resolve thin
+        // shadows there. Grow the partition with the extra boundaries.
+        let point = distance * fraction;
+        let range = mix(point * fraction, point, split);
+        let next_distance = select(range, distance, i == steps);
         if next_distance <= prev_distance { continue; }
         let u_cur = select(
             volume_bank_sample(aerial_scatter, next_distance, uv, bank_base).rgb,

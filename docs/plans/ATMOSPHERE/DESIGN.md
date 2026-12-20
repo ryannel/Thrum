@@ -3553,9 +3553,12 @@ This scales the volume weight. Away from the Sun, sufficiently fine
 columns in substantial mist can skip the pixel loop entirely. Where
 the pixel ray still matters, use the same response to split each of
 its eight intervals in two, moving the extra boundary continuously
-from the near edge in grid coordinates. Each increment still samples
-only inside the interval. Clear paths and traced shadows keep eight
-checks. Blend only the solar integral. Apply transmission, ambient
+from the near edge in grid coordinates. For a boundary at fraction
+`q` of the grid and a split weight `w`, use the distance
+`d q ((1 − w) q + w)`. As the mist forms this takes the eight
+quadratic intervals continuously to sixteen equal lengths. Each
+increment samples only inside its interval. Clear paths and traced
+shadows keep their eight quadratic checks. Blend only the solar integral. Apply transmission, ambient
 light and night scatter once. There is no new pass, history, binding
 or texture. Angular filtering can still soften a small side-lit caster.
 
@@ -3563,7 +3566,16 @@ In `ground_fog_sun_visibility` a post casts a seven-metre shadow
 across a 64 m ray in a uniform medium. Check the fraction of the open
 solar term removed against the integral of `exp(-0.02 s)` through the
 shadow. Move it between two old sample positions and over one. Keep
-the existing thin-blocker checks. Review `drift.across` during clearing
+the existing thin-blocker checks. Also place a post 6.64 m along a
+7.5 m ray. Its shadow is one sixteenth of the ray. Sixteen quadratic
+intervals leave a gap between 6.17 and 7.05 m that misses this entire
+shadow. Equal lengths minimise the widest interval and put a sample
+within half that length of any point along the ray. Test the
+attenuated fraction of the open light, including this gap. On the
+crossing and the walk, compare the error at the submitted image against
+128 checks on each pixel ray. This change has no new taps, buffers or
+history. The volume weight still uses the original eight-point reference
+spacing at the hit. Review `drift.across` during clearing
 and the moving ridge against denser pixel samples. Inspect narrow gaps,
 thin silhouettes, motion and cost separately.
 
