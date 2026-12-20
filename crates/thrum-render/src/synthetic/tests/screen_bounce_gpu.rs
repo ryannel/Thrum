@@ -368,7 +368,9 @@ fn screen_bounce_gpu_leaves_the_occlusion_value_the_light_step_reads() {
         [&off_history, &on_history].map(|bytes| bytemuck::cast_slice::<u8, f32>(bytes).to_vec());
     assert!(
         off_words
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .any(|texel| texel[0] > 0.0 && texel[0] < 1.0)
     );
     // Each texel holds the occlusion value and the depth it was found at.
