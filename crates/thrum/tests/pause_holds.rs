@@ -114,7 +114,7 @@ fn host_only() -> Game {
 
 /// A match of `players` with every guest over a 60 ms link, and a screen for each.
 struct Table {
-    table: TestMatch,
+    session: TestMatch,
     peers: Vec<Peer>,
     /// The committed tick at which each player's current hand first showed on their screen.
     shown: Vec<Option<u64>>,
@@ -134,7 +134,7 @@ impl Table {
         // Every guest is seated before the first hand.
         table.step_for(seconds(1))?;
         Ok(Self {
-            table,
+            session: table,
             peers,
             shown: vec![None; players],
             chosen: vec![None; players],
@@ -144,9 +144,9 @@ impl Table {
 
     fn game(&mut self, who: usize) -> &mut TestGame {
         if who == 0 {
-            self.table.host()
+            self.session.host()
         } else {
-            self.table.peer(self.peers[who - 1])
+            self.session.peer(self.peers[who - 1])
         }
     }
 
@@ -155,7 +155,7 @@ impl Table {
     }
 
     fn committed(&mut self) -> u64 {
-        self.table.host().committed_tick()
+        self.session.host().committed_tick()
     }
 
     fn clock(&mut self, who: usize) -> Result<u32> {
@@ -163,7 +163,7 @@ impl Table {
     }
 
     fn awarded(&mut self) -> Result<[u32; 4]> {
-        Ok(self.table.host().resource::<Night>()?.awarded)
+        Ok(self.session.host().resource::<Night>()?.awarded)
     }
 
     /// Whether this player's screen shows their cards.
@@ -200,7 +200,7 @@ impl Table {
                 self.chosen[who] = Some(hand.offer);
             }
         }
-        self.table.step_for(seconds(TICK))
+        self.session.step_for(seconds(TICK))
     }
 
     fn ticks(&mut self, count: u64, choose: &mut dyn FnMut(usize, u64) -> bool) -> Result {
@@ -279,11 +279,11 @@ impl Table {
         self.game(who).screen().has_text(text)
     }
 
-    fn finish(mut self) -> Result<(Recording, u64)> {
-        assert!(self.table.digests_agree(), "the worlds disagree");
-        let digest = self.table.host().digest();
-        let run = self.table.host().finish_recording().expect("a recording");
-        Ok((run, digest))
+    fn finish(mut self) -> (Recording, u64) {
+        assert!(self.session.digests_agree(), "the worlds disagree");
+        let digest = self.session.host().digest();
+        let run = self.session.host().finish_recording().expect("a recording");
+        (run, digest)
     }
 }
 
@@ -318,10 +318,10 @@ fn both_at_once() -> Result<(Recording, u64)> {
             committed - awarded <= 30,
             "hand {hand}: the game's tick moved on {waited} ticks after the later award"
         );
-        assert!(table.table.digests_agree());
+        assert!(table.session.digests_agree());
     }
-    assert_eq!(table.table.host().resource::<Night>()?.hands, 4);
-    table.finish()
+    assert_eq!(table.session.host().resource::<Night>()?.hands, 4);
+    Ok(table.finish())
 }
 
 #[test]
@@ -368,7 +368,7 @@ fn one_later(later: usize) -> Result<(Recording, u64)> {
         "the game's tick moved on {waited} ticks after the later award"
     );
     table.ticks(30, &mut choose)?;
-    table.finish()
+    Ok(table.finish())
 }
 
 #[test]
@@ -401,7 +401,7 @@ fn pause_holds_until_the_third_of_three_chooses() -> Result {
         table.committed() - awarded <= 30,
         "the game's tick moved on {waited} ticks after the third award"
     );
-    assert!(table.table.digests_agree());
+    assert!(table.session.digests_agree());
     Ok(())
 }
 
@@ -430,7 +430,7 @@ fn pause_holds_through_the_switch_off_while_a_guest_chooses() -> Result {
     table.stands_for(40, &mut host_first)?;
     let waited = table.ticks_until_it_plays(&mut at_once)?;
     assert!(waited <= 40, "the match played {waited} ticks after the modal closed");
-    assert!(table.table.digests_agree());
+    assert!(table.session.digests_agree());
     Ok(())
 }
 
@@ -447,7 +447,7 @@ fn pause_holds_one_players_switch_until_another_turns_it_off() -> Result {
     press(table.game(1), Key::O)?;
     let waited = table.ticks_until_it_plays(&mut never)?;
     assert!(waited <= 30, "the guest's switch resumed the match after {waited} ticks");
-    assert!(table.table.digests_agree());
+    assert!(table.session.digests_agree());
     Ok(())
 }
 
@@ -463,13 +463,13 @@ fn pause_holds_no_longer_for_a_guest_away_and_again_when_they_return() -> Result
     table.stands_for(30, &mut host_only_chooses)?;
     let guest = table.game(1).my_player()?;
     let peer = table.peers[0];
-    table.table.disconnect(peer);
+    table.session.disconnect(peer);
     let mut away_at = None;
     for _ in 0..600 {
-        table.table.host().screen().advance(seconds(TICK))?;
-        table.table.step_for(seconds(TICK))?;
+        table.session.host().screen().advance(seconds(TICK))?;
+        table.session.step_for(seconds(TICK))?;
         if matches!(
-            table.table.host().players().status(guest),
+            table.session.host().players().status(guest),
             PlayerStatus::Away { .. }
         ) {
             away_at = Some(table.committed());
@@ -480,8 +480,8 @@ fn pause_holds_no_longer_for_a_guest_away_and_again_when_they_return() -> Result
     let clock = table.clock(0)?;
     let mut moved = None;
     for _ in 0..60 {
-        table.table.host().screen().advance(seconds(TICK))?;
-        table.table.step_for(seconds(TICK))?;
+        table.session.host().screen().advance(seconds(TICK))?;
+        table.session.step_for(seconds(TICK))?;
         if table.clock(0)? > clock {
             moved = Some(table.committed());
             break;
@@ -490,7 +490,7 @@ fn pause_holds_no_longer_for_a_guest_away_and_again_when_they_return() -> Result
     let moved = moved.expect("the game's tick moves on without the away guest");
     assert!(moved - away_at <= 30, "moved {} ticks after away", moved - away_at);
     // Back inside the grace, with the modal still open: paused again until they choose.
-    table.table.reconnect(peer)?;
+    table.session.reconnect(peer)?;
     table.chosen[1] = None;
     table.shown[1] = None;
     while table.shown[1].is_none() {
@@ -501,7 +501,7 @@ fn pause_holds_no_longer_for_a_guest_away_and_again_when_they_return() -> Result
     let waited = table.ticks_until_it_plays(&mut at_once)?;
     assert!(waited <= 40, "played {waited} ticks after the returning guest chose");
     assert_eq!(table.awarded()?[..2], [1, 1]);
-    assert!(table.table.digests_agree());
+    assert!(table.session.digests_agree());
     Ok(())
 }
 
@@ -526,7 +526,7 @@ fn pause_holds_only_for_the_host_when_only_the_host_may_pause() -> Result {
     table.stands_for(60, &mut guest_first)?;
     let waited = table.ticks_until_it_plays(&mut at_once)?;
     assert!(waited <= 30, "played {waited} ticks after the host chose");
-    assert!(table.table.digests_agree());
+    assert!(table.session.digests_agree());
     Ok(())
 }
 

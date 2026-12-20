@@ -875,13 +875,13 @@ impl TestGame {
             }
             return Ok(());
         }
-        if !self.authority.state.paused() {
-            self.pause();
-            self.step()?;
-        } else {
+        if self.authority.state.paused() {
             self.inputs
                 .pause
                 .retain(|request| request.ask != crate::runtime::PauseAsk::Switch(false));
+        } else {
+            self.pause();
+            self.step()?;
         }
         Ok(())
     }

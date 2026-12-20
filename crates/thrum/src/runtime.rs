@@ -657,6 +657,18 @@ impl Clone for State {
     }
 }
 
+impl Candidate {
+    /// Put back the switch and holds a dev step set aside to run its tick.
+    #[cfg(feature = "dev")]
+    pub(crate) fn restore_stepped_pause(&mut self) {
+        if let Some(pause) = &mut self.state.pause {
+            let (by, holds) = self.stepped_pause.take().unwrap_or_default();
+            pause.by = by.or(holds.is_empty().then_some(crate::Player::FIRST));
+            pause.holds = holds;
+        }
+    }
+}
+
 impl State {
     pub(crate) fn paused(&self) -> bool {
         self.pause.as_ref().is_some_and(PauseState::on)

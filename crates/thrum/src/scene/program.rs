@@ -2012,12 +2012,8 @@ impl Program {
             Step::FinishRules => {
                 self.finish_rules(call)?;
                 #[cfg(feature = "dev")]
-                if authority.inputs.time_step
-                    && let Some(pause) = &mut call.candidate.state.pause
-                {
-                    let (by, holds) = call.candidate.stepped_pause.take().unwrap_or_default();
-                    pause.by = by.or(holds.is_empty().then_some(crate::Player::FIRST));
-                    pause.holds = holds;
+                if authority.inputs.time_step {
+                    call.candidate.restore_stepped_pause();
                 }
             }
             _ => {}
