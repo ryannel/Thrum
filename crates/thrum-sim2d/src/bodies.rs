@@ -234,6 +234,21 @@ impl Body {
         self.friction = friction;
         self
     }
+    /// Make a dynamic body upright: it never turns, whatever strikes it or pushes it off
+    /// its centre, and keeps the turn it was given. Its inertia is unbounded, so no
+    /// contact or force gives it a spin. A static or kinematic body is unchanged.
+    pub fn upright(mut self) -> Self {
+        if self.kind == BodyKind::Dynamic {
+            self.inverse_inertia = N::ZERO;
+            self.angular = N::ZERO;
+            self.torque = N::ZERO;
+        }
+        self
+    }
+    /// Whether the body is a dynamic body that never turns.
+    pub fn is_upright(&self) -> bool {
+        self.kind == BodyKind::Dynamic && self.inverse_inertia == N::ZERO
+    }
     /// Set the linear velocity.
     pub fn moving(mut self, linear: Vector) -> Self {
         self.linear = linear;
@@ -343,6 +358,20 @@ pub struct BodyEntry {
     pub id: StableId,
     /// The body.
     pub body: Body,
+    /// An acceleration for this step alone, which changes velocity whatever the mass, as
+    /// gravity does. Zero adds nothing.
+    pub acceleration: Vector,
+}
+
+impl BodyEntry {
+    /// A body with its stable identity and no acceleration of its own.
+    pub fn new(id: StableId, body: Body) -> Self {
+        Self {
+            id,
+            body,
+            acceleration: Vector::default(),
+        }
+    }
 }
 
 /// The tick and the world's constants for a step.

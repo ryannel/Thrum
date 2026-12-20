@@ -326,9 +326,16 @@ impl BodyStep {
             let motion = &self.motions[rank];
             if self.active[rank] {
                 body.position = add(body.position, motion.moved);
-                body.rotation = body.rotation.then(motion.turned);
+                // An upright body keeps its turn bit for bit: no renormalisation drifts it.
+                if !body.is_upright() {
+                    body.rotation = body.rotation.then(motion.turned);
+                }
                 body.linear = motion.linear;
-                body.angular = motion.angular;
+                body.angular = if body.is_upright() {
+                    N::ZERO
+                } else {
+                    motion.angular
+                };
             }
             body.force = Vector::default();
             body.torque = N::ZERO;
@@ -713,10 +720,14 @@ impl BodyStep {
                 let motion = &mut self.motions[rank];
                 let linear_damping = N::ONE / (N::ONE + h * body.linear_damping);
                 let angular_damping = N::ONE / (N::ONE + h * body.angular_damping);
-                let push = add(
+                let mut push = add(
                     scale(body.force, motion.inverse_mass),
                     scale(gravity, body.gravity_scale),
                 );
+                let acceleration = bodies[index].acceleration;
+                if acceleration != Vector::default() {
+                    push = add(push, acceleration);
+                }
                 motion.linear = add(scale(motion.linear, linear_damping), scale(push, h));
                 motion.angular =
                     motion.angular * angular_damping + h * motion.inverse_inertia * body.torque;

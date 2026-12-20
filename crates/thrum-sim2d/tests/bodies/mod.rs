@@ -1,5 +1,6 @@
 //! The rigid-body step, judged by what bodies do. Each claim is WP11.1's numbered case.
 mod motion;
+mod upright;
 mod world;
 
 use thrum_core::{
@@ -30,6 +31,7 @@ pub(crate) fn floor() -> BodyEntry {
     BodyEntry {
         id: StableId(1),
         body: Body::fixed(square(100.0, 0.5)).at(v(0.0, -0.5)),
+        acceleration: thrum_core::profile::Vector::default(),
     }
 }
 
@@ -80,6 +82,7 @@ pub(crate) fn entry(id: u128, body: Body) -> BodyEntry {
     BodyEntry {
         id: StableId(id),
         body,
+        acceleration: thrum_core::profile::Vector::default(),
     }
 }
 

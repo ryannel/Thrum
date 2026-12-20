@@ -69,6 +69,7 @@ impl Pile {
                 candidate.entries.push(BodyEntry {
                     id: live.stable_id(),
                     body: *body,
+                    acceleration: thrum_core::profile::Vector::default(),
                 });
                 candidate.handles.push(live.handle());
             }

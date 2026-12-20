@@ -34,6 +34,7 @@ fn walls(half_width: i32) -> Vec<BodyEntry> {
             half: at(n(hx), n(hy)),
         })
         .at(at(x, y)),
+        acceleration: thrum_core::profile::Vector::default(),
     };
     vec![
         wall(1, N::ZERO, n(-0.5), 100.0, 0.5),
@@ -81,6 +82,7 @@ impl CostWorld {
             bodies.push(BodyEntry {
                 id: StableId(100 + u128::try_from(index).expect("index")),
                 body,
+                acceleration: thrum_core::profile::Vector::default(),
             });
         }
         Self::new(bodies, Vec::new())
@@ -107,6 +109,7 @@ impl CostWorld {
                 BodyEntry {
                     id: StableId(100 + u128::try_from(index).expect("index")),
                     body,
+                    acceleration: thrum_core::profile::Vector::default(),
                 },
             ));
         }
