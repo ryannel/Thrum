@@ -410,6 +410,14 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
     /// fn restore<A: ::thrum::Actions>(value: &mut A, admitted: &A, last: &A) { value.resume_sample(admitted, last); }
     /// ```
     fn resume_sample(&mut self, admitted: &Self, last: &Self);
+    /// Add a test's own controls to a sample of the screen's devices, as one more device bound to
+    /// each action.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// fn add<A: ::thrum::Actions>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
+    /// ```
+    fn combine_controls(&mut self, controls: &Self);
 }
 
 /// A map of actions available to the local screen.
@@ -481,6 +489,12 @@ pub trait ActionField: Clone + Default {
     fn resume_sample(&mut self, admitted: &Self, _: &Self) {
         self.clone_from(admitted);
     }
+    /// Add the test's controls to the screen's devices by the rule that adds a pad to a keyboard.
+    ///
+    /// ```
+    /// fn add<A: ::thrum::__derive::ActionField>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
+    /// ```
+    fn combine_controls(&mut self, controls: &Self);
 }
 
 impl ActionField for Button {
@@ -557,6 +571,16 @@ impl ActionField for Button {
         *self = Self::held(admitted.held);
         self.presses = last.presses;
     }
+
+    // The device sample kept the presses the test counted into it, so only the down state and a
+    // one-tick press are the controls' to add: held while either holds, let go after this sample
+    // only when neither holds on.
+    fn combine_controls(&mut self, controls: &Self) {
+        let device_held = self.held;
+        let controls_hold = controls.held && !controls.released;
+        self.held |= controls.held;
+        self.released = (self.released || controls.released) && !device_held && !controls_hold;
+    }
 }
 
 fn pack_axis(value: Num, cursor: &mut Cursor<'_>) {
@@ -598,6 +622,9 @@ impl ActionField for Axis {
             Admission::Repeat => {}
         }
     }
+    fn combine_controls(&mut self, controls: &Self) {
+        *self = Self::of(self.0 + controls.0);
+    }
 }
 
 impl ActionField for Stick {
@@ -630,6 +657,9 @@ impl ActionField for Stick {
             Admission::Repeat => {}
         }
     }
+    fn combine_controls(&mut self, controls: &Self) {
+        *self = Self::toward(self.0 + controls.0);
+    }
 }
 
 impl ActionField for Heading {
@@ -661,6 +691,13 @@ impl ActionField for Heading {
     fn admit(&mut self, sample: &Self, _: &mut Self, admission: Admission) {
         if matches!(admission, Admission::Sample | Admission::Bot) {
             *self = *sample;
+        }
+    }
+    // An angle is a position and two cannot be added: a heading the test steered stands in for
+    // the screen's.
+    fn combine_controls(&mut self, controls: &Self) {
+        if *controls != Self::default() {
+            *self = *controls;
         }
     }
 }

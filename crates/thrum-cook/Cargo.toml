@@ -45,6 +45,8 @@ thrum-nav = { version = "=0.1.0", path = "../thrum-nav" }
 
 [dev-dependencies]
 thrum-asset-gpu = { path = "../thrum-asset-gpu" }
+# AUDIO's mix rendered to a buffer plays a cooked track in the music tests.
+thrum-audio = { path = "../thrum-audio" }
 thrum-nav-fixtures = { path = "../thrum-nav-fixtures" }
 thrum-sim3d = { path = "../thrum-sim3d" }
 thrum-render = { path = "../thrum-render" }

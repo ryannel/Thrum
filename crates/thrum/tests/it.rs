@@ -87,6 +87,7 @@ mod save_profile;
 mod save_restore;
 mod touch_controls;
 
+mod demo_traps;
 #[cfg(all(feature = "dev", feature = "ui"))]
 mod input_trace_routing;
 mod input_trace_rules;

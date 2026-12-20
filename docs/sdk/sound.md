@@ -24,8 +24,9 @@ assets/music/night.music.ron
 Music(loop_from: 8.0, layers: ["calm.wav", "hunt.wav", "boss.wav"])
 ```
 
-`loop_from` is the second the track loops back to when it ends. Leave it out for a track that plays
-through once. A track of one recording leaves out `layers` and names the recording after itself:
+`loop_from` is the second the track loops back to when it ends, and `loop_from: 0.0` loops the whole
+track. Leave it out for a track that plays through once and is then silent, such as a sting at the end
+of a level. A track of one recording leaves out `layers` and names the recording after itself:
 `assets/music/dusk.music.ron` plays `assets/music/dusk.wav`. The catalog gets `art::music::NIGHT`, and
 one constant for each layer, `art::music::night::CALM`, `art::music::night::HUNT` and
 `art::music::night::BOSS`, numbered in the file's order.

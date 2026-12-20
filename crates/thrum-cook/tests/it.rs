@@ -12,6 +12,7 @@ mod locomotion_set;
 mod look_chain;
 mod music_layers;
 mod music_layers_hostile;
+mod music_plays_once;
 mod nav_cook;
 mod pose_texture;
 mod preview_saves;

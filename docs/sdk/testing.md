@@ -164,6 +164,12 @@ fn the_ship_steers_and_fires() -> Result {
 Notice that the test never names a key. It plays the action, so a change of binding doesn't break it.
 `character` finds the entity the scene spawned for a player.
 
+The test's controls work whether or not it has used the screen ([Check what the screen
+shows](#check-what-the-screen-shows)). They are one more device bound to every action, beside the keys
+and pad the screen offers, and they combine as a keyboard and a pad bound to one action do: a button is
+held while either holds it and each press counts, and an axis or a stick adds the two, held to its
+range. A heading the test steers stands in for the screen's.
+
 To play a second player, admit one with `join` and take their controls with `player`, which returns a
 `TestPlayer` with the same `press`, `hold`, `release` and `steer`:
 

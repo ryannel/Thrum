@@ -221,6 +221,12 @@ fn argument(input: &mut impl Iterator<Item = String>, option: &str) -> Result<St
         .ok_or_else(|| format!("{option} needs a value"))
 }
 
+/// A shot's path, read from the folder the command was run from, whichever folder the game runs in.
+fn shot_path(input: &mut impl Iterator<Item = String>, option: &str) -> Result<String, String> {
+    let path = argument(input, option)?;
+    Ok(std::path::absolute(&path).map_or(path, |path| path.to_string_lossy().into_owned()))
+}
+
 pub(crate) fn parse(
     input: impl IntoIterator<Item = String>,
     legacy: bool,
@@ -274,7 +280,7 @@ pub(crate) fn parse(
                 game.mode = Mode::Shot;
                 command = "shot";
                 game.game_args
-                    .extend(["--thrum-shot".to_owned(), argument(&mut input, "shot")?]);
+                    .extend(["--thrum-shot".to_owned(), shot_path(&mut input, "shot")?]);
             }
             Some(other) => return Err(format!("unknown command {other}")),
         }
@@ -311,7 +317,7 @@ pub(crate) fn parse(
                 game.mode = Mode::Shot;
                 target_set = true;
                 game.game_args
-                    .extend(["--thrum-shot".to_owned(), argument(&mut input, &option)?]);
+                    .extend(["--thrum-shot".to_owned(), shot_path(&mut input, &option)?]);
             }
             "--message-format" if legacy || game.mode == Mode::Check => {
                 let format = attached.map_or_else(

@@ -313,7 +313,8 @@ manifest = "crates/thrum-cook/Cargo.toml"
 # Authoring-only G5 cooker; no shipping package may depend on it.
 # The edit-to-visible test and bench host the shipping loader through engine APIs only.
 # thrum-nav for the nav cook (NAVIGATION mechanism 8); thrum-sim3d and thrum-nav-fixtures only for its tests.
-allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
+# thrum-audio only for its tests, which play a cooked track through AUDIO's buffer mix.
+allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
 
 [packages.thrum-render]
 manifest = "crates/thrum-render/Cargo.toml"

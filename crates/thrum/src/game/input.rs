@@ -7,6 +7,9 @@ use crate::{
 
 pub(super) struct Sampler {
     maps: Maps,
+    /// The test's own controls (`hold`, `press`, `steer`), kept apart so a screen's devices add to
+    /// them each tick rather than replace them.
+    controls: Maps,
     losses: [Loss; SEAT_COUNT],
 }
 
@@ -18,8 +21,9 @@ struct Loss {
 }
 
 impl Sampler {
-    pub(super) const fn new(maps: Maps) -> Self {
+    pub(super) fn new(maps: Maps) -> Self {
         Self {
+            controls: maps.clone(),
             maps,
             losses: [Loss {
                 player: None,
@@ -46,7 +50,7 @@ impl Sampler {
     }
 
     pub(super) fn poll_devices(&mut self, input: &crate::frame::input::ScreenInput) {
-        self.maps.poll_devices(Player::FIRST, input);
+        self.maps.poll_devices(Player::FIRST, input, &self.controls);
     }
 
     #[cfg(feature = "multiplayer")]
@@ -55,7 +59,7 @@ impl Sampler {
         player: Player,
         input: &crate::frame::input::ScreenInput,
     ) {
-        self.maps.poll_devices(player, input);
+        self.maps.poll_devices(player, input, &self.controls);
     }
 
     #[cfg(feature = "dev")]
@@ -109,11 +113,13 @@ impl Sampler {
             }
         }
         self.maps.finish_sample();
+        self.controls.finish_sample();
     }
 
     pub(super) fn resume(&mut self, input: &Maps) {
         self.losses.fill(Loss::default());
         self.maps.resume_samples(input);
+        self.controls.resume_samples(input);
     }
 }
 
@@ -292,12 +298,17 @@ pub struct TestPlayer<'a> {
 }
 
 impl TestPlayer<'_> {
-    fn field<A: Actions, T>(&mut self, action: Action<A, T>) -> Option<&mut T> {
-        self.sampler
-            .as_mut()?
-            .maps
-            .sample::<A>(self.player)
-            .map(action.get_mut)
+    /// Edit one field of this player's sample, and the same field of the test's own controls,
+    /// which a screen's devices are added to when the screen is sampled.
+    fn edit<A: Actions, T>(&mut self, action: Action<A, T>, edit: impl Fn(&mut T)) {
+        if let Some(sampler) = self.sampler.as_mut() {
+            let Sampler { maps, controls, .. } = &mut **sampler;
+            for maps in [maps, controls] {
+                if let Some(field) = maps.sample::<A>(self.player).map(action.get_mut) {
+                    edit(field);
+                }
+            }
+        }
     }
 
     /// Hold this button until released.
@@ -314,13 +325,13 @@ impl TestPlayer<'_> {
     /// peer.hold(Controls::JUMP);
     /// ```
     pub fn hold<A: Actions>(&mut self, action: Action<A, Button>) {
-        if let Some(button) = self.field(action) {
+        self.edit(action, |button| {
             if !button.held {
                 button.presses = button.presses.wrapping_add(1) & 3;
             }
             button.held = true;
             button.released = false;
-        }
+        });
     }
 
     /// Release this button.
@@ -337,10 +348,10 @@ impl TestPlayer<'_> {
     /// peer.release(Controls::JUMP);
     /// ```
     pub fn release<A: Actions>(&mut self, action: Action<A, Button>) {
-        if let Some(button) = self.field(action) {
+        self.edit(action, |button| {
             button.held = false;
             button.released = false;
-        }
+        });
     }
 
     /// Press this button until the next sample, retaining the edge through lost frames.
@@ -357,11 +368,11 @@ impl TestPlayer<'_> {
     /// peer.press(Controls::JUMP);
     /// ```
     pub fn press<A: Actions>(&mut self, action: Action<A, Button>) {
-        if let Some(button) = self.field(action) {
+        self.edit(action, |button| {
             button.presses = button.presses.wrapping_add(1) & 3;
             button.held = true;
             button.released = true;
-        }
+        });
     }
 
     /// Supply a direction, axis or heading.
@@ -378,9 +389,8 @@ impl TestPlayer<'_> {
     /// peer.steer(Controls::MOVE_X, 1);
     /// ```
     pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V) {
-        if let Some(field) = self.field(action) {
-            *field = T::steering(value);
-        }
+        let value = T::steering(value);
+        self.edit(action, |field| *field = value);
     }
 
     /// Lose consecutive frames. The first repeats and later missing frames go idle.
@@ -414,7 +424,7 @@ impl TestPlayer<'_> {
 /// use thrum::{Axis, Num, __derive::Steering};
 /// assert_eq!(Axis::steering(-2), -Num::ONE);
 /// ```
-pub trait Steering<V> {
+pub trait Steering<V>: Copy {
     /// Interpret a fixture value in the action's range.
     ///
     /// ```

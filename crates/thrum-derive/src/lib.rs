@@ -275,6 +275,9 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                     #(::thrum::__derive::ActionField::resume_sample(&mut self.#action_fields, &admitted.#action_fields, &last.#action_fields);)*
                     #(::core::clone::Clone::clone_from(&mut self.#sent_fields, &admitted.#sent_fields);)*
                 }
+                fn combine_controls(&mut self, controls: &Self) {
+                    #(::thrum::__derive::ActionField::combine_controls(&mut self.#action_fields, &controls.#action_fields);)*
+                }
             }
         }
     } else {

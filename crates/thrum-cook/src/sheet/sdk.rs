@@ -595,7 +595,7 @@ mod sound {
             records.push(json!({
                 "music": track,
                 "layers": layers,
-                "loop_from": music.loop_from.unwrap_or(0.0),
+                "loop_from": music.loop_from,
             }));
         }
         let mut sounds = BTreeMap::<String, PathBuf>::new();

@@ -3001,7 +3001,9 @@ is refused with "store is locked by another cooker".
 ## Take a picture of the game
 
 `thrum shot frame.png` starts the game off the screen, plays three quarters of a second and saves that
-picture as `frame.png`. It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene,
+picture as `frame.png`. The path is read from the folder the command runs in, and the folders it
+names are made, so `thrum shot target/shots/title.png` works in a new game. A path it can't write
+fails with the whole path and the system's reason. It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene,
 or a recording three quarters of a second in. A recording a test saved replays the same way as one
 `--record` made, so a test that walks the player somewhere and saves its run sets up the picture:
 `thrum shot frame.png --replay target/walk.run`. Like `thrum run`, it cooks new or changed art first. To picture a later tick of a recording, such as one a
@@ -3203,6 +3205,12 @@ fn the_ship_steers_and_fires() -> Result {
 
 Notice that the test never names a key. It plays the action, so a change of binding doesn't break it.
 `character` finds the entity the scene spawned for a player.
+
+The test's controls work whether or not it has used the screen ([Check what the screen
+shows](#check-what-the-screen-shows)). They are one more device bound to every action, beside the keys
+and pad the screen offers, and they combine as a keyboard and a pad bound to one action do: a button is
+held while either holds it and each press counts, and an axis or a stick adds the two, held to its
+range. A heading the test steers stands in for the screen's.
 
 To play a second player, admit one with `join` and take their controls with `player`, which returns a
 `TestPlayer` with the same `press`, `hold`, `release` and `steer`:
@@ -6380,8 +6388,9 @@ assets/music/night.music.ron
 Music(loop_from: 8.0, layers: ["calm.wav", "hunt.wav", "boss.wav"])
 ```
 
-`loop_from` is the second the track loops back to when it ends. Leave it out for a track that plays
-through once. A track of one recording leaves out `layers` and names the recording after itself:
+`loop_from` is the second the track loops back to when it ends, and `loop_from: 0.0` loops the whole
+track. Leave it out for a track that plays through once and is then silent, such as a sting at the end
+of a level. A track of one recording leaves out `layers` and names the recording after itself:
 `assets/music/dusk.music.ron` plays `assets/music/dusk.wav`. The catalog gets `art::music::NIGHT`, and
 one constant for each layer, `art::music::night::CALM`, `art::music::night::HUNT` and
 `art::music::night::BOSS`, numbered in the file's order.
@@ -7442,6 +7451,19 @@ Continue sampling from a restored input baseline.
 
 ```rust
 fn restore<A: ::thrum::Actions>(value: &mut A, admitted: &A, last: &A) { value.resume_sample(admitted, last); }
+```
+
+### `Actions::combine_controls`
+
+```rust
+fn combine_controls(&mut self, controls: &Self)
+```
+
+Add a test's own controls to a sample of the screen's devices, as one more device bound to
+each action.
+
+```rust
+fn add<A: ::thrum::Actions>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
 ```
 
 ## `thrum::Actions`

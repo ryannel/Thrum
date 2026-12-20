@@ -556,14 +556,16 @@ fn shot(
             if image.sample.tick != report.tick {
                 return Err("the captured image came from another submission".into());
             }
-            image::save_buffer_with_format(
-                file,
+            let mut png = std::io::Cursor::new(Vec::new());
+            image::write_buffer_with_format(
+                &mut png,
                 &image.rgba,
                 image.extent[0],
                 image.extent[1],
                 image::ColorType::Rgba8,
                 image::ImageFormat::Png,
             )?;
+            write_picture(file, png.get_ref())?;
             if let Some(witness) = witness {
                 let passes = offscreen.scene_pass_names()?;
                 let digest = thrum_asset::ContentHash::of(&image.rgba);
@@ -586,6 +588,18 @@ fn shot(
         std::thread::sleep(Duration::from_millis(2));
     }
     Err("the sampled frame did not produce submitted pixels".into())
+}
+
+/// Write a shot's picture at its path, read from the folder the game runs in, making the folders
+/// it needs. A path that cannot be written is named whole, with the system's reason.
+fn write_picture(file: &Path, png: &[u8]) -> std::result::Result<(), String> {
+    let file = std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
+    let refused =
+        |error: std::io::Error| format!("thrum shot could not write {}: {error}", file.display());
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder).map_err(refused)?;
+    }
+    std::fs::write(&file, png).map_err(refused)
 }
 
 pub(super) fn wait_frames<G: thrum_app::Game>(

@@ -371,13 +371,16 @@ impl Maps {
         self.maps.iter().map(|(map, _)| map.touch)
     }
 
-    pub(crate) fn poll_devices(&mut self, player: Player, input: &ScreenInput) {
+    /// Sample this player's devices from the screen, then add a test's own controls for the
+    /// player, which are one more device bound to every action.
+    pub(crate) fn poll_devices(&mut self, player: Player, input: &ScreenInput, controls: &Self) {
         let seat = player.seat();
         if self.players[seat] != Some(player) {
             self.reset_seat(seat, Some(player));
         }
-        for (_, map) in &mut self.maps {
-            map.poll_devices(seat, input);
+        let held = controls.players[seat] == Some(player);
+        for ((_, map), (_, controls)) in self.maps.iter_mut().zip(&controls.maps) {
+            map.poll_devices(seat, input, held.then_some(controls.as_ref()));
         }
     }
 
@@ -617,7 +620,7 @@ trait MapValues: Send + Sync {
         sampled: Option<&ScreenInput>,
     ) -> Result<crate::dev::ActionEdit>;
 
-    fn poll_devices(&mut self, seat: usize, input: &ScreenInput);
+    fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>);
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
     fn copy_from(&mut self, source: &dyn MapValues);
@@ -685,8 +688,12 @@ impl<A: Actions> MapValues for Values<A> {
         self.admitted[seat].dev_control(field, edit, device.as_ref())
     }
 
-    fn poll_devices(&mut self, seat: usize, input: &ScreenInput) {
+    fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>) {
         self.admitted[seat].sample(&DeviceInput::tick::<A>(input));
+        if let Some(controls) = controls.and_then(|controls| controls.any().downcast_ref::<Self>())
+        {
+            self.admitted[seat].combine_controls(&controls.admitted[seat]);
+        }
     }
 
     fn any(&self) -> &dyn Any {

@@ -76,11 +76,11 @@ impl MusicSettings {
         if is_game_music(path) {
             let text =
                 std::str::from_utf8(bytes).map_err(|error| refusal(path, &error.to_string()))?;
-            // A game's track loops from its start unless the file says otherwise.
+            // A game's track plays once unless the file says where it loops from.
             let music: GameMusic =
                 ron::from_str(text).map_err(|error| refusal(path, &error.to_string()))?;
             return Ok(Self {
-                loop_seconds: Some(music.loop_from.unwrap_or(0.0)),
+                loop_seconds: music.loop_from,
                 layers: music.layers,
             });
         }

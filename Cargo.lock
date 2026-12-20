@@ -3691,6 +3691,7 @@ dependencies = [
  "skrifa",
  "thrum-asset",
  "thrum-asset-gpu",
+ "thrum-audio",
  "thrum-core",
  "thrum-nav",
  "thrum-nav-fixtures",
