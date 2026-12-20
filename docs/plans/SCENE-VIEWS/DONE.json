@@ -397,6 +397,55 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP6",
+      "name": "Identify a reflected object outside the main view and its contribution",
+      "status": "not_started",
+      "depends_on": [
+        "T2-CAPTURE:WP6"
+      ],
+      "quality_bar": "A reader can trace a pool pixel to the primitive seen only in the mirror and account for its share of the submitted receiver colour. The same receiver with geometry weight zero supplies the independent comparison. A missing or mismatched observation cannot masquerade as zero.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "With the same compact code assigned to different primitives in the main and mirror tables, the reader resolves each through its own view. Swapping the views, substituting another mirror slot or changing just the session, device generation, submission, drawn publication or layer invalidates the pair. A footprint covering one primitive and clear texels resolves that primitive. Two contributing primitives give an ambiguous result. Clear coverage, valid zero weight and a missing layer are distinguishable, with a reason when identification is unavailable. Guard: device-free reflected_sample_join cases.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib -E 'test(reflected_sample_join)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Can a consumer trace the receiver lookup and weight to the submitted pool fragment and the primitive to the secondary pass's winning identity and frozen table, without a second draw or a CPU visibility guess?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "Complete two mirror requests in reverse order across a viewport change and slot reuse. Each accepted result keeps its submitted transform, extent, coverage and table. Discard publishes nothing and a late callback after retirement or device replacement cannot supply the next result. At capacity the frame progresses within the declared storage bound, the omission has a reason and a fresh request succeeds after release. Guard: device-free reflected_sample_lifetime cases.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib -E 'test(reflected_sample_lifetime)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "On both Mac Metal recipes, T2 fixed submissions of the generated pool in The reflected sample identify the receiver and the off-frustum marker's primitive at the interior and partially covered edge. Check the reported pre-exposed geometry term against the receiver colour difference at each point, allowing for stored rounding. The clear patch has no primitive. Zero weight leaves the marker in the mirror with zero contribution. Swapping the captured views fails. Receiver output is unchanged with observation off. Compare work, retained bytes and completion lag on and off. Record: Metal layers, filtered samples and receiver writes from each recipe.",
+          "check": "python3 .orchestrate/evidence/SCENE-VIEWS/WP6/verify_record.py mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "From request to completion on both paths, does the observer leave world, listener and history advancement unchanged, with no added attachments, copies, scans, stamps or waits when disabled and no image request for costs alone?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "On hardware Chrome WebGPU, T2 fixed submissions of the same pool resolve the receiver and reflected-only primitive at the interior and partially covered edge. The reported geometry term agrees with Chrome's own receiver colour difference within stored rounding. Check the clear patch, the still-visible marker at zero weight, refusal of swapped views and unchanged receiver output with observation off. Compare work, retained bytes and completion lag on and off. Record: hardware adapter, browser submissions, filtered samples and asynchronous WebGPU readbacks.",
+          "check": "python3 .orchestrate/evidence/SCENE-VIEWS/WP6/verify_record.py chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

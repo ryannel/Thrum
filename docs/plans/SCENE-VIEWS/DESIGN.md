@@ -668,10 +668,44 @@ the lead batches for every module. No work package waits for that window.
 
 ## The reflected sample (WP6)
 
-Track 15 D6 extends WP5 after T2-CAPTURE WP6. Keep the secondary view's own identity picture,
-coverage and transform. Pair the contributing mirror sample with the main receiver by submission
-and distinct view keys. In the generated pool, keep one object beyond the main frustum. Trace its
-primitive and measure its contribution after coverage and receiver weight, including a zero-weight
-case. Swapping the main and mirror records must fail. Raw mirror colour alone cannot say what reached
-the receiver. WATERS retains its own wet coverage and water weighting under D5.
-Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+Under [decisions 10 and 13](../VISION.md#decisions), keep the existing game SDK, dev link and game
+rules authoritative. Engine work must run with all three external checkouts absent.
+For [GAME-SDK WP94](../GAME-SDK/DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96), a
+point on the pool has two answers. The main view shows the receiver. The mirror can show an object
+outside the main frustum. Track 15 D6 gives the reader the reflected primitive and how much of its
+colour reached that point. WATERS owns wet coverage and water weighting under D5.
+
+**One submission.** Opt in before encoding through [T2-CAPTURE WP6](../T2-CAPTURE/DESIGN.md#submitted-depth-and-identity-wp6).
+On both recipes the secondary opaque pass already stores colour with coverage and reversed depth for
+its reader. Use D1's requested identity output alongside them in that pass, with the same clip and
+depth winner. Keep those layers through their graph reads and capture copies. D1 owns main attachment
+and depth lifetime. At the main receiver, retain the lookup and weight used by the winning pool
+fragment after opaque geometry. An opaque identity behind the pool cannot identify the receiver.
+The mirror key identifies the requested slot under the presenting view and gives it no C07 history.
+
+Freeze both view records, including the active viewport, extent, jittered transforms and code tables,
+against one capture session, device generation, submission and drawn publication. Keep the stage,
+units, encoding and validity with the result. Resolve each layer only in its own view and role.
+Use the actual filtered footprint, including the clamp to the active viewport.
+Clear texels carry no geometry. If different primitives contribute, report ambiguity for
+the single-primitive query. A missing layer has its own reason. Never guess from a nearby texel.
+
+**What reached the pool.** In [the example](../../../examples/mirror/src/pool.wgsl), filtered RGB
+already includes coverage. The geometry term in pre-exposed scene colour before reconstruction is
+that RGB times the receiver weight and camera-to-pool transmission. Sky filling the uncovered part
+and air added on the camera side are separate. In a generated pool use a bright, unclipped marker
+beyond the main frustum with a known primitive. Sample its interior, an edge against clear texels
+and a clear patch at reduced mirror extent. Compare the reported term with the change in stored
+receiver colour when only the geometry weight goes from a fractional value to zero. Match exposure,
+lighting, camera and jitter across the pair. Keep the marker visible in the mirror in both arms.
+Choose an edge where counting coverage twice would change the answer by more than the rounding
+of the stored samples. The receiver difference is a test of the reported term. The observation itself
+needs only the selected submission.
+
+**Lifetime and cost.** Follow the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+Space scales with the selected layers' extents and frozen tables per outstanding request. Use T2's
+bounded asynchronous storage and report exhaustion without blocking a frame. Disabled observation
+adds no attachment, copy, scan, stamp or wait. In T2 `fixed` runs on each target compare the same
+pool with mirror observation on and off at equal quality. Record work, retained bytes, completion
+lag and load as tripwires. Keep the verifier with the records in the working folder. It checks the
+submitted layers, receiver samples and measurements offline and rejects a missing arm or target.
