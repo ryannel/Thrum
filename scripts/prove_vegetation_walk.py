@@ -350,22 +350,32 @@ def arm_cost(path, target):
 # and forward-opaque pass readings. Every reading is still recorded.
 TRIPWIRE_KEYS = {'mac-metal': ('frame_ms', 'cpu_render_ms'),
                  'chrome-webgpu': ('frame_ms', 'sun_span_ms', 'opaque_ms')}
+READINGS = ('frame_ms', 'sun_span_ms', 'opaque_ms', 'cpu_render_ms')
+RULE = ('canopy collapse tripwire on matched runs (DESIGN.md), each reading the lowest of its repeats on a shared '
+        'machine: after <= 1.5 x control + 1 ms. Matched workload: after half against after native (the same '
+        'staged plants), which shows what render scale adds. Before against after at native: whole frame, CPU '
+        'render and forward opaque as read, the Sun pass per staged Sun caster (WP19 keeps root-sinking tufts the '
+        'before arm cut at its floor). Before half is not a matched run: it is the dropout under test, so its pair '
+        'is recorded, not gated.')
+
+
+def tripwire(failures, label, control, after, scale=1.0):
+    """Fail when `after` exceeds 1.5 x `control` + 1 ms; `scale` converts the control to the after workload."""
+    if control is not None and after is not None and after > 1.5 * control * scale + 1.0:
+        failures.append(f'{label}: {control:.2f} -> {after:.2f} ms'
+                        + (f' (control x {scale:.2f} for workload)' if scale != 1.0 else ''))
 
 
 def cost(args):
-    """Capture-off before and after walks per target and scale; fail only on a collapse.
+    """Capture-off before and after walks per target and scale; fail only on a collapse of a matched run.
 
-    Each arm may be taken several times (OUTPUT and every `--also` root); the tripwire reads the
-    repeat with the lowest whole-frame median of each arm, so a burst of host load on a shared
-    machine does not read as a collapse. All repeats are recorded.
+    Each arm may be taken several times (OUTPUT and every `--also` root). A shared machine's load only
+    adds time, so each reading is the lowest of the repeats. All repeats are recorded.
     """
     roots = [args.output] + list(args.also or [])
-    result = {'rule': 'canopy collapse tripwire: after median <= 1.5 x before + 1 ms, per target and scale, '
-                      'on the best of the repeats of each arm: whole-frame GPU span and CPU render on Mac '
-                      '(its pass intervals overlap), whole-frame GPU and the largest Sun and forward-opaque '
-                      'pass readings on Chrome',
-              'targets': {}, 'failures': []}
+    result = {'rule': RULE, 'targets': {}, 'failures': []}
     for target in TARGETS:
+        pairs = {}
         for scale in ('native', 'half'):
             pair = {}
             for arm in ('before', 'after'):
@@ -375,19 +385,26 @@ def cost(args):
                         if (t / 'manifest.json').exists() and (t / 'runtime.json').exists()]
                 if runs:
                     best = min(runs, key=lambda r: r['frame_ms'])
-                    pair[arm] = best | {'repeats': [{k: r[k] for k in ('frame_ms', 'sun_span_ms', 'opaque_ms',
-                                                                         'cpu_render_ms', 'load_1m')} for r in runs]}
-            if len(pair) < 2:
-                continue
-            for key in TRIPWIRE_KEYS[target]:
-                before, after = pair['before'][key], pair['after'][key]
-                if before is not None and after is not None and after > 1.5 * before + 1.0:
-                    result['failures'].append(f'{target} {scale} {key}: {before:.2f} -> {after:.2f} ms')
-            result['targets'].setdefault(target, {})[scale] = pair
-            print(target, scale, {arm: (round(v['frame_ms'], 2), round(v['sun_span_ms'], 2), round(v['opaque_ms'], 2),
-                                        v['cpu_render_ms'] and round(v['cpu_render_ms'], 2), v['load_1m'],
-                                        len(v['repeats']))
-                                  for arm, v in pair.items()})
+                    lowest = {k: min((r[k] for r in runs if r[k] is not None), default=None) for k in READINGS}
+                    pair[arm] = best | lowest | {'repeats': [{k: r[k] for k in (*READINGS, 'load_1m')} for r in runs]}
+            if len(pair) == 2:
+                pairs[scale] = pair
+                result['targets'].setdefault(target, {})[scale] = pair
+                print(target, scale, {arm: ({k: v[k] and round(v[k], 2) for k in READINGS}, len(v['repeats']))
+                                      for arm, v in pair.items()})
+        if set(pairs) != {'native', 'half'}:
+            result['failures'].append(f'{target}: missing a cost arm')
+            continue
+        native, half = pairs['native'], pairs['half']
+        for key in TRIPWIRE_KEYS[target]:
+            tripwire(result['failures'], f'{target} after half against after native {key}',
+                     native['after'][key], half['after'][key])
+            if key == 'sun_span_ms':
+                casters = [native[arm]['final_instances']['sun_casters'] for arm in ('before', 'after')]
+                tripwire(result['failures'], f'{target} native {key} per Sun caster', native['before'][key],
+                         native['after'][key], casters[1] / max(1, casters[0]))
+            else:
+                tripwire(result['failures'], f'{target} native {key}', native['before'][key], native['after'][key])
     args.evidence.mkdir(parents=True, exist_ok=True)
     write(args.evidence / 'cost.json', result)
     if result['failures']:
