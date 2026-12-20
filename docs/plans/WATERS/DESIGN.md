@@ -1081,6 +1081,13 @@ per invocation in the general sampler). This saves work even over a lake with on
 selection, chart sampling, bank continuation and bed support are unchanged. A live river or any join
 keeps the general sampler, as do the public declarations and independent map probes.
 
+A drawn triangle knows the body slot it has to match. A caustic ray or receiver column has only a
+position. Read the winning row and its body together there. That saves a second map search at up to
+406,467 ray nodes and 262,144 column texels per update. A missing winner still has no ownership. Use
+a safe table index when constructing its ignored row. The open sea and an isolated chart already know
+their only possible owner. They use the existing surface sampler directly. The refraction, projection,
+depth rungs, cadence, mean, blur, bed light and shafts all use the same samples as before.
+
 **The shore margin.** Waves wash ground above the still waterline, so the map names a body on its still water
 and on its **shore margin**: the ground that rises from its waterline to the profile's margin height above its
 level, reached from the still water by a path that never descends. A hollow beyond a ridge is therefore never

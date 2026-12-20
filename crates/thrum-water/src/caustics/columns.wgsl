@@ -7,6 +7,6 @@
     let bounds = caustic_draw.column_bounds;
     if bounds.z == 0.0 { return caustic_draw.outside_column; }
     let point = bounds.xy + clip.xy * (bounds.zw / 512.0);
-    let row = surface_pixel(point, caustic_slot(point));
+    let row = surface_at(point);
     return vec4(row.level, 0.0, 0.0, select(0.0, 1.0, row.owned));
 }

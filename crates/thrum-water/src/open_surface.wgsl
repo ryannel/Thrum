@@ -12,3 +12,7 @@ fn surface_pixel(point: vec2<f32>, slot: u32) -> SurfaceRow {
     return surface_vertex(point, slot);
 }
 fn is_basin(_slot: u32) -> bool { return false; }
+
+fn surface_at(point: vec2<f32>) -> SurfaceRow {
+    return surface_pixel(point, 0u);
+}

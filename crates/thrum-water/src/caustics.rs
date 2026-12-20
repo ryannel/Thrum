@@ -145,7 +145,7 @@ impl Caustics {
             &[wgpu::BindGroupEntry<'_>],
         ),
         first: usize,
-        (mapped, isolated_flow): (bool, bool),
+        isolated_flow: bool,
         (optics, projection): (Option<super::Optics>, CausticProjection),
     ) -> Result<Self, String> {
         let device = surface.device;
@@ -232,15 +232,7 @@ impl Caustics {
             }],
         });
         let source = format!(
-            "{source}\nconst HALF_RESOLUTION_START = {HALF_RESOLUTION_START}u;\nconst QUARTER_RESOLUTION_START = {QUARTER_RESOLUTION_START}u;\n{}\n{}",
-            if mapped {
-                "fn caustic_slot(point: vec2<f32>) -> u32 {
-                    let answer = map_sample(point);
-                    return select(answer.body + 1u, 1u, answer.body >= map.size_count_sea.z);
-                }"
-            } else {
-                "fn caustic_slot(_point: vec2<f32>) -> u32 { return 0u; }"
-            },
+            "{source}\nconst HALF_RESOLUTION_START = {HALF_RESOLUTION_START}u;\nconst QUARTER_RESOLUTION_START = {QUARTER_RESOLUTION_START}u;\n{}",
             concat!(
                 include_str!("caustics/frame.wgsl"),
                 include_str!("caustics/rungs.wgsl"),

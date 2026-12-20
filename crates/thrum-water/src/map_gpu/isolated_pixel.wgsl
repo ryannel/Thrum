@@ -32,3 +32,7 @@ fn surface_pixel(point: vec2<f32>, slot: u32) -> SurfaceRow {
     if !owned { row = MapRow(vec3(0.0), vec4(0.0)); }
     return flow_row(point, cell, row, 0u, owned, flow);
 }
+
+fn surface_at(point: vec2<f32>) -> SurfaceRow {
+    return surface_pixel(point, 1u);
+}

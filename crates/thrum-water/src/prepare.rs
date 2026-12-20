@@ -1639,7 +1639,7 @@ fn surface_pipelines(
                 &ordinary_source,
                 (layout, entries, bindings),
                 index,
-                (map.is_some(), map.and_then(MapGpu::isolated_flow).is_some()),
+                map.and_then(MapGpu::isolated_flow).is_some(),
                 (caustic_optics, projection),
             )
         })
@@ -2031,7 +2031,8 @@ fn shader_source(
                     source.push_str(include_str!("map_gpu/hollows_surface.wgsl"));
                     source.push_str(motion);
                     source.push_str(include_str!("map_gpu/hollows_surface_pixel.wgsl"));
-                } else if let Some(kind)=map.isolated_flow().filter(|_|flow){
+                }
+                if let Some(kind)=map.isolated_flow().filter(|_|flow && !has_hollows){
                     source.push_str(&kind.pixel());
                 } else {
                     source.push_str(include_str!("mapped_surface_pixel.wgsl"));

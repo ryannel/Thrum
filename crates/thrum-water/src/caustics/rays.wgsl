@@ -24,7 +24,7 @@ fn prepare_caustic_rays(
     let spacing = caustic_draw.window.z / f32(512u >> scale);
     let rest = caustic_rest(index - CAUSTIC_RAY_OFFSETS[scale], scale, spacing);
     let point = caustic_draw.window.xy + rest;
-    let row = surface_pixel(point, caustic_slot(point));
+    let row = surface_at(point);
     if !row.owned {
         prepared_caustic_rays[index] = vec4(0.0);
         return;
