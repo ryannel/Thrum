@@ -2399,7 +2399,7 @@
     {
       "id": "WP114",
       "name": "A match stays paused while any player's pausing modal is open, and plays on when the last one closes",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "Vampire Survivors' online co-op, which holds the level-up pause until every player has picked, and Unreal's list of pausers, where the game runs again when the list is empty. The swarm game's ENGINE-FEEDBACK E16 says what was met: a two-player night stood still for good after the first gift.",
       "items": [
         {
