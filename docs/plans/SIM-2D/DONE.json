@@ -830,7 +830,7 @@
           "ask": "Read the SDK's body code in crates/thrum. 1. Is every body's state, every pair's contact, a contact with the level included, and what sleeps held in the world that the digest, the undo journal, a recording and the world image cover, with no copy the SDK keeps beside it? 2. Does the SDK call thrum-sim2d's step, with no solver, index or contact code of its own? 3. Does a scene whose rules do not name the step do any body work in a tick? The answer must be no. 4. Are the public names the ones GAME-SDK's entry \"Rigid bodies in 2D\" gives, each differing only by a spelling the log records, and can a game use them without naming a solver type, an index or an engine crate? 5. Does anything wake an island on a mutable borrow of a body, with no call made on it? The answer must be no.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.1-check.log (14 bodies2d tests, bodies-2d retained, crowd-sdk retained); answers to the ask in docs/plans/SIM-2D/LOG.md, WP13 entry",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/current-1.log (14 bodies2d tests, bodies-2d retained, crowd-sdk retained); answers to the ask in docs/plans/SIM-2D/LOG.md, WP13 entry",
           "verdict": "",
           "review": ""
         },
