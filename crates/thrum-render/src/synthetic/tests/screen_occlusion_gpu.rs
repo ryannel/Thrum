@@ -212,7 +212,8 @@ fn screen_occlusion_gpu_off_creates_only_ordinary_resources() {
 }
 
 #[test]
-fn screen_occlusion_gpu_draws_contact_and_preserves_open_ground() {
+fn screen_occlusion_gpu_draws_contact_and_preserves_open_ground_with_screen_bounce_gpu() {
+    screen_bounce_gpu::verify_contacts();
     let Some(gpu) = portable("screen-space occlusion contact") else {
         return;
     };

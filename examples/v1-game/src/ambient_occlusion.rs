@@ -69,7 +69,8 @@ pub(crate) fn showcase_global_illumination(
     if value == "off" {
         return Ok(GlobalIlluminationRequest::Off);
     }
-    let refusal = || "global illumination must be off, screen:<reach> or probes:<reach> in metres".to_owned();
+    let refusal =
+        || "global illumination must be off, screen:<reach> or probes:<reach> in metres".to_owned();
     let (method, reach) = value.split_once(':').ok_or_else(refusal)?;
     let reach = reach
         .parse::<f32>()
@@ -165,8 +166,19 @@ mod occlusion_launch {
             showcase_global_illumination(Some("probes:8")).unwrap(),
             GlobalIlluminationRequest::Probes { reach: 8.0 }
         );
-        for input in ["screen", "screen:0", "screen:-1", "screen:NaN", "screen:inf", "rays:1", "on"] {
-            assert!(showcase_global_illumination(Some(input)).is_err(), "{input}");
+        for input in [
+            "screen",
+            "screen:0",
+            "screen:-1",
+            "screen:NaN",
+            "screen:inf",
+            "rays:1",
+            "on",
+        ] {
+            assert!(
+                showcase_global_illumination(Some(input)).is_err(),
+                "{input}"
+            );
         }
     }
 }

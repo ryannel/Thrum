@@ -7,7 +7,8 @@ use thrum_render::capabilities::{GlobalIlluminationRequest, GlobalIlluminationSe
 /// Refuse a request whose reach is not a positive finite distance.
 pub(super) fn check(request: GlobalIlluminationRequest) -> Result<(), GameError> {
     match request {
-        GlobalIlluminationRequest::Screen { reach } | GlobalIlluminationRequest::Probes { reach }
+        GlobalIlluminationRequest::Screen { reach }
+        | GlobalIlluminationRequest::Probes { reach }
             if !reach.is_finite() || reach <= 0.0 =>
         {
             Err(GameError::InvalidScene(format!(

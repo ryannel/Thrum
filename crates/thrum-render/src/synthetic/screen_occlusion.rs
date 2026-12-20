@@ -67,25 +67,6 @@ impl Stage {
     }
 }
 
-/// The occlusion gather with LIGHTING's bounce composed in. The occlusion
-/// text is unchanged for a scene that does not select the bounce.
-pub(crate) fn screen_bounce_source() -> String {
-    const SHARE: &str = "slice_occlusion += falloff * cosine * f32(countOneBits(mask & ~covered));";
-    const STORE: &str = "textureStore(gathered, texel, vec4(";
-    let mut source = Shader::ScreenOcclusion.source().into_owned();
-    assert_eq!(source.matches(SHARE).count(), 1, "one blocking share");
-    assert_eq!(source.matches(STORE).count(), 3, "three gather stores");
-    source = source.replace(
-        SHARE,
-        &format!(
-            "bounce_add(sample.zw, centre_delta, falloff, cosine, mask & ~covered);\n                {SHARE}"
-        ),
-    );
-    source = source.replace(STORE, "bounce_store(texel, vec4(");
-    source.push_str(crate::shaders::wgsl!("synthetic/screen_bounce.wgsl"));
-    source
-}
-
 pub(super) fn settings() -> QualitySettings {
     QualitySettings::new(vec![QualityKnob {
         name: QUALITY.into(),
@@ -856,23 +837,6 @@ impl OffscreenTarget {
     }
 }
 
-#[cfg(test)]
-impl Target {
-    /// The occlusion and bounce history sides the next light step reads.
-    pub(super) fn latest(
-        &self,
-        scene: &PreparedSynthetic,
-    ) -> (&wgpu::Texture, Option<&wgpu::Texture>) {
-        let side = 1 - scene.history.write_side();
-        (
-            self.history.values[side].texture(),
-            self.bounce
-                .as_ref()
-                .map(|bounce| bounce.history.values[side].texture()),
-        )
-    }
-}
-
 impl PreparedSynthetic {
     /// Requested and prepared global illumination, with any fallback reason (LIGHTING).
     pub fn global_illumination_selection(
@@ -937,6 +901,21 @@ impl SceneContext<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    impl Target {
+        /// The occlusion and bounce history sides the next light step reads.
+        pub(in crate::synthetic) fn latest(
+            &self,
+            scene: &PreparedSynthetic,
+        ) -> (&wgpu::Texture, Option<&wgpu::Texture>) {
+            let side = 1 - scene.history.write_side();
+            (
+                self.history.values[side].texture(),
+                self.bounce
+                    .as_ref()
+                    .map(|bounce| bounce.history.values[side].texture()),
+            )
+        }
+    }
 
     #[test]
     fn ambient_occlusion_selection_quality_declares_all_tiers_and_keeps_history() {

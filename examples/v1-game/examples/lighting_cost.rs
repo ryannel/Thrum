@@ -16,12 +16,10 @@ fn main() -> Result<(), String> {
     pollster::block_on(measure())
 }
 
-/// The named passes the record keeps; `THRUM_LIGHTING_COST_PASSES=all` keeps every pass
+/// The named passes the record keeps; `--all` keeps every pass
 /// for an investigation of the timed span.
 fn timed(name: &str) -> bool {
-    std::env::var("THRUM_LIGHTING_COST_PASSES").as_deref() == Ok("all")
-        || name.starts_with("screen-space ")
-        || name == "synthetic forward opaque"
+    name.starts_with("screen-space ") || name == "synthetic forward opaque"
 }
 
 #[expect(
@@ -32,6 +30,9 @@ async fn measure() -> Result<(), String> {
     let path = std::env::args_os()
         .nth(1)
         .ok_or("expected a parameter file")?;
+    let all = std::env::args_os()
+        .nth(2)
+        .is_some_and(|flag| flag == "--all");
     let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
     let mut controls = GameControls::new().map_err(|error| error.to_string())?;
     let report = controls
@@ -114,7 +115,7 @@ async fn measure() -> Result<(), String> {
                 let pass_ns: BTreeMap<_, _> = timings
                     .passes()
                     .iter()
-                    .filter(|pass| timed(&pass.name))
+                    .filter(|pass| all || timed(&pass.name))
                     .map(|pass| (pass.name.to_string(), pass.nanoseconds))
                     .collect();
                 frames.push(serde_json::json!({

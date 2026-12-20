@@ -169,6 +169,15 @@ impl BrowserScene {
         )
     }
 
+    /// The prepared scene's global illumination selection, as the native observer reports it,
+    /// or `None` before a scene is prepared.
+    pub fn global_illumination_info(&self) -> String {
+        format!(
+            "{:?}",
+            self.page.game.observe_global_illumination().selection()
+        )
+    }
+
     /// Current content generation and every fresh refusal, for the page's live status.
     pub fn report(&mut self) -> String {
         if let Some(fault) = self.page.shell.graphics_fault() {

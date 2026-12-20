@@ -73,7 +73,6 @@ mod scene_graph;
 pub(crate) mod scene_source;
 mod screen_occlusion;
 pub(crate) use screen_occlusion::Stage as ScreenOcclusionStage;
-pub(crate) use screen_occlusion::screen_bounce_source;
 /// Number of frames used to settle screen-space ambient occlusion.
 pub const SCREEN_OCCLUSION_SETTLE_FRAMES: u32 = screen_occlusion::SETTLE;
 pub(crate) mod secondary;

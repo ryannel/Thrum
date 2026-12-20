@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "ATMOSPHERE:WP14",
         "ATMOSPHERE:WP23"
@@ -59,8 +59,8 @@
           "check": "python3 .orchestrate/evidence/LIGHTING/WP1/check.py cost mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/cost-mac-metal.json",
           "verdict": "",
           "review": ""
         },
@@ -70,8 +70,8 @@
           "check": "python3 .orchestrate/evidence/LIGHTING/WP1/check.py cost chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/cost-chrome-webgpu.json",
           "verdict": "",
           "review": ""
         }

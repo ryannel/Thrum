@@ -99,7 +99,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let texel = vec2<i32>(id.xy);
     let depth = textureLoad(linear_depth, texel, 0).xy;
     if depth.x == 0.0 {
-        textureStore(gathered, texel, vec4(1.0, 0.0, 0.0, 0.0));
+        store_contact(texel, vec4(1.0, 0.0, 0.0, 0.0));
         return;
     }
     let pixel = vec2<f32>(ambient_sample_pixel(texel, frame)) + 0.5;
@@ -121,7 +121,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     // terrain does not acquire a line as it moves through the sampling grid.
     let resolved_radius = 1.0 - smoothstep(frame.radius / 5.0, frame.radius / 2.0, perspective_size);
     if resolved_radius == 0.0 {
-        textureStore(gathered, texel, vec4(1.0, depth.y, oct_encode(normal)));
+        store_contact(texel, vec4(1.0, depth.y, oct_encode(normal)));
         return;
     }
     let undersampled = smoothstep(frame.radius / 18.0, frame.radius / 8.0, perspective_size);
@@ -189,6 +189,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
                 let mask = sectors((back_angle + HALF_PI) * (16.0 / PI), (front_angle + HALF_PI) * (16.0 / PI));
                 let slice_cosine = plane_normal * cos(front_angle) + facing * sin(front_angle);
                 let cosine = max(0.0, mix(slice_cosine, height / max(span, 1e-5), undersampled));
+                sample_contact(sample.zw, centre_delta, falloff, cosine, mask & ~covered);
                 slice_occlusion += falloff * cosine * f32(countOneBits(mask & ~covered));
                 covered |= mask;
             }
@@ -204,7 +205,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
         smoothstep(frame.radius / 64.0, frame.radius / 24.0, perspective_size));
     let visibility = 1.0 - min(0.72, contact_strength * obscurance / f32(slices))
         * reliable_tangent * resolved_radius * smoothstep(0.0, 16.0, edge_distance);
-    textureStore(gathered, texel, vec4(visibility, depth.y, oct_encode(normal)));
+    store_contact(texel, vec4(visibility, depth.y, oct_encode(normal)));
 }
 
 @compute @workgroup_size(8, 8)

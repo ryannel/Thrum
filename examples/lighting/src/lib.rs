@@ -33,33 +33,6 @@ pub enum Indirect {
     Screen,
 }
 
-impl Indirect {
-    /// `off` or `screen`, from `THRUM_LIGHTING_GI` on the Mac or `?gi=` in a browser.
-    /// Screen when neither names one.
-    ///
-    /// # Errors
-    /// Any other value.
-    pub fn selected() -> Result<Self, String> {
-        #[cfg(target_arch = "wasm32")]
-        let value = thrum_app::sky::browser_query_param("gi");
-        #[cfg(not(target_arch = "wasm32"))]
-        let value = std::env::var("THRUM_LIGHTING_GI").ok();
-        match value.as_deref() {
-            None | Some("screen") => Ok(Self::Screen),
-            Some("off") => Ok(Self::Off),
-            Some(other) => Err(format!("indirect light must be off or screen, not {other}")),
-        }
-    }
-}
-
-/// Build the scene with the indirect light the launch selects.
-///
-/// # Errors
-/// Returns invalid control declarations, scene data or cooked placements.
-pub fn build() -> Result<SkyGame, Box<dyn Error>> {
-    build_with(Indirect::selected()?)
-}
-
 /// Build the scene with `indirect`.
 ///
 /// # Errors
@@ -94,10 +67,20 @@ pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
         .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
         .default(245.0)
         .add()?;
+    let distance = controls
+        .slider("block.distance", "Block travel", 0.0..=4.5)
+        .default(4.5)
+        .add()?;
+    let mover = mover::Mover::default();
+    let travel = mover.distance.clone();
     let game = SkyGame::new(
         controls,
         camera([0.0, 1.7, 15.0], 0.0, 6.0),
         move |c, sky| {
+            travel.store(
+                c.get(distance).to_bits(),
+                std::sync::atomic::Ordering::Relaxed,
+            );
             sky.camera = camera([c.get(x), c.get(y), c.get(z)], c.get(yaw), c.get(pitch));
             sky.sun_elevation_degrees = c.get(elevation);
             sky.sun_azimuth_degrees = c.get(azimuth);
@@ -118,9 +101,7 @@ pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
     })?;
     Ok(game
         .with_meshes(placements())?
-        .with_contribution(Box::new(mover::Mover::default()), || {
-            ContentStatus::Drawn(1)
-        }))
+        .with_contribution(Box::new(mover), || ContentStatus::Drawn(1)))
 }
 
 /// A camera at `eye`, turned `yaw` degrees right of north and looking `pitch` degrees down.

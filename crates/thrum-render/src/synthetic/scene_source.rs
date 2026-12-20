@@ -451,34 +451,17 @@ fn compose_bounce(
     ambient: bool,
     occlusion: Option<AmbientOcclusionMethod>,
 ) -> String {
-    const COLOUR: &str = "    let indirect = indirect_radiance(surface_base,metalness,roughness,n,v,surface_ao,input.world_position,input.position);\n";
-    const AMBIENT: &str = "    let indirect = response.indirect;\n";
-    const BOUNCE: &str = " + screen_bounce_light(input, surface_base, metalness, surface_ao);\n";
-    let hook = if ambient { AMBIENT } else { COLOUR };
-    assert_eq!(
-        source.matches(hook).count(),
-        1,
-        "one indirect term in the light step"
-    );
-    source = source.replace(hook, &format!("{}{BOUNCE}", hook.trim_end_matches(";\n")));
     if !ambient {
         source.push('\n');
         source.push_str(wgsl!("synthetic/raytrace/ambient_common.wgsl"));
     }
     source.push('\n');
-    let read = wgsl!("synthetic/forward/screen_bounce.wgsl");
     if occlusion == Some(AmbientOcclusionMethod::ScreenSpace) {
-        // The bounce and the occlusion come from one gather and share its frame.
-        const FRAME: &str = "@group(1) @binding(33) var<uniform> bounce_frame: AmbientFrame;\n";
-        assert_eq!(read.matches(FRAME).count(), 1);
-        source.push_str(
-            &read
-                .replace(FRAME, "")
-                .replace("bounce_frame", "ambient_frame"),
-        );
+        source.push_str("fn contact_frame() -> AmbientFrame { return ambient_frame; }\n");
     } else {
-        source.push_str(read);
+        source.push_str("@group(1) @binding(33) var<uniform> bounce_frame: AmbientFrame;\nfn contact_frame() -> AmbientFrame { return bounce_frame; }\n");
     }
+    source.push_str(wgsl!("synthetic/forward/screen_bounce.wgsl"));
     source
 }
 
@@ -486,7 +469,25 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     let atmosphere = variant.atmosphere.present();
     let air_shadow = variant.atmosphere.air_shadow();
     let ambient = variant.occlusion.is_some();
-    let surface = surface_source(ambient, variant.sun_path.map(|_| variant.shadows));
+    let path = variant.sun_path.map(|_| variant.shadows);
+    let surface = if variant.bounce {
+        macro_rules! bounced {
+            ($store:ident) => {
+                match path {
+                    None => wgsl!(@opaque_forward dry, wgsl!(@bytes "synthetic/forward/default_sun.wgsl"), $store),
+                    Some(SunShadows::Disabled) => wgsl!(@opaque_forward wet, wgsl!(@bytes "synthetic/forward/water_sun_unshadowed.wgsl"), $store),
+                    Some(SunShadows::Enabled) => wgsl!(@opaque_forward wet, wgsl!(@bytes "synthetic/forward/water_sun.wgsl"), $store),
+                }
+            };
+        }
+        if ambient {
+            bounced!(contact)
+        } else {
+            bounced!(lit)
+        }
+    } else {
+        surface_source(ambient, path)
+    };
     let source = if matches!(
         variant.atmosphere,
         crate::shaders::AtmosphereVariant::ViewVolume
@@ -505,7 +506,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             crate::atmosphere::gpu::view_volume::aerial_source(),
         );
         compose_aerial(true, &aerial, surface, variant.lighting)
-    } else if variant.sun_path.is_none() && variant.lighting == Lighting::Clear {
+    } else if !variant.bounce && variant.sun_path.is_none() && variant.lighting == Lighting::Clear {
         compose(atmosphere, air_shadow, ambient)
     } else {
         compose_aerial(

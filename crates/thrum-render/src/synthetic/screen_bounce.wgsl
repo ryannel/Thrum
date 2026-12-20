@@ -21,7 +21,7 @@ fn bounce_point(at: vec2<i32>) -> vec3<f32> {
 // One blocking sector's share of the horizon. The blocker's radiance is the
 // frame's lit opaque colour at the sample, divided by the storage scale it was
 // written with. A blocker that faces away from the receiver adds darkness.
-fn bounce_add(position: vec2<f32>, delta: vec3<f32>, falloff: f32, cosine: f32, sectors: u32) {
+fn sample_contact(position: vec2<f32>, delta: vec3<f32>, falloff: f32, cosine: f32, sectors: u32) {
     // Weighted in a different order from the occlusion's own sum, so the
     // compiler keeps that sum's arithmetic exactly as it is without the bounce.
     let share = f32(countOneBits(sectors)) * (cosine * falloff);
@@ -48,7 +48,7 @@ fn bounce_add(position: vec2<f32>, delta: vec3<f32>, falloff: f32, cosine: f32, 
 
 // The blocked directions' light, already weighted by how much the occlusion
 // value removes: the light step adds it where the far field was taken away.
-fn bounce_store(texel: vec2<i32>, value: vec4<f32>) {
+fn store_contact(texel: vec2<i32>, value: vec4<f32>) {
     textureStore(gathered, texel, value);
     var light = vec3(0.0);
     if bounce_weight > 0.0 {

@@ -138,14 +138,21 @@ macro_rules! wgsl {
     (@sun_path_opaque_forward $sun:expr, ambient) => {
         $crate::shaders::wgsl!(@opaque_forward wet, $sun, ambient)
     };
-    (@opaque_indirect colour) => {
-        "    let indirect = indirect_radiance(surface_base,metalness,roughness,n,v,surface_ao,input.world_position,input.position);\n"
+    (@opaque_indirect colour) => { $crate::shaders::wgsl!(@indirect colour, "") };
+    (@opaque_indirect ambient) => { $crate::shaders::wgsl!(@indirect ambient, "") };
+    (@opaque_indirect lit) => { $crate::shaders::wgsl!(@indirect colour, " + screen_bounce_light(input, surface_base, metalness, surface_ao)") };
+    (@opaque_indirect contact) => { $crate::shaders::wgsl!(@indirect ambient, " + screen_bounce_light(input, surface_base, metalness, surface_ao)") };
+    (@opaque_output lit) => { $crate::shaders::wgsl!(@opaque_output colour) };
+    (@opaque_output contact) => { $crate::shaders::wgsl!(@opaque_output ambient) };
+    (@indirect colour, $extra:literal) => {
+        concat!(
+        "    let indirect = indirect_radiance(surface_base,metalness,roughness,n,v,surface_ao,input.world_position,input.position)", $extra, ";\n")
     };
-    (@opaque_indirect ambient) => {
+    (@indirect ambient, $extra:literal) => {
+        concat!(
         "    let contact = ambient_contact(input);
     let response = ambient_indirect(surface_base,metalness,roughness,n,v,surface_ao,input.world_position,input.position,contact);
-    let indirect = response.indirect;
-"
+    let indirect = response.indirect", $extra, ";\n")
     };
     (@opaque_output colour) => {
         "    return vec4(clamp(aerial*scene_storage_scale(),vec3(0.0),vec3(MAX_FINITE_HALF)),1.0);\n"
@@ -601,8 +608,14 @@ shader_catalog! {
     ScreenOcclusion => concat!(
         wgsl!("synthetic/raytrace/ambient_common.wgsl"),
         wgsl!("synthetic/screen_occlusion.wgsl"),
+        "fn sample_contact(position: vec2<f32>, delta: vec3<f32>, falloff: f32, cosine: f32, sectors: u32) {}
+         fn store_contact(texel: vec2<i32>, value: vec4<f32>) { textureStore(gathered, texel, value); }",
     );
-    ScreenBounce => crate::synthetic::screen_bounce_source();
+    ScreenBounce => concat!(
+        wgsl!("synthetic/raytrace/ambient_common.wgsl"),
+        wgsl!("synthetic/screen_occlusion.wgsl"),
+        wgsl!("synthetic/screen_bounce.wgsl"),
+    );
     CopyMarker => wgsl!("synthetic/readback/copy_marker.wgsl");
     Visibility => visibility_source();
     Pyramid => concat!(

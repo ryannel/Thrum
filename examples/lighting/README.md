@@ -22,3 +22,18 @@ python3 examples/lighting/package_inspection.py tmp/lighting/run tmp/lighting/re
 The driver renders 1920×1080 T2 submissions: four views at noon and at a low Sun with the bounce off and
 on, each after 40 settling frames, and a realtime walk past the red wall that turns away from it. The packet
 holds lossless PNGs, off|on pairs, native-size crops and a lossless movie with submitted frame spacing.
+
+## Chrome and cost records
+
+Run `node examples/lighting/chrome.mjs tmp/lighting/web` under the Chrome lock. Use
+`python3 examples/lighting/package_inspection.py tmp/lighting/web tmp/lighting/web-review` for the
+same comparisons as on Metal. The fixed views hold the moving block at its midpoint. The realtime
+walk restores full travel.
+
+Build the proving ground's release example `lighting_cost` and run
+`python3 scripts/lighting_cost.py record mac-metal --valley STORE --exit EXIT_STORE` under the GPU lock.
+The executable also accepts `--all` after the parameter file to report every timed pass.
+For Chrome, use the proving ground's web build and a pinned exit route with a held camera.
+Run `python3 scripts/lighting_browser_cost.py --web WEB --exit-source SOURCE --exit-route ROUTE --output RUN`
+under the Chrome lock. Keep RUN/record.json as cost-chrome-webgpu.json with the investigations
+of any changes over 25% beside it. Both targets use the same check in scripts/lighting_cost.py.

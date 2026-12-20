@@ -21,6 +21,21 @@ fn main() {
     }
     thrum_app::sky::run(
         thrum_app::Config::new("lighting-scene", "Lighting courtyard"),
-        || lighting_scene::build().map_err(thrum_app::sky::SkyBuildError::Scene),
+        || {
+            #[cfg(target_arch = "wasm32")]
+            let value = thrum_app::sky::browser_query_param("gi");
+            #[cfg(not(target_arch = "wasm32"))]
+            let value = std::env::var("THRUM_LIGHTING_GI").ok();
+            let mode = match value.as_deref() {
+                Some("off") => lighting_scene::Indirect::Off,
+                Some("screen") | None => lighting_scene::Indirect::Screen,
+                _ => {
+                    return Err(thrum_app::sky::SkyBuildError::Scene(
+                        "expected off or screen".into(),
+                    ));
+                }
+            };
+            lighting_scene::build_with(mode).map_err(thrum_app::sky::SkyBuildError::Scene)
+        },
     );
 }

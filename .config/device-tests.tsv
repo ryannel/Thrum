@@ -1794,6 +1794,10 @@ thrum-render	binding::tests::a_device_accepts_a_layout_of_every_portable_kind	de
 thrum-render	binding::tests::each_constructor_gives_the_literal_it_replaces	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/binding/tests.rs
 thrum-render	binding::tests::stage_bindings_count_each_stage_an_entry_is_visible_in	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/binding/tests.rs
 thrum-render	capabilities::ambient_occlusion_selection::resolves_one_method_at_the_requested_radius	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities.rs
+thrum-render	capabilities::global_illumination_selection::a_reach_that_is_not_a_positive_finite_distance_is_refused	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities.rs
+thrum-render	capabilities::global_illumination_selection::probes_resolve_to_screen_with_the_admission_reason_until_a_ray_provider_exists	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities.rs
+thrum-render	capabilities::global_illumination_selection::screen_resolves_to_screen_on_both_mac_recipes_and_the_portable_recipe	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities.rs
+thrum-render	capabilities::global_illumination_selection::off_resolves_to_nothing_on_every_admission	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities.rs
 thrum-render	capabilities::hardware::tests::required_and_preferred_missing_features_or_limits	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities/hardware.rs
 thrum-render	capabilities::recipe::tests::recipe_requires_known_backend_facts_and_explicit_request	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities/recipe.rs
 thrum-render	contribution::cascade_tests::lateral_width_reads_the_narrower_orthographic_axis	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/contribution.rs
@@ -2102,7 +2106,7 @@ thrum-render	synthetic::tests::motion::metal_static_jitter_is_zero_at_every_texe
 thrum-render	synthetic::tests::photometric_pack_preserves_units_and_counts_presentation_clamps	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic.rs
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/tests/screen_occlusion_gpu.rs
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_does_not_fill_the_depth_behind_a_thin_post	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/tests/screen_occlusion_gpu.rs
-thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_draws_contact_and_preserves_open_ground	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/tests/screen_occlusion_gpu.rs
+thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_draws_contact_and_preserves_open_ground_with_screen_bounce_gpu	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/tests/screen_occlusion_gpu.rs
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_history_publishes_only_on_submit_and_clears_by_settle_length	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/tests/screen_occlusion_gpu.rs
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_leaves_direct_sun_bytes_equal	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/tests/screen_occlusion_gpu.rs
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_off_creates_only_ordinary_resources	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/tests/screen_occlusion_gpu.rs
@@ -2856,6 +2860,7 @@ thrum-water::it	swash_gpu::submitted_depth_waterline_matches_the_cpu_wave_at_dis
 thrum-water::wetness_gpu	mapped_shores_use_the_water_maps_ownership_on_metal	device	workspace	crates/thrum-water/tests/wetness_gpu.rs
 thrum-water::wetness_gpu	wetness_tracks_model_at_scattered_points	device	workspace	crates/thrum-water/tests/wetness_gpu.rs
 v1-game	ambient_occlusion::occlusion_launch::showcase_uses_one_default_and_checks_proving_overrides	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/ambient_occlusion.rs
+v1-game	ambient_occlusion::occlusion_launch::global_illumination_defaults_off_and_checks_proving_requests	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/ambient_occlusion.rs
 v1-game	camera::route::tests::native_cloud_capture_admits_ten_second_motion_without_widening_the_browser_route	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/camera/route/tests.rs
 v1-game	camera::route::tests::native_cloud_capture_prepares_an_opening_pose_outside_the_interactive_limits	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/camera/route/tests.rs
 v1-game	camera::route::tests::refusals	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/camera/route/tests.rs

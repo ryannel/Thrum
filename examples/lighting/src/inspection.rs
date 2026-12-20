@@ -53,7 +53,7 @@ pub(super) fn run(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
         let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
         let warm_until = Instant::now() + Duration::from_secs(3);
         while Instant::now() < warm_until {
-            scene.step()?;
+            scene.step_at(Duration::ZERO)?;
             wait(&device)?;
             while scene.completed()?.is_some() {}
         }
@@ -106,16 +106,18 @@ fn frame(scene: &mut Scene, device: &wgpu::Device) -> Result<SubmittedImage, Str
 }
 
 fn submitted(
+    time: &mut Duration,
     scene: &mut Scene,
     device: &wgpu::Device,
 ) -> Result<SubmittedImage, Box<dyn std::error::Error>> {
     let deadline = Instant::now() + WAIT;
-    while !scene.step()?.submitted {
+    while !scene.step_at(*time)?.submitted {
         if Instant::now() >= deadline {
             return Err("fixed frame was not submitted".into());
         }
         std::thread::sleep(Duration::from_millis(2));
     }
+    *time += Duration::from_secs_f64(1.0 / 60.0);
     Ok(frame(scene, device)?)
 }
 
@@ -123,7 +125,7 @@ fn pose(view: &(&str, [f32; 3], f32, f32), hour: &(&str, f32, f32)) -> String {
     let (_, [x, y, z], yaw, pitch) = *view;
     let (_, elevation, azimuth) = *hour;
     format!(
-        r#"{{"camera.x":{x},"camera.y":{y},"camera.z":{z},"camera.yaw":{yaw},"camera.pitch":{pitch},"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
+        r#"{{"block.distance":0,"camera.x":{x},"camera.y":{y},"camera.z":{z},"camera.yaw":{yaw},"camera.pitch":{pitch},"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
     )
 }
 
@@ -134,15 +136,16 @@ fn fixed(
 ) -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir(output)?;
     let mut timestamps = ledger(output)?;
+    let mut time = Duration::from_secs(3);
     let mut index = 0;
     for hour in &HOURS {
         for view in &VIEWS {
             scene.parameters(&pose(view, hour))?;
             for _ in 0..SETTLE {
-                let image = submitted(scene, device)?;
+                let image = submitted(&mut time, scene, device)?;
                 scene.recycle(image);
             }
-            let image = submitted(scene, device)?;
+            let image = submitted(&mut time, scene, device)?;
             save(
                 &image,
                 output,
@@ -176,12 +179,13 @@ fn realtime(
         let z = 7.0 - 11.0 * smooth(walk);
         let yaw = 35.0 - 125.0 * smooth(turn);
         format!(
-            r#"{{"camera.x":-2.0,"camera.y":1.7,"camera.z":{z},"camera.yaw":{yaw},"camera.pitch":12,"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
+            r#"{{"block.distance":4.5,"camera.x":-2.0,"camera.y":1.7,"camera.z":{z},"camera.yaw":{yaw},"camera.pitch":12,"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
         )
     };
     scene.parameters(&at(0.0))?;
     for _ in 0..SETTLE {
-        let image = submitted(scene, device)?;
+        scene.step()?;
+        let image = frame(scene, device)?;
         scene.recycle(image);
     }
     let mut clock = OpportunityClock::new(Instant::now(), 30, Timebase::Elapsed)?;

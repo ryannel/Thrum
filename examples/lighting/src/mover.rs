@@ -1,17 +1,22 @@
 //! A block that walks the courtyard on the presentation clock, so a capture can show
 //! whether the shade it leaves holds without a trail.
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+};
 use thrum_render::binding;
 use thrum_render::contribution::{
     ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
 };
 
 /// The block's path: along the courtyard's floor at x = 1.6, z = 1.5 +- 4.5.
-fn position(seconds: f32) -> [f32; 3] {
-    [1.6, 0.0, 1.5 + 4.5 * (seconds * 0.45).sin()]
+fn position(seconds: f32, distance: f32) -> [f32; 3] {
+    [1.6, 0.0, 1.5 + distance * (seconds * 0.45).sin()]
 }
 
 #[derive(Default)]
 pub(super) struct Mover {
+    pub(super) distance: Arc<AtomicU32>,
     main: Option<wgpu::RenderPipeline>,
     group: Option<(wgpu::BindGroup, wgpu::Buffer)>,
     queue: Option<wgpu::Queue>,
@@ -62,7 +67,10 @@ impl SceneContribution for Mover {
         };
         let seconds = (frame.time.tick as f32 - 1.0 + frame.time.display_phase).max(0.0)
             * frame.time.tick_duration.as_secs_f32();
-        let now = position(seconds);
+        let now = position(
+            seconds,
+            f32::from_bits(self.distance.load(Ordering::Relaxed)),
+        );
         let previous = self.previous.unwrap_or(now);
         self.previous = Some(now);
         queue.write_buffer(

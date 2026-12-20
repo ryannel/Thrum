@@ -177,42 +177,14 @@ impl<'a> Draw<'a> {
 
     /// The bytes of a texture the next light step reads.
     fn texture_bytes(&self, texture: &wgpu::Texture) -> Vec<u8> {
-        let [width, height] = [texture.width(), texture.height()];
-        let texel = texture.format().block_copy_size(None).unwrap();
-        let row = (width * texel).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let buffer = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("bounce test readback"),
-            size: u64::from(row * height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut encoder = self
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        encoder.copy_texture_to_buffer(
-            texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(row),
-                    rows_per_image: Some(height),
-                },
-            },
-            texture.size(),
-        );
-        let index = self.gpu.queue.submit([encoder.finish()]);
-        buffer
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, |result| result.unwrap());
-        self.wait(index);
-        let bytes = buffer.slice(..).get_mapped_range().unwrap().to_vec();
-        bytes
-            .chunks(row as usize)
-            .flat_map(|line| line[..(width * texel) as usize].to_vec())
-            .collect()
+        use thrum_test_support::readback::{Mip, texture as read_texture};
+        read_texture(
+            &self.gpu.device,
+            &self.gpu.queue,
+            texture,
+            Mip::level(0),
+            ..,
+        )
     }
 
     fn occlusion_history(&self) -> Vec<u8> {
@@ -297,7 +269,6 @@ fn count(calls: &[String], name: &str) -> usize {
     calls.iter().filter(|event| event.starts_with(name)).count()
 }
 
-#[test]
 fn screen_bounce_gpu_off_creates_nothing_of_this_module_and_draws_the_same_bytes() {
     let Some(gpu) = portable("bounce off creation events") else {
         return;
@@ -345,7 +316,6 @@ fn screen_bounce_gpu_off_creates_nothing_of_this_module_and_draws_the_same_bytes
     assert_eq!(off.settled(), plain.settled());
 }
 
-#[test]
 fn screen_bounce_gpu_red_wall_tints_its_shade_and_open_floor_holds() {
     let Some(gpu) = portable("bounce colour beside a sunlit wall") else {
         return;
@@ -383,7 +353,6 @@ fn screen_bounce_gpu_red_wall_tints_its_shade_and_open_floor_holds() {
     }
 }
 
-#[test]
 fn screen_bounce_gpu_leaves_the_occlusion_value_the_light_step_reads() {
     let Some(gpu) = portable("bounce leaves occlusion") else {
         return;
@@ -421,7 +390,6 @@ fn screen_bounce_gpu_leaves_the_occlusion_value_the_light_step_reads() {
     );
 }
 
-#[test]
 fn screen_bounce_gpu_reads_no_earlier_frame_after_a_camera_cut() {
     let Some(gpu) = portable("bounce after a camera cut") else {
         return;
@@ -446,7 +414,6 @@ fn screen_bounce_gpu_reads_no_earlier_frame_after_a_camera_cut() {
     assert_eq!(rgb(&view, &again, beside()), rgb(&view, &settled, beside()));
 }
 
-#[test]
 fn screen_bounce_gpu_serves_alone_without_occlusion_and_beside_traced_occlusion() {
     let Some(portable) = portable("bounce without screen occlusion") else {
         return;
@@ -515,7 +482,6 @@ fn moved(step: u32) -> SyntheticView {
     .unwrap()
 }
 
-#[test]
 fn screen_bounce_gpu_holds_its_tint_while_the_camera_moves() {
     let Some(gpu) = portable("bounce while the camera moves") else {
         return;
@@ -545,4 +511,13 @@ fn screen_bounce_gpu_holds_its_tint_while_the_camera_moves() {
         redness(on_beside) >= redness(off_beside) + 3,
         "the tint stays on the floor while the camera moves"
     );
+}
+
+pub(super) fn verify_contacts() {
+    screen_bounce_gpu_off_creates_nothing_of_this_module_and_draws_the_same_bytes();
+    screen_bounce_gpu_red_wall_tints_its_shade_and_open_floor_holds();
+    screen_bounce_gpu_leaves_the_occlusion_value_the_light_step_reads();
+    screen_bounce_gpu_reads_no_earlier_frame_after_a_camera_cut();
+    screen_bounce_gpu_serves_alone_without_occlusion_and_beside_traced_occlusion();
+    screen_bounce_gpu_holds_its_tint_while_the_camera_moves();
 }
