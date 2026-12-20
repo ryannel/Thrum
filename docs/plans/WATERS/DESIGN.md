@@ -1073,6 +1073,14 @@ a shoreline travels up the ground and a neighbouring hollow floods only when the
 chart's stage raises its own level and leaves its current as prepared, a declared approximation; its ends follow
 the bodies they join.
 
+**Which chart rows a sample needs.** A chart reads its own row and the underlying rows of any bodies
+it joins. The prepared map fixes those dependencies. A change of stage, wind, gains or wet area cannot
+add a join. For a steady map with no joins the surface, query, surf cache and foam compile the same
+map function with the join call omitted. The compiler can discard the 16 earlier rows (512 private bytes
+per invocation in the general sampler). This saves work even over a lake with one body. The order of
+selection, chart sampling, bank continuation and bed support are unchanged. A live river or any join
+keeps the general sampler, as do the public declarations and independent map probes.
+
 **The shore margin.** Waves wash ground above the still waterline, so the map names a body on its still water
 and on its **shore margin**: the ground that rises from its waterline to the profile's margin height above its
 level, reached from the still water by a path that never descends. A hollow beyond a ridge is therefore never

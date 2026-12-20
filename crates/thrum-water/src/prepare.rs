@@ -2013,7 +2013,7 @@ fn shader_source(
         map.map_or_else(
             || include_str!("open_surface.wgsl").to_owned(),
             |map| {
-                let mut source = map.source(3)
+                let mut source = map.sampling_source(3)
                     + include_str!("mapped_surface.wgsl")
                     + if flow { include_str!("flow/surface_row.wgsl") } else { include_str!("map_gpu/surface_row.wgsl") }
                     + "        owned, swash, loss, loss_without_long, row.water.yz, map_wave_track(point, body, row.water.yz)"

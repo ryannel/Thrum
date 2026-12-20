@@ -220,7 +220,7 @@ impl Cache {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = Self::compute_source(measure_work, map.source(0), surf.has_joins());
+        let source = Self::compute_source(measure_work, map.sampling_source(0), surf.has_joins());
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(source.into()),

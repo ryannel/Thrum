@@ -1,6 +1,7 @@
 use super::{Budget, Contact, Report, Whitewater, Witness};
 use crate::{
     column::{COMPONENT_LIMIT, Component},
+    map_gpu::declarations_at,
     surf::SurfGpu,
 };
 use bytemuck::{Pod, Zeroable};
@@ -430,7 +431,7 @@ impl Foam {
                 "var<storage, read> foam_stocks",
                 "var<storage, read_write> foam_stocks",
             )
-            + &map.map_or_else(|| crate::map_gpu::declarations_at(0), |map| map.source(0))
+            + &map.map_or_else(|| declarations_at(0), |map| map.sampling_source(0))
             + &crate::interaction::Interaction::sample_source(0, 7, 8, wake)
             + &crate::flow::carriage_source(flow.is_some())
             + &shore

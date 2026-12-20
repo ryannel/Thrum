@@ -566,7 +566,13 @@ pub fn declarations() -> String {
 
 /// Map shader declarations with the specified resource group.
 pub fn declarations_at(group: u32) -> String {
-    map_source(group, false, false, false, BankSource::Ordinary)
+    map_source(
+        group,
+        false,
+        ChartSource::Steady,
+        false,
+        BankSource::Ordinary,
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -575,7 +581,21 @@ enum BankSource {
     Brink,
 }
 
-fn map_source(group: u32, hollows: bool, rivers: bool, flow: bool, bank: BankSource) -> String {
+#[derive(Clone, Copy)]
+enum ChartSource {
+    Independent,
+    Steady,
+    River,
+}
+
+fn map_source(
+    group: u32,
+    hollows: bool,
+    charts: ChartSource,
+    flow: bool,
+    bank: BankSource,
+) -> String {
+    let rivers = matches!(charts, ChartSource::River);
     let sample_hollows = if hollows {
         "    let local = hollows_sample(point);\n    if local.has_bed { return local; }\n"
     } else {
@@ -598,10 +618,10 @@ fn map_source(group: u32, hollows: bool, rivers: bool, flow: bool, bank: BankSou
     } else {
         include_str!("map_gpu/steady_cell_coordinates.wgsl")
     };
-    let chart_join = if rivers {
-        "river_chart_row(point, body, row, rows)"
-    } else {
-        "chart_row(point, body, row, rows)"
+    let chart_join = match charts {
+        ChartSource::Independent => "row",
+        ChartSource::Steady => "chart_row(point, body, row, rows)",
+        ChartSource::River => "river_chart_row(point, body, row, rows)",
     };
     let (before, after) = include_str!("map_gpu/chart_body_join.wgsl")
         .split_once("chart_row(point, body, row, rows)")
@@ -895,18 +915,33 @@ impl MapGpu {
 
     /// Map shader declarations specialized to the products that were prepared.
     pub fn source(&self, group: u32) -> String {
+        let charts = if self.has_rivers() {
+            ChartSource::River
+        } else {
+            ChartSource::Steady
+        };
+        self.source_for(group, charts)
+    }
+
+    /// The prepared graph fixes chart joins for its lifetime. Without
+    /// any, map_body never reads an earlier row. Leave the call out of
+    /// the shader so the compiler can drop the 16 per-invocation rows.
+    /// Keep public declarations and probes on the general implementation.
+    pub(super) fn sampling_source(&self, group: u32) -> String {
+        if self.has_rivers() || self.record.bodies.iter().any(|b| b.layers[3] != 0) {
+            self.source(group)
+        } else {
+            self.source_for(group, ChartSource::Independent)
+        }
+    }
+
+    fn source_for(&self, group: u32, charts: ChartSource) -> String {
         let bank = if self.brink_banks {
             BankSource::Brink
         } else {
             BankSource::Ordinary
         };
-        let source = map_source(
-            group,
-            self.hollows.is_some(),
-            self.has_rivers(),
-            self.flow,
-            bank,
-        );
+        let source = map_source(group, self.hollows.is_some(), charts, self.flow, bank);
         if self.flow {
             source + include_str!("map_gpu/flow.wgsl")
         } else {
