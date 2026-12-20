@@ -4,25 +4,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/T2-CAPTURE/design-review.md",
-    "commit": "1e81e89429f2fc6346097a2dcf0a325a414fd3bc",
-    "hash": "d2b46624cba40d848e88b22f57b9c73420c9cd1bc857d2d015aebeab1cadd3ab",
+    "commit": "76b24a37b2ee14156d1b1012e3f7849c50d0b8a6",
+    "hash": "d9b994b77391a7e7851b76ce57f526a569f76dc1aa09690412bc7aa3349a2c17",
     "by": "review",
     "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
     "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 83222,
-      "cached": 1361408,
-      "output": 6531,
+      "input": 32965,
+      "cached": 462464,
+      "output": 2283,
       "turns": 1
     },
-    "at": "2026-11-29T13:27:43Z"
+    "at": "2026-12-20T17:52:48Z"
   },
   "work_packages": {
     "WP0": {
@@ -890,6 +890,29 @@
       "items_owed": [
         "WP5"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/T2-CAPTURE/design-review.md",
+      "commit": "1e81e89429f2fc6346097a2dcf0a325a414fd3bc",
+      "hash": "d2b46624cba40d848e88b22f57b9c73420c9cd1bc857d2d015aebeab1cadd3ab",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 83222,
+        "cached": 1361408,
+        "output": 6531,
+        "turns": 1
+      },
+      "at": "2026-11-29T13:27:43Z"
     }
   ],
   "decisions": [
