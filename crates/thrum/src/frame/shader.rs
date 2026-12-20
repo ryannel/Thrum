@@ -136,6 +136,11 @@ impl<T: ShaderValue> std::fmt::Debug for ShaderInput<T> {
 }
 
 /// Construction for the generated catalog in the game crate.
+///
+/// ```
+/// # mod art { pub mod dusk { pub const LEVEL: thrum::ShaderInput<f32> = thrum::__derive::shader_input("dusk", "level"); } }
+/// assert_eq!(art::dusk::LEVEL.field(), "level");
+/// ```
 #[must_use]
 pub const fn shader_input<T: ShaderValue>(
     shader: &'static str,
