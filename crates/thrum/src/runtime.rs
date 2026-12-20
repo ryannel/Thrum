@@ -533,6 +533,14 @@ pub(crate) struct PauseRequest {
 
 impl PauseRequest {
     /// How a trace names this request.
+    #[cfg_attr(
+        not(all(
+            feature = "dev",
+            feature = "ui",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )),
+        allow(dead_code, reason = "only input traces name requests")
+    )]
     pub(crate) fn describe(self) -> String {
         let ask = match self.ask {
             PauseAsk::Switch(true) => "switch on",

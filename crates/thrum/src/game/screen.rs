@@ -143,6 +143,14 @@ impl TestGame {
     }
 
     /// The player whose modal this screen's hold is, where that player may pause.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        allow(
+            clippy::unused_self,
+            clippy::unnecessary_wraps,
+            reason = "a match screen reads its seat and the pause setting"
+        )
+    )]
     fn hold_player(&self) -> Option<crate::Player> {
         #[cfg(feature = "multiplayer")]
         if self.match_screen.is_some() {
