@@ -3575,20 +3575,27 @@ finer than eight checks along a pixel ray. When looking into the Sun a
 neighbouring column may see past a thin branch. The two estimates have
 different useful angles.
 
-Across a participating layer, concentrate near intervals on short rays where
-the air moves around bodies, vegetation and terrain. For layer fraction `t`,
+Ground mist uses `with_logarithmic_view_volume_medium` to concentrate
+near intervals on short rays where the air moves around bodies, vegetation
+and terrain. For layer fraction `t`,
 distance is `s = a (2^(8t) − 1)` with `a = 500 m / 255`. The finite offset
 keeps the first cell at 29 cm. Five intervals per doubling give 1.66 m
 local spacing at 10 m (previously 3.54 m). The last cell grows from 24.7 to
 65.0 m. Compensate with [more samples in long intervals](../CLOUDS/DESIGN.md#mist-under-a-moving-front).
 The two banks still join at 500 m. Keep the far field and the clear-air
-grid unchanged. The presence of a medium selects the grid once for the view.
+grid unchanged. A provider declared with `with_view_volume_medium` retains
+the quadratic grid of the clear volume. This preserves a transparent
+provider's identity and the location of slab boundaries at either slice count.
+Select the grid once at preparation, together with the provider. A source
+epoch change can invalidate history without changing the layout. Switching
+grids requires a new preparation. Pass the chosen grid through the leased
+coefficient target to the provider, so its sampling points agree with transport.
 Bind its inverse and forward mapping to every consumer, including clouds,
 water, reprojected history and opaque receivers. Reconstruct in metres
 between bracketing layers. Preserve the existing counts and memory layout.
 
 At distance `s` with `N` steps the local spacing is `2 sqrt(s D)/N` for
-a quadratic grid of range `D` and `8 ln(2) (s + a)/N` for the medium grid.
+a quadratic grid of range `D` and `8 ln(2) (s + a)/N` for the logarithmic grid.
 Project onto the plane normal to the light by multiplying by the sine of
 the angle between the two rays. Compare the pixel grid (quadratic, `D = d`
 to the hit, `N = 8`) with the volume (`D = 500 m`, `N = 40 × 3`).

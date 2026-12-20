@@ -7,7 +7,7 @@ fn volume_grid_distance(layer: u32, layers: u32) -> f32 {
     let near = layers / 2u;
     if layer <= near {
         let t = f32(layer) / f32(near);
-        if VOLUME_PARTICIPATING {
+        if VOLUME_LOG_DEPTH {
             return VOLUME_OFFSET * (exp2(VOLUME_OCTAVES * t) - 1.0);
         }
         return VOLUME_NEAR_DISTANCE * t * t;
@@ -19,7 +19,7 @@ fn volume_grid_distance(layer: u32, layers: u32) -> f32 {
 fn volume_grid_coordinate(distance: f32, layers: u32) -> f32 {
     let near = layers / 2u;
     if distance <= VOLUME_NEAR_DISTANCE {
-        if VOLUME_PARTICIPATING {
+        if VOLUME_LOG_DEPTH {
             return log2(1.0 + distance / VOLUME_OFFSET) * (f32(near) / VOLUME_OCTAVES);
         }
         return sqrt(distance / VOLUME_NEAR_DISTANCE) * f32(near);

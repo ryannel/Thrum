@@ -119,6 +119,12 @@ impl Aerosol {
     pub const CHART_LAG_FRAMES: u32 = 1;
 }
 
+#[derive(Clone, Copy, Debug)]
+struct VolumeMedium {
+    epoch: u64,
+    grid: gpu::view_volume::DepthGrid,
+}
+
 /// Checked presentation sample for the Earth atmosphere profile.
 /// Directions use world +Y up; illuminance is perpendicular, above atmosphere.
 #[derive(Clone, Copy, Debug)]
@@ -133,7 +139,7 @@ pub struct AtmosphereFrame {
     simulation_time_seconds: f64,
     aerosol: Option<Aerosol>,
     view_volume: bool,
-    medium_epoch: Option<u64>,
+    medium: Option<VolumeMedium>,
     overlay_exposure_adaptation: bool,
     volume_depth_factor: u8,
     // One prepared CPU result serves the packed light and the lent identity.
@@ -181,7 +187,7 @@ impl AtmosphereFrame {
             simulation_time_seconds: 0.0,
             aerosol: None,
             view_volume: false,
-            medium_epoch: None,
+            medium: None,
             overlay_exposure_adaptation: false,
             volume_depth_factor: 1,
             surface_irradiance_lux: std::array::from_fn(|i| {
@@ -219,12 +225,26 @@ impl AtmosphereFrame {
         self
     }
 
-    /// Declare a provider of the view volume's near medium coefficients.
-    /// Change the epoch when a provider reset invalidates the previous samples.
+    /// Declare a provider on the same quadratic grid as clear air. A zero
+    /// coefficient field retains the air sample locations. Change the epoch
+    /// when a provider reset invalidates the previous samples.
     #[must_use]
-    pub fn with_view_volume_medium(mut self, source_epoch: u64) -> Self {
+    pub fn with_view_volume_medium(self, source_epoch: u64) -> Self {
+        self.with_medium(source_epoch, gpu::view_volume::DepthGrid::Quadratic)
+    }
+
+    /// Concentrate near samples around the observer for a medium with short
+    /// spatial features, such as ground mist. The provider must integrate
+    /// the longer cells at the far end of the near range. Keep this grid
+    /// fixed for the prepared view, even as the mist clears.
+    #[must_use]
+    pub fn with_logarithmic_view_volume_medium(self, source_epoch: u64) -> Self {
+        self.with_medium(source_epoch, gpu::view_volume::DepthGrid::Logarithmic)
+    }
+
+    fn with_medium(mut self, epoch: u64, grid: gpu::view_volume::DepthGrid) -> Self {
         self = self.with_view_volume();
-        self.medium_epoch = Some(source_epoch);
+        self.medium = Some(VolumeMedium { epoch, grid });
         self
     }
 

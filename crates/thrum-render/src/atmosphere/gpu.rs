@@ -363,10 +363,7 @@ impl AtmospherePrepared {
                 exposure_samples,
                 [
                     frame.view_volume().then_some(&aerial_base_views[0]),
-                    frame
-                        .medium_epoch
-                        .is_some()
-                        .then_some(&aerial_base_views[1]),
+                    frame.medium.is_some().then_some(&aerial_base_views[1]),
                 ],
             ),
         );
@@ -558,7 +555,7 @@ impl AtmospherePrepared {
                 self.environment.epoch(),
                 [
                     cloud.map(|(field, _)| field.source_epoch()),
-                    self.frame.medium_epoch,
+                    self.frame.medium.map(|m| m.epoch),
                 ],
                 view,
                 self.frame.toward_sun,
@@ -590,7 +587,7 @@ impl AtmospherePrepared {
             volume.update(
                 queue,
                 self.environment.epoch(),
-                [sun_path_source_epoch, frame.medium_epoch],
+                [sun_path_source_epoch, frame.medium.map(|m| m.epoch)],
                 view,
                 frame.toward_sun,
             );
@@ -736,7 +733,7 @@ impl AtmospherePrepared {
     pub(crate) fn accepts(&self, frame: AtmosphereFrame) -> bool {
         self.view_volume.is_some() == frame.view_volume()
             && self.frame.volume_depth_factor == frame.volume_depth_factor
-            && self.frame.medium_epoch.is_some() == frame.medium_epoch.is_some()
+            && self.frame.medium.map(|m| m.grid) == frame.medium.map(|m| m.grid)
             && self.frame.overlay_exposure_adaptation == frame.overlay_exposure_adaptation
             && (!frame.variable_aerosol() || self.aerosol.is_some())
     }
@@ -781,7 +778,7 @@ impl AtmospherePrepared {
     }
 
     pub(crate) fn reflected_medium_sun(&self) -> Option<wgpu::TextureView> {
-        self.frame.medium_epoch?;
+        self.frame.medium?;
         self.view_volume.as_ref()?;
         // The forward bank follows the ordinary view, including its
         // terminal layer. Skip the zero-distance boundary.

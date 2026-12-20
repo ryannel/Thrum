@@ -539,7 +539,7 @@ macro_rules! shader_catalog {
             $($name,)*
             Scene(SceneVariant),
             SecondaryScene(SceneVariant),
-            ViewVolume(bool, CloudVariant, bool, u32),
+            ViewVolume(bool, CloudVariant, Option<crate::atmosphere::gpu::view_volume::DepthGrid>, u32),
             AtmosphereOverlayDiffuse(bool, CloudVariant),
             AtmosphereChartOverlay(bool, CloudVariant),
             GroundBandExposure(CloudVariant),
@@ -910,7 +910,12 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
             CloudVariant::SampledGround,
             CloudVariant::GpuGround,
         ] {
-            for medium in [false, true] {
+            use crate::atmosphere::gpu::view_volume::DepthGrid;
+            for medium in [
+                None,
+                Some(DepthGrid::Quadratic),
+                Some(DepthGrid::Logarithmic),
+            ] {
                 sources.push((
                     "ViewVolume",
                     Shader::ViewVolume(
@@ -928,8 +933,8 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
         AtmosphereVariant::Absent,
         AtmosphereVariant::Clear,
         AtmosphereVariant::Shadowed,
-        AtmosphereVariant::ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid::Clear),
-        AtmosphereVariant::ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid::Medium),
+        AtmosphereVariant::ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid::Quadratic),
+        AtmosphereVariant::ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid::Logarithmic),
     ] {
         for cloud in [
             CloudVariant::Absent,

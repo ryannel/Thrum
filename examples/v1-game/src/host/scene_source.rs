@@ -137,7 +137,7 @@ fn atmosphere_lighting(
     let frame = match medium {
         None => frame,
         Some(MediumSource::Ground) => frame
-            .with_view_volume_medium(1)
+            .with_logarithmic_view_volume_medium(1)
             .with_overlay_exposure_adaptation(),
         #[cfg(feature = "proving")]
         Some(MediumSource::TestBank) => frame.with_view_volume_medium(1),

@@ -12,6 +12,7 @@ use crate::{binding, records::VolumeHistory, shaders::wgsl};
 pub struct ViewVolumeMediumTarget {
     /// A sampled/storage 2D array, in view-volume cell order.
     pub coefficients: wgpu::Texture,
+    pub(super) grid: super::view_volume::DepthGrid,
     /// The bind group zero inputs consumed by the sampling WGSL.
     pub observer: wgpu::Buffer,
     /// The submitted-history and current jitter record consumed by the sampling WGSL.
@@ -28,7 +29,7 @@ impl ViewVolumeMediumTarget {
             "{}{}{}{}",
             wgsl!("records/observer.wgsl"),
             wgsl!("atmosphere/volume_history.wgsl"),
-            super::view_volume::DepthGrid::Medium.source(self.coefficients.depth_or_array_layers()),
+            self.grid.source(self.coefficients.depth_or_array_layers()),
             wgsl!("atmosphere/volume_medium_target.wgsl"),
         )
     }

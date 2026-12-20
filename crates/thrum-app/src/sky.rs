@@ -713,7 +713,7 @@ impl SkyScene {
                 frame.with_view_volume().with_overlay_exposure_adaptation()
             }
             Some(OverlayAir::Medium(_)) => frame
-                .with_view_volume_medium(1)
+                .with_logarithmic_view_volume_medium(1)
                 .with_overlay_exposure_adaptation(),
             Some(OverlayAir::Average) | None => frame,
         })

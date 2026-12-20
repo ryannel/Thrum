@@ -337,15 +337,22 @@ fn fill_fog(surface: &thrum_render::contribution::SceneSurface<'_>) {
 #[test]
 fn ground_fog_sun_visibility() {
     let Some(gpu) = metal() else { return };
-    let [front, open, blocked, diffuse] = pollster::block_on(fog_samples(&gpu));
-    println!("T, diffuse, red scatter: {blocked:?} {diffuse:?} {front:?} {open:?}");
-    assert_eq!(blocked, diffuse);
-    for sample in [blocked, front, open] {
-        assert!((0.42..0.47).contains(&sample[0]));
-        assert!((13.0..14.5).contains(&sample[1]));
-        assert_eq!(sample[..2], blocked[..2]);
+    let frame = AtmosphereFrame::new([0., 1., 0.], 4000., [1.; 3], 40., 1).expect("daylight");
+    // Run the same 80 m sight lines through both provider layouts.
+    for air in [
+        frame.with_view_volume_medium(1),
+        frame.with_logarithmic_view_volume_medium(1),
+    ] {
+        let [front, open, blocked, diffuse] = pollster::block_on(fog_samples(&gpu, air));
+        println!("T, diffuse, red scatter: {blocked:?} {diffuse:?} {front:?} {open:?}");
+        assert_eq!(blocked, diffuse);
+        for sample in [blocked, front, open] {
+            assert!((0.42..0.47).contains(&sample[0]));
+            assert!((13.0..14.5).contains(&sample[1]));
+            assert_eq!(sample[..2], blocked[..2]);
+        }
+        assert!(front[2] > blocked[2] && open[2] > front[2]);
     }
-    assert!(front[2] > blocked[2] && open[2] > front[2]);
     pollster::block_on(thin_blocker_crossing_probe(&gpu));
     pollster::block_on(side_light(&gpu));
 }
@@ -743,7 +750,7 @@ async fn bed_light(gpu: &thrum_test_support::Opened) {
     }
 }
 
-async fn fog_samples(gpu: &thrum_test_support::Opened) -> [[f32; 4]; 4] {
+async fn fog_samples(gpu: &thrum_test_support::Opened, frame: AtmosphereFrame) -> [[f32; 4]; 4] {
     use thrum_render::{
         atmosphere::{GroundBand, GroundBandMapping, SunOpticalDepth},
         synthetic::SyntheticScene,
@@ -778,9 +785,6 @@ async fn fog_samples(gpu: &thrum_test_support::Opened) -> [[f32; 4]; 4] {
             .expect("sky")
             .with_ground_band(band),
     );
-    let frame = AtmosphereFrame::new([0., 1., 0.], 4000., [1.; 3], 40., 1)
-        .expect("daylight")
-        .with_view_volume_medium(1);
     let (mut host, products) =
         world_light_fixture::prepare_with_fill(gpu, frame, None, None, scene, fill_fog).await;
     host.capture_pixels().expect("opaque receiver");

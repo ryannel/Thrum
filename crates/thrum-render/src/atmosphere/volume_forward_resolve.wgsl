@@ -36,7 +36,7 @@ fn volume_sun_weight(d: f32, ray: vec3<f32>) -> f32 {
     // determine the comparison even during a double-depth diagnostic.
     let cell = 2.0 / (3.0 * f32(VOLUME_RESOLVE_INTERVALS / 2u));
     var span = angular + sideways * cell * cell * VOLUME_NEAR_DISTANCE / d;
-    if VOLUME_PARTICIPATING {
+    if VOLUME_LOG_DEPTH {
         // Do not lower the opaque blocker guard when the density grid
         // gets finer. A neighbouring column can still see beyond the
         // receiver. Increase the guard where the new spacing is wider.

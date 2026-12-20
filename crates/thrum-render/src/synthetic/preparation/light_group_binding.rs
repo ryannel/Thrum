@@ -136,7 +136,7 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
     let mut variant = shaders::light_variants()[4];
     variant.lighting = Lighting::OverlayAndHaze;
     variant.atmosphere =
-        AtmosphereVariant::ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid::Medium);
+        AtmosphereVariant::ViewVolume(crate::atmosphere::gpu::view_volume::DepthGrid::Logarithmic);
     variant.cloud = CloudVariant::GpuGround;
     variant.shadows = SunShadows::Enabled;
     variant.mapped_sun = MappedSunFilter::WideScalar;

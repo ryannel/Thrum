@@ -30,23 +30,19 @@ pub(super) fn extent(depth_factor: u8) -> [u32; 3] {
 }
 
 /// The producer, resolve banks and all receivers must agree on slice positions.
-/// Keep the dry atmosphere's original quadratic spacing.
-#[derive(Clone, Copy)]
+/// Coefficients may be present even on the clear atmosphere's grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DepthGrid {
-    Clear,
-    Medium,
+    Quadratic,
+    Logarithmic,
 }
 
 impl DepthGrid {
-    fn from_medium(medium: bool) -> Self {
-        if medium { Self::Medium } else { Self::Clear }
-    }
-
     pub(in crate::atmosphere) fn source(self, near: u32) -> String {
         let layers = near * 2;
-        let medium = matches!(self, Self::Medium);
+        let logarithmic = matches!(self, Self::Logarithmic);
         format!(
-            "const VOLUME_PARTICIPATING = {medium};\nconst VOLUME_INTERVALS = {layers}u;\nconst VOLUME_NEAR_LAYERS = {near}u;\n\
+            "const VOLUME_LOG_DEPTH = {logarithmic};\nconst VOLUME_INTERVALS = {layers}u;\nconst VOLUME_NEAR_LAYERS = {near}u;\n\
          const VOLUME_RESOLVE_INTERVALS = {RESOLVE_INTERVALS}u;\n\
          const VOLUME_RESOLVE_BANK_LAYERS = {RESOLVE_BANK_LAYERS}u;\n\
          const VOLUME_NEAR_DISTANCE = {NEAR_DISTANCE:?};\nconst VOLUME_HISTORY_GAIN = {HISTORY_GAIN:?};\n{}",
@@ -213,7 +209,7 @@ pub(crate) struct ViewVolume {
     compare: Option<wgpu::Sampler>,
     histories: [[wgpu::Texture; 2]; 2],
     motion: wgpu::Buffer,
-    medium: Option<wgpu::Texture>,
+    medium: Option<(wgpu::Texture, DepthGrid)>,
     intervals: u32,
     submitted: Option<HistoryFrame>,
     pending: Option<HistoryFrame>,
@@ -256,7 +252,13 @@ fn write_volume(binding: u32) -> wgpu::BindGroupLayoutEntry {
     )
 }
 
-pub(crate) fn source(cascades: bool, cloud: CloudVariant, medium: bool, near: u32) -> String {
+pub(crate) fn source(
+    cascades: bool,
+    cloud: CloudVariant,
+    medium_grid: Option<DepthGrid>,
+    near: u32,
+) -> String {
+    let medium = medium_grid.is_some();
     let exchange = if cloud.gpu() {
         concat!(
             wgsl!("environment_light.wgsl"),
@@ -328,13 +330,15 @@ pub(crate) fn source(cascades: bool, cloud: CloudVariant, medium: bool, near: u3
         "{}\n{}{}\n{cascade}\n{cloud}\n{exchange}\n{surface}\nconst VOLUME_HAS_MEDIUM = {medium};\n{medium_code}",
         super::aerosol::aerial_source(wgsl!("atmosphere/view_volume.wgsl")),
         wgsl!("atmosphere/volume_history.wgsl"),
-        DepthGrid::from_medium(medium).source(near),
+        medium_grid.unwrap_or(DepthGrid::Quadratic).source(near),
     )
 }
 
 impl ViewVolume {
     pub(crate) fn grid(&self) -> DepthGrid {
-        DepthGrid::from_medium(self.medium.is_some())
+        self.medium
+            .as_ref()
+            .map_or(DepthGrid::Quadratic, |(_, grid)| *grid)
     }
 
     pub(in crate::atmosphere) fn medium_read(
@@ -346,7 +350,7 @@ impl ViewVolume {
             (Some(_), Some(access)) => Ok(Some(access)),
             (None, None) => Ok(None),
             (None, Some(_)) => Err(crate::error::EffectGraphError::InvalidViewVolumeMedium.into()),
-            (Some(medium), None) => {
+            (Some((medium, _)), None) => {
                 let resource = graph.resource(
                     ResourceDescriptor::of_texture(medium),
                     ResourceScope::Imported { initialized: true },
@@ -364,9 +368,10 @@ impl ViewVolume {
         &self,
         observer: &wgpu::Buffer,
     ) -> Option<super::medium::ViewVolumeMediumTarget> {
-        let medium = self.medium.as_ref()?;
+        let (medium, grid) = self.medium.as_ref()?;
         Some(super::medium::ViewVolumeMediumTarget {
             coefficients: medium.clone(),
+            grid: *grid,
             observer: observer.clone(),
             history: self.motion.clone(),
         })
@@ -420,7 +425,7 @@ impl ViewVolume {
             ),
         ]
         .to_vec();
-        if let Some(medium) = &self.medium {
+        if let Some((medium, _)) = &self.medium {
             resources.push(("view volume medium coefficients", bytes(medium)));
         }
         crate::atmosphere::ViewVolumeStorage {
@@ -449,10 +454,12 @@ impl ViewVolume {
             mapped_at_creation: false,
         });
         let intervals = INTERVALS * u32::from(air.frame.volume_depth_factor);
-        let medium = air
-            .frame
-            .medium_epoch
-            .map(|_| super::medium::coefficients(device, WIDTH, HEIGHT, intervals / 2));
+        let medium = air.frame.medium.map(|m| {
+            (
+                super::medium::coefficients(device, WIDTH, HEIGHT, intervals / 2),
+                m.grid,
+            )
+        });
         let histories = std::array::from_fn(|_| {
             std::array::from_fn(|band| {
                 device.create_texture(&wgpu::TextureDescriptor {
@@ -564,7 +571,7 @@ impl ViewVolume {
         let module = Shader::ViewVolume(
             cascades,
             CloudVariant::from_provider(cloud.map(|(field, _)| field)),
-            medium.is_some(),
+            air.frame.medium.map(|m| m.grid),
             intervals / 2,
         )
         .compile(device, "view volume integration");
@@ -605,7 +612,9 @@ impl ViewVolume {
             if weather {
                 entries.push(buffer_entry(17, sky));
             }
-            let medium_view = medium.as_ref().map(super::medium::array_view);
+            let medium_view = medium
+                .as_ref()
+                .map(|(texture, _)| super::medium::array_view(texture));
             if let Some(view) = &medium_view {
                 entries.push(texture_entry(16, view));
             }
@@ -791,11 +800,12 @@ mod tests {
     #[test]
     fn volume_history_layout_and_portable_sources_validate() {
         for (cascades, cloud, medium) in [
-            (false, CloudVariant::Absent, false),
-            (true, CloudVariant::Absent, false),
-            (true, CloudVariant::Sampled, false),
-            (false, CloudVariant::Gpu, false),
-            (true, CloudVariant::GpuGround, true),
+            (false, CloudVariant::Absent, None),
+            (true, CloudVariant::Absent, None),
+            (true, CloudVariant::Sampled, None),
+            (false, CloudVariant::Gpu, None),
+            (false, CloudVariant::Absent, Some(DepthGrid::Quadratic)),
+            (true, CloudVariant::GpuGround, Some(DepthGrid::Logarithmic)),
         ] {
             let module = wgpu::naga::front::wgsl::parse_str(&source(
                 cascades,
@@ -875,7 +885,7 @@ mod tests {
 
     #[test]
     fn view_volume_receiver_sun_resolve_telescopes_blocks_thin_and_keeps_foreground() {
-        for grid in [DepthGrid::Clear, DepthGrid::Medium] {
+        for grid in [DepthGrid::Quadratic, DepthGrid::Logarithmic] {
             check_forward_resolve(grid);
         }
     }
@@ -888,8 +898,8 @@ mod tests {
             if layer <= near {
                 let t = layer as f32 / near as f32;
                 match grid {
-                    DepthGrid::Clear => NEAR_DISTANCE * t * t,
-                    DepthGrid::Medium => OFFSET * ((8.0 * t).exp2() - 1.0),
+                    DepthGrid::Quadratic => NEAR_DISTANCE * t * t,
+                    DepthGrid::Logarithmic => OFFSET * ((8.0 * t).exp2() - 1.0),
                 }
             } else {
                 let t = (layer - near) as f32 / (layers - near) as f32;
@@ -900,8 +910,8 @@ mod tests {
             let near = layers / 2;
             if distance <= NEAR_DISTANCE {
                 let t = match grid {
-                    DepthGrid::Clear => (distance / NEAR_DISTANCE).sqrt(),
-                    DepthGrid::Medium => (1.0 + distance / OFFSET).log2() / 8.0,
+                    DepthGrid::Quadratic => (distance / NEAR_DISTANCE).sqrt(),
+                    DepthGrid::Logarithmic => (1.0 + distance / OFFSET).log2() / 8.0,
                 };
                 t * near as f32
             } else {
@@ -920,7 +930,7 @@ mod tests {
                 assert!(at(i) < at(i + 1));
                 assert!((grid_coordinate(at(i), layers) - i as f32).abs() < 0.0001);
             }
-            if matches!(grid, DepthGrid::Medium) {
+            if matches!(grid, DepthGrid::Logarithmic) {
                 // A 10 m ray crosses at least twelve whole intervals.
                 assert!(at(layers * 12 / RESOLVE_INTERVALS) < 10.);
             }
@@ -1094,7 +1104,7 @@ mod tests {
                         } else {
                             Lighting::Clear
                         },
-                        atmosphere: AtmosphereVariant::ViewVolume(DepthGrid::Medium),
+                        atmosphere: AtmosphereVariant::ViewVolume(DepthGrid::Logarithmic),
                         cloud,
                         wetness: None,
                         sun_path: None,

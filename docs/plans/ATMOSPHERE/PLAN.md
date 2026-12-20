@@ -14,6 +14,9 @@ hold the sky, metering settings and hull track fixed between the two
 runs. Inspect the direct solar path, the return through reflected
 mist and the final display values separately. Check a bright opening
 against an occluded Sun before changing the response across scenes.
+Keep the slab and transparent-provider checks in the proving ground at
+the original quadratic depths. Check the same 80 m lit and sheltered rays
+on both grids in `haze_scale_gpu` and the short paths in moving ground mist.
 
 ## Open for the owner
 
