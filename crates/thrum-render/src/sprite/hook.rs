@@ -382,7 +382,7 @@ fn prepare_variant(
     let groups = [Some(&**shared), extra.as_ref().map(|(layout, _)| &**layout)];
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("sprite hook"),
-        bind_group_layouts: &groups[..1 + usize::from(extra.is_some())],
+        bind_group_layouts: &groups[..=usize::from(extra.is_some())],
         immediate_size: 0,
     });
     let (pipeline, module) =

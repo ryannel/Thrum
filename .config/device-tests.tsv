@@ -1958,6 +1958,8 @@ thrum-render	sprite::pass::tests::sprite_abi_matches_wgsl_layout	cpu	feature:thr
 thrum-render	sprite::pass::tests::sprite_row_admission_reports_the_actual_refusal	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/pass/tests.rs
 thrum-render	sprite::values::tests::comments_hide_words	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/values.rs
 thrum-render	sprite::values::tests::fields_follow_the_uniform_layout	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/values.rs
+thrum-render	sprite::values::tests::hooks_owning_the_name_keep_both_original_compositions	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/values.rs
+thrum-render	sprite::values::tests::only_a_free_clock_reference_requests_a_binding	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/sprite/values.rs
 thrum-render	synthetic::buckets::tests::a_bad_mapping_leaves_the_live_layout_and_an_unchanged_one_is_reused	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/buckets/tests.rs
 thrum-render	synthetic::buckets::tests::admission_bounds_buckets_ranges_and_device_limits	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/buckets/tests.rs
 thrum-render	synthetic::buckets::tests::members_follow_upload_activity_churn	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/buckets/tests.rs
