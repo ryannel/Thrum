@@ -1,5 +1,7 @@
 //! VEGETATION WP2.3: Sun casters are selected per cascade, not by camera visibility, and the
 //! admitted wind displacement keeps a bent tip and its shadow at the camera and caster edges.
+//! VEGETATION WP21: a tree beside the eye keeps casting while the eye steps through the plane of
+//! its pivot in 2 cm steps and while the camera turns in place.
 //!
 //! Each pose renders the same planted rock through the production `Batch::stage` and Sun caster
 //! draw three ways: normal selection, culling bypassed, and no plant. Normal selection must
@@ -271,6 +273,56 @@ for step in 0..24 {
     }
 }
 let caster = caster.expect("a root whose rest shadow misses the view and whose bent shadow enters it");
+// D. WP21: a tree 4 m beside an eye looking down at the ground ahead casts a low-Sun shadow
+// across it. The eye steps forward about 2 cm at a time through the plane of the tree's pivot
+// (its planar depth clip.w from 0.07 m to -0.03 m), then turns in place: the
+// tree stays off screen, keeps casting at every pose, and its shadow moves only by the step.
+let beside = |name, z: f32, yaw: f32| Pose {
+    name,
+    eye: [0.0, 1.0, z],
+    target: [-3.0 * yaw.sin(), 0.0, z - 3.0 * yaw.cos()],
+    toward_sun: {
+        let length = (1.0_f64 + 0.32 * 0.32 + 0.9 * 0.9).sqrt();
+        [1.0 / length, 0.32 / length, 0.9 / length]
+    },
+    root: [4.0, 0.0, 0.0],
+    scale: 1.0,
+};
+let mut casters = None;
+let mut previous = None;
+// The view axis is (0, -1, -3) / sqrt(10) and the pivot is 0.5 m below the eye, so the pivot's
+// planar depth is (0.5 + 3 z) / sqrt(10) for an eye at z.
+let eye_z = |depth: f32| (depth * 10_f32.sqrt() - 0.5) / 3.0;
+for depth in [0.07_f32, 0.05, 0.03, 0.01, -0.01, -0.03] {
+    let z = eye_z(depth);
+    let pose = beside("wp21-step", z, 0.0);
+    let (witness, mismatch, draws) = check(pose, still);
+    eprintln!(
+        "wp21 step: eye z {z:+.4} m, pivot planar depth {depth:+.2} m, Sun casters {}",
+        draws.sun_casters
+    );
+    assert_eq!(draws.instances, 0, "z {z}: the tree must stay off screen");
+    assert!(draws.sun > 0 && draws.sun_casters > 0, "z {z}: the tree stopped casting");
+    assert_eq!(*casters.get_or_insert(draws.sun_casters), draws.sun_casters, "z {z}: caster count");
+    assert!(witness > 40, "z {z}: its shadow must fall on visible ground");
+    assert_eq!(mismatch, 0, "z {z}: normal selection must reproduce the bypassed shadow");
+    // A 2 cm step moves the shadow a pixel or two; a dropped caster takes all of it.
+    if let Some(last) = previous.replace(witness) {
+        assert!(
+            witness * 2 >= last && witness <= last * 2,
+            "z {z}: the shadow jumped ({last} -> {witness} px)"
+        );
+    }
+}
+for yaw in [-0.15_f32, -0.3, -0.45] {
+    let (witness, mismatch, draws) = check(beside("wp21-turn", eye_z(0.03), yaw), still);
+    eprintln!("wp21 turn: yaw {yaw:+.2} rad, Sun casters {}", draws.sun_casters);
+    assert_eq!(draws.instances, 0, "yaw {yaw}: the tree must stay off screen");
+    assert_eq!(casters, Some(draws.sun_casters), "yaw {yaw}: the turn changed the casters");
+    assert!(witness > 40, "yaw {yaw}: the shadow must stay in view");
+    assert_eq!(mismatch, 0, "yaw {yaw}: normal selection must reproduce the bypassed shadow");
+}
+
 if let Some(dir) = std::env::var_os("THRUM_FOLIAGE_CASTER_DUMP") {
     report.push(format!("camera edge root x = {edge:.2}, caster edge root x = {caster:.2}"));
     std::fs::write(Path::new(&dir).join("report.txt"), report.join("\n") + "\n").expect("report");

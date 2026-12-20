@@ -376,6 +376,7 @@ pub(crate) fn report_with_extras(
             "impostor_draws": draws.impostor_draws,
             "impostor_instances": draws.impostor_instances,
             "impostor_sun": draws.impostor_sun,
+            "sun_casters": draws.sun_casters,
             "transition_overlap": draws.transition_overlap,
             "resident_atlas_bytes": draws.resident_atlas_bytes,
             "secondary_views": draws.secondary_views.iter().map(|v| serde_json::json!({

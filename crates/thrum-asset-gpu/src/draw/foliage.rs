@@ -926,6 +926,13 @@ impl Batch {
     }
 
     pub(super) fn count(&self, draws: &mut crate::FoliageDraws) {
+        if self.casts_shadows {
+            draws.sun_casters += u64::from(if self.detail.is_some() {
+                self.caster_active_count.get()
+            } else {
+                self.total_instances
+            });
+        }
         let count = self.main_active_count.get();
         if self.visible() && count > 0 {
             draws.cells_visible += 1;

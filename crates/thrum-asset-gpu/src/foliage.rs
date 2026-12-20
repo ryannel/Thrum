@@ -76,6 +76,9 @@ pub struct FoliageDraws {
     pub impostor_instances: u64,
     /// Octahedral impostor draw calls summed over rendered Sun depth passes.
     pub impostor_sun: usize,
+    /// Main-view Sun caster instances staged this frame (geometry + impostor), camera-visible
+    /// or not, before each Sun layer keeps the ones reaching it.
+    pub sun_casters: u64,
     /// Instances drawn in both reduced geometry and impostor inside the transition overlap band.
     pub transition_overlap: u64,
     /// Resident GPU texture bytes for leased crown impostor atlases (counted once per atlas).

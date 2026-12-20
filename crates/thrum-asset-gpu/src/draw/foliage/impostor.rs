@@ -907,6 +907,7 @@ impl BoundImpostorBatch {
     }
 
     pub(in crate::draw) fn count(&self, draws: &mut crate::FoliageDraws) {
+        draws.sun_casters += u64::from(self.shadow_count.get());
         let count = u64::from(self.main_count.get());
         if count > 0 {
             draws.cells_visible += 1;
