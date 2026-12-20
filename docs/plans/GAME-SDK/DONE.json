@@ -2367,7 +2367,7 @@
     {
       "id": "WP117",
       "name": "A trace of a run that drew pictures shows the camera where its last picture left it, and a following camera is still on its target in a test, a shot, an MCP picture and a windowless trace",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Talos causal input tracing and deterministic replay debugging, as WP91 took them: a trace shows what the traced tick changed on screen, and no camera move the run never showed. Godot's Camera2D and Unity's Cinemachine, as WP103 took them: a following camera is on its target in the first frame.",
       "items": [
         {
@@ -2376,8 +2376,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev --test it -E 'test(/^input_trace_rules::/) | test(/^camera_follow::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^camera_follow::/)' --no-tests=fail",
           "ask": "Read where a picture's camera is settled in crates/thrum, and where a trace draws its pictures. 1. Do the test screen's picture, the window's draw and every picture of a trace, the one after its tick among them, still settle the rig through one function, with no second copy of the follow? Answer no if there are two. 2. Does git diff dc8b7adfd -- crates/thrum/tests/input_trace_rules.rs leave every assertion of the_camera_keeps_a_cut_until_the_first_submission_after_a_dropped_picture, and the recording it makes, as they were? Each answer must be yes.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP117/README.md#wp1171-windowless-tests",
           "verdict": "",
           "review": ""
         },
@@ -2387,8 +2387,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP117/outside_game.py follow mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP117/README.md#wp1172-outside-game-offscreen-metal",
           "verdict": "",
           "review": ""
         }
