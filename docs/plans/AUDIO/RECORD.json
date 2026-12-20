@@ -21,7 +21,11 @@
       "output": 1463,
       "turns": 1
     },
-    "at": "2026-12-20T18:41:17Z"
+    "at": "2026-12-20T18:41:17Z",
+    "items_owed": [
+      "WP8",
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1133,6 +1137,25 @@
         "at": "2026-12-20T18:38:53Z"
       },
       "ends_stretch": true
+    },
+    "WP8": {
+      "definitions": "07789be27a0abab17114b432879d0f4ce8f26300b04c604dc6236f055b00e7e9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module AUDIO, up to WP9: write their items in its done-when file. Its plan names them alr",
+        "at": "2026-12-20T18:55:02Z"
+      }
+    },
+    "WP9": {
+      "definitions": "3a8d758016b50892be3989ca234512b2611a20dac0e9dc6d4b2f299aee8b627d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module AUDIO, up to WP9: write their items in its done-when file. Its plan names them alr",
+        "at": "2026-12-20T18:55:02Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1183,11 +1206,15 @@
     {
       "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-20T18:38:53Z"
+    },
+    {
+      "task": "Plan the next work packages of module AUDIO, up to WP9: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-20T18:55:02Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-20T18:38:53Z"
+    "at": "2026-12-20T18:55:02Z"
   },
   "design_history": [
     {
