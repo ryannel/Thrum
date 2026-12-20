@@ -2257,6 +2257,25 @@ The water composes C08's ordered segments itself, in one pass, in physical units
   `T_water = exp(−c·d)` per channel along the refracted path, so it tints and fades with depth.
 - **Exposure.** The lent scale multiplies `L` once, as the water writes its colour, as the forward pass does.
 
+**Light in a wake.** Use the submerged air stock to mix bubble scatter into
+`S_water + T_water · L_behind` before weighting by `1 − R`. The film then covers
+a share of the interface, including its reflection. Airborne spray samples the
+same direct Sun visibility as the water, at each parcel's own position. A fan
+opens outward from the contact over its flight.
+
+Freshly aerated slick carries short waves while the longer-lived slick continues
+to damp incoming ripples. Use the transported air and slick as support, on the
+existing clocks for foam moving with a current. Approximate the short waves by
+three bands at 33, 17 and 8 cm. Each is a pair of height fields in quadrature
+at `ω² = g k + (γ/ρ) k³`. For the cubic interpolation in `foam_grain`, the
+height variance is `(26/35)² / 12` and either derivative has variance `26/175`
+per unit cell. Hence the RMS angular wavenumber is 2.542 per cell. Rotate
+the axes between bands. As the pixel footprint widens, carry the discarded
+slope variance into the reflection and glitter covariance. The maximum variance
+of 0.028 per axis and its partition across the bands are modelling choices.
+These are material slopes on ordinary water. They add no height to the column
+answer and leave a plunging sheet's own material frame alone.
+
 **What lies behind and beside the water: one copy, and where it is read.** An open sea is optically thick and
 empty: `L_behind` is zero except where a body is under the surface, and a reflected ray meets something other than
 sky only at a body. A lake is neither. In its shallows the bed is what a viewer sees, and on a still day the far

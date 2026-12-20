@@ -90,6 +90,15 @@
             whitewater = vec4(whitewater.x * mix(0.13, 1.0, contact), film, whitewater.zw);
         }
         covariance*=1.0-0.65*whitewater.w;
+        // The long-lived slick damps incoming ripples. Only the part
+        // still holding entrained air also carries overturning short waves.
+        let power=whitewater.x*smoothstep(0.004,0.05,whitewater.w);
+        if power>0. && !use_sheet_normal {
+            let r=foam_agitation(input.world.xz,row.current,max(length(dx),length(dy)),0.028*power);
+            slope+=r.xy;
+            covariance.x+=r.z;
+            covariance.z+=r.z;
+        }
     }
     let variance=max(0.0,covariance.x+covariance.z);
     let n=frame * normalize(vec3(-slope.x,1.0,-slope.y));

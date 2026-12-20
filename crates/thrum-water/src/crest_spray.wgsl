@@ -66,7 +66,10 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let free=seconds-linked;
     let drag=exp(-free/tau);
     let travel=tau*(1.0-drag);
-    let drift=velocity*linked+wind*free+(velocity-wind)*travel+select(0.13,0.04,rim || strike)*radial;
+    // A contact fan starts at the sampled waterline. Its angular spread
+    // opens over the flight instead of appearing a radius off the hull.
+    let width=select(select(0.13,0.04,rim || strike),min(0.10,0.66*seconds),contact);
+    let drift=velocity*linked+wind*free+(velocity-wind)*travel+width*radial;
     let departure=lift-9.81*linked;
     let rise=linked*(lift-4.905*linked)+(departure+9.81*tau)*travel-9.81*tau*free;
     let world=parcel.origin_time.xyz+vec3(drift.x,rise,drift.y);
@@ -228,7 +231,7 @@ fn impact_vertex(parcel:SprayParcel,instance:u32,vertex:u32,age:f32,life:f32,emp
     }
     if cover < 0.006 { discard; }
     let sun=environment_sun_direction();
-    let direct=water_sun(input.world);
+    let direct=water_sun(input.world)*point_sun_visibility(input.world);
     let diffuse=environment_diffuse(vec3(0.0,1.0,0.0));
     var irradiance=diffuse+direct*max(sun.y,0.0);
     if input.seed>=2.0 && input.seed<7.0 {

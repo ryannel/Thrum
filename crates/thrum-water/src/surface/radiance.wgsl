@@ -1,12 +1,17 @@
     var light=paths.reflected;
     // Deep-water in-scatter, driven only by the shared hemispherical irradiance.
     let low_sun = 1.0 - smoothstep(0.14, 0.46, l.y);
+    var transmitted=incident*water.scatter.rgb/3.14159265;
     if OPTICS_ENABLED {
-        light+=(1.0-fresnel)*(incident*water.scatter.rgb/3.14159265*(1.0-paths.transmission)
-            + paths.transmission*paths.behind);
-    } else {
-        light+=(1.0-fresnel)*incident*water.scatter.rgb/3.14159265;
+        transmitted=transmitted*(1.0-paths.transmission)+paths.transmission*paths.behind;
     }
+    // Air in the water scatters the transmitted path. Mixing it into
+    // the outgoing sum would also absorb reflected sky and solar glitter.
+    if FOAM_ENABLED && whitewater.x>0.0 {
+        let cloud=incident*vec3(0.18,0.41,0.44)/3.14159265;
+        transmitted=mix(transmitted,cloud,0.62*whitewater.x);
+    }
+    light+=(1.0-fresnel)*transmitted;
     // Height in RMS-wave units and horizontal compression locate the thin
     // crest. Its extra in-scatter is bounded and uses the same lent irradiance
     // as the body; no independent light, pattern, or geometric sharpening.
@@ -114,10 +119,6 @@
     }
     let uv=input.clip.xy*view_aux.viewport_inv_viewport.zw;
     if FOAM_ENABLED {
-        // Air beneath the interface scatters the incident irradiance
-        // through a short water column, preserving the reflected sky.
-        let cloud=incident*vec3(0.18,0.41,0.44)/3.14159265;
-        light=mix(light,cloud,0.62*whitewater.x*(1.0-fresnel));
         // The film is on the oriented free surface. Its sky view and
         // projected sunlight differ from the irradiance in a deep column.
         if whitewater.y>0.0 {

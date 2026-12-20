@@ -2050,10 +2050,12 @@ fn shader_source(
                 + concat!(include_str!("foam/noise.wgsl"), include_str!("foam/appearance.wgsl"))
                 + &lace
                 + include_str!("foam/film.wgsl")
+                + include_str!("foam/agitation.wgsl")
                 + if flow { include_str!("foam/river_appearance.wgsl") } else { "" }
         } else {
             // The surf helpers are parsed even when the fragment skips foam.
             concat!(include_str!("foam/noise.wgsl"), "const FOAM_ENABLED: bool = false;
+             fn foam_agitation(_p:vec2<f32>, _current:vec2<f32>, _size:f32, _power:f32)->vec3<f32> {return vec3(0.);}
              fn opposing_foam(_p:vec3<f32>, _level:f32)->vec3<f32> {return vec3(0.);}
              fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _material:vec3<f32>, _r: SurfaceRow, _dx: vec2<f32>, _dy: vec2<f32>, _d: f32,
                  _face: f32, _incline: f32, _folded: bool, _distant: f32, _grain:ptr<function,vec2<f32>>) -> vec4<f32> { return vec4(0.0); }")
