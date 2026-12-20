@@ -820,3 +820,9 @@
   - Cause: the 16 December landing `306ea2dd6` moved every doc test and every feature line's CPU cases to `workspace-tests`, with the dependants. The three faults (`RENDER-2D` WP9 and WP13, `GAME-SDK` WP103) were each in `thrum-engine`'s own tests, in a landing that changed `crates/thrum`. [The design](DESIGN.md#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51) now gives a merge every build of the tests of the packages it tests, and leaves a dependant's on main.
   - Cost, from main's `workspace-tests` logs of 18 to 20 December: about a minute and a half more work for a merge that touches the SDK (feature build 76 s and doc examples 13 s at the median), about a second for a package with no feature line. One assumption in the plan replaces WP45's.
   - Left as it is: this design's sections before 16 December still describe a merge that tests every package its change reaches. Only the WP38 cell, the WP45 paragraph and the interfaces table point to the new rule. No item of another work package changed. WP50, WP41 and WP42 are Done and shrink to their headings in the plan file.
+- 2026-12-20 WP51. A merge now runs doc tests and additional feature-line CPU cases for the same packages as
+  its fast CPU tests (4e3f87984). Dependants and SDK setup cases stay with workspace-tests, device cases with long-tests.
+  The five selection tests passed. Scratch merges caught T0301 in TestScreen::sprite_look and a failed assertion in
+  input_trace_rules::every_skip_reason_stays_in_written_order. All 1,516 doc tests and 987 active feature-line CPU
+  cases passed, one with separate SDK setup. The SDK doc step took 38.7 s and core's took 1.1 s under shared load.
+  [Evidence and timing limits](../../../.orchestrate/evidence/GATE-TIME/WP51/record.md).
