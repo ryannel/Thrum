@@ -45,4 +45,6 @@ bindings! {
     CHART_LIGHTING = 30, "ATMOSPHERE chart lighting";
     REFLECTION_TAGS = 31, "ATMOSPHERE reflection tags";
     SUN_PATH_MAPPING = 32, "WATERS Sun-path mapping";
+    BOUNCE_FRAME = 33, "LIGHTING screen-space bounce frame";
+    BOUNCE_HISTORY = 34, "LIGHTING screen-space bounce history";
 }

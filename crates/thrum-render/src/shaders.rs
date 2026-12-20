@@ -521,6 +521,8 @@ pub(crate) struct SceneVariant {
     pub(crate) traced_lamps: bool,
     pub(crate) soft_sun: bool,
     pub(crate) occlusion: Option<crate::capabilities::AmbientOcclusionMethod>,
+    /// LIGHTING's screen-space bounce, read by the light step.
+    pub(crate) bounce: bool,
 }
 
 macro_rules! shader_catalog {
@@ -600,6 +602,7 @@ shader_catalog! {
         wgsl!("synthetic/raytrace/ambient_common.wgsl"),
         wgsl!("synthetic/screen_occlusion.wgsl"),
     );
+    ScreenBounce => crate::synthetic::screen_bounce_source();
     CopyMarker => wgsl!("synthetic/readback/copy_marker.wgsl");
     Visibility => visibility_source();
     Pyramid => concat!(
@@ -937,6 +940,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     traced_lamps: false,
                     soft_sun: false,
                     occlusion: None,
+                    bounce: false,
                 };
                 sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
                 for sun in [SunShadowMethod::Maps, SunShadowMethod::Traced] {
@@ -959,6 +963,14 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                                 ..variant
                             };
                             sources.push(("Scene", Shader::Scene(variant).source()));
+                            sources.push((
+                                "Scene bounce",
+                                Shader::Scene(SceneVariant {
+                                    bounce: true,
+                                    ..variant
+                                })
+                                .source(),
+                            ));
                             if sun == SunShadowMethod::Traced {
                                 let soft = SceneVariant {
                                     soft_sun: true,
@@ -1003,6 +1015,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
         traced_lamps: false,
         soft_sun: false,
         occlusion: None,
+        bounce: false,
     };
     [
         SceneVariant {

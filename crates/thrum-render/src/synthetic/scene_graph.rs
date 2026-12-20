@@ -620,12 +620,13 @@ impl super::SyntheticTargetInputs {
         let screen_occlusion = self
             .screen_occlusion
             .as_ref()
-            .map(|_| {
+            .map(|pipelines| {
                 super::screen_occlusion::Resources::declare(
                     &mut graph,
                     self.key,
                     [width, height],
                     &mut accesses,
+                    pipelines.outputs(),
                 )
             })
             .transpose()?;
@@ -644,6 +645,7 @@ impl super::SyntheticTargetInputs {
                 &mut prepared_keys,
                 self.key,
                 (forward, &depth, &motion, params, history),
+                &scene,
             )?;
             Some((resources, resolve))
         } else {

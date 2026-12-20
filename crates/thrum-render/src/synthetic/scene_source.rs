@@ -64,7 +64,7 @@ pub(super) fn prepare(
     shadowed: SunShadows,
     selection: ShadowSelection,
     mapped_sun: MappedSunFilter,
-    (soft_sun, occlusion): (bool, Option<AmbientOcclusionMethod>),
+    (soft_sun, occlusion, bounce): (bool, Option<AmbientOcclusionMethod>, bool),
     fail_pipeline: bool,
     lighting: Option<&crate::atmosphere::AtmospherePrepared>,
 ) -> (
@@ -87,6 +87,7 @@ pub(super) fn prepare(
         traced_lamps: selection.lamps,
         soft_sun,
         occlusion,
+        bounce,
     });
     let (source, module) =
         shader.compile_with_source(device, "prepared synthetic shader ABI2", fail_pipeline);
@@ -442,6 +443,45 @@ fn terrain_aperture(mut source: String) -> String {
     source
 }
 
+/// LIGHTING's screen-space bounce: one more read in the light step, added to
+/// the indirect term and never to the occlusion loss. Only a scene that
+/// selects it composes this text.
+fn compose_bounce(
+    mut source: String,
+    ambient: bool,
+    occlusion: Option<AmbientOcclusionMethod>,
+) -> String {
+    const COLOUR: &str = "    let indirect = indirect_radiance(surface_base,metalness,roughness,n,v,surface_ao,input.world_position,input.position);\n";
+    const AMBIENT: &str = "    let indirect = response.indirect;\n";
+    const BOUNCE: &str = " + screen_bounce_light(input, surface_base, metalness, surface_ao);\n";
+    let hook = if ambient { AMBIENT } else { COLOUR };
+    assert_eq!(
+        source.matches(hook).count(),
+        1,
+        "one indirect term in the light step"
+    );
+    source = source.replace(hook, &format!("{}{BOUNCE}", hook.trim_end_matches(";\n")));
+    if !ambient {
+        source.push('\n');
+        source.push_str(wgsl!("synthetic/raytrace/ambient_common.wgsl"));
+    }
+    source.push('\n');
+    let read = wgsl!("synthetic/forward/screen_bounce.wgsl");
+    if occlusion == Some(AmbientOcclusionMethod::ScreenSpace) {
+        // The bounce and the occlusion come from one gather and share its frame.
+        const FRAME: &str = "@group(1) @binding(33) var<uniform> bounce_frame: AmbientFrame;\n";
+        assert_eq!(read.matches(FRAME).count(), 1);
+        source.push_str(
+            &read
+                .replace(FRAME, "")
+                .replace("bounce_frame", "ambient_frame"),
+        );
+    } else {
+        source.push_str(read);
+    }
+    source
+}
+
 pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     let atmosphere = variant.atmosphere.present();
     let air_shadow = variant.atmosphere.air_shadow();
@@ -501,6 +541,11 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
                 ""
             },
         )
+    } else {
+        source
+    };
+    let source = if variant.bounce {
+        compose_bounce(source, ambient, variant.occlusion)
     } else {
         source
     };
@@ -760,6 +805,7 @@ mod ambient_occlusion_selection {
                 traced_lamps: false,
                 soft_sun: false,
                 occlusion: None,
+                bounce: false,
             };
             let source = |request| {
                 let selection =
