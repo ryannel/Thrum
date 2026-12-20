@@ -2062,7 +2062,7 @@
     {
       "id": "WP51",
       "name": "A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "RENDER-2D:WP18"
       ],

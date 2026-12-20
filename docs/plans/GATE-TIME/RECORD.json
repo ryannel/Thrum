@@ -4924,6 +4924,32 @@
         "by": "plan",
         "task": "Doc-test breaks are reaching main. Twice in two days a work package merged a doc example that fails in the workspace-tes",
         "at": "2026-12-20T11:48:27Z"
+      },
+      "ready_for_review": {
+        "commit": "5e3a0c96114a5f230b742ea46cbe7e661c05d830",
+        "checked": "bd8c32002563ff2ecad499f978bc8be46bfffd35",
+        "at": "2026-12-20T20:31:37Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.179.0-alpha.5.1",
+        "path": "headless",
+        "usage": {
+          "input": 106039,
+          "cached": 9041442,
+          "output": 15157,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 106039,
+          "cached": 9041442,
+          "output": 15157,
+          "turns": 3
+        }
       }
     }
   },
