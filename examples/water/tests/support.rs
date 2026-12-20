@@ -225,25 +225,18 @@ impl Fixture {
     /// `n / 120` s, held at 1 s once the 120 frames of the old wait have passed.
     pub(crate) fn warm_cooked(&mut self) {
         let scene_time = |index: u32| f64::from(index.min(120)) / 120.0;
-        let deadline = std::time::Instant::now() + COOKED_DEADLINE;
         let mut index = 0;
-        loop {
-            self.frame(scene_time(index));
-            match self.game.poll_status() {
-                Some(thrum_app::sky::ContentStatus::Drawn(_)) => {
-                    self.frame(scene_time(index + 1));
-                    return;
+        let drawn_after =
+            thrum_test_support::wait::until("cooked island did not draw", COOKED_DEADLINE, || {
+                self.frame(scene_time(index));
+                index += 1;
+                match self.game.poll_status() {
+                    Some(thrum_app::sky::ContentStatus::Drawn(_)) => Some(index),
+                    Some(thrum_app::sky::ContentStatus::Failed(error)) => panic!("{error}"),
+                    _ => None,
                 }
-                Some(thrum_app::sky::ContentStatus::Failed(error)) => panic!("{error}"),
-                _ => {}
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "cooked island did not draw within {} s",
-                COOKED_DEADLINE.as_secs()
-            );
-            index += 1;
-        }
+            });
+        self.frame(scene_time(drawn_after));
     }
     pub(crate) fn parameters(&mut self, json: &str) {
         let report = self.game.controls_mut().apply_file(json).expect("controls");
