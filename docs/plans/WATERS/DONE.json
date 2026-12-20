@@ -2739,7 +2739,7 @@
     {
       "id": "WP54",
       "name": "The water scene's tests wait for the island by the clock, so the hourly device check stops failing on a slow first run",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Main's hourly gpu-tests check no longer reports `cooked island did not draw` on the first run of a new commit, and nothing else about the water scene or its tests changes.",
       "items": [
@@ -2760,8 +2760,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP54/summary.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP54-review.md"
         }
       ],
       "failed_reviews": 0,

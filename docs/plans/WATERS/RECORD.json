@@ -5503,7 +5503,33 @@
     },
     "WP54": {
       "definitions": "5140fbc6a20e661f50f67b24bd4254d447acdbd970f66799f4075bb0960d20e1",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "25de639fbafd91d31e2e8161821deca87653dd0e",
+          "review": ".orchestrate/evidence/WATERS/WP54-review.md",
+          "items": {
+            "WP54.1": "pass"
+          },
+          "summary": "WP54 passes. `Fixture::warm_cooked` now waits for the cooked island through the test kit's `wait::until` with a 90 s clock deadline. It ends on `Drawn`, on `Failed` with the content's error, or at the deadline. Frame times for a wait of 120 frames or fewer are the same as before, and scene time stops at 1 s. Only that function changed. On a fresh build in this checkout, all four cases that failed on main on 19 December passed on their first runs, which took 15 to 54 s.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 54593,
+            "cached": 986376,
+            "output": 7393,
+            "cost_usd": 0.781719,
+            "turns": 1
+          },
+          "at": "2026-12-20T05:55:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner authorised on 20 Dec 2026, in chat, a fix to the water tests in examples/water, which are the owner's code: 'Y",
@@ -5535,6 +5561,13 @@
           "cost_usd": 1.355136,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "25de639fbafd91d31e2e8161821deca87653dd0e",
+        "review": ".orchestrate/evidence/WATERS/WP54-review.md",
+        "checked": "dc2b988ae8ea4af1f7ab7be756cea475f2a07ec4",
+        "at": "2026-12-20T05:55:31Z"
       }
     }
   },
