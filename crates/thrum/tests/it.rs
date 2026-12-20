@@ -4,6 +4,8 @@ use std::process::{Command, Output};
 
 mod arrivals;
 mod bodies2d;
+#[cfg(feature = "multiplayer")]
+mod bodies2d_match;
 mod camera_follow;
 mod feature_closure;
 #[cfg(feature = "dev")]
