@@ -21,7 +21,10 @@
       "output": 2101,
       "turns": 1
     },
-    "at": "2026-12-20T18:22:40Z"
+    "at": "2026-12-20T18:22:40Z",
+    "items_owed": [
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -526,6 +529,16 @@
         "checked": "d08743cade4e024cc949e4faccddf507539c7b38",
         "at": "2026-12-14T02:27:34Z"
       }
+    },
+    "WP6": {
+      "definitions": "06368749d72e4093d07a9ec98a7f2596a9a23cec9ba84de2f131462086caac9f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module SCENE-VIEWS, up to WP6: write their items in its done-when file. Its plan names th",
+        "at": "2026-12-20T18:27:10Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -568,11 +581,15 @@
     {
       "task": "ANIMATION WP3 needs something no plan provides yet. The builder wrote: SCENE-VIEWS must expose shadow cascade footprints and texel sizes before animation stages the shared pose. The builder's handoff, .orchestrate/evidence/ANIMATION/WP3-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/animation-91e1d36a at a5198c32c426, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP ANIMATION WP3: builder: <where the plan provides it>`.",
       "at": "2026-12-13T22:49:41Z"
+    },
+    {
+      "task": "Plan the next work packages of module SCENE-VIEWS, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-20T18:27:10Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T22:49:41Z"
+    "at": "2026-12-20T18:27:10Z"
   },
   "design_history": [
     {
