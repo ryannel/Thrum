@@ -1147,12 +1147,12 @@
       }
     },
     "WP13": {
-      "definitions": "4bcb3451a326218351adac1cb7759b2bea634064ba745043a2632911cbe77e40",
+      "definitions": "e64b3e7ff4e18689c1d9b1c5e5158ee4068e34d861825c62023f66ab7e49d880",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module SIM-2D, up to WP13: write their items in its done-when file. Its plan names them a",
-        "at": "2026-12-20T00:04:58Z"
+        "task": "Return SIM-2D WP13 to the build queue: its reason for parking is settled. WP10's trial of the 2D body calls is Done (rev",
+        "at": "2026-12-20T11:28:15Z"
       },
       "ends_stretch": true
     }
@@ -1213,11 +1213,15 @@
     {
       "task": "The owner decided on 20 Dec 2026, in chat, in answer to whether to bring 2D rigid bodies into scope now: 'Yes, build them'. Return SIM-2D WP10 to WP13 (2D rigid bodies, planned from the systems demo game's request of 19 Dec) to the build queue, and amend the scope lines that kept rigid bodies out of the first release (GAME-SDK's O4 and O8, and the vision and scope document if it says the same), so the plans agree. Leave your work uncommitted.\n\nA planner limited to SIM-2D stopped. The end of its report:\nDK together settles the names and reopens it.\n- **Scope wording:** SIM-2D's `DESIGN.md`, `PLAN.md` and `LOG.md`, the glossary's \"Rigid body\" entry and row 20 of the module table now say 2D rigid bodies are in the first release, with the owner's words \"Yes, build them\". The answered assumption is deleted.\n- **3D:** rigid bodies in 3D stay out, since the answer was about 2D.\n\n**Left for the whole-project planner:**\n- **GAME-SDK `DESIGN.md`:** O4, a dated 2D addition beside O8, the \"Not in the first release\" list, the physics row, \"Colliders detect and never push\", the extension map's \"Rigid bodies\" row and row W1, plus a `LOG.md` entry with the quote.\n- **`ARCHITECTURE.md`:** row W1, seam ruling 5, the \"(parked)\" interface row, and decisions 38 and 44.\n- **Line list:** each line, with what it says now and what it should say, is in `.orchestrate/evidence/SIM-2D/rigid-bodies-scope-lines.md`.\n- **`VISION.md`:** it does not mention rigid bodies, so it needs no change.\n\nNo assumptions added, no names proposed, no references chosen.\n\nBLOCKED: needs GAME-SDK's files: amend O4 and O8 and the lines that follow from them in docs/plans/GAME-SDK/DESIGN.md, and the W1 row, seam ruling 5, the \"(parked)\" interface row and decisions 38 and 44 in ARCHITECTURE.md, to say 2D rigid bodies are in the first release by the owner's \"Yes, build them\" of 20 Dec 2026 (3D stays out); the lines are listed in .orchestrate/evidence/SIM-2D/rigid-bodies-scope-lines.md, and SIM-2D's own edits are done and kept. What it wrote is kept in the latest stash, 'planner: The owner decided on 20 Dec 2026, in chat, in answer to whet'; reuse what holds up.",
       "at": "2026-12-20T04:39:54Z"
+    },
+    {
+      "task": "Return SIM-2D WP13 to the build queue: its reason for parking is settled. WP10's trial of the 2D body calls is Done (review pass 2026-12-20T05:22Z), and WP11 and WP12 are Done. WP13's items were written against the calls GAME-SDK's design proposed on 27 November, before the trial; bring them in line with what the trial found, then unpark it. Leave your work uncommitted.\n\nA planner limited to SIM-2D stopped. The end of its report:\ncommended calls** (none is decided)\n- **Settings:** `scene.physics2d(..)` with a default; gravity and the report threshold in one `Physics2d` resource.\n- **Spellings:** `Body2d::fixed()` because `static` is a keyword; `Collider2d::polygon(..)`; `.density(..)` in place of `.mass(..)`, plus a mass-free `accelerate`.\n- **Upright bodies:** `Body2d::upright()` for a character. `thrum-sim2d` has no way to hold a turn today, so this is new engine work inside WP13.\n- **Teleport:** a rule's write to a body's `Transform2d` moves the body and wakes its island.\n- **Waking:** an island wakes on named calls, never on a mutable borrow, or nothing would ever sleep.\n- **Contacts:** one `Contact2d` event with a `ContactKind`.\n- **In a match:** a control function that takes its body is not run ahead and needs `.unpredicted()`.\n\nWP13.4, WP13.5 and WP13.6 name no call and stand as written.\n\nThe full handoff, with a line-by-line table, is at `.orchestrate/evidence/SIM-2D/WP13-reopen-handoff.md` in the shared working folder. WP10's trial programs exist only in `.orchestrate/evidence/SIM-2D/WP10/trial/`, so keep that folder until WP13 is Done.\n\nNo assumptions, names or references were added.\n\nBLOCKED: needs GAME-SDK's files \u2014 the settled 2D body names must be written into GAME-SDK's reference and run-ahead table, and seam ruling 5 of the module list rewritten, before WP13's items can be rewritten and unparked; a planner for the whole project must deliver those together with the SIM-2D changes above.",
+      "at": "2026-12-20T11:28:15Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-20T04:39:54Z"
+    "at": "2026-12-20T11:28:15Z"
   },
   "design_history": [
     {
