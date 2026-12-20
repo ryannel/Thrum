@@ -711,7 +711,7 @@
     {
       "id": "WP7",
       "name": "Speech lowers music without silencing effects or losing the beat",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "One 48 kHz mix. Offline pulls reproduce the routing, transitions and bypass sample for sample without any device or listening claim.",
       "items": [
         {
@@ -722,8 +722,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP7/README.md",
           "ask": "Do the overlap, gain and filter cases derive each expected stereo frame independently from the three distinct inputs and the design equations, with one speech duck across the track change?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -733,8 +733,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP7/README.md",
           "ask": "Trace a speech play and a half-gain command from the handle through the queue to the pull. Do the route and gain reach the same mix offline, on Apple outputs and after Chrome encodes and decodes the commands? Does it preserve existing game calls and use fixed bus storage with no locks, scene queries or I/O on the callback?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP7-review.md"
         }
       ],
       "failed_reviews": 0,

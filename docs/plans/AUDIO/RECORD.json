@@ -1126,7 +1126,34 @@
     },
     "WP7": {
       "definitions": "af11f5560e025b8ff1da05955f94db349fb9591283cce5d5061192c556c6674a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "24b289a97413bb0dacebee47cf2391d6adbfe6a0",
+          "review": ".orchestrate/evidence/AUDIO/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass"
+          },
+          "summary": "WP7 passes both items. Two overlapping lines produced one dip in the combined music while the effect kept its level and both tracks kept their phase. The offline mix matched the WebAssembly receiver byte for byte, and restarting cleared the old voices, filter history and ducking.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.179.0-alpha.5.1",
+          "path": "headless",
+          "usage": {
+            "input": 110409,
+            "cached": 2582887,
+            "output": 10820,
+            "turns": 1
+          },
+          "at": "2026-12-20T19:53:27Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findin",
@@ -1158,6 +1185,13 @@
           "output": 16153,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "24b289a97413bb0dacebee47cf2391d6adbfe6a0",
+        "review": ".orchestrate/evidence/AUDIO/WP7-review.md",
+        "checked": "ad06c11b7cb5358c033ac06137218356f1863931",
+        "at": "2026-12-20T19:53:27Z"
       }
     },
     "WP8": {
