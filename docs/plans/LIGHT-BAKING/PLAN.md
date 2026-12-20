@@ -21,11 +21,11 @@ Brief label I2. `CONTENT-LOOP` WP12's cache keys in `crates/thrum-cook` show a p
 
 ## WP2 A scene says which lamps and surfaces a bake may cover, and each lamp has a reference share of the light in a small room
 
-Brief label I1. After `LIGHT-BAKING` WP1, `CONTENT-LOOP` WP6.
+Brief label I1. [LIGHTING WP10](../LIGHTING/PLAN.md#wp10-a-scene-that-asks-for-no-bake-keeps-every-request-and-buffer-it-had-and-a-covered-light-is-answered-once) owns runtime composition and the proof that a dynamic scene keeps its requests and allocations. It needs the room, sample points and lamp shares as shared test data. A small CPU room suffices here, before WP3's tracer exists.
 
 ## WP3 A coloured corner and a glowing panel are baked into directional lightmaps without seams or leaks
 
-Brief label I4. After `LIGHT-BAKING` WP2, `LIGHT-BAKING` WP1, `CONTENT-LOOP` WP26. The [worker](DESIGN.md#3-lightmaps-and-probes-wp3-and-wp4) traces the snapshot independently of `RAY-TRACING` WP11.
+Brief label I4. The [worker](DESIGN.md#3-lightmaps-and-probes-wp3-and-wp4) traces the snapshot independently of `RAY-TRACING` WP11. For the offline comparison, shade the same surfaces from the decoded product and from the worker's unbaked light samples. Keep the preview and its replay command with the evidence. The first in-game comparison belongs to `LIGHTING` WP11.
 
 ## WP4 Baked probes light a moving sphere through a doorway and do not leak through the wall
 
