@@ -450,6 +450,7 @@ impl SceneSource<SourceTick> for Scene {
             frame: self.sprites(source, alpha, extent)?,
             changes: self.appearance.as_slice(),
             lighting: thrum_render::sprite::SpritePictureLighting::default(),
+            shader: thrum_render::sprite::SpritePictureShader::default(),
         })
     }
 }
