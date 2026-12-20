@@ -1502,7 +1502,42 @@
     },
     "WP12": {
       "definitions": "35ac62599778823900bfc6808e9fe10967f0dcce34210270b56a7a50e87ad151",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "9c890cd21325c9a9ff30d9ba25ea64139a829774",
+          "review": ".orchestrate/evidence/RENDER-2D/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "fail",
+            "WP12.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Lit target binding makes an invalid bind group, so the detached extent build refuses every lit scene",
+              "item": "WP12.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP12 fails on one Must Fix. The light pass, the lit sprite variant and the dither do what mechanism 10 says, and every item check passes when I run it (WP12.3 also passes with creation counters on). But every lit scene sends an invalid bind group to the GPU when a target is bound, so the scoped extent build that the app's render actor uses for a window resize refuses every lit scene. Reading (9) of WP12.2 therefore holds only on the synchronous resize path its test uses.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 162216,
+            "cached": 6479121,
+            "output": 33092,
+            "cost_usd": 3.25496,
+            "turns": 1
+          },
+          "at": "2026-12-20T00:29:00Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from a demo game. The owner (19 Dec) asked for three demo games built on Thrum's SDK as outside user",
