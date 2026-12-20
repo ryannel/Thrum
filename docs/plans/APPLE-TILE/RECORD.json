@@ -2,30 +2,24 @@
   "module": "APPLE-TILE",
   "adopted": true,
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/APPLE-TILE/design-review.md",
-    "commit": "854971b26d4ebd8161a25145345cc52240650b97",
-    "hash": "62d18ad6bda8b646bac9595ddf631c6dc392fbd46bc384ad3b38b0601dee31bc",
+    "commit": "617ccf6445eb4ad3055db5c167bca784efaa6800",
+    "hash": "f17b9ba7bdd2ebc421495514880e5ac28a5208d2e260dc38dd4dde893505fe36",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.173.0-alpha.4.1",
+    "host": "antigravity",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 38878,
-      "cached": 340480,
-      "output": 2245,
+      "input": 0,
+      "cached": 599264,
+      "output": 10711,
       "turns": 1
     },
-    "at": "2026-12-06T17:21:51Z",
-    "items_owed": [
-      "WP19"
-    ]
+    "at": "2026-12-20T14:18:38Z"
   },
   "work_packages": {
     "WP0": {
@@ -1568,6 +1562,32 @@
         "turns": 1
       },
       "at": "2026-12-04T23:09:22Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/APPLE-TILE/design-review.md",
+      "commit": "854971b26d4ebd8161a25145345cc52240650b97",
+      "hash": "62d18ad6bda8b646bac9595ddf631c6dc392fbd46bc384ad3b38b0601dee31bc",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.173.0-alpha.4.1",
+      "path": "headless",
+      "usage": {
+        "input": 38878,
+        "cached": 340480,
+        "output": 2245,
+        "turns": 1
+      },
+      "at": "2026-12-06T17:21:51Z",
+      "items_owed": [
+        "WP19"
+      ]
     }
   ]
 }
