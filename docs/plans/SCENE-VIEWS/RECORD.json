@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/SCENE-VIEWS/design-review.md",
-    "commit": "2aff5233b8a66fbf02f8d8fb1c0b6355f68819fc",
-    "hash": "1869ec6e33eaf3a357419641f808d96a04006d6e7fa825e52851d31497fa5eac",
+    "commit": "1f793f74e7f9956e5ac415f3b36ccae0513895c5",
+    "hash": "753fabff954a0743427f43fcbf727e2475a333885f1ea60ec070fe9046789dd2",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -16,15 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 39014,
-      "cached": 405356,
-      "output": 2101,
+      "input": 33137,
+      "cached": 241718,
+      "output": 1679,
       "turns": 1
     },
-    "at": "2026-12-20T18:22:40Z",
-    "items_owed": [
-      "WP6"
-    ]
+    "at": "2026-12-20T18:29:37Z"
   },
   "work_packages": {
     "WP1": {
@@ -804,7 +801,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/SCENE-VIEWS/design-review.md",
+      "review": ".orchestrate/evidence/SCENE-VIEWS/design-review-1.md",
       "commit": "8c19984d9ef3504a9b00403f500a43900d3e26bb",
       "hash": "48f6dce01a746af87e91f74ad7e0d72c12ce8414b1ec69fb574c541ca5667d1e",
       "by": "review",
@@ -830,7 +827,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/SCENE-VIEWS/design-review.md",
+      "review": ".orchestrate/evidence/SCENE-VIEWS/design-review-1.md",
       "commit": "8124856ed45e4d302de8e2c1d6c083ba5bb1bba9",
       "hash": "760a40f9f27da73de6fb5cddb64d36dd1f09221e414b38b47c2ed043484ff3a7",
       "by": "review",
@@ -850,6 +847,32 @@
         "turns": 1
       },
       "at": "2026-12-13T22:52:46Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/SCENE-VIEWS/design-review-1.md",
+      "commit": "2aff5233b8a66fbf02f8d8fb1c0b6355f68819fc",
+      "hash": "1869ec6e33eaf3a357419641f808d96a04006d6e7fa825e52851d31497fa5eac",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 39014,
+        "cached": 405356,
+        "output": 2101,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:22:40Z",
+      "items_owed": [
+        "WP6"
+      ]
     }
   ]
 }
