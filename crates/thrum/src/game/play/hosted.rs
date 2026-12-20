@@ -2222,22 +2222,7 @@ impl Source {
             });
         }
         let mut lights = std::mem::take(&mut self.lights);
-        let ambient = looks.lights.ambient.map(|ambient| {
-            let [r, g, b, _] = ambient.0.map(crate::Num::float);
-            [r, g, b]
-        });
-        if ambient.is_some() {
-            lights.extend(looks.lights.lights.iter().map(|light| SpriteLight {
-                position: light.at.map(f64::from),
-                colour: light.linear(),
-                radius: light.radius,
-                inner: light.inner,
-                cone: light.cone.map(|cone| thrum_render::sprite::SpriteCone {
-                    direction: cone.direction,
-                    angle: cone.angle,
-                }),
-            }));
-        }
+        let ambient = picture_lights(&looks.lights, &mut lights);
         Ok(Picture {
             view: SpriteView {
                 centre,
@@ -2249,6 +2234,26 @@ impl Source {
             lights,
         })
     }
+}
+
+/// The picture's ambient colour and lights as the renderer takes them, or `None` with no
+/// lights when the scene is not lit.
+fn picture_lights(
+    screen: &crate::frame::light::ScreenLights,
+    lights: &mut Vec<SpriteLight>,
+) -> Option<[f32; 3]> {
+    let [r, g, b, _] = screen.ambient?.0.map(crate::Num::float);
+    lights.extend(screen.lights.iter().map(|light| SpriteLight {
+        position: light.at.map(f64::from),
+        colour: light.linear(),
+        radius: light.radius,
+        inner: light.inner,
+        cone: light.cone.map(|cone| thrum_render::sprite::SpriteCone {
+            direction: cone.direction,
+            angle: cone.angle,
+        }),
+    }));
+    Some([r, g, b])
 }
 
 /// The light pass a game's scenes need, prepared once for the game: lit when any scene is
@@ -2640,5 +2645,7 @@ fn install_program(
 
 #[cfg(test)]
 mod appearance_tests;
+#[cfg(test)]
+mod lights_tests;
 #[cfg(test)]
 mod sprite_looks_tests;

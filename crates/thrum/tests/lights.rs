@@ -58,6 +58,10 @@ fn walk(mut lamps: Query<'_, &mut Transform2d, With<Lamp>>) {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies rule parameters by value"
+)]
 fn lamplighter(
     mut order: ResMut<'_, Order>,
     lamps: Query<'_, Entity, With<Lamp>>,
@@ -261,7 +265,7 @@ fn a_drawn_light_lasts_its_picture_or_its_time_from_its_first_submitted_picture(
         game.screen()
             .lights()
             .into_iter()
-            .filter(|light| light.entity.is_none() && light.at == [0.0, 10.0])
+            .filter(|light| light.entity.is_none() && light.radius > 29.0)
             .count()
     };
     plan(Plan {
@@ -487,7 +491,7 @@ fn the_world_after_120_ticks_is_the_same_without_the_frame_functions_and_not_whe
         plain.step()?;
         dark.step()?;
     }
-    assert!(!dressed.screen().lights().is_empty());
+    assert_ne!(dressed.screen().lights(), []);
     assert_eq!(dressed.digest(), plain.digest());
     assert_ne!(dressed.digest(), dark.digest());
     Ok(())

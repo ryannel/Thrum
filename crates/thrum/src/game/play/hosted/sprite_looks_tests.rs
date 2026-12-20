@@ -48,7 +48,7 @@ type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 /// Read the proof sheet that `crates/thrum/tests/cook_sprite_looks.py`, Nextest's setup script
 /// for this case, cooked with the workspace's cooker into `THRUM_SPRITE_LOOKS_COOKED`.
 #[cfg(target_os = "macos")]
-fn cooked() -> Outcome<Assets> {
+pub(super) fn cooked() -> Outcome<Assets> {
     let Some(cooked) = std::env::var_os("THRUM_SPRITE_LOOKS_COOKED").map(PathBuf::from) else {
         return Err(
             "THRUM_SPRITE_LOOKS_COOKED is unset: run this case through cargo nextest, \
@@ -61,7 +61,7 @@ fn cooked() -> Outcome<Assets> {
 }
 
 #[cfg(target_os = "macos")]
-fn readback(host: &mut Offscreen<Hosted>) -> Outcome<SubmittedImage> {
+pub(super) fn readback(host: &mut Offscreen<Hosted>) -> Outcome<SubmittedImage> {
     super::super::mac::wait_frames(host)?;
     let limit = std::time::Instant::now() + Duration::from_secs(8);
     while std::time::Instant::now() < limit {

@@ -184,7 +184,13 @@ fn whole_pixel_scroll_equals_shifted_authored_texels() {
     }
 }
 
+/// Two filtering readings in one device case, each with its assertions unchanged.
 #[test]
+fn smooth_checker_mean_and_two_x_colour_crossing_hold() {
+    quarter_size_smooth_checker_preserves_its_linear_mean();
+    two_x_colour_crossing_beside_transparency_is_continuous();
+}
+
 fn quarter_size_smooth_checker_preserves_its_linear_mean() {
     let size = [32, 32];
     let art: Vec<_> = (0..32)
@@ -262,7 +268,7 @@ fn quarter_size_smooth_checker_preserves_its_linear_mean() {
     }
 }
 
-#[test]
+#[expect(clippy::print_stdout, reason = "the device case prints its samples")]
 fn two_x_colour_crossing_beside_transparency_is_continuous() {
     let extent = [16; 2];
     // The fine phase lies below an f32 ULP at this camera centre.
