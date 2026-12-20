@@ -21,7 +21,10 @@
       "cost_usd": 0.49745,
       "turns": 1
     },
-    "at": "2026-12-13T10:24:19Z"
+    "at": "2026-12-13T10:24:19Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -269,6 +272,15 @@
         "checked": "eff55f1c7c9a500f99741f455487b16c75b4bce1",
         "at": "2026-12-13T15:49:11Z"
       }
+    },
+    "WP7": {
+      "definitions": "9fcae00f508d77937626fe39739de3ac16b67c38f98c62a7a535dcd1b19e4f6b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner asked on 20 Dec 2026, in chat, to tidy /Users/ryannel/Workspace, which had dozens of thrum-* folders, by putti",
+        "at": "2026-12-20T11:00:07Z"
+      }
     }
   },
   "tasks": [
@@ -315,11 +327,15 @@
     {
       "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with the same data in result.json; refuted.md and uncertain.md hold what didn't survive). It was taken at revision 038917660. Every finding there was confirmed by an independent verifier: 64 must fix, 261 medium and 236 nitpick.\n\nThe outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work. Bring in a medium finding where it shares the fix or the root cause with a must-fix; the rest of the medium tier is a later round. In the plan, say how you grouped the must-fix items, and name any you judged not worth fixing, with the reason.\n\nAbout a third of the must-fix tier is about Thrum's guardrails rather than engine code: merge and main checks whose verdicts depend on machine load, configurations no check compiles (iOS, the SDK's Chrome code, feature-gated tests, the shipped creation_off path), test selection that misses the tests reading changed data, and cost scripts that write their own justification for overruns. Those decide whether any builder's proof can be trusted, so they come first. The owner is willing to pause feature building to get them in. GATE-TIME already has delivery-efficiency work planned that overlaps some of this; reconcile with it rather than duplicate it. Findings located in orchestrate itself (GAP3-1, GAP3-2, GAP3-3, merge --no-check) aren't Thrum's to fix and have gone to the orchestrate maintainers; leave them out.\n\nThe findings are evidence from a frozen revision. Main has moved since, and some may already be fixed or changed shape.\n\nWhen you finish, say whether feature building should pause while this lands, which work packages it would wait for, and how much of the fix work can run in parallel without builders colliding.\n\nThe failure mode to avoid is any one agent given so much that it trades depth for turn time. That applies to you, with 64 findings across about 20 crates, and to the work packages you write: each should be something a builder can finish and prove properly in one session.",
       "at": "2026-12-13T08:42:38Z"
+    },
+    {
+      "task": "The owner asked on 20 Dec 2026, in chat, to tidy /Users/ryannel/Workspace, which had dozens of thrum-* folders, by putting the Thrum folders that must stay into one containing folder (their words: 'If these still need to exist can we move them to a containing folder so my workspace stays clean?'; then 'Yes, clean it up'). The lead has removed the old worktrees and moved thrum-assets, thrum-environments, thrum-match-hosting and thrum-demos into /Users/ryannel/Workspace/thrum-projects/. Two remain, because tracked files name their paths: /Users/ryannel/Workspace/thrum-games (the V1 showcase game; scripts/game_gate.py and scripts/display_audit.py find it as the checkout's sibling, and AGENTS.md, the thrum-engineering skill, run_v1_showcase.py and their tests name it) and /Users/ryannel/Workspace/thrum-evidence-store (the store path in .config/evidence-manifest.json, 287 entries, and whatever reads it). Plan one small work package that moves both into /Users/ryannel/Workspace/thrum-projects/ and points every live reference at the new place (scripts, config, AGENTS.md and the skill, docs a reader follows), so game_gate.py v1-game and the evidence checks pass from the new place. Leave historical records (RECORD.json, DONE.json and LOG entries) as they are. Choose the owning module. Leave your work uncommitted.",
+      "at": "2026-12-20T11:00:07Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-13T08:42:38Z"
+    "at": "2026-12-20T11:00:07Z"
   },
   "design_history": [
     {
