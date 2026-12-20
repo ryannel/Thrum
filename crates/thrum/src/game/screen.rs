@@ -955,7 +955,9 @@ impl TestScreen<'_> {
     /// [`Frame::seconds`](crate::Frame::seconds) and [`Frame::in_scene`](crate::Frame::in_scene).
     ///
     /// ```
-    /// let mut game = thrum::Game::new("Room").test().unwrap();
+    /// use thrum::prelude::*;
+    /// fn still(_: Frame) {}
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(still)).test().unwrap();
     /// game.screen().picture(true).unwrap();
     /// let [time, scene_time] = game.screen().shader_clocks();
     /// assert!(time >= 0.0 && scene_time >= 0.0);

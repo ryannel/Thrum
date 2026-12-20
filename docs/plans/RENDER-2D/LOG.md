@@ -702,3 +702,13 @@
   counts as not shown, so `Light2d` is neither registered (T0301) nor published to pictures. Registering it by
   hand only turned the refusal into an empty `lights()`. Probably worth a planner's look: a lit scene with no
   camera reads lights as empty with no diagnostic. Evidence: `.orchestrate/evidence/RENDER-2D/WP18/WP18.1.md`.
+- 2026-12-20 WP15 built. A sprite shader reads `thrum.time`, `thrum.scene_time` and its own `Inputs`, which a game sets
+  through `Screen<ShaderInputs>` with typed constants from the catalog. Verified at `53b3d41cc` on offscreen
+  Metal and in hardware Chrome: every reading of WP15.2 and WP15.3, no GPU object created after the first
+  picture, and a shader edit promoted with 0 units compiled. Two changes outside the sprite code. A paused
+  offscreen dev game's screen clock now runs, as a window's does. Before, `thrum.time` and every screen effect
+  froze in a paused MCP picture. The compile-failure proof moved from a tool test, which could not find the
+  SDK library under `./dev check`'s build layout, to `compile_fail` examples on `ShaderInputs::set`. Probably
+  worth a planner's look: `thrum mcp`'s Chrome has no DevTools, so WP15.3's creation count and GPU name come
+  from the same game exported and driven in the same headless Chrome. Record:
+  `.orchestrate/evidence/RENDER-2D/WP15/WP15.md`.
