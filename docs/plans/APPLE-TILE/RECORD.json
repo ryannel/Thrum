@@ -1174,12 +1174,12 @@
       }
     },
     "WP19": {
-      "definitions": "ab64d3810419c8a0da004e2e2c50ff32e40579ff0e4dc8aa9679be31076c11a3",
+      "definitions": "a8e071f5f4f1bd2ef04e808eef4fd9f710988895a0201e25b83853678924aa36",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes to the main-regre",
-        "at": "2026-12-20T14:29:47Z"
+        "task": "Unblock APPLE-TILE WP19. The builder wrote: WP19.1 can't be met as written: a planner must decide whether the reversed b",
+        "at": "2026-12-20T17:10:26Z"
       },
       "ends_stretch": true
     }
@@ -1275,11 +1275,15 @@
     {
       "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes to the main-regression fix (WP19, refreshing the exact references that commit 33d0b7320 moved). Resolve its Must Fix findings. Leave your work uncommitted.",
       "at": "2026-12-20T14:29:47Z"
+    },
+    {
+      "task": "Unblock APPLE-TILE WP19. The builder wrote: WP19.1 can't be met as written: a planner must decide whether the reversed build also reverses 2a54df887 (ATMOSPHERE: skip unreachable blocker radii on the last Sun cascade, a later commit on main), which with 33d0b7320's changes reversed passes all five sets and changes nothing measured at the claimed revision. Decide that and amend WP19.1 so a builder can meet it; the goal stays that the exact-images main check passes again with references that follow the shared receiver light. A plan you keep ends with KEEP APPLE-TILE WP19: builder: <where the plan provides it>. Leave your work uncommitted.",
+      "at": "2026-12-20T17:10:26Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-20T14:29:47Z"
+    "host": "codex",
+    "at": "2026-12-20T17:10:26Z"
   },
   "design_history": [
     {
