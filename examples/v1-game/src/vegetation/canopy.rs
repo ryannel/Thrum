@@ -54,13 +54,6 @@ fn spruce_pivot() -> [f32; 3] {
     ]
 }
 
-/// Planar depth of `point` in front of `eye` along the view axis.
-#[cfg(test)]
-fn planar_depth(point: [f32; 3], eye: [f32; 3], pitch: f32, yaw: f32) -> f32 {
-    let f = forward(pitch, yaw);
-    (0..3).map(|axis| (point[axis] - eye[axis]) * f[axis]).sum()
-}
-
 fn ground(x: f32, z: f32) -> f32 {
     super::ridge::earth_height(x, z).unwrap_or(1.7)
 }
@@ -112,10 +105,7 @@ fn wrap(yaw: f32) -> f32 {
     (yaw + std::f32::consts::PI).rem_euclid(tau) - std::f32::consts::PI
 }
 
-#[cfg(any(
-    test,
-    all(feature = "proving", any(target_os = "macos", target_arch = "wasm32"))
-))]
+#[cfg(any(test, all(feature = "proving", target_os = "macos")))]
 /// Seconds a moving route runs.
 pub(crate) fn route_seconds(name: &str) -> Option<f64> {
     match name {
@@ -181,11 +171,17 @@ pub(crate) fn route(name: &str, seconds: f64) -> Option<([f32; 3], f32, f32)> {
 mod tests {
     use super::*;
 
+    /// Planar depth of `point` in front of `eye` along the view axis.
+    fn planar_depth(point: [f32; 3], eye: [f32; 3], pitch: f32, yaw: f32) -> f32 {
+        let f = forward(pitch, yaw);
+        (0..3).map(|axis| (point[axis] - eye[axis]) * f[axis]).sum()
+    }
+
     #[test]
     fn the_close_spruce_stands_beside_the_base_pose_and_a_6_cm_step_crosses_its_plane() {
         let spruce = super::super::ridge::load_crown_table("close-spruce").expect("table");
         assert!((spruce.pivot_m[1] - SPRUCE_PIVOT_Y_M).abs() < 1e-5);
-        let stand = super::super::ridge::seeded_trees();
+        let stand = super::super::ridge::stand::seeded_trees();
         assert!(
             stand
                 .iter()

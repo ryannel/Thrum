@@ -990,21 +990,26 @@ pub(crate) fn ridge_walk(seconds: f64) -> ([f32; 3], f32, f32) {
     (eye, pitch, yaw)
 }
 
-/// Every tree of the seeded WP2 stand, with its crown species.
+/// The seeded WP2 stand, for tests of proving grounds placed in it.
 #[cfg(test)]
-pub(crate) fn seeded_trees() -> Vec<(String, FoliageInstance)> {
-    let spruce = load_crown_table("close-spruce").expect("spruce table");
-    let fir = load_crown_table("shoulder-fir").expect("fir table");
-    let (mut draws, mut impostors) = (Vec::new(), Vec::new());
-    populate_forest_stand(&mut draws, &mut impostors, &spruce, &fir, [0.0, 0.0]);
-    impostors
-        .into_iter()
-        .flat_map(|batch| {
-            let species = batch.species;
-            batch
-                .instances
-                .into_iter()
-                .map(move |plant| (species.clone(), plant))
-        })
-        .collect()
+pub(crate) mod stand {
+    use super::{FoliageInstance, load_crown_table, populate_forest_stand};
+
+    /// Every tree of the seeded WP2 stand, with its crown species.
+    pub(crate) fn seeded_trees() -> Vec<(String, FoliageInstance)> {
+        let spruce = load_crown_table("close-spruce").expect("spruce table");
+        let fir = load_crown_table("shoulder-fir").expect("fir table");
+        let (mut draws, mut impostors) = (Vec::new(), Vec::new());
+        populate_forest_stand(&mut draws, &mut impostors, &spruce, &fir, [0.0, 0.0]);
+        impostors
+            .into_iter()
+            .flat_map(|batch| {
+                let species = batch.species;
+                batch
+                    .instances
+                    .into_iter()
+                    .map(move |plant| (species.clone(), plant))
+            })
+            .collect()
+    }
 }

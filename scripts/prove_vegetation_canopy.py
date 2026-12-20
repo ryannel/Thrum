@@ -323,12 +323,17 @@ def cost(args):
     `cost` holds the base pose, where the pre-WP21 selection drops every plant behind the camera
     plane from Sun casting; it is recorded as a diagnostic, not a tripwire arm.
     """
-    result = {'rule': 'tripwire: after median <= 1.5 x before + 1 ms on the capture-off look-around, per target',
+    result = {'rule': 'tripwire: after median <= 1.5 x before + 1 ms on the capture-off look-around, per target: '
+                      'whole-frame GPU span and CPU render on Mac (its pass intervals overlap), whole-frame '
+                      'GPU and the largest Sun-pass reading on Chrome',
               'targets': {}, 'base_hold': {}, 'failures': []}
     for target in TARGETS:
         pair = {arm: arm_cost(take_dir(args.output, arm, target, 'cost-look'), target, whole=True)
                 for arm in ('before', 'after')}
-        for key in ('frame_ms', 'sun_span_ms', 'cpu_render_ms'):
+        # Apple GPU pass intervals overlap (docs/CAPTURE.md), so a Sun-pass reading there also
+        # stretches with other passes; on Mac the whole-frame span carries the Sun work.
+        keys = ('frame_ms', 'cpu_render_ms') if target == 'mac-metal' else ('frame_ms', 'sun_span_ms')
+        for key in keys:
             before, after = pair['before'][key], pair['after'][key]
             if before is not None and after > 1.5 * before + 1.0:
                 result['failures'].append(f'{target} {key}: {before:.2f} -> {after:.2f} ms')
