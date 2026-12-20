@@ -1125,12 +1125,12 @@
       }
     },
     "WP7": {
-      "definitions": "a73eaf2bb4e14709961707a5026bed11b61275cb046da960c6baa465ceb10458",
+      "definitions": "af11f5560e025b8ff1da05955f94db349fb9591283cce5d5061192c556c6674a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Complete the unheld part of the track 15 coverage table on main, from the same owner request \u201cOk fold this all into the ",
-        "at": "2026-12-20T17:27:51Z"
+        "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findin",
+        "at": "2026-12-20T18:38:53Z"
       },
       "ends_stretch": true
     }
@@ -1179,11 +1179,15 @@
     {
       "task": "Complete the unheld part of the track 15 coverage table on main, from the same owner request \u201cOk fold this all into the orchestrator plan\u201d and decisions 10\u201313. The first planner recorded 24 outcomes as Left with owners but no work package. Give the unheld outcomes a durable place in their owning module plans and update track 15, with checkable first work only where ready. This includes sound S1\u2013S4, text U1, diagnostics U5, session H27, materials M1 and F5, and the unheld observation producers D1\u2013D4, D6, D8\u2013D10 where feasible. Keep the parked SDK consumers WP81\u201382 and WP94\u201396 parked. Respect track 15 ruling 6, active builders, approvals and held folders. Leave genuinely held work in the coverage table with a clear trigger and owner. No change to existing checked items, creation roadmap, external tools or other repositories. Preserve the 132 outcomes and ten deferred trials, show which outcomes still lack an ID and why, and report checks and any gaps for the lead.",
       "at": "2026-12-20T17:27:51Z"
+    },
+    {
+      "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-20T18:38:53Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-20T17:27:51Z"
+    "at": "2026-12-20T18:38:53Z"
   },
   "design_history": [
     {
