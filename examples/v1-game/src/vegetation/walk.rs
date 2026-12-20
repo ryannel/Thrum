@@ -53,6 +53,86 @@ const SHRUB_REDUCED: FoliageDetailBand = FoliageDetailBand {
     max_proj_px: 110.0,
     ..SHRUB_FULL
 };
+/// Generous lateral reach and height of a tuft and a shrub at scale 1, wind pad included, for
+/// [`clear_of_mirror_border`].
+const TUFT_SIZE: [f32; 2] = [0.4, 0.7];
+const SHRUB_SIZE: [f32; 2] = [0.8, 1.3];
+
+/// Route seconds of every pose the proof compares across render scales with the basin mirror
+/// active: the start, mid and bank fixed poses, and the bank hold where the stepped arm first
+/// leaves 100%. Facing back (the back and home holds) the eye sees no basin and the mirror is off.
+const MATCHED_SECONDS: [f64; 3] = [0.5, 3.5, 7.0];
+
+/// True when no pose the proof compares could see the plant's box flip across the basin
+/// mirror's side planes between render scales.
+///
+/// `WATERS` builds the mirror camera with the render extent's aspect, which `RenderScale`
+/// rounds (858x482 at 67%, 0.13% wider than 16:9), so the mirror's side planes sit a sliver
+/// further out at 67%. A plant whose culling box edge lies in that sliver is reflected at one
+/// scale and not the other; the proving ground keeps its plants clear of it. `reach_m` and
+/// `height_m` bound the plant's padded culling box from its root; the plant is kept unless the
+/// tangent range between its root column and that bound overlaps the sliver at some pose.
+pub(crate) fn clear_of_mirror_border(root: [f32; 3], reach_m: f32, height_m: f32) -> bool {
+    // Mirror half-height tangent: WATERS widens the main view's by 1.25; the foliage cull pads
+    // the clip volume by 1/160 per axis.
+    let half_v = 1.25 * (FOV_DEGREES.to_radians() * 0.5).tan() * (1.0 + 1.0 / 160.0);
+    let edges = [1280.0_f32 / 720.0, 858.0 / 482.0].map(|aspect| aspect * half_v);
+    let (lo, hi) = (
+        edges[0].min(edges[1]) - 0.004,
+        edges[0].max(edges[1]) + 0.004,
+    );
+    MATCHED_SECONDS.iter().all(|&at| {
+        let (eye, pitch, yaw) = route(at);
+        let level = super::ridge::BASIN_LEVEL_M;
+        let mirror_eye = [eye[0], 2.0f32.mul_add(level, -eye[1]), eye[2]];
+        let (sy, cy) = yaw.sin_cos();
+        let (sp, cp) = pitch.sin_cos();
+        // The mirror looks along the reflected forward; its side planes stay vertical.
+        let forward = [sy * cp, -sp, -cy * cp];
+        let lateral = [cy, 0.0, sy];
+        let tangent = |p: [f32; 3]| {
+            let d = [
+                p[0] - mirror_eye[0],
+                p[1] - mirror_eye[1],
+                p[2] - mirror_eye[2],
+            ];
+            let depth = d[0].mul_add(forward[0], d[1].mul_add(forward[1], d[2] * forward[2]));
+            (depth, d[0].mul_add(lateral[0], d[2] * lateral[2]))
+        };
+        let column = [root, [root[0], root[1] + height_m, root[2]]];
+        let mut corners = Vec::with_capacity(8);
+        for dx in [-reach_m, reach_m] {
+            for dz in [-reach_m, reach_m] {
+                for y in [root[1], root[1] + height_m] {
+                    corners.push([root[0] + dx, y, root[2] + dz]);
+                }
+            }
+        }
+        // Only the part in front of the eye projects; toward the eye plane a box's tangent
+        // grows without bound, so its corners in front bound the extremes.
+        let ratios = |points: &[[f32; 3]]| {
+            points
+                .iter()
+                .map(|&p| tangent(p))
+                .filter(|&(depth, _)| depth > 0.05)
+                .fold(None, |range: Option<(f32, f32)>, (depth, x)| {
+                    let t = x / depth;
+                    Some(range.map_or((t, t), |(a, b)| (a.min(t), b.max(t))))
+                })
+        };
+        let Some((box_min, box_max)) = ratios(&corners) else {
+            return true;
+        };
+        // A root column behind the eye bounds nothing: the true extreme may lie anywhere out to
+        // the box's own.
+        let (root_min, root_max) = ratios(&column).unwrap_or((f32::INFINITY, f32::NEG_INFINITY));
+        // The true box's inner extreme toward each side plane lies between the bound's and the
+        // root column's.
+        let sliver = |a: f32, b: f32| a.min(b) <= hi && a.max(b) >= lo;
+        !(sliver(box_min, root_min) || sliver(-box_max, -root_max))
+    })
+}
+
 /// Trees: needle geometry above 600 px, cutout sprays down to the impostor band (240–200 px).
 pub(crate) const TREE_FULL_PX: f32 = 600.0;
 
@@ -176,6 +256,7 @@ fn scatter(
     [x0, x1, z0, z1]: [f32; 4],
     spacing: f32,
     scale: [f32; 2],
+    [reach_m, height_m]: [f32; 2],
 ) -> Vec<FoliageInstance> {
     let (nx, nz) = (
         ((x1 - x0) / spacing) as usize,
@@ -197,10 +278,14 @@ fn scatter(
             if in_bed && y < super::ridge::BASIN_LEVEL_M + 0.06 {
                 continue;
             }
+            let scale = (scale[1] - scale[0]).mul_add(unit(seed ^ 0x5C), scale[0]);
+            if !clear_of_mirror_border([x, y, z], reach_m * scale, height_m * scale) {
+                continue;
+            }
             plants.push(FoliageInstance {
                 id: seed,
                 root: [x, y, z],
-                scale: (scale[1] - scale[0]).mul_add(unit(seed ^ 0x5C), scale[0]),
+                scale,
                 yaw_degrees: 360.0 * unit(seed ^ 0x3F),
             });
         }
@@ -258,8 +343,8 @@ fn cells(
 
 /// Add the walk's banded tufts and two-tier shrubs, on the bank and round the pond.
 pub(crate) fn populate(draws: &mut Vec<MeshPlacement>, wind: [f32; 2]) {
-    let tufts = scatter(1, [12.0, 48.0, -30.0, 12.0], 0.4, [0.42, 0.58]);
-    let shrubs = scatter(2, [8.0, 50.0, -30.0, 12.0], 2.3, [0.85, 1.3]);
+    let tufts = scatter(1, [12.0, 48.0, -30.0, 12.0], 0.4, [0.42, 0.58], TUFT_SIZE);
+    let shrubs = scatter(2, [8.0, 50.0, -30.0, 12.0], 2.3, [0.85, 1.3], SHRUB_SIZE);
     draws.extend(banded(
         "meshes/grass",
         "textures/needles",
@@ -347,6 +432,7 @@ pub(crate) fn summary(draws: &thrum_asset_gpu::FoliageDraws) -> Option<serde_jso
             ("mirror", batch.secondary),
             ("fading", batch.terminal_fading),
             ("drops", batch.whole_drops),
+            ("double_sun", batch.sun_double_casts),
         ] {
             entry[key] = (entry[key].as_u64().unwrap_or(0) + value).into();
         }
@@ -354,6 +440,7 @@ pub(crate) fn summary(draws: &thrum_asset_gpu::FoliageDraws) -> Option<serde_jso
     Some(serde_json::json!({
         "tiers": out,
         "whole_drops": draws.whole_drops,
+        "sun_double_casts": draws.sun_double_casts,
         "terminal_fading": draws.terminal_fading,
         "transition_overlap": draws.transition_overlap,
         "reference_height_px": draws.reference_height_px,
@@ -388,10 +475,10 @@ mod tests {
             assert!(pitch.abs() < 0.3 && yaw.abs() <= std::f32::consts::PI);
             assert!(eye[1] > super::super::ridge::BASIN_LEVEL_M + 1.0);
         }
-        let tufts = scatter(1, [12.0, 48.0, -30.0, 12.0], 0.4, [0.42, 0.58]);
-        let shrubs = scatter(2, [8.0, 50.0, -30.0, 12.0], 2.3, [0.85, 1.3]);
+        let tufts = scatter(1, [12.0, 48.0, -30.0, 12.0], 0.4, [0.42, 0.58], TUFT_SIZE);
+        let shrubs = scatter(2, [8.0, 50.0, -30.0, 12.0], 2.3, [0.85, 1.3], SHRUB_SIZE);
         assert!(
-            tufts.len() > 3000 && shrubs.len() > 200,
+            tufts.len() > 3000 && shrubs.len() > 180,
             "{} {}",
             tufts.len(),
             shrubs.len()

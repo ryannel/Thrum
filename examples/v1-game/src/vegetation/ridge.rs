@@ -633,7 +633,14 @@ fn populate_walk(
         initial_wind,
         true,
     );
+    let stand = impostors.len();
     populate_far_canopy(impostors, spruce_table, fir_table, initial_wind);
+    for batch in &mut impostors[stand..] {
+        let height = batch.view_table.crown_height_m();
+        batch
+            .instances
+            .retain(|plant| clear_of_mirror(plant, height));
+    }
     super::walk::populate(draws, initial_wind);
     super::walk::register(draws, impostors);
 }
@@ -833,14 +840,25 @@ fn push_tree_batches(
 /// VEGETATION WP20: one cell of planted trees in three tiers. Full is wood and needle geometry
 /// above [`super::walk::TREE_FULL_PX`], Reduced is wood and cutout sprays down to the impostor
 /// band, and the impostor holds the crown below it, as in [`push_tree_batches`].
+/// A walk tree clear of the basin mirror's render-scale border (see
+/// [`super::walk::clear_of_mirror_border`]), its box bounded by a crown `height` tall at scale 1.
+fn clear_of_mirror(plant: &FoliageInstance, height: f32) -> bool {
+    let tall = height * plant.scale;
+    super::walk::clear_of_mirror_border(plant.root, 0.4f32.mul_add(tall, 1.0), tall + 1.0)
+}
+
 fn push_walk_tree_batches(
     draws: &mut Vec<MeshPlacement>,
     impostors: &mut Vec<CrownImpostorBatch>,
     crown: &str,
     table: &Arc<CrownViewTable>,
-    instances: Vec<FoliageInstance>,
+    mut instances: Vec<FoliageInstance>,
     initial_wind: [f32; 2],
 ) {
+    instances.retain(|plant| clear_of_mirror(plant, table.crown_height_m()));
+    if instances.is_empty() {
+        return;
+    }
     let thresholds = STAND_THRESHOLDS;
     let colour = if crown == "shoulder-fir" {
         [0.96, 0.99, 0.94, 1.0]

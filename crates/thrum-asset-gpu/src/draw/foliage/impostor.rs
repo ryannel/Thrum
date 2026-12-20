@@ -433,6 +433,7 @@ impl ImpostorPipelines {
             main_count: Cell::new(0),
             main_transition: Cell::new(0),
             main_whole_drops: Cell::new(0),
+            sun_double_casts: Cell::new(0),
             shadow_count: Cell::new(0),
             shadow_boxes: RefCell::new(Vec::new()),
             coarse_for_geometry: Cell::new(false),
@@ -524,6 +525,25 @@ impl ImpostorPipelines {
         });
         if runs.iter().all(Vec::is_empty) {
             return false;
+        }
+        if let Some(cascade) = main {
+            // Audit the opaque runs against the geometry tier's own rule (`sun_pass_runs`): a
+            // geometry-band or crossover plant whose geometry reaches this layer and is not
+            // handed to the impostor here casts there too.
+            let doubles = runs[0]
+                .iter()
+                .flat_map(Clone::clone)
+                .map(|i| casters[i as usize])
+                .filter(|c| {
+                    (c.coarse || c.partner)
+                        && c.caster.reaches(&cascade)
+                        && (!batch.coarse_for_geometry.get()
+                            || super::geometry_casts(c.caster.crown_m, &cascade))
+                })
+                .count();
+            batch
+                .sun_double_casts
+                .set(batch.sun_double_casts.get() + doubles as u64);
         }
         let pipelines = match secondary {
             None => self.shadow.as_ref(),
@@ -635,6 +655,9 @@ pub(in crate::draw) struct BoundImpostorBatch {
     main_transition: Cell<u64>,
     /// Plants still in view that stopped drawing this frame while at least half drawn.
     main_whole_drops: Cell<u32>,
+    /// Sun casters this frame's main Sun layers drew undissolved where the geometry tier's own
+    /// layer rule also casts the plant: a double cast, zero by construction (WP20 audit).
+    sun_double_casts: Cell<u64>,
     shadow_count: Cell<u32>,
     /// Each staged Sun caster, parallel to `shadow_instances`.
     shadow_boxes: RefCell<Vec<ImpostorCaster>>,
@@ -824,6 +847,7 @@ impl BoundImpostorBatch {
             .set(u32::try_from(staging.len()).unwrap_or(0));
         self.main_transition.set(transition_count);
         self.main_whole_drops.set(whole_drops);
+        self.sun_double_casts.set(0);
         self.pending_history.set(Some(current));
 
         if !shadow_staging.is_empty() {
@@ -942,7 +966,9 @@ impl BoundImpostorBatch {
                 .sum(),
             terminal_fading: 0,
             whole_drops: u64::from(self.main_whole_drops.get()),
+            sun_double_casts: self.sun_double_casts.get(),
         });
+        draws.sun_double_casts += self.sun_double_casts.get();
         if count > 0 {
             draws.cells_visible += 1;
             draws.impostor_draws += 1;

@@ -1210,6 +1210,7 @@ impl Batch {
                     0
                 },
                 whole_drops: u64::from(self.whole_drops.get()),
+                sun_double_casts: 0,
             });
         }
         if self.visible() && count > 0 {

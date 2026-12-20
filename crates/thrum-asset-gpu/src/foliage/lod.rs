@@ -398,6 +398,9 @@ pub struct FoliageBatchDraws {
     pub terminal_fading: u64,
     /// Plants that stopped drawing in one frame while still in view and at least half drawn.
     pub whole_drops: u64,
+    /// Impostor Sun casters drawn undissolved into a main Sun layer the paired geometry also
+    /// casts into (always zero for geometry batches).
+    pub sun_double_casts: u64,
 }
 
 #[cfg(test)]

@@ -99,6 +99,9 @@ pub struct FoliageDraws {
     /// Main-view plants that stopped drawing in one frame while still in view and at least half
     /// drawn (their kept coverage times root-sink weight): a whole plant switched off (WP20).
     pub whole_drops: u64,
+    /// Impostor Sun casters drawn undissolved into a main Sun layer their paired geometry also
+    /// casts into; the WP19 hand-off keeps this zero (WP20 audit).
+    pub sun_double_casts: u64,
     /// What each banded geometry batch and crown impostor batch staged, in bind order (WP20).
     pub batches: Vec<FoliageBatchDraws>,
 }
