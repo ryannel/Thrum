@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-21 of 53 modules done · 30 in progress · 2 to come
+21 of 53 modules done · 29 in progress · 3 to come
 
 ### Needs you now
 
@@ -611,7 +611,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Three traps are gone: a test's controls work after it uses the screen, a track with no loop point plays once, and thrum shot writes where it is told (GAME-SDK WP105): Not Started · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome (VEGETATION WP20): Ready for Review · [plan](VEGETATION/PLAN.md)
-- LIGHTING WP1 Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome: Blocked: Needs Context: The design's single search limits the screen-space bounce to contact range, so WP1.3/WP1.4 question 3 (roof underside lit from the ground) can't be met. I need a ruling on (a), (b) or (c) before capturing the stills and timing the cost. The lead finds the missing fact, or asks you for it
+- LIGHTING's design: Design Ready for Review · [design](LIGHTING/DESIGN.md) · [plan](LIGHTING/PLAN.md)
 
 ### Recently done
 
@@ -785,5 +785,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 | WP5 of 11 · Waiting: Held On Purpose |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | WP1 of 2 · Waiting: Held On Purpose |
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority); CONTENT-LOOP WP24 for WP4 | Done 19 Dec |
-| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome | WP1 of 9 · Blocked: Needs Context |
+| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome | Design Ready for Review |
 | 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; the lead's lifting of the hold for the adapting exposure and the grade (WP4 to WP6); LIGHTING WP2 for WP6 | Waiting: On Dependency, LIGHTING:WP1 |
