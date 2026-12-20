@@ -3004,3 +3004,16 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   17 seconds. Small differences in inflow remain while the exterior is moving.
   Fixed the opaque nozzle showing through the falling water. Inspect visibility
   at the plates and compare the preset costs on a quiet machine before promotion.
+
+- 20 December 2026. Owner, in chat, on the diagnosis of main's `cooked island did not draw` flakes:
+  "Yes, fix the wait". Planned WP54 ahead of WP36: `Fixture::warm_cooked` waits for the island by the
+  engine's 90 s content deadline in place of 120 frames, and nothing else in `examples/water` changes.
+  [Design](DESIGN.md#the-scene-tests-wait-for-the-cooked-island-by-the-clock-wp54) ·
+  [diagnosis](../../../.orchestrate/evidence/COOKED-DRAW/cooked-island-flake-diagnosis.md)
+
+- 20 December 2026. Planner: moved out of PLAN.md, which holds only what is left to build.
+  Waterline comparison: in a Metal development run of `crossing.pair.solar` the median height on
+  the centreline 7 cm behind the lead transom was 0.77 m below lake level between 5 and 7.5 s. The
+  interaction term accounts for nearly all of it, and the hull followed the incident waves.
+  WP41: its review passed independently of WP36. Content Loop, Game SDK, Terrain, Vegetation and
+  Platform Runtime Web use WP41 as their dependency, and WP37.1 uses the same command line.

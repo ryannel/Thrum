@@ -10,12 +10,9 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
 
 1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
    Begin the [waterline comparison](../CLOUDS/PLAN.md#next-session-on-water-air-and-light)
-   with the original speed and pressure footprint. In a Metal development
-   run of `crossing.pair.solar` the median height on the centreline 7 cm
-   behind the lead transom was 0.77 m below lake level between 5 and 7.5 s.
-   The interaction term accounts for nearly all of it. The hull followed
-   the incident waves. Measure the travelling trough separately from the
-   static displacement before feeding an answer back to the hull.
+   with the original speed and pressure footprint. Measure the travelling
+   trough separately from the static displacement before feeding an answer
+   back to the hull.
 2. Compare tap flight and drain stops at several heights on both devices.
    Check asymmetric flooding through bottom contact, exposed ports, wake, moving
    reflection and submerged pilings during a slow pan.
@@ -27,7 +24,6 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
    separates depth counts from timing. Compare compact depth, colour and motion
    with the rectangle through a crossing. WP37 needs the settings matrix, real-time takes,
    tails and dispositions. Keep the expensive settings. Report every miss below 30 fps.
-5. The particle handoff, ray reflections and attended panel sitting retain their dependencies.
 
 ## Open for the human
 
@@ -166,12 +162,14 @@ Apply the [candidate and stop rule](DESIGN.md#gale-crests-and-whitewater-wp30) b
 
 [Review](../../../.orchestrate/evidence/WATERS/WP52-review.md)
 
-## WP41 A water cost tripwire that trips is answered by what its builder found, and never by the script
+## WP41 A water cost tripwire that trips is answered by what its builder found, and never by the script: done
 
-The [review](RECORD.json) passed independently of WP36. Content Loop, Game SDK, Terrain,
-Vegetation and Platform Runtime Web use WP41 as their dependency. WP37.1 uses the same
-command line.
-[Design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
+[Review](../../../.orchestrate/evidence/WATERS/WP41-review.md)
+
+## WP54 The water scene's tests wait for the island by the clock
+
+Ahead of WP36. Change only the wait in `examples/water`.
+[Design](DESIGN.md#the-scene-tests-wait-for-the-cooked-island-by-the-clock-wp54)
 
 ## WP36 Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one
 
@@ -259,9 +257,9 @@ working for what this adds. [Design](DESIGN.md#reflection-by-ray-wp39)
 
 ## WP35 The finished racer Gale holds up under MetalFX from the chase camera and from 40 m
 
-Parked for the racer, after WP30. WP35.1 takes the finished-Gale stills from WP11.2.
+WP35.1 takes the finished-Gale stills from WP11.2.
 WP35.2 takes the low-Sun craft sequence from WP11.7. [Prior Apple views](../../../.orchestrate/evidence/WATERS/WP11/resumed-fresh-look.md)
 
 ## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 
-Parked. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md)
+[Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md)

@@ -5062,3 +5062,48 @@ sequences (under spatial-only sampling as well as default temporal upscaling) an
 against `Preset::High` and the pre-fix dotted-rim reproduction, extending an existing water GPU
 test case without increasing the workspace device-test count and verifying `Preset::Medium` gather
 and whole-frame GPU cost under `water_cost.py`.
+
+## The scene tests wait for the cooked island by the clock (WP54)
+
+Owner, 20 December 2026: "Yes, fix the wait". `examples/water` is the owner's code, and this is the one
+change to it that the owner authorised.
+
+About forty of the water scene's device tests begin with `Fixture::warm_cooked`
+(`examples/water/tests/support.rs`), which draws frames until the island's content reports `Drawn`. It
+gave up after 120 frames. Since `CREATOR` WP7 (`9f62b86d7`) a native scene reports `Loading` until its
+initial material hook is accepted, and the hook compiles on its own thread in clock time, with no bound
+in frames. At the tests' small targets 120 frames last about a second. On the first whole-suite run of
+a new commit, when new binaries start together, the frames can end before the compile does: on
+19 December main's hourly `gpu-tests` check failed four cases in four files with `cooked island did not
+draw`, and each passed on its rerun.
+[Diagnosis](../../../.orchestrate/evidence/COOKED-DRAW/cooked-island-flake-diagnosis.md)
+
+The wait is paced by the clock, as the content is:
+
+- **It ends in three ways.** The island reports `Drawn`, and the wait returns as it does today. The
+  island reports `Failed`, and the wait fails at once with the content's own error. Or 90 s pass on the
+  clock, and the wait fails, saying that the island did not draw. No count of frames ends it.
+- **90 s is the engine's content deadline** (`thrum_asset_gpu::DRAWN_DEADLINE`, "the one wait for
+  content to be drawn"), so tests and captures give content the same time. The diagnosis measured 1.1
+  to 31 s from process start to `Drawn` under load, and one loaded run of 84 s that passed. `gpu-tests`
+  stops a case at 60 s, runs it once more alone, and calls a second stop on a busy Mac unjudged. So in
+  the hourly check a wait that load made slow gets the runner's verdict, which blames no commit, and
+  the 90 s catch a hook that is never accepted where no runner limit applies.
+- **Scene time stays where the callers expect it.** Each frame of the wait is driven at a scene time,
+  and the callers then drive their own absolute times: from 0 s in a foam scene case, from 1 s and 2 s
+  in the standing film and rain control cases. A wait that ends within the old 120 frames draws the same frames at the
+  same scene times as before. A longer wait goes on drawing without taking scene time past the 1 s
+  those frames could reach.
+- **Only the wait changes.** No other file under `examples/water`, no file under `crates/`, no test's
+  assertion or expectation, and no dependency of `water-scene`: `thrum-asset-gpu` is not one, and the
+  wait needs nothing the tests' dependencies lack. No test is added, so the device-test count stays.
+
+Undoing `9f62b86d7` on native was the other choice, and is not taken: captures and proofs would again
+see the built-in material while the hook compiles, which is what `CREATOR` WP7 fixed.
+
+**Proof.** The four cases the check recorded failing pass on Metal, and each passes on five cold first
+runs: a cold first run is the first run of a test binary file this Mac has not run before, which the
+diagnosis measured at up to six times the second run's time to `Drawn`. The failure did not reproduce
+in 69 runs on the unchanged tests, so these runs show that the wait still works and how long a new
+binary takes, and the reviewer's reading of the wait shows that no frame count is left to race. Main's
+hourly `gpu-tests` check is where the fix is confirmed, and no item waits on it.

@@ -2737,6 +2737,35 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP54",
+      "name": "The water scene's tests wait for the island by the clock, so the hourly device check stops failing on a slow first run",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Main's hourly gpu-tests check no longer reports `cooked island did not draw` on the first run of a new commit, and nothing else about the water scene or its tests changes.",
+      "items": [
+        {
+          "id": "WP54.1",
+          "statement": "`Fixture::warm_cooked`, the water scene tests' one wait for the cooked island, returns once the island reports `Drawn`, fails at once with the content's own error when it reports `Failed`, and otherwise fails only when 90 s have passed on the clock, the length of the engine's content deadline (`thrum_asset_gpu::DRAWN_DEADLINE`); no count of frames ends it. A wait that ends within the 120 frames it had before draws the same frames at the same scene times as before, and a longer wait never drives scene time past the 1 s those frames could reach. On Mac Metal the four cases that main's `gpu-tests` check recorded failing with `cooked island did not draw` on 19 December 2026 (`bodies_gpu::submitted_island_has_the_maps_bodies_and_no_bridge_over_the_ridge`, `foam_scene_gpu::the_film_leaves_ground_depth`, `rain_controls_gpu::rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history` and `standing_film_gpu::standing_film_is_an_optical_residual`) each pass on five cold first runs, a cold first run being the first run of a test binary file this Mac has not run before. Only that wait changes: no other file under `examples/water` and none under `crates/`, no test's assertion or expectation, no dependency of `water-scene`, and no rise in the workspace's device-test count. Guard: those four existing Metal cases, which main's hourly `gpu-tests` runs; only a device compiles the island's material hook on its own thread, which is what the wait waits for. Record: the twenty cold first runs in the WP54 working folder, each with its binary file, case, verdict and duration.",
+          "check": "./dev gpu-tests --case 'water-scene::bodies_gpu submitted_island_has_the_maps_bodies_and_no_bridge_over_the_ridge' --case 'water-scene::foam_scene_gpu the_film_leaves_ground_depth' --case 'water-scene::rain_controls_gpu rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history' --case 'water-scene::standing_film_gpu standing_film_is_an_optical_residual'",
+          "ask": "1. Read `Fixture::warm_cooked` in the water scene's test support. Can anything end it other than `Drawn`, `Failed` with the content's error, or 90 s of clock time? The answer must be no, and no count of frames may end it. 2. Does a wait that ends within 120 frames draw the same frames at the same scene times as before the change, and can a longer wait drive scene time past 1 s? The answers must be yes and no. 3. Apart from that wait, did any file under `examples/water` or `crates/` change, any test's assertion or expectation, any dependency of `water-scene`, or the device-test count? The answer must be no. 4. Does the WP54 record show five cold first runs of each of the four cases, each on a test binary file not run before, all passing? The answer must be yes.",
+          "lock": "gpu",
+          "reads": [
+            "examples/water/",
+            "crates/thrum-app/",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-test-support/",
+            ".config/device-tests.tsv",
+            ".config/nextest.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP36",
       "name": "Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one",
       "status": "in_progress",
