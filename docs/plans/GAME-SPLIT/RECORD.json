@@ -3,22 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GAME-SPLIT/design-review.md",
-    "commit": "7b87047560db6bddf8357893e32f402bcfc1e6a9",
-    "hash": "bedad5686d5ae684ce3c738d0ccd15bca05b8ea897f646326493af5326fd2b6a",
+    "commit": "a59d718d62069c1a8955c65452d3a90124788377",
+    "hash": "8e237f70706c0076ed4203b0cbf1c51e18f68a9a2c6381e7554c88b776e41004",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
+    "host": "claude",
+    "model": "claude-opus-5-5",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 2614983,
-      "output": 34988,
+      "input": 51759,
+      "cached": 334516,
+      "output": 4930,
+      "cost_usd": 0.579511,
       "turns": 1
     },
-    "at": "2026-12-09T08:16:33Z"
+    "at": "2026-12-20T11:07:38Z"
   },
   "work_packages": {
     "WP1": {
@@ -774,6 +777,26 @@
         "turns": 1
       },
       "at": "2026-12-09T08:07:24Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SPLIT/design-review-6.md",
+      "commit": "7b87047560db6bddf8357893e32f402bcfc1e6a9",
+      "hash": "bedad5686d5ae684ce3c738d0ccd15bca05b8ea897f646326493af5326fd2b6a",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 2614983,
+        "output": 34988,
+        "turns": 1
+      },
+      "at": "2026-12-09T08:16:33Z"
     }
   ]
 }
