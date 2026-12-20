@@ -1067,6 +1067,7 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
         source,
         variant.sun_path,
         variant.shadows == super::scene_source::SunShadows::Enabled,
+        false,
     );
     if variant.lighting == crate::atmosphere::overlay::Lighting::Clear {
         source

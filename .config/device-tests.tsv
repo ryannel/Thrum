@@ -3130,6 +3130,7 @@ water-scene	clouds::passage::mist::broken::tests::the_sun_and_thermal_window_mat
 water-scene	clouds::passage::tests::a_change_of_wind_advects_both_trials_but_only_the_drier_air_clears_the_lake	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::closing_reaches_rain_after_ice_and_the_dry_subcloud_layer_only_changes_the_fall	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::coarse_extinction_distinguishes_air_ice_and_rain_without_mutating_the_field	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::only_high_and_ultra_passages_request_screen_contact_on_solid_receivers	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::reversing_the_middle_wind_leaves_the_ice_and_local_overturning_alone	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::steady_forcing_survives_pause_resume_and_seeking_in_every_passage	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_bank_lifts_before_breaking_and_needs_surface_heating	cpu	workspace	examples/water/src/clouds/passage/tests.rs

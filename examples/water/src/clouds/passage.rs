@@ -20,6 +20,28 @@ use thrum_clouds::Shade;
 /// The window takes the same value as the page's `passage` parameter.
 pub const VARIABLE: &str = "THRUM_WEATHER_PASSAGE";
 
+// Use the prepared scene's contact visibility for solid receivers. The
+// mirrored view has its own projection and never samples this history.
+fn light_scene(
+    game: thrum_app::sky::SkyGame,
+    quality: thrum_water::quality::Selection,
+) -> Result<thrum_app::sky::SkyGame, Box<dyn Error>> {
+    use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};
+    use thrum_water::quality::Preset;
+    let game = game
+        .with_nightglow()
+        .with_sdr_tone_map(thrum_render::synthetic::SdrToneMap::Filmic);
+    match quality.preset() {
+        None | Some(Preset::Low | Preset::Medium) => Ok(game),
+        Some(Preset::High | Preset::Ultra) => Ok(game.with_ambient_occlusion(
+            AmbientOcclusionRequest::Radius {
+                metres: 0.6,
+                preferred: AmbientOcclusionMethod::ScreenSpace,
+            },
+        )?),
+    }
+}
+
 #[cfg(test)]
 mod tests;
 
@@ -665,9 +687,7 @@ impl Passage {
         enabled: bool,
     ) -> Result<Scene, Box<dyn Error>> {
         let mut scene = Scene {
-            game: game
-                .with_nightglow()
-                .with_sdr_tone_map(thrum_render::synthetic::SdrToneMap::Filmic),
+            game: light_scene(game, crate::quality::launch())?,
             report,
             weather: None,
             ground: None,

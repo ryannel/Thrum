@@ -20,6 +20,12 @@ the window openings in direct and reflected views against the
 Keep the [moving cost check](../../../.orchestrate/evidence/CLOUDS/crossing-light/map/README.md)
 beside the fixed view. Frame gaps still exceed the 30 Hz budget.
 
+Review the [display response](../../../.orchestrate/evidence/CLOUDS/crossing-light/filmic/README.md),
+[near mist](../../../.orchestrate/evidence/CLOUDS/crossing-light/intervals/README.md)
+and [receiver light](../../../.orchestrate/evidence/CLOUDS/crossing-light/contact/README.md)
+separately. Check the moving shore and a dry hull against the same sky. Keep
+the coast in the Chrome run because it exercises a different lighting variant.
+
 1. Reproduce `crossing.pair` and its air control on Metal and Chrome.
    Follow seconds 5–8 from the bow through the turn. Keep a second
    run with `.solar`. Measure [play](../../CAPTURE.md#weather-in-play)

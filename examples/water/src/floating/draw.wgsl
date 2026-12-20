@@ -44,13 +44,19 @@ struct FloatingFragment {
     return out;
 }
 
-@fragment fn floating_fragment(input: FloatingFragment) -> OpaqueFragmentOutput {
-    let colour = floating_colour(input);
+fn receiver_vertex(input: FloatingFragment) -> VertexOutput {
     var motion: VertexOutput;
+    motion.position = input.position;
+    motion.world_position = input.world;
     motion.current_clip = input.current_clip;
     motion.clip_delta = input.clip_delta;
     motion.history_valid = input.valid;
-    return OpaqueFragmentOutput(vec4(colour, 1.0), motion_vector(motion), select(1.0, 0.0, input.valid != 0u), 0xffffffffu);
+    return motion;
+}
+
+@fragment fn floating_fragment(input: FloatingFragment) -> OpaqueFragmentOutput {
+    let colour = floating_colour(input);
+    return OpaqueFragmentOutput(vec4(colour, 1.0), motion_vector(receiver_vertex(input)), select(1.0, 0.0, input.valid != 0u), 0xffffffffu);
 }
 
 // The active sun path owns immersion, focusing and the exit height. In air

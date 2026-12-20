@@ -72,6 +72,6 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
     let path=receiver_at(p,n,input.position,hold_depth);
     let sun=sun_irradiance(p)*path.factor;
     let direct=receiver_direct(base,metal,roughness,n,l,v,sun,p,path.depth);
-    let indirect=indirect_radiance(base,metal,roughness,n,v,occlusion,p,input.position);
-    return aerial_colour(direct+indirect,p,input.position)*scene_storage_scale();
+    return opaque_radiance(receiver_vertex(input), base, metal, roughness, n, v, occlusion,
+        direct, vec3(0.), path.depth > 0.).rgb;
 }

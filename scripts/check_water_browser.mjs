@@ -569,6 +569,10 @@ const pageObserver = `
   const request=GPUAdapter.prototype.requestDevice;
   GPUAdapter.prototype.requestDevice=async function(...args){
     const d=await request.apply(this,args);__devices.push(d);
+    globalThis.__deviceLoss=null;
+    d.lost.then(info=>{
+      if(d===__devices.at(-1))globalThis.__deviceLoss=info.reason+' '+info.message;
+    });
     d.addEventListener('uncapturederror',e=>__faults.push(String(e.error.message)));
     return d;
   };
@@ -1196,7 +1200,22 @@ try {
     }
     result.frames.push(record);return record;
   };
-  for(let i=0;i<8;i++){await until(()=>evaluate('game.frame_ready()'),'warm frame slot');await drive(i===0||passage||mode==='under'?0:1000/120);await delay(30);}
+  // The host stops polling on device loss. A frame slot can never open
+  // then. Keep the error and the pipeline name at opposite ends of the
+  // Dawn diagnostic, without embedding the generated MSL in the report.
+  const warmReady=()=>evaluate(`(()=>{
+    if(game.frame_ready())return true;
+    const lost=globalThis.__deviceLoss;
+    if(lost){
+      throw Error('Graphics device unavailable: '+(lost.length<=800?lost:lost.slice(0,240)+' … '+lost.slice(-540)));
+    }
+    return false;
+  })()`);
+  for(let i=0;i<8;i++){
+    await until(warmReady,'warm frame slot');
+    await drive(i===0||passage||mode==='under'?0:1000/120);
+    await delay(30);
+  }
   let surfClockOrigin;
   if(fixedSurf){
     await until(async()=>{

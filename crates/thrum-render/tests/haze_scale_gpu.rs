@@ -127,6 +127,7 @@ async fn broad_cover_changes_only_display_gain(gpu: &thrum_test_support::Opened)
 fn sky_overlay_with_sun_path() {
     if let Some(gpu) = metal() {
         pollster::block_on(combined_lighting(&gpu));
+        pollster::block_on(bed_light(&gpu));
         pollster::block_on(overcast::check(&gpu));
     }
 }
@@ -408,27 +409,6 @@ fn fill_crossing_diffuse_only(surface: &thrum_render::contribution::SceneSurface
     fill_uniform_fog(surface, 0.0);
 }
 
-struct CrossingFill(fn(&thrum_render::contribution::SceneSurface<'_>));
-
-impl thrum_render::contribution::SceneContribution for CrossingFill {
-    fn passes(&self) -> thrum_render::contribution::ContributionPasses {
-        thrum_render::contribution::ContributionPasses::default()
-    }
-    fn rebuild(
-        &mut self,
-        surface: &thrum_render::contribution::SceneSurface<'_>,
-    ) -> Result<(), thrum_render::runtime::FrameError> {
-        (self.0)(surface);
-        Ok(())
-    }
-    fn encode_upload(
-        &mut self,
-        _: &mut wgpu::CommandEncoder,
-        _: &thrum_render::contribution::ContributionFrame,
-    ) {
-    }
-}
-
 async fn render_crossing_linear(
     gpu: &thrum_test_support::Opened,
     scene: thrum_render::synthetic::SyntheticScene,
@@ -440,11 +420,29 @@ async fn render_crossing_linear(
 
 async fn crossing_with_sun(
     gpu: &thrum_test_support::Opened,
-    mut scene: thrum_render::synthetic::SyntheticScene,
+    scene: thrum_render::synthetic::SyntheticScene,
     fill: fn(&thrum_render::contribution::SceneSurface<'_>),
     band_tau: f32,
     sun: [f32; 3],
 ) -> Vec<[f32; 4]> {
+    crossing_with_air(gpu, scene, fill, band_tau, sun)
+        .await
+        .pixels
+}
+
+struct AirFrame {
+    pixels: Vec<[f32; 4]>,
+    env: thrum_render::atmosphere::EnvironmentProducts,
+    gain: f32,
+}
+
+async fn crossing_with_air(
+    gpu: &thrum_test_support::Opened,
+    mut scene: thrum_render::synthetic::SyntheticScene,
+    fill: fn(&thrum_render::contribution::SceneSurface<'_>),
+    band_tau: f32,
+    sun: [f32; 3],
+) -> AirFrame {
     use thrum_render::{
         atmosphere::{GroundBand, GroundBandMapping, SunOpticalDepth},
         capabilities::DeviceCapabilities,
@@ -499,7 +497,8 @@ async fn crossing_with_sun(
         },
     )
     .await;
-    host.set_scene_contribution(Box::new(CrossingFill(fill)))
+    let (observer, products) = world_light_fixture::observe(fill, None);
+    host.set_scene_contribution(observer)
         .expect("attach fog fill");
     host.enable_submitted_capture_from(1, CaptureLimits::default(), CaptureSource::SceneLinear)
         .expect("scene-linear capture");
@@ -522,7 +521,7 @@ async fn crossing_with_sun(
             host.try_submitted_image().expect("read submitted pixels")
         },
     );
-    image
+    let pixels = image
         .rgba
         .as_chunks::<8>()
         .0
@@ -530,7 +529,14 @@ async fn crossing_with_sun(
         .map(|px| {
             std::array::from_fn(|c| half::f16::from_le_bytes([px[c * 2], px[c * 2 + 1]]).to_f32())
         })
-        .collect()
+        .collect();
+    let env = products
+        .lock()
+        .expect("observer")
+        .take()
+        .expect("environment");
+    let gain = f32::from_bits(image.exposure_gpu_words.expect("frame exposure")[0]);
+    AirFrame { pixels, env, gain }
 }
 
 fn box_instance(slot: u32, center: [f32; 3], scale: [f32; 3]) -> thrum_render::abi::InstanceRecord {
@@ -641,34 +647,19 @@ async fn thin_blocker_crossing_probe(gpu: &thrum_test_support::Opened) {
 // exactly seven metres long along the view ray. Its first position lies
 // between two forward samples. Its second straddles a sample.
 async fn side_light(gpu: &thrum_test_support::Opened) {
-    use thrum_render::{abi::MaterialRecord, synthetic::SyntheticScene};
     let sun = [0.979_795_9, 0.2, 0.0];
-    let receiver = |distance: f32, post: Option<(f32, f32)>| {
-        let mut scene = SyntheticScene::grid(if post.is_some() { 2 } else { 1 }).expect("slab");
-        scene.sun_shadows = true;
-        scene.materials[0] = MaterialRecord {
-            base_rgba: [0., 0., 0., 1.],
-            surface: [1.; 4],
-            ..MaterialRecord::default()
-        };
-        scene.instances[0] = box_instance(0, [0., 40., distance + 0.5], [42., 15., 0.5]);
-        if let Some((z, half_length)) = post {
-            scene.instances[1] = box_instance(1, [12., 40., z], [0.5, 14., half_length]);
-        }
-        scene
-    };
     let red = |im: &[[f32; 4]]| im[32 * 64 + 32][0];
     // At 7.5 m the volume's cell spans the blocker. The last two
     // midpoints of a quadratic 16-step ray are at 6.17 and 7.05 m.
     // The thin post lies entirely in the gap between them.
     for (d, half, positions) in [(64., 3.5, &[36., 42.5][..]), (7.5, 7.5 / 32., &[6.64][..])] {
-        let open = receiver(d, None);
+        let open = slab(d, None);
         let sky =
             red(&crossing_with_sun(gpu, open.clone(), fill_crossing_diffuse_only, 0., sun).await);
         let lit = red(&crossing_with_sun(gpu, open, fill_crossing_direct, 0., sun).await);
         assert!(lit > sky, "the open slab must receive sunlight");
         for &z in positions {
-            let post = receiver(d, Some((z, half)));
+            let post = slab(d, Some((z, half)));
             let measured = red(&crossing_with_sun(gpu, post, fill_crossing_direct, 0., sun).await);
             let loss = (lit - measured) / (lit - sky);
             let t = |metres: f32| (-0.02 * metres).exp();
@@ -677,6 +668,76 @@ async fn side_light(gpu: &thrum_test_support::Opened) {
             assert!(
                 (loss - expected).abs() < 0.025,
                 "post {z} open {lit} sky {sky} measured {measured} lost {loss}, expected {expected}"
+            );
+        }
+    }
+}
+
+fn slab(distance: f32, post: Option<(f32, f32)>) -> thrum_render::synthetic::SyntheticScene {
+    use thrum_render::{abi::MaterialRecord, synthetic::SyntheticScene};
+    let mut scene = SyntheticScene::grid(if post.is_some() { 2 } else { 1 }).expect("slab");
+    scene.sun_shadows = true;
+    scene.materials[0] = MaterialRecord {
+        base_rgba: [0., 0., 0., 1.],
+        surface: [1.; 4],
+        ..MaterialRecord::default()
+    };
+    scene.instances[0] = box_instance(0, [0., 40., distance + 0.5], [42., 15., 0.5]);
+    if let Some((z, half_length)) = post {
+        scene.instances[1] = box_instance(1, [12., 40., z], [0.5, 14., half_length]);
+    }
+    scene
+}
+
+// An absorbing submerged slab can only return the camera-path scatter.
+// Query the exact inverse used by the water gather. Put a narrow shadow
+// between the grid samples so the dry forward resolve is a real control.
+async fn bed_light(gpu: &thrum_test_support::Opened) {
+    use thrum_render::sun_path::SunPathProvider;
+    let sun = [0.979_795_9, 0.2, 0.0];
+    let slab = slab(7.5, Some((6.64, 7.5 / 32.)));
+    for submerged in [false, true] {
+        let mut scene = slab.clone();
+        let receiver = if submerged {
+            "fn sun_path(p: vec3<f32>, sun: vec3<f32>) -> SunPathSample { return SunPathSample(p, 1., true); }"
+        } else {
+            "fn sun_path(p: vec3<f32>, sun: vec3<f32>) -> SunPathSample { return SunPathSample(p, 1., false); }"
+        };
+        scene.sun_path = Some(SunPathProvider::new(receiver, 4, 2));
+        let frame = crossing_with_air(gpu, scene, fill_crossing_direct, 0., sun).await;
+        let query = format!(
+            "{BINDINGS}
+            @compute @workgroup_size(1) fn main() {{
+                let uv = queries[0].xy;
+                let ray = vec3((1.-2.*uv)*tan(0.5), 1.);
+                let air = environment_aerial_volume(atmosphere.camera_altitude.xyz+7.5*ray,uv);
+                output[0] = vec4(air.scatter*queries[0].z,air.transmission.r);
+            }}"
+        );
+        let u = 32.5 / 64.;
+        let expected = probe(
+            &gpu.device,
+            &gpu.queue,
+            &frame.env,
+            &[[u, u, frame.gain, 0.]],
+            &query,
+            1,
+        )[0];
+        let stored = frame.pixels[32 * 64 + 32];
+        assert!(
+            expected[0] > 0. && (0.7..0.95).contains(&expected[3]),
+            "invalid air {expected:?}"
+        );
+        let delta = (stored[0] - expected[0]).abs() / expected[0];
+        if submerged {
+            assert!(
+                delta < 0.002,
+                "water would gather residual light {stored:?} vs {expected:?}"
+            );
+        } else {
+            assert!(
+                delta > 0.01,
+                "dry shadow must exercise a different resolve {stored:?} vs {expected:?}"
             );
         }
     }

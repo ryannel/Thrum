@@ -4678,6 +4678,23 @@ is valid only for the current active field. Cache the reduction over
 wet nodes until the surface changes. An empty field, a dry survey or
 several levels turn the tag off.
 
+#### Solid receivers seen through mist
+
+Share the opaque light step with the hull, dock and shore contributions. Supply
+the authored material, normal, direct beam and any light transmitted through
+foliage. Keep the local light query, sky response, aerial transfer, exposure and
+storage in the forward shader. A submerged receiver uses the [same atmospheric
+transfer at the water gather](../WATERS/DESIGN.md#optics).
+
+At launch the High and Ultra weather passages request the portable screen-space
+contact estimate over 0.6 m, roughly the reach of a seat, rail or bank recess.
+Low, Medium and a custom set of water levels leave it off. Use the actual
+previous transform and depth to accept a history sample. The loss is limited to
+the transmitted indirect component. Sun, lamps, emission and the light scattered
+by mist stay intact. The reflected view has its own projection and never borrows
+the other eye's contact history. Charge the depth, gather, resolve and forward
+reads separately. Compare the same camera in motion with the request off.
+
 #### Displaying the weather passages
 
 Use the [V4 filmic response](../../design/RENDER-SPEC.md) in both arms of the weather

@@ -225,7 +225,7 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
         let film=receiver_direct(base,0.,coat,n,l,v,sun,p,0.);
         direct=mix(film,direct,submerged);
     }
-    let indirect=indirect_radiance(base,0.0,roughness,n,v,occlusion,p,input.position);
     let back=select(vec3(0.0),base*sun*0.15*max(0.0,dot(-n,l)),leaf);
-    return aerial_colour(direct+indirect+back,p,input.position)*scene_storage_scale();
+    return opaque_radiance(receiver_vertex(input), base, 0., roughness, n, v, occlusion,
+        direct, back, path.depth > 0.).rgb;
 }

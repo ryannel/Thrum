@@ -2503,9 +2503,13 @@ The declared approximations, and where they hold:
   vertical, so the true path is at most 1.5 times as long.
 - A body further than 4 km from the camera is not gathered and takes the environment. It is under a pixel tall
   there, and inside that range `T_c` stays far from zero.
-- Where a scene's forward pass shadows its aerial in-scatter, the lent `S_c` is too large by at most the
-  camera-to-body in-scatter; the clamp keeps the result from going negative. A texel the forward pass clamped at
-  the half-float ceiling stays clamped.
+- On a submerged receiver identified by the Sun path, use the same volume sample for the opaque
+  store and the inverse above. The air-side resolve can refine a thin moving shadow by marching
+  the exact view ray. Applying that refinement only to the store leaves the difference between
+  the two scatter estimates divided by transmission in the refracted view. Keep the refinement
+  for exposed surfaces. Keep the direct shadow at the Sun exit for the immersed receiver.
+  A partially covered texel, a displaced refraction hit or an opaque surface without a submergence
+  signal can still have a different path. The half-float ceiling still applies.
 
 **What stays tested.** The equation above is the mechanism and a diagnostic. Two properties of what one pass
 hands another are contracts (C08), and a fault in either hides at the settings a scene usually runs at: a

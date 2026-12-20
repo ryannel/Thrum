@@ -185,7 +185,12 @@ impl SunPathTarget {
     }
 }
 
-pub(crate) fn compose(mut scene: String, provider: Option<&str>, shadowed: bool) -> String {
+pub(crate) fn compose(
+    mut scene: String,
+    provider: Option<&str>,
+    shadowed: bool,
+    volume: bool,
+) -> String {
     use std::fmt::Write;
 
     let Some(source) = provider else {
@@ -194,6 +199,17 @@ pub(crate) fn compose(mut scene: String, provider: Option<&str>, shadowed: bool)
     if shadowed {
         scene.push_str(crate::shaders::wgsl!("synthetic/forward/point_sun.wgsl"));
     }
+    // The optics gather recovers a submerged surface by undoing
+    // environment_aerial_volume. Use its very same transfer here. A
+    // separately shadowed estimate leaves a signed residual in the bed
+    // after subtraction, amplified as transmission falls.
+    scene.push_str(if volume && shadowed {
+        crate::shaders::wgsl!("synthetic/forward/sun_path_aerial.wgsl")
+    } else {
+        "\nfn sun_path_aerial(c: vec3<f32>, p: vec3<f32>, clip: vec4<f32>, submerged: bool) -> vec3<f32> {
+    return aerial_colour(c, p, clip);
+}\n"
+    });
     write!(
         scene,
         "\n@group(1) @binding({FIELD}) var sun_path_field: texture_2d_array<f32>;

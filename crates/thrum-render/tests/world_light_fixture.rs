@@ -148,14 +148,25 @@ pub(super) async fn prepare_with_fill(
         },
     )
     .await;
+    let (observer, products) = observe(fill, overlay);
+    host.set_scene_contribution(observer)
+        .expect("attach observer");
+    (host, products)
+}
+
+pub(super) type Products = Arc<Mutex<Option<EnvironmentProducts>>>;
+
+pub(super) fn observe(
+    fill: fn(&SceneSurface<'_>),
+    overlay: Option<Overlay>,
+) -> (Box<dyn SceneContribution>, Products) {
     let products = Arc::new(Mutex::new(None));
-    host.set_scene_contribution(Box::new(Borrow {
+    let observer = Borrow {
         fill,
         products: Arc::clone(&products),
         overlay,
-    }))
-    .expect("attach observer");
-    (host, products)
+    };
+    (Box::new(observer), products)
 }
 
 pub(super) fn probe(

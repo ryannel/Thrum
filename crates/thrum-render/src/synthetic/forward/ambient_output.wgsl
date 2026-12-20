@@ -1,3 +1,10 @@
+// Light before contact and the part blocked by it, in the same scene units.
+// Keep the original value for highlight bounds and the loss for transmission.
+struct AmbientResponse {
+    indirect: vec3<f32>,
+    loss: vec3<f32>,
+}
+
 struct AmbientHalfColour {
     nearest: vec3<f32>,
     down: vec3<f32>,

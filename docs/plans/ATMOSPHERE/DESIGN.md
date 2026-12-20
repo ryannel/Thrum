@@ -3846,11 +3846,10 @@ for reflections.
 
 In `crates/thrum-render/src/shaders.rs`, `material_lighting.wgsl` and `wetness.rs` multiply
 roughness and metalness by their `MaterialRecord.surface` factors (`material.surface.y * orm.g` and
-`material.surface.z * orm.b`), while `@opaque_forward` and `@opaque_ambient` passed raw `orm.r` into
-`indirect_radiance` and `ambient_indirect`, ignoring `material.surface.x`. Under
+`material.surface.z * orm.b`). Under
 [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
 [`CREATOR` WP7](../CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7) passes
-`clamp(material.surface.x * orm.r, 0.0, 1.0)` into both `indirect_radiance` and `ambient_indirect`,
+`clamp(material.surface.x * orm.r, 0.0, 1.0)` into the selected indirect light query,
 and gates `orm.gb` in `material_lighting.wgsl` and `wetness.rs` with
 `let orm_rm = select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u);` whenever a cooked
 placement binds an occlusion-only texture (such as an ordinary greyscale `*.linear.png` map where
@@ -3859,6 +3858,28 @@ and environment irradiance only and combines with screen-space or ray-traced `co
 without altering roughness, metalness, direct Sun or local lights under C08 across dry, wet,
 secondary, ambient-receiver, hooked and `FoliageBatch` paths, leaving neutral and full-ORM materials
 (`surface.x == 1.0`, `(flags.x & 1u) == 0u`) unchanged.
+
+### One environment evaluation per opaque receiver
+
+The forward path with screen-space or traced contact calls `ambient_indirect` once.
+`AmbientResponse` carries the indirect light before contact and the RGB loss.
+Both values use the same BRDF integral, reflected direction, filtered cube and sky
+irradiance. An open contact returns zero loss even if the specular fit falls short
+of one. The plain-light path gets both values from its one indirect call too.
+The path with contact off keeps the direct `indirect_radiance` call.
+
+Keep the upper value through direct, local and emissive addition and atmospheric
+transfer. Subtract the transmitted loss in the same pre-exposed linear units. This
+retains the half-float highlight bounds and leaves the air's own scatter alone.
+Opaque contributions that shade their own materials, including the moving hull
+and shore, join the same calculation at `opaque_radiance`. For immersed opaque
+receivers the gather removes exactly the air deposited by the grid.
+
+Compiling two copies of the environment terms lost the WebGPU device while
+preparing the coast in Chrome on the M3 Max. Include `squall.at1270.walk` with
+the turning launch when checking this path. The
+[receiver tests](../../../.orchestrate/evidence/CLOUDS/crossing-light/contact/README.md)
+include the failing preparation and the one-query comparison.
 
 ## Bounced light and the air indoors (track 14)
 

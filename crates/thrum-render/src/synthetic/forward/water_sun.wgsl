@@ -7,3 +7,4 @@
             sun_factor *= sun_visibility(input,receiver);
         }
     }
+    let submerged = path.submerged;

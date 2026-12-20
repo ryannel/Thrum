@@ -510,6 +510,10 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         source,
         variant.sun_path,
         variant.shadows == SunShadows::Enabled,
+        matches!(
+            variant.atmosphere,
+            crate::shaders::AtmosphereVariant::ViewVolume
+        ),
     );
     let source = if variant.lighting == Lighting::Clear {
         source
@@ -776,6 +780,17 @@ mod ambient_occlusion_selection {
             let screen = radius(AmbientOcclusionMethod::ScreenSpace);
             let traced = radius(AmbientOcclusionMethod::Traced);
             for source in [&screen, &traced] {
+                // Both terms of the occlusion loss come from the same
+                // environment evaluation, even with a mirrored sky.
+                let body = source
+                    .split_once("fn opaque_radiance(")
+                    .unwrap()
+                    .1
+                    .split_once("\n}")
+                    .unwrap()
+                    .0;
+                assert!(!body.contains("indirect_radiance("));
+                assert_eq!(body.matches("ambient_indirect(").count(), 1);
                 for name in [
                     "ambient_contact",
                     "ambient_indirect",

@@ -379,13 +379,14 @@ impl Passage {
         let mut mover = Motion::new(&mut bank, self)?;
         let shore = bank.survey;
         let mut scene = Scene {
-            game: if matches!(self.event, Event::Hollow { .. }) {
-                super::night::with_stars(shore.game, SUNRISE_BEARING + 90.)
-            } else {
-                shore.game
-            }
-            .with_nightglow()
-            .with_sdr_tone_map(thrum_render::synthetic::SdrToneMap::Filmic),
+            game: super::light_scene(
+                if matches!(self.event, Event::Hollow { .. }) {
+                    super::night::with_stars(shore.game, SUNRISE_BEARING + 90.)
+                } else {
+                    shore.game
+                },
+                crate::quality::launch(),
+            )?,
             report: shore.report,
             weather: None,
             ground: None,

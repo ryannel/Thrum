@@ -815,3 +815,23 @@ fn the_unbroken_deck_intercepts_even_a_tangent_ray() {
         }
     }
 }
+
+#[test]
+fn only_high_and_ultra_passages_request_screen_contact_on_solid_receivers() {
+    use thrum_app::sky::{Camera, Controls, SkyGame};
+    use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};
+    use thrum_water::quality::Preset;
+    for preset in Preset::ALL {
+        let camera = Camera::look_at([0., 2., 0.], [1., 2., 0.], 60.);
+        let game = SkyGame::new(Controls::new(), camera, |_, _| {});
+        let scene = super::light_scene(game, preset.into()).unwrap();
+        let request = scene.ambient_occlusion();
+        if matches!(preset, Preset::Low | Preset::Medium) {
+            assert_eq!(request, AmbientOcclusionRequest::Off);
+        } else {
+            assert!(
+                matches!(request,AmbientOcclusionRequest::Radius{metres,preferred:AmbientOcclusionMethod::ScreenSpace} if (0.5..=0.8).contains(&metres))
+            );
+        }
+    }
+}
