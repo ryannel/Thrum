@@ -21,7 +21,10 @@
       "cost_usd": 0.69697,
       "turns": 1
     },
-    "at": "2026-12-18T15:10:58Z"
+    "at": "2026-12-18T15:10:58Z",
+    "items_owed": [
+      "WP51"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4916,6 +4919,15 @@
         "checked": "2ce6b0f9c0372989bb9b3c129cd65c52e9f7f2e2",
         "at": "2026-12-18T19:15:25Z"
       }
+    },
+    "WP51": {
+      "definitions": "88ad8e33b610f2883e639ae84afa9fd444a7fa8ef70d37324de747d0ca452ee7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Doc-test breaks are reaching main. Twice in two days a work package merged a doc example that fails in the workspace-tes",
+        "at": "2026-12-20T11:48:27Z"
+      }
     }
   },
   "tasks": [
@@ -5117,11 +5129,15 @@
     {
       "task": "GATE-TIME WP50 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP50-handoff.md; work on build/gate-time-444af146 at 305a007a7, all eleven cases measured passing). Splitting one over-limit device case into ten spans adds nine device cases, and scripts/shape_rules.py's device-tests ceiling (never above its historical low, 903) refuses it. The handoff gives two ways out: convert nine existing device cases to CPU, or let a cut of a planned main-tier case raise the ceiling by the cases it adds. The lead leans to the second: splitting a case doesn't add device work, and the ratchet exists to stop new GPU tests, not reshaped ones; but keep it narrow so it can't become a loophole. Choose, put it where it belongs, and let 305a007a7 merge as it is.",
       "at": "2026-12-18T15:08:59Z"
+    },
+    {
+      "task": "Doc-test breaks are reaching main. Twice in two days a work package merged a doc example that fails in the workspace-tests main check's doc tests with Refused T0301: TestScreen::sprite_look (fixed by RENDER-2D WP11) and TestScreen::lights at line 932 of crates/thrum/src/game/screen.rs (99fd123ce; RENDER-2D WP18 fixes it, and its log recommends this change to GATE-TIME). A third break, GAME-SDK WP103's input_trace_rules test, also escaped because the merge ran related tests without the features they need. Plan the smallest change to the merge check's test selection so a merge runs the doc tests, and the feature-gated tests, of what it touched, keeping merges fast per the tiered-test rule (long suites stay on main). Leave your work uncommitted.",
+      "at": "2026-12-20T11:48:27Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-18T15:08:59Z"
+    "at": "2026-12-20T11:48:27Z"
   },
   "design_history": [
     {
