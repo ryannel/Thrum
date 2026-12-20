@@ -124,7 +124,7 @@ fn game(follow: Follow, damping: f64, plan: Plan, log: &Log, edit: Edit) -> Game
                     let centre = camera.centre();
                     draw.sprite(MARK, vec2(num(centre[0]), num(centre[1])));
                     if let Some((_, pose)) = walkers.iter().next() {
-                        log.lock().unwrap().push(Seen {
+                        log.lock().expect("picture log").push(Seen {
                             pose: pose.position,
                             centre,
                         });
@@ -163,7 +163,7 @@ fn close(a: [f32; 2], b: [f32; 2], within: f32) -> bool {
 }
 
 fn last(log: &Log) -> Seen {
-    *log.lock().unwrap().last().expect("a picture")
+    *log.lock().expect("picture log").last().expect("a picture")
 }
 
 /// The entity `.following(entity)` names: worlds are deterministic, so the
