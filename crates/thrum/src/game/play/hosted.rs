@@ -2237,18 +2237,7 @@ impl Source {
         let ambient = picture_lights(&looks.lights, &mut lights);
         let mut shader_values = std::mem::take(&mut self.shader_values);
         if let Some(shader) = game.views[state.scene].shader {
-            game.screen.with_value::<crate::ShaderInputs, _>(|inputs| {
-                shader_values.extend(
-                    inputs
-                        .into_iter()
-                        .flat_map(|inputs| inputs.of(shader.0))
-                        .map(|entry| thrum_render::sprite::SpriteShaderValue {
-                            name: entry.field,
-                            components: entry.components,
-                            value: entry.value,
-                        }),
-                );
-            });
+            shader_inputs(&game.screen, shader.0, &mut shader_values);
         }
         Ok(Picture {
             view: SpriteView {
@@ -2263,6 +2252,26 @@ impl Source {
             shader_values,
         })
     }
+}
+
+/// The values this screen set for its scene's sprite shader, as the renderer takes them.
+fn shader_inputs(
+    screen: &crate::frame::ScreenState,
+    shader: &str,
+    values: &mut Vec<thrum_render::sprite::SpriteShaderValue<'static>>,
+) {
+    screen.with_value::<crate::ShaderInputs, _>(|inputs| {
+        values.extend(
+            inputs
+                .into_iter()
+                .flat_map(|inputs| inputs.of(shader))
+                .map(|entry| thrum_render::sprite::SpriteShaderValue {
+                    name: entry.field,
+                    components: entry.components,
+                    value: entry.value,
+                }),
+        );
+    });
 }
 
 /// The picture's ambient colour and lights as the renderer takes them, or `None` with no

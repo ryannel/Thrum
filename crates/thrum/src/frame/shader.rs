@@ -91,19 +91,12 @@ impl ShaderValue for [f32; 4] {
 /// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
 /// assert_eq!(LEVEL.field(), "level");
 /// ```
+#[derive(Clone, Copy)]
 pub struct ShaderInput<T: ShaderValue> {
     shader: &'static str,
     field: &'static str,
     value: PhantomData<fn() -> T>,
 }
-
-impl<T: ShaderValue> Clone for ShaderInput<T> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<T: ShaderValue> Copy for ShaderInput<T> {}
 
 impl<T: ShaderValue> std::fmt::Debug for ShaderInput<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

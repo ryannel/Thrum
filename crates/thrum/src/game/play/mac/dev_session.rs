@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use thrum_app::offscreen::Offscreen;
 use thrum_render::capabilities::{DeviceRecipe, OpenedDevice};
@@ -23,10 +23,14 @@ pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::err
         output.step_at(elapsed)?;
         wait_frames(&mut output)?;
         if output.host().world().paused() {
+            let waited = Instant::now();
             output
                 .host()
                 .world()
                 .wait_for_dev_input(Duration::from_millis(12))?;
+            // A paused game's screen clock runs, as a window's does, so screen effects and a
+            // shader's thrum.time stay live in a pause. No tick is taken while paused.
+            elapsed += waited.elapsed();
         } else {
             // Fixed virtual opportunities, independent of how fast the GPU retires.
             elapsed += step;

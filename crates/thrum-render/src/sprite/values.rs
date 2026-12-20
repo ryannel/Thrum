@@ -23,6 +23,9 @@ pub(super) const CLOCKS_BYTES: u64 = 16;
 pub(super) const INPUTS_OFFSET: u64 = 256;
 /// Bytes of the block of values: sixteen fields of at most 16 bytes each.
 pub(super) const INPUTS_BYTES: u64 = 256;
+/// The block's length in memory.
+const BLOCK: usize = 256;
+const _: () = assert!(INPUTS_BYTES == BLOCK as u64 && CLOCKS_BYTES == 16);
 
 /// The clocks every hook reads with no declaration of its own.
 pub(super) const CLOCKS: &str = "struct ThrumClocks { time: f32, scene_time: f32, }\n\
@@ -83,7 +86,7 @@ pub struct SpritePictureShader<'a> {
 pub fn pack_shader_inputs(
     fields: &[ShaderInputField],
     values: &[SpriteShaderValue<'_>],
-    block: &mut [u8; INPUTS_BYTES as usize],
+    block: &mut [u8; BLOCK],
 ) {
     block.fill(0);
     for field in fields {
@@ -379,8 +382,8 @@ fn tokens(code: &str) -> Vec<Token<'_>> {
 pub(super) struct ShaderValues {
     pub(super) buffer: wgpu::Buffer,
     clocks: Option<[f32; 4]>,
-    block: Option<[u8; INPUTS_BYTES as usize]>,
-    scratch: [u8; INPUTS_BYTES as usize],
+    block: Option<[u8; BLOCK]>,
+    scratch: [u8; BLOCK],
 }
 
 impl ShaderValues {
@@ -394,7 +397,7 @@ impl ShaderValues {
             }),
             clocks: None,
             block: None,
-            scratch: [0; INPUTS_BYTES as usize],
+            scratch: [0; BLOCK],
         }
     }
 
@@ -404,7 +407,7 @@ impl ShaderValues {
             buffer: self.buffer.clone(),
             clocks: None,
             block: None,
-            scratch: [0; INPUTS_BYTES as usize],
+            scratch: [0; BLOCK],
         }
     }
 
@@ -420,13 +423,13 @@ impl ShaderValues {
         if self.clocks != Some(clocks) {
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&clocks));
             self.clocks = Some(clocks);
-            bytes += CLOCKS_BYTES as usize;
+            bytes += 16;
         }
         pack_shader_inputs(fields, picture.inputs, &mut self.scratch);
         if self.block != Some(self.scratch) {
             queue.write_buffer(&self.buffer, INPUTS_OFFSET, &self.scratch);
             self.block = Some(self.scratch);
-            bytes += INPUTS_BYTES as usize;
+            bytes += BLOCK;
         }
         bytes
     }
