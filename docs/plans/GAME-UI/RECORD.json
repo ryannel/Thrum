@@ -1222,7 +1222,35 @@
     },
     "WP7": {
       "definitions": "a4f559886ff55c2c54b0d61395d11d8a3230d452f734d32aea5b12fdbd681d2a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "521a0bf4d992b711700b0d5a1ca46e99d6a51463",
+          "review": ".orchestrate/evidence/GAME-UI/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass"
+          },
+          "summary": "WP7 passes. A game can now give a line of interface text a colour, an opacity, an alignment, a size, tabular digits and a panel in the call that shows it. A story line fades in over the scene in linear light, with no fringe, on offscreen Metal and in hardware Chrome. I re-ran every item's proof at 521a0bf4d from my own copies, and the unstyled path still describes the same tree it did before. No Must Fix was found. The Suggestions are the narrow 190-point column every place wraps into, a demo-game compile break from `ui.text` now returning a `TextView`, the digit default a style changes, and the threefold larger embedded font.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 130929,
+            "cached": 4459191,
+            "output": 27622,
+            "cost_usd": 2.491342,
+            "turns": 1
+          },
+          "at": "2026-12-20T04:14:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-UI at .orchestrate/evidence/GAME-UI/design-review.md asked for changes, with its 2 Must Fix fi",
@@ -1256,6 +1284,13 @@
           "turns": 9,
           "cost_usd": 15.147012
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "521a0bf4d992b711700b0d5a1ca46e99d6a51463",
+        "review": ".orchestrate/evidence/GAME-UI/WP7-review.md",
+        "checked": "dd7d9985ae9783bf4d0975ab04c78f4f6096cd4c",
+        "at": "2026-12-20T04:14:52Z"
       }
     },
     "WP8": {

@@ -766,7 +766,7 @@
     {
       "id": "WP7",
       "name": "A game gives its interface text a colour, an opacity, an alignment and no panel, so a story line fades in over the scene",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Godot's Label with LabelSettings and modulate, and Unity's TextMeshPro: a line of text takes a colour, an opacity and an alignment in the call that shows it. Text as crisp as the system draws at the same size. The story game's ENGINE-FEEDBACK entry 6, the systems game's entry 6 and the swarm game's E2 say what three makers looked for.",
       "items": [
         {
@@ -776,8 +776,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-UI/WP7/wp7.1-ui-style.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-UI/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -788,8 +788,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-UI/WP7/outside-mac-metal.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-UI/WP7-review.md"
         },
         {
           "id": "WP7.3",
@@ -799,8 +799,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-UI/WP7/outside-chrome-webgpu.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-UI/WP7-review.md"
         }
       ],
       "failed_reviews": 0,
