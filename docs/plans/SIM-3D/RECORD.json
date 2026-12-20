@@ -21,7 +21,10 @@
       "output": 1987,
       "turns": 1
     },
-    "at": "2026-12-05T08:40:02Z"
+    "at": "2026-12-05T08:40:02Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1090,6 +1093,15 @@
         "at": "2026-12-05T08:06:27Z"
       },
       "ends_stretch": true
+    },
+    "WP7": {
+      "definitions": "9d38a0be243913cebbcaee4b8725038a128fb43b18a8456e194f81d8050e4238",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:30Z"
+      }
     }
   },
   "tasks": [
@@ -1148,11 +1160,15 @@
     {
       "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-SHOWCASE.md first; it quotes the owner and is the authority for this task. It replaces the racer as the next goal (the racer's planned work stays, ordered after the showcase).\n\nOutcome: a misty forest in a mountain valley at sunset, with a small river and animals moving around, built from high-end assets, where the viewer controls weather and time of day and can time-lapse. It runs on V1's targets (Mac native, Chrome) at the display's refresh rate. Bar: the whole look of shipped high-end games, judged in the running engine.\n\nWhat to do:\n- Work out which existing modules carry the showcase (ATMOSPHERE is done; CLOUDS, WATERS, RIVERS and PUDDLES had their visual-last holds lifted today for this goal; SHOWCASE, CREATOR and others as you find), and what is missing. Add new modules where the work is genuinely separate, likely vegetation (forest rendering, LOD, impostors, wind), terrain and ground cover if not owned, fauna (skinned animation and simple behaviour), weather, time-of-day and time-lapse control across modules, and an asset pipeline. Keep one authority per kind of state; weather and time-of-day state needs one owner that atmosphere, clouds, water, wetness and lighting all read.\n- Each new module gets a design reviewed before building, and milestones that each end in something the owner can look at in the running scene. Order work so builders can start on unblocked pieces now.\n- Plan asset building as standing fill-in work for builders when no engine work is unblocked: improve and extend the assets in /Users/ryannel/Workspace/asset-library (outside this repo; a starting point, not a quality bar, with rejected conifer crowns and no forest mammals), using Tripo3D (owner's licence, v3 REST API with generation, retopology, rig and animation; the key comes from the owner via an environment variable and is never committed) and headless Blender (installed at /opt/homebrew/bin/blender). Prefer CC0 sources; record provenance and licence; keep redistribution-limited assets out of the repo. Decide where showcase assets live and how bulk assets are stored, following docs/ASSET-LIFECYCLE.md.\n- Choose techniques from current state of the art, checking vendor pages, not from older code merely because it exists.\n\nLeave MATCH-HOSTING held. Leave the owner's vision unchanged except to record this goal if the vision document needs it; anything that changes a C4 contract or the vision goes to a decides: human ask with your recommendation.\n\nDone when the plan is merged, ./dev check-docs and the plan checks pass, and your report lists the new and changed modules, the first work packages builders can start now, and any owner decisions you need.",
       "at": "2026-12-05T08:06:27Z"
+    },
+    {
+      "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and decisions 10\u201313 in VISION.md (82cb0fc78). Bring the reviewed brief from the main checkout at /Users/ryannel/Workspace/thrum/tmp/ai-native-plan/NEXT-GOAL-CREATIVE-DEVELOPMENT.md into this plan commit as docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md. It contains the full proposed work, acceptance examples and handoff. Reconcile all 132 engine candidates with the live architecture and modules. Keep a traceable route to delivery for the whole scope, reuse existing proofs and order short buildable stretches with checked items for the first independent outcomes. Start first-class 3D physics including the ragdoll track alongside playable agent comparisons, copyable markers, headless balance trials, iteration measurements and the native animation fixtures. Keep dynamic lighting the default and optional bakes off every interactive path. Resolve shared contracts and conflicting exclusions with the producers and consumers while preserving existing holds and concurrent work. The ten future creation trials and the move to thrum-creation are roadmap only. Do not schedule CREATION-TOOLS or require changes or installations of Environments, Characters or Assets. Use engine fixtures. Leave other repositories untouched. Report coverage, checks, the first schedulable work and any remaining planning gaps for the lead to review.",
+      "at": "2026-12-20T16:55:30Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-05T08:06:27Z"
+    "host": "claude",
+    "at": "2026-12-20T16:55:30Z"
   },
   "design_history": [
     {

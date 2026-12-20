@@ -21,7 +21,12 @@
       "output": 1621,
       "turns": 1
     },
-    "at": "2026-12-13T23:42:29Z"
+    "at": "2026-12-13T23:42:29Z",
+    "items_owed": [
+      "WP12",
+      "WP13",
+      "WP14"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -703,6 +708,33 @@
         "checked": "239696630bcc3ff174e99f2cdd366620903ba7da",
         "at": "2026-12-13T19:08:10Z"
       }
+    },
+    "WP12": {
+      "definitions": "7a5d1fe6c237b26c24413c55265b2434c6d81810dcabd6207c9d0929d81a78a2",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:29Z"
+      }
+    },
+    "WP13": {
+      "definitions": "c6b9a8d6dbb41760e19669ed1d0ab8ebfe961c9d87c8711b3f2ff879eb04e356",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:29Z"
+      }
+    },
+    "WP14": {
+      "definitions": "63a4ace2dc0408dfc0370d72297937994a2630d14902d916d25ebae59ae48ad7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:29Z"
+      }
     }
   },
   "tasks": [
@@ -745,11 +777,15 @@
     {
       "task": "ANIMATION WP3 needs something no plan provides yet. The builder wrote: SCENE-VIEWS must expose shadow cascade footprints and texel sizes before animation stages the shared pose. The builder's handoff, .orchestrate/evidence/ANIMATION/WP3-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/animation-91e1d36a at a5198c32c426, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP ANIMATION WP3: builder: <where the plan provides it>`.",
       "at": "2026-12-13T22:49:41Z"
+    },
+    {
+      "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and decisions 10\u201313 in VISION.md (82cb0fc78). Bring the reviewed brief from the main checkout at /Users/ryannel/Workspace/thrum/tmp/ai-native-plan/NEXT-GOAL-CREATIVE-DEVELOPMENT.md into this plan commit as docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md. It contains the full proposed work, acceptance examples and handoff. Reconcile all 132 engine candidates with the live architecture and modules. Keep a traceable route to delivery for the whole scope, reuse existing proofs and order short buildable stretches with checked items for the first independent outcomes. Start first-class 3D physics including the ragdoll track alongside playable agent comparisons, copyable markers, headless balance trials, iteration measurements and the native animation fixtures. Keep dynamic lighting the default and optional bakes off every interactive path. Resolve shared contracts and conflicting exclusions with the producers and consumers while preserving existing holds and concurrent work. The ten future creation trials and the move to thrum-creation are roadmap only. Do not schedule CREATION-TOOLS or require changes or installations of Environments, Characters or Assets. Use engine fixtures. Leave other repositories untouched. Report coverage, checks, the first schedulable work and any remaining planning gaps for the lead to review.",
+      "at": "2026-12-20T16:55:29Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-13T22:49:41Z"
+    "host": "claude",
+    "at": "2026-12-20T16:55:29Z"
   },
   "design_history": [
     {

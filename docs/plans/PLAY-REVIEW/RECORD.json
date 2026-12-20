@@ -1,0 +1,35 @@
+{
+  "module": "PLAY-REVIEW",
+  "design": null,
+  "work_packages": {
+    "WP1": {
+      "definitions": "2fc36183df8583bcc056ea2c0023b074309e3a741097df059d4205eaa6fe6099",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:30Z"
+      }
+    },
+    "WP2": {
+      "definitions": "252f97e1f21aab7bf722e19f9824ff4f5d474af5f227df92a2b0d38dc9dcd0ab",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:30Z"
+      },
+      "ends_stretch": true
+    }
+  },
+  "tasks": [
+    {
+      "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and decisions 10\u201313 in VISION.md (82cb0fc78). Bring the reviewed brief from the main checkout at /Users/ryannel/Workspace/thrum/tmp/ai-native-plan/NEXT-GOAL-CREATIVE-DEVELOPMENT.md into this plan commit as docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md. It contains the full proposed work, acceptance examples and handoff. Reconcile all 132 engine candidates with the live architecture and modules. Keep a traceable route to delivery for the whole scope, reuse existing proofs and order short buildable stretches with checked items for the first independent outcomes. Start first-class 3D physics including the ragdoll track alongside playable agent comparisons, copyable markers, headless balance trials, iteration measurements and the native animation fixtures. Keep dynamic lighting the default and optional bakes off every interactive path. Resolve shared contracts and conflicting exclusions with the producers and consumers while preserving existing holds and concurrent work. The ten future creation trials and the move to thrum-creation are roadmap only. Do not schedule CREATION-TOOLS or require changes or installations of Environments, Characters or Assets. Use engine fixtures. Leave other repositories untouched. Report coverage, checks, the first schedulable work and any remaining planning gaps for the lead to review.",
+      "at": "2026-12-20T16:55:30Z"
+    }
+  ],
+  "planner": {
+    "host": "claude",
+    "at": "2026-12-20T16:55:30Z"
+  }
+}

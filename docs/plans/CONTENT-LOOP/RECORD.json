@@ -21,7 +21,11 @@
       "output": 1786,
       "turns": 1
     },
-    "at": "2026-12-14T03:04:56Z"
+    "at": "2026-12-14T03:04:56Z",
+    "items_owed": [
+      "WP25",
+      "WP26"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1342,6 +1346,24 @@
         "checked": "3bd32c33db150eb23094df9ab4eb06f6493b6f62",
         "at": "2026-12-18T16:21:42Z"
       }
+    },
+    "WP25": {
+      "definitions": "3b7d2260c5f4dc4187e9d9d400569274cd105a6d03c03786af88b913ccaa54d1",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:30Z"
+      }
+    },
+    "WP26": {
+      "definitions": "5ce74e2c1bd97c2c4dece11d773d41e992672260d6cb7ddc4faf9a61af0b5636",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:30Z"
+      }
     }
   },
   "tasks": [
@@ -1444,11 +1466,15 @@
     {
       "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-14T01:14:51Z"
+    },
+    {
+      "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and decisions 10\u201313 in VISION.md (82cb0fc78). Bring the reviewed brief from the main checkout at /Users/ryannel/Workspace/thrum/tmp/ai-native-plan/NEXT-GOAL-CREATIVE-DEVELOPMENT.md into this plan commit as docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md. It contains the full proposed work, acceptance examples and handoff. Reconcile all 132 engine candidates with the live architecture and modules. Keep a traceable route to delivery for the whole scope, reuse existing proofs and order short buildable stretches with checked items for the first independent outcomes. Start first-class 3D physics including the ragdoll track alongside playable agent comparisons, copyable markers, headless balance trials, iteration measurements and the native animation fixtures. Keep dynamic lighting the default and optional bakes off every interactive path. Resolve shared contracts and conflicting exclusions with the producers and consumers while preserving existing holds and concurrent work. The ten future creation trials and the move to thrum-creation are roadmap only. Do not schedule CREATION-TOOLS or require changes or installations of Environments, Characters or Assets. Use engine fixtures. Leave other repositories untouched. Report coverage, checks, the first schedulable work and any remaining planning gaps for the lead to review.",
+      "at": "2026-12-20T16:55:30Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-14T01:14:51Z"
+    "host": "claude",
+    "at": "2026-12-20T16:55:30Z"
   },
   "design_history": [
     {

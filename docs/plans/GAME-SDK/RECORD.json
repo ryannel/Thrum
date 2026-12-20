@@ -21,7 +21,11 @@
       "cost_usd": 1.043312,
       "turns": 1
     },
-    "at": "2026-12-20T11:38:38Z"
+    "at": "2026-12-20T11:38:38Z",
+    "items_owed": [
+      "WP119",
+      "WP120"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -6638,6 +6642,24 @@
         "checked": "d453ce00f378fa803e188c002ceece9b0d21c9d3",
         "at": "2026-12-20T07:50:32Z"
       }
+    },
+    "WP119": {
+      "definitions": "d240a19890f164b6e21ebb09f2adc692d5dbd34fe6cb81b8ba53840bf90eee80",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:30Z"
+      }
+    },
+    "WP120": {
+      "definitions": "8e365627fb7b05ec5b3ab9eb60587788df7f1ce967cb6de6503a9dc89b176344",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
+        "at": "2026-12-20T16:55:30Z"
+      }
     }
   },
   "tasks": [
@@ -6961,11 +6983,15 @@
     {
       "task": "Main regression. The workspace-tests main check fails on ea706ce3b twice in a row, deterministically (it passed on dc8b7adfd): thrum-engine::it input_trace_rules::the_camera_keeps_a_cut_until_the_first_submission_after_a_dropped_picture panics at crates/thrum/tests/input_trace_rules.rs:529 with left [280, 200, 80, 80] and right [320, 200, 80, 80]. Logs are in .git/orchestrate/main-checks/workspace-tests/logs/ (20261220-064650 and 20261220-065312). The commits between touching camera behaviour are GAME-SDK WP103's (e0b7709ff settles a following camera once before frame functions for every picture; 930c39fd6 lands the rig on its target for a picture with no screen time), and RENDER-2D WP13's camera-rig work is also in range. Find which change broke it and whether the test's expectation or the code is right, and add a small fix work package in the owning module whose item is that this test and WP103's own items both pass. Leave your work uncommitted.",
       "at": "2026-12-20T06:20:29Z"
+    },
+    {
+      "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and decisions 10\u201313 in VISION.md (82cb0fc78). Bring the reviewed brief from the main checkout at /Users/ryannel/Workspace/thrum/tmp/ai-native-plan/NEXT-GOAL-CREATIVE-DEVELOPMENT.md into this plan commit as docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md. It contains the full proposed work, acceptance examples and handoff. Reconcile all 132 engine candidates with the live architecture and modules. Keep a traceable route to delivery for the whole scope, reuse existing proofs and order short buildable stretches with checked items for the first independent outcomes. Start first-class 3D physics including the ragdoll track alongside playable agent comparisons, copyable markers, headless balance trials, iteration measurements and the native animation fixtures. Keep dynamic lighting the default and optional bakes off every interactive path. Resolve shared contracts and conflicting exclusions with the producers and consumers while preserving existing holds and concurrent work. The ten future creation trials and the move to thrum-creation are roadmap only. Do not schedule CREATION-TOOLS or require changes or installations of Environments, Characters or Assets. Use engine fixtures. Leave other repositories untouched. Report coverage, checks, the first schedulable work and any remaining planning gaps for the lead to review.",
+      "at": "2026-12-20T16:55:30Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-20T06:20:29Z"
+    "at": "2026-12-20T16:55:30Z"
   },
   "design_history": [
     {
