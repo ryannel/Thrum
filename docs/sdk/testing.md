@@ -364,7 +364,7 @@ lacks ([Style a line and fade it in](interface.md#style-a-line-and-fade-it-in)).
 ## Record a test's run
 
 A test can keep what it played as a recording, to replay later or to look into one of its ticks
-with `thrum trace`. A recording holds where the run starts and every input the rules admitted, with
+with a trace. A recording holds where the run starts and every input the rules admitted, with
 the digest of the world after each tick. Recording needs the game's own `game()`, which declares its
 rules module, and a passing `thrum check`, as [Save progress and replays](saves.md) explains.
 
@@ -420,7 +420,7 @@ before the recording's first is refused with the first tick. Two traces of one g
 together both run: the second waits for the first's cooked content and says so on one line.
 
 A recording replays to its digests only under the rules that made it. After a rules edit,
-`thrum trace` refuses it, naming both rule sets. Record the run again, or replay its inputs under
+a trace of it is refused, naming both rule sets. Record the run again, or replay its inputs under
 the new rules with `play_recording` in a test, which shows what the new rules do with them.
 
 ## Read a refusal
