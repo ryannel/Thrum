@@ -1350,6 +1350,38 @@
         "by": "plan",
         "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
         "at": "2026-12-20T16:55:30Z"
+      },
+      "ready_for_review": {
+        "commit": "2401e7564a9bf67c08ebbee2a804e819b5102d85",
+        "checked": "2401e7564a9bf67c08ebbee2a804e819b5102d85",
+        "at": "2026-12-20T20:41:34Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.179.0-alpha.5.1",
+        "path": "headless",
+        "usage": {
+          "input": 79768,
+          "cached": 6815734,
+          "output": 15752,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 79768,
+          "cached": 6815734,
+          "output": 15752,
+          "turns": 1
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "2401e7564a9bf67c08ebbee2a804e819b5102d85",
+        "checked": "2401e7564a9bf67c08ebbee2a804e819b5102d85",
+        "at": "2026-12-20T20:41:34Z"
       }
     },
     "WP26": {
