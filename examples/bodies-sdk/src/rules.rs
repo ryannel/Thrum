@@ -199,8 +199,8 @@ fn build(mut level: LevelMut2d<'_>, mut entities: Entities<'_>) {
         Shape2d::rect(3, 0.5).color(Color::rgb(0.36, 0.66, 0.4)),
         Lift {
             // Begin braking a little before each end of the ride.
-            low: num(0.4),
-            high: num(5.85),
+            low: num(0.65),
+            high: num(5.6),
             rising: true,
         },
     ));
@@ -304,13 +304,13 @@ pub(crate) fn run_lift(mut lifts: Query<'_, (&mut Body2d, &Transform2d, &mut Lif
         } else if !lift.rising && at.position.y <= lift.low {
             lift.rising = true;
         }
-        // At 60 Hz this limits acceleration to 7.5 units/s². Gravity can keep
+        // At 60 Hz this limits acceleration to 3 units/s². Gravity can keep
         // the crate on the platform as the lift slows and starts descending.
         let speed = body.velocity().y;
         let next = if lift.rising {
-            (speed + num(0.125)).min(num(1.5))
+            (speed + num(0.05)).min(num(1.5))
         } else {
-            (speed - num(0.125)).max(num(-1.5))
+            (speed - num(0.05)).max(num(-1.5))
         };
         body.set_velocity(vec2(0, next));
     }
