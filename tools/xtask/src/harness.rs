@@ -3,8 +3,6 @@
 //! list the whole workspace. The CPU and long commands share feature discovery.
 use std::{collections::BTreeSet, io::Write, path::Path, process::Stdio, time::Instant};
 
-#[cfg(test)]
-use crate::selection::Selection;
 use crate::{
     CheckRecord, FeatureTests, TaskResult, cargo_command,
     device_tests::{Inventory, TestCase, nextest_filter_args},
@@ -49,14 +47,6 @@ impl FeatureTests {
             }
         }
         args
-    }
-
-    #[cfg(test)]
-    fn selected(&self, selection: &Selection) -> bool {
-        match selection {
-            Selection::Whole(_) => true,
-            Selection::Packages(packages) => packages.contains_key(&self.package),
-        }
     }
 
     pub(super) fn device_cases(&self, inventory: &Inventory) -> Vec<TestCase> {
@@ -298,6 +288,7 @@ fn compare(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::selection::Selection;
 
     #[test]
     fn feature_cpu_cases_follow_package_selection_and_run_once() {
@@ -316,7 +307,14 @@ mod tests {
                 .collect();
             let mut names: Vec<_> = cases.iter().map(|case| case.name.clone()).collect();
             for entry in &list.features {
-                if entry.selected(&selection) {
+                let builds = match &selection {
+                    Selection::Whole(_) => Builds::Whole,
+                    Selection::Packages(chosen) => Builds::Packages {
+                        packages: chosen.keys().cloned().collect(),
+                        docs: BTreeSet::new(),
+                    },
+                };
+                if builds.runs_line(entry) {
                     names.extend(
                         entry
                             .cpu_cases(&inventory, &mut cases)
