@@ -366,7 +366,11 @@ fn screen_bounce_gpu_leaves_the_occlusion_value_the_light_step_reads() {
     let [off_history, on_history] = [&off, &on].map(Draw::occlusion_history);
     let [off_words, on_words] =
         [&off_history, &on_history].map(|bytes| bytemuck::cast_slice::<u8, f32>(bytes).to_vec());
-    assert!(off_words.iter().any(|&word| word != 0.0 && word != 1.0));
+    assert!(
+        off_words
+            .chunks_exact(2)
+            .any(|texel| texel[0] > 0.0 && texel[0] < 1.0)
+    );
     // Each texel holds the occlusion value and the depth it was found at.
     // The depth is the same bit for bit. Metal compiles with fast math, so the
     // gather's text with the bounce in it may round the value differently in
