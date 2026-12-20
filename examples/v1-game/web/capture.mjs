@@ -849,19 +849,60 @@ async function captureCloudView(view, extent) {
       await new Promise(requestAnimationFrame);
       if (game.route_slot_ready()) game.frame(heldTime);
     }
-    const measureFrom = JSON.parse(game.haze_cost()).frames
-      .reduce((last, frame) => Math.max(last, frame.submission), -1);
-    record.measure_from_submission = measureFrom;
     // A canopy route is timed across its whole motion; other views hold for three seconds.
     const canopy = view.motion?.kind === 'vegetation_canopy' ? view.motion.route : null;
     const walkScale = view.motion?.kind === 'vegetation_walk' ? view.motion.scale : null;
     const timedMs = canopy || walkScale ? view.duration_seconds * 1000 : 3000;
+    if (walkScale) {
+      // The walk outlasts one bounded report, so its completed timings are copied and released
+      // every callback, and each submission is paired with the route time it showed.
+      const measureFrom = JSON.parse(game.drain_cost_frames()).submission ?? -1;
+      record.measure_from_submission = measureFrom;
+      const frames = [];
+      const route = [];
+      let last = measureFrom;
+      const start = performance.now();
+      while (performance.now() - start < timedMs) {
+        await new Promise(requestAnimationFrame);
+        if (hidden) fail('vegetation timing view became hidden');
+        const seconds = (performance.now() - start) / 1000;
+        if (game.route_slot_ready()) {
+          game.vegetation_walk(walkScale, seconds);
+          game.frame(heldTime);
+        }
+        const drained = JSON.parse(game.drain_cost_frames());
+        frames.push(...drained.frames);
+        if (drained.submission !== null && drained.submission > last) {
+          last = drained.submission;
+          route.push({submission: last, route_s: seconds});
+        }
+      }
+      // Let the route's last submissions complete without submitting more.
+      const tail = performance.now() + 2000;
+      while (performance.now() < tail && !frames.some(frame => frame.submission >= last)) {
+        await new Promise(requestAnimationFrame);
+        game.route_slot_ready();
+        frames.push(...JSON.parse(game.drain_cost_frames()).frames);
+      }
+      record.cost = JSON.parse(game.haze_cost());
+      record.cost.frames = frames.filter(frame => frame.submission > measureFrom && frame.submission <= last);
+      record.cost.route = route;
+      record.cost.last_route_submission = last;
+      record.cost.timing = 'every completed frame copied and released each callback (drain_cost_frames)';
+      record.vegetation = JSON.parse(game.vegetation_report());
+      record.final_report = JSON.parse(game.route_report(0));
+      if (record.cost.frames.length < 20) fail('missing vegetation timing samples');
+      record.complete = true;
+      return;
+    }
+    const measureFrom = JSON.parse(game.haze_cost()).frames
+      .reduce((last, frame) => Math.max(last, frame.submission), -1);
+    record.measure_from_submission = measureFrom;
     const start = performance.now();
     while (performance.now() - start < timedMs) {
       await new Promise(requestAnimationFrame);
       if (hidden) fail('vegetation timing view became hidden');
       if (canopy) game.vegetation_canopy(canopy, (performance.now() - start) / 1000);
-      if (walkScale) game.vegetation_walk(walkScale, (performance.now() - start) / 1000);
       if (game.route_slot_ready()) game.frame(heldTime);
     }
     record.cost = JSON.parse(game.haze_cost());

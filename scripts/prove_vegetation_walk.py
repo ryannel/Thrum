@@ -309,8 +309,76 @@ def retain(args):
             print(folder)
 
 
+# Stretches of the walk (`examples/v1-game/src/vegetation/walk.rs`, `route`), in route seconds. A cost
+# arm must time frames through every one: facing the pond it draws the basin mirror, facing back not.
+PHASES = (('start hold', 0.0, 1.0), ('approach', 1.0, 6.0), ('bank hold', 6.0, 8.0), ('east turn', 8.0, 12.0),
+          ('back hold', 12.0, 14.0), ('return', 14.0, 19.0), ('home hold', 19.0, 21.0),
+          ('west turn', 21.0, 24.0), ('final hold', 24.0, ROUTE_SECONDS))
+# Coverage a cost arm needs: timings for this share of the route's submissions, at least this many
+# timed frames in every whole route second, and timed frames within this much of each end.
+COVERED_SHARE = 0.9
+FRAMES_PER_SECOND = 3
+END_SLACK_S = 0.5
+MIRROR_PASS = 'secondary view'
+
+
+def route_frames(runtime, target):
+    """The route's submissions and its timed frames.
+
+    Returns (route, timed): `route` maps each submission the walk made to the route seconds it
+    showed; `timed` is (route seconds, whole-frame GPU ns, {pass: ns}, CPU render ns) for every
+    route submission with GPU timings, in submission order.
+    """
+    if target == 'mac-metal':
+        route = {o['submission_id']: o.get('scenario_ns', 0) / 1e9 for o in runtime['opportunities']
+                 if o.get('submitted', True) and o.get('submission_id') is not None
+                 and o.get('scenario_ns', 0) / 1e9 <= ROUTE_SECONDS}
+        rows = [(s['submission_id'], s['timed_pass_span_ns'], s['gpu_pass_ns'], s.get('render_cpu_ns'))
+                for s in runtime['gpu'] if s['timed_pass_span_ns'] and s['gpu_pass_ns']]
+    else:
+        cost = runtime['cost']
+        route = {r['submission']: r['route_s'] for r in cost.get('route', [])}
+        rows = [(s['submission'], s['frame_gpu_ns'], s['pass_gpu_ns'], s.get('render_cpu_ns'))
+                for s in cost['frames'] if s['frame_gpu_ns']]
+    timed = sorted((route[sub], span, dict(passes), cpu) for sub, span, passes, cpu in rows if sub in route)
+    return route, timed
+
+
+def coverage(runtime, target):
+    """How completely the timed frames cover the walk, and every way they fall short."""
+    route, timed = route_frames(runtime, target)
+    seconds = [at for at, *_ in timed]
+    bins = [sum(1 for at in seconds if k <= at < k + 1) for k in range(int(ROUTE_SECONDS))]
+    phases = {name: sum(1 for at in seconds if start <= at < end or (end == ROUTE_SECONDS and at == end))
+              for name, start, end in PHASES}
+    mirror = sum(1 for _, _, passes, _ in timed if any(MIRROR_PASS in name for name in passes))
+    report = {'route_submissions': len(route), 'timed_frames': len(timed),
+              'timed_share': len(timed) / len(route) if route else 0.0,
+              'first_timed_s': seconds[0] if seconds else None, 'last_timed_s': seconds[-1] if seconds else None,
+              'last_route_s': max(route.values()) if route else None,
+              'fewest_per_second': min(bins) if bins else 0, 'phases': phases,
+              'mirror_frames': mirror, 'no_mirror_frames': len(timed) - mirror}
+    gaps = []
+    if not route:
+        gaps.append('no route submissions recorded')
+    elif report['timed_share'] < COVERED_SHARE:
+        gaps.append(f"timings for {len(timed)} of {len(route)} route submissions")
+    if not seconds or seconds[0] > END_SLACK_S or seconds[-1] < ROUTE_SECONDS - END_SLACK_S:
+        gaps.append(f"timed route {report['first_timed_s']} to {report['last_timed_s']} s of {ROUTE_SECONDS}")
+    thin = [k for k, n in enumerate(bins) if n < FRAMES_PER_SECOND]
+    if thin:
+        gaps.append(f'fewer than {FRAMES_PER_SECOND} timed frames in route seconds {thin}')
+    missing = [name for name, n in phases.items() if not n]
+    if missing:
+        gaps.append(f'no timed frames in {missing}')
+    if not mirror or mirror == len(timed):
+        gaps.append(f'timed frames do not span the mirror on and off ({mirror} of {len(timed)} with it)')
+    report['gaps'] = gaps
+    return report
+
+
 def arm_cost(path, target):
-    """Capture-off medians over every timed frame of the route.
+    """Capture-off medians over every timed frame of the route, which they must cover.
 
     The per-pass GPU timers of one frame overlap on Apple GPUs, so their sum is not a duration: the
     Sun and foliage figures are the largest reading of each kind of pass in each frame.
@@ -319,17 +387,16 @@ def arm_cost(path, target):
     if target == 'mac-metal':
         if not manifest.get('observer_only') or manifest.get('failure') or not runtime['complete']:
             raise SystemExit(f'{path}: incomplete capture-off take')
-        frames = [(s['timed_pass_span_ns'], dict(s['gpu_pass_ns']), s.get('render_cpu_ns')) for s in runtime['gpu']
-                  if s['timed_pass_span_ns'] and s['gpu_pass_ns']]
         load = [manifest['system_load'][f'{k}_load_1_5_15'][0] for k in ('before', 'after')]
-        veg = runtime.get('vegetation') or {}
     else:
-        frames = [(s['frame_gpu_ns'], dict(s['pass_gpu_ns']), s.get('render_cpu_ns')) for s in runtime['cost']['frames']
-                  if s['frame_gpu_ns']]
+        if not runtime.get('complete'):
+            raise SystemExit(f'{path}: incomplete capture-off take')
         load = [manifest[f'load_{k}'][0] for k in ('before', 'after')]
-        veg = runtime.get('vegetation') or {}
-    if len(frames) < 24:
-        raise SystemExit(f'{path}: only {len(frames)} timed frames')
+    veg = runtime.get('vegetation') or {}
+    covered = coverage(runtime, target)
+    if covered['gaps']:
+        raise SystemExit(f"{path}: the timings do not cover the walk: {covered['gaps']}")
+    frames = [(span, passes, cpu) for _, span, passes, cpu in route_frames(runtime, target)[1]]
     median = lambda xs: sorted(xs)[len(xs) // 2]
     largest = lambda passes, prefix: max([(v or 0) for k, v in passes.items() if k.startswith(prefix)] or [0])
     sun = [largest(p, 'synthetic Sun') for _, p, _ in frames]
@@ -342,7 +409,7 @@ def arm_cost(path, target):
     return {'frames': len(frames), 'frame_ms': median([f for f, _, _ in frames]) / 1e6,
             'sun_span_ms': median(sun) / 1e6, 'opaque_ms': median(opaque) / 1e6,
             'cpu_render_ms': median(cpu) / 1e6, 'pass_names': names,
-            'load_1m': load, 'revision': manifest.get('source_revision'),
+            'load_1m': load, 'revision': manifest.get('source_revision'), 'coverage': covered,
             'final_instances': {k: walk.get(k) for k in ('instances', 'impostor_instances', 'sun_casters',
                                                          'transition_overlap', 'terminal_fading')},
             'identity': read(path / 'wp20-identity.json')}
@@ -389,7 +456,8 @@ def cost(args):
                 if runs:
                     best = min(runs, key=lambda r: r['frame_ms'])
                     lowest = {k: min(r[k] for r in runs) for k in READINGS}
-                    pair[arm] = best | lowest | {'repeats': [{k: r[k] for k in (*READINGS, 'load_1m')} for r in runs]}
+                    pair[arm] = best | lowest | {'repeats': [{k: r[k] for k in (*READINGS, 'load_1m', 'frames', 'coverage')}
+                                                         for r in runs]}
             if len(pair) == 2:
                 pairs[scale] = pair
                 result['targets'].setdefault(target, {})[scale] = pair

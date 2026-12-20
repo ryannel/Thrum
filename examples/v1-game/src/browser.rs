@@ -2166,25 +2166,36 @@ impl BrowserGame {
         let samples = shell
             .samples()
             .iter()
-            .filter_map(|sample| {
-                let timings = sample.gpu_pass_ns.as_ref()?;
-                let pass_ns: std::collections::BTreeMap<_, _> = timings
-                    .passes()
-                    .iter()
-                    .map(|pass| (pass.name.as_ref(), pass.nanoseconds))
-                    .collect();
-                Some(serde_json::json!({
-                    "submission":sample.submission_order,
-                    "render_cpu_ns": sample.render_cpu.as_nanos(),
-                    "frame_gpu_ns":timings.timed_pass_span_nanoseconds(),
-                    "pass_gpu_ns":pass_ns,
-                }))
-            })
+            .filter_map(cost_frame)
             .collect::<Vec<_>>();
         serde_json::json!({
             "frames":samples,
             "view_volume":shell.host().view_volume_storage().map(|volume|
                 serde_json::json!({"grid":volume.grid,"resources":volume.resources})),
+        })
+        .to_string()
+    }
+
+    /// Copy every completed frame's capture-off timings, in the `haze_cost` frame form, then
+    /// release the copied samples so a route longer than one report keeps its timings; also
+    /// the last submission, which the page pairs with the route time it submitted.
+    #[must_use]
+    #[cfg(feature = "proving")]
+    pub fn drain_cost_frames(&mut self) -> String {
+        let shell = &mut self.page.shell;
+        let frames = shell
+            .samples()
+            .iter()
+            .filter_map(cost_frame)
+            .collect::<Vec<_>>();
+        let copied = shell.samples().len();
+        if let Some(last) = shell.samples().iter().map(|sample| sample.tick).max() {
+            shell.discard_report_samples_before(last + 1);
+        }
+        serde_json::json!({
+            "frames": frames,
+            "completed": copied,
+            "submission": shell.host().last_submission(),
         })
         .to_string()
     }
@@ -2477,6 +2488,24 @@ impl BrowserGame {
             game::camera_culling(&self.page.shell).reason
         )
     }
+}
+
+/// One completed frame's capture-off timings: submission, CPU render including staging, the
+/// whole timed GPU span and each named pass. Frames without GPU timings are left out.
+#[cfg(feature = "proving")]
+fn cost_frame(sample: &FrameSample) -> Option<serde_json::Value> {
+    let timings = sample.gpu_pass_ns.as_ref()?;
+    let pass_ns: std::collections::BTreeMap<_, _> = timings
+        .passes()
+        .iter()
+        .map(|pass| (pass.name.as_ref(), pass.nanoseconds))
+        .collect();
+    Some(serde_json::json!({
+        "submission":sample.submission_order,
+        "render_cpu_ns": sample.render_cpu.as_nanos(),
+        "frame_gpu_ns":timings.timed_pass_span_nanoseconds(),
+        "pass_gpu_ns":pass_ns,
+    }))
 }
 
 fn percentile(samples: &[FrameSample], value: impl Fn(&FrameSample) -> f64) -> (f64, f64) {
