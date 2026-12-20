@@ -932,7 +932,10 @@ impl TestScreen<'_> {
     /// ```
     /// use thrum::prelude::*;
     /// let mut game = Game::new("Room")
-    ///     .scene(|scene: &mut Scene| scene.lighting(Lighting2d::ambient(Color::NIGHT)))
+    ///     .scene(|scene: &mut Scene| {
+    ///         scene.lighting(Lighting2d::ambient(Color::NIGHT));
+    ///         scene.camera(Camera2d::exactly(16.0, 9.0));
+    ///     })
     ///     .test()
     ///     .unwrap();
     /// let lamp = game
