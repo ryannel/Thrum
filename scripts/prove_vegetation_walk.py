@@ -23,6 +23,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -323,7 +324,7 @@ def arm_cost(path, target):
         load = [manifest['system_load'][f'{k}_load_1_5_15'][0] for k in ('before', 'after')]
         veg = runtime.get('vegetation') or {}
     else:
-        frames = [(s['frame_gpu_ns'], dict(s['pass_gpu_ns']), s.get('cpu_ns')) for s in runtime['cost']['frames']
+        frames = [(s['frame_gpu_ns'], dict(s['pass_gpu_ns']), s.get('render_cpu_ns')) for s in runtime['cost']['frames']
                   if s['frame_gpu_ns']]
         load = [manifest[f'load_{k}'][0] for k in ('before', 'after')]
         veg = runtime.get('vegetation') or {}
@@ -333,12 +334,14 @@ def arm_cost(path, target):
     largest = lambda passes, prefix: max([(v or 0) for k, v in passes.items() if k.startswith(prefix)] or [0])
     sun = [largest(p, 'synthetic Sun') for _, p, _ in frames]
     opaque = [largest(p, 'synthetic forward opaque') for _, p, _ in frames]
-    cpu = [c for _, _, c in frames if c]
+    cpu = [c for _, _, c in frames]
+    if any(c is None or not math.isfinite(c) or c <= 0 for c in cpu):
+        raise SystemExit(f'{path}: missing CPU render time on a timed frame')
     names = sorted({k for _, p, _ in frames for k in p})
     walk = veg.get('walk') or {}
     return {'frames': len(frames), 'frame_ms': median([f for f, _, _ in frames]) / 1e6,
             'sun_span_ms': median(sun) / 1e6, 'opaque_ms': median(opaque) / 1e6,
-            'cpu_render_ms': median(cpu) / 1e6 if cpu else None, 'pass_names': names,
+            'cpu_render_ms': median(cpu) / 1e6, 'pass_names': names,
             'load_1m': load, 'revision': manifest.get('source_revision'),
             'final_instances': {k: walk.get(k) for k in ('instances', 'impostor_instances', 'sun_casters',
                                                          'transition_overlap', 'terminal_fading')},
@@ -346,10 +349,10 @@ def arm_cost(path, target):
 
 
 # What the tripwire reads per target, as for WP21: Apple GPU pass intervals overlap (docs/CAPTURE.md),
-# so on Mac the whole-frame span and the CPU render; on Chrome the whole frame and the largest Sun
-# and forward-opaque pass readings. Every reading is still recorded.
+# so both gate CPU render (including staging) and the whole-frame span. Chrome also gates
+# the largest Sun and forward-opaque pass readings.
 TRIPWIRE_KEYS = {'mac-metal': ('frame_ms', 'cpu_render_ms'),
-                 'chrome-webgpu': ('frame_ms', 'sun_span_ms', 'opaque_ms')}
+                 'chrome-webgpu': ('frame_ms', 'cpu_render_ms', 'sun_span_ms', 'opaque_ms')}
 READINGS = ('frame_ms', 'sun_span_ms', 'opaque_ms', 'cpu_render_ms')
 RULE = ('canopy collapse tripwire on matched runs (DESIGN.md), each reading the lowest of its repeats on a shared '
         'machine: after <= 1.5 x control + 1 ms. Matched workload: after half against after native (the same '
@@ -361,7 +364,7 @@ RULE = ('canopy collapse tripwire on matched runs (DESIGN.md), each reading the 
 
 def tripwire(failures, label, control, after, scale=1.0):
     """Fail when `after` exceeds 1.5 x `control` + 1 ms; `scale` converts the control to the after workload."""
-    if control is not None and after is not None and after > 1.5 * control * scale + 1.0:
+    if after > 1.5 * control * scale + 1.0:
         failures.append(f'{label}: {control:.2f} -> {after:.2f} ms'
                         + (f' (control x {scale:.2f} for workload)' if scale != 1.0 else ''))
 
@@ -374,7 +377,7 @@ def cost(args):
     """
     roots = [args.output] + list(args.also or [])
     result = {'rule': RULE, 'targets': {}, 'failures': []}
-    for target in TARGETS:
+    for target in ([args.target] if args.target else TARGETS):
         pairs = {}
         for scale in ('native', 'half'):
             pair = {}
@@ -385,7 +388,7 @@ def cost(args):
                         if (t / 'manifest.json').exists() and (t / 'runtime.json').exists()]
                 if runs:
                     best = min(runs, key=lambda r: r['frame_ms'])
-                    lowest = {k: min((r[k] for r in runs if r[k] is not None), default=None) for k in READINGS}
+                    lowest = {k: min(r[k] for r in runs) for k in READINGS}
                     pair[arm] = best | lowest | {'repeats': [{k: r[k] for k in (*READINGS, 'load_1m')} for r in runs]}
             if len(pair) == 2:
                 pairs[scale] = pair
@@ -418,7 +421,8 @@ if __name__ == '__main__':
     parser.add_argument('--target', choices=TARGETS)
     parser.add_argument('--arm', choices=['before', 'after'])
     parser.add_argument('--take')
-    parser.add_argument('--store', type=Path)
+    parser.add_argument('--store', type=Path,
+                        help='store produced by examples/v1-game/assets/forest-family-source/restore.py')
     parser.add_argument('--builds', type=Path, default=Path('tmp/wp20/builds'))
     parser.add_argument('--also', type=Path, action='append', help='further capture roots of repeated cost takes')
     parser.add_argument('--evidence', type=Path, default=Path('.orchestrate/evidence/VEGETATION/WP20'))

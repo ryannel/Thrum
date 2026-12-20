@@ -1,8 +1,9 @@
 VEGETATION WP20 before arm: the WP20 staging counters (per-batch counts, whole drops, Sun double
-casts) ported to the pre-WP19 thrum-asset-gpu. Build it from a checkout of this revision with
-`git checkout 7a94a36c7^ -- crates/thrum-asset-gpu crates/thrum-render/src/contribution.rs
-crates/thrum-render/src/shaders.rs crates/thrum-render/src/synthetic.wgsl`,
-`git rm crates/thrum-render/src/synthetic/plant_dissolve.wgsl`, then `git apply` this patch.
+casts) ported to the pre-WP19 thrum-asset-gpu. In a clean scratch checkout, run
+`git restore --source=7a94a36c7^ -- crates/thrum-asset-gpu`, then reverse only the WP19 shader changes
+with `git diff 7a94a36c7 7a94a36c7^ -- crates/thrum-render/src/contribution.rs
+crates/thrum-render/src/shaders.rs crates/thrum-render/src/synthetic.wgsl
+crates/thrum-render/src/synthetic/plant_dissolve.wgsl | git apply`, then `git apply` this patch.
 
 diff --git a/crates/thrum-asset-gpu/src/draw.rs b/crates/thrum-asset-gpu/src/draw.rs
 index 9567a35ad..14073fef5 100644

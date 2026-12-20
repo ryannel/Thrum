@@ -2164,6 +2164,7 @@ impl BrowserGame {
                     .collect();
                 Some(serde_json::json!({
                     "submission":sample.submission_order,
+                    "render_cpu_ns": sample.render_cpu.as_nanos(),
                     "frame_gpu_ns":timings.timed_pass_span_nanoseconds(),
                     "pass_gpu_ns":pass_ns,
                 }))
