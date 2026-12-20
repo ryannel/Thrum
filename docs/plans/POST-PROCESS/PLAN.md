@@ -7,7 +7,8 @@ to the scene, a colour grade, vignette and chromatic aberration. [Design](DESIGN
 
 Before any work package, read [the chain and its order](DESIGN.md#the-chain-and-its-order),
 [Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselines) and
-[the seam rulings for track 14](../ARCHITECTURE.md#seam-rulings-for-track-14).
+[the seam rulings for track 14](../ARCHITECTURE.md#seam-rulings-for-track-14). Each work package adds its
+stage's request and values to the sky kit by ruling 6, and its records set them through it.
 
 ## Open for the user
 
@@ -27,6 +28,11 @@ WP5. Build on a `main` that has the Codex session's filmic response, which chang
 `LIGHTING` WP1's; add the lamp to it if it has none.
 
 ## WP2 The subject is sharp and what is far behind or close in front of it is soft, from a lens's focus distance and aperture, on the Mac and in Chrome
+
+[The lighting example](../LIGHTING/DESIGN.md#proof-and-builder-handoff) has no posts. Add a row of three, near,
+middle and far, placed so the lamp and the metal sphere's highlight are seen behind them. `LIGHTING` WP3
+builds beside this work package and edits the same example for its leaf cards and cloth panel: add the posts
+as new objects, move nothing the example has, and take `main` before the capture pass.
 
 ## WP3 Fast things streak along their path and what the camera follows stays sharp, on the Mac and in Chrome
 

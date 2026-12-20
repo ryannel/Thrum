@@ -99,7 +99,7 @@ reconstruction (MetalFX or TAAU)  ->  scene-linear image at output extent, pre-e
   2. motion blur          reads motion vectors and depth
   3. bloom                reads the image the blurs left
   [a game's own stage would go here]
-  4. the display pass:  chromatic aberration -> add bloom -> vignette -> grade -> tone response -> encode
+  4. the display pass:  chromatic aberration -> mix in bloom -> vignette -> grade -> tone response -> encode
 ```
 
 The scene-luminance meter reads the reconstructed image before step 1 and writes the next frame's exposure.
@@ -139,14 +139,16 @@ picture.
 ### Bloom (WP1)
 
 The image is filtered down through a chain of halving levels and back up, each upsample adding the level
-below it, and the result is mixed into the picture by the intensity. No threshold: energy spreads, and a
-surface at ordinary brightness adds a glow too faint to see. The filters are the 13-tap downsample and the
-tent upsample of Jimenez 2014. Bloom is added in pre-exposed scene-linear colour, so it follows exposure and
-EDR headroom with no rule of its own.
+below it, and the picture is interpolated toward that bloom image by the intensity: an intensity of zero is
+the picture, and at every intensity the frame's summed light is the input's, so a uniform image comes through
+unchanged. No
+threshold: energy spreads, and a surface at ordinary brightness gains a glow too faint to see. The filters are
+the 13-tap downsample and the tent upsample of Jimenez 2014. Bloom is mixed in pre-exposed scene-linear
+colour, so it follows exposure and EDR headroom with no rule of its own.
 
 WP1 also puts the chain in the frame: the images the stages hand on, the request and its resolution, and the
-display pass reading the chain's last image. WP1 adds bloom in a pass of its own. WP5 may move that add into
-the display pass's lens text if its record shows a pass saved.
+display pass reading the chain's last image. WP1 mixes bloom in a pass of its own. WP5 may move that mix into
+the lens stage's text in the display pass if its record shows a pass saved.
 
 ### Depth of field (WP2)
 
@@ -162,7 +164,10 @@ Levels change the gather's sample count.
 Motion vectors are reduced to the largest in each tile and each tile's neighbourhood. Each pixel gathers along
 the neighbourhood's largest motion, weighting each sample by whether it is in front and by its own motion, so
 a sharp thing in front of a streaking background keeps its edge. The streak's length is the motion between
-frames times the shutter angle over 360, so it is the same share of a frame at 30 and at 120 Hz. A view whose
+frames times the shutter angle over 360, so it is the same share of a frame's travel at 30 and at 120 Hz. One
+picture at 120 Hz therefore shows half the streak that one at 60 Hz shows for the same mover, and the eye sums
+twice as many of them to the same smear. Nothing scales the streak by frame time to make single pictures
+match. A view whose
 frame contract marks a cut or an invalid motion sample blurs nothing that frame. Levels change the sample
 count.
 
@@ -175,8 +180,9 @@ A third meter beside fixed gain and the incident meter, selected by the camera's
   the mean of the rest is the scene's key.
 - **Deciding.** The target exposure puts that key at middle grey, plus the request's compensation, inside the
   request's bounds. A request may give the bounds as stops about the incident meter's answer instead of
-  absolute values. That is the form for outdoor games: the incident meter keeps snow white and a forest dark,
-  and the scene meter opens up only as far as the request allows when the camera goes indoors.
+  absolute values. That is the form for outdoor games: with a lower bound of zero the scene meter never
+  closes below the incident answer, so snow stays white, and it opens up only as far as the upper bound
+  allows when the camera goes into shade or indoors.
 - **Adapting.** The exposure moves toward the target at one rate when the scene brightens and a slower one
   when it darkens, by the frame's presented time. The adapted value is kept with the view's exposure sample
   and resets with it: after a cut the first frame takes the target at once.
@@ -189,7 +195,7 @@ The weather's overcast adaptation is the incident meter's and does not change.
 ### The grade, vignette and chromatic aberration (WP5)
 
 These are text composed into the display pass ahead of its tone response, in this order: chromatic aberration
-reads the incoming image at three offsets along the line from the centre; bloom is added if WP5 moved it
+reads the incoming image at three offsets along the line from the centre; bloom is mixed in if WP5 moved it
 here; vignette multiplies by a falloff from the centre; the grade maps the colour through the LUT.
 
 - **The grade's space.** The LUT is indexed by scene-linear colour in a fixed log encoding and returns
@@ -205,7 +211,9 @@ here; vignette multiplies by a falloff from the centre; the grade maps the colou
 ### Quality settings and presets (WP6)
 
 Three [quality settings](../GLOSSARY.md#quality-setting): Bloom (off, on), Depth of field (off, low, high) and
-Motion blur (off, low, high). A level of off overrides what a game asked for, so a person can turn blur off. A
+Motion blur (off, low, high). A level is fixed when the scene is prepared, as `LIGHTING`'s are, because a
+level of off removes a stage and stages are fixed then: a level changed while a game runs takes effect when
+the scene is next prepared. A level of off overrides what a game asked for, so a person can turn blur off. A
 [quality preset](../GLOSSARY.md#quality-preset) sets the three. The grade, vignette, chromatic aberration and
 the meter are the game's picture and have no quality level. No level changes what a query returns to a game.
 
@@ -220,7 +228,7 @@ the meter are the game's picture and have no quality level. No level changes wha
 | The histogram and the adapted exposure | `POST-PROCESS`, kept with the exposure sample |
 | The exposure sample, its retention and reset | `APPLE-PRESENTATION` |
 | The grade's table | `POST-PROCESS` |
-| The display pass, the tone responses, EDR and encoding | As today (`APPLE-TILE`'s display, `APPLE-PRESENTATION`'s EDR); `POST-PROCESS` composes lens text ahead of the tone response by ruling 5 |
+| The display pass, the tone responses, EDR and encoding | As today (`APPLE-TILE`'s display, `APPLE-PRESENTATION`'s EDR); `POST-PROCESS` composes the lens stage's text ahead of the tone response by ruling 5 |
 | The frame contract's depth and motion | `APPLE-PRESENTATION` |
 
 **Lifecycle.** A resize, an output scale change or a generation transition rebuilds the chain's images with the
@@ -250,7 +258,7 @@ absent test compares bytes.
 | Depth of field | A half-extent gather of tens of reads a pixel, and a full-extent lay-back | The largest stage; the level sets it |
 | Motion blur | A tile reduction and a full-extent gather of about ten reads a pixel | Second largest |
 | The meter | One reduction and a 64-bin histogram a frame | Negligible |
-| The lens text | A few reads in a pass that already runs | Negligible; chromatic aberration triples the pass's scene read |
+| The lens stage | A few reads in a pass that already runs | Negligible; chromatic aberration triples the pass's scene read |
 | Images | One or two output-extent `Rgba16Float` images handed between stages | 33 MB each at the full screen; transient on the Apple tile recipe |
 
 Each work package records its cost under load as a tripwire. No budget is invented here.
@@ -269,9 +277,14 @@ Each work package records its cost under load as a tripwire. No budget is invent
 ## Proof and builder handoff
 
 - [The lighting example](../LIGHTING/DESIGN.md#proof-and-builder-handoff) is shared: its room and courtyard
-  give the meter an inside and an outside, its lamp and metal sphere give bloom its highlights, and its row
-  of posts gives focus a near, a middle and a far. `LIGHTING` WP1 creates it, so WP1 here waits for that work
-  package and for nothing else of that module.
+  give the meter an inside and an outside, its metal sphere gives bloom a highlight and its mover gives motion
+  blur a subject. It has no lamp and no posts, so WP1 adds a lamp for bloom at dusk and WP2 a row of three
+  posts, near, middle and far, for focus. `LIGHTING` WP1 creates it, so WP1 here waits for that work package
+  and for nothing else of that module. `LIGHTING`'s later work packages add to the example while these build
+  beside them, so each addition here is a new object that moves nothing the example has.
+- Records set the stages and their values through the sky kit's requests, which each work package adds for
+  its own stage by [ruling 6](../ARCHITECTURE.md#seam-rulings-for-track-14), and never through values fixed in
+  an example.
 - The proving ground gives the whole look and the cost.
 - A visual work package takes one capture pass after its last merge, with T2 engine capture in the modes its
   items name. Motion blur and adaptation are judged from `realtime` captures.

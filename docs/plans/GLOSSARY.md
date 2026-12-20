@@ -2124,7 +2124,8 @@ Proposed: the planner chose the name.
 ### Camera chain
 
 The ordered stages that turn a view's reconstructed picture into the one the display shows: depth of field,
-motion blur, bloom, then chromatic aberration, vignette and the grade in the display pass. Called the
+motion blur, bloom, then chromatic aberration, vignette and the grade in the display pass. Those last three
+are the chain's **lens stage**: text composed into the display pass, with no pass of their own. Called the
 post-process stack in the field. Defined in
 [the post-process design](POST-PROCESS/DESIGN.md#the-chain-and-its-order).
 
@@ -2147,8 +2148,8 @@ Proposed: the planner chose the name.
 ### Scene-luminance meter
 
 Exposure set from how bright the picture itself is, adapting over a moment as an eye does: the third meter,
-beside fixed gain and the incident meter, which measures the light falling on the scene. Called auto exposure
-or eye adaptation in the field. Defined in
+beside fixed gain and the incident meter, which measures the light falling on the scene. "Scene meter" for
+short. Called auto exposure or eye adaptation in the field. Defined in
 [the post-process design](POST-PROCESS/DESIGN.md#the-scene-luminance-meter-wp4).
 
 - **Source** — photography's reflected-light meter; the field's term is auto exposure.
