@@ -729,7 +729,6 @@
           "id": "WP11.3",
           "statement": "In Chrome, the same package and trace give the same digest at every tick.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target chrome-webgpu",
-          "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -740,7 +739,6 @@
           "id": "WP11.4",
           "statement": "On the iPhone simulator, the same package and trace give the same digest at every tick.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target ios-sim",
-          "lock": "simulator",
           "target": "ios-sim",
           "builder_result": "open",
           "evidence": "",
@@ -782,7 +780,6 @@
           "id": "WP12.3",
           "statement": "In Chrome, the bodies package gives the retained digest at every tick of both traces.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target chrome-webgpu",
-          "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -793,7 +790,6 @@
           "id": "WP12.4",
           "statement": "On the iPhone simulator, the bodies package gives the retained digest at every tick of both traces.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-2d --target ios-sim",
-          "lock": "simulator",
           "target": "ios-sim",
           "builder_result": "open",
           "evidence": "",
@@ -814,7 +810,6 @@
           "id": "WP12.6",
           "statement": "The same times are recorded in Chrome. Record: the cost record, a baseline and a tripwire and no pass condition.",
           "check": "python3 scripts/sim2d_conformance.py costs --package bodies-2d --target chrome-webgpu",
-          "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -824,6 +819,86 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP13",
+      "name": "A game gives a thing a body, pushes it and reads how hard two things met",
+      "status": "parked",
+      "park_reason": "The owner's scope keeps rigid bodies out of the first release (GAME-SDK's O4 and O8). Planned from the systems demo game's request of 19 December 2026; the lead reopens it when the owner says 2D rigid bodies are wanted now, and only after WP10 is Done. Its items were written before WP10's trial, against the calls GAME-SDK's design proposed on 27 November 2026, so the planner who reopens it, for SIM-2D and GAME-SDK together, first reads the friction WP10 logged, writes the settled names into GAME-SDK's reference and rewrites any item the trial changes.",
+      "quality_bar": "Godot's RigidBody2D and Unity's Rigidbody2D for what a game maker writes: a body is one component on a prefab, a push is one call in a rule, a contact is one event and the step is one name in the scene's rules. Angry Birds' block towers for what a player sees: a stack that stands still, a struck pile that tumbles with weight and comes to rest, and nothing that sinks, creeps or shimmers. One world on every device and every peer, as the reference crowd gives. The systems game's ENGINE-FEEDBACK entry 1 says what one maker wrote by hand.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "With no window, in games written against thrum's public API, by the names GAME-SDK's reference gives rigid bodies. (1) A prefab with a dynamic body and a circle falls under gravity in a scene whose rules name the step, and stays where it was spawned in a scene whose rules do not. (2) A rule written before the step that sets a body's velocity, or applies an impulse or a force to it, at its centre and at a point, changes where the body is after that tick's step, and a rule written after the step reads that tick's contacts. (3) A dynamic circle, box, capsule and convex polygon each come to rest on a Level2d's fixed collision and on a static body, neither passing through nor rising again, and a kinematic body a rule moves pushes a dynamic one and is not slowed. (4) A pair gives one contact when it begins to touch, one for each tick its normal impulse is above the threshold the game set, with that impulse, and one when it ends, and each names the two entities, a point, the normal and the speed of approach. (5) After the step an entity's Transform2d holds its body's place and turn: a ball rolling along a floor turns the way it rolls, and the test screen reports its sprite at that place and turn. (6) A rule changes the scene's gravity, and a body with no share of gravity does not fall. (7) A body that has slept moves when a rule applies an impulse to it. (8) An entity with a collider and no body is found by Space2d as before, is not moved by the step and stops no body. (9) A dynamic body with no shape is refused at startup with an error that names its prefab. (10) A recorded run of a game of bodies replays to the same world at every tick. (11) crowd-sdk, which has no body, gives its retained digests with no recorded value changed. Guard: CPU tests of the SDK.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^bodies2d::/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk -E 'test(/retained/)' --no-tests=fail",
+          "ask": "Read the SDK's body code in crates/thrum. 1. Is every body's state, every pair's contact and what sleeps held in the world that the digest, the undo journal, a recording and the world image cover, with no copy the SDK keeps beside it? 2. Does the SDK call thrum-sim2d's step, with no solver, index or contact code of its own? 3. Does a scene whose rules do not name the step do any body work in a tick? The answer must be no. 4. Are the public names the ones GAME-SDK's reference gives, and can a game use them without naming a solver type, an index or an engine crate?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.2",
+          "statement": "With no window, in a match of two peers on the SDK's multiplayer test harness, a game of bodies that are poured, pushed by each player's character and struck holds one world. (1) The guest's world digest equals the host's at every tick. (2) A guest that joins while a pile is settling, with pairs in contact and some bodies asleep, holds the host's digest from its first tick on. (3) On a guest whose own character is run ahead, no dynamic body is: each one's place is the confirmed tick's. Guard: CPU tests of the SDK's multiplayer harness.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/bodies2d_match/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.3",
+          "statement": "On the Mac, bodies-sdk gives the digests its retained trace holds, on its corrected timeline after rewinds, and its trace row carries these witnesses, each more than nothing: contacts begun; contacts above the threshold; rocks shattered; ticks a character pushed a crate; ticks the lift carried a crate; bodies that slept; bodies that were woken; and rewinds whose replayed digests differ from the ones they replaced. bodies-sdk is a game under examples/ that names only thrum, with its rules in its rules module, made from WP10's two programs on the real calls and stepped for 2,000 ticks: 300 rocks under gravity and a well that pulls, each shattered by a rule when a contact's impulse passes a threshold; and a yard with a stack of crates, a crate a player's character pushes, a lift a rule moves, and a pile that sleeps and is woken. Record: the Mac arm of the three-target conformance run. Guard: a slice of the trace, with its witnesses, as a CPU test in ./dev check.",
+          "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target mac-metal && cargo nextest run --locked --offline -p bodies-sdk -E 'test(/retained/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.4",
+          "statement": "In Chrome, bodies-sdk gives the digests its retained trace holds, with every witness WP13.3 names more than nothing. The conformance runner takes Chrome's lock itself around its browser run, so the item names none. Record: the Chrome arm of the three-target conformance run.",
+          "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.5",
+          "statement": "On the iPhone simulator, bodies-sdk gives the digests its retained trace holds, with every witness WP13.3 names more than nothing. Function only. The conformance runner takes the simulator for each of its turns itself, so the item names no lock. Record: the simulator arm of the three-target conformance run.",
+          "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target ios-sim",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.6",
+          "statement": "In real time on the Mac, the bodies of bodies-sdk read as solid things with weight: a stack stands still, a struck pile tumbles and comes to rest, a pushed crate and a carried crate stay with what moves them, and a rolling rock turns as it travels.",
+          "inspect": "Capture bodies-sdk with T2 engine capture in `realtime` mode at 1920×1080, from a scripted run of at least thirty seconds that shows, in turn: the stack of crates standing untouched for five seconds; the character pushing a crate across the yard; the lift carrying a crate up and down; a ball striking the stack; the pile coming to rest; and rocks falling round the well, rolling and shattering. Judge consecutive frames at 1x. 1. Seen whole, do the crates and rocks move as solid things with weight, as the blocks of an Angry Birds tower do when they are struck and when they are left alone? 2. Before it is struck, the stack shows no shimmer, drift or lean. 3. Struck, the pile tumbles, every crate comes to rest within a few seconds, and none creeps or twitches afterwards. 4. No body is seen inside another or inside the floor by more than a line's width. 5. The pushed crate moves with the character, with no gap opening and no overlap, and the crate on the lift rides it without sliding off or bouncing. 6. A rolling rock turns at the rate it travels, with no slip and no stutter between frames. 7. A rock that is struck hard shatters on the frame it is struck, and a rock that is only touched does not.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.7",
+          "statement": "The book teaches rigid bodies in a chapter its contents page lists: giving a prefab a body and a shape; static, kinematic and dynamic bodies; mass, bounce and friction; setting a velocity and applying an impulse and a force from a rule; where the step stands in a scene's rules; reading a contact and how hard it was; gravity and a body's share of it; sleep; and a character among bodies. It names what is not built, each in a sentence: joints, a body of several shapes, and that two fast small bodies may pass through each other. It says that in a match bodies are confirmed state and are not run ahead, and that a collider with no body detects and never pushes. The levels chapter no longer says that nothing pushes anything, and sends the reader to this chapter. Every Rust block of the book compiles, every public name the work package adds is taught, and no public signature of thrum names a type of another crate. Guard: the book's guard and the surface check, which already run.",
+          "check": "rg -qi 'bod(y|ies)' docs/sdk/README.md && python3 scripts/test_sdk_guides.py --compile && python3 scripts/sdk_surface.py check",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

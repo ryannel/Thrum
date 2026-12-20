@@ -715,3 +715,44 @@ wall 0.1 thick; one body of each shape against each. Each recorded trace gives e
 on `mac-metal`, `chrome-webgpu` and `ios-sim`, after a rewind of eight ticks, and in a world started from a
 baseline. Costs are recorded at 500, 2,000 and 5,000 awake circles and for the settled pile, as baselines
 and tripwires: no budget is set.
+
+### Through the SDK (WP13)
+
+WP13 gives the step, the bodies and the contacts their names in `GAME-SDK`'s crate, under
+[seam ruling 5](../ARCHITECTURE.md#the-second-batch-from-all-three-games). It adds nothing to how they work.
+
+- **The SDK keeps no body state of its own.** A body, a pair's contacts (7d) and what sleeps (7f) are
+  `thrum-sim2d`'s world state, registered in the game's world. The digest, the undo journal, a recording
+  and the world image a late joiner receives then cover them with no SDK code. A table the SDK kept beside
+  the world would be missed by all four, and would show only as a peer that disagrees.
+- **The step is a rule the game names** in a scene's written order (7b). A scene that does not name it does
+  no body work, and a game with no body builds and submits what it did.
+- **A body moves its entity.** After the step the entity's `Transform2d` holds the body's place and turn,
+  so a sprite, a camera and a `Space2d` query find it there. How the unit pair of 7b becomes the
+  transform's `Angle` is the builder's, inside the profile's operations; the SDK's `Angle::of` reads a
+  direction today.
+- **A collider with no body detects and never pushes,** as before.
+- **In a match** a player's own character may be run ahead, as now, and no dynamic body is: its place on
+  every machine is the confirmed tick's. What a run-ahead character's own body does between the confirmed
+  tick and the predicted one is open. The planner who reopens WP13 settles it, with
+  [`SESSION`'s predicted controller](../SESSION/DESIGN.md#11-the-predicted-controller) in view.
+
+**Proof.** Tests with no window against the public API. A match of two peers on the SDK's test harness,
+with a guest that joins while a pile settles. And `bodies-sdk`, a game under `examples/` that names only
+`thrum`, made from WP10's two programs: 300 rocks under gravity and a well, shattered by a rule when a
+contact is hard enough, and a yard of crates with a stack, a pushed crate, a lift and a pile that sleeps.
+The [conformance run](#6-the-check-that-enforces-the-profile) steps its retained trace of 2,000 ticks on
+the three targets, as it steps `crowd-sdk`'s, with a witness for each thing the trace must show happening.
+The sizes are WP11's and are not costs. Seen in real time on the Mac, `bodies-sdk` is judged against the
+block towers of Angry Birds, a shipped game on Box2D: a stack that stands still, a struck pile that
+tumbles with weight and rests, nothing that sinks, creeps or shimmers.
+
+**Written before the trial.** WP13's items were written on 20 December 2026, before WP10 ran, against the
+calls `GAME-SDK`'s design proposed on 27 November. They say what a game can do and leave each name to
+`GAME-SDK`'s reference. WP13 stays parked until WP10 is Done. The planner who reopens it works on
+`SIM-2D` and `GAME-SDK` together: it reads the friction WP10 logged, writes the settled names into
+`GAME-SDK`'s reference, and rewrites any item of WP13 the trial changes.
+
+**A conformance item names no lock.** `scripts/sim2d_conformance.py` takes Chrome and the simulator
+itself, for each of its turns. An item that also named the lock would hold it while its own runner waited
+for it.
