@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/SIM-2D/design-review.md",
-    "commit": "8100891fc20a255be44dd3f35646875f39aa7b82",
-    "hash": "9b34f094b1900eb17c00e9403a79739b74cb2da1c8e2517e24782ef98bc63347",
+    "commit": "8717ea857d8333ff75fe8f1ae38e52963142c6dd",
+    "hash": "917a6780557a2161e242395b3240d09b7fbbb9c2bc084113bcc695d8ddd3687e",
     "by": "review",
-    "host": "claude",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
     "observed": {
-      "model": "claude-opus-5-5"
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
     },
-    "cli": "2.1.319 (Claude Code)",
+    "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 84798,
-      "cached": 1103691,
-      "output": 12509,
-      "cost_usd": 1.149166,
+      "input": 33806,
+      "cached": 220237,
+      "output": 1761,
       "turns": 1
     },
-    "at": "2026-12-20T11:38:40Z"
+    "at": "2026-12-20T19:12:28Z"
   },
   "work_packages": {
     "WP1": {
@@ -1488,6 +1488,29 @@
         "turns": 1
       },
       "at": "2026-12-20T04:47:15Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/SIM-2D/design-review-11.md",
+      "commit": "8100891fc20a255be44dd3f35646875f39aa7b82",
+      "hash": "9b34f094b1900eb17c00e9403a79739b74cb2da1c8e2517e24782ef98bc63347",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 84798,
+        "cached": 1103691,
+        "output": 12509,
+        "cost_usd": 1.149166,
+        "turns": 1
+      },
+      "at": "2026-12-20T11:38:40Z"
     }
   ]
 }
