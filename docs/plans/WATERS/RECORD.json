@@ -21,7 +21,10 @@
       "cost_usd": 1.112584,
       "turns": 1
     },
-    "at": "2026-12-18T11:50:22Z"
+    "at": "2026-12-18T11:50:22Z",
+    "items_owed": [
+      "WP54"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5500,6 +5503,15 @@
         "task": "Route four findings from the external valley showcase to the modules that own them, as general Thrum capabilities or fix",
         "at": "2026-12-15T17:02:26Z"
       }
+    },
+    "WP54": {
+      "definitions": "5140fbc6a20e661f50f67b24bd4254d447acdbd970f66799f4075bb0960d20e1",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner authorised on 20 Dec 2026, in chat, a fix to the water tests in examples/water, which are the owner's code: 'Y",
+        "at": "2026-12-20T04:30:25Z"
+      }
     }
   },
   "tasks": [
@@ -5914,11 +5926,15 @@
     {
       "task": "Route four findings from the external valley showcase to the modules that own them, as general Thrum capabilities or fixes, and plan a work package for each (or fold one into an existing not-started work package where it fits exactly). The details, numbers and private diagnostic files are in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/overnight-15-dec.md, sections 1 to 4. Those files are private and local only: use them to diagnose, never in qualification or source control. Prove each outcome on Thrum-owned scenes on Metal and Chrome.\n\n1. An ordinary static mesh outside the camera, including a single-level one, costs no main-view work, while its off-screen shadows and reflections stay correct.\n2. A game built on the SDK (SkyGame) can ask for ambient occlusion on Metal and WebGPU, see the method and its cost, and supply material occlusion on cooked surfaces, so contacts look grounded in motion without a dark ring. Screen-space AO is already on the default Mac and Chrome path by owner decision; find the gap in SkyGame's surface.\n3. Dappled sunlight under a canopy stays continuous as the player moves a few centimetres in either direction; today it switches in a 5.98 cm step, with caster counts changing.\n4. Water meets a rock without a moving dotted rim at Medium quality, with the current kept; high water with caustics hides it, spatial sampling alone doesn't.\n\nThe owner wants convincing free exploration in every direction, judged against shipped high-end games, with motion quality first. Keep the existing work's priorities.\n\nAn earlier planner turn on this task finished its plan, but couldn't merge it because the network was down. Its work is in the latest stash named 'planner: Route four findings from the external valley showcase to the' (git stash list; git stash show -p). Reuse it on the current main, and fix only what conflicts or has gone stale.",
       "at": "2026-12-15T17:02:26Z"
+    },
+    {
+      "task": "The owner authorised on 20 Dec 2026, in chat, a fix to the water tests in examples/water, which are the owner's code: 'Yes, fix the wait'. The diagnosis is in .orchestrate/evidence/COOKED-DRAW/cooked-island-flake-diagnosis.md and the COOKED-DRAW log line of 19 Dec: the gpu-tests main check's water-scene tests (rain_controls_gpu, foam_scene_gpu) fail with 'cooked island did not draw' on the first run of a new commit, because their fixed 120-frame wait races the initial material hook that Creator WP7 made Drawn wait for. Add one small fix work package, in the module that owns examples/water, that makes those tests wait for the island by a deadline rather than a frame count. Its item: the tests pass on several cold first runs. Change nothing else in examples/water. Leave your work uncommitted.",
+      "at": "2026-12-20T04:30:25Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-15T17:02:26Z"
+    "host": "claude",
+    "at": "2026-12-20T04:30:25Z"
   },
   "design_history": [
     {
