@@ -919,6 +919,51 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP11",
+      "name": "Correct a delayed push on a jointed stack and rejoin while a body sleeps",
+      "status": "not_started",
+      "depends_on": [
+        "DYNAMICS-3D:WP5",
+        "DYNAMICS-3D:WP8"
+      ],
+      "quality_bar": "C03 and C13 applied to a small two-player match on the in-memory link with simulated time. At each compared tick the confirmed worlds agree bit for bit with an uninterrupted world stepped from the same start, admitted frames and roster events without network delay. Each confirmed contact event appears once per peer that steps its tick.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "With one guest slot free, changing just the physical scene, just a solver setting or just a joint definition independently causes Refusal::RuleSet at Hello. Each refusal leaves the slot free, issues no token, commits no roster event and leaves the guest's world untouched. A guest with matching values then takes that slot and installs the host's baseline. Guard: CPU negotiation test with the jointed stack.",
+          "check": "cargo nextest run --locked --offline -p match-proof --test it -E 'test(=jointed_stack::incompatible_physics_is_refused_before_join)' --no-tests=fail",
+          "ask": "Trace the three changed inputs into the rule-set identity used by Hello and the world image. Does each identity derive from the values the physics step uses, with the existing protocol and transport unchanged?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "Both players push on the same tick. The guest predicts its timed push, but even the first copy reaches the host after the barrier. The host counts late input, admits only the other push and the stack responds. The guest receives Disposition::Refused for that frame and a HeldFrame correction at that tick. Replaying later authored frames from confirmation changes the predicted endpoint and matches an independent replay at the same horizon. The guest's next timely push commits at its target tick and acts on the stack once. From the missed tick through that push and its contact response, host and guest match the uninterrupted run at every commit on digest, joint state, contact IDs in order and impulses. The late push never acts and no confirmed event repeats. Guard: CPU match with a loaded joint and a nonempty contact event trace. Record: correction tick, horizon and number of replayed ticks.",
+          "check": "cargo nextest run --locked --offline -p match-proof --test it -E 'test(=jointed_stack::late_push_corrects_only_the_local_controller)' --no-tests=fail",
+          "ask": "Trace the guest's correction through WP10 and the confirmed physics step. Does replay advance only the local controller, leaving coupled bodies, joints and contact emission to one physics step per committed set with no speculative or blended writes?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "A guest drops with a push pending and returns within grace on a fresh client and link. Its token restores the same slot in a new epoch. The new baseline contains a sleeping rigid body, a joint and a nonzero cached contact impulse. Before the first step, body poses and velocities, sleep, joint state, warm-start impulses and digest match the host at the image tick. The pending push is discarded. When its old datagram arrives after rejoin, the action is neither admitted nor replayed and the body stays asleep. On the very next tick after restore and through a wake caused by a new admitted push, those values and the ordered confirmed contact events match uninterrupted play at each tick. Guard: CPU reconnect test through the session baseline. Record: world image byte count and, on divergence, the first differing tick, component and both digests.",
+          "check": "cargo nextest run --locked --offline -p match-proof --test it -E 'test(=jointed_stack::sleeping_rejoin_preserves_the_next_step_and_wake)' --no-tests=fail",
+          "ask": "Do the host and fresh replica use independent worlds, with the ordinary authoritative image and digest covering body, joint, sleep and contact cache state and no separate physics transfer?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

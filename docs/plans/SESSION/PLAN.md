@@ -96,3 +96,10 @@ Use the public client on the in-memory link with simulated time. GAME-SDK WP5 su
 registered control function and its captured values after this package lands.
 
 ## WP11 Correct a delayed push on a jointed stack and rejoin while a body sleeps
+
+[H27](DESIGN.md#a-delayed-push-and-a-sleeping-rejoin-wp11) uses the physics step and joint state
+from DYNAMICS-3D WP5 and WP8. The small controller in `examples/match-proof/tests/prediction_isolated.rs`
+shows how to observe correction. A timed frame travels in several input batches, so delaying only its
+first datagram can still let the push through. For the uninterrupted comparison keep the same roster
+events, including away and back, so the digest isolates the effect of restoring the image.
+BENCHMARKS WP8 owns timing.
