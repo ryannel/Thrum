@@ -168,6 +168,11 @@ impl Stop {
 /// The NOT_RUN line of a step the change's step selection leaves out (GATE-TIME WP38).
 pub(crate) const NOT_RUN: &str = "not run, because the change reaches none of its inputs";
 
+/// The doc tests step's line where it does not run: no package is tested, so the feature lines
+/// do not run either (GATE-TIME WP51).
+pub(crate) const DOC_TESTS_NOT_RUN: &str = "not run, because the change reaches no package; \
+     neither the doc tests nor the feature lines ran (workspace-tests on main runs them)";
+
 /// Runs the steps `selected` admits and leaves the others out, each named on one line. A step
 /// left out is neither dispatched nor timed. The overlapped schedule needs the test build, so
 /// a selection without it runs the workspace lane in order.
@@ -194,7 +199,9 @@ pub(crate) fn run_selected(
         for &step in steps {
             if !selected(step) {
                 let reason = match step {
-                    Step::DocTests | Step::GameRulesSuite => "main only (workspace-tests)",
+                    Step::GameRulesSuite => "main only (workspace-tests)",
+                    // GATE-TIME WP51: the doc tests run for every package a check tests.
+                    Step::DocTests => DOC_TESTS_NOT_RUN,
                     _ => NOT_RUN,
                 };
                 writeln!(std::io::stdout().lock(), "==> {}: {reason}", step.name())

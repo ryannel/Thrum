@@ -263,8 +263,9 @@ pub(crate) fn check_all_decision(
 }
 
 /// Whether a narrowed `./dev check-all` runs `step`: what `./dev check` runs for the change, and
-/// a guard step whose controls the change selects. The external game rules suite and the doc
-/// tests, which only the whole run adds, do not run.
+/// a guard step whose controls the change selects. The external game rules suite, which only the
+/// whole run adds, does not run, and nor do the doc tests: a narrowed run reaches no package, and
+/// `./dev check` runs doc tests only for the packages it tests (GATE-TIME WP51).
 pub(crate) fn narrowed_runs(steps: &selection::steps::Selection, step: Step) -> bool {
     !matches!(step, Step::GameRulesSuite | Step::DocTests) && steps.runs_step_for(step, true)
 }

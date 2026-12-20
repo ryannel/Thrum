@@ -43,6 +43,13 @@ pub(super) fn retain_fast(cases: &mut Vec<TestCase>) -> TaskResult {
     if cases.is_empty() {
         return Ok(());
     }
+    let fixtures = sdk_setup_cases()?;
+    cases.retain(|case| !fixtures.contains(&case.full_name()));
+    Ok(())
+}
+
+/// The full names of the SDK setup cases, which run with their setup scripts on main.
+pub(super) fn sdk_setup_cases() -> Result<BTreeSet<String>, Box<dyn std::error::Error>> {
     let output = crate::command(crate::python_executable())
         .args(["scripts/device_tests.py", "sdk-fixtures"])
         .stderr(std::process::Stdio::inherit())
@@ -50,9 +57,7 @@ pub(super) fn retain_fast(cases: &mut Vec<TestCase>) -> TaskResult {
     if !output.status.success() {
         return Err(format!("cannot identify SDK setup cases: {}", output.status).into());
     }
-    let fixtures: BTreeSet<String> = serde_json::from_slice(&output.stdout)?;
-    cases.retain(|case| !fixtures.contains(&case.full_name()));
-    Ok(())
+    Ok(serde_json::from_slice(&output.stdout)?)
 }
 
 /// Keep features enabled on each selected package by other workspace members.
@@ -94,6 +99,35 @@ fn targets(names: &BTreeSet<String>, tree: &str) -> Result<Vec<String>, String> 
         ));
     }
     Ok(args)
+}
+
+/// The `-p` and `--features` arguments that build `names` with the features the workspace
+/// build gives each, from Cargo's own tree of the workspace.
+pub(super) fn package_args(
+    names: &BTreeSet<String>,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let tree = cargo_command()
+        .args([
+            "tree",
+            "--locked",
+            "--offline",
+            "--workspace",
+            "--prefix",
+            "none",
+            "--depth",
+            "0",
+            "--format",
+            "{p}\t{f}",
+        ])
+        .output()?;
+    if !tree.status.success() {
+        return Err(format!(
+            "cargo tree failed: {}",
+            String::from_utf8_lossy(&tree.stderr)
+        )
+        .into());
+    }
+    Ok(targets(names, std::str::from_utf8(&tree.stdout)?)?)
 }
 
 /// A library's Nextest ID is the package itself. Other targets have a
@@ -164,28 +198,7 @@ pub(super) fn run(
         )?;
         return Ok(());
     }
-    let tree = cargo_command()
-        .args([
-            "tree",
-            "--locked",
-            "--offline",
-            "--workspace",
-            "--prefix",
-            "none",
-            "--depth",
-            "0",
-            "--format",
-            "{p}\t{f}",
-        ])
-        .output()?;
-    if !tree.status.success() {
-        return Err(format!(
-            "cargo tree failed: {}",
-            String::from_utf8_lossy(&tree.stderr)
-        )
-        .into());
-    }
-    let mut targets = targets(names, std::str::from_utf8(&tree.stdout)?)?;
+    let mut targets = package_args(names)?;
     let listed = binaries(inventory, names, cases, &mut targets)?;
     let mut args: Vec<_> = targets.iter().map(String::as_str).collect();
     crate::harness::verify_scoped(inventory, "workspace", &args, Some(&listed))?;

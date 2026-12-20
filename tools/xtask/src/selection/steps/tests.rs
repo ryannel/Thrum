@@ -96,10 +96,12 @@ fn step_selection_of_a_plans_file_runs_the_guards_and_docs_checks_and_compiles_n
         assert!(!selection.suites.includes(suite));
         assert_eq!(done.suites.includes(suite), suite == "test_shape_rules.py");
     }
-    for step in [Step::GameRulesSuite, Step::DocTests] {
-        assert!(!Selection::All(String::new()).runs_step_for(step, false));
-        assert!(Selection::All(String::new()).runs_step_for(step, true));
+    // The external rules suite is main's; the doc tests run in both tiers (GATE-TIME WP51).
+    assert!(!Selection::All(String::new()).runs_step_for(Step::GameRulesSuite, false));
+    for run_controls in [false, true] {
+        assert!(Selection::All(String::new()).runs_step_for(Step::DocTests, run_controls));
     }
+    assert!(Selection::All(String::new()).runs_step_for(Step::GameRulesSuite, true));
     assert!(!selection.suites.includes(GAME_RULES));
 }
 

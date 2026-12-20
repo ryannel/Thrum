@@ -146,7 +146,7 @@ is how to work with them.
 
 | Command | When it runs | What it runs | How long it takes |
 | --- | --- | --- | --- |
-| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | CPU guards, applicable lints and script suites, fast CPU tests of changed packages and declared readers. On macOS, when the change compiles Rust, `type-check, windows` type-checks every workspace target for `x86_64-pc-windows-msvc` (warnings allowed), so an Apple-only or Unix-only item in un-gated code fails before merge | Target about five minutes for a typical Rust change, p90 below ten minutes over a day |
+| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | CPU guards, applicable lints and script suites, fast CPU tests of changed packages and declared readers, and, from GATE-TIME WP51, the same packages' doc tests and their feature lines' CPU cases that the workspace build lacks (a dependant's stay on main, and a line's device cases with `long-tests`). On macOS, when the change compiles Rust, `type-check, windows` type-checks every workspace target for `x86_64-pc-windows-msvc` (warnings allowed), so an Apple-only or Unix-only item in un-gated code fails before merge | Target about five minutes for a typical Rust change, p90 below ten minutes over a day |
 | `./dev check-all` | Every four hours on main after merges (`workspace-tests`) | Every workspace and feature CPU case, every CPU script suite, refusal controls and doctests. A second stop under load with no other fault returns 75 (unjudged). | Check the scheduled attempts for the current load, including the first attempt |
 | `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`); a GPU-only regression is found within about two hours | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv`. From GATE-TIME WP41 it builds first and then takes a shared `gpu` slot itself, through the orchestrate script's `lock` command, for the device pass only. A case stopped by its 60-second guard runs once more alone. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a case stopped twice on a busy Mac or an unavailable device | Measure build, setup and execution separately. The 45-minute schedule limit covers the build, the 15-minute slot wait and the device pass; a slot not granted in the wait exits 75. |
 | `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature-line device tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case; a case it stops runs once more alone after every line. A GPU is required. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a feature-line case stopped twice on a busy Mac or an unavailable device | Every binary is built first. The ignored binaries then run one at a time, each, like each feature line with a device case, under a shared `gpu` slot of its own that is released before the next (GATE-TIME WP41); a binary the inventory shows has no device case takes none. Include build time, slot waits and all attempts when comparing with the two-hour schedule limit. |
@@ -160,19 +160,25 @@ workspace build and lints. Each step runs when the change reaches what it reads 
 | Exact-baseline guard, repository guards, docs checks | Always |
 | rustfmt | Touches a Rust file or a shared input |
 | Workspace, Wasm and feature Clippy and the scoped test build | Reaches a package or a shared input |
+| Doc tests and the feature lines' CPU cases of the packages the test build takes (GATE-TIME WP51) | Reaches a package or a shared input; the packages are the test build's, never a dependant of them |
 | 2D profile guard and the game SDK surface and guide guards: the check itself | Reaches a package the guard reads (following normal and build dependencies within the Cargo features it enables, and registered `rule_package` entries with `default-features = false`), the guard's script or the files that script reaches, or its configuration |
 | The same guards' refusal controls (`sim2d_profile.py controls`, `sdk_surface.py controls`) | Main only (`./dev check-all` / `workspace-tests`), never in `./dev check`; `steps::select` still marks touched guard-control inputs |
 | A merge-tier script suite | Touches its inputs |
 
-When a change reaches no package, the check skips the Rust test build. Each guard's reads are declared in
+When a change reaches no package, the check skips the Rust test build, and says that neither the doc tests nor
+the feature lines ran. Otherwise the doc tests of the packages the test build takes run with the Cargo features
+the workspace build gives each, so an example passes or fails as it does on main, and each feature line of those
+packages in `.config/long-tests.txt` builds only the binaries that hold a `cpu` case the workspace build lacks and
+runs those cases, a process each under the ten-second stop and retry. So a planner no longer plans a hand run of
+a package's doc tests before a merge. Each guard's reads are declared in
 `tools/xtask/src/selection/steps.rs`. Add new reads there. `./dev` starts the check runner with its creator CLI
 dependency disabled. `./dev play` and the default Cargo build enable it.
 
 Both CPU checks forbid device acquisition with `THRUM_FORBID_GPU=1`. Nextest lists each selected build
 including ignored cases. The check compares exact names and ignored flags with the inventory and the
 selected CPU cases with the run report. Missing, unexpected or duplicate results fail.
-`workspace-tests`, every four hours, includes the full downstream graph, CLI and prediction sound setup groups, doctests,
-additional CPU cases on all feature lines, the 2D and SDK refusal controls, and all CPU script suites including
+`workspace-tests`, every four hours, includes the full downstream graph, CLI and prediction sound setup groups, every
+package's doc tests, additional CPU cases on all feature lines (a dependant's, which a merge leaves out, included), the 2D and SDK refusal controls, and all CPU script suites including
 `test_game_rules.py`, `test_exact_baselines.py`, `test_merge_verify.py`, `test_module_build_cache.py`,
 `test_merge_window.py` and `test_verification_admission.py`. It runs the whole synthetic display suite.
 Merge keeps its lease caller, policy and handoff cases. The exact-reference guard runs before every

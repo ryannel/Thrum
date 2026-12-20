@@ -29,6 +29,7 @@ mod retrace;
 mod scoped;
 mod selection;
 mod since_pass;
+mod touched_builds;
 
 use nextest::{
     PoolWidth, Rerun, RerunLimit, SLOW_TEST_SECONDS, TestTime, first_pass_times, junit_times,
@@ -1609,6 +1610,10 @@ fn run_check(
                 || !draw_probe_cpu.is_empty())
                 && only.is_none_or(|only| only.runs(check_schedule::Step::DrawProbe));
             let selected = |step| {
+                // GATE-TIME WP51: no doc test runs for a change that reaches no package.
+                if step == check_schedule::Step::DocTests && !chosen.builds.any() {
+                    return false;
+                }
                 if let Some(only) = only {
                     only.runs(step) && chosen.steps.runs_step_for(step, all)
                 } else if narrowed {
@@ -1849,29 +1854,52 @@ fn run_check_step(
         Step::ClippyFeatureTests => lint_feature_tests(),
         Step::WorkspaceTests => {
             if let Some(names) = &chosen.direct {
-                return scoped::run(record, store, inventory, names, cpu_cases);
-            }
-            let start = record.tests.len();
-            if !all && merge_build_overlap::enabled() {
-                merge_build_overlap::run(record, store, &chosen.rust, cpu_cases, inventory)?;
+                scoped::run(record, store, inventory, names, cpu_cases)?;
             } else {
-                let args = scoped::list_workspace_cpu(inventory)?;
-                workspace_cpu_tests(record, store, cpu_cases, all, args)?;
+                let start = record.tests.len();
+                if !all && merge_build_overlap::enabled() {
+                    merge_build_overlap::run(record, store, &chosen.rust, cpu_cases, inventory)?;
+                } else {
+                    let args = scoped::list_workspace_cpu(inventory)?;
+                    workspace_cpu_tests(record, store, cpu_cases, all, args)?;
+                }
+                scoped::verify_run(
+                    cpu_cases,
+                    record.tests[start..].iter().map(|test| test.name.as_str()),
+                )?;
             }
-            scoped::verify_run(
-                cpu_cases,
-                record.tests[start..].iter().map(|test| test.name.as_str()),
-            )?;
-            if all {
-                harness::run_features(record, store, inventory, &chosen.rust, cpu_cases)?;
-            }
-            Ok(())
+            // GATE-TIME WP51: the feature lines of the packages the check tests.
+            harness::run_features(record, store, inventory, &chosen.builds, cpu_cases, !all)
         }
-        Step::DocTests => {
-            cargo_cpu_only(&["test", "--locked", "--offline", "--workspace", "--doc"])
-        }
+        Step::DocTests => doc_tests(&chosen.builds),
         Step::DrawProbe => draw_probe_tests(record, store),
     }
+}
+
+/// The doc tests of the packages the check tests, each with the features the workspace build
+/// gives it, or the whole workspace's (GATE-TIME WP51). GPU acquisition is forbidden.
+fn doc_tests(builds: &touched_builds::Builds) -> TaskResult {
+    let Some(names) = builds.docs() else {
+        return cargo_cpu_only(&["test", "--locked", "--offline", "--workspace", "--doc"]);
+    };
+    let mut out = std::io::stdout().lock();
+    if names.is_empty() {
+        writeln!(
+            out,
+            "doc tests: none of the tested packages has a doc-tested target"
+        )?;
+        return Ok(());
+    }
+    writeln!(
+        out,
+        "doc tests of [{}]",
+        names.iter().cloned().collect::<Vec<_>>().join(", ")
+    )?;
+    drop(out);
+    let packages = scoped::package_args(names)?;
+    let mut args = vec!["test", "--locked", "--offline", "--doc"];
+    args.extend(packages.iter().map(String::as_str));
+    cargo_cpu_only(&args)
 }
 
 /// Actions a guard step dispatches for `steps`. Refusal-fixture controls run only in
@@ -2001,7 +2029,7 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
 /// `./dev help`, one command to a line so that edits to different commands merge cleanly.
 const HELP: &[&str] = &[
     "Thrum contributor commands:",
-    "  check                  CPU-only merge check: exact-baseline reference guard, repository guards, compiled SDK guide examples, rustfmt, workspace/Wasm/feature Clippy, selected CPU script suites and fast CPU tests for changed packages and declared readers (workspace-tests on main runs downstream, SDK fixture, feature, integration and doc tests), side by side through cargo-nextest (forbidding GPU acquisition; one stopped at 10 s runs once more alone, on the Mac with a 30 s wall limit and a 10 s processor-time bound per declared thread, elsewhere with a 10 s wall limit; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of any GPU-classified ones",
+    "  check                  CPU-only merge check: exact-baseline reference guard, repository guards, compiled SDK guide examples, rustfmt, workspace/Wasm/feature Clippy, selected CPU script suites and fast CPU tests, doc tests and feature lines' CPU cases for changed packages and declared readers (workspace-tests on main runs downstream packages' tests, doc tests and feature cases, SDK fixture and integration tests), side by side through cargo-nextest (forbidding GPU acquisition; one stopped at 10 s runs once more alone, on the Mac with a 30 s wall limit and a 10 s processor-time bound per declared thread, elsewhere with a 10 s wall limit; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of any GPU-classified ones",
     "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
     "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
     "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",

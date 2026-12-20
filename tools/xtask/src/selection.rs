@@ -218,6 +218,8 @@ pub(crate) struct Package {
     pub(crate) normal_build_deps: Vec<WorkspaceDep>,
     /// Cargo `[features]` table from `cargo metadata --no-deps`.
     pub(crate) features: BTreeMap<String, Vec<String>>,
+    /// Whether a target of the package has doc tests: `cargo test --doc` takes it (GATE-TIME WP51).
+    pub(crate) doc_tests: bool,
 }
 
 impl Package {
@@ -235,6 +237,7 @@ impl Package {
             dev_dependencies: Vec::new(),
             normal_build_deps: Vec::new(),
             features: BTreeMap::new(),
+            doc_tests: true,
         }
     }
 }
@@ -369,6 +372,14 @@ impl Graph {
                 dev_dependencies: dev_dependencies.into_iter().collect(),
                 normal_build_deps,
                 features,
+                doc_tests: package
+                    .get("targets")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|targets| {
+                        targets.iter().any(|target| {
+                            target.get("doctest").and_then(serde_json::Value::as_bool) == Some(true)
+                        })
+                    }),
             });
         }
         Ok(Self { packages })
@@ -924,13 +935,28 @@ pub(crate) fn change(dir: &Path, main: &str) -> Result<Change, String> {
 pub(crate) struct CheckSelection {
     pub(crate) rust: Selection,
     pub(crate) direct: Option<BTreeSet<String>>,
+    /// The doc tests and feature lines of the packages in `direct` (GATE-TIME WP51).
+    pub(crate) builds: crate::touched_builds::Builds,
     pub(crate) suites: suites::Selection,
     /// The steps of `./dev check` the change runs (GATE-TIME WP38).
     pub(crate) steps: steps::Selection,
     pub(crate) lines: Vec<String>,
 }
 
-const MAIN_ONLY: &str = "Workspace-tests on main runs SDK fixtures, feature cases, doctests, refusal controls, external game rules, exact-baseline, cache, admission, merge-window and display-host drills. The reference guard still runs here.";
+const MAIN_ONLY: &str = "Workspace-tests on main runs the tests, doc tests and feature cases of packages that depend on these, SDK fixtures, refusal controls, external game rules, exact-baseline, cache, admission, merge-window and display-host drills. The reference guard still runs here.";
+
+/// The lines that name the doc tests and feature lines `builds` runs, reading the main-tier list
+/// in `dir` for the feature lines' names.
+fn builds_report(dir: &Path, builds: &crate::touched_builds::Builds) -> Vec<String> {
+    let list = std::fs::read_to_string(dir.join(LONG_TESTS_LIST))
+        .map_err(|error| error.to_string())
+        .and_then(|text| crate::main_tier_list(&text));
+    builds.report(
+        list.as_ref()
+            .map(|list| list.features.as_slice())
+            .map_err(String::as_str),
+    )
+}
 
 impl CheckSelection {
     /// The selection for what a check on this checkout judges (GATE-TIME WP39), or the pass entry
@@ -1001,6 +1027,7 @@ impl CheckSelection {
             }
         };
         let direct = crate::scoped::packages(graph, paths);
+        let builds = crate::touched_builds::Builds::for_set(graph, direct.as_ref());
         let mut lines = report(&rust, Some((graph, whence, paths)));
         if let Some(names) = &direct {
             if !names.is_empty() {
@@ -1018,12 +1045,14 @@ impl CheckSelection {
                 "selected: the whole workspace for fast CPU tests (unknown input)".to_owned(),
             );
         }
+        lines.extend(builds_report(dir, &builds));
         lines.push(suites.report());
         lines.extend(steps.report());
         lines.push(MAIN_ONLY.to_owned());
         Self {
             rust,
             direct,
+            builds,
             suites,
             steps,
             lines,
@@ -1036,12 +1065,14 @@ impl CheckSelection {
         let rust = Selection::Whole(why);
         let mut lines = report(&rust, None);
         lines.push("selected: the whole workspace for this tier".to_owned());
+        lines.extend(crate::touched_builds::Builds::Whole.report(Ok(&[])));
         lines.push(MAIN_ONLY.to_owned());
         lines.push(suites.report());
         lines.extend(steps.report());
         Self {
             rust,
             direct: None,
+            builds: crate::touched_builds::Builds::Whole,
             suites,
             steps,
             lines,

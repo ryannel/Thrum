@@ -3,11 +3,13 @@
 //! list the whole workspace. The CPU and long commands share feature discovery.
 use std::{collections::BTreeSet, io::Write, path::Path, process::Stdio, time::Instant};
 
+#[cfg(test)]
+use crate::selection::Selection;
 use crate::{
     CheckRecord, FeatureTests, TaskResult, cargo_command,
     device_tests::{Inventory, TestCase, nextest_filter_args},
     read_main_tier_list,
-    selection::Selection,
+    touched_builds::Builds,
 };
 
 impl FeatureTests {
@@ -49,6 +51,7 @@ impl FeatureTests {
         args
     }
 
+    #[cfg(test)]
     fn selected(&self, selection: &Selection) -> bool {
         match selection {
             Selection::Whole(_) => true,
@@ -92,16 +95,24 @@ impl FeatureTests {
     }
 }
 
+/// The CPU cases of the feature lines `builds` selects, a process each under the check's limit
+/// and retry. `./dev check-all` passes its whole workspace partition as `workspace`; a merge's
+/// check (`merge`) runs only the cases the workspace build lacks and no SDK setup case, and a
+/// line with no such case builds nothing (GATE-TIME WP51).
 pub(super) fn run_features(
     record: &mut CheckRecord,
     store: &Path,
     inventory: &Inventory,
-    selection: &Selection,
+    builds: &Builds,
     workspace: &[TestCase],
+    merge: bool,
 ) -> TaskResult {
+    if merge {
+        return run_merge_features(record, store, inventory, builds);
+    }
     let mut scheduled = workspace.iter().cloned().collect();
     for entry in read_main_tier_list()?.features {
-        if !entry.selected(selection) {
+        if !builds.runs_line(&entry) {
             continue;
         }
         let variant = entry.variant();
@@ -117,25 +128,73 @@ pub(super) fn run_features(
             continue;
         }
         let listed = entry.cpu_binaries(inventory, &cases);
-        let targets = entry.targets_for(listed.as_ref());
-        let mut args: Vec<_> = targets.iter().map(String::as_str).collect();
-        verify_scoped(inventory, &variant, &args, listed.as_ref())?;
+        run_line(record, store, inventory, &entry, &cases, listed.as_ref())?;
+    }
+    Ok(())
+}
+
+fn run_merge_features(
+    record: &mut CheckRecord,
+    store: &Path,
+    inventory: &Inventory,
+    builds: &Builds,
+) -> TaskResult {
+    let list = read_main_tier_list()?;
+    if !list.features.iter().any(|line| builds.runs_line(line)) {
         writeln!(
             std::io::stdout().lock(),
-            "{variant}: {} additional CPU cases",
-            cases.len()
+            "feature lines: none of the tested packages has one"
         )?;
-        if !cases.is_empty() {
-            let filters = nextest_filter_args(&cases);
-            args.extend(filters.iter().map(String::as_str));
-            args.push("--no-tests=fail");
-            let start = record.tests.len();
-            record.nextest(store, false, &args)?;
-            crate::scoped::verify_run(
-                &cases,
-                record.tests[start..].iter().map(|test| test.name.as_str()),
+        return Ok(());
+    }
+    let held = inventory.workspace_cases(false, None);
+    let setup = crate::scoped::sdk_setup_cases()?;
+    for (entry, cases) in builds.feature_cases(&list.features, inventory, &held, &setup) {
+        let variant = entry.variant();
+        if cases.is_empty() {
+            writeln!(
+                std::io::stdout().lock(),
+                "{variant}: no CPU case the workspace build lacks; builds nothing"
             )?;
+            continue;
         }
+        // List only the binaries that hold a selected case where the line names them.
+        let listed = (!entry.binaries.is_empty())
+            .then(|| cases.iter().map(|case| case.binary.clone()).collect());
+        run_line(record, store, inventory, entry, &cases, listed.as_ref())?;
+    }
+    Ok(())
+}
+
+/// Builds `entry`'s binaries (only `listed`, where given), holds their listing to the inventory
+/// and runs `cases`, checking that each ran once.
+fn run_line(
+    record: &mut CheckRecord,
+    store: &Path,
+    inventory: &Inventory,
+    entry: &FeatureTests,
+    cases: &[TestCase],
+    listed: Option<&BTreeSet<String>>,
+) -> TaskResult {
+    let variant = entry.variant();
+    let targets = entry.targets_for(listed);
+    let mut args: Vec<_> = targets.iter().map(String::as_str).collect();
+    verify_scoped(inventory, &variant, &args, listed)?;
+    writeln!(
+        std::io::stdout().lock(),
+        "{variant}: {} additional CPU cases",
+        cases.len()
+    )?;
+    if !cases.is_empty() {
+        let filters = nextest_filter_args(cases);
+        args.extend(filters.iter().map(String::as_str));
+        args.push("--no-tests=fail");
+        let start = record.tests.len();
+        record.nextest(store, false, &args)?;
+        crate::scoped::verify_run(
+            cases,
+            record.tests[start..].iter().map(|test| test.name.as_str()),
+        )?;
     }
     Ok(())
 }

@@ -2,10 +2,10 @@
 //! suites are chosen by what they read.
 //!
 //! The exact-baseline guard and the repository guards always run. rustfmt runs for a changed Rust
-//! file. The three Clippy steps and scoped test build run for a change that reaches a
-//! package. The 2D and SDK guards follow package reads, script inputs and configuration.
+//! file. The three Clippy steps, the scoped test build and the doc tests of its packages
+//! (GATE-TIME WP51) run for a change that reaches a package. The 2D and SDK guards follow package reads, script inputs and configuration.
 //! A shared input selects every merge step. An unknown path or an unavailable diff also
-//! selects every package for fast CPU tests. Workspace-tests on main adds doctests and
+//! selects every package for fast CPU tests and doc tests. Workspace-tests on main adds
 //! guard controls. A new read by a guard belongs in [`GUARDS`].
 
 use std::{collections::BTreeMap, path::Path};
@@ -18,7 +18,7 @@ use crate::check_schedule::Step;
 pub(crate) enum Part {
     /// rustfmt.
     Format,
-    /// The three Clippy steps and test build. Main adds doctests.
+    /// The three Clippy steps, the test build and the tested packages' doc tests.
     Compile,
     /// The 2D profile guard's check of the registered rule packages.
     Profile2dCheck,
@@ -46,7 +46,9 @@ impl Part {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Format => "rustfmt",
-            Self::Compile => "Clippy (workspace, wasm, feature tests) and the test build",
+            Self::Compile => {
+                "Clippy (workspace, wasm, feature tests), the test build and its packages' doc tests"
+            }
             Self::Profile2dCheck => "2D profile guard check",
             Self::Profile2dControls => "2D profile guard controls",
             Self::SdkSurfaceCheck => "game SDK surface guard check",
@@ -204,7 +206,6 @@ impl Selection {
             | Step::ScriptSuites
             | Step::DrawProbe => true,
             Step::GameRulesSuite => run_controls,
-            Step::DocTests => run_controls && self.runs(Part::Compile),
             Step::Format => self.runs(Part::Format),
             Step::CheckWindows => {
                 windows_type_check_runs(cfg!(target_os = "macos"), self.runs(Part::Compile))
@@ -212,7 +213,8 @@ impl Selection {
             Step::ClippyWorkspace
             | Step::ClippyWasm
             | Step::ClippyFeatureTests
-            | Step::WorkspaceTests => self.runs(Part::Compile),
+            | Step::WorkspaceTests
+            | Step::DocTests => self.runs(Part::Compile),
             Step::Profile2d => {
                 self.runs(Part::Profile2dCheck)
                     || (run_controls && self.runs(Part::Profile2dControls))
