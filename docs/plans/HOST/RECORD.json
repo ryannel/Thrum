@@ -21,7 +21,10 @@
       "output": 5457,
       "turns": 1
     },
-    "at": "2026-11-14T23:30:01Z"
+    "at": "2026-11-14T23:30:01Z",
+    "items_owed": [
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -779,6 +782,16 @@
         "checked": "706129ae43dc5282f5bc0226287d5d120d63a3cc",
         "at": "2026-11-24T21:44:19Z"
       }
+    },
+    "WP6": {
+      "definitions": "6c5237698ca21123a42920e6db2c0e4d86c3d82e03264694481b463056f8da65",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module HOST, up to WP6: write their items in its done-when file. Its plan names them alre",
+        "at": "2026-12-20T18:13:32Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -805,11 +818,15 @@
     {
       "task": "Unblock HOST WP5. The builder wrote: WP5.3 needs a planner-approved check the runner accepts, and the plan-reader repair must land before merge. The builder's handoff, .orchestrate/evidence/HOST/WP5-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/host at 5b3303a58cd4, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP HOST WP5: builder: <where the plan provides it>`.\n\nThe plan-reader repair is REPO-RULES WP5, being planned now to land first; HOST WP5 only needs to wait for it at merge, not change it.",
       "at": "2026-11-24T20:11:40Z"
+    },
+    {
+      "task": "Plan the next work packages of module HOST, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-20T18:13:32Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-24T20:11:40Z"
+    "at": "2026-12-20T18:13:32Z"
   },
   "design_history": [
     {
