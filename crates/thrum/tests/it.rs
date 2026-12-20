@@ -3,6 +3,7 @@
 use std::process::{Command, Output};
 
 mod arrivals;
+mod camera_follow;
 mod feature_closure;
 #[cfg(feature = "dev")]
 mod frame_costs;

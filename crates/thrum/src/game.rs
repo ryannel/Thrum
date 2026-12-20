@@ -31,6 +31,7 @@ mod assets;
 #[doc(hidden)]
 pub use assets::__verify_cooked_music;
 mod bindings;
+mod camera;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;

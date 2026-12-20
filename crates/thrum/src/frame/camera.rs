@@ -325,13 +325,6 @@ impl Camera2d {
         })
     }
 
-    #[cfg(any(
-        test,
-        all(
-            feature = "play",
-            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-        )
-    ))]
     pub(crate) fn follow_position(&mut self, position: [f32; 2], dt: f32, snap: bool) {
         let damping = self.damping.num().float();
         if snap || damping <= 0.0 {

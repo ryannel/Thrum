@@ -98,12 +98,16 @@ impl TestGame {
     }
 
     fn submit_screen_picture(&mut self) {
+        self.commit_camera();
         self.screen.looks.get_mut().submitted(self.screen.seconds);
         self.observe_input(|| Raw::Submit);
         self.apply_screen_interface();
     }
 
     pub(super) fn submit_screen_interface(&mut self) {
+        // A test screen's advance shows its picture to the rig as a window's
+        // submission does: the damping carries on from it.
+        self.commit_camera();
         self.observe_input(|| Raw::SubmitInterface);
         self.apply_screen_interface();
     }
@@ -242,7 +246,8 @@ impl TestGame {
         // A scene can draw as many sprites in a picture as it can hold entities.
         looks.sprite_limit = world.capacity();
         let entry = state.scene_entry;
-        if self.shown_scene != Some(entry) {
+        let entering = self.shown_scene != Some(entry);
+        if entering {
             let view = self.views[state.scene];
             let mut camera = view.camera;
             if let Some(viewport) = viewport {
@@ -292,6 +297,11 @@ impl TestGame {
         } else {
             frame_scene
         };
+        // The rig settles before the frame functions, so a centre read in one
+        // is this picture's. A teleport stays pending until a picture shows it.
+        screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
+        super::camera::settle(screen, state, &self.runtime, &page, alpha, dt, entering);
+        let settled = screen.value::<crate::Camera2d>();
         screen.draw(
             &mut self.frames[frame_scene],
             state,
@@ -306,6 +316,19 @@ impl TestGame {
                 &self.authority.program.prefabs,
             ),
         )?;
+        // A frame function that chose a new followed thing shows it in the
+        // picture that made the call.
+        if super::camera::retargeted(settled, &self.screen) {
+            super::camera::settle(
+                &mut self.screen,
+                state,
+                &self.runtime,
+                &page,
+                alpha,
+                0.0,
+                true,
+            );
+        }
         report_sprite_limit(&mut self.screen, self.hosted);
         {
             let screen = &mut self.screen;

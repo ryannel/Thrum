@@ -21,7 +21,7 @@ struct Screen {
     extent: [u32; 2],
     endpoint: Option<[u32; 2]>,
     drew: bool,
-    followed_character: Option<crate::Entity>,
+    recorded_draws: bool,
     draft: Option<Painted>,
     submitted: Option<Painted>,
     now: Duration,
@@ -196,7 +196,7 @@ impl Screen {
             extent,
             endpoint: None,
             drew: false,
-            followed_character: None,
+            recorded_draws: false,
             draft: None,
             submitted: None,
             now: Duration::ZERO,
@@ -213,17 +213,16 @@ impl Screen {
         if !game.publish_screen_page() {
             return Err(Error::invalid("trace", "missing publication"));
         }
-        let entering = game.shown_scene != Some(game.authority.state.scene_entry);
-        game.begin_camera_frame();
-        let sample = game.draw_sample(dt, alpha, Some(self.extent.map(|v| v as f32)))?;
-        let page = game.runtime.latest().expect("published trace page");
-        self.followed_character = game.camera_for_picture(&page, sample, dt, entering).1;
+        game.draw_sample(dt, alpha, Some(self.extent.map(|v| v as f32)))?;
         self.drew = true;
         self.draft = Some(self.display.draw_layout(game, self.extent, false)?);
         Ok(())
     }
 
     fn picture(&mut self, game: &mut TestGame) -> Result {
+        // A recording with no pictures of its own has no screen time for the
+        // rig to ease over, so each of the trace's pictures is on its target.
+        game.screen.snap_camera = !self.recorded_draws;
         self.draw(game, 0.0, Some(1.0))?;
         self.submit(game, true);
         Ok(())
@@ -232,7 +231,6 @@ impl Screen {
     fn submit(&mut self, game: &mut TestGame, full: bool) {
         if full {
             game.screen().__picture_submitted();
-            game.commit_camera(self.followed_character);
         } else {
             // TestScreen::advance publishes controls without starting burst lifetimes.
             game.submit_screen_interface();
@@ -272,6 +270,7 @@ impl Screen {
                         self.display.replay_layout(self.extent, *layout);
                         self.set_touch_metrics(game);
                     }
+                    self.recorded_draws = true;
                     self.draw(game, *dt, *alpha)?;
                 }
                 Raw::Queued { .. } => {}

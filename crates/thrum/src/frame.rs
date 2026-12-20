@@ -911,25 +911,19 @@ pub(crate) struct ScreenState {
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     pub(crate) observed: std::time::Duration,
-    #[cfg(all(
-        feature = "play",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ))]
+    /// Cuts the camera rig has not yet shown in a submitted picture.
     pub(crate) pending_camera_cuts: std::collections::HashSet<crate::Entity>,
-    #[cfg(all(
-        feature = "play",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ))]
     pub(crate) submitted_camera_character: Option<crate::Entity>,
+    /// The character the rig followed in the last drawn picture.
+    pub(crate) drawn_camera_character: Option<crate::Entity>,
+    /// The next picture lands the rig on its target: it has no screen time
+    /// of its own to ease over, as a trace's picture of a windowless recording.
+    pub(crate) snap_camera: bool,
 }
 
 impl ScreenState {
     pub(crate) fn reset_pose_cuts(&mut self) {
         self.pending_pose_cuts.clear();
-        #[cfg(all(
-            feature = "play",
-            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-        ))]
         self.pending_camera_cuts.clear();
     }
 

@@ -76,7 +76,6 @@ impl<T> Clone for SceneState<T> {
     }
 }
 
-mod camera;
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
 pub(super) mod content;
 mod extraction;
@@ -1817,7 +1816,6 @@ struct Picture {
     view: SpriteView,
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
-    followed_character: Option<Entity>,
 }
 
 impl Source {
@@ -1848,7 +1846,7 @@ impl Source {
     /// picture was committed.
     pub(super) fn commit_submission(&self, game: &mut RunningGame, latest: Option<u64>) -> bool {
         let submitted = latest != self.prior_submission.get() && self.picture.is_some();
-        if submitted && let Some(picture) = &self.picture {
+        if submitted {
             self.prior_submission.set(latest);
             if game.frozen_trace() {
                 return true;
@@ -1858,7 +1856,6 @@ impl Source {
             if let Some(interface) = &self.interface {
                 interface.borrow_mut().submitted(game.screen.observed);
             }
-            game.commit_camera(picture.followed_character);
         }
         submitted
     }
@@ -2024,14 +2021,10 @@ impl Source {
                     && page.timeline() == source.timeline
             })
             .ok_or("the published pair changed before the frame ran")?;
-        let entering = game.shown_scene != Some(game.authority.state.scene_entry);
         let now = game.screen.observed;
         let dt = now
             .saturating_sub(std::mem::replace(&mut self.clock, now))
             .as_secs_f32();
-        // Frame functions consume a cut on draw. The built-in rig keeps it
-        // through a dropped picture until a submission actually shows it.
-        game.begin_camera_frame();
         let extent = extent.map(|axis| axis as f32);
         #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
         if let Some(written) = self
@@ -2062,7 +2055,9 @@ impl Source {
                 super::web::copy_text(&text);
             }
         }
-        let (camera, followed_character) = game.camera_for_picture(&page, alpha, dt, entering);
+        // `draw_sample` settled the rig before the frame functions. A frozen
+        // trace's picture shows the rig as the trace's own draw left it.
+        let camera = game.screen.value::<Camera2d>().unwrap_or_default();
         let (density, exact) = camera.bounds(extent);
         let centre = camera.centre.map(f64::from);
         let mut rows = std::mem::take(&mut self.rows);
@@ -2208,7 +2203,6 @@ impl Source {
             },
             rows,
             changes,
-            followed_character,
         })
     }
 }
