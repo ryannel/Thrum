@@ -145,7 +145,7 @@ impl TestGame {
     /// The player whose modal this screen's hold is, where that player may pause.
     #[cfg_attr(
         not(feature = "multiplayer"),
-        allow(
+        expect(
             clippy::unused_self,
             clippy::unnecessary_wraps,
             reason = "a match screen reads its seat and the pause setting"
@@ -160,8 +160,8 @@ impl TestGame {
                 .multiplayer
                 .as_ref()
                 .map_or(Pausing::Nobody, |options| options.pausing);
-            let may = pausing == Pausing::Anyone
-                || (pausing == Pausing::Host && player.seat() == 0);
+            let may =
+                pausing == Pausing::Anyone || (pausing == Pausing::Host && player.seat() == 0);
             return may.then_some(player);
         }
         Some(crate::Player::FIRST)
@@ -186,9 +186,9 @@ impl TestGame {
             return false;
         }
         let due = changed
-            || interface
-                .asked_hold
-                .is_none_or(|(asked, at)| asked != wish || tick >= at.saturating_add(HOLD_ASK_TICKS));
+            || interface.asked_hold.is_none_or(|(asked, at)| {
+                asked != wish || tick >= at.saturating_add(HOLD_ASK_TICKS)
+            });
         if !due || queued {
             return false;
         }

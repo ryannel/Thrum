@@ -219,7 +219,10 @@ impl Table {
     ) -> Result<u64> {
         for _ in 0..limit {
             let awarded = self.awarded()?;
-            if awarded[..self.players()].iter().all(|count| *count >= total) {
+            if awarded[..self.players()]
+                .iter()
+                .all(|count| *count >= total)
+            {
                 return Ok(self.committed());
             }
             self.tick(choose)?;
@@ -311,7 +314,11 @@ fn both_at_once() -> Result<(Recording, u64)> {
     let mut table = Table::new(anyone, 2)?;
     for hand in 1..=4 {
         let awarded = table.until_awarded(hand, 600, &mut at_once)?;
-        assert_eq!(table.awarded()?[..2], [hand, hand], "each choice is awarded once");
+        assert_eq!(
+            table.awarded()?[..2],
+            [hand, hand],
+            "each choice is awarded once"
+        );
         let waited = table.ticks_until_it_plays(&mut at_once)?;
         let committed = table.committed();
         assert!(
@@ -339,7 +346,10 @@ fn one_later(later: usize) -> Result<(Recording, u64)> {
     // Both modals are open and held: the host held first, so it is named on both screens.
     table.ticks(20, &mut choose)?;
     for who in 0..2 {
-        assert!(table.says(who, "Paused by player 1"), "screen {who} names the host");
+        assert!(
+            table.says(who, "Paused by player 1"),
+            "screen {who} names the host"
+        );
     }
     // The sooner player chooses; the game's tick stands for the two seconds that follow.
     while table.awarded()?[sooner] == 0 {
@@ -348,7 +358,10 @@ fn one_later(later: usize) -> Result<(Recording, u64)> {
     table.stands_for(30, &mut choose)?;
     let only = format!("Paused by player {}", later + 1);
     for who in 0..2 {
-        assert!(table.says(who, &only), "screen {who} names the player still choosing");
+        assert!(
+            table.says(who, &only),
+            "screen {who} names the player still choosing"
+        );
     }
     // The game's tick stands until the later player's award.
     let frozen = table.clock(0)?;
@@ -360,7 +373,10 @@ fn one_later(later: usize) -> Result<(Recording, u64)> {
             assert_eq!(table.clock(who)?, frozen, "player {} played on", who + 1);
         }
     }
-    assert!(stood >= 100, "the tick stood {stood} ticks while the later player chose");
+    assert!(
+        stood >= 100,
+        "the tick stood {stood} ticks while the later player chose"
+    );
     let awarded = table.committed();
     let waited = table.ticks_until_it_plays(&mut choose)?;
     assert!(
@@ -429,7 +445,10 @@ fn pause_holds_through_the_switch_off_while_a_guest_chooses() -> Result {
     table.game(0).unpause();
     table.stands_for(40, &mut host_first)?;
     let waited = table.ticks_until_it_plays(&mut at_once)?;
-    assert!(waited <= 40, "the match played {waited} ticks after the modal closed");
+    assert!(
+        waited <= 40,
+        "the match played {waited} ticks after the modal closed"
+    );
     assert!(table.session.digests_agree());
     Ok(())
 }
@@ -446,7 +465,10 @@ fn pause_holds_one_players_switch_until_another_turns_it_off() -> Result {
     }
     press(table.game(1), Key::O)?;
     let waited = table.ticks_until_it_plays(&mut never)?;
-    assert!(waited <= 30, "the guest's switch resumed the match after {waited} ticks");
+    assert!(
+        waited <= 30,
+        "the guest's switch resumed the match after {waited} ticks"
+    );
     assert!(table.session.digests_agree());
     Ok(())
 }
@@ -488,7 +510,11 @@ fn pause_holds_no_longer_for_a_guest_away_and_again_when_they_return() -> Result
         }
     }
     let moved = moved.expect("the game's tick moves on without the away guest");
-    assert!(moved - away_at <= 30, "moved {} ticks after away", moved - away_at);
+    assert!(
+        moved - away_at <= 30,
+        "moved {} ticks after away",
+        moved - away_at
+    );
     // Back inside the grace, with the modal still open: paused again until they choose.
     table.session.reconnect(peer)?;
     table.chosen[1] = None;
@@ -499,7 +525,10 @@ fn pause_holds_no_longer_for_a_guest_away_and_again_when_they_return() -> Result
     table.ticks(30, &mut never)?;
     table.stands_for(60, &mut never)?;
     let waited = table.ticks_until_it_plays(&mut at_once)?;
-    assert!(waited <= 40, "played {waited} ticks after the returning guest chose");
+    assert!(
+        waited <= 40,
+        "played {waited} ticks after the returning guest chose"
+    );
     assert_eq!(table.awarded()?[..2], [1, 1]);
     assert!(table.session.digests_agree());
     Ok(())
@@ -515,7 +544,10 @@ fn pause_holds_only_for_the_host_when_only_the_host_may_pause() -> Result {
         table.tick(&mut host_first)?;
     }
     let waited = table.ticks_until_it_plays(&mut host_first)?;
-    assert!(waited <= 30, "the guest's modal held the match for {waited} ticks");
+    assert!(
+        waited <= 30,
+        "the guest's modal held the match for {waited} ticks"
+    );
     table.ticks(30, &mut never)?;
     // The next hand: the guest chooses at once and the host's modal holds the match.
     let mut guest_first = |who: usize, _: u64| who == 1;
@@ -548,7 +580,11 @@ fn pause_holds_alone_through_the_switch_off() -> Result {
     for _ in 0..60 {
         game.screen().advance(seconds(TICK))?;
         game.step()?;
-        assert_eq!(game.resource::<Night>()?.clock, clock, "the modal holds alone");
+        assert_eq!(
+            game.resource::<Night>()?.clock,
+            clock,
+            "the modal holds alone"
+        );
     }
     let pick = game.offer::<Gift>(me).expect("the hand").choices()[0];
     game.screen().choose(pick)?;
@@ -556,7 +592,10 @@ fn pause_holds_alone_through_the_switch_off() -> Result {
         game.screen().advance(seconds(TICK))?;
         game.step()?;
     }
-    assert!(game.resource::<Night>()?.clock > clock, "the game runs once the modal closes");
+    assert!(
+        game.resource::<Night>()?.clock > clock,
+        "the game runs once the modal closes"
+    );
     Ok(())
 }
 
@@ -596,14 +635,20 @@ mod kept {
         use super::{Pick, Steps};
         use thrum::prelude::*;
 
-        pub(in crate::pause_holds) fn walk(mut steps: ResMut<'_, Steps>, mut offers: Offers<'_, Pick>) {
+        pub(in crate::pause_holds) fn walk(
+            mut steps: ResMut<'_, Steps>,
+            mut offers: Offers<'_, Pick>,
+        ) {
             steps.0 += 1;
             if steps.0 == 20 {
                 offers.open(Offer::to(Player::FIRST).choices([Pick::Left, Pick::Right]));
             }
         }
 
-        pub(in crate::pause_holds) fn take(mut offers: Offers<'_, Pick>, mut steps: ResMut<'_, Steps>) {
+        pub(in crate::pause_holds) fn take(
+            mut offers: Offers<'_, Pick>,
+            mut steps: ResMut<'_, Steps>,
+        ) {
             for _ in offers.accept() {
                 steps.0 += 1000;
             }
@@ -722,20 +767,28 @@ mod kept {
 
     #[test]
     fn pause_holds_kept_world_loads_paused_as_saved() -> Result {
-        let image = std::fs::read_to_string(folder().join("kept-world.json")).expect("the kept world");
+        let image =
+            std::fs::read_to_string(folder().join("kept-world.json")).expect("the kept world");
         let (mut game, kept, refusal, _, _) = game().__start_for_reload(&image)?;
         assert!(kept, "the kept world was not loaded: {refusal:?}");
         let steps = game.resource::<Steps>()?.0;
         for _ in 0..30 {
             frame(&mut game)?;
-            assert_eq!(game.resource::<Steps>()?.0, steps, "the kept world plays on");
+            assert_eq!(
+                game.resource::<Steps>()?.0,
+                steps,
+                "the kept world plays on"
+            );
         }
         // The switch was on, turned on by the one player: it turns off as it was turned on.
         press(&mut game, Key::O)?;
         for _ in 0..5 {
             frame(&mut game)?;
         }
-        assert!(game.resource::<Steps>()?.0 > steps, "the switch did not end the kept pause");
+        assert!(
+            game.resource::<Steps>()?.0 > steps,
+            "the switch did not end the kept pause"
+        );
         Ok(())
     }
 }

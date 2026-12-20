@@ -477,11 +477,14 @@ impl Screen {
     fn inject(game: &mut TestGame, input: &mut TickInputs, prior_replies: usize) {
         if game.screen.input.physical
             && (input.time_step
-                || !game.authority.state.paused_after(if game.inputs.pause.is_empty() {
-                    &input.pause
-                } else {
-                    &game.inputs.pause
-                }))
+                || !game
+                    .authority
+                    .state
+                    .paused_after(if game.inputs.pause.is_empty() {
+                        &input.pause
+                    } else {
+                        &game.inputs.pause
+                    }))
         {
             game.sampler.poll_devices(&game.screen.input);
             input.frames[0] = game.sampler.frames(&game.input_roster())[0];

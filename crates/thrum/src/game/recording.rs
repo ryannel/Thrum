@@ -237,7 +237,12 @@ impl Input {
             pauses: input
                 .pause
                 .iter()
-                .map(|request| (RecordedPlayer(request.player), RecordedPause::from(request.ask)))
+                .map(|request| {
+                    (
+                        RecordedPlayer(request.player),
+                        RecordedPause::from(request.ask),
+                    )
+                })
                 .collect(),
             roster: input.roster.clone(),
             restore: input.restore.clone(),
@@ -412,12 +417,16 @@ impl Input {
                     ask: crate::runtime::PauseAsk::Switch(on),
                 })
                 .into_iter()
-                .chain(self.pauses.into_iter().map(|(RecordedPlayer(player), ask)| {
-                    crate::runtime::PauseRequest {
-                        player,
-                        ask: ask.into(),
-                    }
-                }))
+                .chain(
+                    self.pauses
+                        .into_iter()
+                        .map(
+                            |(RecordedPlayer(player), ask)| crate::runtime::PauseRequest {
+                                player,
+                                ask: ask.into(),
+                            },
+                        ),
+                )
                 .collect(),
             roster: self.roster,
             restore: self.restore,

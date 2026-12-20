@@ -1236,16 +1236,10 @@ impl TestGame {
             .level_cache
             .discard_before(self.history.oldest_tick());
         #[cfg(feature = "dev")]
-        let samples_dev_actions = self.inputs.time_step
-            || !self
-                .authority
-                .state
-                .paused_after(&self.inputs.pause);
-        let poll = self.screen.input.physical
-            && !self
-                .authority
-                .state
-                .paused_after(&self.inputs.pause);
+        let samples_dev_actions =
+            self.inputs.time_step || !self.authority.state.paused_after(&self.inputs.pause);
+        let poll =
+            self.screen.input.physical && !self.authority.state.paused_after(&self.inputs.pause);
         #[cfg(feature = "dev")]
         let poll = poll || (self.screen.input.physical && self.inputs.time_step);
         #[cfg(not(feature = "dev"))]

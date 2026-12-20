@@ -430,12 +430,7 @@ impl TestGame {
         if poll {
             self.sampler.poll_devices(screen);
         }
-        if self
-            .authority
-            .state
-            .paused_after(&self.inputs.pause)
-            && !self.inputs.time_step
-        {
+        if self.authority.state.paused_after(&self.inputs.pause) && !self.inputs.time_step {
             return Ok(());
         }
         let sampled = poll.then_some(screen);

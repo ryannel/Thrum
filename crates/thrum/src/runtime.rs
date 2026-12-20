@@ -539,7 +539,7 @@ impl PauseRequest {
             feature = "ui",
             any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
         )),
-        allow(dead_code, reason = "only input traces name requests")
+        expect(dead_code, reason = "only input traces name requests")
     )]
     pub(crate) fn describe(self) -> String {
         let ask = match self.ask {
