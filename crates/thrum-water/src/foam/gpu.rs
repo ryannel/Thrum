@@ -457,6 +457,7 @@ impl Foam {
                 Self::SPRAY_COUNT
             };
             writeln!(source, "\nconst CONTACT_START:u32={first}u;").expect("write contact start");
+            source.push_str(include_str!("bow.wgsl"));
             source.push_str(include_str!("contact_spray.wgsl"));
         }
         if let Some((profile, first)) = flow {
@@ -762,6 +763,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         } else {
             0.0
         };
+        settings.window[3] = ((1.0 - time.alpha) * tick_seconds).to_bits();
         settings.camera = [
             origin[0],
             origin[1],
@@ -777,7 +779,9 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             settings.banks[3] += 1;
         }
         let page = self.whitewater.input.0.lock().expect("foam hull input");
-        if self.work == Work::Step && page.0 == time.tick {
+        // The attached part of the bow sheet follows a presented hull
+        // even while its foam banks hold. Only Step can admit births.
+        if page.0 == time.tick {
             settings.banks[2] = u32::try_from(page.1.len()).expect("bounded foam sources");
             for (out, body) in settings.hulls.iter_mut().zip(&page.1) {
                 *out = body.into();

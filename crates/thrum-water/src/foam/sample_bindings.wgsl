@@ -12,7 +12,7 @@ struct FoamSettings {
     long_bounds: vec4<f32>,
     hulls: array<FoamHull, HULL_LIMIT>,
     components: array<Component, COMPONENT_LIMIT>,
-    window: vec4<u32>, // size, old size, linked-sheet seconds (bits), spare
+    window: vec4<u32>, // size, old size, linked-sheet seconds, tick lead (both in f32 bits)
     hold: vec4<f32>, // elapsed hold, presentation seconds, open crest foam, impact count
     strikes:array<vec4<f32>,IMPACT_LIMIT>, // XZ, radius, downward impulse
     release:array<vec4<f32>,IMPACT_LIMIT>, // time, salt, slot, unused
@@ -29,7 +29,14 @@ struct FoamEndpoints {
 @group(3) @binding(9) var<storage, read> foam_stocks: FoamEndpoints;
 @group(3) @binding(10) var<uniform> foam_settings: FoamSettings;
 
+// The other spray tags end below 448. Higher codes identify pairs
+// of adjacent stations in a hull's own bank, never a free droplet.
+const BOW_CODE = 512.0;
+const BOW_STATIONS = 16u;
+const BOW_LIFE = 0.12;
+
 fn spray_life(seed: f32) -> f32 {
+    if seed >= BOW_CODE {return BOW_LIFE;}
     if seed >= 384.0 {return clamp(2.0*(floor(seed)-384.0)*0.25/9.81,0.12,1.08);}
     if seed >= 256.0 {return 0.18;}
     if seed >= 192.0 {return 1.08;}

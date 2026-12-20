@@ -3132,7 +3132,30 @@ Water says where it throws water and how hard, and gives the look of its spray a
 4. What only water knows is where it throws water and how hard. That is a cause, and causes are already this
    design's seam: "causes are plain records with stable IDs".
 
-**What this module owns: the causes, the kinds and the births.** Nothing is drawn here.
+**What this module owns.** Water owns the causes, the kinds and the births. The shared particle
+handoff below is the intended boundary. The current bounded spray bank still draws the airborne
+water in the water contribution. We have no evidence here of parity with a replacement particle pass.
+
+**Attached water at the bow.** For a moving hull with a submerged, driven shaft, the first 32 of
+64 contact lanes hold 16 samples on each side of a fine entry. With forward coordinate x from
+midships to the stem in half lengths, the half width is 1 − x³ in half beams. This approximation
+has a finite entry angle. An elliptical end sends water ahead in a single arch. The remaining
+lanes carry detached drops at the bow and stern. Unpowered contacts keep the original population.
+
+At each wet station resolve the incident flow relative to the hull. The tangent continues along
+the hull. Turn only the inward normal component up and out, scaling its kinetic energy by at most
+the ratio of dissipated drag power to the incident power through one beam by one hub depth.
+Small angular changes at the gravity time of the beam redistribute that energy. The surface's
+vertical motion changes the lift by at most the lift itself. This is a local spray model. It
+does not add lift to the boat or change the pressure load, surface height or foam stocks.
+
+Join neighbours from the same emission in six flight intervals. The height starts on the sampled
+wave plus wake. Horizontal attachment follows the presented hull on held frames. The last measurement
+of elevation and exit speed lasts at most 120 ms, and a dry station, bank discontinuity or missing
+source interrupts the strip. A release-time texture breaks it into droplets. Hardware clips the
+connected triangles at the eye plane. Replacing just the hidden vertices with a blank vertex would
+stretch a triangle across the lens. The Thrown water selection, parcel allocation and draw count
+are unchanged. This bounded solution is independent of the proposed shared particle budget.
 
 | Cause | From | What water knows | Built in |
 |---|---|---|---|

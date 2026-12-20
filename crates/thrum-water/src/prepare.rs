@@ -1685,7 +1685,7 @@ fn surface_pipelines(
             "fn water_at_lens(_pixel: vec2<i32>) -> bool {return false;}"
         };
         diagnostic(
-            &(medium.to_owned() + include_str!("crest_spray.wgsl")),
+            &(medium.to_owned() + include_str!("foam/bow.wgsl") + include_str!("crest_spray.wgsl")),
             SurfaceDraw::Spray,
         )
     });

@@ -215,6 +215,7 @@ fn foam_cadence_defers_the_step_and_integrates_the_elapsed_ticks() {
     fixture.draw(7);
     assert!(bank(&fixture) < 1.1 * deposited);
     propeller_cadence(&mut fixture);
+    bow_cadence(&mut fixture);
 }
 
 // Read the shader's own source parcels at the same held cadence. An
@@ -285,6 +286,64 @@ fn propeller_cadence(fixture: &mut Fixture) {
     assert!(
         (coasting[0] - still[0]).abs() < 1e-5,
         "retained stale thrust {coasting:?}"
+    );
+}
+
+// Continue the same two-tick transport sequence. A submerged shaft
+// admits the attached bow, a hold leaves it alone, and losing the
+// shaft on the next step frees the contact lanes.
+fn bow_cadence(f: &mut Fixture) {
+    use thrum_water::foam::{Hull, Propeller};
+    let contacts = f.contacts.clone().expect("driven hull fixture");
+    let hull = Hull {
+        place: [0., 0.],
+        forward: [1., 0.],
+        extent: [2., 0.8],
+        velocity: [4., 0.],
+        drag_power: 24_000.,
+    };
+    let shaft = Propeller {
+        thrust: [6_000., 0.],
+        depth: 0.4,
+    };
+    // Inspect the submitted parcel tail by tag. Its offset depends on
+    // both the shore profile and the crest particle budget.
+    let attached = |f: &Fixture| {
+        let (w, cells) = f.foam();
+        let beyond = 4 * (w.side as usize).pow(2) + 2;
+        cells[beyond..]
+            .windows(2)
+            .filter(|pair| (512.0..544.0).contains(&pair[1][3]))
+            .map(|pair| (pair[0], pair[1]))
+            .collect::<Vec<_>>()
+    };
+    // Clear the earlier impulse before testing kinetic head in still water.
+    f.timeline(2);
+    f.draw(14);
+    contacts.post_with_propellers(16, [(hull, Some(shaft))]);
+    f.draw(16);
+    let joined = attached(f);
+    assert_eq!(joined.len(), 32);
+    // Flat water at rest. The two sides kick outwards, meet at the
+    // stem and cannot gain kinetic energy in the frame of the hull.
+    for &[(a, left), (b, right)] in joined.as_chunks::<2>().0 {
+        assert!((a[0] - b[0]).abs() < 1e-5 && (a[2] + b[2]).abs() < 1e-5);
+        assert!(a[1].abs() < 1e-5 && b[1].abs() < 1e-5);
+        assert!(left[1] <= 0. && right[1] >= 0.);
+        for [x, z, rise, _] in [left, right] {
+            assert!(rise >= 0. && x * x + z * z + rise * rise <= 16.001);
+        }
+    }
+    assert!(joined[0].0[2].abs() < 1e-5 && joined[0].1[2] > 1.);
+    assert!(joined[30].1[2].abs() < 1e-5);
+    contacts.post_with_propellers(17, [(hull, Some(shaft))]);
+    f.draw(17);
+    assert_eq!(attached(f), joined, "held film emitted new water");
+    contacts.post(18, [hull]);
+    f.draw(18);
+    assert!(
+        attached(f).is_empty(),
+        "unpowered hull kept an attached sheet"
     );
 }
 

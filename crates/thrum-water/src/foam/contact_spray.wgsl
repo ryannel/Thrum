@@ -15,6 +15,7 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
     var seed=0.0;
     let hit=source>=HULL_LIMIT;
     var stern=false;
+    var sheet=false;
     if hit {
         let i=source-HULL_LIMIT;
         if i>=u32(foam_settings.hold.w) { return; }
@@ -39,7 +40,11 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         if hull.extent_rate.z<=0.0 {return;}
         let old=foam_stocks.spray[slot];
         let age=now-old.origin_time.w;
-        if old.drift_cover_seed.z>0.0 && age>=0.0 && age<spray_life(old.drift_cover_seed.w) {return;}
+        sheet = lane < 2u * BOW_STATIONS && hull.extent_rate.w > 0.0;
+        if sheet || old.drift_cover_seed.w >= BOW_CODE {
+            // A dry or missing neighbour must break the sheet this step.
+            foam_stocks.spray[slot] = SprayParcel(vec4(0.), vec4(0.));
+        } else if old.drift_cover_seed.z>0.0 && age>=0.0 && age<spray_life(old.drift_cover_seed.w) {return;}
         seed=noise_hash(vec2(f32(source*FAN_COUNT+lane),floor(60.0*now)));
         // Sample both bow quarters. Sliding across the local normal in a
         // turn transfers flow to the loaded side automatically.
@@ -53,7 +58,11 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         stern=lane>=48u;
         point=origin+axis*(n.x*half_size.x)+side*(n.y*half_size.y);
         normal=normalize(axis*(n.x*half_size.y)+side*(n.y*half_size.x));
-        if stern {
+        if sheet {
+            let bow = bow_section(hull, lane);
+            point = bow.point;
+            normal = bow.normal;
+        } else if stern {
             point=origin-axis*half_size.x+side*(half_size.y*seed);
             normal=normalize(-axis+side*(0.24+seed));
         }
@@ -65,7 +74,7 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
     let current=row.row.water.yz;
     let depth=select(1e30,row.row.water.x-row.bed,row.has_bed);
     let gains=limit_gains(row.row.gains,depth,water.heights,map.swash.x,map.origin_spacing_margin.w);
-    let dt=foam_settings.camera.z;
+    let dt=select(foam_settings.camera.z, 0.0, sheet);
     let wave=foam_column(point,gains,dt,current,map_wave_track(point,row.body,current));
     let wake=wake_at(point,dt);
     let level=row.row.water.x+wave.displacement.y+wake.x;
@@ -79,6 +88,32 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         let tag=192.0+key;
         let base=vec3(point.x,level-min(wake.x,0.0),point.y);
         foam_stocks.spray[slot]=SprayParcel(vec4(base,start),vec4(radius,kick,opacity,tag));
+        return;
+    }
+    if sheet {
+        // Keep tangential through-flow in the moving frame. Only the
+        // inward normal component can be redirected out and up. Scale
+        // it down when the reported dissipation cannot process a stream
+        // one beam wide and one hub depth deep at the approach speed.
+        let hull = foam_settings.hulls[source];
+        let relative = hull_velocity - flow;
+        let incoming = max(0., dot(relative, normal));
+        let power = 1000. * hull.extent_rate.y * hull.extent_rate.w * pow(length(relative), 3.);
+        let load = sqrt(min(1., hull.extent_rate.z / max(0.1, power)));
+        let head = load * incoming;
+        let tangent = incoming * normal - relative;
+        // Two travelling ripples in the direction of ejection, on
+        // gravity time at the beam scale. Rotation preserves energy.
+        let phase = now * sqrt(9.81 / hull.extent_rate.y);
+        let seed_angle = 6.2831853 * noise_hash(vec2(f32(lane), 43.));
+        let across = 0.23 + 0.15 * sin(2.2 * phase + seed_angle)
+            + 0.07 * sin(5.5 * phase - 2. * seed_angle);
+        let run = tangent + normal * (head * across);
+        let lift = head * sqrt(1. - across * across);
+        let rise = max(0., lift + clamp(wave.velocity.y + wake.w, -lift, lift));
+        let id = f32(source * FAN_COUNT + lane);
+        foam_stocks.spray[slot] = SprayParcel(vec4(point.x, level, point.y, start),
+            vec4(run, rise, BOW_CODE + id));
         return;
     }
     var drift=flow;
