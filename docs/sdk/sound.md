@@ -6,7 +6,7 @@ with the rest of the game's art.
 
 ## Add sounds and music
 
-Save a `.wav` or an `.ogg` anywhere under `assets/`. `thrum run` or `thrum shot` cooks it and writes a
+Save a `.wav` or an `.ogg` anywhere under `assets/`. `thrum run` or `thrum shot frame.png` cooks it and writes a
 constant into `src/art.rs`, so `assets/sounds/hit.wav` becomes `art::sounds::HIT`. `thrum check` only
 checks that `src/art.rs` is current, and refuses with T0612 until one of them has run.
 

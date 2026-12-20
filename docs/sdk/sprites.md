@@ -30,7 +30,7 @@ fn ship() -> impl Spawn {
 ```
 
 Keep images and sheet descriptions under `assets/` and let the tool update
-`src/art.rs`. `thrum run` and `thrum shot`, which starts the game with no window, both cook new or
+`src/art.rs`. `thrum run` and `thrum shot frame.png`, which starts the game with no window, both cook new or
 changed art and update `src/art.rs`. `thrum check` never writes `src/art.rs`: it refuses with T0612
 while the file is older than the assets, so run one of the others first.
 
