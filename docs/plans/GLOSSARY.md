@@ -1989,3 +1989,15 @@ gamepad. Several local seats share one screen. Defined in
 - **Source** — the field's terms (Unreal's local player; Unity's player input by device).
 
 Proposed: the planner chose "local seat" over "local player", since a `Player` already names one stay in a seat.
+
+### Pause hold
+
+One player's part in keeping a game paused: their pausing modal is open on their screen. The world keeps
+every hold, and a match stays paused while any player has one. Only the modal's closing, or its player
+leaving, lets a hold go. It is apart from the pause switch, which `Pause::on()` and `off()` work and any
+player who may pause may turn off. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#a-match-stays-paused-while-any-screen-holds-it-wp114).
+
+- **Source** — the field's term (Unreal's pausers, each of which says whether it may be cleared).
+
+Proposed: the planner chose "hold" over "pauser", since the player is already named by `Player`.

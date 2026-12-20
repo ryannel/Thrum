@@ -1169,6 +1169,10 @@ so.
 - **Whether the game is paused, and by whom, is world state**, and asking for a pause and ending one are input
   admitted at a tick. Alone the one player may always pause. In a match it is the game's choice:
   `Multiplayer::players(..).pause(Pausing::Nobody)`, the default, `Host` or `Anyone`.
+- **The world keeps who holds the pause, and the game is paused while anyone does**
+  ([pause holds](#a-match-stays-paused-while-any-screen-holds-it-wp114), planned 20 December 2026). A
+  pausing modal is its own player's hold, which only its closing lets go. `Pause::on()` and `off()` work
+  one switch that any player who may pause may turn off.
 - **While paused, ticks still commit and the game's clock stands.** Two counts are kept apart. **The
   committed tick** is the engine's: it counts every tick the world commits, paused or not, a match is
   numbered by it, and the world's digest covers it. **The game's tick** is what `Tick` gives a rule: world
@@ -1207,8 +1211,9 @@ so.
   talk whose box holds the pause.
 - **A press made while the presser's own screen shows the pause is never read as play**, and one made in play
   is read once ([section 5](#5-players-actions-and-control)).
-- `ui.modal(..).pausing()` asks for the pause while the modal is open, where this player may pause, and is an
-  ordinary modal where they may not. `scene.unpausable()` is for a scene where a pause makes no sense.
+- `ui.modal(..).pausing()` holds the pause for its player while the modal is open, where this player may
+  pause, and is an ordinary modal where they may not. Two players' modals are two holds, and the game runs
+  again when the last closes. `scene.unpausable()` is for a scene where a pause makes no sense.
 
 **Names:** a scene's and a phase's lines in [R1](#r1-describing-a-game); `Timer`, `Cooldown` and `PhaseClock` in [R2](#r2-what-world-state-holds); `Scenes`, `Phase` and `PhaseMut`
 in [R3](#r3-what-a-rule-may-take); `Pause` and `Request` in [R4](#r4-what-a-frame-function-may-take).
@@ -2153,7 +2158,9 @@ panel, the Chrome page and parameter files work as they do today, and the profil
   *Start* are input at a tick and world state. *Play alone* is the same lobby with no session.
   `scenes.go_to(Lobby)` returns everyone to it. The host's panel is a frame function of the lobby, so it
   reads content to list what there is to pick. What the host chose stays a game resource, so every later
-  round and a rematch read the same plan with nothing copied from scene to scene.
+  round and a rematch read the same plan with nothing copied from scene to scene. A game gives the lobby's
+  screen a backdrop, title art and music by [describing `Scene<Lobby>`](#a-game-dresses-the-standard-lobby-wp116)
+  (planned 20 December 2026).
 - **The standard lobby continues a saved run.** `Lobby::standard().continues::<T>(slot)` shows the host
   *Continue*, beside *Start*, where that slot on the host's machine holds a save of the match's. *Start*
   enters a scene afresh. *Continue* enters one with
@@ -2497,6 +2504,7 @@ fn run_and_jump(hero: &mut Hero, at: &mut Transform2d, body: &Collider2d, contro
 Multiplayer:  Multiplayer::players(1..=4)  .pause(Pausing::Nobody | Host | Anyone)  .grace(seconds(30))
               .service(url)  .page(url)   // hosted play: where matches are found, and where the web build is served
 Lobby:        Lobby::standard()      // alone, host or join by a link, a paste or a launch argument; who is here; why a match closed
+              .title("Emberline")    // the heading in place of "Lobby"; "" shows none (WP116)
               .ready_up()            // a ready mark each player sets for themselves
               .host_panel(pick_arena)                       // each change is sent as the host's command
               .starts(Arena) | .starts_with(arena_from)     // asked at the tick *Start* is admitted
@@ -2815,6 +2823,8 @@ Request:      scene(Level { def }), which takes .restoring::<T>(slot);  quit()
 MyOffer<T>:   open() -> Option<Pending<T>>, an owned copy, so `choose` may be called while its choices are walked;
               choose(value);  status() -> Waiting | Sending | Taken
 Pause:        on(),  off(),  toggle(),  is_on() -> bool,  by() -> Option<Player>
+              // on, off and toggle work the switch; is_on() is true while the switch is on or a pausing modal is
+              // open on any screen; by() is who switched it on, or else whose modal has held it longest (WP114)
 Saves:        save::<T>(slot),  can_save::<T>() -> bool,  peek::<T>(slot) -> Loaded<&T>,
               status(slot) -> SaveStatus,  delete(slot),  slots()
 Loaded<T>:    Loading | Missing | Ready(T) | Newer { version } | Failed(reason)
@@ -4372,7 +4382,7 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **A tile with a shape smaller than its cell** | After the first release | 5 | `Tileset::new(art::TILES).solid('^', SPIKES).shaped(TileShape::rect(1.0, 0.4).at_bottom()).solid('/', TERRAIN).shaped(TileShape::slope(Side::Right))` | The shape is said on the glyph's own line of the scene's `Tileset`, after `.solid` or `.one_way`, beside its layer: it is what the glyph means, so it is part of the rule-set identity and never the sheet's, and `.drawn_with` changes no collision. It is built into the level's fixed collision from the recipe with every other tile. So `Level2d::move_shape`, `ray`, `touching` and `solid_at`, and a space's rays, sweeps and moves, meet the shape with no new call, and a match runs it ahead. A glyph with no `.shaped` fills its cell, as today |
 | **A mode beside a scene's phase** | In the core already, with no new name | — | `scene.rules(get_up.when(fallen))`, with the mode an enum in a resource, or in a component where each character has its own, beside its `Timer` | A scene keeps one phase machine ([section 4](#4-scenes-phases-time-and-pause)), so the tick's one transition and `Tick::in_phase()` keep one meaning. A second machine in a scene is not offered: it would need a rule for which request stands that the core does not have |
 | **Lobby choices for every player** | After the first release | 5 | `Lobby::standard().player_panel(pick_calling).starts_with(night_from)`, with `fn pick_calling(ui: &mut Ui, mine: &mut Calling, ..)`, taking any read-only frame parameter after the two as the host's panel does, and `fn night_from(&Setup, &PerPlayer<Calling>) -> Night` | A player's choice is world state, changed by their own command, and stays a game resource, `PerPlayer<Calling>`, as the host's setup does, so a later scene and a late joiner's spawn function read it. A test sets one with `peer(p).set_choice(value)` |
-| **A lobby with the game's own rules and frame functions** | After the first release | 5 | `Game::scene(camp)`, with `fn camp(scene: &mut Scene<Lobby>)`, which adds `scene.rules(buy_boon)` and `scene.each_frame(shop)` | The lobby is an ordinary scene, so a function may describe it further. Its rules run after the lobby's own, in the order written. The standard screen keeps the centre, and the game's frame functions take the other places. Until then a game that wants a shop in its lobby builds its own with `Session` |
+| **A lobby with the game's own rules and frame functions** | Its screen (frame functions, backdrop, camera) planned on 20 December 2026 as [WP116](#a-game-dresses-the-standard-lobby-wp116); its rules after the first release | 5 | `Game::scene(camp)`, with `fn camp(scene: &mut Scene<Lobby>)`, which adds `scene.rules(buy_boon)` and `scene.each_frame(shop)` | The lobby is an ordinary scene, so a function may describe it further. Its rules run after the lobby's own, in the order written. The standard screen keeps the centre, and the game's frame functions take the other places. Until then a game that wants a shop in its lobby builds its own with `Session` |
 | **A character's own children in its control function** | After the first release, with depth 2 | 5, 1 | `scene.players().spawn(hero).control(roam).predicts_children()`, and in `roam` a `Query` asked `under(me)` | The character's children and parts join the set its player's machine runs ahead, bounded and compared whole as [depth 2](#predicted-projectiles-and-contact)'s is, and a query `under` the character moves up to the table's first row. Until then a control function that must know what its character carries reads a component a rule keeps on the character |
 | **Events from inside `par_each`** | After the first release | 1 | `foes.par_each_emit(&mut tells, \|(foe, at), out\| if foe.winds_up() { out.send(WoundUp { at: at.position }) })` | Each worker keeps its own events and they are joined in the query's order, so the result is the serial loop's. Until then the loop writes a component and a later rule sends the event |
 | **A timeline inside a phase** | After the first release | 5 | `scene.phase(Stage::Night).at(seconds(90), ring_of_shades).at(seconds(300), call_the_bell)` | Each runs once, in the block's place in the written order, and a phase resumed past one does not run it again. A timeline from a content file stays a rule with a cursor |
@@ -5287,7 +5297,8 @@ same connection the tools page uses, so a person watching sees what the agent do
 **With no window, the session is the game run offscreen**, which is what [`thrum shot`](#the-tool) starts,
 kept running. It is `run()` with [T2 capture](../T2-CAPTURE/DESIGN.md)'s offscreen target where the window
 would be: the same world, rules, frame functions, extraction and renderer, built with `dev` and joined to
-the tool by the dev link, with no display and no clock. It is not `game().test()`, which has no device and
+the tool by the dev link, with no display and no clock but
+[the ticks it is told to run](#with-no-window-the-screens-clock-is-the-ticks-run-wp115). It is not `game().test()`, which has no device and
 so nothing to submit. It starts paused, and time moves only as the link says: a step runs that many ticks,
 and a resume runs as fast as it will go. An edit made while it stands paused is in the world, and in the
 next picture, once [the paused tick that admits it](#the-dev-link) has committed, with no tick of the
@@ -9924,8 +9935,8 @@ story-led platformer "Last Light at Gull Point" (S below), the systems game "Wat
 game "Emberline" (E). [The first batch](#what-the-story-led-2d-game-asked-for-wp99-to-wp102) answered S1 to
 S5. This is the rest, under the same words of the owner: decide engine or game by what Godot, Unity, Unreal
 and Bevy do. S, W and E numbers are the entries of each game's `ENGINE-FEEDBACK.md`: S2's addendum and S6 to
-S17, W1 to W11, and E1 to E14. E15 to E17 of the swarm game's file were not in the task and
-are not weighed here.
+S17, W1 to W11, and E1 to E14. E15 to E17 of the swarm game's file came later and are
+[weighed below](#what-the-swarm-game-asked-next-wp114-to-wp116).
 
 ### Bugs: the engine does not do what this design says
 
@@ -10149,3 +10160,150 @@ What is proposed, for WP112 to try in two small programs before anything is buil
   inside an online match are not built.
 
 WP113 gets its items from a planner once WP112's friction is in the log.
+
+## What the swarm game asked next (WP114 to WP116)
+
+20 December 2026. The swarm game "Emberline", still pinned at `08d8d3124`, added E15 to E17 to its
+`ENGINE-FEEDBACK.md` after [the second batch](#what-the-three-demo-games-asked-for-wp103-to-wp113) was
+planned. They are weighed here under the same words of the owner: decide engine or game by what Godot,
+Unity, Unreal and Bevy do.
+
+### Engine or game, for E15 to E17
+
+| Entry | Asked | Godot 4 | Unity | Unreal | Bevy | The call |
+|---|---|---|---|---|---|---|
+| E16 | A match stays paused while every friend picks a gift card, and plays on when the last has picked. Met: the match stood still for good | `SceneTree.paused` is one flag on one machine and is not sent to peers; a game counts who is choosing | `Time.timeScale` is local, and Netcode has no pause; the same | `AGameModeBase::SetPause` keeps a list of pausers, each with a delegate that says whether it may be cleared, and the game runs when the list is empty | `Time<Virtual>::pause()` is local, and Bevy ships no networking | **Engine, and a bug.** In three of the four a pause is not shared, so a game that shares one counts its holders itself. In Thrum the pause is world state admitted at a tick ([section 4](#4-scenes-phases-time-and-pause)), and a screen reaches it only through the engine's own request, so only the engine can count. Unreal, the one that shares a pause, keeps the holders. [Section 4](#4-scenes-phases-time-and-pause) already promises "a pause is one thing, alone and in a match", and `.pausing()` did not keep it. WP114 |
+| E15 | A picture taken through `thrum mcp` after paused steps shows what a player would see. Met: every `.lasting` sprite and burst of the stepped ticks at once | `--fixed-fps` and Movie Maker mode give each frame a fixed step of time, whatever the wall clock | `Time.captureFramerate` gives each frame the same `deltaTime` | `-UseFixedTimeStep` and `FApp::SetFixedDeltaTime` | `TimeUpdateStrategy::ManualDuration` | **Engine.** All four give a run with no display its frame time from its steps. The screen's clock is the SDK's, and a game cannot move it. [The session with no window](#an-agents-connection) said "no clock" and never said what the screen's clock reads. WP115 |
+| E17 | The standard lobby as the game's title screen: a backdrop, title art and music behind *Play alone*, *Host* and *Join* | No lobby is shipped: the first menu is a scene of the game's, with a `Theme` | No lobby screen is shipped: the Lobby and Relay samples are ordinary scenes a game decorates | The front end is a map and UMG widgets of the game's own, as Lyra's is | A state and interface systems of the game's own | **Engine**, for letting the game's description reach the lobby's screen. In all four the first screen is the game's own scene, so dressing it needs nothing. Thrum's standard lobby is the engine's scene (hosting, joining, invite codes and [nine refusals](#hosted-play-and-invite-codes)), and a game that rebuilds all of that from `Session` to put a picture behind a menu pays for the engine's choice. [The smaller entries](#smaller-entries) already gave the call's shape, `fn camp(scene: &mut Scene<Lobby>)`, for after the first release. **Game** for the art, the music and what moves. WP116 |
+| E17 | A second description of one scene type is ignored without a word | — | — | — | Adding one plugin twice panics and names it | **A bug.** `Description::scene` keeps every description and a scene is found by its first. Refused when the game starts. WP116 |
+
+### Where the three stand in the queue
+
+Bugs first, as [the second batch](#the-order) placed its own. WP114 stands straight after WP103, which is
+being built: the swarm game called E16 high, and it froze a co-op night. WP115 stands after WP105, with the
+other traps of the tool, because it misleads an agent that judges a look from a picture. WP116 stands after
+WP102, ahead of WP107. No other work package or item changed.
+
+Each is proved as an outside game meets it: a game made with `thrum new` outside the checkout, the public
+API alone, and the book.
+
+### What the owner can overturn in the third batch
+
+- `Pause::off()` does not end the hold of a pausing modal on another player's screen, or on one's own.
+  Any player who may pause may still end a pause made with `Pause::on()`, as now
+  ([pause holds](#a-match-stays-paused-while-any-screen-holds-it-wp114)).
+- A player who is away, or has left, no longer holds the pause. The match does not wait out their grace.
+- A game describes the lobby's screen and not its world: rules, spawns and resources in a lobby description
+  are refused, and stay [after the first release](#smaller-entries)
+  ([the dressed lobby](#a-game-dresses-the-standard-lobby-wp116)).
+- The screen's clock follows the ticks only where there is no window. A paused game in a window that is
+  stepped keeps its display's clock
+  ([the clock](#with-no-window-the-screens-clock-is-the-ticks-run-wp115)).
+
+### A match stays paused while any screen holds it (WP114)
+
+At `08d8d3124`, and unchanged at `9e0170448`, the world keeps one `by` for the pause. Read in the code, with
+the functions named so a builder finds them:
+
+- A screen sends only a change of its own wish (`apply_screen_interface` in
+  `crates/thrum/src/game/screen.rs`).
+- The host admits a request only where it differs from the pause as it stands (where
+  `crates/thrum/src/game/multiplayer.rs` reads `admitted_pause`). So a second player's request under a pause is dropped, and the
+  first modal to close resumes the match under the other player's open cards. A request that follows
+  another closely is compared with a pause the earlier one has not yet changed.
+- A guest's request that has not been sent is cleared when its match screen is reset
+  (`reset_match_screen`), and the screen is not asked again.
+
+The planner did not reproduce the freeze E16 reports, and none of the three alone explains why
+`TestGame::unpause` did not end it. **WP114's builder starts by reproducing it**, from the entry's repro in
+`/Users/ryannel/Workspace/thrum-demos/swarm-redux` (read it, change nothing there), and writes the cause in
+the log. What follows is right whatever the cause, because it is what two screens' modals must mean.
+
+- **The world keeps who holds the pause.** Its pause record holds the switch, with who turned it on, and
+  the modal holds: each player whose pausing modal is open, in the order they took hold. The game is
+  paused while the switch is on or any player holds. The record is world state as the pause is now:
+  digested, rewound, saved and sent to a late joiner.
+- **A request says only its sender's own part**: my modal holds, my modal has let go, the switch on, the
+  switch off. The host applies each admitted request to the record as it stands, in the order admitted,
+  and compares none with whether the game is paused. So two screens' requests cannot undo each other, and
+  one that says what the record already says changes nothing.
+- **A hold follows its screen's modal.** It stands from the tick that admits the modal's opening to the
+  tick that admits its closing. A screen compares what its picture shows with the world's record of its
+  own player's hold and asks again while they differ, so a request lost to a reset or a reconnect is made
+  good. How often it asks is the builder's.
+- **A hold ends without its screen** when its player leaves, is away or is replaced by a bot, and when a
+  scene request lands, which ends the switch and every hold as it ends the pause now. A modal still open
+  in the new scene, or on the screen of a player who comes back, holds again.
+- **The switch is what `Pause` works**: `on()`, `off()` and `toggle()` in a frame function,
+  `TestGame::pause()` and `unpause()`, and the dev link's pause and resume. Any player who may pause may
+  turn it off, as now. Turning it off lets no modal go: the game stays paused until the last pausing modal
+  closes. This is Unreal's list of pausers, where each says whether it may be cleared. The dev link's step
+  runs its ticks whatever holds the pause, as now.
+- `Pause::is_on()` is true while the game is paused. `Pause::by()` is who turned the switch on, or else the
+  player whose modal has held longest, so a player who has picked can be shown who the match waits for.
+- **Who may** is unchanged: `Pausing::Nobody`, `Host` or `Anyone` in a match, and always alone. A pausing
+  modal on the screen of a player who may not pause holds nothing.
+- **A modal shown because the game is paused must not say `.pausing()`**: it would hold the pause it
+  shows, on every screen. A pause menu keeps whether it is open in a `Screen<bool>`, as
+  [the book's](../../sdk/interface.md) does, or shows an ordinary modal while `pause.is_on()`. The book
+  says so.
+- **Older recordings and saves keep their meaning.** One made before this change holds one pause with one
+  player: it is read as the switch, turned on by that player. Its recording replays to the digests it
+  holds, so a record with no modal hold digests as the old record did.
+- **A build from before this change does not play with one after.** What a pause request means on the
+  wire changes, so the identity that already refuses two different builds at the join differs between them.
+- No rule reads a hold, and nothing else of [section 4](#4-scenes-phases-time-and-pause) changes: what a
+  paused tick admits, the two counts and a save under a pause are as they are.
+
+### With no window, the screen's clock is the ticks run (WP115)
+
+At `08d8d3124` a picture's time is the display's time since the picture before it. The session with no
+window has no display, so its screen's clock stood still however many ticks were stepped. Everything the
+SDK plays out on that clock stood with it: a sprite, a light or a shape drawn `.lasting(..)`, a burst, a
+flash, a clip `play` started, a shake. Each burst of 600 stepped ticks was still in the picture, and
+`Frame::dt()` read zero.
+
+- **Each tick the session runs moves the screen's clock on by one tick's length**, whether a step ran it,
+  `picture`'s `step`, or a resume. The scene's frame functions run once for that tick with that `dt()`, as
+  on a display that shows every tick, and no picture is submitted for them
+  ([a replay before its tick](#a-whole-games-recording-replays-and-traces-wp104) runs the screen the same
+  way).
+- **So a picture shows what a player watching would see at that tick.** A thing drawn `.lasting(d)` is in
+  the pictures of the `d` of stepped time after it is first drawn, and in none after.
+- **While the session stands, nothing on the screen moves.** A picture asked for with no tick run since
+  the last has a `dt()` of zero, and the two are equal pixel for pixel.
+- This is the run `thrum shot` starts, so a shot of a later tick is drawn by the same rule.
+- A session with a window keeps its display's clock, and a step there is as it was. Nothing of the world
+  changes: a rule cannot read the screen's clock and no digest depends on it.
+- [The agent's chapter](../../sdk/agent.md) says how the screen's clock moves with no window.
+
+### A game dresses the standard lobby (WP116)
+
+At `08d8d3124` `Game::lobby` registers its own description of `Scene<Lobby>`. A game's description of the
+same type is kept and never found, so the game built, `thrum check` passed, and the lobby showed nothing of
+the game's.
+
+- **A game describes the lobby's screen, and the standard lobby keeps the lobby's work.** With
+  `.lobby(Lobby::standard()..)`, one `Game::scene(title)` with `fn title(scene: &mut Scene<Lobby>)` is
+  merged into the standard description. It may hold the lines that describe a screen and touch no world
+  state: `camera`, `background`, `music`, `shader` and `each_frame` as built today, `backdrop`
+  ([WP102](#backdrop-layers-wp102)) and `lighting` (`RENDER-2D` WP13), which are built before WP116, and
+  any line of that kind built later. They hold on every machine's screen whenever the lobby is the scene,
+  on entering it first and on `scenes.go_to(Lobby)`.
+- **The game's frame functions run after the standard screen's**, in the order written. The standard
+  screen keeps the centre of the interface. The game draws the world's picture behind it with `Draw2d`, sets
+  `Screen<Music>`, and uses the interface's other places.
+- **`Lobby::standard().title(text)`** is the heading the standard screen shows where it said "Lobby", in
+  each of its four states: before a session, joining, in a match and closed with a reason. `.title("")`
+  shows no heading, for a game whose title is art.
+- **A line that describes the world or its input is refused when the game starts**: `rules`, `on_enter`,
+  `on_exit`, a `players()` line's `spawn` or `control`, `resource`, `phases` or `phase`, `accepts`,
+  `deals`, `space2d`, `tiles` and `input_context`, and any line of that kind built later. One message
+  with a code names the line, says the standard lobby keeps the lobby's world, and says a game that needs
+  more builds its lobby from `Session`. [Rules in the lobby](#smaller-entries) stay after the first
+  release.
+- **A second description of one scene type is refused when the game starts**, with one message that has a
+  code and names the type. That holds for every scene type, and for a second description of the lobby
+  beside the game's first. `thrum check` reports both refusals, as it reports every startup check.
+- The controls keep their looks: [themes for controls](../GAME-UI/DESIGN.md#what-the-three-demo-games-asked-for-wp7-to-wp9)
+  are not built. Nothing of the world changes: a dressed lobby's digest is the plain lobby's.

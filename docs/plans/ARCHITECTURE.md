@@ -4692,8 +4692,8 @@ product and the frame rows `RENDER-2D` already provides, and change none of them
 Added 20 December 2026, on the same words of the owner. All three demo games are pinned at `08d8d3124`: the
 story-led platformer (S), the systems game "Waterbearer" (W) and the swarm game "Emberline" (E). This batch
 is S2's addendum and S6 to S17, W1 to W11, and E1 to E14. Each owning design gives the call beside what
-Godot, Unity, Unreal and Bevy do. No module is new. E15 to E17 of the swarm game's file were not in the
-task and are not weighed.
+Godot, Unity, Unreal and Bevy do. No module is new. E15 to E17 of the swarm game's file came later and are
+[the third batch](#the-third-batch-from-the-swarm-game).
 
 | Entries | The request | The call | Answered by |
 |---|---|---|---|
@@ -4742,6 +4742,24 @@ module changes, and a game that uses none of it builds and submits what it did.
 | **Styled text, images and fonts in `Ui`; text in the world** | `GAME-UI` → `GAME-SDK`'s `Ui` and `Draw2d` | [GAME-UI](GAME-UI/DESIGN.md#what-the-three-demo-games-asked-for-wp7-to-wp9) |
 | **Drawn shapes and particle effects**, as frame rows of the one draw | `RENDER-2D` → `GAME-SDK`'s `Draw2d` | [RENDER-2D](RENDER-2D/DESIGN.md#12-drawn-shapes) |
 | **Rigid bodies in 2D** (parked): a step over the profile number, contacts as world state, contact events | `SIM-2D` → `GAME-SDK` | [SIM-2D](SIM-2D/DESIGN.md#rigid-bodies-in-2d-wp10-to-wp13) |
+
+### The third batch, from the swarm game
+
+Added 20 December 2026, on the same words of the owner. The swarm game "Emberline", still pinned at
+`08d8d3124`, added E15 to E17 after the second batch was planned. All three are `GAME-SDK`'s:
+[its design](GAME-SDK/DESIGN.md#what-the-swarm-game-asked-next-wp114-to-wp116) gives each call beside
+what Godot, Unity, Unreal and Bevy do. No module is new, no interface between modules changes and no seam
+ruling is needed: the pause, the screen's clock and the standard lobby are all inside `crates/thrum`.
+
+| Entry | The request | The call | Answered by |
+|---|---|---|---|
+| E16 | A match stays paused while every player's pausing modal is open, and plays on when the last closes. Met: the match stood still for good | **Engine, and a bug.** The pause is world state only the engine writes, so only the engine can count who holds it. Unreal, the one of the four that shares a pause, keeps a list of pausers | `GAME-SDK` WP114 |
+| E15 | A picture taken through `thrum mcp` after paused steps shows what a player would see, with no pile of lasting sprites | **Engine.** All four give a run with no display its frame time from its steps | `GAME-SDK` WP115 |
+| E17 | A backdrop, title art and music behind the standard lobby | **Engine**, for letting a game's description reach the lobby's screen: in all four the first screen is the game's own scene. **Game** for the art and music. Rules in the lobby stay after the first release | `GAME-SDK` WP116 |
+| E17 | A second description of one scene type is ignored without a word | **A bug.** Refused when the game starts | `GAME-SDK` WP116 |
+
+**Order.** WP114 stands straight after WP103, which is being built. WP115 follows WP105 and WP116 follows
+WP102. No running work package's items changed.
 
 ## Owner decisions
 
@@ -5731,3 +5749,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-19 `DEAD-TOOLS` gained WP7, the maturity ledger compacted to one row for each capability, from the owner's answer to the lead that day, "Yes, compact it." [Ruling 19 of track 6](#seam-rulings-for-track-6) and one row of [its interfaces](#interfaces-track-6) say what every module's landing writes to the ledger from then on. No other module's design or item changed: the ten open items that ask something of the ledger are read as the ruling says.
 - 2026-12-19 Added [track 13](#track-13-what-the-story-led-2d-game-asked-for) from the lead's task on the story-led 2D game's first five engine requests, with the owner's words: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." All five are engine work, each with a part left to the game. `RENDER-2D` gains WP12 to WP15 (2D light, and values for a game's shader) with rulings 5 and 6; `GAME-SDK` gains WP99 and WP100 after WP85 (the camera rig, packed sheets) and WP101 and WP102 after WP47 (a whole-screen fill, backdrop layers), with ruling 21 of track 8 for `GAME-UI`'s fill. No module is new, and no item of a running or Done work package changed.
 - 2026-12-20 Added [the second batch](#the-second-batch-from-all-three-games) to track 13 from the lead's task on what the three demo games asked, with the owner's words: "be careful to assess each feature request and test to see if it belongs in the Thrum engine. Test this against whether it belongs in the game or in the engine, use leading game engines as your reference for how to decide and lean on a planner to help you make the call." `GAME-SDK` gains three bug fixes ahead of everything else it has not started (WP103 to WP105), WP106 to WP112 and a heading for WP113, an item on WP99 for zoom and an offset, and WP56 rewritten to draw a level by the cells in view. `GAME-UI` gains WP7 to WP9 (styled text, images and fonts, text in the world) under its ruling 6, `RENDER-2D` WP16 and WP17 (shapes, particle effects) under its ruling 7, and `SIM-2D` WP10 to WP13 (2D rigid bodies), parked because the owner's O4 keeps rigid bodies out of the first release. No module is new, and no item of a running or Done work package changed.
+- 2026-12-20 Added [the third batch](#the-third-batch-from-the-swarm-game) to track 13 from the lead's task on the swarm game's E15 to E17, under the owner's words of 19 December quoted in the entries above. All three are `GAME-SDK`'s: WP114 (a match stays paused while any player's pausing modal is open; a bug, placed straight after the running WP103), WP115 (with no window the screen's clock is the ticks run) and WP116 (a game dresses the standard lobby, and a second description of one scene type is refused). No module, interface or seam ruling changed.

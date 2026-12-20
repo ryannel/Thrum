@@ -2365,6 +2365,37 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP114",
+      "name": "A match stays paused while any player's pausing modal is open, and plays on when the last one closes",
+      "status": "not_started",
+      "quality_bar": "Vampire Survivors' online co-op, which holds the level-up pause until every player has picked, and Unreal's list of pausers, where the game runs again when the list is empty. The swarm game's ENGINE-FEEDBACK E16 says what was met: a two-player night stood still for good after the first gift.",
+      "items": [
+        {
+          "id": "WP114.1",
+          "statement": "With no window, at 60 ticks a second, in games written against thrum's public API with Multiplayer::players(1..=4).pause(Pausing::Anyone), an offer to each player shown as a pausing modal and an award rule marked even_when_paused, in a TestMatch whose guests join over Link::delayed(seconds(0.06)). (1) Host and guest each choose in the picture that first shows their cards: each choice is awarded once, the game's tick moves on within 30 committed ticks of the later award, and the match plays three more hands the same way with digests agreeing. (2) The guest chooses two seconds after the host: the game's tick stands on both machines for those two seconds, Pause::by() on each screen is the host while the host's modal is open and the guest once only the guest's is, and the game's tick moves on within 30 committed ticks of the guest's award. (3) The same with the host the later one. (4) With three players who choose half a second apart, the game's tick stands until the third has chosen. (5) While the guest's modal is open, Pause::off() from the host's frame function and TestGame::unpause on the host leave the match paused, and it plays once the modal closes. (6) With no modal open, one player's Pause::on() pauses the match and the other player's Pause::off() resumes it. (7) A guest disconnected with their modal open: the game's tick moves on within 30 committed ticks of the roster showing them away; reconnected inside the grace with the modal still open, the match is paused again until they choose. (8) With Pausing::Host, a guest's pausing modal pauses nothing and the host's does. (9) Alone, with a pausing modal open, Pause::off() and TestGame::unpause leave the game paused, and it runs once the modal closes. (10) The recordings of (1) and (2) replay to the run's digest at every committed tick. (11) A recording and a save kept from the revision before this change, of a game alone that paused once with a pausing modal and once with Pause::on(), replay to the digests the recording holds and load paused as saved. Guard: tests of the SDK that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/pause_holds/)' --no-tests=fail",
+          "ask": "Read how a pause is asked for, admitted and kept in crates/thrum. 1. Is who holds the pause kept in one record of world state that is digested, saved and sent to a late joiner, with no second copy on the host or a screen that decides whether the game is paused? 2. Is each admitted request applied to that record as it stands, with none dropped because the game was or was not already paused? 3. Does a build from before this change fail to join a match of one after it, by the identity check that already refuses two different builds? 4. Does the log say what made the swarm game's match stand still, as reproduced? Each answer must be yes.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP114.2",
+          "statement": "From outside the checkout, with no window. In a game the installed tool makes with thrum new --template multiplayer in an empty folder, given Pausing::Anyone, an offer to each player every 20 seconds of the game's clock, cards in a pausing modal as the book's interface chapter writes them and an award rule marked even_when_paused: thrum check passes, and the game's own cargo test, a TestMatch of two players over a delayed link who each choose the first card in the picture that first shows it, reaches 90 seconds of the game's clock within 120 seconds of committed ticks with four hands awarded to each player and digests agreeing. The book's guard passes with the multiplayer chapter saying that a match stays paused until the last pausing modal closes, who may end a pause made with Pause::on(), and that a modal shown because the game is paused must not itself be pausing. Record: the outside game and its commands.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP114/outside_game.py coop mac-metal && python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP104",
       "name": "A recording of a whole game replays and traces at any tick: past its scene changes, however long the replay takes, and when a test changed the world before it",
       "status": "not_started",
@@ -2425,6 +2456,27 @@
           "id": "WP105.2",
           "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new, with no target folder of its own and CARGO_TARGET_DIR set elsewhere: thrum shot target/shots/a.png writes the picture at that path under the folder the command was run from, making both folders; and thrum shot to a path under a file fails with a message that gives the absolute path and the system's reason. The book's guard passes with the testing chapter saying how a test's controls and its screen's keys combine and the sound chapter saying what a track with no loop_from does. Record: the outside game and its commands.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP105/outside_game.py shot mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP115",
+      "name": "A picture taken through thrum mcp after paused steps shows what a player would see at that tick, with every lasting sprite and burst played out",
+      "status": "not_started",
+      "quality_bar": "Unity's Time.captureFramerate and Godot's --fixed-fps: a run with no display gives each frame the time of its step, so a capture shows what a player would see. The swarm game's ENGINE-FEEDBACK E15 says what was met: a picture of a siege covered in bursts no player ever sees together.",
+      "items": [
+        {
+          "id": "WP115.1",
+          "statement": "From outside the checkout, on offscreen Metal, through thrum mcp with its offscreen target. In a game the installed tool makes with thrum new in an empty folder, changed so that for an event of every tick a frame function draws one sprite .lasting(seconds(0.25)) and one burst lasting the same, each at a place of that tick's own: (1) after 300 paused ticks stepped 100 at a time, the picture shows the sprites of the ticks of the last 0.25 seconds, give or take one tick at the old end, and no sprite or burst of an earlier tick; (2) so does a picture asked for with step: 1 straight after, moved on by its one tick; (3) so does a picture taken after a resume, at least 300 more ticks and a pause; (4) two pictures taken with no tick run between them are equal pixel for pixel. The book's guard passes with the agent chapter saying how the screen's clock moves in a session with no window. Record: the outside game, its commands and the pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP115/outside_game.py steps mac-metal && python3 scripts/test_sdk_guides.py",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2806,6 +2858,38 @@
           "id": "WP102.4",
           "statement": "In real time on the Mac, the outside game's sky, hills and village read as depth behind the level: each moves at its own speed as the figure runs, nothing swims against the level and no join shows.",
           "inspect": "Capture the outside game of WP102.2 with T2 engine capture in `realtime` mode at 1920\u00d71080, at least fifteen seconds in which the figure runs the length of the level and back and the camera shakes twice, and `fixed` stills at the level's two ends. Judge consecutive frames at 1x and the stills. 1. Seen whole, do the sky, the hills and the village read as depth behind the level, as in the reference? 2. Each layer moves more slowly the farther it is, in the same direction as the level, with no layer standing still that should move. 3. No layer jitters or trails against the level in any pair of consecutive frames, while the camera eases and while it shakes. 4. The repeating layer shows no seam, gap or doubled column at its joins as it scrolls. 5. At the level's two ends every layer still covers the whole view.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP116",
+      "name": "A game gives the standard lobby a backdrop, title art and music, and a second description of one scene is refused when the game starts",
+      "status": "not_started",
+      "quality_bar": "The title screen of Vampire Survivors, the reference for the look: the game's name and art fill the screen, its theme plays, and the first menu sits over them. Godot and Unity, where the first screen is a scene of the game's own, are the reference for what a game may put there. The swarm game's ENGINE-FEEDBACK E17 says what was met: a plain grey-blue menu, and a description ignored without a word.",
+      "items": [
+        {
+          "id": "WP116.1",
+          "statement": "With no window, in games written against thrum's public API. (1) A game with .lobby(Lobby::standard().starts(Arena)) and one description of Scene<Lobby> that sets a background, a camera centred on a named point, a music track and a frame function that draws a sprite: in the lobby, on the screen of a player alone and of the host and the guest of a TestMatch, each picture has that background and camera centre and the drawn sprite, and the test speaker reports the track. (2) In that game Play alone, Host, Join, the roster, a ready mark and Start work as in the same game without the description: Start enters Arena on every machine with digests agreeing, and the world's digest in the lobby and 120 ticks into Arena equals that of the game without the description. (3) After a rule returns everyone to the lobby with scenes.go_to(Lobby), each screen's picture is dressed as in (1). (4) Text the game's frame function adds at the interface's centre comes after the standard screen's controls. (5) With .title(\"Emberline\") the standard screen shows that heading and never \"Lobby\" in each of its four states: before a session, joining, in a match and closed with a reason; with .title(\"\") it shows no heading in any of them. (6) A lobby description that adds any one of rules, on_enter, on_exit, a players() spawn, a players() control, resource, phases, accepts, deals, space2d, tiles or input_context is refused by test() with one message that has a code, names the line and says to build a lobby from Session; each of the twelve is a case. (7) Two descriptions of one scene type that is not the lobby, and two descriptions of Scene<Lobby> from the game beside the standard lobby, are each refused by test() with one message that has a code and names the scene type. Guard: tests of the SDK that need no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/dressed_lobby/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP116.2",
+          "statement": "From outside the checkout, on offscreen Metal. In a game the installed tool makes with thrum new --template multiplayer in an empty folder, given a description of Scene<Lobby> with a background colour, a frame function that draws art over the whole view and a title sprite above the centre, a camera and a music track, and .title(\"\"): thrum check passes, and the picture thrum shot writes of the lobby shows that art and the title sprite with Play alone, Host and Join over them, once with dark art and once with bright. The same game with a second description of its play scene fails thrum check and thrum shot alike with the one finding that names the scene type, before anything is cooked or launched. The book's guard passes with the multiplayer chapter showing a lobby dressed as a title screen and listing what a lobby description may hold. Record: the outside game, its commands and the two pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP116/outside_game.py lobby mac-metal && python3 scripts/test_sdk_guides.py",
+          "lock": "gpu",
+          "inspect": "From the two pictures of the dressed lobby, one over dark art and one over bright, each at the output's full size. First, of the whole: does each read as a game's title screen with its first menu, as Vampire Survivors' does, and not as a menu pasted over a picture? 1. Is every word of the standard screen, Play alone, Host and Join with their keys, readable over both? 2. Does the game's art fill the output, with none of the plain lobby's grey-blue left? 3. Is the title sprite whole, with no control of the standard screen over it? 4. Is there no \"Lobby\" heading?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

@@ -15,21 +15,21 @@
 - Assumption: local ground starts with disjoint rectangular patches at twice or four times base resolution, feathered to base heights at the perimeter.
 - Assumption: dev `.ron` edits keep the world unless solid level geometry changed.
 - Assumption: frame inspection ships for today's 2D scene first; the tool prints its book offline.
-- Assumption: demo-game work is ordered as below, bugs first; [batch one's](DESIGN.md#choices-the-owner-can-overturn) and [batch two's](DESIGN.md#what-the-owner-can-overturn-in-the-second-batch) other choices stand.
+- Assumption: demo-game work is ordered as below, bugs first; the other choices of batches [one](DESIGN.md#choices-the-owner-can-overturn), [two](DESIGN.md#what-the-owner-can-overturn-in-the-second-batch) and [three](DESIGN.md#what-the-owner-can-overturn-in-the-third-batch) stand.
 
 ## WP1 Scenes, phases and rules in Rust: done
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
 
-## WP11 Prefabs, variants, attachment and despawn: done
+## WP11 Prefabs and variants: done
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
 
-## WP20 Reliable rules checks, cached test builds: done
+## WP20 Reliable rules checks: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
 
-## WP2 Identical 10,000-agent simulation, three targets: done
+## WP2 Identical 10,000-agent simulation: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
@@ -57,7 +57,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP33-review.md)
 
-## WP6 Status display, menu and modal choice: done
+## WP6 Status display and menus: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP6-review.md)
 
@@ -81,7 +81,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP34-review.md)
 
-## WP13 Saves, progress and replays: done
+## WP13 Saves and replays: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md)
 
@@ -132,15 +132,15 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP91/README.md)
 
-## WP92 CLI and MCP input traces with pixel diffs: done
+## WP92 Input traces with pixel diffs: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP92-review.md)
 
-## WP26 Invite codes and reclaimed seats: done
+## WP26 Invite codes: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP26-review.md)
 
-## WP27 Mac, web, Xcode and Linux exports: done
+## WP27 Exports: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP27/check.py)
 
@@ -157,11 +157,16 @@
 ## WP103 Follow camera in every picture
 
 [Design](DESIGN.md#what-the-three-demo-games-asked-for-wp103-to-wp113) for WP103–WP113;
-[WP99–WP102](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102).
+[WP99–WP102](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102);
+[WP114–WP116](DESIGN.md#what-the-swarm-game-asked-next-wp114-to-wp116).
+
+## WP114 Modal pause holds
 
 ## WP104 Whole-game recordings trace
 
 ## WP105 Three traps fixed
+
+## WP115 Stepped picture clock
 
 ## WP106 Screen numbers and colours
 
@@ -184,6 +189,8 @@
 ## WP101 A fade over the whole screen
 
 ## WP102 Backdrop layers behind the level
+
+## WP116 Dressed lobby
 
 ## WP107 Frame parameters
 
