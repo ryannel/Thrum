@@ -1,0 +1,152 @@
+//! LIGHTING's example: a walled courtyard and a roofed room under the engine's sky.
+//!
+//! The courtyard runs north to south between a tall white wall on the west and a
+//! lower wall on the east, red at the north half and grey of the same brightness
+//! at the south half. With the Sun in the west the white wall shades the floor at
+//! the east walls' feet while their faces stand in the Sun. At the north end a
+//! roofed room opens through a doorway in a 0.2 m wall, under a porch roof that
+//! the sunlit floor lights from below. A crate stands in the courtyard and a
+//! block moves along it.
+
+mod mover;
+
+use std::{error::Error, time::Duration};
+use thrum_app::sky::{
+    AmbientOcclusionMethod, AmbientOcclusionRequest, Camera, ContentStatus, Controls,
+    CookedMaterial, GlobalIlluminationRequest, MeshPlacement, SkyGame,
+};
+
+const FOV: f32 = 60.0;
+/// The occlusion radius, and so the bounce's reach, in metres.
+pub const REACH: f32 = 2.0;
+/// Linear base colour of the red wall.
+pub const RED: [f32; 3] = [0.62, 0.09, 0.07];
+/// A grey with the red wall's luminance.
+pub const GREY: f32 = 0.2126 * RED[0] + 0.7152 * RED[1] + 0.0722 * RED[2];
+
+/// Which indirect light the scene asks for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Indirect {
+    /// Screen-space ambient occlusion alone.
+    Off,
+    /// Screen-space occlusion and the screen-space bounce.
+    Screen,
+}
+
+impl Indirect {
+    /// `off` or `screen`, from `THRUM_LIGHTING_GI` on the Mac or `?gi=` in a browser.
+    /// Screen when neither names one.
+    ///
+    /// # Errors
+    /// Any other value.
+    pub fn selected() -> Result<Self, String> {
+        #[cfg(target_arch = "wasm32")]
+        let value = thrum_app::sky::browser_query_param("gi");
+        #[cfg(not(target_arch = "wasm32"))]
+        let value = std::env::var("THRUM_LIGHTING_GI").ok();
+        match value.as_deref() {
+            None | Some("screen") => Ok(Self::Screen),
+            Some("off") => Ok(Self::Off),
+            Some(other) => Err(format!("indirect light must be off or screen, not {other}")),
+        }
+    }
+}
+
+/// Build the scene with the indirect light the launch selects.
+///
+/// # Errors
+/// Returns invalid control declarations, scene data or cooked placements.
+pub fn build() -> Result<SkyGame, Box<dyn Error>> {
+    build_with(Indirect::selected()?)
+}
+
+/// Build the scene with `indirect`.
+///
+/// # Errors
+/// Returns invalid control declarations, scene data or cooked placements.
+pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
+    let mut controls = Controls::new();
+    let x = controls.slider("camera.x", "Eye east", -20.0..=20.0).default(0.0).add()?;
+    let y = controls.slider("camera.y", "Eye height", 0.3..=30.0).default(1.7).add()?;
+    let z = controls.slider("camera.z", "Eye south", -20.0..=40.0).default(15.0).add()?;
+    let yaw = controls.slider("camera.yaw", "Turn right", -180.0..=180.0).default(0.0).add()?;
+    let pitch = controls.slider("camera.pitch", "Look down", -60.0..=89.0).default(6.0).add()?;
+    let elevation = controls
+        .slider("sun.elevation", "Sun elevation", -18.0..=89.0)
+        .default(22.0)
+        .add()?;
+    let azimuth = controls
+        .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
+        .default(245.0)
+        .add()?;
+    let game = SkyGame::new(controls, camera([0.0, 1.7, 15.0], 0.0, 6.0), move |c, sky| {
+        sky.camera = camera([c.get(x), c.get(y), c.get(z)], c.get(yaw), c.get(pitch));
+        sky.sun_elevation_degrees = c.get(elevation);
+        sky.sun_azimuth_degrees = c.get(azimuth);
+    })
+    .with_ground(None)
+    .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?
+    .with_ambient_occlusion(AmbientOcclusionRequest::Radius {
+        metres: REACH,
+        preferred: AmbientOcclusionMethod::ScreenSpace,
+    })?
+    .with_global_illumination(match indirect {
+        Indirect::Off => GlobalIlluminationRequest::Off,
+        Indirect::Screen => GlobalIlluminationRequest::Screen { reach: REACH },
+    })?;
+    Ok(game
+        .with_meshes(placements())?
+        .with_contribution(Box::new(mover::Mover::default()), || ContentStatus::Drawn(1)))
+}
+
+/// A camera at `eye`, turned `yaw` degrees right of north and looking `pitch` degrees down.
+#[must_use]
+pub fn camera(eye: [f32; 3], yaw: f32, pitch: f32) -> Camera {
+    let (yaw, pitch) = (yaw.to_radians(), pitch.to_radians());
+    Camera::look_at(
+        eye,
+        [
+            eye[0] + 100.0 * yaw.sin() * pitch.cos(),
+            eye[1] - 100.0 * pitch.sin(),
+            eye[2] - 100.0 * yaw.cos() * pitch.cos(),
+        ],
+        FOV,
+    )
+}
+
+fn paint(colour: [f32; 3], roughness: f32) -> CookedMaterial {
+    CookedMaterial {
+        base_colour: [colour[0], colour[1], colour[2], 1.0],
+        roughness,
+        metalness: 0.0,
+    }
+}
+
+fn placements() -> Vec<MeshPlacement> {
+    let plaster = paint([0.8, 0.79, 0.76], 0.9);
+    let red = paint(RED, 0.85);
+    let grey = paint([GREY; 3], 0.85);
+    let stone = paint([0.58, 0.57, 0.55], 0.92);
+    let wood = paint([0.36, 0.25, 0.15], 0.8);
+    let place = |mesh: &str, at: [f32; 3], material: CookedMaterial| {
+        MeshPlacement::new(format!("meshes/{mesh}"), "textures/white")
+            .at(at)
+            .material(material)
+    };
+    vec![
+        place("ground", [0.0, 0.0, 0.0], stone),
+        // The courtyard: inner faces at x = -4 and x = 4, from z = -9 to z = 9.
+        place("west-wall", [-4.2, 0.0, -3.0], plaster),
+        place("east-wall", [4.2, 0.0, -4.5], red),
+        place("east-wall", [4.2, 0.0, 4.5], grey),
+        // The room, x -4..4 and z -15..-9, its front a 0.2 m wall with a doorway.
+        place("room-side", [4.2, 0.0, -12.0], plaster),
+        place("room-back", [0.0, 0.0, -15.2], plaster),
+        place("door-side", [-2.3, 0.0, -9.1], plaster),
+        place("door-side", [2.3, 0.0, -9.1], plaster),
+        place("lintel", [0.0, 2.2, -9.1], plaster),
+        // The roof runs on over a porch to z = -6.8.
+        place("roof", [0.0, 3.0, -11.1], plaster),
+        place("crate", [-2.0, 0.0, 5.5], wood),
+    ]
+}

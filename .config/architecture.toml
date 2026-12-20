@@ -372,6 +372,11 @@ allowed_workspace_dependencies = ["mirror-scene", "thrum-app", "thrum-asset-gpu"
 manifest = "examples/mirror/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-render", "thrum-test-support"]
 
+[packages.lighting-scene]
+manifest = "examples/lighting/Cargo.toml"
+# LIGHTING's example: the courtyard and room its work packages prove indirect light in.
+allowed_workspace_dependencies = ["thrum-app", "thrum-render"]
+
 [packages.fauna-clearing]
 manifest = "examples/clearing/Cargo.toml"
 allowed_workspace_dependencies = [

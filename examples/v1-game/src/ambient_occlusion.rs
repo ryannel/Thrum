@@ -54,6 +54,51 @@ pub(crate) fn ambient_selection(
     })
 }
 
+/// LIGHTING: the proving ground's global illumination request. Off unless a proving launch
+/// names `off`, `screen:<reach>` or `probes:<reach>` in metres.
+pub(crate) fn showcase_global_illumination(
+    proving_value: Option<&str>,
+) -> Result<thrum_render::capabilities::GlobalIlluminationRequest, String> {
+    use thrum_render::capabilities::GlobalIlluminationRequest;
+    let Some(value) = proving_value else {
+        return Ok(GlobalIlluminationRequest::Off);
+    };
+    if !cfg!(feature = "proving") {
+        return Err("a global illumination request requires the proving build".to_owned());
+    }
+    if value == "off" {
+        return Ok(GlobalIlluminationRequest::Off);
+    }
+    let refusal = || "global illumination must be off, screen:<reach> or probes:<reach> in metres".to_owned();
+    let (method, reach) = value.split_once(':').ok_or_else(refusal)?;
+    let reach = reach
+        .parse::<f32>()
+        .ok()
+        .filter(|reach| reach.is_finite() && *reach > 0.0)
+        .ok_or_else(refusal)?;
+    match method {
+        "screen" => Ok(GlobalIlluminationRequest::Screen { reach }),
+        "probes" => Ok(GlobalIlluminationRequest::Probes { reach }),
+        _ => Err(refusal()),
+    }
+}
+
+#[cfg(any(feature = "proving", target_arch = "wasm32"))]
+pub(crate) fn global_illumination_report(
+    selection: thrum_render::capabilities::GlobalIlluminationSelection,
+) -> serde_json::Value {
+    serde_json::json!({
+        "requested": format!("{:?}", selection.requested),
+        "method": match selection.method {
+            Some(thrum_render::capabilities::GlobalIlluminationMethod::Screen) => "screen",
+            Some(thrum_render::capabilities::GlobalIlluminationMethod::Probes) => "probes",
+            None => "off",
+        },
+        "reach": selection.reach,
+        "fallback": selection.fallback.map(|reason| format!("{reason:?}")),
+    })
+}
+
 #[cfg(test)]
 mod occlusion_launch {
     use super::showcase_occlusion;
@@ -101,6 +146,27 @@ mod occlusion_launch {
             } else {
                 assert!(result.is_err());
             }
+        }
+    }
+
+    #[test]
+    fn global_illumination_defaults_off_and_checks_proving_requests() {
+        use super::showcase_global_illumination;
+        use thrum_render::capabilities::GlobalIlluminationRequest;
+        assert_eq!(
+            showcase_global_illumination(None).unwrap(),
+            GlobalIlluminationRequest::Off
+        );
+        assert_eq!(
+            showcase_global_illumination(Some("screen:2")).unwrap(),
+            GlobalIlluminationRequest::Screen { reach: 2.0 }
+        );
+        assert_eq!(
+            showcase_global_illumination(Some("probes:8")).unwrap(),
+            GlobalIlluminationRequest::Probes { reach: 8.0 }
+        );
+        for input in ["screen", "screen:0", "screen:-1", "screen:NaN", "screen:inf", "rays:1", "on"] {
+            assert!(showcase_global_illumination(Some(input)).is_err(), "{input}");
         }
     }
 }

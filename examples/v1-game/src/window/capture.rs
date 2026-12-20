@@ -1844,6 +1844,9 @@ fn write_runtime_report(
 ) -> Result<(), String> {
     result["resolved_ambient_occlusion"] =
         ambient_selection(driver.host().ambient_occlusion_selection());
+    result["resolved_global_illumination"] = crate::ambient_occlusion::global_illumination_report(
+        driver.host().global_illumination_selection(),
+    );
     result["admission_policy"] = json!(admission.policy);
     result["admission_waits"] = json!(admission.waits);
     result["admission_skipped_opportunities"] = json!(admission.skipped);
