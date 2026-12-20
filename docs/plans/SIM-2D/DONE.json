@@ -699,7 +699,7 @@
     {
       "id": "WP11",
       "name": "Circles and boxes fall, bounce, slide, roll and come to rest, and report how hard they met, the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Box2D 3: bodies that settle without jitter at four sub-steps, and one result on every device. Each case is judged by what it does, never against a reference solver's numbers.",
       "items": [
         {
@@ -710,8 +710,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP11/WP11.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP11-review.md"
         },
         {
           "id": "WP11.2",
@@ -720,8 +720,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP11/WP11.2-4.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP11-review.md"
         },
         {
           "id": "WP11.3",
@@ -730,8 +730,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP11/WP11.2-4.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP11-review.md"
         },
         {
           "id": "WP11.4",
@@ -740,8 +740,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP11/WP11.2-4.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP11-review.md"
         }
       ],
       "failed_reviews": 0,
