@@ -16484,6 +16484,33 @@ inputs.set(GLOW, [1.0, 0.5, 0.2]);
 assert_eq!(inputs.get(GLOW), [1.0, 0.5, 0.2]);
 ```
 
+A value of another type than the field's does not compile: a `vec2` for an `f32`, an
+`f32` for a `vec4`, or an integer for an `f32`.
+
+```rust
+const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+thrum::ShaderInputs::default().set(LEVEL, [0.5, 0.5]);
+```
+
+```rust
+const TINT: thrum::ShaderInput<[f32; 4]> = thrum::ShaderInput::new("dusk", "tint");
+thrum::ShaderInputs::default().set(TINT, 1.0);
+```
+
+```rust
+const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+thrum::ShaderInputs::default().set(LEVEL, 1);
+```
+
+Nor does a field the shader lacks, because the catalog writes no constant for it:
+
+```rust
+mod art { pub mod dusk {
+    pub const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+} }
+thrum::ShaderInputs::default().set(art::dusk::LEVLE, 0.5);
+```
+
 ### `ShaderInputs::get`
 
 ```rust

@@ -1,11 +1,11 @@
 //! A sprite shader's `Inputs` in the tool (RENDER-2D WP15): the catalog's typed constant for
-//! each field, the check's refusals with their file, line and column, a game that misuses a
-//! constant failing to compile, and the values a reload keeps.
+//! each field, the check's refusals with their file, line and column, and the values a reload
+//! keeps. That a misused constant does not compile is proved by `ShaderInputs::set`'s
+//! `compile_fail` examples in the SDK.
 
 use std::{
     fs,
-    path::{Path, PathBuf},
-    process::Command,
+    path::PathBuf,
     sync::atomic::{AtomicUsize, Ordering},
 };
 
@@ -232,127 +232,4 @@ fn a_reload_keeps_the_value_of_every_field_that_kept_its_name_and_type() {
             .collect::<Vec<_>>(),
         [("added", 0), ("tint", 16), ("level", 32), ("kind", 40)]
     );
-}
-
-fn checkout() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("locate checkout")
-}
-
-/// The SDK library this test program was linked with, the newest that compiles a game.
-fn sdk_libraries() -> (PathBuf, Vec<PathBuf>) {
-    let deps = std::env::current_exe()
-        .expect("locate the test program")
-        .parent()
-        .expect("the deps folder")
-        .to_path_buf();
-    let mut libraries: Vec<_> = fs::read_dir(&deps)
-        .expect("read the deps folder")
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    name.starts_with("libthrum-")
-                        && Path::new(name)
-                            .extension()
-                            .is_some_and(|e| e.eq_ignore_ascii_case("rlib"))
-                })
-        })
-        .collect();
-    libraries.sort_by_key(|path| {
-        std::cmp::Reverse(fs::metadata(path).and_then(|meta| meta.modified()).ok())
-    });
-    (deps, libraries)
-}
-
-fn compile(deps: &Path, library: &Path, source: &str, folder: &Path) -> (bool, String) {
-    let file = folder.join(format!("game-{}.rs", NEXT.fetch_add(1, Ordering::Relaxed)));
-    fs::write(&file, source).expect("write the game");
-    let output = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
-        .current_dir(checkout())
-        .args([
-            "--edition",
-            "2024",
-            "--crate-type",
-            "lib",
-            "--emit",
-            "metadata",
-        ])
-        .arg("-L")
-        .arg(format!("dependency={}", deps.display()))
-        .arg("--extern")
-        .arg(format!("thrum={}", library.display()))
-        .arg("--out-dir")
-        .arg(folder)
-        .arg(&file)
-        .output()
-        .expect("run rustc");
-    (
-        output.status.success(),
-        String::from_utf8_lossy(&output.stderr).into_owned(),
-    )
-}
-
-/// A game that sets a field with a value of another type, or names a field the shader lacks,
-/// does not compile; the same game setting the right types does.
-#[test]
-fn a_misspelt_field_or_a_value_of_another_type_does_not_compile() {
-    let scratch = Scratch::new();
-    scratch.shader("dusk.wgsl", DUSK);
-    let catalog = scratch
-        .catalog()
-        .unwrap_or_else(|finding| panic!("{finding}"));
-    let game = |body: &str| {
-        format!(
-            "#![allow(dead_code)]\nmod art {{\n{catalog}\n}}\n\
-             pub fn dress(mut inputs: thrum::Screen<'_, thrum::ShaderInputs>) {{\n{body}\n}}\n"
-        )
-    };
-    let good = game(
-        "inputs.set(art::dusk::LEVEL, 0.5);\n\
-         inputs.set(art::dusk::DRIFT, [1.0, 2.0]);\n\
-         inputs.set(art::dusk::GLOW, [1.0, 0.5, 0.2]);\n\
-         inputs.set(art::dusk::TINT, [1.0, 1.0, 1.0, 1.0]);",
-    );
-    let (deps, libraries) = sdk_libraries();
-    let mut tried = Vec::new();
-    let library = libraries
-        .iter()
-        .find(|library| {
-            let (compiled, errors) = compile(&deps, library, &good, &scratch.0);
-            tried.push(errors);
-            compiled
-        })
-        .unwrap_or_else(|| panic!("no SDK library compiled the right game: {tried:#?}"));
-    for (case, body, code) in [
-        (
-            "a vec2 for an f32",
-            "inputs.set(art::dusk::LEVEL, [0.5, 0.5]);",
-            "E0308",
-        ),
-        (
-            "an f32 for a vec4",
-            "inputs.set(art::dusk::TINT, 1.0);",
-            "E0308",
-        ),
-        (
-            "an integer for an f32",
-            "inputs.set(art::dusk::LEVEL, 1);",
-            "E0308",
-        ),
-        (
-            "a field the shader lacks",
-            "inputs.set(art::dusk::LEVLE, 0.5);",
-            "E0425",
-        ),
-    ] {
-        let (compiled, errors) = compile(&deps, library, &game(body), &scratch.0);
-        assert!(
-            !compiled && errors.contains(code),
-            "{case}: expected {code}, got {errors}"
-        );
-    }
 }

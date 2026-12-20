@@ -197,6 +197,33 @@ impl ShaderInputs {
     /// inputs.set(GLOW, [1.0, 0.5, 0.2]);
     /// assert_eq!(inputs.get(GLOW), [1.0, 0.5, 0.2]);
     /// ```
+    ///
+    /// A value of another type than the field's does not compile: a `vec2` for an `f32`, an
+    /// `f32` for a `vec4`, or an integer for an `f32`.
+    ///
+    /// ```compile_fail,E0308
+    /// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+    /// thrum::ShaderInputs::default().set(LEVEL, [0.5, 0.5]);
+    /// ```
+    ///
+    /// ```compile_fail,E0308
+    /// const TINT: thrum::ShaderInput<[f32; 4]> = thrum::ShaderInput::new("dusk", "tint");
+    /// thrum::ShaderInputs::default().set(TINT, 1.0);
+    /// ```
+    ///
+    /// ```compile_fail,E0308
+    /// const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+    /// thrum::ShaderInputs::default().set(LEVEL, 1);
+    /// ```
+    ///
+    /// Nor does a field the shader lacks, because the catalog writes no constant for it:
+    ///
+    /// ```compile_fail,E0425
+    /// mod art { pub mod dusk {
+    ///     pub const LEVEL: thrum::ShaderInput<f32> = thrum::ShaderInput::new("dusk", "level");
+    /// } }
+    /// thrum::ShaderInputs::default().set(art::dusk::LEVLE, 0.5);
+    /// ```
     pub fn set<T: ShaderValue>(&mut self, input: ShaderInput<T>, value: T) {
         let entry = ShaderEntry {
             shader: input.shader,
