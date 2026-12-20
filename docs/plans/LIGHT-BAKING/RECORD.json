@@ -21,7 +21,11 @@
       "output": 1414,
       "turns": 1
     },
-    "at": "2026-12-20T19:45:57Z"
+    "at": "2026-12-20T19:45:57Z",
+    "items_owed": [
+      "WP2",
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -31,6 +35,25 @@
         "by": "plan",
         "task": "The design review of LIGHT-BAKING at .orchestrate/evidence/LIGHT-BAKING/design-review.md asked for changes, with its 2 M",
         "at": "2026-12-20T19:43:41Z"
+      },
+      "ends_stretch": true
+    },
+    "WP2": {
+      "definitions": "621fa27eed5f1c9e414be13ef7d25cf5109f159ab36a2dbc5a9552d6f13e7440",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module LIGHT-BAKING, up to WP3: write their items in its done-when file. Its plan names t",
+        "at": "2026-12-20T19:59:04Z"
+      }
+    },
+    "WP3": {
+      "definitions": "da7593e6691d1a9eee7ff33a76da5fdda37cbf10bdfd270e7f4b8f6a7668bafa",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module LIGHT-BAKING, up to WP3: write their items in its done-when file. Its plan names t",
+        "at": "2026-12-20T19:59:04Z"
       },
       "ends_stretch": true
     }
@@ -43,11 +66,15 @@
     {
       "task": "The design review of LIGHT-BAKING at .orchestrate/evidence/LIGHT-BAKING/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-20T19:43:41Z"
+    },
+    {
+      "task": "Plan the next work packages of module LIGHT-BAKING, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-20T19:59:04Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-20T19:43:41Z"
+    "at": "2026-12-20T19:59:04Z"
   },
   "design_history": [
     {
