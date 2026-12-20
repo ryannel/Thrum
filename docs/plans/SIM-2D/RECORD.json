@@ -1111,6 +1111,39 @@
         "by": "plan",
         "task": "The design review of SIM-2D at .orchestrate/evidence/SIM-2D/design-review.md asked for changes, with its 2 Must Fix find",
         "at": "2026-12-20T00:13:35Z"
+      },
+      "ready_for_review": {
+        "commit": "271661455d321906347abf6aecb4d59ecc017bb0",
+        "checked": "271661455d321906347abf6aecb4d59ecc017bb0",
+        "at": "2026-12-20T09:39:55Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 6600,
+          "cached": 1106638,
+          "output": 2222,
+          "cost_usd": 12.935581,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 6600,
+          "cached": 1106638,
+          "output": 2222,
+          "cost_usd": 12.935581,
+          "turns": 2
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "271661455d321906347abf6aecb4d59ecc017bb0",
+        "checked": "271661455d321906347abf6aecb4d59ecc017bb0",
+        "at": "2026-12-20T09:39:55Z"
       }
     },
     "WP13": {
