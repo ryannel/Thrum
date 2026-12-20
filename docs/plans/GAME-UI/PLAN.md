@@ -69,4 +69,5 @@ Waits for `GAME-SDK` WP100, which packs a game's sheets and reports slots. The f
 
 ## WP9 A game draws text in the world: a number over a hit, a name over a door, lettering that scrolls with the level
 
-Waits for `RENDER-2D` WP13 for `.unlit()`. See the [WP9 items](DONE.json).
+Waits for `RENDER-2D` WP13 for `.unlit()`, and for `GAME-SDK` WP100, which builds the slot report of
+`thrum check` that WP9 adds the font's sheet to. See the [WP9 items](DONE.json).

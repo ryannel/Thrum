@@ -66,7 +66,8 @@ scene, and text over the 3D valley.
 right-to-left layout, a localisation system, typed text and IME, accessibility bridges and screen readers, a
 gamepad. Also not built: scrolling and clipped regions, an animation or transition system, an authored file
 format for trees, rich text, text selection, sound. Fonts that change size continuously. The game's own screens,
-art and font. A one-command starter for a 2D game.
+art and font: the engine loads a game's font and images ([WP8](#images-and-a-games-own-fonts-wp8)) and the game
+supplies them. A one-command starter for a 2D game.
 
 **Words used here.** The **interface** is one tree of **nodes** and what it draws. A **control** is a node a
 player can work. A **scope** is a subtree that holds focus, such as a modal. A **point** is the interface's unit
@@ -705,7 +706,8 @@ No budget is set (brief, decision 3). Estimates, to be replaced by measurements:
   and 3 are all seen on this Mac.
 - **Costs never stop the build.** A row that trips a tripwire is recorded as measured, with what was found.
 - **Exact baselines.** This module edits `crates/`, `examples/v1-game/` and `scripts/`, which are covered paths,
-  and moves no retained image. Each work package carries the verifier.
+  and moves no retained image. The main-branch check `exact-images` proves each landing; no work package runs
+  the verifier.
 - **GPU.** Every GPU check holds the `gpu` lock. Scratch goes in `tmp/game-ui-<work-package>/`; selected evidence
   in `.orchestrate/evidence/GAME-UI/`.
 - **Maturity.** Ledger rows for the interface are added in WP5, with implementation, correctness, visuals and
@@ -735,8 +737,8 @@ Each has its reason beside it.
   check passes or fails on what it can still prove.
 - Fonts and art are public domain, CC0, Apache-2.0 or your own, with the licence text beside them. Lift nothing
   from another game or from Broadsides.
-- Run the exact-baseline verifier before `land`, and again when `land` refuses a rebased commit for lack of a
-  proof.
+- Do not run the exact-baseline verifier before `land`. The main-branch check `exact-images` runs it on main
+  for every landing ([exact baselines](../ARCHITECTURE.md#exact-baselines), rule 2).
 
 ## Open questions
 
@@ -781,10 +783,15 @@ list are this module's; a font is content.
 ### Styled text (WP7)
 
 - **A style is a value.** `Style::new()` takes `.color(c)`, `.alpha(a)`, `.align(Align::Left | Center |
-  Right)`, `.size(Size::Text | Title)` for the SDK's own font's two sizes, `.tabular()` for digits that keep
+  Right)`, `.size(impl Into<Size>)`, `.tabular()` for digits that keep
   their width, and `.panel(Panel::None | Color(c))` in place of the default dark panel. A text and a title
   take `.style(s)`, and `ui.styled(s, |ui| ..)` gives a style to everything described inside it. What takes
   no style is drawn as before.
+- **A size has one signature.** In WP7 a `Size` is `Size::Text` or `Size::Title`, the SDK's own font's two
+  sizes. WP8 makes a number of points a `Size` too, so `.size(64)` is the same call and WP7's API is not
+  reshaped.
+- **Alignment is of the run's advance box,** as [mechanism 5](#5-text-runs) lays a run out, so the ink of a
+  centred or right-aligned line stands off its place by the side bearings of its end glyphs.
 - **It lasts one picture.** A line that fades is a frame function that sets its alpha from a clock:
   `ui.text(line).style(story.alpha(frame.fraction(&shown)))`. A text at alpha 0 paints nothing.
 - **Colour and opacity blend as the interface does,** in linear light ([mechanism 2](#2-colour-and-blending)):
@@ -809,6 +816,16 @@ list are this module's; a font is content.
   nearest cooked size, the larger of two equally near, and the tool prints one line for each font and size
   with the sizes that were cooked. A test reads the count. `thrum check` refuses a font it cannot cook, by
   file.
+- **The SDK chooses the size; the tree is only asked for a cooked one.** The SDK resolves the size a style
+  asks for against the font table a layout is made from, before it makes the text, so the tree's refusals in
+  [mechanisms 4](#4-fonts), [5](#5-text-runs) and [11](#11-a-list-and-its-sheets-change-together) stand as
+  built and a game on the SDK never meets them over a size. A saved description that adds or drops a size
+  is taken: the layout prepared from the new table resolves each text again, and the tool prints its line
+  for each font and size asked for that is not cooked. A save that cannot be cooked, or that drops a scale
+  in use, is still refused whole.
+- **Each density is laid out from its own cooked values.** Advances and kerning are rounded for each scale
+  when the font is cooked ([mechanism 4](#4-fonts)), so a line at density 2 is set from the scale-2 table
+  and is not exactly twice the line at density 1: the two can differ by up to a pixel a glyph.
 - **A saved font or description is in the running game in one frame,** by
   [mechanism 11](#11-a-list-and-its-sheets-change-together), under `thrum run`.
 - **Slots.** The interface's pass binds eight sheets, as a scene's does. The SDK's own sheet and font take
@@ -820,8 +837,9 @@ list are this module's; a font is content.
   display size is large: [probe 1](../../../.orchestrate/evidence/GAME-UI/planning-probe.md#1-how-large-is-a-cooked-font)
   measured one face at four small sizes at 1.6 to 11.4 MiB.
 - **A roll moves by whole output pixels,** since [a run's origin snaps to one](#5-text-runs). Credits that
-  rise at 60 points a second or faster move every picture and read as smooth. A slower roll steps, and the
-  book says so.
+  rise one output pixel or more each picture move every picture and read as smooth: 60 points a second on a
+  60 Hz display at density 1 or a 120 Hz display at density 2, and 120 on a 120 Hz display at density 1. A
+  slower roll stands still in some pictures and steps, and the book says so.
 - The engine's own test fonts stay public domain, CC0 or Apache-2.0. A game's font is the game's to license.
 
 ### Text in the world (WP9)
@@ -836,8 +854,11 @@ door, title lettering that scrolls with the level. The reference's older word fo
   `.rising(units)` a second, for a number that floats up while it lasts.
 - **It is sampled as any pixel sheet is,** so it is exact at a whole-number scale on the pixel grid and
   filtered elsewhere, and it moves with the camera at any fraction of a pixel, as sprites do.
-- **The font's sheet takes one of the scene's eight slots,** counted in `thrum check`'s report. In a lit
-  scene the text is lit unless it says `.unlit()`.
+- **The font's sheet takes one of the scene's eight slots,** counted in the slot report
+  [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) gives `thrum check`, beside the
+  game's packed sheet products. WP9 adds the font's sheet to that report's count and builds no report of its
+  own, which is why WP9 waits for WP100 as WP8 does. In a lit scene the text is lit unless it says
+  `.unlit()`.
 - It is this screen's and lasts one picture unless it says `.lasting`. No rule reads it.
 
 Text on a 3D scene's models is not built.

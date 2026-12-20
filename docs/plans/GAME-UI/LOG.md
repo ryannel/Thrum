@@ -244,3 +244,8 @@
 - 2026-12-20 References chosen for WP8's titles: Hollow Knight's area titles, for lettering that stands over
   the scene with no box, and Celeste's chapter cards and credits, for type crisp at every size. Hades' boon
   cards were set aside: they are the bar for a choice (U6), not for a title.
+- 2026-12-20 Revision after the design review of WP7 to WP9. MF1: WP8.2 no longer asks for twice the width at
+  density 2; at each density it reads each glyph's ink and offset against that density's cooked sheet, advances
+  and kerning. MF2: WP9 now depends on `GAME-SDK:WP100`, in the items, the plan file and module list row 24,
+  and adds the font's sheet to WP100's slot report, building none of its own. Suggestions 1 to 6 taken; 7 and
+  `Style::small()` left. [What changed for each](../../../.orchestrate/evidence/GAME-UI/design-revision.md)
