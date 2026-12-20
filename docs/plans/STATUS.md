@@ -661,7 +661,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured (DYNAMICS-3D WP1): Not Started · [plan](DYNAMICS-3D/PLAN.md)
 - A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator (DEFORMABLES WP1): Not Started · [plan](DEFORMABLES/PLAN.md)
 - A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits (LIGHT-BAKING WP1): Not Started · [plan](LIGHT-BAKING/PLAN.md)
-- PLAY-REVIEW's design: Design Ready for Review · [design](PLAY-REVIEW/DESIGN.md) · [plan](PLAY-REVIEW/PLAN.md)
+- PLAY-REVIEW's design: Design Changes Requested · [design](PLAY-REVIEW/DESIGN.md) · [plan](PLAY-REVIEW/PLAN.md)
 - PLAYTEST's design: Design Ready for Review · [design](PLAYTEST/DESIGN.md) · [plan](PLAYTEST/PLAN.md)
 - BENCHMARKS's design: Design Ready for Review · [design](BENCHMARKS/DESIGN.md) · [plan](BENCHMARKS/PLAN.md)
 
@@ -840,6 +840,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking | WP1 of 12 · Not Started |
 | 56 | DEFORMABLES | Ropes, cloth and soft bodies deform, meet the world and pull on what they are tied to | SIM-3D WP3 to start; DYNAMICS-3D WP4 and WP8 to pull on bodies | WP1 of 5 · Not Started |
 | 57 | LIGHT-BAKING | An agent bakes the lighting that does not change, apart from the game, and nothing a person does waits for it | CONTENT-LOOP WP12 to start; CONTENT-LOOP WP26 and RAY-TRACING WP11 for lightmaps; GAME-SDK WP119 for its commands | WP1 of 6 · Not Started |
-| 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course | Design Ready for Review |
+| 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course | Design Changes Requested |
 | 59 | PLAYTEST | A game is played thousands of times with no window, variants are compared on the same seeds, and any result opens in the playable game | Nothing to start; PLAY-REVIEW WP2 to open a run | Design Ready for Review |
 | 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared | Nothing to start; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, PLAYTEST WP9 and SESSION WP11 for WP8 | Design Ready for Review |
