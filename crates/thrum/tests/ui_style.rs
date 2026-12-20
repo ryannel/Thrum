@@ -31,6 +31,10 @@ struct Story {
     shown: Timer,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame, tick: Tick) {
     let styled = even(tick);
     ui.top_left(|ui| {
@@ -54,6 +58,10 @@ fn status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame, tick: Tick) {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame, tick: Tick) {
     let styled = even(tick);
     // Described after the status display, so painted over it.
@@ -86,7 +94,7 @@ fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame, tick: Tick) {
         } else {
             Style::new()
         };
-        let mut body = |ui: &mut Ui<'_>| {
+        let body = |ui: &mut Ui<'_>| {
             ui.text("The tide came in.");
             ui.text("The lamps went out.");
             ui.text("Nobody slept.");
@@ -127,6 +135,10 @@ fn plain_story(mut ui: Ui<'_>, frame: Frame) {
     let _ = frame;
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn plain_status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame) {
     ui.top_left(|ui| {
         ui.text(format!("Wave {}", run.wave));
@@ -329,7 +341,7 @@ fn a_style_lasts_only_the_picture_that_described_it() -> Result {
 #[test]
 fn a_line_fades_with_a_timer_and_adds_nothing_at_zero() -> Result {
     let mut game = game(true)?;
-    let mut read =
+    let read =
         |game: &mut TestGame| -> ShownText { find(&game.screen().texts(), "A story line").clone() };
     // A picture samples the world's clock a tick behind its newest tick, so the picture after
     // tick 1 shows the timer's start, after tick 31 its middle and after tick 61 its end.
