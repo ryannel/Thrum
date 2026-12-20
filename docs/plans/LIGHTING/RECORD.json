@@ -3,25 +3,22 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/LIGHTING/design-review.md",
-    "commit": "2addf962232f09a7bf8692167ce9f6280749414e",
-    "hash": "b02c0bdd08c5a27a266961edcef24d00366b3166a9273227521dad013c74aa05",
+    "commit": "383ff23f6f7c02a691cb13f0f0579f5f9a5c8269",
+    "hash": "9575e799819a7fb5f074579096cd539375f06278b9e58e34c4198bac613b6b4e",
     "by": "review",
-    "host": "claude",
+    "host": "antigravity",
     "model": "claude-opus-5-5",
     "effort": "medium",
-    "observed": {
-      "model": "claude-opus-5-5"
-    },
-    "cli": "2.1.319 (Claude Code)",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 51543,
-      "cached": 472279,
-      "output": 6525,
-      "cost_usd": 0.63722,
+      "input": 0,
+      "cached": 965223,
+      "output": 12734,
       "turns": 1
     },
-    "at": "2026-12-20T11:57:06Z"
+    "at": "2026-12-20T15:28:32Z"
   },
   "work_packages": {
     "WP1": {
@@ -121,6 +118,29 @@
         "turns": 1
       },
       "at": "2026-12-20T10:22:36Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/LIGHTING/design-review-2.md",
+      "commit": "2addf962232f09a7bf8692167ce9f6280749414e",
+      "hash": "b02c0bdd08c5a27a266961edcef24d00366b3166a9273227521dad013c74aa05",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 51543,
+        "cached": 472279,
+        "output": 6525,
+        "cost_usd": 0.63722,
+        "turns": 1
+      },
+      "at": "2026-12-20T11:57:06Z"
     }
   ]
 }
