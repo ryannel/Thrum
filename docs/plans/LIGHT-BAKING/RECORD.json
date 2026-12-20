@@ -3,7 +3,7 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/LIGHT-BAKING/design-review.md",
-    "commit": "d0ad185183ae5ee94f57fc873eb69e3311b6e747",
+    "commit": "0767e98064dee306ddddd83b1d082f5f95b83641",
     "hash": "784eaeadf1da95926a8f3a38735dc458619ba6bb6d9222a0d5c27d1944f22ce0",
     "by": "review",
     "host": "codex",
@@ -16,16 +16,12 @@
     "cli": "codex-cli 0.179.0-alpha.5.1",
     "path": "headless",
     "usage": {
-      "input": 24639,
-      "cached": 149341,
-      "output": 1414,
+      "input": 30783,
+      "cached": 202396,
+      "output": 1591,
       "turns": 1
     },
-    "at": "2026-12-20T19:45:57Z",
-    "items_owed": [
-      "WP2",
-      "WP3"
-    ]
+    "at": "2026-12-20T20:04:37Z"
   },
   "work_packages": {
     "WP1": {
@@ -99,6 +95,33 @@
         "turns": 1
       },
       "at": "2026-12-20T19:10:47Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/LIGHT-BAKING/design-review-2.md",
+      "commit": "d0ad185183ae5ee94f57fc873eb69e3311b6e747",
+      "hash": "784eaeadf1da95926a8f3a38735dc458619ba6bb6d9222a0d5c27d1944f22ce0",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 24639,
+        "cached": 149341,
+        "output": 1414,
+        "turns": 1
+      },
+      "at": "2026-12-20T19:45:57Z",
+      "items_owed": [
+        "WP2",
+        "WP3"
+      ]
     }
   ]
 }
