@@ -17,5 +17,7 @@ fn retained_slice_and_witnesses() {
     assert!(trace.changed_rewinds > 0);
     let seen = trace.witnesses;
     // The rocks fall at tick 1230, so the hard contacts are the full run's witnesses.
-    assert!(seen.contacts_begun > 0 && seen.push_ticks > 0 && seen.lift_ticks > 0);
+    assert!(seen.contacts_begun > 0 && seen.push_ticks > 0);
+    // Includes the first reversal. The crate must stay on the platform.
+    assert_eq!(seen.lift_ticks, 240);
 }

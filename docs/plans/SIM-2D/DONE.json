@@ -850,7 +850,7 @@
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target mac-metal --output tmp/sim2d/bodies-sdk-run-mac-metal.json && python3 -c \"import json; rows = json.load(open('tmp/sim2d/bodies-sdk-run-mac-metal.json'))['rows']; assert any(all(r.get(w, 0) > 0 for w in ('contacts_begun', 'contacts_pressed', 'shattered', 'push_ticks', 'lift_ticks', 'slept', 'woken', 'changed_rewinds')) for r in rows), 'no row with every witness'\" && cargo nextest run --locked --offline -p bodies-sdk -E 'test(/retained/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.3-check.log; .orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-mac-metal.json (fold aef5f3d10d443339, every witness above zero, release and debug)",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.3-check.log; .orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-mac-metal.json (fold e7677ff21b30c47f, every witness above zero, release and debug)",
           "verdict": "",
           "review": ""
         },
@@ -860,7 +860,7 @@
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target chrome-webgpu --output tmp/sim2d/bodies-sdk-run-chrome-webgpu.json && python3 -c \"import json; rows = json.load(open('tmp/sim2d/bodies-sdk-run-chrome-webgpu.json'))['rows']; assert any(all(r.get(w, 0) > 0 for w in ('contacts_begun', 'contacts_pressed', 'shattered', 'push_ticks', 'lift_ticks', 'slept', 'woken', 'changed_rewinds')) for r in rows), 'no row with every witness'\"",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.4-check.log; .orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-chrome-webgpu.json (fold aef5f3d10d443339, every witness above zero)",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.4-check.log; .orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-chrome-webgpu.json (fold e7677ff21b30c47f, every witness above zero)",
           "verdict": "",
           "review": ""
         },
@@ -870,7 +870,7 @@
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target ios-sim --output tmp/sim2d/bodies-sdk-run-ios-sim.json && python3 -c \"import json; rows = json.load(open('tmp/sim2d/bodies-sdk-run-ios-sim.json'))['rows']; assert any(all(r.get(w, 0) > 0 for w in ('contacts_begun', 'contacts_pressed', 'shattered', 'push_ticks', 'lift_ticks', 'slept', 'woken', 'changed_rewinds')) for r in rows), 'no row with every witness'\"",
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.5-check.log; .orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-ios-sim.json (fold aef5f3d10d443339, every witness above zero)",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.5-check.log; .orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-ios-sim.json (fold e7677ff21b30c47f, every witness above zero)",
           "verdict": "",
           "review": ""
         },
