@@ -719,3 +719,18 @@
   frame table arriving during startup. The following 120 setter pictures created only canvas
   views. Mac buffer and layout figures are settled live counts. See
   `.orchestrate/evidence/RENDER-2D/WP15/repair.md`.
+- 2026-12-21 WP16 built. `Draw2d` gains `rect`, `line`, `polyline`, `circle`, `ring` and `shape`
+  returning `ShapeDraw`, `LineDraw` and `RingDraw`, with `color`, `layer`, `sort`, `unlit`, `glow`,
+  `lasting`, `width` and `dashed`. Shapes are screen state in `Looks` (`ScreenShapes`), never written
+  to world state, validated for finiteness and dropped whole past the scene's frame-row capacity.
+  `TestScreen::drawn_shapes` reports each settled shape (`DrawnShape`, `DrawnShapeKind`) with its
+  row count in the camera view. In the play host, shapes expand into frame rows of the scene's one
+  sprite draw on slot 0's `shape_sheet()`: a 1×1 centred white frame for crisp rectangles, pixel-snapped
+  1-output-pixel hairlines, rotated lines, corner-closed polylines and outer-mitered rings (at most 128
+  segments), and an analytic `SPRITE_DISC` frame kind in `thrum-render/src/sprite/pass.wgsl` so discs
+  stay within one output pixel of the true edge from 4 px to the whole view with no new pass, pipeline,
+  buffer or sheet slot. To hold the device-test ratchet, `sprite_colour`'s two unnamed SDR/float device
+  cases run as one case with every assertion unchanged. Verified at `90d2b7d36`: WP16.1 (6/6 CPU tests),
+  WP16.2 (all 8 Metal readings), WP16.3 (Chrome WebGPU readings 1, 2, 4, 7, 8), WP16.4 (outside platformer
+  game `thrum check`, headless test, offscreen Metal `thrum shot`, `test_sdk_guides.py` 13/13, and 1,610
+  `thrum-engine` doc tests). Evidence: `.orchestrate/evidence/RENDER-2D/WP16/`.
