@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-15 of 59 modules done · 36 in progress · 8 to come
+16 of 59 modules done · 35 in progress · 8 to come
 
 ### Needs you now
 
@@ -646,7 +646,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - A capture can keep the depth and code of the surface that won the forward draw (APPLE-TILE WP20): Ready for Review · [plan](APPLE-TILE/PLAN.md)
-- A game gives a thing a body, pushes it and reads how hard two things met (SIM-2D WP13): Ready for Review · [plan](SIM-2D/PLAN.md) · [latest review](../../.orchestrate/evidence/SIM-2D/WP13-review.md)
 - A frame function draws a rectangle, a line, a dotted path, a disc and a ring with one call each, with clean edges, on the Mac and in Chrome (RENDER-2D WP16): Ready for Review · [plan](RENDER-2D/PLAN.md)
 - A module adds its commands to `thrum` and `thrum mcp` from a folder of its own, without editing the tool's shared files (GAME-SDK WP119): Ready for Review · [plan](GAME-SDK/PLAN.md)
 - A test car's wheels read the road on a small course: a bump, a split-grip strip, a banked corner and a jump (SIM-3D WP7): Not Started · [plan](SIM-3D/PLAN.md)
@@ -664,6 +663,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- A game gives a thing a body, pushes it and reads how hard two things met (SIM-2D WP13), 21 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP13-review.md)
 - A creator can separate exclusive, shared and missing GPU time by system (CREATOR WP9), 21 Dec · [review](../../.orchestrate/evidence/CREATOR/WP9-review.md)
 - Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome (LIGHTING WP1), 21 Dec · [review](../../.orchestrate/evidence/LIGHTING/WP1-review.md)
 - Follow a moving source past the listener in stereo or on headphones (AUDIO WP9), 21 Dec · [review](../../.orchestrate/evidence/AUDIO/WP9-review.md)
@@ -792,7 +792,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP54 of 54 · Waiting: Held On Purpose |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close the original slice, WP41 before surveyed registration and WP49 for River Bend, WATERS WP51, ATMOSPHERE WP24 after WP27–28 and CLOUDS WP51 for WP19, after [round one](ARCHITECTURE.md#river-bend-priority) | WP16 of 20 · Waiting: Held On Purpose |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
-| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; 2D rigid bodies fall, collide, stack and rest | NPC WP13 for WP8’s bank replay | WP13 of 13 · Ready for Review |
+| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; 2D rigid bodies fall, collide, stack and rest | NPC WP13 for WP8’s bank replay | Done 21 Dec |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP16 of 18 · Ready for Review |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7; DYNAMICS-3D WP5 and WP8 for WP11 | Waiting: On Dependency, DYNAMICS-3D:WP5, DYNAMICS-3D:WP8 |
