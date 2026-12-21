@@ -662,7 +662,7 @@
     {
       "id": "WP12",
       "name": "A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Unreal's physics asset for a mannequin and Jolt's ragdoll sample: one simple solid for each major bone, about twelve to twenty for a person, swing-and-twist limits at shoulders and hips, hinges at elbows and knees, and neighbours that do not collide. Judged in words against the inspection list, with the skinned body in the same picture.",
       "items": [
         {
