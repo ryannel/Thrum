@@ -28,6 +28,7 @@ pub(super) struct Chart {
     delay: f64,
     rows: f64,
     reach: f64,
+    delay_rows: usize,
 }
 
 impl Chart {
@@ -55,7 +56,14 @@ impl Chart {
             delay: -DVec2::from(wave.wave_vector).dot(axis.perp()) * rows / TAU,
             rows,
             reach: x.max(length - x),
+            delay_rows: run.runup().map_or(0, |b| b.arrival_delays().len()),
         })
+    }
+
+    // One header pair and one pair per alongshore interval, six per
+    // cache entry. Keep the existing distance and label offsets.
+    pub(super) fn nodes(&self) -> usize {
+        NODES + self.delay_rows.div_ceil(6)
     }
 
     #[expect(
@@ -85,7 +93,7 @@ impl Chart {
         let [_, x, y, ..] = run.strike().expect("chart around impact");
         let (_, dx) = run.grid();
         let rows: Vec<_> = run.rows().take(self.rows as usize).collect();
-        let mut data = Vec::with_capacity(BYTES);
+        let mut data = Vec::with_capacity(self.nodes() * 48);
         let mut previous = Vec::new();
         let mut labels = Vec::with_capacity(LABELS);
         let centre = DVec2::new(48., 16.);
@@ -127,6 +135,15 @@ impl Chart {
         debug_assert_eq!(data.len(), DISTANCE);
         debug_assert_eq!(labels.len(), LABELS);
         data.append(&mut labels);
+        if let Some(b) = run.runup() {
+            data.extend(((self.delay_rows - 1) as f32).to_le_bytes());
+            data.extend((b.grid()[3] as f32).to_le_bytes());
+            for pair in b.arrival_delays().windows(2) {
+                data.extend((pair[0] as f32).to_le_bytes());
+                data.extend((pair[1] as f32).to_le_bytes());
+            }
+            data.resize(self.nodes() * 48, 0);
+        }
         data
     }
 }

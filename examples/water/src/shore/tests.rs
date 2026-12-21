@@ -74,6 +74,7 @@ fn swash(chart: &thrum_water_model::Map, period: f64) {
     let spectrum = super::incoming(&bed::forcing(Site::Sea)).unwrap();
     let profile = crate::island::surf_water_profile(&spectrum);
     let field = crate::floating::fallback(&spectrum, profile.waves.choppiness).unwrap();
+    check_arrivals(chart, &field, period);
     let gauge = |x: f64, fraction: f64| {
         let p = [x, 0.];
         let row = chart.sample(p).unwrap();
@@ -132,6 +133,44 @@ fn swash(chart: &thrum_water_model::Map, period: f64) {
     let returning = gauge(-4., 1.);
     let start = gauge(-4., 0.);
     assert!((returning.0 - start.0).abs() < 0.001 && (returning.1 - start.1).abs() < 0.02);
+}
+
+// Align material motion at the break using only the direction of the
+// incident train, then include its extra travel over the surveyed bar.
+fn check_arrivals(chart: &thrum_water_model::Map, field: &thrum_water_model::Field, period: f64) {
+    let run = chart
+        .surf_profile()
+        .expect("surf")
+        .section
+        .breaker()
+        .expect("breaker");
+    let strip = run.runup().expect("beach strip");
+    let lags = strip.arrival_delays();
+    let x = run.transect().0[0] - run.strike().expect("impact")[1];
+    let (wave, _) = run.incident();
+    let position = |z, t| {
+        chart
+            .surf_sheet(field, 0, t)
+            .expect("sheet")
+            .forward([x, z])
+            .world[0]
+    };
+    let mid = lags.len() / 2;
+    let offset = 7. * strip.grid()[3];
+    for (index, z) in [(mid - 7, offset), (mid + 7, -offset)] {
+        let delay = lags[index] * period;
+        assert!(delay * z > 0. && delay.abs() > 0.2, "{z}: {delay}");
+        let planar = wave.wave_vector[1] * z / wave.frequency();
+        let mut straight = 0.;
+        let mut aligned = 0.;
+        for i in 0..64 {
+            let t = period * f64::from(i) / 64.;
+            let reference = position(0., t);
+            straight += (reference - position(z, t + planar)).abs();
+            aligned += (reference - position(z, t + planar + delay)).abs();
+        }
+        assert!(aligned < 0.25 * straight, "{z}: {aligned} of {straight}");
+    }
 }
 
 // Exhaust a strip of the constant cross-shore transect in material order.

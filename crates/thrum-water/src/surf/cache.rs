@@ -155,13 +155,12 @@ impl Cache {
         );
         // The moving samples keep their layout and dispatch. The immutable
         // distance field fits in the same read-only surface binding.
-        let room = bytes + stride * cavity::NODES as u64;
         let chart = section
-            .filter(|_| room <= sample_limit)
-            .and_then(cavity::Chart::new);
+            .and_then(cavity::Chart::new)
+            .filter(|c| bytes + stride * c.nodes() as u64 <= sample_limit);
         // The film reads immutable bit sets beside the cavity. Preserve
         // the old layout and regular film if the binding is already full.
-        let used = if chart.is_some() { room } else { bytes };
+        let used = bytes + stride * chart.as_ref().map_or(0, cavity::Chart::nodes) as u64;
         let coating = section
             .filter(|_| distant_foam)
             .and_then(super::drain::records)
@@ -180,7 +179,7 @@ impl Cache {
         }
         if let Some(chart) = &chart {
             let records = chart.pack(section.expect("chart around strike"));
-            assert_eq!(records.len() as u64, room - bytes);
+            assert_eq!(records.len() as u64, used - bytes);
             queue.write_buffer(&samples, bytes + coating_bytes, &records);
         }
         let work = measure_work.then(|| {
@@ -474,11 +473,10 @@ impl Cache {
     pub(crate) fn source(cache: Option<&Self>, tidal: bool) -> String {
         let enabled = cache.is_some();
         let shore = cache.is_some_and(|cache| cache.shore_size[0] > 0);
-        let tail = if cache.is_some_and(|c| c.chart.is_some()) {
-            cavity::NODES
-        } else {
-            0
-        };
+        let tail = cache
+            .and_then(|c| c.chart.as_ref())
+            .map_or(0, cavity::Chart::nodes);
+        let fixed = cavity::NODES;
         let coating = cache.map_or(0, |c| c.coating_nodes);
         let film = if coating > 0 {
             include_str!("drain.wgsl")
@@ -487,7 +485,7 @@ impl Cache {
         };
         Self::ring_source(enabled, tidal)
             + &format!(
-                "const CAVITY_NODES: u32 = {tail}u;\nconst COATING_NODES: u32 = {coating}u;\n"
+                "const CAVITY_NODES: u32 = {tail}u;\nconst CAVITY_FIXED: u32 = {fixed}u;\nconst COATING_NODES: u32 = {coating}u;\n"
             )
             + film
             + &format!("const SURF_SHORE_GRID_ENABLED: bool = {shore};\n")
@@ -498,7 +496,8 @@ impl Cache {
                     include_str!("cavity.wgsl")
                 )
             } else {
-                "fn cavity_read(_p:vec3<u32>)->mat2x4<f32> {return mat2x4<f32>();}
+                "fn cavity_delay(_s:f32)->vec2<f32> {return vec2(0.0);}
+                 fn cavity_read(_p:vec3<u32>)->mat2x4<f32> {return mat2x4<f32>();}
                  fn cavity_labels(_p:vec3<u32>)->mat2x4<f32> {return mat2x4<f32>();}
                  fn surf_current(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_previous(_index: u32) -> vec4<f32> { return vec4(0.0); }

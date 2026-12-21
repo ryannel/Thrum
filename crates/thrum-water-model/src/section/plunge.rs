@@ -211,7 +211,10 @@ impl BreakerRun {
         let s =
             (point[0] - self.origin[0]) * self.axis[0] + (point[1] - self.origin[1]) * self.axis[1];
         let station = std::array::from_fn(|j| point[j] + self.axis[j] * (self.entry - s));
-        let phase = (-wave.anchored_phase(station, time) / TAU).rem_euclid(1.0);
+        let l =
+            (point[1] - self.origin[1]) * self.axis[0] - (point[0] - self.origin[0]) * self.axis[1];
+        let delay = self.runup.as_ref().map_or(0., |b| b.delay(l));
+        let phase = (-wave.anchored_phase(station, time) / TAU - delay).rem_euclid(1.0);
         let span = self.step * PANELS as f64;
         // Match to the adjoining spectral sea and the next pulse in the
         // overlap of the two domains. Never wrap the last cell into the first.
@@ -238,8 +241,6 @@ impl BreakerRun {
             (1.0 - b) * read(m) + b * read(m + 1)
         });
         if VERTICAL && !self.roller.is_empty() {
-            let l = (point[1] - self.origin[1]) * self.axis[0]
-                - (point[0] - self.origin[0]) * self.axis[1];
             let [rise, lift] = self.agitation(s + sample[0], l, m, b);
             sample[1] += rise;
             sample[3] += lift;

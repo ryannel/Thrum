@@ -5,6 +5,18 @@ fn strip_value(index:u32)->vec4<f32> {
     return textureLoad(breaker_section,vec2<u32>(index%width,surf.strip.w+index/width),0);
 }
 
+// Extra travel time over the offshore bed, in incident periods. The
+// interval pairs follow the state and the packed material labels.
+fn inlet_delay(side:f32) -> f32 {
+    if !SURF_RUNUP_ENABLED {return 0.;}
+    let last=surf.strip.y-1u;
+    let row=clamp(side/surf.beach.w+0.5*f32(last),0.,f32(last));
+    let i=min(u32(row),last-1u);
+    let count=surf.strip.x*surf.strip.y*surf.strip.z;
+    let pair=strip_value(count+(count+1u)/2u+i);
+    return mix(pair.x,pair.y,row-f32(i));
+}
+
 // Material label and signed free-boundary offset, two pairs per texel.
 fn beach_label(index:u32)->vec2<f32>{
     let base=surf.strip.x*surf.strip.y*surf.strip.z;
@@ -60,7 +72,7 @@ fn beach_at(point:vec2<f32>,phase:f32)->BeachSample {
 
     // Remove the alongshore phase delay already included in the inflow.
     // Row zero is at the END of the first interval.
-    let p=fract(phase+side*dot(surf.carrier.xy,other)/SURF_TAU)*f32(surf.strip.z);
+    let p=fract(phase+side*dot(surf.carrier.xy,other)/SURF_TAU+inlet_delay(side))*f32(surf.strip.z);
     let frame=u32(p)%surf.strip.z;
     let advance=surf.strip.x*surf.strip.y;
     let base=u32(uv.x)+u32(uv.y)*surf.strip.x;

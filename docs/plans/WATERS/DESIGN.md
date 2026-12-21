@@ -221,9 +221,22 @@ Drawing and contact therefore admit an overhead lip, air underneath and a wet lo
 same horizontal column. A fixed transect represents locally parallel depth contours. A moving
 sandbar, a changing sea level, multiple oblique swells or a laterally varying reef need a new
 response or a more general solver. Both the reef and the sandy beach walk use the transect
-solver. At the beach the section runs from 80 to 3 metres offshore on a one-in-twelve
-slope, with one incoming component of 2.10 m significant height and 6.4 s period.
+solver. At the beach the centre section runs from 80 to 3 metres offshore on a nominal
+one-in-twelve slope, with one incoming component of 2.10 m significant height and 6.4 s period.
 Other coastlines can use the cheaper shore transform.
+
+On a surveyed beach, different depths **before** the section inlet can delay parts of the
+same crest. Along parallel approaches, integrate the normal wavenumber from the finite-depth
+dispersion relation, keeping the incident tangential wavenumber. Use the difference from the
+centre approach in periods. A plane bed adds no delay. An incomplete approach survey or water
+too shallow for the incident train keeps the original plane incidence. This approximates weak
+refraction over a fixed bar. The breaking slope still needs a common section.
+
+The support query, mesh, air release and spray sample the same arrival. The optical cavity
+uses the local tangent of that arrival for short rays through the lip. The shallow strip takes
+the delay at its inlet and stores the result on the centre clock, so the waterline and drying
+film see it once. Preparation stores one delay per alongshore row. The device reads adjacent
+delays together from the section texture and the existing cavity buffer.
 
 The ride follows the first contact point and the travel of its incident phase along the reef.
 With alongshore wavenumber k and angular frequency ω, that intersection moves at ω/k. This is
@@ -1729,6 +1742,9 @@ the waves wash, draw a **film** on the ground. It has no thickness. The ground s
 reflection and the foam the sheet left. Outside solved swash use a reflection weight of 1 at the
 still waterline, falling to 0 at the regular wave's reach. For a surveyed beach use the local
 time since the sheet last covered that part of the bed to one capillary length (2.724 mm).
+For the draining film, interpolate the centred bed slope between survey samples. This
+keeps the reflection continuous where the drawn sand changes triangles. Opaque depth
+still determines where the film can show.
 
 Take one bit per published phase and cell of the signed run-up solution. These 128-bit masks and
 the local excursion lengths occupy about 190 KiB on the sea walk. Keep them immutable after the
@@ -2596,8 +2612,10 @@ returns a factor `exp(−c x)`. With surface source `J₀`, integrating gives
 integral starting at zero depth and travelling down. The receiver still
 takes downwelling once and the path back once. Use the same length and
 depth estimate for both paths, including a moved gather sample. A steep
-plunging face can lose sight of the bed. The missing share then takes the
-deep-water limit along that direction. Without a gather the default
+plunging face can lose sight of the bed. As the gathered path approaches
+the sight limit, fade its transmission and scatter together. The missing
+share takes the deep-water limit along the refracted ray, including where
+the incident view crosses the horizon. Without a gather the default
 water type takes the same limit at the Snell angle, using constant coefficients.
 The open-sea comparison holds the two recipes within one submitted code value.
 This adds arithmetic in the surface and falls fragments, with no additional

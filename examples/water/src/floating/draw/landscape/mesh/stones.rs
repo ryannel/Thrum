@@ -2,6 +2,61 @@
 use super::{Bed, Mesh, Seed, Site, Vec3, above, base, direction};
 
 impl Mesh {
+    // The coarsest fraction of the gravel stands proud of the bed.
+    // Seat it in the drawn triangles, including on the sides of bars.
+    pub(super) fn gravel(&mut self, first: usize, width: usize, height: usize) {
+        let mut seed = Seed(752);
+        for row in 0..height - 1 {
+            for col in 0..width - 1 {
+                let i = first + row * width + col;
+                let at = |j: usize| Vec3::from_array(self.vertices[j].position);
+                let a = at(i);
+                if above(Site::River, a) > 0.14 || seed.next() > 0.31 {
+                    continue;
+                }
+                let b = at(i + 1);
+                let c = at(i + width);
+                let d = at(i + width + 1);
+                let count = seed.between(2., 9.) as i32;
+                for _ in 0..count {
+                    let (u, v) = (seed.next(), seed.next());
+                    let (dx, dz) = if u > v {
+                        (b - a, d - b)
+                    } else {
+                        (d - c, c - a)
+                    };
+                    let up = dz.cross(dx).normalize();
+                    if up.y < 0.69 {
+                        continue;
+                    }
+                    let r = 0.027 + 0.085 * seed.next().powi(3);
+                    let p = a + u * dx + v * dz;
+                    self.cobble(&mut seed, p, up, r);
+                }
+            }
+        }
+    }
+
+    fn cobble(&mut self, seed: &mut Seed, p: Vec3, up: Vec3, r: f32) {
+        let side = seed.radial().cross(up).normalize();
+        let long = side.cross(up) * seed.between(0.55, 0.93);
+        let h = seed.between(0.34, 0.73);
+        let tint = Vec3::new(-0.09, 0.11, 0.12).lerp(Vec3::new(-0.25, 0.18, 0.1), seed.next())
+            * seed.between(0.56, 1.53);
+        let peak = self.point(p + up * (h * r), up, tint);
+        for j in 0..6 {
+            let (s, c) = (j as f32 * std::f32::consts::TAU / 6.).sin_cos();
+            let ray = side * c + long * s;
+            let rim = ray * seed.between(0.73, 1.1);
+            let n = (ray + 0.7 * up).normalize();
+            let top = self.point(p + r * (0.78 * rim + 0.57 * h * up), n, tint * 0.86);
+            self.point(p + r * (rim - 0.36 * up), ray.normalize(), tint * 0.36);
+            let next = peak + 1 + 2 * ((j + 1) % 6);
+            self.indices.extend([peak, next, top]);
+            self.quad(top, next, next + 1, top + 1);
+        }
+    }
+
     fn stone(&mut self, bed: &Bed, seed: &mut Seed, p: Vec3, r: f32) {
         let first = self.vertices.len();
         let wide = seed.between(0.58, 1.33);
@@ -103,7 +158,12 @@ impl Mesh {
             {
                 continue;
             }
-            self.stone(bed, &mut seed, p, r);
+            let burial = if site == Site::River && h < 0.2 {
+                0.24 * r
+            } else {
+                0.
+            };
+            self.stone(bed, &mut seed, p - burial * Vec3::Y, r);
             for _ in 0..6 {
                 let q = p + seed.radial() * (r * seed.between(0.81, 2.1));
                 if let Some(foot) = base(bed, q.x, q.z) {

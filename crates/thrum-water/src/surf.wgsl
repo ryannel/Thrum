@@ -167,7 +167,8 @@ fn incoming_pulse(wave: Component, point: vec2<f32>, raw_phase: f32) -> f32 {
          abs(wave.amplitude-surf.carrier.z) >= 0.00001 {return 0.0;}
     let s = dot(point-surf.transect.xy,surf.transect.zw);
     let at_entry = raw_phase + (surf.reach.y-s)*dot(wave.vector,surf.transect.zw);
-    return 1.0 + fract(-at_entry / SURF_TAU);
+    let side = dot(point-surf.transect.xy,vec2(-surf.transect.w,surf.transect.z));
+    return 1.0 + fract(-at_entry / SURF_TAU - inlet_delay(side));
 }
 
 struct Pulse {

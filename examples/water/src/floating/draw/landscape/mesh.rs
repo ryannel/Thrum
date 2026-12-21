@@ -76,6 +76,7 @@ impl Mesh {
     }
     fn land(&mut self, site: Site, bed: &Bed) {
         let (_, step, [width, height]) = bed.lattice();
+        let first = self.vertices.len();
         let h = bed.heights();
         let extent = width as u32;
         for (i, &y) in h.iter().enumerate() {
@@ -98,6 +99,9 @@ impl Mesh {
             if col + 1 < width && row + 1 < height {
                 self.quad(j, j + extent, j + extent + 1, j + 1);
             }
+        }
+        if site == Site::River {
+            self.gravel(first, width, height);
         }
     }
 }

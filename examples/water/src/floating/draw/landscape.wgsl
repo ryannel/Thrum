@@ -90,17 +90,44 @@ fn gravel(p:vec2<f32>) -> vec3<f32> {
     return vec3(max(0.0,h)*(0.55+0.45*gap),c.z,smoothstep(-0.2,0.21,h)*gap);
 }
 
+// Keep the grain at the same world scale where the bed turns up a bank.
+// Flat ground only needs the horizontal projection.
+fn bank_weights(n:vec3<f32>) -> vec3<f32> {
+    let a=max(abs(n)-0.25,vec3(0.0));
+    let w=a*a*a;
+    return w/(w.x+w.y+w.z);
+}
+
+fn bank_noise(p:vec3<f32>,w:vec3<f32>) -> f32 {
+    var value=0.0;
+    if w.x>0.0 { value+=w.x*shore_noise(p.zy); }
+    if w.y>0.0 { value+=w.y*shore_noise(p.xz); }
+    if w.z>0.0 { value+=w.z*shore_noise(p.xy); }
+    return value;
+}
+
+fn bank_gravel(p:vec3<f32>,w:vec3<f32>,offset:vec2<f32>) -> vec3<f32> {
+    var value=vec3(0.0);
+    if w.x>0.0 { value+=w.x*gravel(p.zy+offset); }
+    if w.y>0.0 { value+=w.y*gravel(p.xz+offset); }
+    if w.z>0.0 { value+=w.z*gravel(p.xy+offset); }
+    return value;
+}
+
 fn floating_colour(input:FloatingFragment)->vec3<f32>{
     let p=input.world;
     let v=normalize(view.camera_xyz_time.xyz-p);
     let l=light.direction_to_light.xyz;
     let n0=normalize(input.normal);
-    var n=select(-n0,n0,dot(n0,v)>=0.0);
     let flag=input.colour;
     let spur=flag.r<0.0 && flag.g<0.0;
     let ground=flag.g<0.0 && !spur;
     let stone=flag.r<0.0 && !spur;
     let leaf=flag.b<0.0;
+    // At a ridge the interpolated bed normal can already face away
+    // while the triangle is still visible. Keep it pointing out of the
+    // bed and let the view-facing correction below handle grazing rays.
+    var n=select(-n0,n0,ground || dot(n0,v)>=0.0);
     var base=abs(flag);
     var roughness=0.76;
     var occlusion=0.91;
@@ -114,12 +141,14 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     let st=select(coord,bedrock*vec2(0.013,0.023),spur);
     let stratum=shore_noise(st*0.46);
     let low=shore_noise(st*2.7+stratum*1.72);
-    let pebble=shore_noise(st*17.6+low);
+    let weights=select(vec3(0.0,1.0,0.0),bank_weights(n),ground || stone);
+    let grain_pos=select(vec3(st.x,p.y,st.y),p,ground || stone);
+    let pebble=bank_noise(grain_pos*17.6+low,weights);
     var grain=0.5;
     var sand=0.5;
     if (ground || stone) && footprint<0.08 {
-        grain=shore_noise(coord*85.0);
-        if footprint<0.033 {sand=shore_noise(coord*224.0);}
+        grain=bank_noise(p*85.0,weights);
+        if footprint<0.033 {sand=bank_noise(p*224.0,weights);}
     }
     let fine=1.0-smoothstep(0.002,0.012,footprint);
     let coarse=1.0-smoothstep(0.012,0.061,footprint);
@@ -149,7 +178,7 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
             let distortion=vec2(low,pebble)*0.47+stratum+vec2(grain,sand)*0.092;
             var field=vec3(0.0,0.5,0.0);
             if coarse>0.0 && cover<1.0 && beach<1.0 {
-                field=gravel(coord*16.8+distortion);
+                field=bank_gravel(p*16.8,weights,distortion);
             }
             let amount=smoothstep(0.24,0.81,0.61*stratum+0.46*low+0.32*pebble-0.1)*(1.0-cover)*(1.0-beach);
             let cobble=amount*coarse*field.z;
