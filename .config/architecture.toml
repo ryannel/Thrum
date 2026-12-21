@@ -25,6 +25,11 @@ allowed_workspace_dependencies = ["thrum-audio-format", "thrum-core", "thrum-sim
 manifest = "crates/thrum-audio-format/Cargo.toml"
 allowed_workspace_dependencies = []
 
+[packages.thrum-bench]
+manifest = "crates/thrum-bench/Cargo.toml"
+# Benchmark records, stage-partition arithmetic and grouped distribution reporting; CPU-only, no engine dependencies.
+allowed_workspace_dependencies = []
+
 [packages.thrum-build-id]
 manifest = "crates/thrum-build-id/Cargo.toml"
 allowed_workspace_dependencies = []

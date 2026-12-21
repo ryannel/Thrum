@@ -4441,3 +4441,8 @@ helm-course::it	trials::killing_worker_mid_run_reports_infrastructure_failure_an
 helm-course::it	trials::reference_no_wind_matches_hand_calculation_and_direct_steps	cpu	workspace	examples/helm-course/tests/trials.rs
 helm-course::it	trials::sixty_four_seeds_agree_across_orders_and_worker_counts	cpu	workspace	examples/helm-course/tests/trials.rs
 helm-course::it	trials::strong_gust_is_a_never_settled_outcome_not_an_infrastructure_failure	cpu	workspace	examples/helm-course/tests/trials.rs
+thrum-bench::it	record::completed_rows_and_failed_attempt_rejections	cpu	workspace	crates/thrum-bench/tests/record.rs
+thrum-bench::it	record::engine_model_and_person_times_are_three_separate_columns	cpu	workspace	crates/thrum-bench/tests/record.rs
+thrum-bench::it	record::report_groups_distributions_separately_and_marks_unjudged_under_load	cpu	workspace	crates/thrum-bench/tests/record.rs
+thrum-bench::it	record::stage_partition_handles_overlap_gaps_and_not_measured_reasons	cpu	workspace	crates/thrum-bench/tests/record.rs
+thrum-bench::it	record::surrounding_loop_rows_are_distinct_and_validate_diagnosis_and_recovery	cpu	workspace	crates/thrum-bench/tests/record.rs

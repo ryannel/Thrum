@@ -3643,6 +3643,14 @@ name = "thrum-audio-format"
 version = "0.1.0"
 
 [[package]]
+name = "thrum-bench"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "thrum-build-id"
 version = "0.1.0"
 dependencies = [
