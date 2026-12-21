@@ -9,6 +9,7 @@ mod individual;
 mod leg_solve;
 mod locomotion;
 mod look;
+mod native_rig;
 mod ragdoll_map;
 mod rig;
 mod stance;

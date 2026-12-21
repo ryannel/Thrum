@@ -29,6 +29,10 @@ const MATCH_CANDIDATES: usize = 256;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Source {
+    #[serde(default)]
+    up_axis: Option<String>,
+    #[serde(default)]
+    handedness: Option<String>,
     clips: BTreeMap<String, SourceClip>,
     #[serde(default)]
     idle: Option<String>,
@@ -174,6 +178,10 @@ struct Loop {
 fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
     let source: Source =
         serde_json::from_slice(source).map_err(|error| reject(format!("source: {error}")))?;
+    let axis = crate::animation::AxisConversion::parse(
+        source.up_axis.as_deref(),
+        source.handedness.as_deref(),
+    )?;
     let skeleton = skeleton(rig)?;
     let count = skeleton.joints.len();
     if count == 0 {
@@ -301,10 +309,12 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
             .map(|frame| {
                 frame
                     .iter()
-                    .map(|t| JointTransform {
-                        translation: t.0,
-                        rotation: t.1,
-                        scale: t.2,
+                    .map(|t| {
+                        axis.transform(JointTransform {
+                            translation: t.0,
+                            rotation: t.1,
+                            scale: t.2,
+                        })
                     })
                     .collect()
             })

@@ -143,6 +143,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "the locomotion-set tests read the clearing example's authored sources",
     },
     Edge {
+        path: "examples/clearing/",
+        package: "thrum-animation",
+        reader: "the native-rig tests cook and pose the clearing example's human rig",
+    },
+    Edge {
         path: "docs/SPRITE-SHEETS.md",
         package: "thrum-cli",
         reader: "the named-commands test checks maker commands in the sprite-sheets guide",
@@ -1528,10 +1533,10 @@ mod tests {
             ["thrum-asset-gpu", "thrum-cook"]
         );
 
-        // (3) a file under examples/clearing/ selects thrum-cook beside clearing itself.
+        // (3) a file under examples/clearing/ selects thrum-animation and thrum-cook beside clearing itself.
         assert_eq!(
             pick("examples/clearing/assets/hero.thanim"),
-            ["clearing", "thrum-cook"]
+            ["clearing", "thrum-animation", "thrum-cook"]
         );
 
         // (4) docs/SPRITE-SHEETS.md selects thrum-cli.

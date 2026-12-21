@@ -737,6 +737,10 @@ if __name__ == "__main__":
     (Path(__file__).parent/"roe-authored.json").write_text(json.dumps(authored, indent=1)+"\n")
     import walker
     walker.write(ROOT, Path(__file__).parent)
+    import human
+    human.write(ROOT, Path(__file__).parent)
+    import eval_native_rig
+    eval_native_rig.evaluate()
     png(ROOT/"coat.png",64,32,lambda x,y: tuple(max(0,min(255,c + round(1.6*math.sin(y*.97+x*.19)))) for c in COAT[x//8]))
     png(ROOT/"white.png",4,4,lambda *_:(240,240,240))
     png(ROOT/"soil.png",128,128,soil)

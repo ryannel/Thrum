@@ -324,7 +324,8 @@ allowed_workspace_dependencies = ["thrum-audio-format"]
 [packages.thrum-animation]
 manifest = "crates/thrum-animation/Cargo.toml"
 # ANIMATION's pose from committed motion. Reads cooked skeletons and locomotion sets; no GPU.
-allowed_workspace_dependencies = ["thrum-asset"]
+# thrum-cook only for dev-dependencies (tests cooking the clearing's native human rig).
+allowed_workspace_dependencies = ["thrum-asset", "thrum-cook"]
 
 [packages.thrum-asset-gpu]
 manifest = "crates/thrum-asset-gpu/Cargo.toml"

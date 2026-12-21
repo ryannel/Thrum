@@ -166,6 +166,18 @@ fn describe(out: &mut impl Write, report: &CookReport) -> std::io::Result<()> {
             |head| format!("generation {}", head.generation)
         ),
     )?;
+    for anim in &report.animations {
+        if anim.dropped_skin_influences > 0 || anim.axis_conversion.is_some() {
+            writeln!(
+                out,
+                "  animation {}: dropped_influences={} max_dropped_weight={:.4} axis_conversion={}",
+                anim.asset,
+                anim.dropped_skin_influences,
+                anim.max_dropped_skin_weight,
+                anim.axis_conversion.as_deref().unwrap_or("none"),
+            )?;
+        }
+    }
     for (asset, reason) in &report.failed {
         writeln!(out, "  failed {asset}: {reason}")?;
     }

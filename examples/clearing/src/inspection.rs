@@ -51,6 +51,9 @@ pub(super) fn run(output: &Path) -> Outcome {
             byte_allowance: 32 * 1024 * 1024,
         },
     )?;
+    if super::native_rig::enabled() {
+        return native_rig_fixed(&mut scene, &device, &stats, output);
+    }
     if super::ragdoll::enabled() {
         return ragdoll_stills(&mut scene, &device, &stats, output);
     }
@@ -126,6 +129,38 @@ pub(super) fn run(output: &Path) -> Outcome {
                 shot,
                 (start, seconds),
             )?;
+        }
+    }
+    if scene.omissions() != 0 {
+        return Err(format!("{} submitted images omitted", scene.omissions()).into());
+    }
+    Ok(())
+}
+
+fn native_rig_fixed(
+    scene: &mut Scene,
+    device: &wgpu::Device,
+    stats: &Mutex<CookedStats>,
+    output: &Path,
+) -> Outcome {
+    const VIEWS: [(usize, &str); 2] = [(0, "side"), (1, "front34")];
+    for (shot, view) in VIEWS {
+        let dir = output.join(format!("{view}-fixed"));
+        fs::create_dir_all(&dir)?;
+        let mut ledger = ledger(&dir)?;
+        for (frame, &(time, label)) in super::native_rig::FIXED_FRAMES.iter().enumerate() {
+            parameters(scene, shot, time)?;
+            let requested = Instant::now();
+            while !scene.step()?.submitted {
+                if requested.elapsed() > Duration::from_secs(5) {
+                    return Err("native rig fixed frame did not submit".into());
+                }
+            }
+            let image = submitted(scene, device)?;
+            save(&dir, &mut ledger, &image, frame, time, 0, animation(stats)?)?;
+            let numbered = dir.join(format!("{frame:04}.rgba"));
+            fs::rename(numbered, dir.join(format!("{frame:02}-{label}.rgba")))?;
+            scene.recycle(image);
         }
     }
     if scene.omissions() != 0 {

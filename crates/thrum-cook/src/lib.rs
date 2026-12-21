@@ -35,6 +35,7 @@ mod write;
 
 use std::fmt;
 
+pub use animation::AnimationCookReport;
 pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability};
 pub use cooker::{CookConfig, CookReport, Cooker};

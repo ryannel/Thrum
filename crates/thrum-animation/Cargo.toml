@@ -17,6 +17,9 @@ workspace = true
 glam = { version = "0.33.12", default-features = false, features = ["std"] }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
 
+[dev-dependencies]
+thrum-cook = { version = "=0.1.0", path = "../thrum-cook" }
+
 [[test]]
 name = "it"
 path = "tests/it.rs"

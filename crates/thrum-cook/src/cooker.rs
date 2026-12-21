@@ -47,6 +47,9 @@ pub struct CookReport {
     pub texture_preparations: usize,
     /// Volume sources parsed and mipmapped for the products cooked this cycle.
     pub volume_preparations: usize,
+    /// Animation rig diagnostics (dropped skin weights, axis conversions) for `.thanim` sources
+    /// cooked this cycle.
+    pub animations: Vec<crate::AnimationCookReport>,
     /// Assets that failed, with the reason; their previous product (if any) stays published.
     pub failed: Vec<(String, String)>,
     /// Products a profile refused for its source, with the reason. The asset publishes without
@@ -474,18 +477,30 @@ impl Cooker {
         let outcomes: Vec<_> = groups
             .into_par_iter()
             .map(|jobs| {
-                let products = self.prepare(&jobs[0]).map(|prepared| {
+                let prepared = self.prepare(&jobs[0]);
+                let animation_report = prepared.as_ref().ok().and_then(|source| match source {
+                    PreparedSource::Animation(cooked) => {
+                        let mut anim = cooked.report.clone();
+                        anim.asset = jobs[0]
+                            .name
+                            .split_once('/')
+                            .map_or_else(|| jobs[0].name.clone(), |(stem, _)| stem.to_owned());
+                        Some(anim)
+                    }
+                    _ => None,
+                });
+                let products = prepared.map(|prepared| {
                     jobs.par_iter()
                         .map(|job| self.run(job, &prepared))
                         .collect::<Vec<_>>()
                 });
-                (jobs, products)
+                (jobs, animation_report, products)
             })
             .collect();
         // A source can change after hashing but before cooking. Retry even if its next stable
         // hash equals the cached hash: no new revision would otherwise trigger that job.
         let mut failed_sheets = HashSet::new();
-        for (jobs, outcomes) in outcomes {
+        for (jobs, animation_report, outcomes) in outcomes {
             let outcomes = match outcomes {
                 Ok(outcomes) => outcomes,
                 Err(error) => {
@@ -498,6 +513,9 @@ impl Cooker {
                     continue;
                 }
             };
+            if let Some(anim) = animation_report {
+                report.animations.push(anim);
+            }
             report.texture_preparations += usize::from(jobs[0].kind == ProductKind::Texture);
             report.volume_preparations += usize::from(jobs[0].kind == ProductKind::Volume);
             for (job, outcome) in jobs.iter().zip(outcomes) {
@@ -571,6 +589,7 @@ impl Cooker {
             })?;
         }
         report.publish_time = start.elapsed();
+        report.animations.sort_by(|a, b| a.asset.cmp(&b.asset));
         failed.sort();
         failed.dedup();
         report.failed = failed;

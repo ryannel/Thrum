@@ -18,6 +18,8 @@ use thrum_asset_gpu::CookedStats;
 #[cfg(target_os = "macos")]
 mod inspection;
 #[cfg(target_os = "macos")]
+mod native_rig;
+#[cfg(target_os = "macos")]
 mod ragdoll;
 
 mod gait;
@@ -87,6 +89,10 @@ fn requested_skinning() -> thrum_asset_gpu::SkinningRequest {
 
 fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
     let skinning = requested_skinning();
+    #[cfg(target_os = "macos")]
+    if native_rig::enabled() {
+        return native_rig::build(isolate_skin_draw, skinning);
+    }
     #[cfg(target_os = "macos")]
     if ragdoll::enabled() {
         return ragdoll::build(isolate_skin_draw, skinning);
