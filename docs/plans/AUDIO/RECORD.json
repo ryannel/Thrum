@@ -3,28 +3,22 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/AUDIO/design-review.md",
-    "commit": "3bf6fbf3727fc5f9c05cbdecff3db402e9ad30a6",
-    "hash": "ac018ac48342a08e139d218c2fa85d546e5473fc9c838cbadbc06b8c8883d740",
+    "commit": "3f8fccb858ec5664a7d3b780769aa728fb11411b",
+    "hash": "7c2867dab5d96d3adccaf1bef59cfc162233f6583efba110813223268341baca",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 41545,
-      "cached": 358196,
-      "output": 2110,
+      "input": 0,
+      "cached": 4892216,
+      "output": 93443,
       "turns": 1
     },
-    "at": "2026-12-20T18:58:15Z",
-    "items_owed": [
-      "WP10"
-    ]
+    "at": "2026-12-21T13:27:21Z"
   },
   "work_packages": {
     "WP1": {
@@ -1620,6 +1614,32 @@
       "items_owed": [
         "WP8",
         "WP9"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/AUDIO/design-review-3.md",
+      "commit": "3bf6fbf3727fc5f9c05cbdecff3db402e9ad30a6",
+      "hash": "ac018ac48342a08e139d218c2fa85d546e5473fc9c838cbadbc06b8c8883d740",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 41545,
+        "cached": 358196,
+        "output": 2110,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:58:15Z",
+      "items_owed": [
+        "WP10"
       ]
     }
   ]
