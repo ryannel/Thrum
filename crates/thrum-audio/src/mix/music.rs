@@ -90,6 +90,7 @@ struct Stream {
     layout: MusicLayout,
     cursors: [Cursor; MAX_MUSIC_LAYERS],
     loop_cursors: Option<[Cursor; MAX_MUSIC_LAYERS]>,
+    needs_seek: bool,
     gains: [LayerGain; MAX_MUSIC_LAYERS],
     outgoing_gain: f32,
 }
@@ -102,6 +103,7 @@ impl Stream {
             layout,
             cursors: [Cursor::default(); MAX_MUSIC_LAYERS],
             loop_cursors: None,
+            needs_seek: false,
             gains: gains.map(LayerGain::settled),
             outgoing_gain: 0.0,
         }
@@ -112,7 +114,10 @@ impl Stream {
     }
 
     fn mix_frame(&mut self, sum: &mut [f32; 2], stream_gain: f32) -> bool {
-        if Some(self.position()) == self.layout.loop_point() && self.loop_cursors.is_none() {
+        if !self.needs_seek
+            && Some(self.position()) == self.layout.loop_point()
+            && self.loop_cursors.is_none()
+        {
             self.loop_cursors = Some(self.cursors);
         }
         let data = &self.selection.track.get().data;
@@ -124,17 +129,43 @@ impl Stream {
                 let pos = self.position();
                 let stretch_start = pos - pos % qoa::FRAME_SAMPLES;
                 if let Some(block) = queue.front_for(stretch_start) {
-                    for (layer, pcm) in decoded[..layers].iter_mut().enumerate().rev() {
-                        let Some(frame) = self.cursors[layer].next_layer_in_stretch(
-                            self.layout,
-                            stretch_start,
-                            block,
-                            layer,
-                        ) else {
-                            arrived = false;
-                            break;
-                        };
-                        *pcm = frame;
+                    if self.needs_seek {
+                        let mut sought = [Cursor::default(); MAX_MUSIC_LAYERS];
+                        for (layer, cursor) in sought[..layers].iter_mut().enumerate() {
+                            let Some(restored) = Cursor::seek_layer_in_stretch(
+                                self.layout,
+                                stretch_start,
+                                block,
+                                layer,
+                                pos,
+                            ) else {
+                                arrived = false;
+                                break;
+                            };
+                            *cursor = restored;
+                        }
+                        if arrived {
+                            self.cursors = sought;
+                            self.needs_seek = false;
+                            if Some(pos) == self.layout.loop_point() && self.loop_cursors.is_none()
+                            {
+                                self.loop_cursors = Some(self.cursors);
+                            }
+                        }
+                    }
+                    if arrived {
+                        for (layer, pcm) in decoded[..layers].iter_mut().enumerate().rev() {
+                            let Some(frame) = self.cursors[layer].next_layer_in_stretch(
+                                self.layout,
+                                stretch_start,
+                                block,
+                                layer,
+                            ) else {
+                                arrived = false;
+                                break;
+                            };
+                            *pcm = frame;
+                        }
                     }
                     if arrived {
                         let stretch_end =
@@ -142,10 +173,13 @@ impl Stream {
                         if self.position() == stretch_end {
                             queue.pop();
                         }
-                        if self.position() == self.layout.frames()
-                            && let Some(point) = self.loop_cursors
-                        {
-                            self.cursors = point;
+                        if self.position() == self.layout.frames() {
+                            if let Some(point) = self.loop_cursors {
+                                self.cursors = point;
+                            } else if let Some(loop_point) = self.layout.loop_point() {
+                                self.cursors = [Cursor::at_position(loop_point); MAX_MUSIC_LAYERS];
+                                self.needs_seek = true;
+                            }
                         }
                     }
                 } else {

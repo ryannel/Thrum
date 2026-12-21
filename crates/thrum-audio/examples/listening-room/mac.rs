@@ -162,6 +162,7 @@ impl Room {
                     id
                 };
                 self.handle.update_room(id, &Door::Unloaded);
+                self.handle.update();
                 writeln!(
                     io::stdout().lock(),
                     "distant={} voiced={}",
@@ -422,6 +423,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         rooms: Some(thrum_audio::RoomConfig::default()),
         spatial: Some(SpatialConfig::default()),
         crowd: Some(CrowdConfig::default()),
+        one_shots: 6,
         ..Config::default()
     })?;
     let knock = handle.add_cooked_sound(include_bytes!("assets/knock.sound"))?;

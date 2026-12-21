@@ -170,7 +170,9 @@ export class AudioHandle {
         const bytes = this.#product(headerBytes);
         const track = this.#wasm.audio_web_page_open_progressive_music(bytes.length, blockCapacity);
         if (!track) throw new AudioHandleError('progressive music header or table capacity was rejected');
-        const key = this.#registerMusic(track, bytes, { progressive: true, blockCapacity, pendingBlocks: [] });
+        const key = this.#registerMusic(track, bytes, {
+            progressive: true, blockCapacity, retainedBlocks: [], nextOrdinal: 0, consumedOrdinal: 0, sentOrdinal: 0,
+        });
         this.#progressiveTracks.set(key, track);
         return track;
     }
@@ -185,7 +187,7 @@ export class AudioHandle {
         const startFrame = Number(rows(this.#wasm, 1)[0]);
         const key = this.#music.get(track).key;
         const asset = this.#assets.get(key);
-        asset.pendingBlocks.push({ startFrame, bytes });
+        asset.retainedBlocks.push({ ordinal: asset.nextOrdinal++, startFrame, bytes });
         return 'accepted';
     }
 
@@ -408,6 +410,7 @@ class ChromeOutput {
     #clock;
     #lastRecord;
     #continuity;
+    #progressiveBase = new Map();
     #water = { commands: 0, pieces: 0, messages: 0 };
 
     constructor(options) {
@@ -416,6 +419,12 @@ class ChromeOutput {
         this.#epoch = options.epoch;
         this.#lastRecord = options.priorRecord;
         this.#continuity = options.continuity;
+        for (const [key, asset] of options.assets.entries()) {
+            if (asset.progressive) {
+                asset.sentOrdinal = asset.consumedOrdinal;
+                this.#progressiveBase.set(key, asset.consumedOrdinal);
+            }
+        }
     }
 
     get state() { return this.#state; }
@@ -616,7 +625,9 @@ class ChromeOutput {
 
     #snapshot() {
         for (const key of this.#continuity?.tracks ?? []) {
-            if (!this.#available(key) || this.#uploads.has(key)) return { missing: key };
+            const asset = this.#options.assets.get(key);
+            if (!this.#available(key) || this.#uploads.has(key) ||
+                (asset?.progressive && asset.sentOrdinal < asset.nextOrdinal)) return { missing: key };
         }
         const count = this.#wasm.audio_web_page_snapshot();
         const words = this.#wasm.audio_web_row_words();
@@ -625,7 +636,10 @@ class ChromeOutput {
             const row = view.subarray(offset, offset + words);
             this.#encodeSound(row, this.#continuity?.emitters);
             const key = dependency(row);
-            if (!this.#available(key)) return { missing: key };
+            const asset = key !== undefined ? this.#options.assets.get(key) : undefined;
+            if (!this.#available(key) || (asset?.progressive && asset.sentOrdinal < asset.nextOrdinal)) {
+                return { missing: key };
+            }
         }
         return { count, data: view.slice() };
     }
@@ -758,14 +772,17 @@ class ChromeOutput {
         if (asset.progressive) {
             this.#pieceDue = false;
             if (!this.#ready.has(key)) {
+                this.#progressiveBase.set(key, asset.consumedOrdinal);
+                asset.sentOrdinal = asset.consumedOrdinal;
                 const buffer = asset.bytes.slice(0, asset.header).buffer;
                 this.#piece = { key, asset, progressiveHeader: true };
                 this.#water.pieces = 1;
                 this.#post('progressiveHeader', { key, buffer, blockCapacity: asset.blockCapacity }, [buffer], { bytes: buffer.byteLength });
-            } else if (asset.pendingBlocks.length > 0) {
-                const block = asset.pendingBlocks.shift();
+            } else if (asset.sentOrdinal < asset.nextOrdinal) {
+                const block = asset.retainedBlocks.find(entry => entry.ordinal === asset.sentOrdinal);
+                if (!block) return;
                 const buffer = block.bytes.slice().buffer;
-                this.#piece = { key, asset, progressiveBlock: true };
+                this.#piece = { key, asset, progressiveBlock: true, ordinal: block.ordinal };
                 this.#water.pieces = 1;
                 this.#post('musicBlock', { key, startFrame: block.startFrame, buffer }, [buffer], { bytes: buffer.byteLength });
             }
@@ -795,7 +812,7 @@ class ChromeOutput {
             if (!retired.has(key) && !this.#available(key)) return key;
         }
         for (const [key, asset] of assets.entries()) {
-            if (!retired.has(key) && asset.progressive && this.#ready.has(key) && asset.pendingBlocks.length > 0) return key;
+            if (!retired.has(key) && asset.progressive && this.#ready.has(key) && asset.sentOrdinal < asset.nextOrdinal) return key;
         }
         for (const key of this.#uploads.keys()) {
             if (key < 0) return key; // An outgoing recording can still need its tail.
@@ -866,14 +883,24 @@ class ChromeOutput {
             this.#ready.set(key, asset);
             this.#piece = null;
         } else if (pending.type === 'musicBlock') {
+            const { asset, ordinal } = this.#piece;
+            asset.sentOrdinal = Math.max(asset.sentOrdinal, ordinal + 1);
             this.#piece = null;
         }
         if (data.progressiveConsumed) {
             for (let i = 0; i < data.progressiveConsumed.length; i += 2) {
                 const key = -data.progressiveConsumed[i];
-                const consumed = data.progressiveConsumed[i + 1];
+                const workletConsumed = data.progressiveConsumed[i + 1];
                 const track = this.#options.progressiveTracks.get(key);
-                if (track !== undefined) this.#wasm.audio_web_page_progressive_advance(track, consumed);
+                const asset = this.#options.assets.get(key);
+                if (track !== undefined && asset?.progressive) {
+                    const totalConsumed = (this.#progressiveBase.get(key) ?? 0) + workletConsumed;
+                    if (totalConsumed > asset.consumedOrdinal) {
+                        asset.consumedOrdinal = totalConsumed;
+                        asset.retainedBlocks = asset.retainedBlocks.filter(entry => entry.ordinal >= totalConsumed);
+                        this.#wasm.audio_web_page_progressive_advance(track, totalConsumed);
+                    }
+                }
             }
         }
         if (data.checkpoint) {

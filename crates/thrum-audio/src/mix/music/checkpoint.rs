@@ -1,5 +1,9 @@
 use super::{Fade, LayerGain, Music, Request, Selection, Stream};
-use thrum_audio_format::{MAX_MUSIC_LAYERS, qoa::Cursor};
+use crate::tracks::Data;
+use thrum_audio_format::{
+    MAX_MUSIC_LAYERS,
+    qoa::{self, Cursor},
+};
 
 pub(crate) struct MusicCheckpoint {
     pub(crate) streams: [Option<StreamCheckpoint>; 3],
@@ -38,13 +42,40 @@ impl Music {
         self.streams = checkpoint.streams.map(|slot| {
             slot.map(|saved| {
                 let mut stream = Stream::new(saved.selection, [1.0; MAX_MUSIC_LAYERS]);
-                let bytes = stream.selection.track.get().data.bytes();
-                stream.cursors = seek_cursors(stream.layout, bytes, saved.position);
-                stream.loop_cursors = stream
-                    .layout
-                    .loop_point()
-                    .filter(|&point| point <= saved.position)
-                    .map(|point| seek_cursors(stream.layout, bytes, point));
+                match &stream.selection.track.get().data {
+                    Data::Progressive(queue) => {
+                        let stretch_start = saved.position - saved.position % qoa::FRAME_SAMPLES;
+                        if let Some(block) = queue.front_for(stretch_start)
+                            && let Some(cursors) = seek_stretch_cursors(
+                                stream.layout,
+                                stretch_start,
+                                block,
+                                saved.position,
+                            )
+                        {
+                            stream.cursors = cursors;
+                            stream.needs_seek = false;
+                            if stream.layout.loop_point() == Some(saved.position) {
+                                stream.loop_cursors = Some(cursors);
+                            }
+                        } else {
+                            // Block is not yet queued; degrade cleanly to underrun and seek
+                            // lazily once the block arrives.
+                            stream.cursors =
+                                [Cursor::at_position(saved.position); MAX_MUSIC_LAYERS];
+                            stream.needs_seek = true;
+                        }
+                    }
+                    Data::Complete { .. } | Data::Arriving(_) => {
+                        let bytes = stream.selection.track.get().data.bytes();
+                        stream.cursors = seek_cursors(stream.layout, bytes, saved.position);
+                        stream.loop_cursors = stream
+                            .layout
+                            .loop_point()
+                            .filter(|&point| point <= saved.position)
+                            .and_then(|point| try_seek_cursors(stream.layout, bytes, point));
+                    }
+                }
                 stream.gains = saved.gains;
                 stream.outgoing_gain = saved.outgoing_gain;
                 stream
@@ -60,17 +91,36 @@ impl Music {
     }
 }
 
+fn try_seek_cursors(
+    layout: thrum_audio_format::MusicLayout,
+    bytes: &[u8],
+    position: u32,
+) -> Option<[Cursor; MAX_MUSIC_LAYERS]> {
+    let mut cursors = [Cursor::default(); MAX_MUSIC_LAYERS];
+    for (layer, cursor) in cursors[..layout.layers()].iter_mut().enumerate() {
+        *cursor = Cursor::seek_layer(layout, bytes, layer, position)?;
+    }
+    Some(cursors)
+}
+
 fn seek_cursors(
     layout: thrum_audio_format::MusicLayout,
     bytes: &[u8],
     position: u32,
 ) -> [Cursor; MAX_MUSIC_LAYERS] {
-    std::array::from_fn(|layer| {
-        if layer < layout.layers() {
-            Cursor::seek_layer(layout, bytes, layer, position)
-                .expect("saved position is in the uploaded track")
-        } else {
-            Cursor::default()
-        }
-    })
+    try_seek_cursors(layout, bytes, position)
+        .unwrap_or([Cursor::at_position(position); MAX_MUSIC_LAYERS])
+}
+
+fn seek_stretch_cursors(
+    layout: thrum_audio_format::MusicLayout,
+    stretch_start: u32,
+    block: &[u8],
+    position: u32,
+) -> Option<[Cursor; MAX_MUSIC_LAYERS]> {
+    let mut cursors = [Cursor::default(); MAX_MUSIC_LAYERS];
+    for (layer, cursor) in cursors[..layout.layers()].iter_mut().enumerate() {
+        *cursor = Cursor::seek_layer_in_stretch(layout, stretch_start, block, layer, position)?;
+    }
+    Some(cursors)
 }

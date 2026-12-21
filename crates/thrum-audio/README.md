@@ -45,7 +45,15 @@ Use `Handle::add_cooked_sound` or `Handle::add_music` with the bytes read from t
 `Handle::say_music` selects a track or fades to silence. While three streams are active, a further
 selection waits and only the most recent selection is kept. `Record` exposes the active stream
 count, current track, next frame and output frames affected by missing data. `begin_music` and
-`append_music` support an ordered transfer of compressed bytes.
+`append_music` support an ordered transfer of compressed bytes. For bounded-memory progressive
+streaming of cooked single- or multi-layer QOA tracks without reserving the full track up front,
+use `Handle::open_progressive_music`, `Handle::feed_music_block` and
+`Handle::progressive_music_status`.
+
+Opt-in `Config` extensions enable room diffraction/occlusion and reflections (`RoomConfig`),
+short-HRTF headphone spatialisation and radial Doppler (`SpatialConfig`), and crowded-mix priority
+displacement with virtual-voice loop phase continuity (`CrowdConfig`). See
+[the sound guide](../../docs/SOUND.md) for both the Rust and Chrome calls.
 
 A stand-alone `<stem>.music.json` can instead list up to four named, equal-length recordings as
 `"layers"`. Use `Handle::music_layers` for their order and `Handle::say_music_layers` to set their

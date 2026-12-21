@@ -122,6 +122,14 @@ impl Cursor {
         self.position
     }
 
+    /// Creates a placeholder cursor positioned at `position` prior to seeking inside a stretch block.
+    pub fn at_position(position: u32) -> Self {
+        Self {
+            position,
+            ..Self::default()
+        }
+    }
+
     /// Restores the decoder at a track frame using its block's stored predictor.
     /// Returns none for an invalid position or an unavailable compressed slice.
     pub fn seek(layout: MusicLayout, bytes: &[u8], position: u32) -> Option<Self> {
@@ -144,6 +152,33 @@ impl Cursor {
         };
         while cursor.position < position {
             cursor.next_layer(layout, bytes, layer)?;
+        }
+        Some(cursor)
+    }
+
+    /// Restores the decoder for one layer at `position` using a standalone multi-layer stretch block.
+    /// Returns none if `position` is outside the stretch or the block is truncated.
+    pub fn seek_layer_in_stretch(
+        layout: MusicLayout,
+        stretch_start: u32,
+        block: &[u8],
+        layer: usize,
+        position: u32,
+    ) -> Option<Self> {
+        let count = layout
+            .frames()
+            .checked_sub(stretch_start)?
+            .min(FRAME_SAMPLES);
+        if position < stretch_start || position > stretch_start + count || layer >= layout.layers()
+        {
+            return None;
+        }
+        let mut cursor = Self {
+            position: stretch_start,
+            ..Self::default()
+        };
+        while cursor.position < position {
+            cursor.next_layer_in_stretch(layout, stretch_start, block, layer)?;
         }
         Some(cursor)
     }
