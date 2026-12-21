@@ -1242,7 +1242,7 @@
         {
           "verdict": "fail",
           "commit": "c77ae98cb708d415f4d03a105d30c6be8c7ea458",
-          "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP20-review-1.md",
           "items": {
             "WP20.1": "fail",
             "WP20.2": "pass",
@@ -1279,6 +1279,30 @@
             "turns": 1
           },
           "at": "2026-12-21T15:03:38Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "01113e9ae2382afea90a81f024e47caf89fc138a",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "pass",
+            "WP20.3": "pass"
+          },
+          "summary": "WP20 passes (`WP20.1`, `WP20.2`, and `WP20.3` all pass). Commit `ebe0c171a8d1` resolves all three Must Fix findings from review 1: `FrameGraph::resolve_latest_producers` and `append_forward_epilogues` compile `DepthAndIdentity` cleanly across post-opaque render/depth contributors, `early_stars`, `simulate`, and reconstruction readers while `WP20.1`'s CPU guard calls the shared `scene_graph` and `after_opaque` helpers directly across `Sdr` and `SceneLinear`; `encode_depth_prepass`, `encode_contributed_with_observation`, `encode_surface_for`, and EDR `surface_binding` record observed frames cleanly under `CullMode::Occlusion` and Apple Tile MetalFX/native coordinator submissions; and the Metal guard validates `CULLING` WP3 `@builtin(sample_mask)` coverage, `SceneSurface` forward bind groups 0\u20131, exact HAL creation-counter equality when disabled, and an unselected ordinary day draw on the armed Apple Tile target.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 23610550,
+            "output": 100297,
+            "turns": 1
+          },
+          "at": "2026-12-21T17:58:19Z"
         }
       ],
       "authorised": {
@@ -1308,6 +1332,13 @@
           "output": 1547185,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "01113e9ae2382afea90a81f024e47caf89fc138a",
+        "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md",
+        "checked": "ebe0c171a8d1a3ac4a3a25560f08e53244666186",
+        "at": "2026-12-21T17:58:19Z"
       }
     }
   },

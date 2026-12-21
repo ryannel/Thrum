@@ -679,7 +679,7 @@
     {
       "id": "WP20",
       "name": "A capture can keep the depth and code of the surface that won the forward draw",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "APPLE-PRESENTATION:WP2",
         "CULLING:WP3"
@@ -693,7 +693,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP20/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md"
         },
         {
@@ -715,29 +715,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP20/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Identity graph compilation rejects post-opaque writers and the CPU guard skips scene_graph",
-          "item": "WP20.1",
-          "repeat": false
-        },
-        {
-          "name": "Observed recording fails with GraphPassMismatch under occlusion culling and Apple Tile MetalFX",
-          "item": "WP20.3",
-          "repeat": false
-        },
-        {
-          "name": "Metal guard omits WP3 coverage, forward bindings, disabled attachment count and unselected day draw",
-          "item": "WP20.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
