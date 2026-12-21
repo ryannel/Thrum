@@ -205,7 +205,7 @@ def record(args):
     ]
     code, log, secs = run_nextest(cpu_cmd)
     (out / 'cpu.log').write_text(log)
-    passed = re.findall(r'PASS \[[^\]]+\] thrum-asset-gpu (\S+)', log)
+    passed = re.findall(r'PASS \[[^\]]+\]\s+(?:\(\d+/\d+\)\s+)?thrum-asset-gpu (\S+)', log)
     result = {
         'revision': revision,
         'metal_case': METAL_CASE,
@@ -215,11 +215,11 @@ def record(args):
         },
     }
 
-    # 2. Fixed Metal test (warm).
+    # 2. Fixed Metal test (warm), run via cargo test like WP9 so shared-machine load doesn't trip nextest's 10s default.
     metal_cmd = [
-        'rustup', 'run', 'stable', 'cargo', 'nextest', 'run', '--locked', '--offline',
-        '-p', 'thrum-asset-gpu', '--test', 'it', '--nocapture',
-        '-E', f'test(/{METAL_CASE.split("::")[-1]}/)',
+        'rustup', 'run', 'stable', 'cargo', 'test', '--locked', '--offline',
+        '-p', 'thrum-asset-gpu', '--test', 'it',
+        METAL_CASE, '--', '--nocapture',
     ]
     run_nextest(metal_cmd, {'THRUM_REQUIRE_GPU': '1'})
     code, log, secs = run_nextest(metal_cmd, {'THRUM_REQUIRE_GPU': '1'})
