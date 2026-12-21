@@ -932,6 +932,15 @@ thrum-cook::it	forest_skin::forest_skin_cooks_in_place_and_refuses_invalid_repla
 thrum-cook::it	forest_skin::forest_skin_keeps_world_heading_through_keys_wrap_and_rest_blend	cpu	workspace	crates/thrum-cook/tests/forest_skin.rs
 thrum-cook::it	forest_skin::limb_reach_places_and_pins_the_hoof_while_keeping_bone_lengths	cpu	workspace	crates/thrum-cook/tests/forest_skin.rs
 thrum-cook::it	hostile_products::mutated_products_are_rejected_or_parsed_safely	cpu	workspace	crates/thrum-cook/tests/hostile_products.rs
+thrum-cook::it	lightmap_absent::cache_key_covers_identity_mesh_transform_and_settings	cpu	workspace	crates/thrum-cook/tests/lightmap_absent.rs
+thrum-cook::it	lightmap_absent::identity_replacement_and_edge_doubling_edits_invalidate_cache	cpu	workspace	crates/thrum-cook/tests/lightmap_absent.rs
+thrum-cook::it	lightmap_absent::ordinary_cook_is_identical_before_after_and_after_deleting_layout	cpu	workspace	crates/thrum-cook/tests/lightmap_absent.rs
+thrum-cook::it	lightmap_layout::many_small_pieces_each_get_minimum_two_by_two_and_target_density	cpu	workspace	crates/thrum-cook/tests/lightmap_layout.rs
+thrum-cook::it	lightmap_layout::mip_filter_averages_checkerboard_and_isolates_chart_through_all_levels	cpu	workspace	crates/thrum-cook/tests/lightmap_layout.rs
+thrum-cook::it	lightmap_layout::overlapping_material_coordinates_unwrap_without_overlap	cpu	workspace	crates/thrum-cook/tests/lightmap_layout.rs
+thrum-cook::it	lightmap_layout::oversized_scene_spans_multiple_atlases_within_device_limit	cpu	workspace	crates/thrum-cook/tests/lightmap_layout.rs
+thrum-cook::it	lightmap_layout::room_walls_and_floor_keep_material_uvs_unchanged	cpu	workspace	crates/thrum-cook/tests/lightmap_layout.rs
+thrum-cook::it	lightmap_layout::two_instances_under_different_transforms_get_distinct_regions	cpu	workspace	crates/thrum-cook/tests/lightmap_layout.rs
 thrum-cook::it	music_layers::a_legacy_sidecar_keeps_the_standalone_qoa_and_decoded_samples	cpu	workspace	crates/thrum-cook/tests/music_layers.rs
 thrum-cook::it	music_layers::edits_to_the_second_and_fourth_sources_are_discovered_without_editing_the_manifest	cpu	workspace	crates/thrum-cook/tests/music_layers.rs
 thrum-cook::it	music_layers::invalid_layer_counts_lengths_channels_and_names_keep_the_last_good_binding	cpu	workspace	crates/thrum-cook/tests/music_layers.rs
