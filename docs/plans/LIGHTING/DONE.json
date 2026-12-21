@@ -142,6 +142,16 @@
           "evidence": ".orchestrate/evidence/LIGHTING/WP2/cost-mac-metal.json",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP2.6",
+          "statement": "The engine compiles for its other targets with this work package's work in it. `scripts/check_cross_target.sh`, with every target, package and denied warning it covered at `edd800f78`, exits 0: the type-checks for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`, and with warnings denied the iPhone lints for `aarch64-apple-ios` and `aarch64-apple-ios-sim`, the shipped Mac lint and the creation-counters lint. Record: one run of the script; the scheduled `cross-target` main-branch check guards it from then on.",
+          "check": "bash scripts/check_cross_target.sh",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

@@ -38,6 +38,17 @@ reference moves. Majercik and others' [2021 paper](https://jcgt.org/published/00
 relocation, states and scrolling grids. The porch roof's underside lit from the sunlit ground below is this work
 package's, because WP1's bounce reaches only contact range.
 
+The code for WP2.1 to WP2.5 is on `main` in `b2d4285fe`, with its proof in `.orchestrate/evidence/LIGHTING/WP2/`.
+Adding WP2.6 cleared the results in the done-when file, not the proof: a capture or cost record still stands if
+your change leaves what the Mac draws and runs as it was.
+
+`b2d4285fe` broke the `cross-target` main-branch check, which passed on `edd800f78`. In the two iPhone lints and the
+shipped Mac lint, the expectation of `clippy::struct_excessive_bools` at `crates/thrum-render/src/capabilities.rs:309`
+is unfulfilled. `thrum-render` stops there, so the crates that depend on it have not been linted yet and may hold more.
+
+The `exact-images` failure on `chrome-day-scene-linear` is not this work package's. It came before WP2, at a
+different frame each run, so don't re-record that reference here: a new recording would hide the fault.
+
 ## WP3 Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome
 
 `CookedSurface.occlusion` and `MeshPlacement::occlusion` (`CREATOR` WP7) show the route a cooked surface's
