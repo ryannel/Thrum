@@ -144,8 +144,8 @@ pub fn entry(
     legacy: Option<&Path>,
     environment: &ProcessEnvironment,
 ) -> ExitCode {
-    let mut stdout = io::stdout().lock();
-    let mut stderr = io::stderr().lock();
+    let mut stdout = io::stdout();
+    let mut stderr = io::stderr();
     entry_with_table(
         CommandTable::default_table(),
         input,
