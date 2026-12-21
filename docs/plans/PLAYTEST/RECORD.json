@@ -21,7 +21,11 @@
       "output": 1887,
       "turns": 1
     },
-    "at": "2026-12-20T20:24:57Z"
+    "at": "2026-12-20T20:24:57Z",
+    "items_owed": [
+      "WP3",
+      "WP4"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -99,6 +103,25 @@
         "at": "2026-12-20T20:22:16Z"
       },
       "ends_stretch": true
+    },
+    "WP3": {
+      "definitions": "55d3f1bb846f01a9aa4f78ecbe3ad1a34cd015e9cecfa489174d0a6c3da96be1",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module PLAYTEST, up to WP4: write their items in its done-when file. Its plan names them ",
+        "at": "2026-12-21T17:59:53Z"
+      }
+    },
+    "WP4": {
+      "definitions": "f3df879cfac099146b15adb2bd7c1e38e140ca0943a4153db5ecc8e13e63713e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module PLAYTEST, up to WP4: write their items in its done-when file. Its plan names them ",
+        "at": "2026-12-21T17:59:53Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -109,11 +132,15 @@
     {
       "task": "The design review of PLAYTEST at .orchestrate/evidence/PLAYTEST/design-review.md asked for changes, with its 3 Must Fix findings.",
       "at": "2026-12-20T20:22:16Z"
+    },
+    {
+      "task": "Plan the next work packages of module PLAYTEST, up to WP4: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' References: folder hold the answer; write the new items against it. Leave your work uncommitted.",
+      "at": "2026-12-21T17:59:53Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-20T20:22:16Z"
+    "host": "antigravity",
+    "at": "2026-12-21T17:59:53Z"
   },
   "design_history": [
     {
