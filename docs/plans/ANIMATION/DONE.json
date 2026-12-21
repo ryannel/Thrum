@@ -726,7 +726,7 @@
     {
       "id": "WP13",
       "name": "A small human rig is cooked from its own sources and poses as they say: bind pose, rising from a chair, two planted steps and a gaze",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The cooked rig plays what its source holds, to the millimetre, as a glTF sample asset does in Khronos's sample viewer. The reference is the source's own samples, drawn in the same frame. How good the motion is as acting is not judged here: the clips are a fixture.",
       "items": [
         {
