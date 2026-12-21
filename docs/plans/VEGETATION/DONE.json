@@ -361,7 +361,7 @@
     {
       "id": "WP20",
       "name": "A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Red Dead Redemption 2's Tall Trees forest floor and Mount Shann approach for close grass tufts, understory and shadows in motion; Horizon Forbidden West's trail-to-skyline forest for mid-to-far crown crossovers.",
       "items": [
@@ -372,7 +372,7 @@
           "check": "python3 .orchestrate/evidence/VEGETATION/WP20/verify.py",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP20/verify.py (record.json at 08997e31a; full-walk/repeat-{1,2}/ and cost.json at 72acf6cc9; 64 incomplete-report controls rejected)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP20-review.md"
         },
         {
@@ -397,15 +397,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Chrome cost samples stop before the turn and return",
-          "item": "WP20.1",
-          "different": "CPU render time is now present and gated. The 600-sample browser buffer truncates all timing series after warmup, so the recorded arms cover different opening portions of the walk.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP12",

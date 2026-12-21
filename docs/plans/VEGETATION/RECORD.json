@@ -662,7 +662,7 @@
         {
           "verdict": "fail",
           "commit": "0bce24ecf223b0d4084c912b4321b051e6748aad",
-          "review": ".orchestrate/evidence/VEGETATION/WP20-review.md",
+          "review": ".orchestrate/evidence/VEGETATION/WP20-review-2.md",
           "items": {
             "WP20.1": "fail",
             "WP20.2": "pass",
@@ -693,6 +693,30 @@
             "turns": 1
           },
           "at": "2026-12-20T20:07:08Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "545e8b8c4a2d82c20f86bdf0cf3f122e0131b811",
+          "review": ".orchestrate/evidence/VEGETATION/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "pass",
+            "WP20.3": "pass"
+          },
+          "summary": "WP20 passes all three items on Mac Metal and hardware Chrome WebGPU. `BrowserGame::drain_cost_frames` and the capture-off walk loop now copy and release completed CPU and GPU timings every animation callback across the entire 25 s walk and turn (`100.0%` of route submissions timed across all eight Chrome repeats and `99.3\u201399.8%` across all eight Mac repeats, spanning both turns, the return leg, the final hold, and mirror-on and mirror-off segments), all matched full-walk and sub-segment medians pass the canopy collapse tripwire, and `verify.py` rejects all 64 incomplete-report controls. Across my own release builds and T2 captures at `545e8b8c4a2d`, grass tufts, understory ferns, three-tier conifers, shadows, and pond reflections stay continuous and pop-free across tier crossovers, frustum edges, held 50% scale, and live `100% -> 67% -> 50% -> 100%` stepping on both targets.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 18801000,
+            "output": 74527,
+            "turns": 1
+          },
+          "at": "2026-12-21T13:13:00Z"
         }
       ],
       "authorised": {
@@ -721,6 +745,13 @@
           "output": 36957,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "545e8b8c4a2d82c20f86bdf0cf3f122e0131b811",
+        "review": ".orchestrate/evidence/VEGETATION/WP20-review.md",
+        "checked": "0fdf108d3ba9d4dfbcfc1aca6caa2b7c0a75473f",
+        "at": "2026-12-21T13:13:00Z"
       }
     },
     "WP21": {
