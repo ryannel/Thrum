@@ -1181,7 +1181,29 @@
         "task": "Unblock APPLE-TILE WP19. The builder wrote: WP19.1 can't be met as written: a planner must decide whether the reversed b",
         "at": "2026-12-20T17:10:26Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "3d6459f90e7fa70536aded1861bff3d8198becb2",
+        "checked": "3d6459f90e7fa70536aded1861bff3d8198becb2",
+        "at": "2026-12-21T12:38:57Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 5654314,
+          "output": 24735,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 5654314,
+          "output": 24735,
+          "turns": 1
+        }
+      }
     },
     "WP20": {
       "definitions": "1f1068f288f1663198a2f2116b7fa171550c8cc0692e8c804038967acf3c2a15",

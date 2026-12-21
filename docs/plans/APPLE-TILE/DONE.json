@@ -648,7 +648,7 @@
     {
       "id": "WP19",
       "name": "The exact-image check on main passes again, with references that follow the shared receiver light",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Only the effect of 33d0b7320's `crates/thrum-render/src` changes may enter the refresh. With 2a54df887 reversed in full, the old receiver light must reproduce the retained references and the shared receiver light must reproduce the claimed revision, byte for byte across all five sets.",
       "items": [
         {
