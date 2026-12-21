@@ -624,8 +624,12 @@ impl ProbeVolume {
         queue: &wgpu::Queue,
         camera: Vec3,
         history_reset: bool,
+        sun_dir: Vec3,
+        sun_irradiance: Vec3,
     ) {
-        let config = self.schedule.prepare(camera, history_reset);
+        let config = self
+            .schedule
+            .prepare(camera, history_reset, sun_dir, sun_irradiance);
         queue.write_buffer(&self.config_buffer, 0, bytemuck::bytes_of(&config));
     }
 

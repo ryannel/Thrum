@@ -430,11 +430,85 @@ pub(super) fn verify_volume() {
         "closed box centre lum {closed_lum:.4} must be under 1/20 of open ground {open_lum:.4}"
     );
 
-    // 2. Room with one doorway: brighter near doorway than at back wall, and both brighter than closed box.
-    let door_sun = sky_light(Vec3::new(0.15, 0.65, 0.74), 1.8);
+    // 1b. Smooth metal wall inside the closed room vs under open sky (with ScreenSpace occlusion):
+    // sky reflection must be dimmed by open_sky (< 1/20 of open sky).
+    {
+        let smooth_metal = MaterialRecord {
+            base_rgba: WHITE,
+            surface: [0.15, 1.0, 0.0, 0.0],
+            ..Default::default()
+        };
+        let mut open_metal = open_ground_scene(true);
+        open_metal.view = SyntheticView::perspective(
+            [0.0, 1.6, 0.8],
+            [0.0, 1.6, -2.0],
+            [0.0, 1.0, 0.0],
+            0.9,
+            1.0,
+            0.05,
+            80.0,
+        )
+        .unwrap();
+        open_metal.materials = vec![
+            MaterialRecord {
+                base_rgba: WHITE,
+                ..Default::default()
+            },
+            smooth_metal,
+        ];
+        // Vertical smooth metal wall at z = -2.0 facing +z under open sky
+        open_metal.instances.push(cube(
+            1,
+            1,
+            Vec3::new(0.0, 2.0, -2.2),
+            Vec3::new(2.4, 2.2, 0.2),
+        ));
+        let mut open_metal_draw = Draw::new(&gpu, open_metal, noon);
+        let open_metal_bytes = open_metal_draw.settle(SETTLE_FRAMES);
+        let open_metal_rgb = rgb(
+            &open_metal_draw.scene.view,
+            &open_metal_bytes,
+            Vec3::new(0.0, 1.6, -2.0),
+        );
+        let open_metal_lum = linear_lum(open_metal_rgb);
+
+        let mut closed_metal = box_scene(false, true);
+        closed_metal.view = SyntheticView::perspective(
+            [0.0, 1.6, 0.8],
+            [0.0, 1.6, -2.0],
+            [0.0, 1.0, 0.0],
+            0.9,
+            1.0,
+            0.05,
+            80.0,
+        )
+        .unwrap();
+        closed_metal.materials.push(smooth_metal);
+        // Back wall (instance 4) becomes smooth metal inside the closed room
+        closed_metal.instances[4] = cube(4, 1, Vec3::new(0.0, 2.0, -2.2), Vec3::new(2.4, 2.2, 0.2));
+        let mut closed_metal_draw = Draw::new(&gpu, closed_metal, noon);
+        let closed_metal_bytes = closed_metal_draw.settle(SETTLE_FRAMES);
+        let closed_metal_rgb = rgb(
+            &closed_metal_draw.scene.view,
+            &closed_metal_bytes,
+            Vec3::new(0.0, 1.6, -2.0),
+        );
+        let closed_metal_lum = linear_lum(closed_metal_rgb);
+        println!(
+            "WP2.2 smooth metal sky reflection: open {open_metal_rgb:?} ({open_metal_lum:.4}), closed {closed_metal_rgb:?} ({closed_metal_lum:.4})"
+        );
+        assert!(
+            closed_metal_lum < open_metal_lum / 20.0,
+            "smooth metal wall in closed room ({closed_metal_lum:.4}) must be under 1/20 of open sky ({open_metal_lum:.4})"
+        );
+    }
+
+    // 2. Room with one doorway under a Sun behind the room (-z), so no direct sunlight enters
+    // the doorway: indirect light alone makes near_door > back_wall > closed_box, while GI Off is flat.
+    let door_sun = sky_light(Vec3::new(0.15, 0.55, -0.82), 1.8);
     let mut room_draw = Draw::new(&gpu, box_scene(true, true), door_sun);
     let room_bytes = room_draw.settle(SETTLE_FRAMES);
-    let near_door = rgb(&room_draw.scene.view, &room_bytes, Vec3::new(0.0, 0.0, 0.6));
+    let near_door = rgb(&room_draw.scene.view, &room_bytes, Vec3::new(0.0, 0.0, 1.2));
     let back_wall = rgb(
         &room_draw.scene.view,
         &room_bytes,
@@ -442,16 +516,33 @@ pub(super) fn verify_volume() {
     );
     let near_lum = linear_lum(near_door);
     let back_lum = linear_lum(back_wall);
+
+    let mut room_off = Draw::new(&gpu, box_scene(true, false), door_sun);
+    let room_off_bytes = room_off.settle(4);
+    let near_off = linear_lum(rgb(
+        &room_off.scene.view,
+        &room_off_bytes,
+        Vec3::new(0.0, 0.0, 1.2),
+    ));
+    let back_off = linear_lum(rgb(
+        &room_off.scene.view,
+        &room_off_bytes,
+        Vec3::new(0.0, 0.0, -1.6),
+    ));
     println!(
-        "WP2.2 room doorway: near_door {near_door:?} ({near_lum:.4}), back_wall {back_wall:?} ({back_lum:.4}), closed ({closed_lum:.4})"
+        "WP2.2 room doorway (shaded, Sun behind room): probes near_door {near_door:?} ({near_lum:.4}) > back_wall {back_wall:?} ({back_lum:.4}) > closed ({closed_lum:.4}); GI off near {near_off:.4} vs back {back_off:.4}"
+    );
+    assert!(
+        (near_off - back_off).abs() < 0.015,
+        "doorway sample points must both be in shade (GI off near {near_off:.4}, back {back_off:.4})"
     );
     assert!(
         near_lum > back_lum,
         "near doorway ({near_lum:.4}) must be brighter than back wall ({back_lum:.4})"
     );
     assert!(
-        near_lum > closed_lum * 2.0,
-        "room near doorway ({near_lum:.4}) must be brighter than closed box ({closed_lum:.4})"
+        back_lum > closed_lum,
+        "room back wall ({back_lum:.4}) must be brighter than closed box ({closed_lum:.4})"
     );
 
     // 3. Off-screen red wall vs grey wall behind the camera.
@@ -519,15 +610,30 @@ pub(super) fn verify_volume() {
         "far field after moving Sun to horizon ({dusk_lum:.4}) must drop well below noon ({over_white_lum:.4})"
     );
 
-    // 6. Scene without probes: TracedReflectionView returns identical bytes with no probe resources.
+    // 6. Scene without probes: hit_radiance shader uses the pre-WP2 environment_diffuse
+    // expression (never naming probe_irradiance), creates no probe resources, and TracedReflection
+    // produces deterministic non-zero bytes matching that fixed shader.
     let mut ref_a = open_ground_scene(false);
     ref_a.ray_hit_radiance = true;
     ref_a.view = ref_a
         .view
         .with_display_overlay(DisplayOverlay::TracedReflection);
     let mut draw_a = Draw::new(&gpu, ref_a.clone(), noon);
+    let no_probe_hit_source = HitRadianceProducts::shader_source_for(1, false);
+    assert!(
+        no_probe_hit_source.contains("return environment_diffuse(world_normal);"),
+        "non-probe hit_radiance must keep the pre-WP2 environment_diffuse indirect term"
+    );
+    assert!(
+        !no_probe_hit_source.contains("probe_irradiance"),
+        "non-probe hit_radiance must not reference probe_irradiance"
+    );
     assert!(draw_a.prepared.probe_volume_stats().is_none());
     let bytes_a = draw_a.frame(true);
+    assert!(
+        bytes_a.iter().any(|&b| b != 0),
+        "non-probe TracedReflection must draw non-zero pixels"
+    );
     let mut draw_b = Draw::new(&gpu, ref_a, noon);
     let bytes_b = draw_b.frame(true);
     assert_eq!(
@@ -603,7 +709,8 @@ pub(super) fn verify_lifecycle() {
         assert!(bytes.iter().any(|&b| b != 0));
     }
 
-    // 2c. Contribution lacking candidate preparation resolves Probes -> Screen with UnsupportedContribution.
+    // 2c. Contribution lacking candidate preparation resolves Probes -> Screen with UnsupportedContribution
+    // and still draws cleanly.
     {
         let prepared = pollster::block_on(PreparedSynthetic::prepare_candidate(
             &gpu.capabilities,
@@ -625,6 +732,28 @@ pub(super) fn verify_lifecycle() {
             ))
         );
         assert!(prepared.probe_volume_stats().is_none());
+        let target = OffscreenTarget::with_capture_source(
+            &gpu.device,
+            &prepared,
+            EXTENT,
+            EXTENT,
+            CaptureSource::Sdr,
+        )
+        .expect("offscreen target");
+        let readback = target.readback(&gpu.device);
+        let mut draw = Draw {
+            gpu: &gpu,
+            prepared,
+            target,
+            readback,
+            scene: open_ground_scene(true),
+            lighting: noon,
+        };
+        let bytes = draw.frame(true);
+        assert!(
+            bytes.iter().any(|&b| b != 0),
+            "UnsupportedContribution fallback must still draw"
+        );
     }
 
     // 3. Probe candidate preparation failure drops candidate and prepares at Screen.
@@ -647,31 +776,83 @@ pub(super) fn verify_lifecycle() {
         assert!(bytes.iter().any(|&b| b != 0));
     }
 
-    // 4. Camera cut, teleport > innermost grid (20 m), and replaced device: first frame is never black.
+    // 4. Camera cut, teleport > innermost grid (20 m), and replaced device: no frame reads a
+    // probe from before (matches a freshly prepared scene byte for byte) and never reads black.
     {
+        let horizon = sky_light(horizon_sun(), 1.0);
         let mut draw = Draw::new(&gpu, open_ground_scene(true), noon);
         drop(draw.settle(12));
 
-        // Camera cut
+        // Camera cut in the same frame as a Sun change (noon -> horizon):
+        // must match a freshly prepared scene under horizon Sun byte for byte.
+        draw.lighting = horizon;
         draw.scene.view = draw.scene.view.with_history_reset(true);
         let after_cut = draw.frame(true);
+        let mut fresh_cut = Draw::new(&gpu, open_ground_scene(true), horizon);
+        let fresh_cut_bytes = fresh_cut.frame(true);
+        assert_eq!(
+            after_cut, fresh_cut_bytes,
+            "first frame after camera cut must not read stale probes from before"
+        );
         let cut_rgb = rgb(&draw.scene.view, &after_cut, Vec3::new(0.0, 0.0, 0.0));
         assert!(
-            linear_lum(cut_rgb) > 0.05,
-            "first frame after camera cut must not be black: {cut_rgb:?}"
+            linear_lum(cut_rgb) > 0.01,
+            "first frame after camera cut must blend from sky and never be black: {cut_rgb:?}"
         );
-        draw.scene.view = draw.scene.view.with_history_reset(false);
 
-        // Teleport 40 m (> 20 m innermost grid)
+        // Teleport 40 m (> 20 m innermost grid) with NO history_reset flag:
+        // Put a closed dark box at x = 0 and open sunlit ground at x = 40 in the same scene
+        // under the same noon Sun (so atmosphere LUTs and instance counts are identical).
+        // Settle inside the dark box at x = 0, then move to open ground at x = 40; probe_volume
+        // must reset via >20 m grid overflow and match a freshly prepared scene at x = 40.
+        let mut tp_scene = box_scene(false, true);
+        tp_scene.ambient_occlusion = AmbientOcclusionRequest::Off;
+        let next_id = tp_scene.instances.len() as u32;
+        tp_scene.instances.push(cube(
+            next_id,
+            0,
+            Vec3::new(40.0, -0.2, 0.0),
+            Vec3::new(12.0, 0.2, 12.0),
+        ));
+        tp_scene.view = tp_scene.view.with_exposure(TEST_EXPOSURE).unwrap();
+        let mut tp_draw = Draw::new(&gpu, tp_scene.clone(), noon);
+        drop(tp_draw.settle(12));
+
         let far_eye = [40.0, 1.8, 1.2];
         let far_target = [40.0, 0.0, -0.3];
-        draw.scene.instances[0] =
-            cube(0, 0, Vec3::new(40.0, -0.2, 0.0), Vec3::new(12.0, 0.2, 12.0));
-        draw.scene.view =
+        let mut far_scene = tp_scene;
+        far_scene.view =
             SyntheticView::perspective(far_eye, far_target, [0.0, 1.0, 0.0], 0.9, 1.0, 0.05, 80.0)
+                .unwrap()
+                .with_exposure(TEST_EXPOSURE)
                 .unwrap();
-        let after_teleport = draw.frame(true);
-        let tp_rgb = rgb(&draw.scene.view, &after_teleport, Vec3::new(40.0, 0.0, 0.0));
+        tp_draw.scene = far_scene.clone();
+        let after_teleport = tp_draw.frame(true);
+        let mut fresh_far = Draw::new(&gpu, far_scene, noon);
+        let fresh_far_bytes = fresh_far.frame(true);
+        // Without history_reset, screen-space bounce keeps its temporal blue-noise phase
+        // (+/-1-3 sRGB LSBs), whereas probe_volume resets on the >20 m grid overflow so no
+        // stale dark-box probe leaks into the open-ground frame.
+        let max_channel_diff = after_teleport
+            .iter()
+            .zip(&fresh_far_bytes)
+            .map(|(&a, &b)| a.abs_diff(b))
+            .max()
+            .unwrap_or(0);
+        let tp_rgb = rgb(
+            &tp_draw.scene.view,
+            &after_teleport,
+            Vec3::new(40.0, 0.0, 0.0),
+        );
+        let fresh_rgb = rgb(
+            &fresh_far.scene.view,
+            &fresh_far_bytes,
+            Vec3::new(40.0, 0.0, 0.0),
+        );
+        assert!(
+            max_channel_diff <= 3 && (linear_lum(tp_rgb) - linear_lum(fresh_rgb)).abs() < 0.005,
+            "first frame after move further than innermost grid must not read stale probes from before: tp={tp_rgb:?}, fresh={fresh_rgb:?}, max_diff={max_channel_diff}"
+        );
         assert!(
             linear_lum(tp_rgb) > 0.05,
             "first frame after teleport must not be black: {tp_rgb:?}"

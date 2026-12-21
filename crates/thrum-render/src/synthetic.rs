@@ -1871,7 +1871,23 @@ impl PreparedSynthetic {
             );
         }
         if let Some(probes) = self.probe_volume.as_mut() {
-            probes.update(queue, Vec3::from(view.camera_position()), !history_valid);
+            let sun_dir = Vec3::new(
+                light_data.direction_to_light[0],
+                light_data.direction_to_light[1],
+                light_data.direction_to_light[2],
+            );
+            let sun_irradiance = Vec3::new(
+                light_data.irradiance[0],
+                light_data.irradiance[1],
+                light_data.irradiance[2],
+            );
+            probes.update(
+                queue,
+                Vec3::from(view.camera_position()),
+                !history_valid,
+                sun_dir,
+                sun_irradiance,
+            );
         }
     }
 

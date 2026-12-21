@@ -171,26 +171,14 @@ fn main(
         );
         let encoded_old = textureLoad(probe_irradiance_in, tile_origin, i32(cascade_idx), 0).rgb;
 
-        var h = base_hysteresis;
-        if !was_new {
-            let delta = max(
-                abs(encoded_new.r - encoded_old.r),
-                max(abs(encoded_new.g - encoded_old.g), abs(encoded_new.b - encoded_old.b)),
-            );
-            let scale = max(max(encoded_old.r, max(encoded_old.g, encoded_old.b)), 0.15);
-            let rel = delta / scale;
-            // In gamma-5 space, rel > 0.08 represents a >45% linear irradiance change
-            // (e.g. moving Sun), so drop hysteresis quickly while keeping rest rock-steady.
-            if rel > 0.08 {
-                h = max(0.25, h - (rel - 0.08) * 3.0);
-            }
-        }
-        let blended = mix(encoded_new, encoded_old, h);
+        // Pure CPU-scheduled hysteresis (0.97 at rest, lowered only when the Sun moves)
+        // keeps dark interiors rock-steady without 64-ray doorway noise tripping resets.
+        let blended = mix(encoded_new, encoded_old, base_hysteresis);
         staged_irr[slot * (IRR_INTERIOR * IRR_INTERIOR) + tid] = vec4<f32>(blended, 1.0);
     }
 
     // Threads 0..63 looping over 10x10 = 100 interior distance texels.
-    let max_dist = spacing * 1.5;
+    let max_dist = spacing * 1.15;
     for (var t = tid; t < DIST_INTERIOR * DIST_INTERIOR; t = t + 64u) {
         let lx = t % DIST_INTERIOR;
         let ly = t / DIST_INTERIOR;
@@ -203,7 +191,7 @@ fn main(
         for (var r = 0u; r < rays_per_probe; r = r + 1u) {
             let d = select(min(shared_dist[r], max_dist), 0.0, shared_kind[r] == 2u);
             let cos_w = max(dot(texel_dir, shared_dir[r]), 0.0);
-            let w = pow(cos_w, 32.0);
+            let w = pow(cos_w, 64.0);
             sum_d += d * w;
             sum_d2 += (d * d) * w;
             sum_w += w;

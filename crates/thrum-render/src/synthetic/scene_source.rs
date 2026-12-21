@@ -446,8 +446,9 @@ fn terrain_aperture(mut source: String) -> String {
 
 /// LIGHTING's probe volume: replaces the far-field diffuse product in the one
 /// environment evaluation and scales the environment reflection by `open_sky`,
-/// so both `AmbientResponse.indirect` and `AmbientResponse.loss` read the same probes.
-fn compose_probes(mut source: String) -> String {
+/// so both `indirect_radiance` and `ambient_indirect` (for clear sky and sky overlay)
+/// read the same probes once and dim indoor sky reflections.
+fn compose_probes(mut source: String, has_environment: bool) -> String {
     source.push('\n');
     source.push_str(&super::probe_volume::read_wgsl(
         1,
@@ -459,16 +460,28 @@ fn compose_probes(mut source: String) -> String {
         .split_once(old_irradiance)
         .expect("probe composition requires ambient_irradiance");
     source = format!("{head}{new_irradiance}{tail}");
-    // Evaluate probe_irradiance once inside the environment evaluation and dim the
-    // sky reflection by open_sky = clamp(lum(far_field) / lum(sky), 0, 1).
-    let env_marker = "    let environment=decode_sky_light(";
-    let surf_marker = "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;";
-    if let Some((before_env, after_env)) = source.split_once(env_marker)
-        && let Some((between, after_surf)) = after_env.split_once(surf_marker)
-    {
-        let env_replacement = "    let far_field_sky=ambient_source(n);\n    let far_field_probe=ambient_irradiance(n,world_position,pixel_position);\n    let far_field_sky_lum=dot(far_field_sky,vec3(0.2126,0.7152,0.0722));\n    let open_sky=select(1.0,clamp(dot(far_field_probe,vec3(0.2126,0.7152,0.0722))/far_field_sky_lum,0.0,1.0),far_field_sky_lum>1e-4);\n    let environment=open_sky*decode_sky_light(";
-        let surf_replacement = "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field_probe/3.14159265359;";
-        source = format!("{before_env}{env_replacement}{between}{surf_replacement}{after_surf}");
+    if has_environment {
+        // Evaluate probe_irradiance once in every environment evaluation (indirect_radiance
+        // and ambient_indirect, whether clear sky or overlay) and scale environment by open_sky.
+        let surf_marker = "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;";
+        let surf_replacement = "    let far_field_probe=ambient_irradiance(n,world_position,pixel_position);\n    let environment_open_sky=probe_open_sky(far_field_probe,ambient_source(n));\n    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field_probe/3.14159265359;";
+        let surf_parts: Vec<&str> = source.split(surf_marker).collect();
+        let surf_count = surf_parts.len();
+        assert!(
+            surf_count > 1,
+            "probe composition found no environment_surface diffuse line"
+        );
+        source = surf_parts.join(surf_replacement);
+
+        let unocc_marker = "diffuse+ao*environment*ess";
+        let unocc_replacement = "diffuse+ao*(environment_open_sky*environment)*ess";
+        let unocc_parts: Vec<&str> = source.split(unocc_marker).collect();
+        assert_eq!(
+            unocc_parts.len(),
+            surf_count,
+            "probe composition must scale every environment reflection site"
+        );
+        source = unocc_parts.join(unocc_replacement);
     }
     source
 }
@@ -578,7 +591,13 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         source
     };
     let source = if variant.probes {
-        compose_probes(source)
+        compose_probes(
+            source,
+            !matches!(
+                variant.atmosphere,
+                crate::shaders::AtmosphereVariant::Absent
+            ),
+        )
     } else {
         source
     };
@@ -889,6 +908,60 @@ mod ambient_occlusion_selection {
                 screen.replace(screen_flag, "const AMBIENT_TRACED: bool = true;")
                     + wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
             );
+        }
+    }
+
+    #[test]
+    fn probe_volume_scales_environment_reflection_in_every_variant() {
+        for (label, lighting) in [
+            ("clear", Lighting::Clear),
+            ("overlay", Lighting::Overlay),
+            ("overlay_and_haze", Lighting::OverlayAndHaze),
+        ] {
+            for occlusion in [
+                None,
+                Some(AmbientOcclusionMethod::ScreenSpace),
+                Some(AmbientOcclusionMethod::Traced),
+            ] {
+                let source = main_source(SceneVariant {
+                    lighting,
+                    atmosphere: AtmosphereVariant::Clear,
+                    cloud: CloudVariant::Absent,
+                    wetness: None,
+                    sun_path: None,
+                    shadows: SunShadows::Enabled,
+                    mapped_sun: MappedSunFilter::WideGather,
+                    sun: SunShadowMethod::Maps,
+                    traced_lamps: false,
+                    soft_sun: false,
+                    occlusion,
+                    bounce: occlusion.is_some(),
+                    probes: true,
+                });
+                let expected_sites = if occlusion.is_some() { 2 } else { 1 };
+                assert_eq!(
+                    source.matches("environment_open_sky*environment").count(),
+                    expected_sites,
+                    "lighting={label} occlusion={occlusion:?} must scale every environment reflection site"
+                );
+                assert_eq!(
+                    source.matches("diffuse+ao*environment*ess").count(),
+                    0,
+                    "unscaled environment reflection remained in lighting={label} occlusion={occlusion:?}"
+                );
+                let module = wgpu::naga::front::wgsl::parse_str(&source)
+                    .unwrap_or_else(|err| panic!("parse failed: {}", err.emit_to_string(&source)));
+                wgpu::naga::valid::Validator::new(
+                    wgpu::naga::valid::ValidationFlags::all(),
+                    wgpu::naga::valid::Capabilities::all(),
+                )
+                .validate(&module)
+                .unwrap_or_else(|err| {
+                    panic!(
+                        "validation failed for lighting={label} occlusion={occlusion:?}: {err:?}"
+                    )
+                });
+            }
         }
     }
 }

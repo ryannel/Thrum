@@ -2169,6 +2169,7 @@ thrum-render	synthetic::probe_volume::math::tests::probe_volume_ray_directions_a
 thrum-render	synthetic::probe_volume::math::tests::probe_volume_scrolling_preserves_staying_probes_and_marks_only_entered_new	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/probe_volume/math.rs
 thrum-render	synthetic::raytrace::batch::layout_tests::ray_batch_wgsl_records_match_rust_layout	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/raytrace/batch.rs
 thrum-render	synthetic::raytrace::hit_radiance::layout_tests::hit_radiance_wgsl_records_match_rust_layout	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/raytrace/hit_radiance.rs
+thrum-render	synthetic::scene_source::ambient_occlusion_selection::probe_volume_scales_environment_reflection_in_every_variant	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/scene_source.rs
 thrum-render	synthetic::raytrace::normals::tests::degenerate_triangle_falls_back_to_up	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/raytrace/normals.rs
 thrum-render	synthetic::raytrace::normals::tests::octahedral_normal_round_trips_across_all_octants	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/raytrace/normals.rs
 thrum-render	synthetic::raytrace::tests::a_frame_spanning_ticks_classes_the_whole_step	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/raytrace.rs

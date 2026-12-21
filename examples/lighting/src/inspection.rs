@@ -86,6 +86,20 @@ pub(super) fn run(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
         if indirect == Indirect::Probes {
             realtime_walk(&mut scene, &device, &output.join("walk-door"))?;
             realtime_sun(&mut scene, &device, &output.join("sun-dusk"))?;
+            realtime_rest(
+                &mut scene,
+                &device,
+                &output.join("rest-noon"),
+                &VIEWS[2],
+                &HOURS[0],
+            )?;
+            realtime_rest(
+                &mut scene,
+                &device,
+                &output.join("rest-low"),
+                &VIEWS[2],
+                &HOURS[1],
+            )?;
         }
         if scene.omissions() != 0 {
             return Err(format!("{} submitted capture omissions", scene.omissions()).into());
@@ -239,7 +253,8 @@ fn realtime_walk(
     Ok(())
 }
 
-/// Realtime sequence 2: Sun moving from noon (60 deg) to dusk (2 deg) at 60x speed from inside the room.
+/// Realtime sequence 2: Sun moving from noon (60 deg) to dusk (2 deg) at true 60x speed
+/// (6 hours = 360 s) from inside the room, recorded in three 10-second windows (noon, mid, dusk).
 fn realtime_sun(
     scene: &mut Scene,
     device: &wgpu::Device,
@@ -247,18 +262,69 @@ fn realtime_sun(
 ) -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(output)?;
     let mut timestamps = ledger(output)?;
-    // 6 hours (noon to dusk) at 60x = 6 minutes? In a 6-second capture, sweep noon (60 deg) -> dusk (2 deg)
-    // and azimuth 200 -> 260 deg continuously, holding 0.5 s at start so rest stability is visible.
+    // 6 hours (noon to dusk) at 60x speed = 360 seconds.
+    const SWEEP_SECONDS: f32 = 360.0;
+    const WINDOWS: [f32; 3] = [0.0, 175.0, 350.0];
+    const WINDOW_LEN: f64 = 10.0;
     let at = |t: f32| {
-        let u = ((t - 0.5) / 5.5).clamp(0.0, 1.0);
+        let u = (t / SWEEP_SECONDS).clamp(0.0, 1.0);
         let elevation = 60.0 - 58.0 * u;
         let azimuth = 200.0 + 60.0 * u;
         format!(
             r#"{{"block.distance":0,"camera.x":-2.2,"camera.y":1.6,"camera.z":-12.8,"camera.yaw":125,"camera.pitch":6,"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
         )
     };
-    scene.parameters(&at(0.0))?;
-    for _ in 0..SETTLE {
+    let mut count = 0;
+    for window_start in WINDOWS {
+        scene.parameters(&at(window_start))?;
+        for _ in 0..SETTLE {
+            scene.step()?;
+            let image = frame(scene, device)?;
+            scene.recycle(image);
+        }
+        let mut clock = OpportunityClock::new(Instant::now(), 30, Timebase::Elapsed)?;
+        loop {
+            let next = clock.next_opportunity();
+            let seconds = next.scenario_time.as_secs_f64();
+            #[expect(clippy::cast_possible_truncation, reason = "seconds of a short take")]
+            scene.parameters(&at(window_start + seconds as f32))?;
+            if scene.step_for(&next)?.submitted {
+                let image = frame(scene, device)?;
+                save(
+                    &image,
+                    output,
+                    &format!("{count:04}"),
+                    &mut timestamps,
+                    next.index,
+                    next.scenario_time.as_nanos(),
+                    next.skipped_before,
+                )?;
+                scene.recycle(image);
+                count += 1;
+            }
+            if seconds >= WINDOW_LEN {
+                break;
+            }
+        }
+    }
+    if count < 180 {
+        return Err(format!("sun-dusk submitted only {count} frames").into());
+    }
+    Ok(())
+}
+
+/// Stationary 6-second rest hold of an interior view after settling, to verify zero flicker.
+fn realtime_rest(
+    scene: &mut Scene,
+    device: &wgpu::Device,
+    output: &Path,
+    view: &(&str, [f32; 3], f32, f32),
+    hour: &(&str, f32, f32),
+) -> Result<(), Box<dyn std::error::Error>> {
+    fs::create_dir_all(output)?;
+    let mut timestamps = ledger(output)?;
+    scene.parameters(&pose(view, hour))?;
+    for _ in 0..(SETTLE * 2) {
         scene.step()?;
         let image = frame(scene, device)?;
         scene.recycle(image);
@@ -268,8 +334,6 @@ fn realtime_sun(
     loop {
         let next = clock.next_opportunity();
         let seconds = next.scenario_time.as_secs_f64();
-        #[expect(clippy::cast_possible_truncation, reason = "seconds of a short take")]
-        scene.parameters(&at(seconds as f32))?;
         if scene.step_for(&next)?.submitted {
             let image = frame(scene, device)?;
             save(
@@ -289,7 +353,7 @@ fn realtime_sun(
         }
     }
     if count < 60 {
-        return Err(format!("sun-dusk submitted only {count} frames").into());
+        return Err(format!("rest hold submitted only {count} frames").into());
     }
     Ok(())
 }

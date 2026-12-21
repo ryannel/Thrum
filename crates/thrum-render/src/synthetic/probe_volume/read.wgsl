@@ -61,9 +61,9 @@ fn probe_sample_cascade(
     let c = probe_config.cascades[cascade_idx];
     let dims = probe_config.dims_frame.xyz;
     let spacing = c.spacing;
-    // Normal bias stays well below 0.2 m on cascade 0 so points on thin walls
-    // never bias through to the other side.
-    let bias = normal * (probe_config.params.y * spacing + 0.02);
+    // Normal bias stays below 0.2 m on cascade 0 so points on thin walls never
+    // bias through to the other side, while keeping concave corners well inside.
+    let bias = normal * (probe_config.params.y * spacing + 0.04);
     let biased_pos = world_position + bias;
     let rel = biased_pos / spacing - (vec3<f32>(c.origin_cell) + vec3<f32>(0.5));
     let max_c = vec3<f32>(f32(dims.x - 1u), f32(dims.y - 1u), f32(dims.z - 1u));
@@ -82,6 +82,8 @@ fn probe_sample_cascade(
 
     var sum_irr = vec3<f32>(0.0);
     var sum_w = 0.0;
+    var fallback_irr = vec3<f32>(0.0);
+    var fallback_w = 0.0;
 
     for (var i = 0u; i < 8u; i = i + 1u) {
         let off = vec3<i32>(i32(i & 1u), i32((i >> 1u) & 1u), i32((i >> 2u) & 1u));
@@ -116,6 +118,7 @@ fn probe_sample_cascade(
         // Chebyshev visibility test from biased_pos.
         let from_probe = biased_pos - probe_pos;
         let dist = length(from_probe);
+        var cheb_linear = 1.0;
         var w_vis = 1.0;
         if dist > 1e-4 {
             let dir_from_probe = from_probe / dist;
@@ -128,10 +131,14 @@ fn probe_sample_cascade(
                 0.0,
             ).rg;
             if dist > moments.x {
-                let variance = max(moments.y - moments.x * moments.x, 1e-4);
+                let s2 = spacing * spacing;
+                // Bound variance: floor prevents indoor concave-corner self-occlusion from
+                // 10x10 octahedral blurring; ceiling prevents outdoor sky/roof discontinuities
+                // from inflating variance and defeating Chebyshev across roofs and walls.
+                let variance = clamp(moments.y - moments.x * moments.x, 0.015 * s2, 0.05 * s2);
                 let diff = dist - moments.x;
-                let cheb = variance / (variance + diff * diff);
-                w_vis = cheb * cheb * cheb;
+                cheb_linear = variance / (variance + diff * diff);
+                w_vis = cheb_linear * cheb_linear * cheb_linear;
                 // Majercik 2019 crush threshold: drive tiny occluded weights to zero.
                 if w_vis < 0.2 {
                     w_vis = w_vis * (w_vis * w_vis) / 0.04;
@@ -139,30 +146,56 @@ fn probe_sample_cascade(
             }
         }
 
+        let irr_uv = probe_atlas_uv(sc, dims, normal, PROBE_IRR_INTERIOR, PROBE_IRR_TILE);
+        let encoded = max(
+            textureSampleLevel(
+                probe_irradiance_atlas,
+                probe_sampler,
+                irr_uv,
+                i32(cascade_idx),
+                0.0,
+            ).rgb,
+            vec3<f32>(0.0),
+        );
+
+        let w_fb = w_tri * w_facing * cheb_linear;
+        if w_fb > 1e-6 {
+            fallback_irr += encoded * w_fb;
+            fallback_w += w_fb;
+        }
+
         let w = w_tri * w_facing * w_vis;
         if w <= 1e-6 {
             continue;
         }
 
-        let irr_uv = probe_atlas_uv(sc, dims, normal, PROBE_IRR_INTERIOR, PROBE_IRR_TILE);
-        let encoded = textureSampleLevel(
-            probe_irradiance_atlas,
-            probe_sampler,
-            irr_uv,
-            i32(cascade_idx),
-            0.0,
-        ).rgb;
-        sum_irr += max(encoded, vec3<f32>(0.0)) * w;
+        sum_irr += encoded * w;
         sum_w += w;
     }
 
-    if sum_w <= 1e-5 {
+    var avg_encoded: vec3<f32>;
+    if sum_w > 1e-5 {
+        avg_encoded = sum_irr / sum_w;
+    } else if fallback_w > 1e-6 {
+        // Keep tight concave corners inside this cascade instead of falling through
+        // to coarser outdoor cascades or open sky.
+        avg_encoded = fallback_irr / fallback_w;
+    } else {
         return ProbeCascadeSample(vec3<f32>(0.0), false, 1.0);
     }
-    let avg_encoded = sum_irr / sum_w;
     // Decode from gamma-5 storage back to linear physical irradiance (3 multiplies).
     let e2 = avg_encoded * avg_encoded;
     return ProbeCascadeSample(e2 * e2 * avg_encoded, true, outer_blend);
+}
+
+// Fraction of open sky lighting at a point, used to dim environment reflections indoors.
+fn probe_open_sky(far_field: vec3<f32>, sky: vec3<f32>) -> f32 {
+    let sky_lum = dot(sky, vec3<f32>(0.2126, 0.7152, 0.0722));
+    if sky_lum <= 1e-4 {
+        return 1.0;
+    }
+    let far_lum = dot(far_field, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return clamp(far_lum / sky_lum, 0.0, 1.0);
 }
 
 // Evaluate far-field irradiance by world position and normal only.
