@@ -22,12 +22,12 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "67fd2c166b5b9b2ea5ea9eaab3cca38597d6121b640e441c1fb66483c5593507",
+      "definitions": "1038d80ae603557df9e8b3d1f760366d7149a52eccabb97aaa10767dbca9b9fb",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md asked for changes; resolve its Must",
-        "at": "2026-12-21T11:49:39Z"
+        "task": "Design review 2 of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md found review 1's three Must Fix findi",
+        "at": "2026-12-21T12:18:35Z"
       },
       "ends_stretch": true
     }
@@ -40,11 +40,15 @@
     {
       "task": "The design review of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md asked for changes; resolve its Must Fix findings. The first revise attempt on 20 Dec ended when its host ran out of quota. Leave your work uncommitted.",
       "at": "2026-12-21T11:49:39Z"
+    },
+    {
+      "task": "Design review 2 of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md found review 1's three Must Fix findings resolved and one new one: do not require unprebuilt cold Cargo builds inside a background display lease on mac-metal (the lease ends runs after its limit and holds a shared display area). Resolve it. Leave your work uncommitted.",
+      "at": "2026-12-21T12:18:35Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-21T11:49:39Z"
+    "at": "2026-12-21T12:18:35Z"
   },
   "design_history": [
     {
