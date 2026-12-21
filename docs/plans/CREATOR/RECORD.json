@@ -760,7 +760,7 @@
         {
           "verdict": "fail",
           "commit": "ae1fb899be2c0f1df62a25c394f22e8837af130e",
-          "review": ".orchestrate/evidence/CREATOR/WP9-review.md",
+          "review": ".orchestrate/evidence/CREATOR/WP9-review-1.md",
           "items": {
             "WP9.1": "fail",
             "WP9.2": "pass"
@@ -791,6 +791,37 @@
             "turns": 1
           },
           "at": "2026-12-21T13:06:31Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "86cdc16a31f56acd59e11d6f7b27ef99d56787e9",
+          "review": ".orchestrate/evidence/CREATOR/WP9-review.md",
+          "items": {
+            "WP9.1": "fail",
+            "WP9.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "SceneContributions and PassOwners cannot exclude non-participating 3D contributors from fused passes",
+              "item": "WP9.1",
+              "different": "Review 1 failed because fused shadow, horizon, ambient-receiver and secondary passes dropped contributor owners and unconditionally added renderer while omitting inline sky; cc9491c15461 fixed those, but now unions every 3D member of SceneContributions into Opaque, Shadow, AmbientReceiver and Secondary passes without a non-participating PassOwners representation or per-member secondary filtering.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP9 fails on WP9.1; WP9.2 passes. Commit `cc9491c15461` resolves both Review 1 Must Fixes for single contributors and homogeneous contributor pairs, but `WP9.1` fails on multi-contribution 3D scenes (`SceneContributions`): `PassOwners` has no empty/non-participating state (`PassOwners::of([])` sets `has_unknown() == true`), `SceneContributions::pass_owners` infers `Opaque` and `Shadow` participation from the 2D-refusal hook `draw_stages()`, and `ContributionOwners::of` copies whole-list `Opaque`/`Shadow` owners onto secondary views without filtering by per-member `secondary_views_enabled()`. As a result, attaching any 3D effect-only contributor (such as `Water`, `Clouds` or `NavOverlay`) alongside geometry either falsely attributes forward, shadow, ambient-receiver and secondary draws to the effect system or marks them `GPU unassigned`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 27042114,
+            "output": 129952,
+            "turns": 1
+          },
+          "at": "2026-12-21T13:53:25Z"
         }
       ],
       "authorised": {
