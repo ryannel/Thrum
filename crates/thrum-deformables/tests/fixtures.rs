@@ -333,6 +333,23 @@ fn run_block_substeps(substeps_list: &[u32]) {
             }
             if tick == BLOCK_PRESS_TICKS {
                 thickness_120 = block_thickness(&world, BLOCK_CELLS);
+                // Loaded top/bottom face corners must slide freely along the press boxes rather
+                // than being welded to their initial x = 0.50 coordinate.
+                let corner_x = world
+                    .particle(ParticleId(5))
+                    .expect("bottom corner")
+                    .position
+                    .x;
+                assert!(
+                    (corner_x - N::ONE / n(2)).abs() > N::ZERO,
+                    "substeps={substeps}: loaded block face corner stayed welded at x={corner_x:?}"
+                );
+                if substeps == DEFAULT_SUBSTEPS {
+                    assert!(
+                        corner_x > N::ONE / n(2),
+                        "default substeps={substeps}: expected outward lateral expansion, got x={corner_x:?}"
+                    );
+                }
             }
         }
 
@@ -835,4 +852,162 @@ fn thin_surface_swept_contact_prevents_tunneling() {
             "particle tunneled through heightfield (y={y:?})"
         );
     }
+}
+
+#[test]
+fn unilateral_contact_liftoff_ramp_slide_and_wall() {
+    let radius = N::ONE / n(32);
+    let mut builder = PieceBuilder::default();
+
+    // 1. Upward liftoff after settling on a horizontal floor (friction = 0, damping = 0).
+    let floor = builder
+        .solid_box(
+            0,
+            V::new(N::ZERO, -N::ONE / n(2), N::ZERO),
+            [
+                V::new(n(4), N::ZERO, N::ZERO),
+                V::new(N::ZERO, N::ONE / n(2), N::ZERO),
+                V::new(N::ZERO, N::ZERO, n(4)),
+            ],
+        )
+        .expect("floor");
+    let floor_level = FixedLevel::assemble(&[floor]);
+
+    let mut w_lift = DeformableWorld::new();
+    w_lift
+        .add_particle(
+            ParticleId(1),
+            V::new(N::ZERO, N::ONE / n(4), N::ZERO),
+            V::ZERO,
+            N::ONE,
+            radius,
+        )
+        .expect("p1");
+    let down_cfg = StepConfig {
+        damping: N::ZERO,
+        friction: N::ZERO,
+        ..StepConfig::default()
+    };
+    for _ in 0..40 {
+        w_lift
+            .step(down_cfg, Some(&floor_level))
+            .expect("settle on floor");
+    }
+    let settled_y = w_lift.particle(ParticleId(1)).expect("p1").position.y;
+    assert!(
+        settled_y >= radius - contact_tolerance() && settled_y < N::ONE / n(8),
+        "particle should settle on floor, got y={settled_y:?}"
+    );
+    let up_cfg = StepConfig {
+        gravity: V::new(N::ZERO, N::literal(9.81), N::ZERO),
+        damping: N::ZERO,
+        friction: N::ZERO,
+        ..StepConfig::default()
+    };
+    for _ in 0..30 {
+        w_lift
+            .step(up_cfg, Some(&floor_level))
+            .expect("lift off floor");
+    }
+    let lifted_y = w_lift.particle(ParticleId(1)).expect("p1").position.y;
+    assert!(
+        lifted_y > settled_y + N::ONE / n(2),
+        "particle welded to floor on upward pull: settled={settled_y:?}, lifted={lifted_y:?}"
+    );
+
+    // 2. Frictionless 45-degree triangle ramp slide (y = x).
+    let ramp_mesh = MeshSource::new(
+        vec![
+            V::new(n(-4), n(-4), n(-2)),
+            V::new(n(4), n(4), n(-2)),
+            V::new(n(4), n(4), n(2)),
+            V::new(n(-4), n(-4), n(2)),
+        ],
+        vec![[0, 1, 2], [0, 2, 3]],
+    )
+    .expect("ramp mesh");
+    let ramp_piece = builder
+        .mesh(0, &ramp_mesh, MeshPlacement::IDENTITY)
+        .expect("ramp piece");
+    let ramp_level = FixedLevel::assemble(&[ramp_piece]);
+
+    let mut w_ramp = DeformableWorld::new();
+    w_ramp
+        .add_particle(
+            ParticleId(1),
+            V::new(N::ZERO, N::ONE / n(4), N::ZERO),
+            V::ZERO,
+            N::ONE,
+            radius,
+        )
+        .expect("ramp particle");
+    for _ in 0..60 {
+        w_ramp.step(down_cfg, Some(&ramp_level)).expect("ramp step");
+        let p = w_ramp.particle(ParticleId(1)).expect("p1").position;
+        // Must stay on the upper side of y = x (y - x >= 0).
+        assert!(
+            p.y - p.x >= -contact_tolerance(),
+            "particle tunneled through 45-deg ramp: {p:?}"
+        );
+    }
+    let ramp_end = w_ramp.particle(ParticleId(1)).expect("p1").position;
+    assert!(
+        ramp_end.x < -N::ONE / n(2) && ramp_end.y < -N::ONE / n(2),
+        "particle stuck on frictionless 45-deg ramp: {ramp_end:?}"
+    );
+
+    // 3. Heavy load pulling a light particle across a frictionless box and falling past its side wall.
+    let support = builder
+        .solid_box(
+            0,
+            V::new(N::ZERO, N::ONE / n(2), N::ZERO),
+            [
+                V::new(N::ONE, N::ZERO, N::ZERO),
+                V::new(N::ZERO, N::ONE / n(2), N::ZERO),
+                V::new(N::ZERO, N::ZERO, N::ONE),
+            ],
+        )
+        .expect("support box");
+    let box_level = FixedLevel::assemble(&[support]);
+
+    let mut w_pull = DeformableWorld::new();
+    w_pull
+        .add_particle(
+            ParticleId(1),
+            V::new(N::ZERO, N::ONE + radius, N::ZERO),
+            V::ZERO,
+            N::ONE / n(10),
+            radius,
+        )
+        .expect("top particle");
+    w_pull
+        .add_particle(
+            ParticleId(2),
+            V::new(N::ONE + N::ONE / n(4), N::ONE + radius, N::ZERO),
+            V::ZERO,
+            n(10),
+            radius,
+        )
+        .expect("heavy load");
+    w_pull
+        .add_distance(
+            ConstraintId(1),
+            [ParticleId(1), ParticleId(2)],
+            N::ONE + N::ONE / n(4),
+            N::ZERO,
+        )
+        .expect("tether");
+    for _ in 0..45 {
+        w_pull.step(down_cfg, Some(&box_level)).expect("pull step");
+    }
+    let top_pos = w_pull.particle(ParticleId(1)).expect("p1").position;
+    let load_pos = w_pull.particle(ParticleId(2)).expect("p2").position;
+    assert!(
+        top_pos.x > N::ONE / n(2),
+        "light particle welded to frictionless box top: {top_pos:?}"
+    );
+    assert!(
+        load_pos.y < N::ZERO,
+        "heavy load stuck to vertical side wall in mid-air: {load_pos:?}"
+    );
 }

@@ -541,10 +541,11 @@ fn resolve_fixed_contacts(
         let mut current = prev;
         let mut remaining = particle.position - prev;
 
-        // 1. Continuous swept-sphere resolution prevents tunneling through thin two-sided
-        //    triangles and heightfield cells at any sub-step count or approach speed.
+        // 1. Continuous unilateral swept-sphere resolution prevents tunneling through thin
+        //    two-sided triangles and heightfield cells while allowing free tangential sliding
+        //    and upward/outward liftoff from resting surfaces within HalfTolerance.
         if remaining != Vector3::ZERO {
-            for _ in 0..3 {
+            for _ in 0..4 {
                 let sphere = Shape::Sphere {
                     center: current,
                     radius: r,
@@ -554,11 +555,17 @@ fn resolve_fixed_contacts(
                     remaining,
                     layers,
                     SweepGap::HalfTolerance,
-                    SweepMode::First,
+                    SweepMode::All,
                     sweep_hits,
                 )?;
                 metrics.contacts_visited += counts.pair_tests;
-                if let Some(&entry) = sweep_hits.first() {
+                let blocking = sweep_hits.iter().copied().find(|entry| {
+                    let h = entry.hit;
+                    h.fraction > Number::ZERO
+                        || h.depth > Number::ZERO
+                        || is_inward(remaining, h.normal)
+                });
+                if let Some(entry) = blocking {
                     let hit = entry.hit;
                     current = current + remaining * hit.fraction;
                     if hit.depth > Number::ZERO {
@@ -635,6 +642,11 @@ fn resolve_fixed_contacts(
         particle.position = current;
     }
     Ok(())
+}
+
+fn is_inward(motion: Vector3, normal: Vector3) -> bool {
+    let max_comp = motion.x.abs().max(motion.y.abs()).max(motion.z.abs());
+    motion.dot(normal) < -max_comp / Number::from_i32(1 << 18)
 }
 
 fn visit_primitive_shapes(primitive: FixedPrimitive, mut visit: impl FnMut(Shape)) {
