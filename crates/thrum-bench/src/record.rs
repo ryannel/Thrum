@@ -450,9 +450,12 @@ pub struct FrameVerification {
     pub extent: [u32; 2],
     /// SHA-256 hex digest of the submitted PNG bytes.
     pub png_sha256: String,
-    /// Pre-edit capture session identifier (optional; allows a new session after Wasm reload).
+    /// Pre-edit capture session identifier (diagnostic metadata).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pre_edit_session: Option<u64>,
+    /// True when the render host restarted or reloaded its Wasm module, resetting `submission`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_restarted: Option<bool>,
     /// Pre-edit submission counter (required on warm edits and recovery).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pre_edit_submission: Option<u64>,
@@ -960,15 +963,13 @@ fn check_changed_submission(frame: &FrameVerification) -> Result<(), BenchError>
             "warm/recovery frame verification is missing pre_edit_submission",
         ));
     };
-    let new_session = frame
-        .pre_edit_session
-        .is_some_and(|pre_session| frame.session != pre_session);
-    if !new_session && frame.submission <= pre_sub {
+    let restarted = frame.host_restarted.unwrap_or(false);
+    if !restarted && frame.submission <= pre_sub {
         return Err(BenchError::invalid_observation(
             "unchanged_submission",
             format!(
-                "submission ({}) did not advance past pre_edit_submission ({pre_sub}) in session {}",
-                frame.submission, frame.session
+                "submission ({}) did not advance past pre_edit_submission ({pre_sub}) on a kept host",
+                frame.submission
             ),
         ));
     }

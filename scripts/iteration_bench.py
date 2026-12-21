@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import ctypes
 import hashlib
 import json
 import os
@@ -71,32 +72,67 @@ def make_solid_png(width: int, height: int, rgba: tuple[int, int, int, int]) -> 
     )
 
 
+_LIBPROC = None
+_PROC_PIDTASKALLINFO = 2
+_PROC_TASKALLINFO_SIZE = 232
+_PBI_PPID_OFFSET = 16
+_PTI_NUMRUNNING_OFFSET = 224
+
+
+def _load_libproc() -> Any:
+    global _LIBPROC
+    if _LIBPROC is None:
+        lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+        lib.proc_listallpids.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.proc_listallpids.restype = ctypes.c_int
+        lib.proc_pidinfo.argtypes = [
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint64,
+            ctypes.c_void_p,
+            ctypes.c_int,
+        ]
+        lib.proc_pidinfo.restype = ctypes.c_int
+        _LIBPROC = lib
+    return _LIBPROC
+
+
 def sample_outside_runnable_threads(own_pid: int) -> int:
-    """Count runnable threads outside `own_pid` and its descendants (GATE-TIME load measure)."""
-    try:
-        out = subprocess.check_output(
-            ["/bin/ps", "-M", "-axo", "pid=,ppid=,state="],
-            text=True,
-            stderr=subprocess.DEVNULL,
-            timeout=5,
-        )
-    except Exception:
+    """Count runnable threads outside `own_pid` and its descendants using macOS libproc.
+
+    Matches GATE-TIME's definition in `tools/xtask/src/merge_retry.rs`: enumerates readable
+    processes via `proc_listallpids` and reads `pbsd.pbi_ppid` and `ptinfo.pti_numrunning`
+    from `proc_pidinfo(PROC_PIDTASKALLINFO)` without spawning subprocesses.
+    """
+    lib = _load_libproc()
+    count = lib.proc_listallpids(None, 0)
+    if count <= 0:
         return 0
+    capacity = count + 64
+    pids_buf = (ctypes.c_int * capacity)()
+    written = lib.proc_listallpids(
+        ctypes.byref(pids_buf), capacity * ctypes.sizeof(ctypes.c_int)
+    )
+    if written <= 0:
+        return 0
+
+    info_buf = ctypes.create_string_buffer(_PROC_TASKALLINFO_SIZE)
     parents: dict[int, int] = {}
     runnable_by_pid: dict[int, int] = {}
-    for line in out.splitlines():
-        parts = line.split()
-        if len(parts) < 3:
+    for idx in range(min(written, capacity)):
+        pid = int(pids_buf[idx])
+        if pid <= 0:
             continue
-        try:
-            pid = int(parts[0])
-            ppid = int(parts[1])
-        except ValueError:
-            continue
-        state = parts[2]
-        parents.setdefault(pid, ppid)
-        if state.startswith("R"):
-            runnable_by_pid[pid] = runnable_by_pid.get(pid, 0) + 1
+        read = lib.proc_pidinfo(
+            pid, _PROC_PIDTASKALLINFO, 0, info_buf, _PROC_TASKALLINFO_SIZE
+        )
+        if read == _PROC_TASKALLINFO_SIZE:
+            raw = info_buf.raw
+            ppid = struct.unpack_from("<I", raw, _PBI_PPID_OFFSET)[0]
+            numrunning = struct.unpack_from("<i", raw, _PTI_NUMRUNNING_OFFSET)[0]
+            parents[pid] = ppid
+            if numrunning > 0:
+                runnable_by_pid[pid] = numrunning
 
     def is_descendant_of_own(pid: int) -> bool:
         cur = pid
@@ -113,8 +149,8 @@ def sample_outside_runnable_threads(own_pid: int) -> int:
         return False
 
     return sum(
-        count
-        for pid, count in runnable_by_pid.items()
+        runnable
+        for pid, runnable in runnable_by_pid.items()
         if not is_descendant_of_own(pid)
     )
 
@@ -275,6 +311,7 @@ def extract_frame_verification(
     *,
     pre_edit: dict[str, Any] | None = None,
     compiled_units: int | None = None,
+    host_restarted: bool = False,
 ) -> dict[str, Any]:
     inner = pic_structured.get("result") or {}
     session = inner.get("session")
@@ -312,6 +349,7 @@ def extract_frame_verification(
     }
     if pre_edit is not None:
         frame["pre_edit_session"] = pre_edit["session"]
+        frame["host_restarted"] = host_restarted
         frame["pre_edit_submission"] = pre_edit["submission"]
         frame["pre_edit_png_sha256"] = pre_edit["png_sha256"]
         frame["pre_edit_digest"] = pre_edit["digest"]
@@ -431,12 +469,12 @@ def run_cold_starts(
             pic_err, pic_res, pic_content = client.call("picture", {"step": 1})
             if pic_err:
                 raise RuntimeError(f"picture failed: {pic_res}")
-            status_err, status_res, _ = client.call("status", {})
-            if status_err:
-                raise RuntimeError(f"status failed: {status_res}")
             t1 = time.perf_counter()
             total_ms = (t1 - t0) * 1000.0
             load = sampler.finish()
+            status_err, status_res, _ = client.call("status", {})
+            if status_err:
+                raise RuntimeError(f"status failed: {status_res}")
             status_fields = parse_status_fields(status_res)
             frame = extract_frame_verification(
                 pic_res, pic_content, status_fields, expected_backend
@@ -784,14 +822,19 @@ def run_warm_and_loop(
                         pic_err, pic_res, pic_content = client.call("picture", {"step": 0})
                     if pic_err:
                         raise RuntimeError(f"picture failed: {pic_res}")
-                    status_err, status_res, _ = client.call("status", {})
-                    if status_err:
-                        raise RuntimeError(f"status failed: {status_res}")
                     t1 = time.perf_counter()
                     total_ms = (t1 - t0) * 1000.0
                     load = sampler.finish()
+                    status_err, status_res, _ = client.call("status", {})
+                    if status_err:
+                        raise RuntimeError(f"status failed: {status_res}")
 
                     status_fields = parse_status_fields(status_res)
+                    host_restarted = (
+                        rel_res.get("world") == "restarted_host"
+                        or bool((rel_res.get("handoff") or {}).get("restart"))
+                        or (target == "chrome-webgpu" and edit_kind == "rule")
+                    )
                     frame = extract_frame_verification(
                         pic_res,
                         pic_content,
@@ -799,6 +842,7 @@ def run_warm_and_loop(
                         expected_backend,
                         pre_edit=pre_frame,
                         compiled_units=compiled_units,
+                        host_restarted=host_restarted,
                     )
                     stages, stamps = warm_stages_from_reload(rel_res)
                     baseline = frame
@@ -982,10 +1026,10 @@ def run_warm_and_loop(
                 )
                 t0 = time.perf_counter()
                 _, diag_res, _ = client.call("reload", {})
-                status_err, status_res, _ = client.call("status", {})
                 t1 = time.perf_counter()
                 total_ms = (t1 - t0) * 1000.0
                 load = diag_sampler.finish()
+                status_err, status_res, _ = client.call("status", {})
                 if status_err:
                     raise RuntimeError(f"status after diagnosis failed: {status_res}")
                 post_status = parse_status_fields(status_res)
@@ -1069,13 +1113,17 @@ def run_warm_and_loop(
                 pic_err, pic_res, pic_content = client.call("picture", {"step": 0})
                 if pic_err:
                     raise RuntimeError(f"recovery picture failed: {pic_res}")
-                status_err, status_res, _ = client.call("status", {})
-                if status_err:
-                    raise RuntimeError(f"recovery status failed: {status_res}")
                 t1 = time.perf_counter()
                 total_ms = (t1 - t0) * 1000.0
                 load = rec_sampler.finish()
+                status_err, status_res, _ = client.call("status", {})
+                if status_err:
+                    raise RuntimeError(f"recovery status failed: {status_res}")
                 status_fields = parse_status_fields(status_res)
+                host_restarted = (
+                    rel_res.get("world") == "restarted_host"
+                    or bool((rel_res.get("handoff") or {}).get("restart"))
+                )
                 frame = extract_frame_verification(
                     pic_res,
                     pic_content,
@@ -1083,6 +1131,7 @@ def run_warm_and_loop(
                     expected_backend,
                     pre_edit=baseline,
                     compiled_units=int(rel_res.get("compiled_units", 0)),
+                    host_restarted=host_restarted,
                 )
                 baseline = frame
                 print(

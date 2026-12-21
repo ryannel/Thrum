@@ -33,8 +33,8 @@
           "ask": "Read the driver and `thrum-bench`. Does the driver exercise only the public `thrum` and `thrum mcp` interfaces (running `mac-metal` through `thrum mcp` `start` `offscreen` with no display lease or private build shims), measuring each completed cold, warm and loop row's outer total between the real start action (`thrum new`, completed file save or loop invocation) and the verified submitted `picture`, structured diagnostic reply or playable export, while taking inner promotion spans strictly from the stamps the tool and engine report rather than wrapping internal sub-steps? Is any figure in the record treated as a target, a budget or a pass mark? The second answer must be no.",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BENCHMARKS/WP1/mac-metal/report.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md"
         },
@@ -44,8 +44,8 @@
           "check": "python3 scripts/iteration_bench.py run --target chrome-webgpu --cold-runs 3 --runs 5",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BENCHMARKS/WP1/chrome-webgpu/report.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md"
         }

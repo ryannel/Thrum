@@ -156,7 +156,7 @@ impl BenchmarkReport {
         self.groups.iter().find(|group| &group.key == key)
     }
 
-    /// Render a concise Markdown baseline table (baselines only; no targets or pass marks).
+    /// Render a self-contained Markdown baseline report (baselines only; no targets or pass marks).
     pub fn to_markdown(&self) -> String {
         let mut out = String::new();
         let _ = writeln!(out, "# Iteration Benchmark Report");
@@ -172,30 +172,90 @@ impl BenchmarkReport {
         let _ = writeln!(out);
         let _ = writeln!(
             out,
-            "| Group | Completed | Failed | Unjudged | Median (ms) | Tail p95 (ms) | Remainder median (ms) |"
+            "| Group | Completed | Failed | Unjudged | Median (ms) | Tail p95 (ms) | Compile (ms) | Cook (ms) | Publish (ms) | Remainder (ms) |"
         );
-        let _ = writeln!(out, "|---|---:|---:|---:|---:|---:|---:|");
+        let _ = writeln!(out, "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+        let fmt_opt =
+            |value: Option<f64>| value.map_or_else(|| "-".to_owned(), |v| format!("{v:.1}"));
+        let fmt_stage = |group: &GroupDistribution, stage: StageName| {
+            if let Some(Some(ms)) = group.stage_medians_ms.get(&stage) {
+                format!("{ms:.1}")
+            } else if group.unmeasured_stages.contains_key(&stage) {
+                "not_measured".to_owned()
+            } else {
+                "-".to_owned()
+            }
+        };
         for group in &self.groups {
-            let median = group
-                .median_ms
-                .map_or_else(|| "-".to_owned(), |v| format!("{v:.1}"));
-            let tail = group
-                .tail_ms
-                .map_or_else(|| "-".to_owned(), |v| format!("{v:.1}"));
-            let rem = group
-                .remainder_median_ms
-                .map_or_else(|| "-".to_owned(), |v| format!("{v:.1}"));
             let _ = writeln!(
                 out,
-                "| {} | {} | {} | {} | {} | {} | {} |",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
                 group.key.label(),
                 group.completed_count,
                 group.failed_count,
                 group.unjudged_count,
-                median,
-                tail,
-                rem
+                fmt_opt(group.median_ms),
+                fmt_opt(group.tail_ms),
+                fmt_stage(group, StageName::Compile),
+                fmt_stage(group, StageName::Cook),
+                fmt_stage(group, StageName::Publish),
+                fmt_opt(group.remainder_median_ms),
             );
+        }
+
+        let unjudged_groups: Vec<&GroupDistribution> = self
+            .groups
+            .iter()
+            .filter(|group| !group.unjudged_observations.is_empty())
+            .collect();
+        if !unjudged_groups.is_empty() {
+            let _ = writeln!(out);
+            let _ = writeln!(out, "## Unjudged Observations Under Load");
+            let _ = writeln!(out);
+            for group in unjudged_groups {
+                let _ = writeln!(
+                    out,
+                    "- **{}** ({}/{} unjudged, group_unjudged={}): {}",
+                    group.key.label(),
+                    group.unjudged_count,
+                    group.completed_count,
+                    group.group_unjudged,
+                    group.unjudged_observations.join(", ")
+                );
+            }
+        }
+
+        let groups_with_unmeasured: Vec<&GroupDistribution> = self
+            .groups
+            .iter()
+            .filter(|group| !group.unmeasured_stages.is_empty())
+            .collect();
+        if !groups_with_unmeasured.is_empty() {
+            let _ = writeln!(out);
+            let _ = writeln!(out, "## Unmeasured Intermediate Stages");
+            let _ = writeln!(out);
+            for group in groups_with_unmeasured {
+                let _ = writeln!(out, "- **{}**:", group.key.label());
+                for (stage, reason) in &group.unmeasured_stages {
+                    let _ = writeln!(out, "  - `{stage:?}`: {reason}");
+                }
+            }
+        }
+
+        if !self.failed_attempts.is_empty() {
+            let _ = writeln!(out);
+            let _ = writeln!(out, "## Failed Attempts");
+            let _ = writeln!(out);
+            for failed in &self.failed_attempts {
+                let _ = writeln!(
+                    out,
+                    "- `{}` ({}, `{}`): {}",
+                    failed.observation_id,
+                    failed.group_key.label(),
+                    failed.state,
+                    failed.reason
+                );
+            }
         }
         out
     }
