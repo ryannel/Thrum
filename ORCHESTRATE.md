@@ -426,9 +426,9 @@ judges the record and reruns what it retains.
 
 ## Agents
 
-| Role            | Codex | Antigravity            | Claude |
-|-----------------|-------|------------------------|--------|
-| Planner         | -     | gemini-4-carbon high   | -      |
-| Builder         | -     | gemini-4-neon medium   | -      |
-| Reviewer        | -     | gemini-4-carbon high   | -      |
-| Design reviewer | -     | gemini-4-carbon medium | -      |
+| Role            | Codex | Antigravity | Claude               |
+|-----------------|-------|-------------|----------------------|
+| Planner         | -     | -           | claude-opus-5-6 high |
+| Builder         | -     | -           | claude-opus-5-6 low  |
+| Reviewer        | -     | -           | claude-opus-5-6 high |
+| Design reviewer | -     | -           | claude-opus-5-6 high |
