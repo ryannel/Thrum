@@ -204,6 +204,48 @@ def contacts_of(g):
             for name, phase in zip(FOOT_NAMES, PHASES, strict=True)}
 
 
+def ragdoll():
+    """The two-legged fixture's ragdoll rig source (ANIMATION WP12): 17 bodies covering every
+    major limb and torso segment with capsules, cuboids and a sphere, 16 limited joints
+    (swing-and-twist at spine, neck, head, shoulders, wrists, hips and ankles; hinges about +z
+    at elbows and knees) and extra non-colliding pairs."""
+    bodies = [
+        dict(bone="pelvis", mass_share=0.14, shape=dict(kind="cuboid", half=[0.11, 0.09, 0.16]), offset=[0.0, -0.01, 0.0]),
+        dict(bone="spine", mass_share=0.13, shape=dict(kind="cuboid", half=[0.11, 0.12, 0.15]), offset=[0.0, 0.10, 0.0]),
+        dict(bone="chest", mass_share=0.17, shape=dict(kind="cuboid", half=[0.12, 0.14, 0.19]), offset=[0.005, 0.08, 0.0]),
+        dict(bone="neck", mass_share=0.025, shape=dict(kind="capsule", radius=0.048, half_height=0.025), offset=[0.0, 0.04, 0.0]),
+        dict(bone="head", mass_share=0.075, shape=dict(kind="sphere", radius=0.11), offset=[0.005, 0.11, 0.0]),
+    ]
+    joints = [
+        dict(parent="pelvis", child="spine", kind="swing_twist", axis=[0.0, 1.0, 0.0], normal=[1.0, 0.0, 0.0], swing=[0.5, 0.4], twist=[-0.5, 0.5]),
+        dict(parent="spine", child="chest", kind="swing_twist", axis=[0.0, 1.0, 0.0], normal=[1.0, 0.0, 0.0], swing=[0.5, 0.4], twist=[-0.5, 0.5]),
+        dict(parent="chest", child="neck", kind="swing_twist", axis=[0.0, 1.0, 0.0], normal=[1.0, 0.0, 0.0], swing=[0.6, 0.5], twist=[-0.7, 0.7]),
+        dict(parent="neck", child="head", kind="swing_twist", axis=[0.0, 1.0, 0.0], normal=[1.0, 0.0, 0.0], swing=[0.6, 0.5], twist=[-0.8, 0.8]),
+    ]
+    for side, _ in SIDES:
+        bodies.extend([
+            dict(bone=f"arm-{side}/upper", mass_share=0.03, shape=dict(kind="capsule", radius=0.045, half_height=0.105), offset=[0.0, -0.14, 0.0]),
+            dict(bone=f"arm-{side}/lower", mass_share=0.02, shape=dict(kind="capsule", radius=0.037, half_height=0.095), offset=[0.0, -0.125, 0.0]),
+            dict(bone=f"arm-{side}/hand", mass_share=0.01, shape=dict(kind="cuboid", half=[0.03, 0.065, 0.035]), offset=[0.01, -0.06, 0.0]),
+            dict(bone=f"leg-{side}/thigh", mass_share=0.10, shape=dict(kind="capsule", radius=0.075, half_height=0.145), offset=[0.0, -0.21, 0.0]),
+            dict(bone=f"leg-{side}/shin", mass_share=0.055, shape=dict(kind="capsule", radius=0.055, half_height=0.155), offset=[0.0, -0.205, 0.0]),
+            dict(bone=f"leg-{side}/foot", mass_share=0.015, shape=dict(kind="cuboid", half=[0.125, 0.04, 0.052]), offset=[0.06, -0.03, 0.0]),
+        ])
+        joints.extend([
+            dict(parent="chest", child=f"arm-{side}/upper", kind="swing_twist", axis=[0.0, -1.0, 0.0], normal=[1.0, 0.0, 0.0], swing=[1.4, 1.4], twist=[-1.2, 1.2]),
+            dict(parent=f"arm-{side}/upper", child=f"arm-{side}/lower", kind="hinge", axis=[0.0, 0.0, 1.0], normal=[0.0, -1.0, 0.0], limits=[-0.05, 2.3]),
+            dict(parent=f"arm-{side}/lower", child=f"arm-{side}/hand", kind="swing_twist", axis=[0.0, -1.0, 0.0], normal=[1.0, 0.0, 0.0], swing=[0.8, 0.6], twist=[-0.5, 0.5]),
+            dict(parent="pelvis", child=f"leg-{side}/thigh", kind="swing_twist", axis=[0.0, -1.0, 0.0], normal=[1.0, 0.0, 0.0], swing=[1.2, 0.9], twist=[-0.7, 0.7]),
+            dict(parent=f"leg-{side}/thigh", child=f"leg-{side}/shin", kind="hinge", axis=[0.0, 0.0, 1.0], normal=[0.0, -1.0, 0.0], limits=[-2.3, 0.05]),
+            dict(parent=f"leg-{side}/shin", child=f"leg-{side}/foot", kind="swing_twist", axis=[0.0, -1.0, 0.0], normal=[1.0, 0.0, 0.0], swing=[0.7, 0.4], twist=[-0.4, 0.4]),
+        ])
+    exclude = [
+        ["pelvis", "chest"],
+        ["leg-left/thigh", "leg-right/thigh"],
+    ]
+    return dict(total_mass=72.0, bodies=bodies, joints=joints, exclude=exclude)
+
+
 def write(assets, folder):
     r = build()
     upright = idle(r, IDLE_CYCLE, .93, -.02, [(.05, .2), (.05, .2)], .01)
@@ -224,6 +266,7 @@ def write(assets, folder):
                duration=IDLE_CYCLE, poses=upright)
     (assets / "walker.thanim").write_text(json.dumps(rig, separators=(",", ":"), default=float) + "\n")
     (assets / "walker.thloco").write_text(json.dumps(source, separators=(",", ":"), default=float) + "\n")
+    (assets / "walker.thragdoll").write_text(json.dumps(ragdoll(), indent=2, default=float) + "\n")
     authored = dict(stride=dict(walk=WALK["step"] / WALK["stance"], **{"crouch-walk": CROUCH["step"] / CROUCH["stance"]}),
                     contacts={"walk": contacts_of(WALK), "crouch-walk": contacts_of(CROUCH)})
     (folder / "walker-authored.json").write_text(json.dumps(authored, indent=1) + "\n")

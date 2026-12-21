@@ -1,0 +1,627 @@
+{
+  "total_mass": 72.0,
+  "bodies": [
+    {
+      "bone": "pelvis",
+      "mass_share": 0.14,
+      "shape": {
+        "kind": "cuboid",
+        "half": [
+          0.11,
+          0.09,
+          0.16
+        ]
+      },
+      "offset": [
+        0.0,
+        -0.01,
+        0.0
+      ]
+    },
+    {
+      "bone": "spine",
+      "mass_share": 0.13,
+      "shape": {
+        "kind": "cuboid",
+        "half": [
+          0.11,
+          0.12,
+          0.15
+        ]
+      },
+      "offset": [
+        0.0,
+        0.1,
+        0.0
+      ]
+    },
+    {
+      "bone": "chest",
+      "mass_share": 0.17,
+      "shape": {
+        "kind": "cuboid",
+        "half": [
+          0.12,
+          0.14,
+          0.19
+        ]
+      },
+      "offset": [
+        0.005,
+        0.08,
+        0.0
+      ]
+    },
+    {
+      "bone": "neck",
+      "mass_share": 0.025,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.048,
+        "half_height": 0.025
+      },
+      "offset": [
+        0.0,
+        0.04,
+        0.0
+      ]
+    },
+    {
+      "bone": "head",
+      "mass_share": 0.075,
+      "shape": {
+        "kind": "sphere",
+        "radius": 0.11
+      },
+      "offset": [
+        0.005,
+        0.11,
+        0.0
+      ]
+    },
+    {
+      "bone": "arm-left/upper",
+      "mass_share": 0.03,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.045,
+        "half_height": 0.105
+      },
+      "offset": [
+        0.0,
+        -0.14,
+        0.0
+      ]
+    },
+    {
+      "bone": "arm-left/lower",
+      "mass_share": 0.02,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.037,
+        "half_height": 0.095
+      },
+      "offset": [
+        0.0,
+        -0.125,
+        0.0
+      ]
+    },
+    {
+      "bone": "arm-left/hand",
+      "mass_share": 0.01,
+      "shape": {
+        "kind": "cuboid",
+        "half": [
+          0.03,
+          0.065,
+          0.035
+        ]
+      },
+      "offset": [
+        0.01,
+        -0.06,
+        0.0
+      ]
+    },
+    {
+      "bone": "leg-left/thigh",
+      "mass_share": 0.1,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.075,
+        "half_height": 0.145
+      },
+      "offset": [
+        0.0,
+        -0.21,
+        0.0
+      ]
+    },
+    {
+      "bone": "leg-left/shin",
+      "mass_share": 0.055,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.055,
+        "half_height": 0.155
+      },
+      "offset": [
+        0.0,
+        -0.205,
+        0.0
+      ]
+    },
+    {
+      "bone": "leg-left/foot",
+      "mass_share": 0.015,
+      "shape": {
+        "kind": "cuboid",
+        "half": [
+          0.125,
+          0.04,
+          0.052
+        ]
+      },
+      "offset": [
+        0.06,
+        -0.03,
+        0.0
+      ]
+    },
+    {
+      "bone": "arm-right/upper",
+      "mass_share": 0.03,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.045,
+        "half_height": 0.105
+      },
+      "offset": [
+        0.0,
+        -0.14,
+        0.0
+      ]
+    },
+    {
+      "bone": "arm-right/lower",
+      "mass_share": 0.02,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.037,
+        "half_height": 0.095
+      },
+      "offset": [
+        0.0,
+        -0.125,
+        0.0
+      ]
+    },
+    {
+      "bone": "arm-right/hand",
+      "mass_share": 0.01,
+      "shape": {
+        "kind": "cuboid",
+        "half": [
+          0.03,
+          0.065,
+          0.035
+        ]
+      },
+      "offset": [
+        0.01,
+        -0.06,
+        0.0
+      ]
+    },
+    {
+      "bone": "leg-right/thigh",
+      "mass_share": 0.1,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.075,
+        "half_height": 0.145
+      },
+      "offset": [
+        0.0,
+        -0.21,
+        0.0
+      ]
+    },
+    {
+      "bone": "leg-right/shin",
+      "mass_share": 0.055,
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.055,
+        "half_height": 0.155
+      },
+      "offset": [
+        0.0,
+        -0.205,
+        0.0
+      ]
+    },
+    {
+      "bone": "leg-right/foot",
+      "mass_share": 0.015,
+      "shape": {
+        "kind": "cuboid",
+        "half": [
+          0.125,
+          0.04,
+          0.052
+        ]
+      },
+      "offset": [
+        0.06,
+        -0.03,
+        0.0
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "parent": "pelvis",
+      "child": "spine",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        0.5,
+        0.4
+      ],
+      "twist": [
+        -0.5,
+        0.5
+      ]
+    },
+    {
+      "parent": "spine",
+      "child": "chest",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        0.5,
+        0.4
+      ],
+      "twist": [
+        -0.5,
+        0.5
+      ]
+    },
+    {
+      "parent": "chest",
+      "child": "neck",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        0.6,
+        0.5
+      ],
+      "twist": [
+        -0.7,
+        0.7
+      ]
+    },
+    {
+      "parent": "neck",
+      "child": "head",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        0.6,
+        0.5
+      ],
+      "twist": [
+        -0.8,
+        0.8
+      ]
+    },
+    {
+      "parent": "chest",
+      "child": "arm-left/upper",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        1.4,
+        1.4
+      ],
+      "twist": [
+        -1.2,
+        1.2
+      ]
+    },
+    {
+      "parent": "arm-left/upper",
+      "child": "arm-left/lower",
+      "kind": "hinge",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "normal": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        -0.05,
+        2.3
+      ]
+    },
+    {
+      "parent": "arm-left/lower",
+      "child": "arm-left/hand",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        0.8,
+        0.6
+      ],
+      "twist": [
+        -0.5,
+        0.5
+      ]
+    },
+    {
+      "parent": "pelvis",
+      "child": "leg-left/thigh",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        1.2,
+        0.9
+      ],
+      "twist": [
+        -0.7,
+        0.7
+      ]
+    },
+    {
+      "parent": "leg-left/thigh",
+      "child": "leg-left/shin",
+      "kind": "hinge",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "normal": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        -2.3,
+        0.05
+      ]
+    },
+    {
+      "parent": "leg-left/shin",
+      "child": "leg-left/foot",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        0.7,
+        0.4
+      ],
+      "twist": [
+        -0.4,
+        0.4
+      ]
+    },
+    {
+      "parent": "chest",
+      "child": "arm-right/upper",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        1.4,
+        1.4
+      ],
+      "twist": [
+        -1.2,
+        1.2
+      ]
+    },
+    {
+      "parent": "arm-right/upper",
+      "child": "arm-right/lower",
+      "kind": "hinge",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "normal": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        -0.05,
+        2.3
+      ]
+    },
+    {
+      "parent": "arm-right/lower",
+      "child": "arm-right/hand",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        0.8,
+        0.6
+      ],
+      "twist": [
+        -0.5,
+        0.5
+      ]
+    },
+    {
+      "parent": "pelvis",
+      "child": "leg-right/thigh",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        1.2,
+        0.9
+      ],
+      "twist": [
+        -0.7,
+        0.7
+      ]
+    },
+    {
+      "parent": "leg-right/thigh",
+      "child": "leg-right/shin",
+      "kind": "hinge",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "normal": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        -2.3,
+        0.05
+      ]
+    },
+    {
+      "parent": "leg-right/shin",
+      "child": "leg-right/foot",
+      "kind": "swing_twist",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "swing": [
+        0.7,
+        0.4
+      ],
+      "twist": [
+        -0.4,
+        0.4
+      ]
+    }
+  ],
+  "exclude": [
+    [
+      "pelvis",
+      "chest"
+    ],
+    [
+      "leg-left/thigh",
+      "leg-right/thigh"
+    ]
+  ]
+}

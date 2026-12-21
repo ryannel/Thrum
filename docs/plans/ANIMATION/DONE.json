@@ -662,7 +662,7 @@
     {
       "id": "WP12",
       "name": "A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Unreal's physics asset for a mannequin and Jolt's ragdoll sample: one simple solid for each major bone, about twelve to twenty for a person, swing-and-twist limits at shoulders and hips, hinges at elbows and knees, and neighbours that do not collide. Judged in words against the inspection list, with the skinned body in the same picture.",
       "items": [
         {
@@ -682,8 +682,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP12/WP12.1.log"
         },
         {
           "id": "WP12.2",
@@ -702,16 +702,16 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP12/WP12.2.log"
         },
         {
           "id": "WP12.3",
           "statement": "In the clearing, on the Mac, the rig's shapes and joint axes are drawn over the skinned fixture in its bind pose and in mid-stride.",
           "inspect": "From T2 `still` captures of the fixture with the overlay on, in the bind pose and mid-stride, each from the front, the side and three-quarters above: 1. Seen whole, does it read as a body built of solid parts that would fall as a person falls, with no limb left without a shape and no shape floating off its limb? 2. Does each shape cover its limb's skin from end to end without standing out from it by more than about the limb's own width? 3. Do neighbouring shapes meet at the joint between them in both poses? 4. Do the axes drawn at the elbows and knees lie the way those joints bend? 5. Is the body the same in both poses apart from the pose: no shape left behind in the bind pose's place? Then cook the fixture's bad-axis source and confirm the refusal names the bone.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP12/WP12.3.md; .orchestrate/evidence/ANIMATION/WP12/mac-metal/; .orchestrate/evidence/ANIMATION/WP12/bad-axis-refusal.log",
           "verdict": "",
           "review": ""
         }

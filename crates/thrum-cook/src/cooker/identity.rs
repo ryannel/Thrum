@@ -19,6 +19,7 @@ struct KindVersions {
     skin: &'static str,
     animation_clip: &'static str,
     locomotion_set: &'static str,
+    ragdoll_rig: &'static str,
 }
 
 impl KindVersions {
@@ -35,6 +36,7 @@ impl KindVersions {
             ProductKind::Skin => self.skin,
             ProductKind::AnimationClip => self.animation_clip,
             ProductKind::LocomotionSet => self.locomotion_set,
+            ProductKind::RagdollRig => self.ragdoll_rig,
             // No source action. The tile identity already includes the builder version.
             ProductKind::NavTile => "nav-tile-by-identity",
         }
@@ -63,6 +65,7 @@ const COOKER_IDENTITY: CookerIdentity<'static> = CookerIdentity {
         skin: "5559ba16f4c9fa0c56aa1535c7610748f755ad27a9df57f2f92065908c092e00",
         animation_clip: "7368b27f5eb8155b9556357b321c72e6e874b23068410895e0b2eb6e49f08a91",
         locomotion_set: "3c1dfd5965824c8f7e09c7dbe358b82cd371210c8f2b878a1dc85730d39f917e",
+        ragdoll_rig: "1a2b708ee0da7b69baba7749a1ce53193c5d87f4a239fd096b2b4a11510dd484",
     },
 };
 

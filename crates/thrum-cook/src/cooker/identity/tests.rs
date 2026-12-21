@@ -299,6 +299,23 @@ fn cooker_identity_golden_locomotion_set() {
 }
 
 #[test]
+fn cooker_identity_golden_ragdoll_rig() {
+    golden(
+        ProductKind::RagdollRig,
+        "rig/ragdoll",
+        |source| {
+            write_rig(source);
+            fs::write(
+                source.join("rig.thragdoll"),
+                br#"{"total_mass":10.0,"bodies":[{"bone":"root","mass_share":1.0,"shape":{"kind":"sphere","radius":0.2}}]}"#,
+            )
+            .expect("one ragdoll body");
+        },
+        &["98247edc808c42269e35a18060a4c735228d2a7c1a562122535370f93f92040e"],
+    );
+}
+
+#[test]
 fn cooker_identity_recooks_a_pre_wp12_action() {
     let scratch = Scratch::new("cooker-upgrade");
     let source = scratch.join("source");

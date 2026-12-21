@@ -912,9 +912,13 @@ dependencies = [
 name = "fauna-clearing"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
+ "glam",
  "mirror-scene",
  "pollster",
+ "thrum-animation",
  "thrum-app",
+ "thrum-asset",
  "thrum-asset-gpu",
  "thrum-core",
  "thrum-render",

@@ -681,6 +681,12 @@ impl Cooker {
                 sources.entry(name).or_default().push(source);
                 continue;
             }
+            if path.extension().is_some_and(|ext| ext == "thragdoll") {
+                let name = format!("{}/ragdoll", logical_name(&path.with_extension("")));
+                let source = (path, hash, ProductKind::RagdollRig, false);
+                sources.entry(name).or_default().push(source);
+                continue;
+            }
             if let Some(parent) = path.parent() {
                 if plan
                     .fonts
@@ -785,6 +791,15 @@ impl Cooker {
                     }
                 }
             }
+            if kind == ProductKind::RagdollRig {
+                match ragdoll_rig(path, &files) {
+                    Ok(rig) => inputs.push(rig),
+                    Err(message) => {
+                        plan.failed.push((name, message));
+                        continue;
+                    }
+                }
+            }
             if kind == ProductKind::Mesh {
                 match self.mesh_buffers(path, hash) {
                     Ok(buffers) => {
@@ -817,6 +832,7 @@ impl Cooker {
                     | ProductKind::Skin
                     | ProductKind::AnimationClip
                     | ProductKind::LocomotionSet
+                    | ProductKind::RagdollRig
             ) {
                 vec![Profile::Portable]
             } else {
@@ -1007,6 +1023,15 @@ impl Cooker {
                     return Err(changed());
                 }
                 crate::locomotion::cook(&source, &rig).map(PreparedSource::Mesh)
+            }
+            ProductKind::RagdollRig => {
+                let source = read_verified()?;
+                let (rig_path, rig_hash) = &job.inputs[1];
+                let rig = std::fs::read(self.config.source.join(rig_path))?;
+                if ContentHash::of(&rig) != *rig_hash {
+                    return Err(changed());
+                }
+                crate::ragdoll::cook(&source, &rig).map(PreparedSource::Mesh)
             }
             ProductKind::Mesh => {
                 let bytes = mesh::cook(&job.source)?;
@@ -1223,6 +1248,9 @@ fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
         ProductKind::LocomotionSet => {
             thrum_asset::animation::LocomotionSet::open(owned())?;
         }
+        ProductKind::RagdollRig => {
+            thrum_asset::animation::RagdollRig::open(owned())?;
+        }
         ProductKind::Mesh => thrum_asset::MeshProduct::open(owned())?.validate_references()?,
         ProductKind::SpriteSheet => {
             thrum_asset::SheetProduct::open(owned())?;
@@ -1339,6 +1367,20 @@ fn locomotion_rig(
         Some(hash) => Ok((rig, *hash)),
         None => Err(format!(
             "locomotion: missing skeleton source {}",
+            rig.display()
+        )),
+    }
+}
+
+fn ragdoll_rig(
+    path: &Path,
+    files: &BTreeMap<PathBuf, ContentHash>,
+) -> Result<(PathBuf, ContentHash), String> {
+    let rig = path.with_extension("thanim");
+    match files.get(&rig) {
+        Some(hash) => Ok((rig, *hash)),
+        None => Err(format!(
+            "ragdoll: missing skeleton source {}",
             rig.display()
         )),
     }

@@ -20,6 +20,7 @@ mod music_plays_once;
 mod nav_cook;
 mod pose_texture;
 mod preview_saves;
+mod ragdoll_rig;
 mod rig_activities;
 mod serve_and_watch;
 mod sound_codec;

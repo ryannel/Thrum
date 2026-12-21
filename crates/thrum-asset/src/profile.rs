@@ -26,6 +26,8 @@ pub enum ProductKind {
     /// One navigation tile in its stored form, named by the tile's identity.
     /// It has no source file: a game's cook step writes it from an assembled level.
     NavTile,
+    /// One skeleton's ragdoll shapes, masses, limited joints and non-colliding pairs.
+    RagdollRig,
 }
 
 impl ProductKind {
@@ -44,6 +46,7 @@ impl ProductKind {
             Self::AnimationClip => 10,
             Self::LocomotionSet => 11,
             Self::NavTile => 12,
+            Self::RagdollRig => 13,
         }
     }
 
@@ -62,6 +65,7 @@ impl ProductKind {
             10 => Some(Self::AnimationClip),
             11 => Some(Self::LocomotionSet),
             12 => Some(Self::NavTile),
+            13 => Some(Self::RagdollRig),
             _ => None,
         }
     }

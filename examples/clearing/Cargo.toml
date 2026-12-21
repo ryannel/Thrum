@@ -10,8 +10,12 @@ description = "A cooked articulated animal and a reflection-only animation witne
 workspace = true
 
 [dependencies]
+bytemuck = { version = "=1.25.2", features = ["derive"] }
+glam = { version = "=0.33.12", default-features = false, features = ["std"] }
 mirror-scene = { path = "../mirror" }
+thrum-animation = { path = "../../crates/thrum-animation" }
 thrum-app = { path = "../../crates/thrum-app" }
+thrum-asset = { path = "../../crates/thrum-asset" }
 thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu" }
 thrum-core = { path = "../../crates/thrum-core" }
 thrum-sim3d = { path = "../../crates/thrum-sim3d" }

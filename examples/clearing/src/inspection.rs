@@ -51,6 +51,9 @@ pub(super) fn run(output: &Path) -> Outcome {
             byte_allowance: 32 * 1024 * 1024,
         },
     )?;
+    if super::ragdoll::enabled() {
+        return ragdoll_stills(&mut scene, &device, &stats, output);
+    }
     // `THRUM_CLEARING_TAKES`, a comma-separated list of take names, captures only those.
     let chosen = std::env::var("THRUM_CLEARING_TAKES").ok();
     let wanted = |name: &str| {
@@ -124,6 +127,41 @@ pub(super) fn run(output: &Path) -> Outcome {
                 (start, seconds),
             )?;
         }
+    }
+    if scene.omissions() != 0 {
+        return Err(format!("{} submitted images omitted", scene.omissions()).into());
+    }
+    Ok(())
+}
+
+fn ragdoll_stills(
+    scene: &mut Scene,
+    device: &wgpu::Device,
+    stats: &Mutex<CookedStats>,
+    output: &Path,
+) -> Outcome {
+    const SHOTS: [(usize, &str); 6] = [
+        (0, "bind-front"),
+        (1, "bind-side"),
+        (2, "bind-above"),
+        (3, "stride-front"),
+        (4, "stride-side"),
+        (5, "stride-above"),
+    ];
+    let mut ledger = ledger(output)?;
+    for (shot, name) in SHOTS {
+        parameters(scene, shot, 0.0)?;
+        let requested = Instant::now();
+        while !scene.step()?.submitted {
+            if requested.elapsed() > Duration::from_secs(5) {
+                return Err("ragdoll still frame did not submit".into());
+            }
+        }
+        let image = submitted(scene, device)?;
+        save(output, &mut ledger, &image, shot, 0.0, 0, animation(stats)?)?;
+        let numbered = output.join(format!("{shot:04}.rgba"));
+        fs::rename(numbered, output.join(format!("{name}.rgba")))?;
+        scene.recycle(image);
     }
     if scene.omissions() != 0 {
         return Err(format!("{} submitted images omitted", scene.omissions()).into());

@@ -24,6 +24,7 @@ mod mesh;
 #[cfg(target_os = "macos")]
 pub mod metallib;
 mod nav;
+mod ragdoll;
 mod server;
 mod sheet;
 mod stat_cache;
