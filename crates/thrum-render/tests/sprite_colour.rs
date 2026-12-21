@@ -159,6 +159,10 @@ fn completes_the_srgb_round_trip_and_keeps_the_linear_checkpoint() {
 }
 
 #[cfg(target_os = "macos")]
+#[expect(
+    clippy::print_stdout,
+    reason = "test helper called from completes_the_srgb_round_trip_and_keeps_the_linear_checkpoint"
+)]
 fn float_mode_preserves_authored_codes_and_clips_at_the_stored_ceiling() {
     let (art, saturated, sheet, rows) = colour_card();
     let mut rows = rows;
