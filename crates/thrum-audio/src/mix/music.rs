@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
-use thrum_audio_format::{MAX_MUSIC_LAYERS, MusicLayout, qoa::Cursor};
+use thrum_audio_format::{
+    MAX_MUSIC_LAYERS, MusicLayout,
+    qoa::{self, Cursor},
+};
 
 use crate::{
     MusicId, Record,
-    tracks::{TrackBank, TrackLease},
+    tracks::{Data, TrackBank, TrackLease},
 };
 
 #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
@@ -112,24 +115,62 @@ impl Stream {
         if Some(self.position()) == self.layout.loop_point() && self.loop_cursors.is_none() {
             self.loop_cursors = Some(self.cursors);
         }
-        let bytes = self.selection.track.get().data.bytes();
+        let data = &self.selection.track.get().data;
         let layers = self.layout.layers();
         let mut decoded = [[0_i16; 2]; MAX_MUSIC_LAYERS];
         let mut arrived = true;
-        // The last layer's slice arrives after every other layer's slice for this position.
-        // Try it first, so an underrun can never advance only a subset of the cursors.
-        for (layer, pcm) in decoded[..layers].iter_mut().enumerate().rev() {
-            let Some(frame) = self.cursors[layer].next_layer(self.layout, bytes, layer) else {
-                arrived = false;
-                break;
-            };
-            *pcm = frame;
-        }
-        if arrived
-            && self.position() == self.layout.frames()
-            && let Some(point) = self.loop_cursors
-        {
-            self.cursors = point;
+        match data {
+            Data::Progressive(queue) => {
+                let pos = self.position();
+                let stretch_start = pos - pos % qoa::FRAME_SAMPLES;
+                if let Some(block) = queue.front_for(stretch_start) {
+                    for (layer, pcm) in decoded[..layers].iter_mut().enumerate().rev() {
+                        let Some(frame) = self.cursors[layer].next_layer_in_stretch(
+                            self.layout,
+                            stretch_start,
+                            block,
+                            layer,
+                        ) else {
+                            arrived = false;
+                            break;
+                        };
+                        *pcm = frame;
+                    }
+                    if arrived {
+                        let stretch_end =
+                            (stretch_start + qoa::FRAME_SAMPLES).min(self.layout.frames());
+                        if self.position() == stretch_end {
+                            queue.pop();
+                        }
+                        if self.position() == self.layout.frames()
+                            && let Some(point) = self.loop_cursors
+                        {
+                            self.cursors = point;
+                        }
+                    }
+                } else {
+                    arrived = false;
+                }
+            }
+            Data::Complete { .. } | Data::Arriving(_) => {
+                let bytes = data.bytes();
+                // The last layer's slice arrives after every other layer's slice for this position.
+                // Try it first, so an underrun can never advance only a subset of the cursors.
+                for (layer, pcm) in decoded[..layers].iter_mut().enumerate().rev() {
+                    let Some(frame) = self.cursors[layer].next_layer(self.layout, bytes, layer)
+                    else {
+                        arrived = false;
+                        break;
+                    };
+                    *pcm = frame;
+                }
+                if arrived
+                    && self.position() == self.layout.frames()
+                    && let Some(point) = self.loop_cursors
+                {
+                    self.cursors = point;
+                }
+            }
         }
         let mut layered = [0.0; 2];
         for (layer, samples) in self.gains.iter_mut().zip(&decoded[..layers]) {

@@ -24,7 +24,7 @@ use music::{Music, MusicChange};
 use voice::{Envelope, Voice, range_ramp_frames};
 
 pub(crate) enum Command {
-    Play(Play, Outcome, Lease, bool),
+    Play(Play, Outcome, Lease, bool, i32),
     Stop(PlayNumber),
     State(u64, StateChange),
 }
@@ -42,6 +42,7 @@ pub(crate) struct EmitterVoice {
     pub(crate) settings: VoiceSettings,
     pub(crate) held: bool,
     pub(crate) path: crate::rooms::Path,
+    pub(crate) start_phase: Option<f64>,
     pub(crate) samples: Lease,
 }
 
@@ -324,9 +325,9 @@ impl Mix {
 
     pub(crate) fn apply(&mut self, command: Command) {
         match command {
-            Command::Play(play, outcome, samples, speech) => {
+            Command::Play(play, outcome, samples, speech, priority) => {
                 self.last_applied_play = outcome.number.0;
-                self.play(play, outcome, samples, speech);
+                self.play(play, outcome, samples, speech, priority);
             }
             Command::Stop(number) => {
                 if let Some(&index) = self.shots.active.iter().find(|&&index| {
@@ -470,6 +471,7 @@ impl Mix {
                             request.settings,
                             self.listener,
                             self.spatial_mode,
+                            request.start_phase,
                         )
                     });
                     voice.set(
@@ -522,7 +524,7 @@ impl Mix {
         }
     }
 
-    fn play(&mut self, play: Play, outcome: Outcome, samples: Lease, speech: bool) {
+    fn play(&mut self, play: Play, outcome: Outcome, samples: Lease, speech: bool, priority: i32) {
         if outcome.epoch != self.record.epoch || !self.record.pulling {
             self.finish(outcome, Fate::Interrupted);
             return;
@@ -547,20 +549,36 @@ impl Mix {
             return;
         }
 
+        let crowd = self.config.crowd.is_some();
+        let effective_priority = if crowd { priority } else { 0 };
         let slot = self
             .shots
             .slots
             .iter()
             .position(Option::is_none)
             .or_else(|| {
-                self.shots
-                    .active
-                    .iter()
-                    .zip(self.shots.iter())
-                    .map(|(&i, voice)| (i, voice.loudness(self.listener)))
-                    .min_by(|a, b| a.1.total_cmp(&b.1))
-                    .filter(|(_, quietest)| loudness > *quietest)
-                    .map(|(i, _)| i)
+                if crowd {
+                    self.shots
+                        .active
+                        .iter()
+                        .zip(self.shots.iter())
+                        .map(|(&i, voice)| (i, voice.priority, voice.loudness(self.listener)))
+                        .min_by(|a, b| a.1.cmp(&b.1).then_with(|| a.2.total_cmp(&b.2)))
+                        .filter(|&(_, victim_prio, victim_loudness)| {
+                            effective_priority > victim_prio
+                                || (effective_priority == victim_prio && loudness > victim_loudness)
+                        })
+                        .map(|(i, _, _)| i)
+                } else {
+                    self.shots
+                        .active
+                        .iter()
+                        .zip(self.shots.iter())
+                        .map(|(&i, voice)| (i, voice.loudness(self.listener)))
+                        .min_by(|a, b| a.1.total_cmp(&b.1))
+                        .filter(|(_, quietest)| loudness > *quietest)
+                        .map(|(i, _)| i)
+                }
             });
         let Some(index) = slot else {
             self.finish(outcome, Fate::Pool);
@@ -582,6 +600,8 @@ impl Mix {
             self.listener,
             SpatialMode::Stereo,
             Some(outcome),
+            None,
+            effective_priority,
             None,
         );
         voice.route = if speech {
@@ -666,6 +686,7 @@ impl Mix {
                 next.settings,
                 self.listener,
                 self.spatial_mode,
+                next.start_phase,
             );
             voice.set(
                 next.settings,
@@ -688,6 +709,7 @@ impl Mix {
         settings: VoiceSettings,
         listener: Listener,
         mode: SpatialMode,
+        start_phase: Option<f64>,
     ) -> Voice {
         Voice::new(
             sound,
@@ -697,6 +719,8 @@ impl Mix {
             mode,
             None,
             Some(identity),
+            0,
+            start_phase,
         )
     }
 

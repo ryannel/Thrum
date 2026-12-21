@@ -3,6 +3,7 @@
 mod allocations;
 mod buses;
 mod codec;
+mod crowd;
 mod emitters;
 mod gains;
 mod interruption;

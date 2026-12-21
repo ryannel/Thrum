@@ -94,7 +94,7 @@ fn read_settings(words: &[u64]) -> VoiceSettings {
 pub(super) fn command(value: &Command) -> Row {
     let mut row = [0; WORDS];
     match value {
-        Command::Play(play, result, samples, speech) => {
+        Command::Play(play, result, samples, speech, priority) => {
             row[..5].copy_from_slice(&[
                 PLAY,
                 play.sound.0,
@@ -104,6 +104,7 @@ pub(super) fn command(value: &Command) -> Row {
             ]);
             row[5..12].copy_from_slice(&settings(play.settings));
             row[12..18].copy_from_slice(&outcome(*result)[..6]);
+            row[18] = u64::from((*priority).cast_unsigned());
         }
         Command::Stop(number) => {
             row[0] = STOP;
@@ -178,6 +179,10 @@ pub(super) fn snapshot_emitter(row: &mut Row, revision: u64, slot: usize, voice:
         Path::Wall => 2,
         Path::Opening(delay) => 3 + u64::from(delay),
     };
+    if let Some(phase) = voice.start_phase {
+        row[17] = 1;
+        row[18] = phase.to_bits();
+    }
 }
 
 pub(super) fn read_command(
@@ -199,6 +204,9 @@ pub(super) fn read_command(
                 result,
                 lease(index(row[2])),
                 row[4] != 0,
+                u32::try_from(row[18])
+                    .expect("serialized priority")
+                    .cast_signed(),
             );
         }
         STOP => return Command::Stop(PlayNumber(row[1])),
@@ -245,6 +253,7 @@ pub(super) fn read_command(
                     2 => Path::Wall,
                     n => Path::Opening(u32::try_from(n - 3).unwrap_or_default()),
                 },
+                start_phase: (row[17] != 0).then(|| f64::from_bits(row[18])),
                 samples: lease(index(row[7])),
             }),
             row[3].checked_sub(1),

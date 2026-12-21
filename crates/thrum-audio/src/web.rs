@@ -10,12 +10,12 @@ use std::{
 };
 
 use crate::{
-    Config, EmitterId, Error, Handle, HeadphoneFallback, HeadphoneSupport, HeadphoneUnavailable,
-    Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId, SpatialConfig, SpatialMode,
-    VoiceSettings, Volumes,
+    BlockFeed, Config, CrowdConfig, EmitterId, Error, Handle, HeadphoneFallback, HeadphoneSupport,
+    HeadphoneUnavailable, Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId, SpatialConfig,
+    SpatialMode, VoiceSettings, Volumes,
     mix::{Command, StateChange, music::Selection, snapshot::Snapshot},
     samples::{Clip, Samples},
-    tracks::{Data, Track, Tracks},
+    tracks::{Data, Progressive, Track, Tracks},
 };
 use wire::{MUSIC_CHECKPOINT_ROWS, Row, WORDS};
 
@@ -159,6 +159,9 @@ extern "C" fn audio_web_init(
     headphones_requested: bool,
     headphones_support: u32,
     doppler_speed: f32,
+    crowd: bool,
+    default_priority: i32,
+    speech_priority: i32,
 ) -> bool {
     let config = Config {
         rooms: rooms.then_some(crate::RoomConfig {
@@ -179,6 +182,10 @@ extern "C" fn audio_web_init(
                 _ => HeadphoneSupport::Unavailable(HeadphoneUnavailable::UnsupportedOutput),
             },
             sound_speed: (doppler_speed != 0.0).then_some(doppler_speed),
+        }),
+        crowd: crowd.then_some(CrowdConfig {
+            default_priority,
+            speech_priority,
         }),
         one_shots,
         emitters,
@@ -351,6 +358,72 @@ extern "C" fn audio_web_page_music_pinned(slot: usize, key: u32) -> bool {
 }
 
 #[unsafe(no_mangle)]
+extern "C" fn audio_web_page_open_progressive_music(
+    header_len: usize,
+    block_capacity: usize,
+) -> usize {
+    with_web(|web| {
+        web.connection
+            .handle
+            .open_progressive_music(&web.bytes[..header_len], block_capacity)
+            .map_or(0, |id| id.index() + 1)
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_feed_music_block(track: usize, length: usize) -> u32 {
+    with_web(|web| {
+        let Some(id) = track.checked_sub(1).map(MusicId) else {
+            return 0;
+        };
+        let bytes = &web.bytes[..length];
+        match web.connection.handle.feed_music_block_inner(id, bytes) {
+            Ok((BlockFeed::Accepted, start_frame)) => {
+                web.rows[0][0] = u64::from(start_frame);
+                1
+            }
+            Ok((BlockFeed::Full, _)) => 2,
+            Ok((BlockFeed::Complete, _)) => 3,
+            Err(_) => 0,
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_progressive_status(track: usize) -> bool {
+    with_web(|web| {
+        let Some(id) = track.checked_sub(1).map(MusicId) else {
+            return false;
+        };
+        let Ok(status) = web.connection.handle.progressive_music_status(id) else {
+            return false;
+        };
+        let (has_next, start, end) = status
+            .next_range
+            .map_or((0, 0, 0), |range| (1, range.start as u64, range.end as u64));
+        web.rows[0][..7].copy_from_slice(&[
+            status.capacity as u64,
+            status.queued as u64,
+            status.high_water as u64,
+            status.retained_bytes as u64,
+            has_next,
+            start,
+            end,
+        ]);
+        true
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_progressive_advance(track: usize, consumed: usize) {
+    with_web(|web| {
+        if let Some(id) = track.checked_sub(1).map(MusicId) {
+            web.connection.handle.web_progressive_advance(id, consumed);
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
 extern "C" fn audio_web_play(
     sound: u64,
     event: u64,
@@ -358,22 +431,29 @@ extern "C" fn audio_web_play(
     has_tick: bool,
     limit: usize,
     speech: bool,
+    priority: i32,
+    has_priority: bool,
 ) -> u64 {
     with_web(|web| {
         let settings = web.settings();
-        web.connection
-            .handle
-            .play_routed(
-                Play {
-                    sound: SoundId(sound),
-                    settings,
-                    event,
-                    tick: has_tick.then_some(tick),
-                    limit: NonZeroUsize::new(limit),
-                },
-                speech,
-            )
-            .0
+        let play = Play {
+            sound: SoundId(sound),
+            settings,
+            event,
+            tick: has_tick.then_some(tick),
+            limit: NonZeroUsize::new(limit),
+        };
+        match (speech, has_priority) {
+            (false, false) => web.connection.handle.play(play).0,
+            (false, true) => web.connection.handle.play_with_priority(play, priority).0,
+            (true, false) => web.connection.handle.play_speech(play).0,
+            (true, true) => {
+                web.connection
+                    .handle
+                    .play_speech_with_priority(play, priority)
+                    .0
+            }
+        }
     })
 }
 
@@ -383,17 +463,32 @@ extern "C" fn audio_web_stop_play(number: u64) -> bool {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn audio_web_emitter(sound: u64) -> u64 {
+extern "C" fn audio_web_emitter(sound: u64, priority: i32, has_priority: bool) -> u64 {
     with_web(|web| {
         let settings = web.settings();
+        let result = if has_priority {
+            web.connection
+                .handle
+                .start_emitter_with_priority(SoundId(sound), settings, priority)
+        } else {
+            web.connection
+                .handle
+                .start_emitter(SoundId(sound), settings)
+        };
+        result.map_or(0, |id| {
+            web.rows[0][0] = id.0 as u64;
+            id.1
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_set_emitter_priority(slot: usize, id: u64, priority: i32) {
+    with_web(|web| {
         web.connection
             .handle
-            .start_emitter(SoundId(sound), settings)
-            .map_or(0, |id| {
-                web.rows[0][0] = id.0 as u64;
-                id.1
-            })
-    })
+            .set_emitter_priority(EmitterId(slot, id), priority);
+    });
 }
 
 #[unsafe(no_mangle)]
@@ -705,6 +800,7 @@ extern "C" fn audio_web_page_record() {
             record.clamped,
         ]);
         web.rows[1][8] = record.bad_values;
+        web.rows[1][9] = record.music_block_high_water as u64;
     });
 }
 
@@ -798,6 +894,77 @@ extern "C" fn audio_web_worklet_released() -> usize {
             false
         });
         released
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_open_progressive_music(
+    key: u32,
+    header_len: usize,
+    block_capacity: usize,
+) -> bool {
+    with_web(|web| {
+        let bytes = &web.bytes[..header_len];
+        let receiver = web.receiver.as_mut().expect("worklet instance");
+        if receiver.music.contains_key(&key) {
+            return false;
+        }
+        let Ok(layout) = thrum_audio_format::MusicLayout::open(bytes) else {
+            return false;
+        };
+        if layout.layers() > receiver.music_layers {
+            return false;
+        }
+        let Ok(queue) = Progressive::new(layout, bytes, block_capacity) else {
+            return false;
+        };
+        let Some(slot) = receiver.tracks.try_add(Track {
+            key,
+            data: Data::Progressive(queue),
+        }) else {
+            return false;
+        };
+        receiver.music.insert(key, (slot, 0));
+        true
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_feed_music_block(
+    key: u32,
+    start_frame: u32,
+    length: usize,
+) -> bool {
+    with_web(|web| {
+        let bytes = &web.bytes[..length];
+        let receiver = web.receiver.as_mut().expect("worklet instance");
+        let Some(&(slot, _)) = receiver.music.get(&key) else {
+            return false;
+        };
+        let Data::Progressive(queue) = &receiver.tracks.get(slot).data else {
+            return false;
+        };
+        matches!(queue.push_at(start_frame, bytes), Ok(BlockFeed::Accepted))
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_progressive_consumed() -> usize {
+    with_web(|web| {
+        let receiver = web.receiver.as_mut().expect("worklet instance");
+        let words = web.rows.as_flattened_mut();
+        let mut count = 0;
+        for (&key, &(slot, _)) in &receiver.music {
+            if let Data::Progressive(queue) = &receiver.tracks.get(slot).data {
+                if count * 2 + 1 >= words.len() {
+                    break;
+                }
+                words[count * 2] = u64::from(key);
+                words[count * 2 + 1] = queue.consumed() as u64;
+                count += 1;
+            }
+        }
+        count
     })
 }
 

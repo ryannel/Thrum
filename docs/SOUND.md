@@ -62,6 +62,30 @@ emitter slot and linear cross-fades over `ramp_frames`. On Chrome pass a `spatia
 `headphones`, `soundSpeed`) to `AudioHandle.create` and use `setListenerOriented`, `selectListener`,
 `teleportEmitter`, `setSpatialMode`, and `updateWithDt`.
 
+### Crowded speech, virtual loops and progressive music
+
+In the Mac listening room, enter `stream` to open the layered track progressively with a bounded
+two-block queue and start streaming before the rest of the track arrives. Enter `crowd` to fire a
+burst of louder default-priority effects alongside a quieter speech line so you can hear speech
+survive the crowd and duck the music. Enter `distant` to move the looping motor outside its audible
+radius (turning it virtual) and enter `distant` again to bring it back in range at its elapsed
+phase. Enter `park` or `silence` to stop.
+
+For a game, opt in with `Config.crowd = Some(CrowdConfig::default())`. Ordinary effects and emitters
+default to `default_priority` (`0`) while `Handle::play_speech` defaults to `speech_priority` (`10`);
+use `Handle::play_with_priority`, `Handle::play_speech_with_priority`,
+`Handle::start_emitter_with_priority` and `Handle::set_emitter_priority` for explicit tiers. Under
+a full one-shot share, higher priority (or equal priority with strictly greater loudness) displaces
+the lowest-ranked active one-shot without breaking the separate one-shot and emitter caps or
+per-sound limits. Outranked or out-of-range emitters stay virtual with zero per-frame work in the
+pull and return at their accumulated unheld loop phase. For progressive layered music without
+reserving the whole track, open a cooked header with `Handle::open_progressive_music(header, blocks)`,
+feed validated multi-layer QOA stretches using `Handle::progressive_music_status(track).next_range`
+and `Handle::feed_music_block`, and play the returned `MusicId` with `say_music` or
+`say_music_layers`. On Chrome pass `crowd: true` (or `{ defaultPriority, speechPriority }`) to
+`AudioHandle.create`, pass `priority` to `play` / `startEmitter` or call `setEmitterPriority`, and
+use `openProgressiveMusic`, `feedMusicBlock` and `progressiveMusicStatus` over the bounded port.
+
 ### Chrome listening room
 
 On Chrome, build the mixer and serve the checkout over loopback.

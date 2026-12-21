@@ -16,6 +16,14 @@ impl Handle {
         self.tracks.is_pinned(slot) && self.tracks.get(slot).key == key
     }
 
+    pub(crate) fn web_progressive_advance(&self, id: MusicId, consumed: usize) {
+        if let Ok(slot) = self.track_slot(id)
+            && let crate::tracks::Data::Progressive(queue) = &self.tracks.get(slot).data
+        {
+            queue.advance_head_to(consumed);
+        }
+    }
+
     pub(crate) fn web_credit(&mut self, outstanding: usize) {
         self.web_outstanding = outstanding;
     }
@@ -50,7 +58,7 @@ impl Handle {
     pub(crate) fn web_stop(&mut self, mix: &mut Mix, epoch: u64) {
         self.transport.stop(epoch);
         while let Some(command) = mix.web_pop() {
-            if let Command::Play(_, outcome, _, _) = command {
+            if let Command::Play(_, outcome, _, _, _) = command {
                 self.finish_local(outcome, Fate::Interrupted);
             }
         }

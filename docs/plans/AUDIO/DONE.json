@@ -830,7 +830,7 @@
     {
       "id": "WP10",
       "name": "Speech survives a crowd and a distant loop returns in phase while music streams",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Track 15 S4, after WP6 and WP7. Under voice and block pressure as in FMOD's and Wwise's priority and virtual-voice mixers, speech outranks louder default effects without breaking the pool caps, outranked and out-of-range loops return at their elapsed phase, and cooked layered music starts from bounded blocks before full arrival. Silent 48 kHz pulls and WP6's Mac stand-in prove admission, phase, backpressure, starvation and recovery; audible speech clarity stays for the owner's ear in the Mac listening room under GAME-SDK WP19.",
       "items": [
         {
@@ -838,8 +838,8 @@
           "statement": "In the opt-in crowded mix with small fixed one-shot and emitter caps, fill the one-shot share with louder default-priority effects, then submit a quieter speech play and, in a separate case, an explicit higher-priority effect. Each displaces the lowest-ranked active one-shot (lowest priority, then lowest current loudness), starts in the next pull with one started outcome, ducks music on the speech bus, and ramps the displaced voice out within one ramp step per frame while counting the displacement. A burst of louder lower-priority effects while speech holds slots leaves every sounding speech voice intact, ends excess lower-priority plays once with pool, and takes no emitter slot. An incoming tie in priority and loudness gets pool, and a per-sound simultaneous limit still ends excess plays with limit regardless of priority. For emitters, a quieter higher-priority emitter takes and keeps a slot ahead of a louder lower-priority holder without waiting on emitter_margin, while equal-priority challengers require emitter_margin and equal-priority, equal-loudness ties keep the earlier-started holder. On a loop with distinguishable frames at non-unit pitch, make the emitter virtual both by moving it outside its radius and by evicting it with higher-priority emitters, including a hold interval and a pitch change while virtual. When it regains a slot it enters at zero gain, glides up, and settles on the phase accumulated from only the unheld pulled mix frames at each active pitch, matching an uninterrupted reference emitter within the test's stated tolerance, and uneven pull splits at the same command frames match bit for bit. Guard: CPU priority, tie-stability and virtual-phase checks in the audio integration suite.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^crowd::priority/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP10/README.md",
           "ask": "In the crowded mix, does virtual phase advance without per-frame work on unvoiced emitters inside the pull, and do equal-priority voices preserve mechanism 5's margin, tie order and separate pool caps?",
           "verdict": "",
           "review": ""
@@ -849,16 +849,16 @@
           "statement": "Open a cooked four-layer QOA track of at least ten stretches, with a loop point inside a codec frame, as a progressive track from its header alone and a bounded block-queue capacity much smaller than the track's stretch count. Queue only the initial block, request the track with distinct moving layer gains, and pull frames before later blocks arrive: playback starts on the first pull without waiting for the rest of the product. Feed the remaining stretches from a local chunk source using the handle's next-range guidance as slots free up, wrapping across the loop point for at least two passes: every rendered stereo frame matches whole-track playback of the same product and gain timeline bit for bit. Two progressive tracks with the same layer count, channel count and block capacity, one several times longer than the other, reserve the same bounded queue storage. During an unpulled burst from the local source above capacity, admission stops at the configured block bound without blocking, reports backpressure immediately and records the block-queue high-water mark at that bound. Corrupting a QOA frame header in any layer of an offered block returns a typed error outside the pull and leaves queued blocks playable. Stalling the source until queued blocks drain stops all four layers at the same track frame, contributes zero to the music bus and counts music_underrun_frames while speech and effects continue, and feeding the next valid block resumes all four layers together in step from that frame. Guard: CPU progressive layered streaming, bounded-storage, backpressure, validation and starvation checks.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^crowd::streaming/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP10/README.md"
         },
         {
           "id": "WP10.3",
           "statement": "Run a crowded encounter combining speech ducking, voiced and virtual loops, a progressive layered track, a local chunk burst and stall, and a play burst exceeding one-shot and command capacities, both offline and on macOS through AppleOutput's device-free stand-in opened once and recovered by service alone. Every play, update and block-feed call returns without waiting on a pull, command and block-queue high-water marks stay within their configured capacities, admitted speech is never displaced by lower-priority effects, and each play number receives one outcome. Losing the running device (and stopping offline) mid-burst and mid-duck advances the output epoch once, cuts sounding one-shots, expires pending old-epoch plays once as interrupted so no event replays on recovery, freezes voiced and virtual loop phases and progressive track position while stopped, and clears stale ducking. Recovering onto a replacement default device via service (and resuming offline) rises over one ramp in the new epoch, preserves stopped voiced and virtual loop phases and the progressive track's frame, and starts a new speech play once with fresh ducking. With crowded mixing disabled and whole-track music, the existing reference script keeps its digest, and the import-free WebAssembly mix module builds and matches it under Node. With all WP10 paths active, uneven pull splits at identical command and block-feed boundaries give identical bits, and a warmed pull across eviction, virtual re-entry, block handoff, starvation and recovery allocates and frees nothing. Guard: CPU burst, interruption, WP6 stand-in recovery, bypass, Wasm digest and zero-heap checks. Record: warmed update and pull times, retained progressive-queue bytes, and command and block-queue high-water marks under crowded load beside crowded mode disabled.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^crowd::recovery/)' --no-tests=fail --no-capture && python3 scripts/audio.py module",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP10/README.md",
           "ask": "Trace priority, virtual-voice phase and progressive music blocks from the Rust and Chrome handles through the wire format and bounded port to the shared pull. Does the pull stay free of locks, allocations, frees and I/O, keep progressive memory bounded independently of track length on both native and Chrome, and preserve existing calls when disabled? Can the owner replay the crowded speech comparison, returning distant loop and progressive stream in the Mac listening room from docs/SOUND.md?",
           "verdict": "",
           "review": ""

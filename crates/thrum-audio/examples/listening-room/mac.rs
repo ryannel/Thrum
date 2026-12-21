@@ -10,8 +10,8 @@ use std::{
 };
 
 use thrum_audio::{
-    Config, DEFAULT_FORWARD, EmitterId, Handle, Listener, MusicId, Place, Play, SoundId,
-    SpatialConfig, SpatialMode, VoiceSettings,
+    BlockFeed, Config, CrowdConfig, DEFAULT_FORWARD, EmitterId, Handle, Listener, MusicId, Place,
+    Play, SoundId, SpatialConfig, SpatialMode, VoiceSettings,
     output::{AppleOutput, OutputMode},
 };
 
@@ -49,7 +49,9 @@ struct Room {
     disco: MusicId,
     swamp: MusicId,
     layers: MusicId,
+    progressive: Option<MusicId>,
     answer: bool,
+    distant: bool,
     turned: bool,
     pass: Option<(f32, f32)>,
     emitter: Option<EmitterId>,
@@ -93,6 +95,104 @@ impl Room {
             }),
         );
         self.handle.update_with_dt(dt);
+    }
+
+    fn feed_progressive(&mut self) -> Result<(), Box<dyn Error>> {
+        let Some(track) = self.progressive else {
+            return Ok(());
+        };
+        let product = include_bytes!("assets/layers.music");
+        while let Some(range) = self.handle.progressive_music_status(track)?.next_range {
+            match self.handle.feed_music_block(track, &product[range])? {
+                BlockFeed::Accepted => {}
+                BlockFeed::Full | BlockFeed::Complete => break,
+            }
+        }
+        Ok(())
+    }
+
+    fn control_crowd(&mut self, action: &str) -> Result<(), Box<dyn Error>> {
+        match action {
+            "crowd" => {
+                for _ in 0..8 {
+                    self.event += 1;
+                    self.handle.play(Play {
+                        settings: VoiceSettings {
+                            volume: 0.9,
+                            ..VoiceSettings::default()
+                        },
+                        ..Play::new(self.knock, self.event)
+                    });
+                }
+                self.event += 1;
+                let speech = self.handle.play_speech(Play {
+                    settings: VoiceSettings {
+                        volume: 0.45,
+                        ..VoiceSettings::default()
+                    },
+                    ..Play::new(self.chime, self.event)
+                });
+                writeln!(
+                    io::stdout().lock(),
+                    "crowd burst=8 speech={} voices={}",
+                    speech.0,
+                    self.handle.record().voices
+                )?;
+            }
+            "distant" => {
+                self.pass = None;
+                self.distant = !self.distant;
+                let x = if self.distant { 20.0 } else { 0.0 };
+                let place = Some(Place {
+                    position: [x, 0.0, 0.0],
+                    radius: 4.0,
+                });
+                let id = if let Some(id) = self.emitter {
+                    self.handle.move_emitter(id, place);
+                    id
+                } else {
+                    let id = self.handle.start_emitter(
+                        self.motor,
+                        VoiceSettings {
+                            place,
+                            ..VoiceSettings::default()
+                        },
+                    )?;
+                    self.emitter = Some(id);
+                    id
+                };
+                self.handle.update_room(id, &Door::Unloaded);
+                writeln!(
+                    io::stdout().lock(),
+                    "distant={} voiced={}",
+                    self.distant,
+                    self.handle.emitter_voiced(id)
+                )?;
+            }
+            "stream" => {
+                let product = include_bytes!("assets/layers.music");
+                let track = if let Some(track) = self.progressive {
+                    track
+                } else {
+                    let track = self.handle.open_progressive_music(product, 2)?;
+                    self.progressive = Some(track);
+                    track
+                };
+                self.feed_progressive()?;
+                let status = self.handle.progressive_music_status(track)?;
+                self.handle
+                    .say_music_layers(Some(track), &[1.0, 0.8], 0.5)?;
+                writeln!(
+                    io::stdout().lock(),
+                    "stream queued={}/{} retained={}B",
+                    status.queued,
+                    status.capacity,
+                    status.retained_bytes
+                )?;
+            }
+            _ => unreachable!(),
+        }
+        Ok(())
     }
 
     fn control(&mut self, action: &str) -> Result<(), Box<dyn Error>> {
@@ -242,6 +342,7 @@ impl Room {
                 self.handle
                     .say_music_layers(Some(self.layers), &[1.0, gain], 0.5)?;
             }
+            "crowd" | "distant" | "stream" => self.control_crowd(action)?,
             "silence" => self.handle.say_music(None, 0.5)?,
             _ => writeln!(io::stderr().lock(), "Unknown control {action}")?,
         }
@@ -320,6 +421,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let (mut handle, mix) = Handle::new(Config {
         rooms: Some(thrum_audio::RoomConfig::default()),
         spatial: Some(SpatialConfig::default()),
+        crowd: Some(CrowdConfig::default()),
         ..Config::default()
     })?;
     let knock = handle.add_cooked_sound(include_bytes!("assets/knock.sound"))?;
@@ -337,7 +439,9 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         disco,
         swamp,
         layers,
+        progressive: None,
         answer: false,
+        distant: false,
         turned: false,
         pass: None,
         emitter: None,
@@ -356,7 +460,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     if !args.script {
         writeln!(
             io::stdout().lock(),
-            "Enter knock, chime, left, center, right, stereo, headphones, front, rear, turn, outside, open, shut, side, long, unload, park, disco, swamp, layers, L, silence, or quit."
+            "Enter knock, chime, crowd, distant, stream, left, center, right, stereo, headphones, front, rear, turn, outside, open, shut, side, long, unload, park, disco, swamp, layers, L, silence, or quit."
         )?;
         thread::spawn(move || {
             for line in io::stdin().lock().lines() {
@@ -370,6 +474,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let mut scene = SCENE.iter().peekable();
     loop {
         output.service()?;
+        room.feed_progressive()?;
         if room.pass.is_some() {
             room.advance_pass(0.004);
         } else {

@@ -199,6 +199,64 @@ impl MusicLayout {
         self.header.loop_point
     }
 
+    /// Number of multi-layer QOA stretches of up to 5,120 frames in this track.
+    pub fn stretch_count(self) -> u32 {
+        self.frames().div_ceil(qoa::FRAME_SAMPLES)
+    }
+
+    /// Maximum byte length of a single multi-layer stretch for this layout's layer and channel counts.
+    pub fn max_stretch_bytes(self) -> usize {
+        self.layers() * qoa::frame_size(qoa::FRAME_SAMPLES, self.channels()) as usize
+    }
+
+    /// Byte range in the cooked product for the multi-layer stretch starting at `start_frame`.
+    pub fn stretch_range(self, start_frame: u32) -> Option<core::ops::Range<usize>> {
+        if start_frame >= self.frames() || !start_frame.is_multiple_of(qoa::FRAME_SAMPLES) {
+            return None;
+        }
+        let count = (self.frames() - start_frame).min(qoa::FRAME_SAMPLES);
+        let start = self.frame_at(start_frame, 0);
+        let len = self.layers() * qoa::frame_size(count, self.channels()) as usize;
+        Some(start..start + len)
+    }
+
+    /// Validate all layers' QOA headers and tail padding for one multi-layer stretch block.
+    ///
+    /// # Errors
+    /// Refuses an invalid stretch position, mismatched length, corrupt QOA header, or nonzero tail padding.
+    pub fn validate_stretch(self, start_frame: u32, block: &[u8]) -> Result<(), Error> {
+        let range = self.stretch_range(start_frame).ok_or(Error::Length)?;
+        if block.len() != range.len() {
+            return Err(Error::Length);
+        }
+        let count = (self.frames() - start_frame).min(qoa::FRAME_SAMPLES);
+        let channels = self.channels();
+        let frame_len = qoa::frame_size(count, channels) as usize;
+        for layer in 0..self.layers() {
+            let start = layer * frame_len;
+            let header = block.get(start..start + 8).ok_or(Error::Length)?;
+            if header != qoa::frame_header(count, channels) {
+                return Err(Error::Qoa);
+            }
+            let tail = count % qoa::SLICE_SAMPLES;
+            if tail != 0 {
+                let last = block
+                    .get(start + frame_len - 8 * usize::from(channels)..start + frame_len)
+                    .ok_or(Error::Length)?;
+                let blank = (1_u64 << ((qoa::SLICE_SAMPLES - tail) * 3)) - 1;
+                if last
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .any(|word| u64::from_be_bytes(*word) & blank != 0)
+                {
+                    return Err(Error::Qoa);
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn frame_at(self, position: u32, layer: usize) -> usize {
         let count = (self.frames() - position).min(qoa::FRAME_SAMPLES);
         self.codec_start

@@ -226,7 +226,13 @@ impl ReferenceRun {
                     epoch: 0,
                     fate: Fate::Started,
                 };
-                Command::Play(play, outcome, self.handle.diagnostic_samples(sound), false)
+                Command::Play(
+                    play,
+                    outcome,
+                    self.handle.diagnostic_samples(sound),
+                    false,
+                    0,
+                )
             }
             Step::Emitter(slot, clip, settings, held) => {
                 let sound = self.sounds[clip];
@@ -240,6 +246,7 @@ impl ReferenceRun {
                             sound,
                             settings,
                             held,
+                            start_phase: None,
                             samples: self.handle.diagnostic_samples(sound),
                         }),
                         None,

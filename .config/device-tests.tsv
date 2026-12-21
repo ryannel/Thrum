@@ -350,6 +350,14 @@ thrum-audio::it	buses::reference::overlapping_lines_span_layered_transition	cpu	
 thrum-audio::it	buses::reference::stereo_low_pass	cpu	workspace	crates/thrum-audio/tests/buses.rs
 thrum-audio::it	buses::reference::stopped_speech_keeps_its_route_until_the_last_release_sample	cpu	workspace	crates/thrum-audio/tests/buses.rs
 thrum-audio::it	codec::decoder_matches_pinned_reference_sample_for_sample_without_allocating	cpu	workspace	crates/thrum-audio/tests/codec.rs
+thrum-audio::it	crowd::priority::emitter_priority_margin_and_tie_stability	cpu	workspace	crates/thrum-audio/tests/crowd.rs
+thrum-audio::it	crowd::priority::speech_and_high_priority_displace_louder_default_effects_and_survive_burst	cpu	workspace	crates/thrum-audio/tests/crowd.rs
+thrum-audio::it	crowd::priority::virtual_loop_returns_in_phase_across_range_eviction_hold_pitch_and_split_pulls	cpu	workspace	crates/thrum-audio/tests/crowd.rs
+thrum-audio::it	crowd::recovery::crowded_encounter_mac_stand_in_recovery	cpu	workspace	crates/thrum-audio/tests/crowd.rs
+thrum-audio::it	crowd::recovery::crowded_encounter_offline_interruption_split_pulls_bypass_and_zero_heap	cpu	workspace	crates/thrum-audio/tests/crowd.rs
+thrum-audio::it	crowd::streaming::bounded_storage_backpressure_and_corrupt_block_rejection	cpu	workspace	crates/thrum-audio/tests/crowd.rs
+thrum-audio::it	crowd::streaming::progressive_four_layer_loop_matches_whole_track_bit_for_bit	cpu	workspace	crates/thrum-audio/tests/crowd.rs
+thrum-audio::it	crowd::streaming::stalled_source_underruns_all_layers_in_step_while_speech_and_effects_continue	cpu	workspace	crates/thrum-audio/tests/crowd.rs
 thrum-audio::it	emitters::a_panned_emitter_leaves_its_radius_by_at_most_one_glide_step	cpu	workspace	crates/thrum-audio/tests/emitters.rs
 thrum-audio::it	emitters::audible_and_unplaced_emitters_obey_margin_and_age	cpu	workspace	crates/thrum-audio/tests/emitters.rs
 thrum-audio::it	emitters::browser_fixture_uses_the_same_capacity_and_margin_as_the_native_mix	cpu	workspace	crates/thrum-audio/tests/emitters.rs

@@ -155,6 +155,58 @@ impl Cursor {
         self.next_layer(layout, bytes, 0)
     }
 
+    /// Decode one stereo frame of a layer from a standalone multi-layer stretch block.
+    /// Returns none if the cursor is outside the block's frame span or the block is short.
+    #[inline]
+    pub fn next_layer_in_stretch(
+        &mut self,
+        layout: MusicLayout,
+        stretch_start: u32,
+        block: &[u8],
+        layer: usize,
+    ) -> Option<[i16; 2]> {
+        if self.position < stretch_start
+            || self.position >= layout.frames()
+            || layer >= layout.layers()
+        {
+            return None;
+        }
+        let count = (layout.frames() - stretch_start).min(FRAME_SAMPLES);
+        let frame_sample = self.position - stretch_start;
+        if frame_sample >= count {
+            return None;
+        }
+        let channels = usize::from(layout.channels());
+        let slice_sample = frame_sample % SLICE_SAMPLES;
+        if slice_sample == 0 {
+            let frame = layer * frame_size(count, layout.channels()) as usize;
+            let slice =
+                frame + 8 + 16 * channels + (frame_sample / SLICE_SAMPLES) as usize * 8 * channels;
+            let (words, _) = block.get(slice..slice + 8 * channels)?.as_chunks::<8>();
+            for (channel, word) in words.iter().enumerate() {
+                self.slices[channel] = u64::from_be_bytes(*word);
+                if frame_sample == 0 {
+                    let start = frame + 8 + 16 * channel;
+                    self.lms[channel] = Lms::read(block.get(start..)?.first_chunk()?);
+                }
+            }
+        }
+        let mut pcm = [0; 2];
+        for (channel, sample) in pcm.iter_mut().enumerate().take(channels) {
+            let word = self.slices[channel];
+            let scale = (word >> 60) as usize;
+            let shift = 57 - slice_sample * 3;
+            let code = ((word >> shift) & 7) as usize;
+            let lms = &mut self.lms[channel];
+            *sample = lms.reconstruct(lms.predict(), DEQUANT[scale][code]);
+        }
+        if channels == 1 {
+            pcm[1] = pcm[0];
+        }
+        self.position += 1;
+        Some(pcm)
+    }
+
     /// Decode one stereo frame of a layer, duplicating mono.
     #[inline]
     pub fn next_layer(

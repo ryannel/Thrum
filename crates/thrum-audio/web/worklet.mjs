@@ -79,6 +79,24 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
                     this.pieces++;
                     break;
                 }
+                case 'progressiveHeader': {
+                    const { key, buffer, blockCapacity } = message;
+                    this.bytes.set(new Uint8Array(buffer));
+                    if (!wasm.audio_web_worklet_open_progressive_music(-key, buffer.byteLength, blockCapacity)) {
+                        throw new Error('worklet rejected a progressive music header');
+                    }
+                    this.pieces++;
+                    break;
+                }
+                case 'musicBlock': {
+                    const { key, startFrame, buffer } = message;
+                    this.bytes.set(new Uint8Array(buffer));
+                    if (!wasm.audio_web_worklet_feed_music_block(-key, startFrame, buffer.byteLength)) {
+                        throw new Error('worklet rejected a progressive music block');
+                    }
+                    this.pieces++;
+                    break;
+                }
                 case 'close':
                 case 'stop':
                     if (this.started) wasm.audio_web_worklet_stop(message.epoch);
@@ -134,11 +152,15 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
                 ? new BigUint64Array(wasm.memory.buffer, wasm.audio_web_rows(), releasedCount).slice()
                 : undefined;
             if (released) transfers.push(released.buffer);
+            const progressiveCount = wasm.audio_web_worklet_progressive_consumed();
+            const progressiveConsumed = progressiveCount
+                ? Array.from(new BigUint64Array(wasm.memory.buffer, wasm.audio_web_rows(), progressiveCount * 2), Number)
+                : undefined;
             if (captured) transfers.push(captured.samples.buffer, captured.timeline.buffer);
             if (checkpoint) transfers.push(checkpoint);
             const messageMs = this.tap ? Date.now() - started : undefined;
             this.port.postMessage({
-                type: 'reply', id, buffer, count, observed, captured, checkpoint, released, messageMs,
+                type: 'reply', id, buffer, count, observed, captured, checkpoint, released, progressiveConsumed, messageMs,
                 previousTiming: this.previousTiming,
                 applied: this.received - wasm.audio_web_worklet_pending(), pieces: this.pieces,
                 rendered: this.rendered, currentFrame, epoch: this.epoch,

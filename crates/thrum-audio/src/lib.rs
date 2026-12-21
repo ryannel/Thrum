@@ -29,8 +29,8 @@ pub use spatial::{
     PINNA_FRONT_LAG, PINNA_REAR_LAG, SpatialConfig, SpatialMode,
 };
 pub use types::{
-    Config, EmitterId, Error, Fate, Listener, MusicId, Outcome, Place, Play, PlayNumber, Record,
-    SoundId, VoiceSettings, Volumes,
+    BlockFeed, Config, CrowdConfig, EmitterId, Error, Fate, Listener, MusicId, Outcome, Place,
+    Play, PlayNumber, ProgressiveStatus, Record, SoundId, VoiceSettings, Volumes,
 };
 
 pub use thrum_audio_format::SAMPLE_RATE;

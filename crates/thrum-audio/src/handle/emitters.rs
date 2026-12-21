@@ -6,7 +6,10 @@ pub(super) struct Emitter {
     pub(super) identity: EmitterId,
     pub(super) sound: SoundId,
     pub(super) settings: VoiceSettings,
+    pub(super) priority: i32,
     pub(super) effective_pitch: f32,
+    pub(super) phase: f64,
+    pub(super) phase_frame: u64,
     pub(super) prev_position: Option<[f32; 3]>,
     pub(super) discontinuity: bool,
     pub(super) held: bool,
@@ -15,16 +18,38 @@ pub(super) struct Emitter {
     slot: Option<usize>,
 }
 
+impl Emitter {
+    pub(super) fn sync_phase(&mut self, mix_frames: u64, sound_frames: u32) {
+        let elapsed = mix_frames.saturating_sub(self.phase_frame);
+        self.phase_frame = mix_frames;
+        if self.held || elapsed == 0 || sound_frames == 0 {
+            return;
+        }
+        let length = f64::from(sound_frames);
+        let next = self.phase + (elapsed as f64) * f64::from(self.effective_pitch);
+        let mut wrapped = next - (next / length).floor() * length;
+        if wrapped >= length {
+            wrapped -= length;
+        }
+        if wrapped < 0.0 {
+            wrapped = 0.0;
+        }
+        self.phase = wrapped;
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Ranked {
     index: usize,
+    priority: i32,
     loudness: f32,
     serial: u64,
 }
 
 fn loudest_first(a: &Ranked, b: &Ranked) -> Ordering {
-    b.loudness
-        .total_cmp(&a.loudness)
+    b.priority
+        .cmp(&a.priority)
+        .then_with(|| b.loudness.total_cmp(&a.loudness))
         .then(a.serial.cmp(&b.serial))
 }
 
@@ -57,7 +82,13 @@ impl Emitters {
         }
     }
 
-    pub(super) fn start(&mut self, sound: SoundId, settings: VoiceSettings) -> EmitterId {
+    pub(super) fn start(
+        &mut self,
+        sound: SoundId,
+        settings: VoiceSettings,
+        priority: i32,
+        mix_frames: u64,
+    ) -> EmitterId {
         let index = self.free.pop().unwrap_or(self.entries.len());
         if index == self.entries.len() {
             self.entries.push(None);
@@ -71,7 +102,10 @@ impl Emitters {
             identity,
             sound,
             settings,
+            priority,
             effective_pitch: settings.pitch,
+            phase: 0.0,
+            phase_frame: mix_frames,
             prev_position: None,
             discontinuity: false,
             held: false,
@@ -140,6 +174,9 @@ impl Emitters {
         listener_discontinuity: bool,
         dt: f32,
         sound_speed: Option<f32>,
+        crowd: bool,
+        mix_frames: u64,
+        mut sound_frames: impl FnMut(SoundId) -> u32,
     ) {
         for entry in self.entries.iter_mut().flatten() {
             if let Some(place) = entry.settings.place {
@@ -161,6 +198,9 @@ impl Emitters {
                     entry.settings.pitch
                 };
                 if next_pitch.to_bits() != entry.effective_pitch.to_bits() {
+                    if crowd {
+                        entry.sync_phase(mix_frames, sound_frames(entry.sound));
+                    }
                     entry.effective_pitch = next_pitch;
                     entry.revision += 1;
                 }
@@ -168,6 +208,9 @@ impl Emitters {
                 entry.discontinuity = false;
             } else {
                 if entry.effective_pitch.to_bits() != entry.settings.pitch.to_bits() {
+                    if crowd {
+                        entry.sync_phase(mix_frames, sound_frames(entry.sound));
+                    }
                     entry.effective_pitch = entry.settings.pitch;
                     entry.revision += 1;
                 }
@@ -177,7 +220,14 @@ impl Emitters {
         }
     }
 
-    pub(super) fn update(&mut self, listener: Listener, margin: f32) {
+    pub(super) fn update(
+        &mut self,
+        listener: Listener,
+        margin: f32,
+        crowd: bool,
+        mix_frames: u64,
+        mut sound_frames: impl FnMut(SoundId) -> u32,
+    ) {
         self.candidates.clear();
         self.holders.clear();
         // Step 1: release ineligible holders while collecting the ranks of eligible emitters.
@@ -186,6 +236,7 @@ impl Emitters {
             if let Some(loudness) = spatial::loudness(entry.settings, listener) {
                 let rank = Ranked {
                     index,
+                    priority: if crowd { entry.priority } else { 0 },
                     loudness,
                     serial: entry.identity.1,
                 };
@@ -195,6 +246,9 @@ impl Emitters {
                     self.candidates.push(rank);
                 }
             } else if let Some(slot) = entry.slot.take() {
+                if crowd {
+                    entry.sync_phase(mix_frames, sound_frames(entry.sound));
+                }
                 self.range_exits[slot].get_or_insert(entry.identity);
                 self.slots[slot] = None;
             }
@@ -219,7 +273,11 @@ impl Emitters {
         // Step 2: the remaining candidates rank below every newly admitted holder.
         let fill = count.min(self.vacancies.len());
         for i in 0..fill {
-            self.assign(self.vacancies[i], self.candidates[i].index);
+            let index = self.candidates[i].index;
+            if crowd && let Some(entry) = self.entries[index].as_mut() {
+                entry.sync_phase(mix_frames, sound_frames(entry.sound));
+            }
+            self.assign(self.vacancies[i], index);
         }
 
         // Step 3: only original holders can lose a slot. Every evicted holder was quieter
@@ -228,15 +286,24 @@ impl Emitters {
         for i in 0..(count - fill).min(self.holders.len()) {
             let candidate = self.candidates[fill + i];
             let holder = self.holders[i];
-            if candidate.loudness <= holder.loudness * (1.0 + margin) {
+            let beats = if crowd && candidate.priority != holder.priority {
+                candidate.priority > holder.priority
+            } else {
+                candidate.loudness > holder.loudness * (1.0 + margin)
+            };
+            if !beats {
                 break;
             }
-            let slot = self.entries[holder.index]
+            let holder_entry = self.entries[holder.index]
                 .as_mut()
-                .expect("ranked a live holder")
-                .slot
-                .take()
-                .expect("ranked a voiced emitter");
+                .expect("ranked a live holder");
+            if crowd {
+                holder_entry.sync_phase(mix_frames, sound_frames(holder_entry.sound));
+            }
+            let slot = holder_entry.slot.take().expect("ranked a voiced emitter");
+            if crowd && let Some(entry) = self.entries[candidate.index].as_mut() {
+                entry.sync_phase(mix_frames, sound_frames(entry.sound));
+            }
             self.assign(slot, candidate.index);
         }
     }

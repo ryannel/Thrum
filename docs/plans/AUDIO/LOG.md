@@ -207,3 +207,13 @@
   digest `348499a9c1faca35`, split-pull continuity, epoch clear, zero pull heap activity, and the
   import-free Wasm build. Perceived placement remains for the owner's ear.
   [WP9 proof](../../../.orchestrate/evidence/AUDIO/WP9/README.md)
+- 2026-12-21 WP10 added opt-in crowded-mix priority (speech defaulting above effects, separate
+  one-shot and emitter caps, margin/tie stability), virtual-voice loop phase continuity with zero
+  pull work on unvoiced emitters, and bounded-block progressive streaming for cooked single- and
+  multi-layer QOA music tracks (including Chrome handle/wire/port support and Mac listening-room
+  controls in `docs/SOUND.md`). Silent Mac pulls, WP6's Mac stand-in recovery, and the import-free
+  Wasm module verified admission, virtual phase, bit-exact progressive looping, backpressure,
+  corruption rejection, synchronized underrun/recovery, zero pull heap activity, and retained digest
+  `348499a9c1faca35`. Audible speech clarity remains for the owner's ear in the Mac listening room
+  under GAME-SDK WP19.
+  [WP10 proof](../../../.orchestrate/evidence/AUDIO/WP10/README.md)

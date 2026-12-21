@@ -11,8 +11,9 @@ use rtrb::{Producer, RingBuffer};
 use thrum_audio_format::{MAX_MUSIC_LAYERS, MusicLayout, MusicProduct, SoundProduct};
 
 use crate::{
-    Config, DEFAULT_FORWARD, EmitterId, Error, Fate, HeadphoneFallback, Listener, Mix, MusicId,
-    Outcome, Play, PlayNumber, Record, SoundId, SpatialMode, VoiceSettings, Volumes,
+    BlockFeed, Config, DEFAULT_FORWARD, EmitterId, Error, Fate, HeadphoneFallback, Listener, Mix,
+    MusicId, Outcome, Play, PlayNumber, ProgressiveStatus, Record, SoundId, SpatialMode,
+    VoiceSettings, Volumes,
     mix::{
         Command, EmitterVoice, StateChange,
         music::{MusicChange, Request, Selection},
@@ -21,7 +22,7 @@ use crate::{
     record::{Outcomes, Transport},
     samples::{Clip, Samples},
     spatial,
-    tracks::{Data, Track, Tracks, Transfer},
+    tracks::{Data, Progressive, Track, Tracks, Transfer},
 };
 
 use emitters::Emitters;
@@ -262,17 +263,54 @@ impl Handle {
         self.sounds[self.sound_index(sound)?].map(|(_, samples)| samples)
     }
 
+    fn sound_frames(&self, sound: SoundId) -> u32 {
+        self.sample_index(sound)
+            .map_or(0, |slot| self.samples.get(slot).frames)
+    }
+
+    fn current_mix_frames(&self) -> u64 {
+        if let Some(record) = self.transport.stats.read() {
+            self.mix_record.set(record);
+        }
+        self.mix_record.get().frames
+    }
+
+    fn default_priority(&self) -> i32 {
+        self.config.crowd.map_or(0, |c| c.default_priority)
+    }
+
+    fn default_speech_priority(&self) -> i32 {
+        self.config.crowd.map_or(0, |c| c.speech_priority)
+    }
+
     /// Requests one play and returns its number immediately.
     pub fn play(&mut self, play: Play) -> PlayNumber {
-        self.play_routed(play, false)
+        let priority = self.default_priority();
+        self.play_routed(play, false, priority)
+    }
+
+    /// Requests one play with an explicit priority for crowded-mix selection.
+    pub fn play_with_priority(&mut self, play: Play, priority: i32) -> PlayNumber {
+        self.play_routed(play, false, priority)
     }
 
     /// Requests a play on the speech bus, including its release.
     pub fn play_speech(&mut self, play: Play) -> PlayNumber {
-        self.play_routed(play, true)
+        let priority = self.default_speech_priority();
+        self.play_routed(play, true, priority)
     }
 
-    pub(crate) fn play_routed(&mut self, mut play: Play, speech: bool) -> PlayNumber {
+    /// Requests a play on the speech bus with an explicit priority for crowded-mix selection.
+    pub fn play_speech_with_priority(&mut self, play: Play, priority: i32) -> PlayNumber {
+        self.play_routed(play, true, priority)
+    }
+
+    pub(crate) fn play_routed(
+        &mut self,
+        mut play: Play,
+        speech: bool,
+        priority: i32,
+    ) -> PlayNumber {
         self.finish_closed_connection();
         self.samples.collect();
         self.tracks.collect();
@@ -296,6 +334,7 @@ impl Handle {
                 base,
                 self.samples.lease(index),
                 speech,
+                priority,
             )) {
                 self.last_queued_play = Some(base);
                 return number;
@@ -351,7 +390,21 @@ impl Handle {
     pub fn start_emitter(
         &mut self,
         sound: SoundId,
+        settings: VoiceSettings,
+    ) -> Result<EmitterId, Error> {
+        let priority = self.default_priority();
+        self.start_emitter_with_priority(sound, settings, priority)
+    }
+
+    /// Adds an emitter with an explicit priority for crowded-mix selection.
+    ///
+    /// # Errors
+    /// Returns [Error::UnknownSound] or [Error::EmitterSettings] for invalid setup.
+    pub fn start_emitter_with_priority(
+        &mut self,
+        sound: SoundId,
         mut settings: VoiceSettings,
+        priority: i32,
     ) -> Result<EmitterId, Error> {
         self.sample_index(sound).ok_or(Error::UnknownSound)?;
         if !self.validate_settings(&mut settings) {
@@ -362,58 +415,112 @@ impl Handle {
             );
             return Err(Error::EmitterSettings);
         }
-        Ok(self.emitters.start(sound, settings))
+        let mix_frames = if self.config.crowd.is_some() {
+            self.current_mix_frames()
+        } else {
+            0
+        };
+        Ok(self.emitters.start(sound, settings, priority, mix_frames))
+    }
+
+    /// Changes an emitter's crowded-mix priority without disturbing its loop phase.
+    pub fn set_emitter_priority(&mut self, emitter: EmitterId, priority: i32) {
+        if let Some(entry) = self.emitters.get_mut(emitter) {
+            entry.priority = priority;
+        }
     }
 
     /// Sets the emitter's volume, pitch and place together.
     pub fn set_emitter(&mut self, emitter: EmitterId, mut settings: VoiceSettings) {
-        if !self.validate_settings(&mut settings) {
+        if self.validate_settings(&mut settings) {
+            let crowd = self.config.crowd.is_some();
+            let mix_frames = if crowd { self.current_mix_frames() } else { 0 };
+            let frames = if crowd {
+                self.emitters
+                    .get(emitter)
+                    .map_or(0, |e| self.sound_frames(e.sound))
+            } else {
+                0
+            };
+            if let Some(entry) = self.emitters.get_mut(emitter) {
+                if crowd && entry.effective_pitch.to_bits() != settings.pitch.to_bits() {
+                    entry.sync_phase(mix_frames, frames);
+                }
+                if settings.place.is_none() {
+                    entry.path = crate::rooms::Path::Dry;
+                    entry.prev_position = None;
+                }
+                entry.settings = settings;
+                entry.effective_pitch = settings.pitch;
+                entry.revision += 1;
+            }
+        } else {
             self.local_record.bad_values += 1;
             debug_assert!(
                 spatial::settings_finite(settings),
                 "nonfinite audio voice settings"
             );
-        } else if let Some(entry) = self.emitters.get_mut(emitter) {
-            if settings.place.is_none() {
-                entry.path = crate::rooms::Path::Dry;
-                entry.prev_position = None;
-            }
-            entry.settings = settings;
-            entry.effective_pitch = settings.pitch;
-            entry.revision += 1;
         }
     }
 
     /// Moves an emitter or clears its place.
     pub fn move_emitter(&mut self, emitter: EmitterId, place: Option<crate::Place>) {
-        if !spatial::place_valid(place) {
+        if spatial::place_valid(place) {
+            let crowd = self.config.crowd.is_some();
+            let mix_frames = if crowd { self.current_mix_frames() } else { 0 };
+            let frames = if crowd {
+                self.emitters
+                    .get(emitter)
+                    .map_or(0, |e| self.sound_frames(e.sound))
+            } else {
+                0
+            };
+            if let Some(entry) = self.emitters.get_mut(emitter) {
+                if place.is_none() {
+                    if crowd && entry.effective_pitch.to_bits() != entry.settings.pitch.to_bits() {
+                        entry.sync_phase(mix_frames, frames);
+                    }
+                    entry.path = crate::rooms::Path::Dry;
+                    entry.prev_position = None;
+                    entry.effective_pitch = entry.settings.pitch;
+                }
+                entry.settings.place = place;
+                entry.revision += 1;
+            }
+        } else {
             self.local_record.bad_values += 1;
             debug_assert!(spatial::place_finite(place), "nonfinite emitter place");
-        } else if let Some(entry) = self.emitters.get_mut(emitter) {
-            if place.is_none() {
-                entry.path = crate::rooms::Path::Dry;
-                entry.prev_position = None;
-                entry.effective_pitch = entry.settings.pitch;
-            }
-            entry.settings.place = place;
-            entry.revision += 1;
         }
     }
 
     /// Moves an emitter discontinuously so the next motion update discards the jump.
     pub fn teleport_emitter(&mut self, emitter: EmitterId, place: Option<crate::Place>) {
-        if !spatial::place_valid(place) {
+        if spatial::place_valid(place) {
+            let crowd = self.config.crowd.is_some();
+            let mix_frames = if crowd { self.current_mix_frames() } else { 0 };
+            let frames = if crowd {
+                self.emitters
+                    .get(emitter)
+                    .map_or(0, |e| self.sound_frames(e.sound))
+            } else {
+                0
+            };
+            if let Some(entry) = self.emitters.get_mut(emitter) {
+                if place.is_none() {
+                    if crowd && entry.effective_pitch.to_bits() != entry.settings.pitch.to_bits() {
+                        entry.sync_phase(mix_frames, frames);
+                    }
+                    entry.path = crate::rooms::Path::Dry;
+                    entry.prev_position = None;
+                    entry.effective_pitch = entry.settings.pitch;
+                }
+                entry.settings.place = place;
+                entry.discontinuity = true;
+                entry.revision += 1;
+            }
+        } else {
             self.local_record.bad_values += 1;
             debug_assert!(spatial::place_finite(place), "nonfinite emitter place");
-        } else if let Some(entry) = self.emitters.get_mut(emitter) {
-            if place.is_none() {
-                entry.path = crate::rooms::Path::Dry;
-                entry.prev_position = None;
-                entry.effective_pitch = entry.settings.pitch;
-            }
-            entry.settings.place = place;
-            entry.discontinuity = true;
-            entry.revision += 1;
         }
     }
 
@@ -451,9 +558,21 @@ impl Handle {
 
     /// Holds or releases a loop at its current sample position.
     pub fn hold_emitter(&mut self, emitter: EmitterId, held: bool) {
+        let crowd = self.config.crowd.is_some();
+        let mix_frames = if crowd { self.current_mix_frames() } else { 0 };
+        let frames = if crowd {
+            self.emitters
+                .get(emitter)
+                .map_or(0, |e| self.sound_frames(e.sound))
+        } else {
+            0
+        };
         if let Some(entry) = self.emitters.get_mut(emitter)
             && entry.held != held
         {
+            if crowd {
+                entry.sync_phase(mix_frames, frames);
+            }
             entry.held = held;
             entry.revision += 1;
         }
@@ -743,6 +862,63 @@ impl Handle {
         Ok(())
     }
 
+    /// Opens a cooked single- or multi-layer track for bounded-block progressive playback from its
+    /// validated header alone. Retained queue storage is bounded by `block_capacity` stretches.
+    ///
+    /// # Errors
+    /// Returns a format, layer-capacity, block-capacity, or table-full error.
+    pub fn open_progressive_music(
+        &mut self,
+        header: &[u8],
+        block_capacity: usize,
+    ) -> Result<MusicId, Error> {
+        self.check_track_capacity()?;
+        let layout = MusicLayout::open(header)?;
+        self.check_layer_capacity(layout)?;
+        let queue = Progressive::new(layout, header, block_capacity)?;
+        self.insert_track(Data::Progressive(queue), 0)
+    }
+
+    /// Validates and enqueues the next multi-layer QOA stretch block for a progressive track.
+    /// Returns [BlockFeed::Full] immediately without blocking when the bounded queue is full.
+    ///
+    /// # Errors
+    /// Returns [Error::UnknownMusic], [Error::NotProgressiveMusic], or a product validation error.
+    /// A corrupt block leaves previously queued blocks intact.
+    pub fn feed_music_block(&mut self, track: MusicId, block: &[u8]) -> Result<BlockFeed, Error> {
+        let (feed, _) = self.feed_music_block_inner(track, block)?;
+        Ok(feed)
+    }
+
+    pub(crate) fn feed_music_block_inner(
+        &mut self,
+        track: MusicId,
+        block: &[u8],
+    ) -> Result<(BlockFeed, u32), Error> {
+        let slot = self.track_slot(track)?;
+        let Data::Progressive(queue) = &self.tracks.get(slot).data else {
+            return Err(Error::NotProgressiveMusic);
+        };
+        let result = queue.push(block)?;
+        self.local_record.music_block_high_water = self
+            .local_record
+            .music_block_high_water
+            .max(queue.high_water());
+        Ok(result)
+    }
+
+    /// Reports occupancy, high-water mark, retained block storage and the next byte range to feed.
+    ///
+    /// # Errors
+    /// Returns [Error::UnknownMusic] or [Error::NotProgressiveMusic].
+    pub fn progressive_music_status(&self, track: MusicId) -> Result<ProgressiveStatus, Error> {
+        let slot = self.track_slot(track)?;
+        let Data::Progressive(queue) = &self.tracks.get(slot).data else {
+            return Err(Error::NotProgressiveMusic);
+        };
+        Ok(queue.status())
+    }
+
     fn track_slot(&self, track: MusicId) -> Result<usize, Error> {
         self.track_slots
             .get(track.index())
@@ -928,8 +1104,23 @@ impl Handle {
         self.finish_closed_connection();
         self.samples.collect();
         self.tracks.collect();
-        self.emitters
-            .update(self.listener, self.config.emitter_margin);
+        let crowd = self.config.crowd.is_some();
+        let mix_frames = if crowd { self.current_mix_frames() } else { 0 };
+        let sounds = &self.sounds;
+        let samples = &self.samples;
+        self.emitters.update(
+            self.listener,
+            self.config.emitter_margin,
+            crowd,
+            mix_frames,
+            |sound| {
+                sounds
+                    .iter()
+                    .flatten()
+                    .find_map(|&(key, slot)| (key == sound).then(|| samples.get(slot).frames))
+                    .unwrap_or(0)
+            },
+        );
         self.publish_state();
         self.flush_state();
     }
@@ -940,12 +1131,25 @@ impl Handle {
             self.local_record.bad_values += 1;
             debug_assert!(dt_seconds.is_finite(), "nonfinite audio update dt");
         } else if dt_seconds > 0.0 {
+            let crowd = self.config.crowd.is_some();
+            let mix_frames = if crowd { self.current_mix_frames() } else { 0 };
+            let sounds = &self.sounds;
+            let samples = &self.samples;
             self.emitters.update_motion(
                 self.listener.position,
                 self.prev_listener_pos,
                 self.listener_discontinuity,
                 dt_seconds,
                 self.sound_speed,
+                crowd,
+                mix_frames,
+                |sound| {
+                    sounds
+                        .iter()
+                        .flatten()
+                        .find_map(|&(key, slot)| (key == sound).then(|| samples.get(slot).frames))
+                        .unwrap_or(0)
+                },
             );
             self.prev_listener_pos = Some(self.listener.position);
             self.listener_discontinuity = false;
@@ -967,6 +1171,7 @@ impl Handle {
         sounds: &[Option<(SoundId, usize)>],
         samples: &Samples,
         index: usize,
+        crowd: bool,
     ) -> Option<EmitterVoice> {
         let entry = emitters.get_slot(index)?;
         let slot = sounds
@@ -983,6 +1188,7 @@ impl Handle {
             },
             held: entry.held,
             path: entry.path,
+            start_phase: crowd.then_some(entry.phase),
             samples: samples.lease(slot),
         })
     }
@@ -1007,7 +1213,13 @@ impl Handle {
                 state.published = version;
                 state.changed_at = self.state_revision;
             }
-            *voice = Self::emitter_voice(&self.emitters, &self.sounds, &self.samples, index);
+            *voice = Self::emitter_voice(
+                &self.emitters,
+                &self.sounds,
+                &self.samples,
+                index,
+                self.config.crowd.is_some(),
+            );
         }
         self.state_writer.publish();
         // Signal after publishing, before deciding whether state needs a running-epoch command.
@@ -1114,7 +1326,13 @@ impl Handle {
             .filter_map(|id| self.emitters.get(id))
             .find(|e| spatial::loudness(e.settings, self.listener).is_none())
             .map(|e| e.identity.1);
-        let voice = Self::emitter_voice(&self.emitters, &self.sounds, &self.samples, index);
+        let voice = Self::emitter_voice(
+            &self.emitters,
+            &self.sounds,
+            &self.samples,
+            index,
+            self.config.crowd.is_some(),
+        );
         if !self.send_state(StateChange::Emitter(index, voice, range_exit)) {
             return false;
         }
@@ -1150,8 +1368,23 @@ impl Handle {
             state_reader,
         );
         replacement.rebuilt(mix, record);
-        self.emitters
-            .update(self.listener, self.config.emitter_margin);
+        let crowd = self.config.crowd.is_some();
+        let mix_frames = if crowd { self.current_mix_frames() } else { 0 };
+        let sounds = &self.sounds;
+        let samples = &self.samples;
+        self.emitters.update(
+            self.listener,
+            self.config.emitter_margin,
+            crowd,
+            mix_frames,
+            |sound| {
+                sounds
+                    .iter()
+                    .flatten()
+                    .find_map(|&(key, slot)| (key == sound).then(|| samples.get(slot).frames))
+                    .unwrap_or(0)
+            },
+        );
         self.publish_state();
         self.pending_controls = [0; 3];
         self.blocked_state = None;
@@ -1208,6 +1441,7 @@ impl Handle {
         record.clamped = self.local_record.clamped;
         record.bad_values = self.local_record.bad_values;
         record.queue_high_water = self.local_record.queue_high_water;
+        record.music_block_high_water = self.local_record.music_block_high_water;
         let unread = u64::from(self.unread_play().is_some());
         record.fates[Fate::Interrupted as usize] += unread;
         let pending = self.local_outcomes.total() + self.transport.outcomes.total()

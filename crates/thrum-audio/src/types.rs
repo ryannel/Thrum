@@ -7,6 +7,8 @@ pub struct Config {
     pub rooms: Option<crate::RoomConfig>,
     /// Optional headphone spatialisation and Doppler motion settings. Disabled by default.
     pub spatial: Option<crate::SpatialConfig>,
+    /// Optional priority displacement and virtual-voice phase continuity. Disabled by default.
+    pub crowd: Option<CrowdConfig>,
     /// Voice slots for sounds that happen.
     pub one_shots: usize,
     /// Voice slots for emitters.
@@ -34,6 +36,7 @@ impl Default for Config {
         Self {
             rooms: None,
             spatial: None,
+            crowd: None,
             one_shots: 48,
             emitters: 16,
             commands: 256,
@@ -46,6 +49,50 @@ impl Default for Config {
             emitter_margin: 0.125,
         }
     }
+}
+
+/// Configuration for opt-in crowded-mix priority and virtual-voice phase continuity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CrowdConfig {
+    /// Default priority for ordinary effects and emitters.
+    pub default_priority: i32,
+    /// Default priority for speech plays when no explicit priority is supplied.
+    pub speech_priority: i32,
+}
+
+impl Default for CrowdConfig {
+    fn default() -> Self {
+        Self {
+            default_priority: 0,
+            speech_priority: 10,
+        }
+    }
+}
+
+/// Outcome of offering one compressed stretch block to a progressive music track.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockFeed {
+    /// The stretch was validated and enqueued.
+    Accepted,
+    /// The bounded block queue is full; try again after the mix consumes a stretch.
+    Full,
+    /// The non-looping track has already received its final stretch.
+    Complete,
+}
+
+/// Queue occupancy and next-range guidance for a progressive music track.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProgressiveStatus {
+    /// Configured maximum number of queued stretches.
+    pub capacity: usize,
+    /// Number of stretches currently queued.
+    pub queued: usize,
+    /// Maximum number of stretches ever queued at once.
+    pub high_water: usize,
+    /// Retained queue byte storage allocated for this track's blocks.
+    pub retained_bytes: usize,
+    /// Next byte range of the cooked product to supply, or None when non-looping and complete.
+    pub next_range: Option<std::ops::Range<usize>>,
 }
 
 /// Why audio setup could not be completed.
@@ -81,6 +128,10 @@ pub enum Error {
     MusicLayerGains,
     /// A music fade must be finite, nonnegative and fit in the frame counter.
     FadeTime,
+    /// A progressive music track requires a positive bounded block-queue capacity.
+    BlockCapacity,
+    /// The track was not opened for progressive block streaming.
+    NotProgressiveMusic,
     /// A cooked sound or music product failed validation.
     Product(thrum_audio_format::AudioProductError),
 }
@@ -103,6 +154,8 @@ impl fmt::Display for Error {
             Self::MusicLayerNames => "replacement has a different list of music layers",
             Self::MusicLayerGains => "expected one finite gain per music layer or none",
             Self::FadeTime => "music fade must be finite, nonnegative and fit in the frame counter",
+            Self::BlockCapacity => "progressive music block capacity must be at least one",
+            Self::NotProgressiveMusic => "music track was not opened for progressive streaming",
             Self::Product(error) => return error.fmt(f),
         })
     }
@@ -336,6 +389,8 @@ pub struct Record {
     pub music_position: Option<u32>,
     /// Output frames in which one or more music streams lacked compressed data.
     pub music_underrun_frames: u64,
+    /// Maximum occupied block slots across progressive music tracks.
+    pub music_block_high_water: usize,
     pub(crate) fates: [u64; 8],
 }
 

@@ -57,6 +57,7 @@ export class AudioHandle {
     #soundKeys = new Map();
     #nextSoundKey = 0;
     #music = new Map();
+    #progressiveTracks = new Map();
 
     constructor(wasm, bytes, config) {
         this.#wasm = wasm;
@@ -89,6 +90,7 @@ export class AudioHandle {
             continuity: this.#continuity,
             soundKeys: this.#soundKeys,
             retired: this.#retired,
+            progressiveTracks: this.#progressiveTracks,
             setEpoch: epoch => { this.#epoch = epoch; },
             detach: (record, continuity) => {
                 this.#priorRecord = record;
@@ -161,6 +163,44 @@ export class AudioHandle {
         return track;
     }
 
+    openProgressiveMusic(headerBytes, blockCapacity) {
+        if (!Number.isSafeInteger(blockCapacity) || blockCapacity < 1) {
+            throw new AudioHandleError('invalid progressive block capacity');
+        }
+        const bytes = this.#product(headerBytes);
+        const track = this.#wasm.audio_web_page_open_progressive_music(bytes.length, blockCapacity);
+        if (!track) throw new AudioHandleError('progressive music header or table capacity was rejected');
+        const key = this.#registerMusic(track, bytes, { progressive: true, blockCapacity, pendingBlocks: [] });
+        this.#progressiveTracks.set(key, track);
+        return track;
+    }
+
+    feedMusicBlock(track, blockBytes) {
+        if (!this.#music.has(track)) throw new AudioHandleError('unknown music track');
+        const bytes = this.#product(blockBytes);
+        const code = this.#wasm.audio_web_page_feed_music_block(track, bytes.length);
+        if (code === 0) throw new AudioHandleError('progressive music block was rejected');
+        if (code === 2) return 'full';
+        if (code === 3) return 'complete';
+        const startFrame = Number(rows(this.#wasm, 1)[0]);
+        const key = this.#music.get(track).key;
+        const asset = this.#assets.get(key);
+        asset.pendingBlocks.push({ startFrame, bytes });
+        return 'accepted';
+    }
+
+    progressiveMusicStatus(track) {
+        if (!this.#wasm.audio_web_page_progressive_status(track)) {
+            throw new AudioHandleError('unknown or non-progressive music track');
+        }
+        const [capacity, queued, highWater, retainedBytes, hasNext, nextStart, nextEnd] =
+            Array.from(rows(this.#wasm, 1).subarray(0, 7), Number);
+        return {
+            capacity, queued, highWater, retainedBytes,
+            nextRange: hasNext ? [nextStart, nextEnd] : null,
+        };
+    }
+
     replaceMusic(track, product) {
         if (!this.#music.has(track)) throw new AudioHandleError('unknown music track');
         const bytes = this.#product(product);
@@ -181,7 +221,7 @@ export class AudioHandle {
         return asset.names.slice();
     }
 
-    #registerMusic(track, bytes) {
+    #registerMusic(track, bytes, extra = {}) {
         const key = -(this.#wasm.audio_web_page_music_version(track) >>> 0);
         const [slot, header, count, ...lengths] = Array.from(rows(this.#wasm, 1), Number);
         const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -191,8 +231,9 @@ export class AudioHandle {
             names.push(decoder.decode(new Uint8Array(this.#wasm.memory.buffer, at, length)));
             at += length;
         }
-        this.#assets.set(key, { bytes, slot, header });
+        this.#assets.set(key, { bytes, slot, header, ...extra });
         this.#music.set(track, { key, names });
+        return key;
     }
 
     #settings(values) {
@@ -204,21 +245,28 @@ export class AudioHandle {
         this.#settings([volume, pitch, ...(place?.position ?? [0, 0, 0]), place?.radius ?? 0, Number(!!place)]);
     }
 
-    play(sound, { event = 0n, tick = null, limit = 0, speech = false, ...voice } = {}) {
+    play(sound, { event = 0n, tick = null, limit = 0, speech = false, priority = null, ...voice } = {}) {
         if (!Number.isSafeInteger(limit) || limit < 0 || limit > 0xffffffff) {
             throw new AudioHandleError('invalid simultaneous voice limit');
         }
         this.#voice(voice);
-        return this.#wasm.audio_web_play(sound, BigInt(event), BigInt(tick ?? 0), tick !== null, limit, speech);
+        return this.#wasm.audio_web_play(
+            sound, BigInt(event), BigInt(tick ?? 0), tick !== null, limit, speech,
+            priority ?? 0, priority !== null,
+        );
     }
 
     stopPlay(number) { return Boolean(this.#wasm.audio_web_stop_play(number)); }
 
-    startEmitter(sound, voice) {
+    startEmitter(sound, { priority = null, ...voice } = {}) {
         this.#voice(voice);
-        const id = this.#wasm.audio_web_emitter(sound);
+        const id = this.#wasm.audio_web_emitter(sound, priority ?? 0, priority !== null);
         if (!id) throw new AudioHandleError('unknown sound or invalid emitter settings');
         return [Number(rows(this.#wasm, 1)[0]), id];
+    }
+
+    setEmitterPriority([slot, id], priority) {
+        this.#wasm.audio_web_set_emitter_priority(slot, id, priority);
     }
 
     setEmitter([slot, id], voice) {
@@ -315,13 +363,14 @@ export class AudioHandle {
             musicStreams, currentTrack, musicPosition, musicUnderrunFrames, ...counts] =
             Array.from(view.subarray(0, wasm.audio_web_row_words()), Number);
         const [epoch, pulling, queueHighWater, emitters, eligibleEmitters, voicedEmitters,
-            outcomesLost, clamped, badValues] = view.subarray(wasm.audio_web_row_words());
+            outcomesLost, clamped, badValues, musicBlockHighWater] = view.subarray(wasm.audio_web_row_words());
         return {
             voices, peakVoices, displaced, interruptedVoices, clippedFrames, frames, musicStreams,
             currentTrack: currentTrack || null, musicPosition: currentTrack ? musicPosition : null,
             musicUnderrunFrames, epoch, pulling: Boolean(pulling), queueHighWater: Number(queueHighWater),
             emitters: Number(emitters), eligibleEmitters: Number(eligibleEmitters), voicedEmitters: Number(voicedEmitters),
             outcomesLost: Number(outcomesLost), clamped: Number(clamped), badValues: Number(badValues),
+            musicBlockHighWater: Number(musicBlockHighWater),
             fates: Object.fromEntries(fates.map((fate, i) => [fate, counts[i]])),
         };
     }
@@ -706,6 +755,22 @@ class ChromeOutput {
         const key = needed === undefined ? this.#backgroundPiece() : needed;
         if (key === undefined) return;
         const asset = this.#options.assets.get(key);
+        if (asset.progressive) {
+            this.#pieceDue = false;
+            if (!this.#ready.has(key)) {
+                const buffer = asset.bytes.slice(0, asset.header).buffer;
+                this.#piece = { key, asset, progressiveHeader: true };
+                this.#water.pieces = 1;
+                this.#post('progressiveHeader', { key, buffer, blockCapacity: asset.blockCapacity }, [buffer], { bytes: buffer.byteLength });
+            } else if (asset.pendingBlocks.length > 0) {
+                const block = asset.pendingBlocks.shift();
+                const buffer = block.bytes.slice().buffer;
+                this.#piece = { key, asset, progressiveBlock: true };
+                this.#water.pieces = 1;
+                this.#post('musicBlock', { key, startFrame: block.startFrame, buffer }, [buffer], { bytes: buffer.byteLength });
+            }
+            return;
+        }
         const progress = this.#uploads.get(key);
         const offset = progress?.offset ?? 0;
         this.#pieceDue = false;
@@ -728,6 +793,9 @@ class ChromeOutput {
         }
         for (const key of assets.keys()) {
             if (!retired.has(key) && !this.#available(key)) return key;
+        }
+        for (const [key, asset] of assets.entries()) {
+            if (!retired.has(key) && asset.progressive && this.#ready.has(key) && asset.pendingBlocks.length > 0) return key;
         }
         for (const key of this.#uploads.keys()) {
             if (key < 0) return key; // An outgoing recording can still need its tail.
@@ -793,6 +861,20 @@ class ChromeOutput {
             this.#uploads.delete(key);
             if (!last) this.#uploads.set(key, { asset, offset: end });
             this.#piece = null;
+        } else if (pending.type === 'progressiveHeader') {
+            const { key, asset } = this.#piece;
+            this.#ready.set(key, asset);
+            this.#piece = null;
+        } else if (pending.type === 'musicBlock') {
+            this.#piece = null;
+        }
+        if (data.progressiveConsumed) {
+            for (let i = 0; i < data.progressiveConsumed.length; i += 2) {
+                const key = -data.progressiveConsumed[i];
+                const consumed = data.progressiveConsumed[i + 1];
+                const track = this.#options.progressiveTracks.get(key);
+                if (track !== undefined) this.#wasm.audio_web_page_progressive_advance(track, consumed);
+            }
         }
         if (data.checkpoint) {
             const state = new BigUint64Array(data.checkpoint);

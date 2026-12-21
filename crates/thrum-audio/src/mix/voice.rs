@@ -15,6 +15,7 @@ pub(super) struct Voice {
     pub(super) number: Option<PlayNumber>,
     pub(super) emitter: Option<u64>,
     pub(super) route: Route,
+    pub(super) priority: i32,
     samples: Lease,
     settings: VoiceSettings,
     position: f64,
@@ -49,19 +50,37 @@ impl Voice {
         mode: SpatialMode,
         outcome: Option<Outcome>,
         emitter: Option<u64>,
+        priority: i32,
+        start_phase: Option<f64>,
     ) -> Self {
         let targets = target_gains(settings, listener, mode, emitter.is_some());
         let gains = if emitter.is_some() { [0.0; 2] } else { targets };
+        let position = start_phase.map_or(0.0, |phase| {
+            let length = f64::from(samples.get().frames);
+            if length > 0.0 && phase.is_finite() && phase >= 0.0 {
+                let mut wrapped = phase - (phase / length).floor() * length;
+                if wrapped >= length {
+                    wrapped -= length;
+                }
+                if wrapped < 0.0 {
+                    wrapped = 0.0;
+                }
+                wrapped
+            } else {
+                0.0
+            }
+        });
         Self {
             sound,
             route: Route::Effects,
+            priority,
             pending: outcome,
             stop_after_start: false,
             number: outcome.map(|play| play.number),
             emitter,
             samples,
             settings,
-            position: 0.0,
+            position,
             pitch: settings.pitch,
             gains,
             targets,

@@ -12,11 +12,15 @@ export function initMix(wasm, worklet, config) {
     const headphonesSupport = spatial?.headphones === 'not-headphones' ? 1
         : spatial?.headphones === 'unsupported-output' ? 2 : 0;
     const dopplerSpeed = spatial?.soundSpeed === null ? 0 : (spatial?.soundSpeed ?? 343);
+    const crowd = config.crowd;
+    const defaultPriority = typeof crowd === 'object' && crowd ? (crowd.defaultPriority ?? 0) : 0;
+    const speechPriority = typeof crowd === 'object' && crowd ? (crowd.speechPriority ?? 10) : 10;
     return wasm.audio_web_init(worklet, oneShots, emitters, commands, outcomes, sounds,
         rampFrames, glideStep, knee, emitterMargin, musicLayers,
         Boolean(config.rooms), config.rooms?.delayFrames ?? 1024,
         config.rooms?.speed ?? 343, config.rooms?.send ?? 0.5,
-        Boolean(spatial), spatial?.mode === 'headphones', headphonesSupport, dopplerSpeed);
+        Boolean(spatial), spatial?.mode === 'headphones', headphonesSupport, dopplerSpeed,
+        Boolean(crowd), defaultPriority, speechPriority);
 }
 
 export function rows(wasm, count) {
