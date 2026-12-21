@@ -21,7 +21,10 @@
       "output": 2348,
       "turns": 1
     },
-    "at": "2026-12-20T18:17:21Z"
+    "at": "2026-12-20T18:17:21Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -789,6 +792,15 @@
         "at": "2026-12-20T18:13:32Z"
       },
       "ends_stretch": true
+    },
+    "WP7": {
+      "definitions": "cb7d3073f0d7a02efd83f25e3391ce17988e6cba3bceacecdb900c627dddb919",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan one small work package that makes the main-branch check `exact-images` give the same verdict every run for the Chro",
+        "at": "2026-12-21T21:22:20Z"
+      }
     }
   },
   "tasks": [
@@ -819,11 +831,15 @@
     {
       "task": "Plan the next work packages of module HOST, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-20T18:13:32Z"
+    },
+    {
+      "task": "Plan one small work package that makes the main-branch check `exact-images` give the same verdict every run for the Chrome sets, so main stops going red on a capture that is correct.\n\nWhat is known, from comparing a failed capture with a passing one of the same commit (df8b17c77, 21 December):\n- The set is chrome-day-scene-linear, 481 frames. Every frame's pixels are identical. One frame's recorded identity differs: at ordinal 443 the passing run has tick 563, source_tick 563, alpha 0, and the failing run has tick 562, source_tick 562, alpha 1. Those name the same instant.\n- scripts/apple_tile_m1_compare_browser.py compares those fields exactly and reports \"identity changed at ordinal N\". N moves between runs: 158 and 392 on 6e6bd940f, 443 on df8b17c77, 281 on b3b7f8aa7 on 10 December. So the fault is intermittent, and older than LIGHTING WP2, which the bisect did not name.\n- The manifests: tmp/baseline-guard/verify-20261221T200116.432717Z/chrome-day-scene-linear/manifest.json (failed) and tmp/baseline-guard/verify-20261221T201633.804704Z/chrome-day-scene-linear-manifest.json.gz (passed), both under /Users/ryannel/Workspace/thrum/.git/orchestrate/main-checks/exact-images-worker/checkout. The worker may clear them, so keep what the plan needs.\n\nNot known: why a `fixed` capture can land on either side of the tick boundary. Find where that is decided before choosing where the fix belongs. A `fixed` capture should record the same tick and alpha for the same frame on every run; prefer that to a comparison that accepts both spellings, unless the evidence shows the capture is right to vary. The retained references should not need re-recording, because the pictures did not change.\n\nDone means a test that shows the boundary case is stable, which fails on today's code, and the exact comparison still refusing a frame whose picture or instant really changed. Keep it to one work package a low-effort builder can finish in one session. If the code that needs the change belongs to another module, say so in the plan rather than widening this one.\n\nA planner limited to BASELINE-GUARD stopped. The end of its report:\nt up for a fixed capture runs every due tick in the call, however long that takes. A CPU test with a zero time limit and two ticks due proves it, and today's code can't pass it.\n2. The capture page selects this only for `mode=fixed`. Browser play, realtime capture and the iPhone app keep the 2 ms limit.\n3. One Chrome day scene-linear capture passes the unchanged comparison. The comparison, pins and references stay as they are, and an existing test already shows it refuses a changed picture or tick.\n\n**For the whole-project planner to settle:**\n- Put this before HOST WP6, which hasn't started and waits on PLAY-REVIEW WP1.\n- Amend the 15 November ruling to name the new work package and let it edit the shared capture page.\n- Remove the assumption in `docs/plans/REPO-RULES/PLAN.md` that defers this fix. Its reason, making builders re-run the verifier, ended when proofs moved to main.\n\nDraft items, both manifests and the replay script are in `.orchestrate/evidence/BASELINE-GUARD/fixed-capture-stall/`; start with `handoff.md`. Nothing has been built or tested. I made no assumptions, proposed no names and chose no references.\n\nBLOCKED: needs HOST's files. HOST needs a new work package, placed before its WP6, that makes a fixed Chrome capture run every due tick in the call whatever real time the tick work takes, so each frame records the same tick and alpha on every run. The module list's `a-fixed-capture-that-stalls` ruling and the assumption in REPO-RULES' plan must change with it.",
+      "at": "2026-12-21T21:22:20Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-20T18:13:32Z"
+    "host": "antigravity",
+    "at": "2026-12-21T21:22:20Z"
   },
   "design_history": [
     {
