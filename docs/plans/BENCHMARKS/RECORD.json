@@ -18,7 +18,11 @@
       "output": 30091,
       "turns": 1
     },
-    "at": "2026-12-21T12:26:58Z"
+    "at": "2026-12-21T12:26:58Z",
+    "items_owed": [
+      "WP2",
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -28,6 +32,25 @@
         "by": "plan",
         "task": "Design review 2 of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md found review 1's three Must Fix findi",
         "at": "2026-12-21T12:18:35Z"
+      },
+      "ends_stretch": true
+    },
+    "WP2": {
+      "definitions": "14253d6ed6acd8debfc504f62556ffca205de7bb5a2ffa68a53c098c68dd4108",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module BENCHMARKS, up to WP3: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-21T12:44:24Z"
+      }
+    },
+    "WP3": {
+      "definitions": "38126c9f8ad6f5358daf2d2724596b5417bed39f293699ea843c018f52c9e2c9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module BENCHMARKS, up to WP3: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-21T12:44:24Z"
       },
       "ends_stretch": true
     }
@@ -44,11 +67,15 @@
     {
       "task": "Design review 2 of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md found review 1's three Must Fix findings resolved and one new one: do not require unprebuilt cold Cargo builds inside a background display lease on mac-metal (the lease ends runs after its limit and holds a shared display area). Resolve it. Leave your work uncommitted.",
       "at": "2026-12-21T12:18:35Z"
+    },
+    {
+      "task": "Plan the next work packages of module BENCHMARKS, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' References: folder hold the answer; write the new items against it. Leave your work uncommitted.",
+      "at": "2026-12-21T12:44:24Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-21T12:18:35Z"
+    "at": "2026-12-21T12:44:24Z"
   },
   "design_history": [
     {
