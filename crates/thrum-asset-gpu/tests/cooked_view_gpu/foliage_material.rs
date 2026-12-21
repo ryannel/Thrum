@@ -474,10 +474,10 @@ fn adler32(bytes: &[u8]) -> u32 {
     (s2 << 16) | s1
 }
 
-fn png_chunk(out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
+fn png_chunk(out: &mut Vec<u8>, tag: [u8; 4], data: &[u8]) {
     out.extend_from_slice(&u32::try_from(data.len()).expect("len").to_be_bytes());
     let start = out.len();
-    out.extend_from_slice(tag);
+    out.extend_from_slice(&tag);
     out.extend_from_slice(data);
     let crc = crc32(&out[start..]);
     out.extend_from_slice(&crc.to_be_bytes());
@@ -491,8 +491,7 @@ fn write_rgba_png(path: &Path, width: u32, height: u32, pixels: &[u8]) {
         raw.push(0); // filter: None
         raw.extend_from_slice(row);
     }
-    assert!(raw.len() <= u16::MAX as usize);
-    let len = raw.len() as u16;
+    let len = u16::try_from(raw.len()).expect("small test PNG");
     let mut zlib = Vec::with_capacity(raw.len() + 11);
     zlib.extend_from_slice(&[0x78, 0x01, 0x01]);
     zlib.extend_from_slice(&len.to_le_bytes());
@@ -505,9 +504,9 @@ fn write_rgba_png(path: &Path, width: u32, height: u32, pixels: &[u8]) {
     ihdr.extend_from_slice(&width.to_be_bytes());
     ihdr.extend_from_slice(&height.to_be_bytes());
     ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
-    png_chunk(&mut out, b"IHDR", &ihdr);
-    png_chunk(&mut out, b"IDAT", &zlib);
-    png_chunk(&mut out, b"IEND", &[]);
+    png_chunk(&mut out, *b"IHDR", &ihdr);
+    png_chunk(&mut out, *b"IDAT", &zlib);
+    png_chunk(&mut out, *b"IEND", &[]);
     fs::write(path, out).expect("write png");
 }
 
@@ -602,10 +601,9 @@ fn cook_store(scratch: &Scratch) -> PathBuf {
 
     // Wind gradient: v=0 (top row y=0) has strong trunk+tip weight, v=1 (bottom row y=15) is 0.
     let mut wind = Vec::with_capacity(16 * 16 * 4);
-    for y in 0..16_u32 {
-        let t = 1.0 - (y as f32 / 15.0);
-        let r = (t * 220.0).round() as u8;
-        let g = (t * 240.0).round() as u8;
+    for y in 0..16_u8 {
+        let r = u8::try_from((15 - u16::from(y)) * 220 / 15).expect("r");
+        let g = u8::try_from((15 - u16::from(y)) * 240 / 15).expect("g");
         for _ in 0..16 {
             wind.extend_from_slice(&[r, g, 0, 255]);
         }
@@ -636,6 +634,11 @@ fn cook_store(scratch: &Scratch) -> PathBuf {
     store.root().to_path_buf()
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "clamped non-negative pixel coordinate within viewport"
+)]
 fn project_pixel(eye: [f32; 3], target: [f32; 3], world: [f32; 3], size: u32) -> (u32, u32) {
     let view = glam::camera::rh::view::look_at_mat4(
         glam::Vec3::from_array(eye),
@@ -719,8 +722,8 @@ fn run_still_arm(
     queue: &wgpu::Queue,
     store: &Path,
     kind: ArmKind,
-    main_view: SyntheticView,
-    mirror_view: SyntheticView,
+    main_view: &SyntheticView,
+    mirror_view: &SyntheticView,
 ) -> ArmFrames {
     let material = CookedMaterial {
         base_colour: [0.85, 0.85, 0.85, 1.0],
@@ -771,10 +774,10 @@ fn run_still_arm(
     let reload = cooked.material();
 
     let mut scene = SyntheticScene::grid(1).expect("scene");
-    scene.view = main_view;
+    scene.view = *main_view;
     scene.instances[0].deactivate();
 
-    let shared_view = Arc::new(Mutex::new(main_view));
+    let shared_view = Arc::new(Mutex::new(*main_view));
     let shared_light = Arc::new(Mutex::new(light_oblique()));
     let tick = Arc::new(AtomicU64::new(0));
     let mut host = pollster::block_on(FrameHost::new(
@@ -796,7 +799,7 @@ fn run_still_arm(
 
     let main_out = Arc::new(Mutex::new(None));
     let mirror_out = Arc::new(Mutex::new(None));
-    let mirror_req = SecondaryViewRequest::new(&mirror_view, [SIDE; 2], None, ViewAir::Camera)
+    let mirror_req = SecondaryViewRequest::new(mirror_view, [SIDE; 2], None, ViewAir::Camera)
         .expect("mirror request");
     host.set_scene_contribution(Box::new(SceneContributions::new(vec![
         Box::new(cooked),
@@ -1245,8 +1248,8 @@ pub(super) fn solid_and_cutout_plants_apply_hooks_in_main_and_mirror(
         queue,
         &store,
         ArmKind::Rigid,
-        main_view,
-        mirror_view,
+        &main_view,
+        &mirror_view,
     );
     let solid = run_still_arm(
         caps,
@@ -1254,8 +1257,8 @@ pub(super) fn solid_and_cutout_plants_apply_hooks_in_main_and_mirror(
         queue,
         &store,
         ArmKind::Solid,
-        main_view,
-        mirror_view,
+        &main_view,
+        &mirror_view,
     );
     let cutout = run_still_arm(
         caps,
@@ -1263,8 +1266,8 @@ pub(super) fn solid_and_cutout_plants_apply_hooks_in_main_and_mirror(
         queue,
         &store,
         ArmKind::CutoutBanded,
-        main_view,
-        mirror_view,
+        &main_view,
+        &mirror_view,
     );
 
     let s_main = check_still_agreement(

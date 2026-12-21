@@ -8,11 +8,14 @@
 //! - `batch-material-height`: promoted world-height split (`at.world.y < 2.42`)
 //! - `batch-material-tint`: promoted natural warm-moss tint for the realtime windy stand turn
 
+use thrum_asset::Profile;
 use thrum_asset_gpu::{
-    CookedMaterial, FoliageBatch, FoliageDetailBand, FoliageInstance, MaterialHook, MeshPlacement,
+    CookedAssets, CookedConfig, CookedDrawPath, CookedMaterial, CookedSource, FoliageBatch,
+    FoliageDetailBand, FoliageInstance, FoliageWind, MaterialHook, MeshPlacement,
 };
 
-use super::ridge::{BASIN_LEVEL_M, earth_height};
+use super::ridge::{BASIN_LEVEL_M, PreparedRidge, build_basin_water, earth_height};
+use crate::SceneCamera;
 
 const CARD_SCALE: f32 = 1.4;
 const CARD_Z: f32 = -12.5;
@@ -82,6 +85,53 @@ pub(crate) fn hook_for_mode(mode: &str) -> Option<MaterialHook> {
 
 pub(crate) fn camera_pose() -> ([f32; 3], [f32; 3]) {
     ([36.0, 2.75, -6.2], [36.0, 1.65, CARD_Z])
+}
+
+/// Build the prepared WP12 scene (cards + basin mirror + windy conifer stand + optional hook).
+pub(crate) fn prepare(
+    source: CookedSource,
+    mode: &str,
+    wind_name: &str,
+) -> Result<PreparedRidge, String> {
+    let base_mode = mode.strip_suffix("-coverage").unwrap_or(mode);
+    let coverage = mode.ends_with("-coverage");
+    let initial_wind = match wind_name {
+        "still" => [0.0, 0.0],
+        "crosswind" | "east" => [9.5, 2.5],
+        "west" | "reversed" => [-9.5, -2.5],
+        _ => return Err("vegetation wind must be still, crosswind, east, west or reversed".into()),
+    };
+    let live_wind = FoliageWind::new(initial_wind);
+    let water = Some(build_basin_water()?);
+    let draws = placements(initial_wind);
+    let mut config = CookedConfig::new(source, draws);
+    config.draw_path = CookedDrawPath::Direct;
+    config.foliage_wind = Some(live_wind.clone());
+    if coverage {
+        config.observe_foliage_coverage();
+    }
+    config.texture_preference = Some(vec![Profile::Portable]);
+    let (eye, target) = camera_pose();
+    let camera = SceneCamera::perspective(eye, target, 54.0_f32.to_radians(), 0.15, 6000.0)?;
+    let assets = CookedAssets::new(config).map_err(|e| e.to_string())?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let material = hook_for_mode(base_mode).map(|hook| {
+        let reload = assets.material();
+        reload.request(hook);
+        reload
+    });
+    #[cfg(target_arch = "wasm32")]
+    if let Some(hook) = hook_for_mode(base_mode) {
+        assets.material().request(hook);
+    }
+    Ok(PreparedRidge {
+        camera,
+        assets,
+        wind: live_wind,
+        water,
+        #[cfg(not(target_arch = "wasm32"))]
+        material,
+    })
 }
 
 fn smooth(t: f32) -> f32 {

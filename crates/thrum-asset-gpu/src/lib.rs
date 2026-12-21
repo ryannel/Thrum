@@ -1107,6 +1107,20 @@ impl Live {
         self.skin_secondary_shadow_draws.set(0);
     }
 
+    fn stage_foliage(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &ContributionFrame,
+        material_reset: bool,
+        reference_px: f32,
+    ) {
+        let Some(bound) = self.drawn() else { return };
+        let mut frame = *frame;
+        frame.history_reset |= material_reset;
+        self.draw_pipelines()
+            .stage_foliage(bound, &frame, encoder, reference_px);
+    }
+
     /// The material replacement this frame draws instead of the accepted mesh pipeline.
     fn sample_skins(&mut self, frame: &ContributionFrame) {
         self.animation = self.drawn().map_or_else(AnimationStats::default, |bound| {
@@ -2243,15 +2257,12 @@ impl SceneContribution for CookedAssets {
             }
         }
         live.tentative = Some(tentative);
-        if let Some(bound) = live.drawn() {
-            let reference_px = self.config.foliage_reference_height_px();
-            let foliage_frame = ContributionFrame {
-                history_reset: frame.history_reset || tentative.material,
-                ..*frame
-            };
-            live.draw_pipelines()
-                .stage_foliage(bound, &foliage_frame, encoder, reference_px);
-        }
+        live.stage_foliage(
+            encoder,
+            frame,
+            tentative.material,
+            self.config.foliage_reference_height_px(),
+        );
         if live.secondary_count == 0 {
             live.sample_skins(frame);
         }

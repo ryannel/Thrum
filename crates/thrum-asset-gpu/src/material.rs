@@ -859,17 +859,13 @@ impl VariantCheck {
 
 /// Compiled pipeline bundle held by a candidate or eligible replacement.
 #[derive(Clone)]
-pub(crate) enum PipelineSet {
-    Compiled(Box<MeshPipelines>),
-    Placeholder,
-}
+pub(crate) struct PipelineSet(Option<Box<MeshPipelines>>);
 
 impl PipelineSet {
     pub(crate) fn pipelines(&self) -> &MeshPipelines {
-        match self {
-            Self::Compiled(pipelines) => pipelines,
-            Self::Placeholder => unreachable!("placeholder pipelines are never drawn"),
-        }
+        self.0
+            .as_deref()
+            .expect("placeholder pipelines are never drawn")
     }
 }
 
@@ -965,145 +961,15 @@ impl Candidate {
                 if let (Some(foliage), Some((main_source, sec_sources))) =
                     (&target.foliage, foliage_combined)
                 {
-                    let main_scope = target
-                        .device
-                        .push_error_scope(wgpu::ErrorFilter::Validation);
-                    let main_module =
-                        target
-                            .device
-                            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                                label: Some("foliage material hook"),
-                                source: wgpu::ShaderSource::Wgsl(main_source.text.as_str().into()),
-                            });
-                    candidate.checks.push(VariantCheck {
-                        path: VariantPath::FoliageMainModule,
-                        hook_offset: main_source.hook_offset,
-                        info: Resolving::Pending(Box::pin(main_module.get_compilation_info())),
-                        scope: Resolving::Pending(Box::pin(main_scope.pop())),
-                        failure: None,
-                    });
-
-                    let solid = foliage.solid.then(|| {
-                        let s = target
-                            .device
-                            .push_error_scope(wgpu::ErrorFilter::Validation);
-                        let p = crate::draw::foliage::forward_pipeline(
-                            &target.device,
-                            &foliage.main.layout,
-                            &main_module,
-                            "foliage hooked geometry",
-                            foliage.main.fragment_entry,
-                            0.0,
-                            &foliage.main.color_formats,
-                            foliage.main.depth(),
-                        );
-                        candidate.checks.push(VariantCheck::scope_only(
-                            VariantPath::FoliageMain { cutout: false },
-                            Resolving::Pending(Box::pin(s.pop())),
-                        ));
-                        p
-                    });
-                    let cutout = foliage.cutout.then(|| {
-                        let s = target
-                            .device
-                            .push_error_scope(wgpu::ErrorFilter::Validation);
-                        let p = crate::draw::foliage::forward_pipeline(
-                            &target.device,
-                            &foliage.main.layout,
-                            &main_module,
-                            "foliage hooked cutouts",
-                            foliage.main.fragment_entry,
-                            crate::draw::foliage::ALPHA_CUTOFF,
-                            &foliage.main.color_formats,
-                            foliage.main.depth(),
-                        );
-                        candidate.checks.push(VariantCheck::scope_only(
-                            VariantPath::FoliageMain { cutout: true },
-                            Resolving::Pending(Box::pin(s.pop())),
-                        ));
-                        p
-                    });
-
-                    let mut sec_pipelines = Vec::with_capacity(foliage.secondary.len());
-                    for (index, (sec_surface, sec_source)) in
-                        foliage.secondary.iter().zip(sec_sources).enumerate()
-                    {
-                        let sec_scope = target
-                            .device
-                            .push_error_scope(wgpu::ErrorFilter::Validation);
-                        let sec_module =
-                            target
-                                .device
-                                .create_shader_module(wgpu::ShaderModuleDescriptor {
-                                    label: Some("foliage secondary material hook"),
-                                    source: wgpu::ShaderSource::Wgsl(
-                                        sec_source.text.as_str().into(),
-                                    ),
-                                });
-                        candidate.checks.push(VariantCheck {
-                            path: VariantPath::FoliageSecondaryModule { index },
-                            hook_offset: sec_source.hook_offset,
-                            info: Resolving::Pending(Box::pin(sec_module.get_compilation_info())),
-                            scope: Resolving::Pending(Box::pin(sec_scope.pop())),
-                            failure: None,
-                        });
-                        let sec_solid = foliage.solid.then(|| {
-                            let s = target
-                                .device
-                                .push_error_scope(wgpu::ErrorFilter::Validation);
-                            let p = crate::draw::foliage::forward_pipeline(
-                                &target.device,
-                                &sec_surface.layout,
-                                &sec_module,
-                                "foliage secondary hooked geometry",
-                                sec_surface.fragment_entry,
-                                0.0,
-                                &sec_surface.color_formats,
-                                sec_surface.depth(),
-                            );
-                            candidate.checks.push(VariantCheck::scope_only(
-                                VariantPath::FoliageSecondary {
-                                    index,
-                                    cutout: false,
-                                },
-                                Resolving::Pending(Box::pin(s.pop())),
-                            ));
-                            p
-                        });
-                        let sec_cutout = foliage.cutout.then(|| {
-                            let s = target
-                                .device
-                                .push_error_scope(wgpu::ErrorFilter::Validation);
-                            let p = crate::draw::foliage::forward_pipeline(
-                                &target.device,
-                                &sec_surface.layout,
-                                &sec_module,
-                                "foliage secondary hooked cutouts",
-                                sec_surface.fragment_entry,
-                                crate::draw::foliage::ALPHA_CUTOFF,
-                                &sec_surface.color_formats,
-                                sec_surface.depth(),
-                            );
-                            candidate.checks.push(VariantCheck::scope_only(
-                                VariantPath::FoliageSecondary {
-                                    index,
-                                    cutout: true,
-                                },
-                                Resolving::Pending(Box::pin(s.pop())),
-                            ));
-                            p
-                        });
-                        sec_pipelines.push([sec_solid, sec_cutout]);
-                    }
-
-                    pipelines.foliage = Some(crate::draw::foliage::ForwardPipelines {
-                        solid,
-                        cutout,
-                        secondary: sec_pipelines,
-                    });
+                    pipelines.foliage = Some(candidate.prepare_foliage(
+                        &target.device,
+                        foliage,
+                        &main_source,
+                        sec_sources,
+                    ));
                 }
 
-                candidate.pipeline = Some(PipelineSet::Compiled(Box::new(pipelines)));
+                candidate.pipeline = Some(PipelineSet(Some(Box::new(pipelines))));
             }
             (rigid, foliage) => {
                 if let Err(message) = rigid {
@@ -1123,6 +989,131 @@ impl Candidate {
         }
         candidate.prepare = start.elapsed();
         candidate
+    }
+
+    fn prepare_foliage(
+        &mut self,
+        device: &thrum_render::runtime::DeviceSite,
+        foliage: &FoliageTarget,
+        main_source: &Combined,
+        sec_sources: Vec<Combined>,
+    ) -> crate::draw::foliage::ForwardPipelines {
+        let main_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let main_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("foliage material hook"),
+            source: wgpu::ShaderSource::Wgsl(main_source.text.as_str().into()),
+        });
+        self.checks.push(VariantCheck {
+            path: VariantPath::FoliageMainModule,
+            hook_offset: main_source.hook_offset,
+            info: Resolving::Pending(Box::pin(main_module.get_compilation_info())),
+            scope: Resolving::Pending(Box::pin(main_scope.pop())),
+            failure: None,
+        });
+
+        let solid = foliage.solid.then(|| {
+            let s = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let p = crate::draw::foliage::forward_pipeline(
+                device,
+                &foliage.main.layout,
+                &main_module,
+                "foliage hooked geometry",
+                foliage.main.fragment_entry,
+                0.0,
+                &foliage.main.color_formats,
+                foliage.main.depth(),
+            );
+            self.checks.push(VariantCheck::scope_only(
+                VariantPath::FoliageMain { cutout: false },
+                Resolving::Pending(Box::pin(s.pop())),
+            ));
+            p
+        });
+        let cutout = foliage.cutout.then(|| {
+            let s = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let p = crate::draw::foliage::forward_pipeline(
+                device,
+                &foliage.main.layout,
+                &main_module,
+                "foliage hooked cutouts",
+                foliage.main.fragment_entry,
+                crate::draw::foliage::ALPHA_CUTOFF,
+                &foliage.main.color_formats,
+                foliage.main.depth(),
+            );
+            self.checks.push(VariantCheck::scope_only(
+                VariantPath::FoliageMain { cutout: true },
+                Resolving::Pending(Box::pin(s.pop())),
+            ));
+            p
+        });
+
+        let mut sec_pipelines = Vec::with_capacity(foliage.secondary.len());
+        for (index, (sec_surface, sec_source)) in
+            foliage.secondary.iter().zip(sec_sources).enumerate()
+        {
+            let sec_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let sec_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("foliage secondary material hook"),
+                source: wgpu::ShaderSource::Wgsl(sec_source.text.as_str().into()),
+            });
+            self.checks.push(VariantCheck {
+                path: VariantPath::FoliageSecondaryModule { index },
+                hook_offset: sec_source.hook_offset,
+                info: Resolving::Pending(Box::pin(sec_module.get_compilation_info())),
+                scope: Resolving::Pending(Box::pin(sec_scope.pop())),
+                failure: None,
+            });
+            let sec_solid = foliage.solid.then(|| {
+                let s = device.push_error_scope(wgpu::ErrorFilter::Validation);
+                let p = crate::draw::foliage::forward_pipeline(
+                    device,
+                    &sec_surface.layout,
+                    &sec_module,
+                    "foliage secondary hooked geometry",
+                    sec_surface.fragment_entry,
+                    0.0,
+                    &sec_surface.color_formats,
+                    sec_surface.depth(),
+                );
+                self.checks.push(VariantCheck::scope_only(
+                    VariantPath::FoliageSecondary {
+                        index,
+                        cutout: false,
+                    },
+                    Resolving::Pending(Box::pin(s.pop())),
+                ));
+                p
+            });
+            let sec_cutout = foliage.cutout.then(|| {
+                let s = device.push_error_scope(wgpu::ErrorFilter::Validation);
+                let p = crate::draw::foliage::forward_pipeline(
+                    device,
+                    &sec_surface.layout,
+                    &sec_module,
+                    "foliage secondary hooked cutouts",
+                    sec_surface.fragment_entry,
+                    crate::draw::foliage::ALPHA_CUTOFF,
+                    &sec_surface.color_formats,
+                    sec_surface.depth(),
+                );
+                self.checks.push(VariantCheck::scope_only(
+                    VariantPath::FoliageSecondary {
+                        index,
+                        cutout: true,
+                    },
+                    Resolving::Pending(Box::pin(s.pop())),
+                ));
+                p
+            });
+            sec_pipelines.push([sec_solid, sec_cutout]);
+        }
+
+        crate::draw::foliage::ForwardPipelines {
+            solid,
+            cutout,
+            secondary: sec_pipelines,
+        }
     }
 
     /// The validated candidate, ready to draw.
@@ -2147,7 +2138,7 @@ mod tests {
                 name: name.into(),
                 source: String::new(),
             },
-            pipeline: Some(PipelineSet::Placeholder),
+            pipeline: Some(PipelineSet(None)),
             requested: Instant::now(),
             prepare: Duration::ZERO,
             checks: vec![
