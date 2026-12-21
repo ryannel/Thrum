@@ -113,3 +113,10 @@
   on a capture that is correct"). A `mode=fixed` Chrome capture commits every due tick without the 2 ms real-time
   slice, while browser play, realtime capture and iPhone keep it and exact references stay unchanged.
   [Diagnosis and replay](../../../.orchestrate/evidence/BASELINE-GUARD/fixed-capture-stall/handoff.md).
+- 2026-12-21 Built WP7 (`6c66381cf`). Added `ClockedWorld::clear_tick_work_slice`, `GameSetup::fixed_capture`
+  (default `false`) and `WorldDriver::enable_fixed_capture`, and wired `examples/v1-game/web/capture.mjs` to pass
+  `mode === 'fixed'` to `create_route_game` before stepping any frames; browser play, `mode=realtime` capture and
+  iPhone keep the 2 ms slice and `ClockConfig`'s 4-tick/8-tick limits. Verified the zero-slice CPU boundary test
+  (WP7.1), `./dev check`, the exact-baseline guard and Chrome comparator refusal tests (WP7.4), and a clean
+  Chrome `fixed` `day` `scene-linear` capture passing all 481 unchanged digest records (WP7.3).
+  [Evidence](../../../.orchestrate/evidence/HOST/WP7/README.md).
