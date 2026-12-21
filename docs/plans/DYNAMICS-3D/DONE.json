@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "SIM-3D:WP2"
       ],
