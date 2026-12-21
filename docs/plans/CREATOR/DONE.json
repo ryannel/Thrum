@@ -454,8 +454,8 @@
           "check": "THRUM_REQUIRE_GPU=1 CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile gpu-tests -p thrum-render --features creation-counters --test scene_view_absent_gpu --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CREATOR/WP10/README.md, .orchestrate/evidence/CREATOR/WP10/wp10.1.log (8dd8eaae5)"
         },
         {
           "id": "WP10.2",
@@ -463,8 +463,8 @@
           "check": "CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline -p thrum-render -p thrum-app --lib -E 'test(/pass_ownership|system_cost_rows/)' --no-tests=fail",
           "ask": "Read the thrum-render diff and crates/thrum-render/tests/support.rs. Does CompiledGraph keep its passes, resources and pipeline keys free of per-contribution timing ownership state (rather than hiding a field in Debug or patching tests/support.rs's Observer), and do all 3D and 2D timed pass recordings (fixed renderer passes, contributed compute, effect and after-opaque passes, and fused opaque, forward-identity, shadow, horizon-height, ambient-receiver, secondary-view and EDR-interface passes) still deliver participating systems' PassOwners into SceneGpuTimings::pass_owners() with zero extra GPU commands and zero collection when timing is disabled?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CREATOR/WP10/README.md, .orchestrate/evidence/CREATOR/WP10/wp10.2.log (8dd8eaae5)",
           "verdict": "",
           "review": ""
         }
