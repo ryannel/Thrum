@@ -766,7 +766,39 @@
     },
     "WP13": {
       "definitions": "c6b9a8d6dbb41760e19669ed1d0ab8ebfe961c9d87c8711b3f2ff879eb04e356",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "407d3a0c7813b596edf683e5510cbf1412ac80ce",
+          "review": ".orchestrate/evidence/ANIMATION/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "walk and gaze poses diverge from overlaid source samples and left foot shuffles mid-stance",
+              "item": "WP13.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP13 fails on WP13.3 (WP13.1 and WP13.2 pass). Cooking the 20-joint `.thanim`/`.thloco` human rig, pruning and reporting >4 skin weights, converting right-handed Z-up sources, and posing steady two-step locomotion, look limits, and chair-rise-to-idle handoffs on the CPU all meet WP13.1 and WP13.2. However, in the clearing's `THRUM_NATIVE_RIG=1` T2 `fixed` sequence (WP13.3), the drawn body's limbs diverge from the overlaid `human-samples.json` points by up to `239.0 mm` across all four walk frames and `120.3\u2013181.2 mm` across all three gaze frames, and `leg-left/foot` releases mid-stance on overreach (`t = 2.23` s) to shuffle `280 mm` forward while `leg-right/foot` is airborne.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 17870143,
+            "output": 124074,
+            "turns": 1
+          },
+          "at": "2026-12-21T19:42:10Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
