@@ -838,7 +838,11 @@ async function captureCloudView(view, extent) {
     await ready(() => {
       if (game.route_slot_ready()) game.frame(heldTime);
       if (!enabled) return true;
-      const draws = JSON.parse(game.vegetation_report() ?? 'null')?.draws;
+      const veg = JSON.parse(game.vegetation_report() ?? 'null');
+      const draws = veg?.draws;
+      if (veg?.material_preload?.error) throw new Error(`vegetation material hook failed: ${veg.material_preload.error}`);
+      const hooked = record.foliage.startsWith('batch-material-') && record.foliage !== 'batch-material-default';
+      if (hooked && !veg?.material_preload?.accepted) return false;
       const secondary = (draws?.secondary_views ?? [])
         .reduce((sum, view) => sum + (view.geometry_draws ?? 0) + (view.impostor_draws ?? 0), 0);
       // The two-sided and batch-material stands have no walking crown atlases.

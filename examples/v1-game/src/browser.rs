@@ -158,6 +158,8 @@ pub struct BrowserGame {
     wildlife: Option<u32>,
     vegetation_water: Option<Arc<Mutex<thrum_water::WaterReport>>>,
     vegetation_wind: Option<thrum_asset_gpu::FoliageWind>,
+    vegetation_material: Option<thrum_asset_gpu::MaterialReload>,
+    vegetation_material_preload: RefCell<Option<serde_json::Value>>,
     #[cfg(feature = "proving")]
     content_preview: Option<crate::content_preview::PreviewRecord>,
     /// Explicit material reloads of the attached cooked valley (development builds only).
@@ -665,6 +667,8 @@ async fn create_game_with_content(
         wildlife: None,
         vegetation_water: None,
         vegetation_wind: None,
+        vegetation_material: None,
+        vegetation_material_preload: RefCell::new(None),
         #[cfg(feature = "proving")]
         content_preview: None,
         #[cfg(feature = "dev-material")]
@@ -1344,6 +1348,7 @@ impl BrowserGame {
         let mut wp2_water: Option<(thrum_water::Water, Arc<Mutex<thrum_water::WaterReport>>)> =
             None;
         let mut wp2_wind: Option<thrum_asset_gpu::FoliageWind> = None;
+        let mut wp2_material: Option<thrum_asset_gpu::MaterialReload> = None;
         #[cfg(feature = "proving")]
         let (camera, assets) = if let Some(path) = &vegetation_path {
             if crate::vegetation::ridge::is_wp2_mode(path) {
@@ -1355,6 +1360,7 @@ impl BrowserGame {
                 .map_err(js_error)?;
                 wp2_water = prepared.water;
                 wp2_wind = Some(prepared.wind);
+                wp2_material = prepared.material;
                 Ok((prepared.camera, prepared.assets))
             } else {
                 crate::vegetation::prepare(
@@ -1387,6 +1393,7 @@ impl BrowserGame {
                 .map_err(js_error)?;
                 wp2_water = prepared.water;
                 wp2_wind = Some(prepared.wind);
+                wp2_material = prepared.material;
                 Ok((prepared.camera, prepared.assets))
             } else {
                 crate::vegetation::prepare(
@@ -1470,6 +1477,8 @@ impl BrowserGame {
             };
         self.vegetation_water = wp2_water_report;
         self.vegetation_wind = wp2_wind;
+        self.vegetation_material = wp2_material;
+        *self.vegetation_material_preload.borrow_mut() = None;
         let contribution = crate::clouds::with_shade(
             contribution,
             game::cloud_input(&self.page.shell),
@@ -1763,16 +1772,44 @@ impl BrowserGame {
         let stats = self.cooked.as_ref()?.lock().ok()?;
         let shell = &self.page.shell;
         let source = shell.host().source();
-        Some(
-            crate::vegetation::report_with_extras(
-                &stats,
-                source.authored_camera().map(crate::SceneCamera::eye),
-                game::camera_orientation(shell),
-                self.vegetation_water.as_ref(),
-                self.vegetation_wind.as_ref(),
-            )
-            .to_string(),
-        )
+        if let Some(reload) = &self.vegetation_material {
+            for outcome in reload.take_outcomes() {
+                match outcome {
+                    thrum_asset_gpu::MaterialOutcome::Promoted { name, timing, .. } => {
+                        *self.vegetation_material_preload.borrow_mut() = Some(serde_json::json!({
+                            "accepted": name,
+                            "call_ms": timing.call.as_secs_f64() * 1e3,
+                            "prepare_ms": timing.prepare.as_secs_f64() * 1e3,
+                            "eligible_ms": timing.eligible.as_secs_f64() * 1e3,
+                            "drawn_ms": timing.drawn.as_secs_f64() * 1e3,
+                        }));
+                    }
+                    thrum_asset_gpu::MaterialOutcome::Rejected { diagnostics, .. }
+                    | thrum_asset_gpu::MaterialOutcome::Dropped { diagnostics, .. } => {
+                        let msg = diagnostics
+                            .into_iter()
+                            .map(|d| d.to_string())
+                            .collect::<Vec<_>>()
+                            .join("; ");
+                        *self.vegetation_material_preload.borrow_mut() = Some(serde_json::json!({
+                            "error": msg,
+                        }));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut report = crate::vegetation::report_with_extras(
+            &stats,
+            source.authored_camera().map(crate::SceneCamera::eye),
+            game::camera_orientation(shell),
+            self.vegetation_water.as_ref(),
+            self.vegetation_wind.as_ref(),
+        );
+        if let Some(preload) = self.vegetation_material_preload.borrow().clone() {
+            report["material_preload"] = preload;
+        }
+        Some(report.to_string())
     }
 
     /// Select the solar time without changing the authoritative world clock.

@@ -44,3 +44,12 @@ mirror's render-scale aspect border by their exact culling boxes
 native, half and stepped realtime walks on Mac and Chrome, for this checkout and for a build whose
 `thrum-asset-gpu` is the pre-WP19 revision with the WP20 counters applied by
 [the before patch](../../scripts/prove_vegetation_walk.before.patch), and compares capture-off walk costs.
+
+WP12's batch-material proving ground places four generated comparison cards (rigid, solid foliage, banded
+cutout foliage and a patterned cutout foliage card over a flat shadow-receiver pad) beside the quiet
+proving-ground basin water mirror and a generated conifer, fern and grass stand
+([batch-material proving ground](../../examples/v1-game/src/vegetation/batch_material.rs)). The smooth-normal
+card, shadow-receiver pad and plain/patterned/wind-gradient PNGs are procedurally generated with Python's
+standard library by `.orchestrate/evidence/VEGETATION/WP12/prove_vegetation_materials.py`, which cooks them
+alongside the WP1 vegetation assets, records the Metal device test and silent-failure control, captures fixed
+and realtime takes on Mac Metal and Chrome WebGPU, and compares capture-off default and hooked stand costs.

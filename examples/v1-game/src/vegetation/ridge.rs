@@ -305,7 +305,6 @@ pub(crate) struct PreparedRidge {
     pub(crate) assets: CookedAssets,
     pub(crate) wind: FoliageWind,
     pub(crate) water: Option<(Water, Arc<Mutex<WaterReport>>)>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) material: Option<thrum_asset_gpu::MaterialReload>,
 }
 
@@ -625,7 +624,6 @@ pub(crate) fn prepare(
         assets,
         wind: live_wind,
         water,
-        #[cfg(not(target_arch = "wasm32"))]
         material: None,
     })
 }

@@ -753,15 +753,18 @@ fn foliage_modes_label(solid: bool, cutout: bool) -> &'static str {
     }
 }
 
-/// Validate a foliage target's modes, fragment entries and hook points before compiling,
+/// Validate foliage batch modes, fragment entries and hook points before compiling,
 /// refusing unsupported combinations by batch mode and view.
-fn prepare_foliage_sources(
-    foliage: &FoliageTarget,
+fn validate_foliage_sources(
+    solid: bool,
+    cutout: bool,
+    main: (&str, &str),
+    secondary: &[(&str, &str)],
     hook_name: &str,
     hook_source: &str,
 ) -> Result<(Combined, Vec<Combined>), Vec<MaterialDiagnostic>> {
     let mut errors = Vec::new();
-    if !foliage.solid && !foliage.cutout {
+    if !solid && !cutout {
         errors.push(MaterialDiagnostic {
             file: hook_name.to_owned(),
             line: 0,
@@ -770,19 +773,17 @@ fn prepare_foliage_sources(
         });
         return Err(errors);
     }
-    let modes = foliage_modes_label(foliage.solid, foliage.cutout);
-    if !supported_foliage_entry(foliage.main.fragment_entry, false) {
+    let modes = foliage_modes_label(solid, cutout);
+    let (main_source, main_entry) = main;
+    if !supported_foliage_entry(main_entry, false) {
         errors.push(MaterialDiagnostic {
             file: hook_name.to_owned(),
             line: 0,
             column: 0,
-            message: format!(
-                "foliage {modes} (main): unsupported fragment entry `{}`",
-                foliage.main.fragment_entry
-            ),
+            message: format!("foliage {modes} (main): unsupported fragment entry `{main_entry}`"),
         });
     }
-    let main = match combine_foliage(&foliage.main.scene_source, hook_source) {
+    let main_combined = match combine_foliage(main_source, hook_source) {
         Ok(combined) => Some(combined),
         Err(message) => {
             errors.push(MaterialDiagnostic {
@@ -796,21 +797,20 @@ fn prepare_foliage_sources(
             None
         }
     };
-    let mut secondary = Vec::with_capacity(foliage.secondary.len());
-    for (index, view) in foliage.secondary.iter().enumerate() {
-        if !supported_foliage_entry(view.fragment_entry, true) {
+    let mut secondary_combined = Vec::with_capacity(secondary.len());
+    for (index, &(sec_source, sec_entry)) in secondary.iter().enumerate() {
+        if !supported_foliage_entry(sec_entry, true) {
             errors.push(MaterialDiagnostic {
                 file: hook_name.to_owned(),
                 line: 0,
                 column: 0,
                 message: format!(
-                    "foliage {modes} (secondary view {index}): unsupported fragment entry `{}`",
-                    view.fragment_entry
+                    "foliage {modes} (secondary view {index}): unsupported fragment entry `{sec_entry}`"
                 ),
             });
         }
-        match combine_foliage(&view.scene_source, hook_source) {
-            Ok(combined) => secondary.push(combined),
+        match combine_foliage(sec_source, hook_source) {
+            Ok(combined) => secondary_combined.push(combined),
             Err(message) => errors.push(MaterialDiagnostic {
                 file: hook_name.to_owned(),
                 line: 0,
@@ -824,7 +824,30 @@ fn prepare_foliage_sources(
     if !errors.is_empty() {
         return Err(errors);
     }
-    Ok((main.expect("validated main foliage source"), secondary))
+    Ok((
+        main_combined.expect("validated main foliage source"),
+        secondary_combined,
+    ))
+}
+
+fn prepare_foliage_sources(
+    foliage: &FoliageTarget,
+    hook_name: &str,
+    hook_source: &str,
+) -> Result<(Combined, Vec<Combined>), Vec<MaterialDiagnostic>> {
+    let secondary: Vec<(&str, &str)> = foliage
+        .secondary
+        .iter()
+        .map(|view| (view.scene_source.as_ref(), view.fragment_entry))
+        .collect();
+    validate_foliage_sources(
+        foliage.solid,
+        foliage.cutout,
+        (&foliage.main.scene_source, foliage.main.fragment_entry),
+        &secondary,
+        hook_name,
+        hook_source,
+    )
 }
 
 /// Compilation messages and validation scope of one compiled variant.
@@ -1757,7 +1780,7 @@ mod tests {
     use super::{
         Candidate, Job, MaterialDiagnostic, MaterialHook, MaterialOutcome, MaterialReload,
         PipelineSet, Queue, Resolving, State, VariantCheck, VariantPath, combine, combine_foliage,
-        foliage_modes_label, locate, summary, supported_foliage_entry,
+        foliage_modes_label, locate, summary, supported_foliage_entry, validate_foliage_sources,
     };
 
     /// The scene's material read, as the renderer's hook point matches it.
@@ -2205,6 +2228,43 @@ mod tests {
         assert_eq!(foliage_modes_label(true, true), "solid and cutout");
         assert_eq!(foliage_modes_label(true, false), "solid");
         assert_eq!(foliage_modes_label(false, true), "cutout");
+    }
+
+    #[test]
+    fn foliage_material_setup_refuses_empty_modes_and_unsupported_entries_by_view() {
+        let valid_scene = format!("fn read() -> MaterialRecord {{ return {POINT}; }}");
+        let empty = validate_foliage_sources(
+            false,
+            false,
+            (&valid_scene, "fragment"),
+            &[],
+            "hooks/empty.wgsl",
+            "",
+        )
+        .err()
+        .expect("empty modes refused");
+        assert_eq!(empty[0].file, "hooks/empty.wgsl");
+        assert!(empty[0].message.contains("no active batch mode"));
+
+        let bad = validate_foliage_sources(
+            false,
+            true,
+            (&valid_scene, "cooked_detail_fragment"),
+            &[("fn no_hook() {}", "fragment")],
+            "hooks/bad-entry.wgsl",
+            "",
+        )
+        .err()
+        .expect("unsupported entries refused");
+        assert!(bad.iter().any(|d| d.file == "hooks/bad-entry.wgsl"
+            && d.message.contains("foliage cutout (main)")
+            && d.message.contains("cooked_detail_fragment")));
+        assert!(bad.iter().any(|d| d.file == "hooks/bad-entry.wgsl"
+            && d.message.contains("foliage cutout (secondary view 0)")
+            && d.message.contains("unsupported fragment entry `fragment`")));
+        assert!(bad.iter().any(|d| d.file == "hooks/bad-entry.wgsl"
+            && d.message.contains("foliage cutout (secondary view 0)")
+            && d.message.contains("no `scene material read` hook point")));
     }
 
     #[test]
