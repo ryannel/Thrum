@@ -15,6 +15,8 @@ pub(super) struct Tree {
 
 const VARIANTS: u32 = 6;
 const UNIT: f32 = 8.;
+/// Radius reserved by the walking corridor per metre of tree height.
+pub(super) const CROWN_REACH: f32 = 0.28;
 
 impl Tree {
     pub(super) fn new(position: Vec3, height: f32, seed: &mut Seed, fine: bool) -> Self {
@@ -175,6 +177,7 @@ mod tests {
                 for i in group.geometry.clone() {
                     let v = mesh.indices[i as usize] as usize;
                     let [x, y, z] = mesh.vertices[v].position;
+                    assert!(x.hypot(z) <= UNIT * CROWN_REACH, "tree intrudes on path");
                     let world = root + data[3] * Vec3::new(c * x - s * z, y, s * x + c * z);
                     lo = lo.min(world);
                     hi = hi.max(world);

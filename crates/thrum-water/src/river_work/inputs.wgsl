@@ -1,3 +1,4 @@
+const RIVER_LENS = true;
 struct VertexOut {
     @builtin(position) clip: vec4f,
     @location(0) rest: vec2f,
@@ -15,7 +16,7 @@ struct Map {
     origin_spacing_margin: vec4f,
 }
 struct Cell { inside: bool, candidates: u32, heights: vec4f }
-struct SurfaceRow { owned: bool, level: f32, flow_gains: vec2f, swash: f32 }
+struct SurfaceRow { body: u32, owned: bool, level: f32, flow_gains: vec2f, swash: f32 }
 struct Shaded { colour: vec4f, motion: vec2f, reactive: f32 }
 var<private> view: View;
 var<private> view_aux: View;

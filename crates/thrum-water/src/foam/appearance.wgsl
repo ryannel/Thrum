@@ -118,12 +118,6 @@ fn film_quantile(cover:f32)->f32 {
     return sign(c)*sqrt(-1.57079633*log(max(1.e-7,1.-c*c)));
 }
 
-// Two scales separate drifting clusters of bubbles and the narrower
-// bubbles within each cluster. The material coordinate carries the
-// clusters. Bubbles are renewed in the current patch of the sheet,
-// where their own diameter stays finite in a thinning or torn jet.
-// Both scales use conditional probabilities so a pixel which loses
-// all resolved modes tends back to the transported area fraction.
 // The value and both derivatives share four hash evaluations.
 fn foam_grain(p:vec2<f32>)->vec3<f32>{
     let i=floor(p);
@@ -138,8 +132,13 @@ fn foam_grain(p:vec2<f32>)->vec3<f32>{
         d.x*mix(b-a,e-c,w.y),d.y*mix(c-a,e-b,w.x));
 }
 
-fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprint:f32,
+// The same material coordinate carries both the clusters and their
+// bubbles. Conditional probabilities recover the transported area
+// fraction as the pixel loses resolved detail.
+fn swash_cover(stocks:vec4<f32>,material:vec4<f32>,
         active_face:f32,grain:ptr<function,vec4<f32>>)->f32 {
+    let label=material.xy;
+    let size=material.z;
     let film=stocks.y+stocks.z;
     // In a bore the projected bubbles overlap. Use the probability of
     // intercepting at least one bubble instead of painting a solid
@@ -152,21 +151,31 @@ fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprin
     // the field variance gives 7/13 for a square pixel.
     let inv_sigma=sqrt(12.)*35./26.;
     let cluster=vec2(foam_noise(0.65*label+71.),foam_noise(label*1.9-11.))-0.5;
-    let weights=(1.-active_face)*vec2(0.6,0.42)*inverseSqrt(vec2(1.)+(7./13.)*
+    // A plunging wave leaves young film in its trough even where
+    // the local face has stopped breaking. Use the transported age
+    // there. Two neighbouring patches must both have drained to
+    // form a larger raft.
+    let young=stocks.y/max(0.0001,film);
+    let drained=1.-young;
+    let fresh=select(1.-(1.-active_face)*drained*drained,active_face,RUNUP_SURF);
+    // Two samples per cycle at the coarsest grain. As the eye crosses
+    // cells between submissions, filter the pattern at both scales.
+    let frequency=4.;
+    let travel=2.*frequency*material.w;
+    let contrast=inverseSqrt(1.+(7./13.)*travel*travel);
+    let weights=contrast*(1.-fresh)*vec2(0.6,0.42)*inverseSqrt(vec2(1.)+(7./13.)*
         vec2(0.65*0.65,1.9*1.9)*(size*size));
     let offset=inv_sigma*dot(weights,cluster);
     let local=gaussian_lower_tail((film_quantile(fraction)-offset)*inverseSqrt(1.-dot(weights,weights)));
-    if local<=0.0001 || local>=0.999 || footprint>=0.8 {return local;}
+    if local<=0.0001 || local>=0.999 || size>=0.8 {return local;}
     // The local bubble field spans a foam cell down to the
     // 2.5 mm mean bubble diameter. Keep its unresolved variance
     // even on a magnified crest. A zero-width contour gives
     // connected lines on the face even at tiny film fractions.
-    // The shallow pressure solve has a material map on the bed.
-    // Carry its smaller eddies with the same map as its larger ones.
-    var place=select(rest,label,RUNUP_SURF)*4.;
+    var place=label*frequency;
     var mean=0.;
     var variance=0.;
-    var diameter=4.*select(footprint,size,RUNUP_SURF);
+    var diameter=frequency*size;
     let rotation=mat2x2(vec2(0.8,0.6),vec2(-0.6,0.8));
     // Six logarithmic bands from 4 to 400 cycles per metre.
     // The projected area per logarithmic radius interval is
@@ -177,13 +186,16 @@ fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprin
     let scale=2.51188643; // 100^(1/5)
     let ratio=vec2(0.54116953,1.35935639);
     var power=vec2(0.47065274,0.06768084);
+    let share=vec2(1.-fresh,fresh);
+    // Independent fresh and drained contributions add in variance.
+    let fractions=select(share*share,share,RUNUP_SURF);
     var axes=mat2x2(vec2(1.,0.),vec2(0.,1.));
     var normal=vec2(0.);
     for(var i=0u;i<5u;i++) {
         if diameter>=2. {break;}
         let q=diameter*diameter;
         let retained=(1.-smoothstep(0.25,2.,diameter))*inverseSqrt(1.+(7./13.)*q);
-        let a=sqrt(mix(power.x,power.y,active_face))*retained;
+        let a=sqrt(dot(power,fractions))*retained*contrast;
         power*=ratio;
         let sample=foam_grain(place);
         mean+=a*(sample.x-0.5);
@@ -194,7 +206,6 @@ fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprin
         diameter*=scale;
     }
     // Give a fully resolved isotropic bubble field unit mean square slope.
-    let young=stocks.y/max(0.0001,film);
     let strength=select(active_face,max(active_face,0.5*young*local),RUNUP_SURF);
     *grain=vec4(normal*(1.8345*strength),0.,0.);
     return gaussian_lower_tail((film_quantile(local)-inv_sigma*mean)*inverseSqrt(1.-variance));
@@ -211,7 +222,7 @@ fn opposing_foam(p:vec3<f32>,level:f32)->vec3<f32> {
     return vec3(support*clamp(vec2(s.x,s.y+s.z),vec2(0.),vec2(1.)),fresh_share(s));
 }
 
-fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: SurfaceRow, dx: vec2<f32>, dy: vec2<f32>, jacobian: f32,
+fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec4<f32>, row: SurfaceRow, dx: vec2<f32>, dy: vec2<f32>, jacobian: f32,
     face: f32, incline: f32, folded: bool, distant: f32, grain:ptr<function,vec4<f32>>) -> vec4<f32> {
     let footprint = max(length(dx), length(dy));
     let shape = water.crest_now;

@@ -52,6 +52,8 @@
             determinant *= det;
         }
     }
+    var screen_motion=(input.previous.xy/input.previous.w-input.current.xy/input.current.w)*vec2(0.5,-0.5)*view_aux.viewport_inv_viewport.xy;
+    if water.level_dt_reset.z>0.5 {screen_motion=vec2(65504.0);}
     var whitewater=vec4(0.0);
     // Resolved bubble slopes, relative thickness and wet reflection share.
     var grain=vec4(0.0);
@@ -77,7 +79,14 @@
         let up = abs(sheet_area.y) / max(length(sheet_area), 1e-20);
         let incline = (1.0 - smoothstep(0.52, 0.92, up)) * smoothstep(0.004, 0.042, row.loss);
         let folded = !faces_camera && view.camera_xyz_time.y > row.level;
-        let material=vec3(film_rest,max(length(film_dx),length(film_dy)));
+        // Project the motion since the last accepted frame onto the
+        // material sheet. A reset carries no motion sample.
+        var travel = 0.0;
+        if PLUNGING_SURF && !RUNUP_SURF && use_sheet_normal
+            && water.level_dt_reset.z <= 0.5 && input.previous.w > 0.0 {
+            travel = length(film_dx * screen_motion.x + film_dy * screen_motion.y);
+        }
+        let material=vec4(film_rest,max(length(film_dx),length(film_dy)),travel);
         whitewater=foam_surface(input.world,input.rest,material,row,dx,dy,determinant,
             face, select(0.0, incline, input.surf_weight > 0.0), folded, distant,&grain);
         if PLUNGING_SURF && input.surf_weight > 0.0 {
@@ -105,8 +114,6 @@
     let variance=max(0.0,covariance.x+covariance.z);
     let n=frame * normalize(vec3(-slope.x,1.0,-slope.y));
     let v=normalize(view.camera_xyz_time.xyz-input.world);
-    var screen_motion=(input.previous.xy/input.previous.w-input.current.xy/input.current.w)*vec2(0.5,-0.5)*view_aux.viewport_inv_viewport.xy;
-    if water.level_dt_reset.z>0.5 {screen_motion=vec2(65504.0);}
     let foam_below = 1.0 - (1.0 - whitewater.y) * (1.0 - bubble_return(AIR_OPACITY * whitewater.x));
     let under = water_underside(input, n, v, variance, foam_below);
     if under.a == 1.0 {

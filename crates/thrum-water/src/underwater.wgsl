@@ -275,7 +275,17 @@ fn water_underside(input: VertexOut, n: vec3<f32>, v: vec3<f32>, variance: f32, 
     let pixel_depth = max(fwidth(eye.signed_depth), 0.00001);
     let footprint = max(length(dpdx(input.world)), length(dpdy(input.world)));
     let coverage = lens_coverage(eye.signed_depth, pixel_depth);
-    if coverage == 0.0 { return vec4(0.0); }
+    if coverage == 0.0 {
+        // Blend into the submerged view over a 3 mm meniscus, bounded
+        // in screen space. Only the visible sheet carries this rim.
+        let width = min(0.003, 16.0 * pixel_depth);
+        if !RIVER_LENS || input.body == 0u || eye.signed_depth <= -width { return vec4(0.0); }
+        let edge = smoothstep(-width, 0.0, eye.signed_depth);
+        let medium = water_to_gather(eye, optics_uv(vec2<u32>(input.clip.xy)));
+        let reflection = water_fresnel(clamp(dot(n, v), 0.0, 1.0));
+        let light = mix(medium, lens_grazing_light(-v), reflection * 2.0 * edge * (1.0 - edge));
+        return vec4(light * environment_storage_scale(), edge);
+    }
     let light = underside_light(input.world, n, v, variance, footprint, foam, eye);
     let colour = mix(lens_grazing_light(-v), light, coverage);
     return vec4(colour * environment_storage_scale(), coverage);
