@@ -130,6 +130,28 @@
         "by": "plan",
         "task": "Unblock LIGHTING WP1. The builder found that the design's single search (ATMOSPHERE's occlusion gather, taps of at most ",
         "at": "2026-12-20T15:24:12Z"
+      },
+      "ready_for_review": {
+        "commit": "4a7a71f9d9f468ba23b05c7c7a2a1cc8263d260a",
+        "checked": "4a7a71f9d9f468ba23b05c7c7a2a1cc8263d260a",
+        "at": "2026-12-21T19:37:59Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 236436433,
+          "output": 1697141,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 236436433,
+          "output": 1697141,
+          "turns": 6
+        }
       }
     },
     "WP3": {
