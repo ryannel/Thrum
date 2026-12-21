@@ -1237,7 +1237,7 @@
         {
           "verdict": "fail",
           "commit": "21a4b90d6ca329d55ef7c296f323dfd407f636fb",
-          "review": ".orchestrate/evidence/SIM-2D/WP13-review.md",
+          "review": ".orchestrate/evidence/SIM-2D/WP13-review-2.md",
           "items": {
             "WP13.1": "pass",
             "WP13.2": "fail",
@@ -1272,6 +1272,34 @@
             "turns": 1
           },
           "at": "2026-12-21T13:38:25Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f9c5f19de1d981166751786da2a848988e7eebed",
+          "review": ".orchestrate/evidence/SIM-2D/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "pass",
+            "WP13.4": "pass",
+            "WP13.5": "pass",
+            "WP13.6": "pass",
+            "WP13.7": "pass"
+          },
+          "summary": "WP13 passes all seven items, completing module `SIM-2D`. Both Must Fixes from the second review\u2014and all eleven Must Fixes from the first review\u2014are verified resolved: `level::Built` is now purely geometric (`piece_span_counts`) while `Level2d::fixed_shapes` derives solid-span identities from the authoritative world `Recipe`, keeping host and late-joining guest digests identical after single-piece replacements and multi-span `Tilemap` reloads; and `Body2d`/`Collider2d` edits across `Entities`, `Query`, and character control `&mut T` parameters preserve the centred-collider, mass, solver-shape, pending-force, and support-waking invariants. An independent 50-second `1920\u00d71080` `mac-metal` T2 `realtime` capture (`2,118` pictures, `0` tap omissions) confirms that the block tower, pushed and carried crates, and shattering/rolling rock field read cleanly as solid rigid bodies with weight on par with Angry Birds' 2D towers.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 38497762,
+            "output": 135460,
+            "turns": 1
+          },
+          "at": "2026-12-21T15:03:34Z"
         }
       ],
       "authorised": {
@@ -1301,6 +1329,13 @@
           "output": 323298,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f9c5f19de1d981166751786da2a848988e7eebed",
+        "review": ".orchestrate/evidence/SIM-2D/WP13-review.md",
+        "checked": "25efb8bfbd8d4c2f2d13b4ba560bdb28bc7b89b3",
+        "at": "2026-12-21T15:03:34Z"
       }
     }
   },

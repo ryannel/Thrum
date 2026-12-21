@@ -820,7 +820,7 @@
     {
       "id": "WP13",
       "name": "A game gives a thing a body, pushes it and reads how hard two things met",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Godot's RigidBody2D and Unity's Rigidbody2D for what a game maker writes: a body is one component on a prefab, a push is one call in a rule, a contact is one event and the step is one name in the scene's rules. Angry Birds' block towers for what a player sees: a stack that stands still, a struck pile that tumbles with weight and comes to rest, and nothing that sinks, creeps or shimmers. One world on every device and every peer, as the reference crowd gives. The systems game's ENGINE-FEEDBACK entry 1 says what one maker wrote by hand.",
       "items": [
         {
@@ -841,7 +841,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.2-check.log (4 bodies2d_match tests incl. late joiner after same-geometry level piece replacement)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
         {
@@ -896,18 +896,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Replacing a level piece desynchronizes a late-joining peer",
-          "item": "WP13.2",
-          "repeat": false
-        },
-        {
-          "name": "Component edits bypass the body and collider invariant",
-          "repeat": true
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     }
   ]
 }
