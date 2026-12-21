@@ -21,7 +21,10 @@
       "output": 2110,
       "turns": 1
     },
-    "at": "2026-12-20T18:58:15Z"
+    "at": "2026-12-20T18:58:15Z",
+    "items_owed": [
+      "WP10"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1271,6 +1274,16 @@
         "at": "2026-12-20T18:55:02Z"
       },
       "ends_stretch": true
+    },
+    "WP10": {
+      "definitions": "1d3bed4ad3ec4517a4ce8cf8b52f62e94e545f64a51d1e1c28a1db17628b85f0",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module AUDIO, up to WP10: write their items in its done-when file. Its plan names them al",
+        "at": "2026-12-21T12:48:14Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1325,11 +1338,15 @@
     {
       "task": "Plan the next work packages of module AUDIO, up to WP9: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-20T18:55:02Z"
+    },
+    {
+      "task": "Plan the next work packages of module AUDIO, up to WP10: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' References: folder hold the answer; write the new items against it. Leave your work uncommitted.",
+      "at": "2026-12-21T12:48:14Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-20T18:55:02Z"
+    "host": "antigravity",
+    "at": "2026-12-21T12:48:14Z"
   },
   "design_history": [
     {
