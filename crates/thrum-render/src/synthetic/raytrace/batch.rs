@@ -12,7 +12,6 @@ use crate::atmosphere::EnvironmentProducts;
 use crate::binding;
 use crate::graph::CompiledPass;
 use crate::runtime::DeviceSite;
-use crate::shaders::wgsl;
 use crate::synthetic::{RenderError, SceneContext};
 
 /// Named GPU pass for probe-volume ray tracing.
@@ -44,7 +43,9 @@ pub(crate) struct RayBatchResult {
     pub distance: f32,
     /// `0` = miss, `1` = front face, `2` = back face.
     pub hit_kind: u32,
-    pub _pad: [u32; 3],
+    pub _pad0: u32,
+    pub _pad1: u32,
+    pub _pad2: u32,
 }
 
 /// Hardware ray-query batch provider backed by `ray_hit_radiance_raw`.
@@ -95,17 +96,8 @@ impl HardwareRayBatch {
             hit_radiance.sun_optical_depth(),
             indirect_wgsl,
         );
-        let source = format!(
-            "{}\n{}\n{}\n{}",
-            HitRadianceProducts::SHADER_ENABLE,
-            environment.shader_source,
-            hit_source,
-            wgsl!("synthetic/raytrace/batch.wgsl"),
-        );
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("ray batch compute"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
+        let module =
+            crate::shaders::compile_ray_batch(device, &environment.shader_source, &hit_source);
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some("ray batch trace"),
             layout: Some(&pipeline_layout),
@@ -182,6 +174,7 @@ impl HardwareRayBatch {
 #[cfg(test)]
 mod layout_tests {
     use super::*;
+    use crate::shaders::wgsl;
     use std::mem::offset_of;
 
     #[test]

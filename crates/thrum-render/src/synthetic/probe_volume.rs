@@ -17,7 +17,7 @@ use crate::graph::{
 };
 use crate::pass_key::{PassKey, PipelineRole};
 use crate::runtime::DeviceSite;
-use crate::shaders::wgsl;
+use crate::shaders::{Shader, wgsl};
 use crate::synthetic::raytrace::{
     HardwareRayBatch, HitRadianceProducts, RayBatchConfig, RayBatchRequest, RayBatchResult,
 };
@@ -414,10 +414,7 @@ impl ProbeVolume {
             bind_group_layouts: &[Some(&gen_layout)],
             immediate_size: 0,
         });
-        let gen_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("probe generate shader"),
-            source: wgpu::ShaderSource::Wgsl(wgsl!("synthetic/probe_volume/generate.wgsl").into()),
-        });
+        let gen_mod = Shader::ProbeVolumeGenerate.compile(device, "probe generate shader");
         let generate_pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(GENERATE_PASS),
             layout: Some(&gen_pl),
@@ -511,10 +508,7 @@ impl ProbeVolume {
             bind_group_layouts: &[Some(&blend_layout)],
             immediate_size: 0,
         });
-        let blend_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("probe blend shader"),
-            source: wgpu::ShaderSource::Wgsl(wgsl!("synthetic/probe_volume/blend.wgsl").into()),
-        });
+        let blend_mod = Shader::ProbeVolumeBlend.compile(device, "probe blend shader");
         let blend_pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(BLEND_PASS),
             layout: Some(&blend_pl),
@@ -580,10 +574,7 @@ impl ProbeVolume {
             bind_group_layouts: &[Some(&write_layout)],
             immediate_size: 0,
         });
-        let write_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("probe write shader"),
-            source: wgpu::ShaderSource::Wgsl(wgsl!("synthetic/probe_volume/write.wgsl").into()),
-        });
+        let write_mod = Shader::ProbeVolumeWrite.compile(device, "probe write shader");
         let write_pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(WRITE_PASS),
             layout: Some(&write_pl),

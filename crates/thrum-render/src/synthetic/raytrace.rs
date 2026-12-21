@@ -15,7 +15,7 @@ use crate::graph::{
 use crate::graph_record::RecordBinding;
 
 pub(super) mod ambient;
-pub(super) mod batch;
+pub(crate) mod batch;
 pub(super) mod hit_radiance;
 pub(super) mod normals;
 pub(super) mod soft;

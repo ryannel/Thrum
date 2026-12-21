@@ -64,9 +64,9 @@ pub mod mesh_rows;
 pub(crate) mod native_witness;
 mod preparation;
 use preparation::material_group;
-mod probe_volume;
+pub(crate) mod probe_volume;
 pub(crate) use probe_volume::Stage as ProbeVolumeStage;
-mod raytrace;
+pub(crate) mod raytrace;
 pub(crate) use raytrace::RetainedRayMeshes;
 pub(crate) use raytrace::ambient::{
     Stage as AmbientStage, shader_source as ambient_visibility_shader,

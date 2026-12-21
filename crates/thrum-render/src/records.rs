@@ -73,6 +73,9 @@ scalar!(f32, Float);
 impl RecordField for Segment {
     const KIND: Option<RecordScalar> = None;
 }
+impl RecordField for crate::synthetic::probe_volume::math::CascadeGpu {
+    const KIND: Option<RecordScalar> = None;
+}
 impl<T: RecordField, const N: usize> RecordField for [T; N] {
     const KIND: Option<RecordScalar> = T::KIND;
 }
@@ -296,6 +299,11 @@ pub fn layouts() -> Vec<RecordLayout> {
         layout!(crate::atmosphere::GroundBandMapping, "GroundBandMapping", region, top_m, border_m, padding),
         layout!(crate::atmosphere::overlay::ChartLighting, "ChartLighting", mode, cloudy, haze, classifications),
         layout!(crate::atmosphere::overlay::ReflectionTags, "ReflectionTags", tags),
+        layout!(crate::synthetic::probe_volume::math::CascadeGpu, "ProbeCascade", origin_cell, spacing, prev_origin_cell, reset),
+        layout!(crate::synthetic::probe_volume::math::ProbeVolumeConfig, "ProbeVolumeConfig", cascades, dims_frame, schedule, params, ray_rot_x, ray_rot_y, ray_rot_z),
+        layout!(crate::synthetic::probe_volume::math::ProbeState, "ProbeState", offset, state),
+        layout!(crate::synthetic::raytrace::batch::RayBatchRequest, "RayBatchRequest", origin, reach, direction, flags),
+        layout!(crate::synthetic::raytrace::batch::RayBatchResult, "RayBatchResult", radiance, distance, hit_kind, _pad0, _pad1, _pad2),
     ]);
     layouts
 }

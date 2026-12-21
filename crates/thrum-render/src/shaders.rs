@@ -706,6 +706,9 @@ shader_catalog! {
     AtmosphereOverlayReflection => crate::atmosphere::overlay::reflection_source();
     AtmosphereGovernedReflection => crate::atmosphere::reflection::governed_cube_source();
     AtmosphereDfg => crate::atmosphere::reflection::dfg_source();
+    ProbeVolumeGenerate => wgsl!("synthetic/probe_volume/generate.wgsl");
+    ProbeVolumeBlend => wgsl!("synthetic/probe_volume/blend.wgsl");
+    ProbeVolumeWrite => wgsl!("synthetic/probe_volume/write.wgsl");
 }
 
 impl Shader {
@@ -800,6 +803,21 @@ pub(crate) fn compile_ray_reflection_view(
         wgsl!("synthetic/raytrace/view_reflection.wgsl"),
     );
     compile(device, "traced reflection view", source.into())
+}
+
+pub(crate) fn compile_ray_batch(
+    device: &impl ShaderDevice,
+    environment_source: &str,
+    hit_radiance_source: &str,
+) -> PipelineInput<wgpu::ShaderModule> {
+    let source = format!(
+        "{}\n{}\n{}\n{}",
+        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        environment_source,
+        hit_radiance_source,
+        wgsl!("synthetic/raytrace/batch.wgsl"),
+    );
+    compile(device, "ray batch compute", source.into())
 }
 
 impl crate::runtime::DeviceSite {
