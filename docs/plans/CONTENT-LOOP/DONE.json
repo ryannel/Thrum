@@ -773,7 +773,7 @@
     {
       "id": "WP26",
       "name": "A model gains lightmap coordinates, texel densities and padded atlases in a step outside the ordinary cook, and a game with none cooks exactly what it did",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The unwrap and packing Unity's and Godot's lightmappers do before a bake: charts that never overlap, texels shared out by surface area, padding that survives the mip chain. The rule above the look: a game that asks for none of it has none of it on its cook's path.",
       "items": [
         {
@@ -793,8 +793,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP26/WP26.1.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP26-review.md"
         },
         {
           "id": "WP26.2",
@@ -814,8 +814,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP26/WP26.2.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP26-review.md"
         }
       ],
       "failed_reviews": 0,

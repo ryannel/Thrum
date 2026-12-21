@@ -1386,7 +1386,31 @@
     },
     "WP26": {
       "definitions": "7be80468263d09d1d4ecbcdd7ba3a6ffd893fd67cb8c6adbe1caf61dfb449e3d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "2cb36e3114d6d57be054e4abf2f6c2f06448cd3a",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass"
+          },
+          "summary": "WP26 passes. `thrum-asset` and `thrum-cook` add an explicit lightmap layout product (`THRLML01`) and layout/mip-filtering API (`request_layout`, `layout_key`, `mip_chain`) that leaves material coordinates byte-for-byte unchanged, allocates disjoint padded regions per instance within 25% of the scene's world-area texel density, filters and isolates charts through their declared mip chains, and keeps the ordinary cook's product bytes, action keys, and scanned inputs untouched. Both item checks, the `thrum-cook` and `thrum-asset` unit and golden suites, a repository-wide caller audit, and an independent CPU edge-case probe passed on this Mac.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 10450901,
+            "output": 132516,
+            "turns": 1
+          },
+          "at": "2026-12-21T12:43:29Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 2 M",
@@ -1413,6 +1437,13 @@
           "output": 69739,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2cb36e3114d6d57be054e4abf2f6c2f06448cd3a",
+        "review": ".orchestrate/evidence/CONTENT-LOOP/WP26-review.md",
+        "checked": "e0d6c282a38b3c5f3a3a57e913e411bbe9ed00cd",
+        "at": "2026-12-21T12:43:29Z"
       }
     }
   },
