@@ -26,7 +26,41 @@
   "work_packages": {
     "WP1": {
       "definitions": "f9fc5bf05311deb9ec392fa05220f9f10886d8489f6bdfe1218779e41d01d752",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ec5627cd370c9be9819ff6273b1771278d9c5e78",
+          "review": ".orchestrate/evidence/LIGHTING/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "occlusion-culling-prepass-layout-with-bounce-alone",
+              "repeat": false
+            }
+          ],
+          "summary": "Work package WP1 fails because of one verified Must Fix defect outside the six items' explicit lists: `PreparedSynthetic::prepare_candidate` (`crates/thrum-render/src/synthetic/preparation.rs:629`) omits `|| bounce` when creating `depth_layout` for `CullMode::Occlusion`, so any occlusion-culled scene with `AmbientOcclusionRequest::Off` and `GlobalIlluminationRequest::Screen` (or `Probes`, which resolves to `Screen`) fails wgpu bind-group layout validation on every frame's depth prepass. Every item's own check, code question, cost record, and independent `1920 \u00d7 1080` visual inspection on `mac-metal` and hardware `chrome-webgpu` passes against the Red Dead Redemption 2 contact-bounce bar.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 36441799,
+            "output": 145826,
+            "turns": 1
+          },
+          "at": "2026-12-21T12:51:30Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Unblock LIGHTING WP1. The builder found that the design's single search (ATMOSPHERE's occlusion gather, taps of at most ",
