@@ -304,7 +304,7 @@ pub(crate) mod apple;
 
 /// Enabled GPU capabilities and identity for one device generation.
 #[cfg_attr(
-    not(target_arch = "wasm32"),
+    all(feature = "creation-counters", target_os = "macos"),
     expect(
         clippy::struct_excessive_bools,
         reason = "device capability flags and forced test-fault switches are independent booleans"
