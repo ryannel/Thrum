@@ -10,7 +10,18 @@ fn river_sheet_height(
     if weight == 0.0 { return raster; }
     var physical = raster + (row.level - datum);
     if !transformed {
-        physical = river_column_level(point, spacing, row);
+        // The near plane clips triangles before any pixel can move an
+        // intersection. Use exactly the raster edge there, and bring the
+        // column correction back over the first half cell. The lens cut
+        // calls this same function.
+        var fade = 1.0;
+        if RIVER_LENS && map.bodies[row.body].layers.x == 2u {
+            let plane = river_near_plane();
+            let clearance = dot(plane, vec4(point.x, raster, point.y, 1.0));
+            fade = smoothstep(0.0, 0.5 * spacing, clearance);
+            if fade == 0.0 { return raster; }
+        }
+        physical = mix(raster, river_column_level(point, spacing, row), fade);
     }
     return mix(raster, physical, weight);
 }

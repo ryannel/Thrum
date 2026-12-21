@@ -9,19 +9,86 @@ impl Mesh {
             let n = direction(std::f32::consts::TAU / 6.0 * i as f32);
             let half = base + rise * 0.49;
             let c = Vec3::new(0.085, 0.055, 0.031);
-            self.point(base + n * r, n, c * 0.63);
-            self.point(half + n * r * 0.67, n, c);
+            // Flare at the roots, then taper through the live crown.
+            let foot = if i % 2 == 0 { 1.34 } else { 1.08 };
+            self.point(base + n * r * foot, n, c * 0.32);
+            self.point(base + rise * 0.08 + n * r * 0.81, n, c * 0.82);
+            self.point(half + n * r * 0.57, n, c);
             self.point(base + rise, n, c * 0.57);
-            let a = s + 3 * i;
-            let b = s + 3 * ((i + 1) % 6);
+            let a = s + 4 * i;
+            let b = s + 4 * ((i + 1) % 6);
             self.quad(a, b, b + 1, a + 1);
-            self.indices.extend([a + 1, b + 1, b + 2]);
+            self.quad(a + 1, b + 1, b + 2, a + 2);
+            self.indices.extend([a + 2, b + 2, b + 3]);
         }
     }
 
-    // Swung fans along the bough, each tapering from a shaded fork to
-    // sunlit growth. Open gaps in the silhouette also break up its shadow
-    // and survive the coarser reflected and cascade views.
+    // Each near crown is instanced across the stand. Build a tapered
+    // branch with two straight sections, then grow sprays from the same
+    // centreline so that the tips never detach in silhouette or shadow.
+    fn bough(&mut self, seed: &mut Seed, base: Vec3, tip: Vec3, side: Vec3, tint: Vec3) {
+        let span = tip.distance(base);
+        let mid = base.lerp(tip, 0.48) - Vec3::Y * span * 0.105;
+        let out = side.cross(Vec3::Y);
+        let up = (out + Vec3::Y).normalize();
+        let wood = Vec3::new(0.048, 0.032, 0.017);
+        let width = span * 0.031;
+        for axis in [side, Vec3::Y] {
+            let a = self.point(base - axis * width, up, wood * 0.6);
+            self.point(base + axis * width, up, wood);
+            self.point(mid + axis * width * 0.64, up, wood);
+            self.point(mid - axis * width * 0.64, up, wood);
+            self.point(tip, up, wood);
+            self.quad(a, a + 1, a + 2, a + 3);
+            self.indices.extend([a + 2, a + 3, a + 4]);
+        }
+
+        // Short upper branches carry fewer shoots.
+        let sprays = if span < 0.5 {
+            6
+        } else if span < 1.0 {
+            12
+        } else {
+            16
+        };
+        for i in 0..sprays {
+            // Alternating shoots emerge from the two sections of the
+            // branch. Their ends turn back toward the sky as they grow.
+            let t = (i as f32 + seed.next()) / sprays as f32;
+            let root = if t < 0.48 {
+                base.lerp(mid, t / 0.48)
+            } else {
+                mid.lerp(tip, (t - 0.48) / 0.52)
+            };
+            let lateral = if i % 2 == 0 { side } else { -side };
+            let length = span * (0.72 - t * 0.39) * seed.between(0.74, 1.1);
+            let growth = lateral * seed.between(0.4, 0.83)
+                + out * 0.42
+                + Vec3::Y * (seed.between(-0.86, 0.05) + 0.13 * t);
+            let normal = (up + lateral * 0.78).normalize();
+            let across = growth.cross(normal).normalize_or_zero() * length;
+            let leaf = tint * seed.between(0.81, 1.28);
+            let fork = root + (growth - Vec3::Y * 0.13) * length * 0.46;
+            let a = self.point(root, up, leaf * 0.48);
+            self.point(fork - across * 0.19, normal, leaf * 0.71);
+            self.point(fork + across * 0.19, normal, leaf);
+            self.indices.extend([a, a + 1, a + 2]);
+            let ends: &[f32] = if length < 0.4 {
+                &[-1., 1.]
+            } else {
+                &[-1., 0., 1.]
+            };
+            for &sign in ends {
+                let end = root
+                    + growth * length * (seed.between(0.95, 1.16) - 0.17 * sign * sign)
+                    + across * sign * seed.between(0.16, 0.37)
+                    + Vec3::Y * length * seed.between(-0.12, 0.16);
+                let b = self.point(end, normal, leaf * seed.between(1.05, 1.45));
+                self.indices.extend([a + 1, a + 2, b]);
+            }
+        }
+    }
+
     pub(super) fn pine(&mut self, seed: &mut Seed, p: Vec3, h: f32, fine: bool) {
         let axis = (Vec3::Y + seed.radial() * seed.between(0.005, 0.058)) * h;
         let width = h * seed.between(0.135, 0.235);
@@ -31,9 +98,8 @@ impl Mesh {
         let crown = Vec3::new(0.036, 0.104, -0.064)
             .lerp(Vec3::new(0.108, 0.145, -0.041), seed.next().powi(3))
             * seed.between(0.71, 1.15);
-        let count = if fine { 80 } else { 40 };
+        let count = if fine { 92 } else { 40 };
         let phase = seed.angle();
-        let fans = if fine { 7 } else { 2 };
         for j in 0..count {
             let unit = (j as f32 + seed.next() * 0.8) / count as f32;
             let pos = root + axis * (exposed + unit * (1.0 - exposed));
@@ -44,15 +110,19 @@ impl Mesh {
             let drop = seed.between(-0.39, 0.19) + unit * 0.54;
             let tint = crown * seed.between(0.57, 1.07) * (0.71 + unit * 0.55);
             let tip = pos + (out + Vec3::Y * drop) * spread;
+            if fine {
+                self.bough(seed, pos, tip, side, tint);
+                continue;
+            }
             let n = (out + Vec3::Y * 0.88).normalize();
             let skirt = width * (0.14 + 0.86 * broad);
-            let fin = skirt * (if fine { 0.24 } else { 0.46 });
+            let fin = skirt * 0.46;
             let mid = pos.lerp(tip, 0.46) - Vec3::Y * spread * 0.125;
             let heel = pos + axis * (0.026 + 0.04 * broad);
             self.triangle([heel, mid - side * fin, tip], n, tint);
             self.triangle([pos, mid + side * fin, tip], n, tint * 0.82);
-            for k in 0..fans {
-                let t = 0.15 + 0.78 * (k as f32 + seed.next()) / fans as f32;
+            for k in 0..2 {
+                let t = 0.15 + 0.78 * (k as f32 + seed.next()) * 0.5;
                 let origin = pos.lerp(tip, t);
                 let lateral = side * if k % 2 == 0 { 1.0 } else { -1.0 };
                 let delta = (lateral * seed.between(0.18, 0.44)
@@ -69,11 +139,6 @@ impl Mesh {
                 self.point(top, normal, leaf);
                 self.point(end, normal, leaf * 1.52);
                 self.indices.extend([a, a + 1, a + 2]);
-                if fine && k % 2 == 1 {
-                    let fork = origin.lerp(end, 0.64);
-                    let twig = fork + (out * 0.19 + lateral * 0.13 - Vec3::Y * 0.28) * skirt;
-                    self.triangle([fork, origin, twig], normal, leaf * 1.12);
-                }
             }
         }
     }
@@ -145,7 +210,7 @@ impl Mesh {
             // Keep the entire crown, including its lean, clear of the
             // walking corridor. On a meander the bank can be well west of
             // the origin, and the crossing reaches both banks.
-            let clearance = 1.42 + 0.28 * tall;
+            let clearance = 1.42 + super::stand::CROWN_REACH * tall;
             if z.abs()
                 < if matches!(site, Site::Valley(_)) {
                     49.

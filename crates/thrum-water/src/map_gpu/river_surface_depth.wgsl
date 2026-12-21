@@ -34,3 +34,9 @@ struct RiverOutput {
     @location(2) reactive: f32,
     @builtin(frag_depth) depth: f32,
 }
+
+// Positive on the visible side of the reverse-Z near plane.
+fn river_near_plane() -> vec4<f32> {
+    let m = view.view_proj;
+    return vec4(m[0].w - m[0].z, m[1].w - m[1].z, m[2].w - m[2].z, m[3].w - m[3].z);
+}

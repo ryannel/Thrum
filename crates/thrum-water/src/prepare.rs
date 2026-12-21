@@ -1423,6 +1423,7 @@ fn pattern_entry(view: &wgpu::TextureView) -> wgpu::BindGroupEntry<'_> {
 }
 
 const UNUSED_UNDERSIDE: &str = "
+    const RIVER_LENS = false;
     fn river_submerged(_pixel: vec2<i32>) -> bool {return false;}
     fn water_underside(input: VertexOut, n: vec3<f32>, v: vec3<f32>, variance: f32, foam: f32) -> vec4<f32> { return vec4(0.0); }
     fn previous_lens_clip(world: vec3<f32>) -> vec3<f32> { return vec3(0.0); }
@@ -1758,7 +1759,7 @@ fn surface_pipelines(
         // A raster triangle's maximum is at a vertex. An analytic river
         // refinement can raise the cut between vertices.
         let ceiling = format!(
-            "const LENS_PLUNGING = {plunging};\nconst USE_LENS_CEILING: bool = {};\nconst FACE_LIMIT: u32 = {}u;\n",
+            "const RIVER_LENS = {has_rivers};\nconst LENS_PLUNGING = {plunging};\nconst USE_LENS_CEILING: bool = {};\nconst FACE_LIMIT: u32 = {}u;\n",
             !has_rivers,
             cut_gpu::FACES
         );
@@ -1970,6 +1971,7 @@ fn shader_source(
             + include_str!("surface_vertex_entry.wgsl")
             + vertex_route
             + include_str!("surface_vertex_geometry.wgsl")
+            + if has_rivers { include_str!("map_gpu/river_lens_vertex.wgsl") } else { "" }
             + "    return VertexOut(clip,world,rest,"
             + vertex_output
             + include_str!("surface_vertex_return.wgsl")
@@ -2068,7 +2070,7 @@ fn shader_source(
             concat!(include_str!("foam/noise.wgsl"), "const FOAM_ENABLED: bool = false;
              fn foam_agitation(_p:vec2<f32>, _current:vec2<f32>, _size:f32, _power:f32)->vec3<f32> {return vec3(0.);}
              fn opposing_foam(_p:vec3<f32>, _level:f32)->vec3<f32> {return vec3(0.);}
-             fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _material:vec3<f32>, _r: SurfaceRow, _dx: vec2<f32>, _dy: vec2<f32>, _d: f32,
+             fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _material:vec4<f32>, _r: SurfaceRow, _dx: vec2<f32>, _dy: vec2<f32>, _d: f32,
                  _face: f32, _incline: f32, _folded: bool, _distant: f32, _grain:ptr<function,vec4<f32>>) -> vec4<f32> { return vec4(0.0); }")
                 .into()
         },

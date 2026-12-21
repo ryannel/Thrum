@@ -28,10 +28,9 @@ So is a reach across a crate boundary through `#[path]`, `include_str!` or a dev
 
 ## Visual reviews
 
-Look at the captures yourself, and say whether you watched motion or sampled stills, at what size, and which build.
-A reviewer that can't play video asks for a frame strip at 10 fps or more over the window in question. Judge each
-defining cue separately: good lighting or speed doesn't make up for failed motion. Cover starts from rest, stops,
-turns and camera cuts, where onset faults hide.
+Review the captures yourself. Watch moving scenes at 1× and judge whether the movement looks natural and correct.
+Video Understanding can inspect the recordings when available. Say what you watched, at what size and on which
+build. If you could only inspect stills, leave motion unassessed.
 
 A timing taken while other agents used the GPU is a tripwire, labelled as taken under load. That is expected, not a
 finding; a figure quoted without its load is.

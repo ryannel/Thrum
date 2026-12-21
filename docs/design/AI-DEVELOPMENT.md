@@ -164,8 +164,9 @@ image quality, and no visual review substitutes for device measurement.
 
 ## Visual review and human steering
 
-Agents can read images, so visual review is part of agent work. The owner steers direction and taste without becoming
-a checkpoint, and a report never pauses building.
+Agents review the visuals themselves. When the scene moves, watch the video and judge whether the animation and
+movement look natural and correct to a player. Stills alone cannot establish that. The owner steers direction and
+taste without becoming a checkpoint, and a report never pauses building.
 
 **Owner decision, 17 November 2026: "Ok let's lower the bar."** Thrum is a game engine, and the aim is the most
 plausible result as fast as possible, not physical accuracy. Rendering and visual work passes when it looks as good
@@ -181,7 +182,7 @@ carries the rules for planners, builders and reviewers.
 | --- | --- | --- |
 | Automated image checks | Every change with visible output: fixed cameras and a short sequence on the named target. Flag NaN, black, clipped, banded and flickering output. Golden captures are regression tripwires against unintended change; a deliberate shader change refreshes them. A comparison with a reference render or a physical model is a diagnostic for output that looks wrong, not a gate. These catch broken output; they don't judge the look. | Yes, for broken output and unintended change |
 | Inspection list | The planner writes each visual work package's inspection list in its done-when file: observable qualities checked in the running game, with the bar set in words by shipped high-end games of the same kind. There are no target images to match. The generator checks its own captures against the list. | Shapes the work package |
-| Evaluator | A clean-context `orchestrate:reviewer` agent inspects frame sequences and contact sheets captured offscreen from the exact build on the named target, judges each item against the list and bar, and records `agent_reviewed`. New rendering work gets the whole list; a fix round is judged on what failed and what the fix touched. | Yes, the work package closes on its pass |
+| Evaluator | A clean-context `orchestrate:reviewer` agent reviews images and motion captured offscreen from the exact build on the named target, judges each item against the list and bar, and records `agent_reviewed`. New rendering work gets the whole list. A fix round covers what failed and what the fix touched. | Yes, the work package closes on its pass |
 | Owner steer | The daily report carries new inspection lists, verdicts and contact sheets. The owner adjusts a bar or overturns a verdict; an overturned verdict becomes a graded example for the evaluator. | Never |
 
 Every later visual work package plans evidence through [T2 capture](../plans/T2-CAPTURE/DESIGN.md): exact submitted engine
