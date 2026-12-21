@@ -656,7 +656,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - TERRAIN's design: Design Ready for Review · [design](TERRAIN/DESIGN.md) · [plan](TERRAIN/PLAN.md)
 - A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome (VEGETATION WP20): In Progress · [plan](VEGETATION/PLAN.md) · [latest review](../../.orchestrate/evidence/VEGETATION/WP20-review.md)
 - ANIMATION's design: Design Ready for Review · [design](ANIMATION/DESIGN.md) · [plan](ANIMATION/PLAN.md)
-- Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome (LIGHTING WP1): In Progress · [plan](LIGHTING/PLAN.md)
+- Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome (LIGHTING WP1): Ready for Review · [plan](LIGHTING/PLAN.md)
 - A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured (DYNAMICS-3D WP1): Not Started · [plan](DYNAMICS-3D/PLAN.md)
 - A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator (DEFORMABLES WP1): Not Started · [plan](DEFORMABLES/PLAN.md)
 - A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits (LIGHT-BAKING WP1): Not Started · [plan](LIGHT-BAKING/PLAN.md)
@@ -765,21 +765,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did (NPC WP4), 14 Dec · review `.orchestrate/evidence/NPC/WP4-review.md` (cleared)
 - Every CPU test the workspace compiles runs before a merge that reaches it: tests behind a Cargo feature run, and a test missing from the inventory fails the check (GATE-TIME WP45), 14 Dec · review `.orchestrate/evidence/GATE-TIME/WP45-review.md` (cleared)
 - `thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does (GAME-SDK WP46), 14 Dec · review `.orchestrate/evidence/GAME-SDK/WP46-review.md` (cleared)
-- A long search reuses the coarse graph, so its cost no longer grows with the size of the level (NAVIGATION WP10), 14 Dec · review `.orchestrate/evidence/NAVIGATION/WP10-review.md` (cleared)
-- The reference bank rewind drops a claim with either keyed draw (NPC WP13), 14 Dec · review `.orchestrate/evidence/NPC/WP13-review.md` (cleared)
-- The match service's launcher and bounds tests run before every merge again, and pass on a busy Mac (MATCH-HOSTING WP8), 14 Dec · review `.orchestrate/evidence/MATCH-HOSTING/WP8-review.md` (cleared)
-- The route pass does only the work its allowance counts, and throws none away (NAVIGATION WP9), 14 Dec · review `.orchestrate/evidence/NAVIGATION/WP9-review.md` (cleared)
-- A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed (ATMOSPHERE WP23), 14 Dec · [review](../../.orchestrate/evidence/ATMOSPHERE/WP23-review.md)
-- The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices (SIM-2D WP7), 14 Dec · review `.orchestrate/evidence/SIM-2D/WP7-review.md` (cleared)
-- The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator (SIM-2D WP6), 14 Dec · review `.orchestrate/evidence/SIM-2D/WP6-review.md` (cleared)
-- Launcher tests wait for their own match service on a busy Mac (MATCH-HOSTING WP9), 14 Dec · review `.orchestrate/evidence/MATCH-HOSTING/WP9-review.md` (cleared)
-- A cook that fails says so, and a changed cooker never serves an old product (CONTENT-LOOP WP12), 14 Dec · review `.orchestrate/evidence/CONTENT-LOOP/WP12-review.md` (cleared)
-- A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused (NAVIGATION WP8), 14 Dec · review `.orchestrate/evidence/NAVIGATION/WP8-review.md` (cleared)
-- Main and mirror views report Sun cascade coverage and texel size before pose selection (SCENE-VIEWS WP5), 14 Dec · review `.orchestrate/evidence/SCENE-VIEWS/WP5-review.md` (cleared)
-- A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check (GATE-TIME WP44), 14 Dec · review `.orchestrate/evidence/GATE-TIME/WP44-review.md` (cleared)
-- A random draw keyed by seed, tick, entity and stream differs when any one of them does (SIM-2D WP5), 14 Dec · review `.orchestrate/evidence/SIM-2D/WP5-review.md` (cleared)
-- The scheduled exact-image test gives the same verdict under load (BASELINE-GUARD WP7), 13 Dec · review `.orchestrate/evidence/BASELINE-GUARD/WP7-review.md` (cleared)
-- The mesh-stage device tests run on main again, with the state they shared found and fixed (MESH-SHADING WP4), 13 Dec · review `.orchestrate/evidence/MESH-SHADING/WP4-review.md` (cleared)
 
 ## All modules
 
@@ -836,7 +821,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 | Design Ready for Review |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | WP1 of 2 · Waiting: Held On Purpose |
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority); CONTENT-LOOP WP24 for WP4 | Done 19 Dec |
-| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17 | WP1 of 17 · In Progress |
+| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17 | WP1 of 17 · Ready for Review |
 | 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; the lead's lifting of the hold for the adapting exposure and the grade (WP4 to WP6); LIGHTING WP2 for WP6 | Waiting: On Dependency, LIGHTING:WP1 |
 | 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking | WP1 of 12 · Not Started |
 | 56 | DEFORMABLES | Ropes, cloth and soft bodies deform, meet the world and pull on what they are tied to | SIM-3D WP3 to start; DYNAMICS-3D WP4 and WP8 to pull on bodies | WP1 of 5 · Not Started |
