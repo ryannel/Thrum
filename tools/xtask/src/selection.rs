@@ -148,6 +148,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "the native-rig tests cook and pose the clearing example's human rig",
     },
     Edge {
+        path: "examples/clearing/assets/walker.thanim",
+        package: "thrum-cli",
+        reader: "the content-report tests inspect the clearing example's rig",
+    },
+    Edge {
         path: "docs/SPRITE-SHEETS.md",
         package: "thrum-cli",
         reader: "the named-commands test checks maker commands in the sprite-sheets guide",

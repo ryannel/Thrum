@@ -12,6 +12,7 @@ Rot3 = "3D: the book teaches no 3D until 3D games are built"
 creation-counters = "counts the GPU objects the renderer creates, for an engine cost proof that shows none are made after the first pictures; the engine's proofs turn it on, not a game maker"
 
 [commands]
+"thrum inspect" = "3D content and cooker inspection: the book teaches no 3D content workflow until 3D games and WP75 device limits are built"
 
 [flags]
 "run --proof-window" = "opens a window for an engine qualification proof; the engine's proof harnesses pass it, not a game maker"
@@ -46,5 +47,8 @@ creation-counters = "counts the GPU objects the renderer creates, for an engine 
 "shot --shot-density" = "lays the interface out at a display density for an engine qualification shot; the engine's proof harnesses pass it, not a game maker"
 "run --pad-script" = "drives a scripted pad for the engine's pad qualification on the Mac"
 "run --pad-trace" = "records what the scripted pad read for the engine's pad qualification"
+"inspect --message-format" = "3D content and cooker inspection: the book teaches no 3D content workflow until 3D games and WP75 device limits are built"
 
 [mcp]
+inspect = "3D content and cooker inspection: the book teaches no 3D content workflow until 3D games and WP75 device limits are built"
+"inspect.path" = "3D content and cooker inspection: the book teaches no 3D content workflow until 3D games and WP75 device limits are built"

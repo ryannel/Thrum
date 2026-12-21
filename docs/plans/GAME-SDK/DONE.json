@@ -2544,7 +2544,7 @@
     {
       "id": "WP120",
       "name": "An agent asks what Thrum can cook and inspect, and tries a model, a rig and a patch of instances from local files with no generator installed",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Godot's import dock and Unity's asset inspector, as text an agent reads: what a file is, what the engine will make of it and why it cannot. A finished model needs no generator, catalogue or network.",
       "items": [
         {
@@ -2552,8 +2552,8 @@
           "statement": "With no device and no network, through the command and through `thrum mcp`: (1) a report lists every kind of source the installed cooker takes, with its version and what it produces, and agrees with the cooker's own list; (2) a local static model, a local rig with a clip and a local list of instances are each inspected: counts, bounds, materials, joints and clips, and the instances' count and extent; (3) a file of a format the cooker does not take is named as unsupported with the formats that are; (4) a model that names a texture which is missing is reported with the missing input's name; (5) after an inspection that failed, the project's sources and cooked store are byte for byte what they were, and the valid files still inspect and cook; (6) the test runs with an empty PATH but for the tool, and no generator, catalogue service or sibling repository is reached. Guard: CPU tests of thrum-cli.",
           "check": "rg -q 'mod content_report;' tools/thrum-cli/tests/it.rs && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^content_report::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP120/README.md"
         }
       ],
       "failed_reviews": 0,

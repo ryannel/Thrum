@@ -29,6 +29,7 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]
        thrum tools
        thrum mcp
        thrum docs [<chapter>|--full]
+       thrum inspect [<file>] [--message-format text|json]
 ";
 
 /// Exact built-in `tools/list` JSON-RPC response line (`core` MCP tools).

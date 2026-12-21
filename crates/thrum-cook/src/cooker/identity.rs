@@ -116,5 +116,20 @@ pub(super) fn action_key(
     COOKER_IDENTITY.key(kind, profile, quality, linear, inputs)
 }
 
+/// Recipe version hash for a cooked product kind, from the cooker's action identity.
+pub(crate) fn recipe_version(kind: ProductKind) -> &'static str {
+    COOKER_IDENTITY.versions.get(kind)
+}
+
+/// Cooked container binary format version.
+pub(crate) const fn container_format() -> u32 {
+    COOKER_IDENTITY.container_format
+}
+
+/// Locked cooker library versions baked into action keys.
+pub(crate) const fn libraries() -> &'static str {
+    COOKER_IDENTITY.libraries
+}
+
 #[cfg(test)]
 mod tests;

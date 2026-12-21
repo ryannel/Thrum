@@ -4272,6 +4272,9 @@ thrum-cli::it	command_table::duplicate_entry_is_refused_at_startup_naming_both	c
 thrum-cli::it	command_table::four_module_folders_are_wired_into_the_table	cpu	workspace	tools/thrum-cli/tests/command_table.rs
 thrum-cli::it	command_table::help_and_tools_list_come_from_the_command_table	cpu	workspace	tools/thrum-cli/tests/command_table.rs
 thrum-cli::it	command_table::module_in_its_own_folder_adds_cli_command_and_mcp_tool	cpu	workspace	tools/thrum-cli/tests/command_table.rs
+thrum-cli::it	content_report::capability_report_matches_cooker_list_via_cli_and_mcp_with_empty_path	cpu	workspace	tools/thrum-cli/tests/content_report.rs
+thrum-cli::it	content_report::local_model_rig_and_instances_inspect_via_cli_and_mcp_with_empty_path	cpu	workspace	tools/thrum-cli/tests/content_report.rs
+thrum-cli::it	content_report::unsupported_format_and_missing_texture_fail_cleanly_leaving_project_and_store_unchanged	cpu	workspace	tools/thrum-cli/tests/content_report.rs
 thrum-cli::it	export_guards::dev_feature_refused	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
 thrum-cli::it	export_guards::exported_game	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
 thrum-cli::it	export_guards::failing_rules_check_refused	cpu	workspace	tools/thrum-cli/tests/export_guards.rs

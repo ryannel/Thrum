@@ -9,6 +9,7 @@ pub(crate) enum Action {
     Tools,
     Mcp,
     Docs(Option<String>),
+    Inspect(crate::inspect::InspectCommand),
     Trace(Vec<String>),
     New { folder: PathBuf, template: String },
     Game(GameCommand),
@@ -76,6 +77,43 @@ fn docs(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
         }
         (Some(other), None) | (_, Some(other)) => Err(format!("unexpected argument {other}")),
     }
+}
+
+/// `thrum inspect [<file>] [--message-format text|json]`.
+fn inspect(
+    table: &CommandTable,
+    mut input: impl Iterator<Item = String>,
+) -> Result<Action, String> {
+    let mut path = None;
+    let mut json = false;
+    while let Some(option) = input.next() {
+        if matches!(option.as_str(), "--help" | "-h") {
+            return Ok(Action::Help);
+        }
+        if option.starts_with("--") {
+            table.check_cli_flag("inspect", &option)?;
+            let format = if let Some(value) = option.strip_prefix("--message-format=") {
+                value.to_owned()
+            } else if option == "--message-format" {
+                argument(&mut input, "--message-format")?
+            } else {
+                return Err(format!("unexpected argument {option}"));
+            };
+            match format.as_str() {
+                "json" => json = true,
+                "text" => json = false,
+                other => return Err(format!("unknown message format {other} (use text or json)")),
+            }
+        } else if path.is_none() {
+            path = Some(PathBuf::from(option));
+        } else {
+            return Err(format!("unexpected argument {option}"));
+        }
+    }
+    Ok(Action::Inspect(crate::inspect::InspectCommand {
+        path,
+        json,
+    }))
 }
 
 fn export(table: &CommandTable, mut input: impl Iterator<Item = String>) -> Result<Action, String> {
@@ -196,6 +234,7 @@ pub(crate) fn parse(
                         return Ok(Action::Trace(args));
                     }
                     CliRun::Builtin(BuiltinCli::Docs) => return docs(input),
+                    CliRun::Builtin(BuiltinCli::Inspect) => return inspect(table, input),
                     CliRun::Builtin(BuiltinCli::Mcp) => {
                         return match input.next().as_deref() {
                             None => Ok(Action::Mcp),

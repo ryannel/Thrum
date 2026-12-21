@@ -15,6 +15,7 @@ mod catalog;
 pub mod command_table;
 pub mod dev_link;
 mod export;
+mod inspect;
 mod launch;
 mod mcp;
 mod metadata;
@@ -205,6 +206,9 @@ pub fn entry_with_table(
         Action::Docs(what) => book::print(what.as_deref())
             .map(|()| ExitCode::SUCCESS)
             .map_err(Into::into),
+        Action::Inspect(command) => std::env::current_dir()
+            .map_err(Into::into)
+            .map(|directory| inspect::run_cli(&directory, &command, stdout, stderr)),
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| mcp::serve(&table, &directory, environment))

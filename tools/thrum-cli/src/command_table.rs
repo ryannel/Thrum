@@ -113,6 +113,7 @@ pub(crate) enum BuiltinCli {
     Tools,
     Mcp,
     Docs,
+    Inspect,
     Help,
 }
 
@@ -549,6 +550,16 @@ fn builtin_entries() -> Vec<CommandEntry> {
                 &[(6, "thrum check [--message-format text|json]")],
             ),
             take_mcp("check"),
+        ),
+        CommandEntry::both(
+            "inspect",
+            CliEntry::builtin(
+                BuiltinCli::Inspect,
+                &["--message-format"],
+                &[],
+                &[(13, "thrum inspect [<file>] [--message-format text|json]")],
+            ),
+            take_mcp("inspect"),
         ),
         CommandEntry::cli(
             "shot",

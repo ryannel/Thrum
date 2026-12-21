@@ -43,6 +43,11 @@ const TOOLS: &[Tool] = &[
         &[],
     ),
     (
+        "inspect",
+        "Report what the installed cooker can cook and inspect, or inspect one local model, animation rig or instance list file without modifying the project.",
+        &[("path", "string", false)],
+    ),
+    (
         "status",
         "Read the current committed tick, game tick and pause state.",
         &[],

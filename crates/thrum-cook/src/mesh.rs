@@ -72,6 +72,171 @@ pub(crate) fn cook(path: &Path) -> Result<Vec<u8>, CookError> {
     Ok(build(primitives))
 }
 
+/// Inspect a glTF or GLB static model without writing any files.
+pub(crate) fn inspect(
+    path: &Path,
+) -> Result<crate::inspect::MeshInspection, crate::inspect::InspectError> {
+    use crate::inspect::{
+        Bounds3, InspectError, MaterialSummary, MeshInspection, MissingInput, check_relative_input,
+    };
+
+    let document = gltf::Gltf::open(path).map_err(|error| InspectError::InvalidSource {
+        path: path.to_path_buf(),
+        reason: error.to_string(),
+    })?;
+
+    let base_dir = path.parent().unwrap_or_else(|| Path::new(""));
+    let mut missing = Vec::new();
+
+    for buffer in document.buffers() {
+        if let gltf::buffer::Source::Uri(uri) = buffer.source()
+            && !uri.starts_with("data:")
+            && !check_relative_input(base_dir, uri)
+        {
+            let entry = MissingInput {
+                kind: "buffer".into(),
+                path: uri.to_owned(),
+            };
+            if !missing.contains(&entry) {
+                missing.push(entry);
+            }
+        }
+    }
+
+    for image in document.images() {
+        if let gltf::image::Source::Uri { uri, .. } = image.source()
+            && !uri.starts_with("data:")
+            && !check_relative_input(base_dir, uri)
+        {
+            let entry = MissingInput {
+                kind: "texture".into(),
+                path: uri.to_owned(),
+            };
+            if !missing.contains(&entry) {
+                missing.push(entry);
+            }
+        }
+    }
+
+    if !missing.is_empty() {
+        return Err(InspectError::MissingInputs {
+            path: path.to_path_buf(),
+            missing,
+        });
+    }
+
+    let buffers =
+        gltf::import_buffers(&document, path.parent(), document.blob.clone()).map_err(|error| {
+            InspectError::InvalidSource {
+                path: path.to_path_buf(),
+                reason: error.to_string(),
+            }
+        })?;
+
+    let scene = document
+        .default_scene()
+        .or_else(|| document.scenes().next());
+    let mut primitives = Vec::new();
+    let mut node_count = 0usize;
+    let mut mesh_count = 0usize;
+    if let Some(scene) = scene {
+        for node in scene.nodes() {
+            count_nodes(&node, &mut node_count, &mut mesh_count);
+            gather(&node, IDENTITY, &buffers, &mut primitives).map_err(|error| {
+                InspectError::InvalidSource {
+                    path: path.to_path_buf(),
+                    reason: error.to_string(),
+                }
+            })?;
+        }
+    }
+
+    if primitives.is_empty() {
+        return Err(InspectError::InvalidSource {
+            path: path.to_path_buf(),
+            reason: "no triangle primitives".into(),
+        });
+    }
+
+    let primitive_count = primitives.len();
+    let vertex_count: usize = primitives.iter().map(|(verts, _)| verts.len()).sum();
+    let triangle_count: usize = primitives
+        .iter()
+        .map(|(_, indices)| indices.len() / 3)
+        .sum();
+    let bounds = Bounds3::from_points(
+        primitives
+            .iter()
+            .flat_map(|(verts, _)| verts.iter().map(|v| v.position)),
+    )
+    .ok_or_else(|| InspectError::InvalidSource {
+        path: path.to_path_buf(),
+        reason: "mesh has no vertices".into(),
+    })?;
+
+    let materials: Vec<MaterialSummary> = document
+        .materials()
+        .enumerate()
+        .map(|(index, material)| {
+            let name = material
+                .name()
+                .map_or_else(|| format!("material_{index}"), ToOwned::to_owned);
+            let mut textures = Vec::new();
+            let mut record_texture = |texture: gltf::Texture<'_>| {
+                let label = match texture.source().source() {
+                    gltf::image::Source::Uri { uri, .. } => uri.to_owned(),
+                    gltf::image::Source::View { .. } => "embedded".to_owned(),
+                };
+                if !textures.contains(&label) {
+                    textures.push(label);
+                }
+            };
+            let pbr = material.pbr_metallic_roughness();
+            if let Some(info) = pbr.base_color_texture() {
+                record_texture(info.texture());
+            }
+            if let Some(info) = pbr.metallic_roughness_texture() {
+                record_texture(info.texture());
+            }
+            if let Some(info) = material.normal_texture() {
+                record_texture(info.texture());
+            }
+            if let Some(info) = material.occlusion_texture() {
+                record_texture(info.texture());
+            }
+            if let Some(info) = material.emissive_texture() {
+                record_texture(info.texture());
+            }
+            MaterialSummary {
+                index,
+                name,
+                textures,
+            }
+        })
+        .collect();
+
+    Ok(MeshInspection {
+        node_count,
+        mesh_count,
+        primitive_count,
+        vertex_count,
+        triangle_count,
+        bounds,
+        material_count: materials.len(),
+        materials,
+    })
+}
+
+fn count_nodes(node: &gltf::Node<'_>, nodes: &mut usize, meshes: &mut usize) {
+    *nodes += 1;
+    if node.mesh().is_some() {
+        *meshes += 1;
+    }
+    for child in node.children() {
+        count_nodes(&child, nodes, meshes);
+    }
+}
+
 type Matrix = [[f32; 4]; 4];
 const IDENTITY: Matrix = [
     [1.0, 0.0, 0.0, 0.0],

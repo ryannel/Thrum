@@ -294,6 +294,7 @@ impl<'a> Session<'a> {
                 return Ok(json!({"stopped": stopped}));
             }
             "check" => return Ok(self.check()),
+            "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
             "log" => return Ok(json!({"errors": std::mem::take(&mut self.errors)})),
             "events" => {
                 let until = Instant::now()

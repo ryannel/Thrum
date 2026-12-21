@@ -1,5 +1,5 @@
 //! Authoring import for an explicit palette-order in-place rig.
-use std::f32::consts::FRAC_PI_2;
+use std::{f32::consts::FRAC_PI_2, path::Path};
 
 use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
@@ -318,6 +318,55 @@ fn skeleton_header(bytes: &[u8]) -> Result<(Vec<SourceJoint>, AxisConversion), C
         .map_err(|error| CookError::Source(format!("animation: {error}")))?;
     let axis = AxisConversion::parse(source.up_axis.as_deref(), source.handedness.as_deref())?;
     Ok((source.joints, axis))
+}
+
+/// Inspect a `.thanim` rig and its clip without writing any files.
+pub(crate) fn inspect(
+    path: &Path,
+) -> Result<crate::inspect::RigInspection, crate::inspect::InspectError> {
+    use crate::inspect::{Bounds3, ClipSummary, InspectError, RigInspection};
+
+    let bytes = std::fs::read(path).map_err(|source| InspectError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    // Run the cooker's own in-memory validation so inspection and cooking agree.
+    cook(&bytes).map_err(|error| InspectError::InvalidSource {
+        path: path.to_path_buf(),
+        reason: error.to_string(),
+    })?;
+    let source: Source =
+        serde_json::from_slice(&bytes).map_err(|error| InspectError::InvalidSource {
+            path: path.to_path_buf(),
+            reason: format!("animation: {error}"),
+        })?;
+    let bounds =
+        Bounds3::from_points(source.vertices.iter().map(|v| v.position)).ok_or_else(|| {
+            InspectError::InvalidSource {
+                path: path.to_path_buf(),
+                reason: "animation: rig has no vertices".into(),
+            }
+        })?;
+    let clip_name = path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("clip")
+        .to_owned();
+    let clips = vec![ClipSummary {
+        name: clip_name,
+        duration_seconds: source.duration,
+        frame_count: source.poses.len(),
+    }];
+    Ok(RigInspection {
+        convention: source.convention,
+        joint_count: source.joints.len(),
+        joints: source.joints.into_iter().map(|joint| joint.name).collect(),
+        vertex_count: source.vertices.len(),
+        triangle_count: source.triangles.len(),
+        bounds,
+        clip_count: clips.len(),
+        clips,
+    })
 }
 
 fn joints(source: &[SourceJoint], axis: AxisConversion) -> Result<Vec<Joint>, CookError> {

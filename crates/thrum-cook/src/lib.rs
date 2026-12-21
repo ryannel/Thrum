@@ -18,6 +18,7 @@ mod cas;
 mod cooker;
 pub mod demo;
 mod font;
+pub mod inspect;
 pub mod lightmap;
 mod locomotion;
 mod mesh;
@@ -38,7 +39,10 @@ use std::fmt;
 pub use animation::AnimationCookReport;
 pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability};
-pub use cooker::{CookConfig, CookReport, Cooker};
+pub use cooker::{
+    CookConfig, CookReport, Cooker, CookerCapabilities, ProductSpec, SourceSpec,
+    capabilities as cooker_capabilities, classify_source, supported_sources,
+};
 pub use nav::{NavCookReport, cook_nav, cook_nav_reaching};
 pub use server::{AllowedOrigins, DevServer, Publications};
 pub use stat_cache::{RACY_WINDOW_NS, ScanCounts, StatCache};
