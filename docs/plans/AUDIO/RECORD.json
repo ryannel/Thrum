@@ -1201,6 +1201,33 @@
         "by": "plan",
         "task": "Plan the next work packages of module AUDIO, up to WP9: write their items in its done-when file. Its plan names them alr",
         "at": "2026-12-20T18:55:02Z"
+      },
+      "ready_for_review": {
+        "commit": "f876a73657346575a6f016de6da1ae1972fbf8ed",
+        "checked": "f876a73657346575a6f016de6da1ae1972fbf8ed",
+        "at": "2026-12-21T12:10:02Z",
+        "reused": [
+          "WP8.1",
+          "WP8.2",
+          "WP8.3"
+        ],
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 2575502,
+          "output": 16748,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 2575502,
+          "output": 16748,
+          "turns": 1
+        }
       }
     },
     "WP9": {
