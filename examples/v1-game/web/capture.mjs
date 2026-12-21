@@ -133,7 +133,7 @@ async function runCapture() {
     preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time,
     placed_origin: query.get('cloud-store') ?? undefined, placement: view.placement,
   } : undefined;
-  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather), forest || scene === 'vegetation');
+  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather), forest || scene === 'vegetation', mode === 'fixed');
   if (detailedRecord || view?.pass_timings === true) {
     game.enable_exit_frame_timings();
     if (frameCost) game.observe_frame_cost();

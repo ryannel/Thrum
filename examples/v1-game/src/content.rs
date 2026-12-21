@@ -266,13 +266,6 @@ pub fn selected_setup() -> Result<crate::GameSetup, String> {
     selected_setup_with_route(None)
 }
 
-#[cfg_attr(
-    feature = "proving",
-    expect(
-        clippy::needless_update,
-        reason = "the shipping build takes defaults for proving-only selections"
-    )
-)]
 pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::GameSetup, String> {
     let scene = launch_value("THRUM_SCENE");
     #[cfg(feature = "proving")]

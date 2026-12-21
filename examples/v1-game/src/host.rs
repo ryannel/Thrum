@@ -172,6 +172,9 @@ pub struct GameSetup {
     /// some mirrored, instead of boxes. Also selects meshes for valley entities. Occlusion uses
     /// the same mesh buckets with a class-matched depth prepass.
     pub field_meshes: bool,
+    /// Commit every due tick in one inline drive up to the clock's per-call cap,
+    /// clearing the real-time tick-work slice for synthetic fixed-step capture.
+    pub fixed_capture: bool,
 }
 
 impl GameSetup {
@@ -240,6 +243,7 @@ impl Default for GameSetup {
             #[cfg(feature = "proving")]
             route_scale_props: false,
             field_meshes: false,
+            fixed_capture: false,
         }
     }
 }

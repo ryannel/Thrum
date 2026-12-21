@@ -191,6 +191,12 @@ impl<G: WorldGame> ClockedWorld<G> {
         self
     }
 
+    /// Remove any elapsed tick-work slice so every due tick admitted in one drive
+    /// commits within the clock's per-call tick cap regardless of wall time.
+    pub fn clear_tick_work_slice(&mut self) {
+        self.tick_work_slice = None;
+    }
+
     /// Inspect the owned game without transferring clock authority.
     pub fn game(&self) -> &G {
         &self.game

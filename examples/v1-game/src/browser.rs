@@ -803,10 +803,15 @@ pub async fn create_route_game(
     haze: Option<String>,
     capture_weather: Option<String>,
     forest: Option<bool>,
+    fixed_capture: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
     #[cfg(not(feature = "proving"))]
-    if diagnostic_clouds == Some(true) || haze.is_some() || capture_weather.is_some() {
+    if diagnostic_clouds == Some(true)
+        || haze.is_some()
+        || capture_weather.is_some()
+        || fixed_capture == Some(true)
+    {
         return Err(js_error("diagnostic scenes require the proving build"));
     }
     let (extent, overlay) = crate::CameraRoute::declared(&route).map_err(js_error)?;
@@ -898,6 +903,7 @@ pub async fn create_route_game(
             test_bank: haze.as_deref() == Some(crate::host::scene_source::test_bank::SELECTION),
             camera_culling: valley_culling(culling.as_deref(), true)?,
             field_meshes: meshes.unwrap_or(false),
+            fixed_capture: fixed_capture.unwrap_or(false),
             cooked_mesh_rows: (exit || meshes.unwrap_or(false)).into(),
             ..crate::GameSetup::default()
         },

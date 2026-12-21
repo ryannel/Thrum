@@ -433,6 +433,9 @@ impl WorldDriver {
         rain: Option<crate::rain::ValleyRain>,
     ) -> Result<Self, String> {
         let mut driver = Self::create_for_setup(setup, clouds)?;
+        if setup.fixed_capture {
+            driver.enable_fixed_capture();
+        }
         let game = driver.world.game_mut();
         game.weather_edits = weather_edits;
         #[cfg(feature = "proving")]
@@ -497,6 +500,12 @@ impl WorldDriver {
         #[cfg(any(target_arch = "wasm32", target_os = "ios"))]
         let world = world.with_tick_work_slice(Duration::from_millis(2));
         Ok(Self { world })
+    }
+
+    /// Commit every due tick in one inline drive up to the clock's per-call cap,
+    /// clearing any elapsed tick-work slice used for interactive callbacks.
+    pub(super) fn enable_fixed_capture(&mut self) {
+        self.world.clear_tick_work_slice();
     }
 
     pub(super) fn presentation_alpha_at(&self, lead: Duration) -> f32 {

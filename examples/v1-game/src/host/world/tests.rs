@@ -114,6 +114,82 @@ fn exhausted_sequence_refuses_before_admitting_input_and_keeps_the_tick_queued()
 }
 
 #[test]
+fn fixed_capture_commits_due_ticks_despite_zero_work_slice() {
+    let mut sliced = WorldDriver::new(
+        crate::scene::GameContent::Grid,
+        crate::scene::RouteOverlay::Off,
+    )
+    .expect("sliced fixture world");
+    sliced.world = sliced.world.with_tick_work_slice(Duration::ZERO);
+
+    let mut fixed = WorldDriver::new(
+        crate::scene::GameContent::Grid,
+        crate::scene::RouteOverlay::Off,
+    )
+    .expect("fixed-capture fixture world");
+    fixed.world = fixed.world.with_tick_work_slice(Duration::ZERO);
+    fixed.enable_fixed_capture();
+
+    // Advance one tick so the next step to 50 ms (exact 3/60 s) makes two ticks
+    // fall due with zero sub-tick remainder.
+    let first_at = Duration::from_millis(17);
+    let sliced_first = sliced.advance(first_at).expect("sliced first tick");
+    let fixed_first = fixed.advance(first_at).expect("fixed first tick");
+    assert_eq!(
+        (
+            sliced_first.tick,
+            sliced_first.completed_ticks,
+            sliced_first.queued_ticks
+        ),
+        (1, 1, 0)
+    );
+    assert_eq!(
+        (
+            fixed_first.tick,
+            fixed_first.completed_ticks,
+            fixed_first.queued_ticks
+        ),
+        (1, 1, 0)
+    );
+
+    let boundary = Duration::from_millis(50);
+    let sliced_boundary = sliced.advance(boundary).expect("sliced boundary drive");
+    let fixed_boundary = fixed.advance(boundary).expect("fixed boundary drive");
+
+    assert_eq!(
+        (
+            sliced_boundary.tick,
+            sliced_boundary.completed_ticks,
+            sliced_boundary.queued_ticks
+        ),
+        (2, 1, 1)
+    );
+    assert_eq!(sliced.presentation_alpha_at(Duration::ZERO), 1.0);
+    assert!(!sliced.is_interpolating());
+
+    assert_eq!(
+        (
+            fixed_boundary.tick,
+            fixed_boundary.completed_ticks,
+            fixed_boundary.queued_ticks
+        ),
+        (3, 2, 0)
+    );
+    assert_eq!(fixed.presentation_alpha_at(Duration::ZERO), 0.0);
+    assert!(fixed.is_interpolating());
+
+    // The clock's deterministic 4-tick per-call cap still applies to fixed capture.
+    let capped = fixed
+        .advance(Duration::from_millis(150))
+        .expect("fixed 4-tick cap");
+    assert_eq!(
+        (capped.tick, capped.completed_ticks, capped.queued_ticks),
+        (7, 4, 2)
+    );
+    assert_eq!(fixed.presentation_alpha_at(Duration::ZERO), 1.0);
+}
+
+#[test]
 fn inline_overload_reports_once_and_drains_over_display_drives() {
     let mut lifecycle = WorldLifecyclePolicy::default();
     let mut driver = WorldDriver::new(
