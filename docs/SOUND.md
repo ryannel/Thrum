@@ -41,6 +41,27 @@ On Chrome pass a `rooms` object with optional `delayFrames`, `speed` and `send` 
 Forward the game-side result with `setRoomPath(emitter, kind, length)` before updating. Kinds
 are `direct`, `opening`, `occluded` and `unknown`. Length is the full route in placement units.
 
+### Follow a moving pass in stereo or on headphones
+
+In the Mac listening room, enter `stereo` or `headphones` to choose the output mode, then enter
+`front` or `rear` to sweep the motor left to right past the listener in front (`z = -2`) or behind
+(`z = +2`) with radial Doppler enabled. Enter `turn` to turn the listener 180° (swapping left with
+right and front with rear) and `park` to stop the loop.
+
+For a game, opt in with `Config.spatial = Some(SpatialConfig::default())`. Declare headphone support
+at setup via `SpatialConfig.headphones` (`HeadphoneSupport::Available` or
+`HeadphoneSupport::Unavailable`); requesting `SpatialMode::Headphones` when unavailable falls back
+to ordinary stereo and reports the reason through `Handle::headphone_fallback`. Supply the selected
+listener's forward vector with `Handle::set_listener_oriented`, `Handle::select_listener`, or
+`Handle::update_listener_view` (a second view makes no update). Mark discontinuities with
+`Handle::teleport_emitter` or `Handle::teleport_listener`, and call `Handle::update_with_dt` once
+per game update to apply radial Doppler. On headphones each placed emitter uses a four-tap short-HRTF
+per ear (up to 24 frames of interaural delay, head-shadow low-pass on the far ear, and a front/rear
+outer-ear notch at 8 kHz in front, 6 kHz at centre and 4.8 kHz behind) with 32 frames of history per
+emitter slot and linear cross-fades over `ramp_frames`. On Chrome pass a `spatial` object (`mode`,
+`headphones`, `soundSpeed`) to `AudioHandle.create` and use `setListenerOriented`, `selectListener`,
+`teleportEmitter`, `setSpatialMode`, and `updateWithDt`.
+
 ### Chrome listening room
 
 On Chrome, build the mixer and serve the checkout over loopback.

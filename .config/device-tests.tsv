@@ -418,6 +418,13 @@ thrum-audio::it	output_found::running_output_and_retry_rate_limit_and_healthy_ro
 thrum-audio::it	output_open::failed_open_preserves_the_handle_and_starts_no_epoch	cpu	workspace	crates/thrum-audio/tests/output_open.rs
 thrum-audio::it	output_open::loss_closes_once_and_reopen_restores_current_emitter_and_music	cpu	workspace	crates/thrum-audio/tests/output_open.rs
 thrum-audio::it	output_open::open_during_pending_loss_does_not_restart_a_suspended_output	cpu	workspace	crates/thrum-audio/tests/output_open.rs
+thrum-audio::it	passes::continuity_bypass_preserves_reference_digest	cpu	workspace	crates/thrum-audio/tests/passes.rs
+thrum-audio::it	passes::continuity_fallback_to_stereo_matches_bit_for_bit	cpu	workspace	crates/thrum-audio/tests/passes.rs
+thrum-audio::it	passes::continuity_split_pulls_epoch_clear_and_zero_heap	cpu	workspace	crates/thrum-audio/tests/passes.rs
+thrum-audio::it	passes::continuity_warmed_pass_costs_and_zero_heap	cpu	workspace	crates/thrum-audio/tests/passes.rs
+thrum-audio::it	passes::direction_distance_curve_in_both_modes	cpu	workspace	crates/thrum-audio/tests/passes.rs
+thrum-audio::it	passes::direction_matched_front_and_rear_passes_and_half_turn	cpu	workspace	crates/thrum-audio/tests/passes.rs
+thrum-audio::it	passes::pitch_doppler_and_discontinuities_in_both_modes	cpu	workspace	crates/thrum-audio/tests/passes.rs
 thrum-audio::it	place::distance_and_constant_pan_power	cpu	workspace	crates/thrum-audio/tests/place.rs
 thrum-audio::it	place::nonfinite_place_and_listener_keep_valid_state	cpu	workspace	crates/thrum-audio/tests/place.rs
 thrum-audio::it	place::placed_stereo_combines_channels_and_turning_swaps_them	cpu	workspace	crates/thrum-audio/tests/place.rs

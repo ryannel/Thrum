@@ -23,6 +23,11 @@ mod web;
 pub use buses::{Bus, Buses, Ducking};
 pub use handle::Handle;
 pub use mix::Mix;
+pub use spatial::{
+    DEFAULT_FORWARD, HEADPHONE_HISTORY_FRAMES, HEADPHONE_TAPS_PER_EAR, HeadphoneFallback,
+    HeadphoneSupport, HeadphoneUnavailable, MAX_ITD_FRAMES, PINNA_ALPHA, PINNA_CENTER_LAG,
+    PINNA_FRONT_LAG, PINNA_REAR_LAG, SpatialConfig, SpatialMode,
+};
 pub use types::{
     Config, EmitterId, Error, Fate, Listener, MusicId, Outcome, Place, Play, PlayNumber, Record,
     SoundId, VoiceSettings, Volumes,

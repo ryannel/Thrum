@@ -15,6 +15,7 @@ mod music;
 mod music_replace;
 mod output_found;
 mod output_open;
+mod passes;
 mod place;
 mod record;
 mod rooms;

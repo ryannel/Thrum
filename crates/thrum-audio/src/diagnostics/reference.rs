@@ -248,7 +248,10 @@ impl ReferenceRun {
             }
             Step::End(slot) => Command::State(0, StateChange::Emitter(slot, None, None)),
             Step::Stop(number) => Command::Stop(PlayNumber(number)),
-            Step::Listener(listener) => Command::State(0, StateChange::Listener(listener)),
+            Step::Listener(listener) => Command::State(
+                0,
+                StateChange::Listener(listener, crate::DEFAULT_FORWARD, crate::SpatialMode::Stereo),
+            ),
             Step::Volumes(volumes) => {
                 Command::State(0, StateChange::Volumes(volumes, crate::Buses::default()))
             }

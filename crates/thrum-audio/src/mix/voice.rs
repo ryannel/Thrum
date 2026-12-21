@@ -1,5 +1,6 @@
 use crate::{
-    Config, Listener, Outcome, PlayNumber, SoundId, VoiceSettings, samples::Lease, spatial,
+    Config, Listener, Outcome, Place, PlayNumber, SoundId, SpatialMode, VoiceSettings,
+    samples::Lease, spatial,
 };
 
 pub(super) enum Route {
@@ -26,6 +27,7 @@ pub(super) struct Voice {
     held: bool,
     outgoing: bool,
     released_sample: Option<f32>,
+    released_stereo: Option<[f32; 2]>,
 }
 
 impl Voice {
@@ -44,10 +46,11 @@ impl Voice {
         samples: Lease,
         settings: VoiceSettings,
         listener: Listener,
+        mode: SpatialMode,
         outcome: Option<Outcome>,
         emitter: Option<u64>,
     ) -> Self {
-        let targets = spatial::gains(settings, listener);
+        let targets = target_gains(settings, listener, mode, emitter.is_some());
         let gains = if emitter.is_some() { [0.0; 2] } else { targets };
         Self {
             sound,
@@ -71,26 +74,32 @@ impl Voice {
             held: false,
             outgoing: false,
             released_sample: None,
+            released_stereo: None,
         }
+    }
+
+    pub(super) fn place(&self) -> Option<Place> {
+        self.settings.place
     }
 
     pub(super) fn loudness(&self, listener: Listener) -> f32 {
         spatial::loudness(self.settings, listener).unwrap_or_default()
     }
 
-    pub(super) fn retarget(&mut self, listener: Listener) {
-        self.targets = spatial::gains(self.settings, listener);
+    pub(super) fn retarget(&mut self, listener: Listener, mode: SpatialMode) {
+        self.targets = target_gains(self.settings, listener, mode, self.emitter.is_some());
     }
 
     pub(super) fn set(
         &mut self,
         settings: VoiceSettings,
         listener: Listener,
+        mode: SpatialMode,
         held: bool,
         ramp: u32,
     ) {
         self.settings = settings;
-        self.retarget(listener);
+        self.retarget(listener, mode);
         if held != self.held {
             if !held && !self.audible() {
                 // Apply changes made in silence before the release fades in at the saved phase.
@@ -146,6 +155,7 @@ impl Voice {
         config: Config,
         sums: &mut crate::buses::Sums,
         room: Option<(&mut super::rooms::Rooms, usize)>,
+        headphones: Option<(&mut super::headphones::Headphones, usize)>,
     ) -> bool {
         let frame = if matches!(self.route, Route::Speech) {
             sums.speaking |= self.audible();
@@ -180,20 +190,38 @@ impl Voice {
                     )
                 });
             }
-            let samples = [left, right];
-            for (channel, output) in frame.iter_mut().enumerate() {
-                let gain = self.gains[channel];
-                let dry = self.dry[channel];
-                let sample = if let Some(filtered) = self.released_sample {
-                    filtered * gain
-                } else if clip.channels == 1 || dry == gain {
-                    samples[channel] * gain
-                } else if dry == 0.0 {
-                    mono * gain
-                } else {
-                    samples[channel] * dry + mono * (gain - dry)
-                };
-                *output += sample * self.envelope.value;
+            if let Some((hp, index)) = headphones
+                && self.settings.place.is_some()
+            {
+                let input = self
+                    .released_sample
+                    .unwrap_or_else(|| f32::midpoint(left, right));
+                let stereo = hp.process(index, input, self.gains[0], 1.0, config.ramp_frames);
+                self.released_stereo = Some(stereo);
+                frame[0] += stereo[0] * self.envelope.value;
+                frame[1] += stereo[1] * self.envelope.value;
+            } else if self.outgoing
+                && let Some(stereo) = self.released_stereo
+            {
+                frame[0] += stereo[0] * self.envelope.value;
+                frame[1] += stereo[1] * self.envelope.value;
+            } else {
+                self.released_stereo = None;
+                let samples = [left, right];
+                for (channel, output) in frame.iter_mut().enumerate() {
+                    let gain = self.gains[channel];
+                    let dry = self.dry[channel];
+                    let sample = if let Some(filtered) = self.released_sample {
+                        filtered * gain
+                    } else if clip.channels == 1 || dry == gain {
+                        samples[channel] * gain
+                    } else if dry == 0.0 {
+                        mono * gain
+                    } else {
+                        samples[channel] * dry + mono * (gain - dry)
+                    };
+                    *output += sample * self.envelope.value;
+                }
             }
         }
 
@@ -297,6 +325,19 @@ pub(super) fn range_ramp_frames(config: Config, gain: f32) -> Option<u32> {
     (0.0..=f64::from(u32::MAX))
         .contains(&frames)
         .then(|| config.ramp_frames.max(frames as u32))
+}
+
+fn target_gains(
+    settings: VoiceSettings,
+    listener: Listener,
+    mode: SpatialMode,
+    emitter: bool,
+) -> [f32; 2] {
+    if emitter && mode == SpatialMode::Headphones && settings.place.is_some() {
+        [spatial::distance_gain(settings, listener); 2]
+    } else {
+        spatial::gains(settings, listener)
+    }
 }
 
 fn next(frame: u32, last: u32, repeated: bool) -> u32 {

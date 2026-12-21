@@ -6,7 +6,7 @@ use std::{
     },
 };
 
-use crate::{Listener, Volumes};
+use crate::{DEFAULT_FORWARD, Listener, SpatialMode, Volumes};
 
 use super::{EmitterVoice, music::MusicChange};
 
@@ -14,6 +14,8 @@ use super::{EmitterVoice, music::MusicChange};
 pub(crate) struct Snapshot {
     pub(crate) revision: u64,
     pub(crate) listener: Listener,
+    pub(crate) forward: [f32; 3],
+    pub(crate) spatial_mode: SpatialMode,
     pub(crate) volumes: Volumes,
     pub(crate) buses: crate::Buses,
     pub(crate) music: Option<MusicChange>,
@@ -25,6 +27,8 @@ impl Snapshot {
         Self {
             revision: 0,
             listener: Listener::default(),
+            forward: DEFAULT_FORWARD,
+            spatial_mode: SpatialMode::Stereo,
             volumes: Volumes::default(),
             buses: crate::Buses::default(),
             music: None,

@@ -1,3 +1,4 @@
+mod headphones;
 pub(crate) mod music;
 mod restore;
 mod rooms;
@@ -11,7 +12,8 @@ use std::sync::{Arc, atomic::Ordering};
 use rtrb::Consumer;
 
 use crate::{
-    Config, Fate, Listener, Outcome, Play, PlayNumber, Record, SoundId, VoiceSettings, Volumes,
+    Config, DEFAULT_FORWARD, Fate, Listener, Outcome, Play, PlayNumber, Record, SoundId,
+    SpatialMode, VoiceSettings, Volumes,
     record::Transport,
     samples::{Bank, Lease},
     spatial,
@@ -29,7 +31,7 @@ pub(crate) enum Command {
 
 pub(crate) enum StateChange {
     Emitter(usize, Option<EmitterVoice>, Option<u64>),
-    Listener(Listener),
+    Listener(Listener, [f32; 3], SpatialMode),
     Volumes(Volumes, crate::Buses),
     Music(MusicChange),
 }
@@ -96,12 +98,18 @@ impl VoiceSlots {
         config: Config,
         frame: &mut crate::buses::Sums,
         mut rooms: Option<&mut rooms::Rooms>,
+        mut headphones: Option<&mut headphones::Headphones>,
     ) -> usize {
         let sounding = self.active.len();
         self.active.retain(|&index| {
             let slot = &mut self.slots[index];
             let voice = slot.as_mut().expect("active slot is occupied");
-            let live = voice.render(config, frame, rooms.as_deref_mut().map(|r| (r, index)));
+            let live = voice.render(
+                config,
+                frame,
+                rooms.as_deref_mut().map(|r| (r, index)),
+                headphones.as_deref_mut().map(|h| (h, index)),
+            );
             let still_sounding = live && voice.sounding();
             if !live {
                 *slot = None;
@@ -117,6 +125,7 @@ impl VoiceSlots {
 pub struct Mix {
     config: Config,
     rooms: Option<rooms::Rooms>,
+    headphones: Option<headphones::Headphones>,
     shots: VoiceSlots,
     emitters: VoiceSlots,
     tails: Vec<Voice>,
@@ -126,6 +135,8 @@ pub struct Mix {
     state_floor: Option<u64>,
     restore: restore::Restore,
     listener: Listener,
+    forward: [f32; 3],
+    spatial_mode: SpatialMode,
     buses: Option<crate::buses::Processor>,
     current: Volumes,
     volumes: Volumes,
@@ -151,10 +162,14 @@ impl Mix {
         tracks: Arc<TrackBank>,
         state_reader: snapshot::Subscriber,
     ) -> Self {
+        let spatial_mode = config
+            .spatial
+            .map_or(SpatialMode::Stereo, |s| s.resolve(s.mode).0);
         Self {
             config,
             music: Music::new(tracks),
             rooms: rooms::Rooms::new(config),
+            headphones: headphones::Headphones::new(config),
             shots: VoiceSlots::new(config.one_shots),
             emitters: VoiceSlots::new(config.emitters),
             tails: Vec::with_capacity(tail_capacity(config).expect("configuration was validated")),
@@ -163,6 +178,8 @@ impl Mix {
             state_floor: None,
             restore: restore::Restore::new(config.emitters),
             listener: Listener::default(),
+            forward: DEFAULT_FORWARD,
+            spatial_mode,
             buses: None,
             current: Volumes::default(),
             volumes: Volumes::default(),
@@ -236,6 +253,9 @@ impl Mix {
         self.tails.clear();
         if let Some(rooms) = &mut self.rooms {
             rooms.clear();
+        }
+        if let Some(headphones) = &mut self.headphones {
+            headphones.clear();
         }
         self.resume.restart(self.config.ramp_frames);
         self.apply_waiting();
@@ -339,14 +359,39 @@ impl Mix {
                 // in this epoch. The output ramp already covers the new occupant.
                 self.emitter(index, new, range_exit, self.resume.value == 0.0);
             }
-            StateChange::Listener(listener) => {
+            StateChange::Listener(listener, forward, mode) => {
+                let effective_mode = if self.headphones.is_some() {
+                    mode
+                } else {
+                    SpatialMode::Stereo
+                };
+                let mode_switched_to_hp = self.spatial_mode != effective_mode
+                    && effective_mode == SpatialMode::Headphones;
                 self.listener = listener;
-                for group in [&mut self.shots, &mut self.emitters] {
-                    for &index in &group.active {
-                        group.slots[index]
-                            .as_mut()
-                            .expect("active slot is occupied")
-                            .retarget(listener);
+                self.forward = forward;
+                self.spatial_mode = effective_mode;
+                for &index in &self.shots.active {
+                    self.shots.slots[index]
+                        .as_mut()
+                        .expect("active slot is occupied")
+                        .retarget(listener, SpatialMode::Stereo);
+                }
+                for (index, slot) in self.emitters.slots.iter_mut().enumerate() {
+                    let Some(voice) = slot.as_mut() else {
+                        continue;
+                    };
+                    voice.retarget(listener, effective_mode);
+                    if let Some(hp) = &mut self.headphones {
+                        let response = voice
+                            .place()
+                            .map_or_else(spatial::HeadphoneResponse::default, |place| {
+                                spatial::headphone_response(place, listener, forward)
+                            });
+                        hp.set(
+                            index,
+                            response,
+                            mode_switched_to_hp || voice.place().is_none(),
+                        );
                     }
                 }
             }
@@ -379,6 +424,12 @@ impl Mix {
         if let Some(snapshot) = snapshot {
             self.state_floor = Some(snapshot.revision);
             self.listener = snapshot.listener;
+            self.forward = snapshot.forward;
+            self.spatial_mode = if self.headphones.is_some() {
+                snapshot.spatial_mode
+            } else {
+                SpatialMode::Stereo
+            };
             self.volumes = snapshot.volumes;
             self.current = snapshot.volumes;
             if let Some(change) = snapshot.music.take() {
@@ -398,6 +449,15 @@ impl Mix {
                     if let Some(rooms) = &mut self.rooms {
                         rooms.set(index, request.path, true);
                     }
+                    if let Some(hp) = &mut self.headphones {
+                        let response = request
+                            .settings
+                            .place
+                            .map_or_else(spatial::HeadphoneResponse::default, |place| {
+                                spatial::headphone_response(place, self.listener, self.forward)
+                            });
+                        hp.set(index, response, true);
+                    }
                     let retained = slot
                         .take()
                         .filter(|voice| voice.emitter == Some(request.identity));
@@ -409,11 +469,13 @@ impl Mix {
                             request.samples,
                             request.settings,
                             self.listener,
+                            self.spatial_mode,
                         )
                     });
                     voice.set(
                         request.settings,
                         self.listener,
+                        self.spatial_mode,
                         request.held,
                         self.config.ramp_frames,
                     );
@@ -518,6 +580,7 @@ impl Mix {
             samples,
             play.settings,
             self.listener,
+            SpatialMode::Stereo,
             Some(outcome),
             None,
         );
@@ -545,10 +608,20 @@ impl Mix {
             if let Some(rooms) = &mut self.rooms {
                 rooms.set(index, next.path, restoring || next.settings.place.is_none());
             }
+            if let Some(hp) = &mut self.headphones {
+                let response = next
+                    .settings
+                    .place
+                    .map_or_else(spatial::HeadphoneResponse::default, |place| {
+                        spatial::headphone_response(place, self.listener, self.forward)
+                    });
+                hp.set(index, response, restoring || next.settings.place.is_none());
+            }
             let was_sounding = voice.sounding();
             voice.set(
                 next.settings,
                 self.listener,
+                self.spatial_mode,
                 next.held,
                 self.config.ramp_frames,
             );
@@ -577,16 +650,27 @@ impl Mix {
             if let Some(rooms) = &mut self.rooms {
                 rooms.set(index, next.path, true);
             }
+            if let Some(hp) = &mut self.headphones {
+                let response = next
+                    .settings
+                    .place
+                    .map_or_else(spatial::HeadphoneResponse::default, |place| {
+                        spatial::headphone_response(place, self.listener, self.forward)
+                    });
+                hp.set(index, response, true);
+            }
             let mut voice = Self::new_emitter(
                 next.identity,
                 next.sound,
                 next.samples,
                 next.settings,
                 self.listener,
+                self.spatial_mode,
             );
             voice.set(
                 next.settings,
                 self.listener,
+                self.spatial_mode,
                 next.held,
                 self.config.ramp_frames,
             );
@@ -603,8 +687,24 @@ impl Mix {
         samples: Lease,
         settings: VoiceSettings,
         listener: Listener,
+        mode: SpatialMode,
     ) -> Voice {
-        Voice::new(sound, samples, settings, listener, None, Some(identity))
+        Voice::new(
+            sound,
+            samples,
+            settings,
+            listener,
+            mode,
+            None,
+            Some(identity),
+        )
+    }
+
+    /// Bytes retained by the optional headphone filter bank, or zero when unavailable.
+    pub fn headphone_retained_bytes(&self) -> usize {
+        self.headphones
+            .as_ref()
+            .map_or(0, headphones::Headphones::retained_bytes)
     }
 
     pub(crate) fn render(&mut self, samples: &mut [f32]) {
@@ -649,14 +749,20 @@ impl Mix {
 
     fn render_frame(&mut self, output: &mut [f32; 2]) {
         let mut frame = crate::buses::Sums::default();
-        let sounding = self.shots.render(self.config, &mut frame, None)
+        let headphones = if self.spatial_mode == SpatialMode::Headphones {
+            self.headphones.as_mut()
+        } else {
+            None
+        };
+        let sounding = self.shots.render(self.config, &mut frame, None, None)
             + self
                 .emitters
-                .render(self.config, &mut frame, self.rooms.as_mut())
+                .render(self.config, &mut frame, self.rooms.as_mut(), headphones)
             + self.tails.len();
         self.record.peak_voices = self.record.peak_voices.max(sounding);
-        self.tails
-            .retain_mut(|voice| voice.render(self.config, &mut frame, None) && !voice.tail_done());
+        self.tails.retain_mut(|voice| {
+            voice.render(self.config, &mut frame, None, None) && !voice.tail_done()
+        });
         if let Some(rooms) = &mut self.rooms {
             rooms.reflect(&mut frame.effects);
         }

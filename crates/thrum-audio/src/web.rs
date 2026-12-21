@@ -10,7 +10,8 @@ use std::{
 };
 
 use crate::{
-    Config, EmitterId, Error, Handle, Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId,
+    Config, EmitterId, Error, Handle, HeadphoneFallback, HeadphoneSupport, HeadphoneUnavailable,
+    Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId, SpatialConfig, SpatialMode,
     VoiceSettings, Volumes,
     mix::{Command, StateChange, music::Selection, snapshot::Snapshot},
     samples::{Clip, Samples},
@@ -99,7 +100,11 @@ impl Receiver {
                 unreachable!("only desired state can be restored");
             };
             match change {
-                StateChange::Listener(listener) => self.snapshot.listener = listener,
+                StateChange::Listener(listener, forward, mode) => {
+                    self.snapshot.listener = listener;
+                    self.snapshot.forward = forward;
+                    self.snapshot.spatial_mode = mode;
+                }
                 StateChange::Volumes(volumes, buses) => {
                     self.snapshot.volumes = volumes;
                     self.snapshot.buses = buses;
@@ -150,6 +155,10 @@ extern "C" fn audio_web_init(
     delay_frames: u32,
     speed: f32,
     send: f32,
+    spatial: bool,
+    headphones_requested: bool,
+    headphones_support: u32,
+    doppler_speed: f32,
 ) -> bool {
     let config = Config {
         rooms: rooms.then_some(crate::RoomConfig {
@@ -157,6 +166,19 @@ extern "C" fn audio_web_init(
             delay_frames,
             send,
             ..crate::RoomConfig::default()
+        }),
+        spatial: spatial.then_some(SpatialConfig {
+            mode: if headphones_requested {
+                SpatialMode::Headphones
+            } else {
+                SpatialMode::Stereo
+            },
+            headphones: match headphones_support {
+                0 => HeadphoneSupport::Available,
+                1 => HeadphoneSupport::Unavailable(HeadphoneUnavailable::NotHeadphones),
+                _ => HeadphoneSupport::Unavailable(HeadphoneUnavailable::UnsupportedOutput),
+            },
+            sound_speed: (doppler_speed != 0.0).then_some(doppler_speed),
         }),
         one_shots,
         emitters,
@@ -423,6 +445,94 @@ extern "C" fn audio_web_listener() {
 }
 
 #[unsafe(no_mangle)]
+extern "C" fn audio_web_listener_oriented(fx: f32, fy: f32, fz: f32, teleport: bool) {
+    with_web(|web| {
+        let [x, y, z, right_x, right_y, right_z, near] = web.settings;
+        let listener = Listener {
+            position: [x, y, z],
+            right: [right_x, right_y, right_z],
+            near,
+        };
+        if teleport {
+            web.connection
+                .handle
+                .teleport_listener(listener, [fx, fy, fz]);
+        } else {
+            web.connection
+                .handle
+                .set_listener_oriented(listener, [fx, fy, fz]);
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_select_listener(
+    id: u64,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    view_only: bool,
+) -> bool {
+    with_web(|web| {
+        let [x, y, z, right_x, right_y, right_z, near] = web.settings;
+        let listener = Listener {
+            position: [x, y, z],
+            right: [right_x, right_y, right_z],
+            near,
+        };
+        if view_only {
+            web.connection
+                .handle
+                .update_listener_view(id, listener, [fx, fy, fz])
+        } else {
+            web.connection
+                .handle
+                .select_listener(id, listener, [fx, fy, fz]);
+            true
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_teleport_emitter(slot: usize, id: u64) {
+    with_web(|web| {
+        let settings = web.settings();
+        web.connection
+            .handle
+            .teleport_emitter(EmitterId(slot, id), settings.place);
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_spatial_mode(headphones: bool) -> u32 {
+    with_web(|web| {
+        let mode = web.connection.handle.set_spatial_mode(if headphones {
+            SpatialMode::Headphones
+        } else {
+            SpatialMode::Stereo
+        });
+        match (mode, web.connection.handle.headphone_fallback()) {
+            (SpatialMode::Headphones, _) => 1,
+            (SpatialMode::Stereo, None) => 0,
+            (SpatialMode::Stereo, Some(HeadphoneFallback::Disabled)) => 2,
+            (
+                SpatialMode::Stereo,
+                Some(HeadphoneFallback::Unavailable(HeadphoneUnavailable::NotHeadphones)),
+            ) => 3,
+            (
+                SpatialMode::Stereo,
+                Some(HeadphoneFallback::Unavailable(HeadphoneUnavailable::UnsupportedOutput)),
+            ) => 4,
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_update_dt(dt: f32) {
+    with_web(|web| web.connection.handle.update_with_dt(dt));
+}
+
+#[unsafe(no_mangle)]
 extern "C" fn audio_web_volumes() {
     with_web(|web| {
         let [master, music, effects, ..] = web.settings;
@@ -502,7 +612,14 @@ extern "C" fn audio_web_page_snapshot() -> usize {
         let requested = web.connection.mix.web_snapshot();
         let rows = &mut web.rows;
         let revision = requested.revision;
-        rows[0] = wire::state(revision, &StateChange::Listener(requested.listener));
+        rows[0] = wire::state(
+            revision,
+            &StateChange::Listener(
+                requested.listener,
+                requested.forward,
+                requested.spatial_mode,
+            ),
+        );
         rows[1] = wire::state(
             revision,
             &StateChange::Volumes(requested.volumes, requested.buses),

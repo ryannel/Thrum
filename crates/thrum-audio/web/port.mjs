@@ -8,10 +8,15 @@ export const maxPieceBytes = 256 * 1024;
 
 export function initMix(wasm, worklet, config) {
     const { oneShots, emitters, commands, outcomes, sounds, rampFrames, glideStep, knee, emitterMargin, musicLayers } = config;
+    const spatial = config.spatial;
+    const headphonesSupport = spatial?.headphones === 'not-headphones' ? 1
+        : spatial?.headphones === 'unsupported-output' ? 2 : 0;
+    const dopplerSpeed = spatial?.soundSpeed === null ? 0 : (spatial?.soundSpeed ?? 343);
     return wasm.audio_web_init(worklet, oneShots, emitters, commands, outcomes, sounds,
         rampFrames, glideStep, knee, emitterMargin, musicLayers,
         Boolean(config.rooms), config.rooms?.delayFrames ?? 1024,
-        config.rooms?.speed ?? 343, config.rooms?.send ?? 0.5);
+        config.rooms?.speed ?? 343, config.rooms?.send ?? 0.5,
+        Boolean(spatial), spatial?.mode === 'headphones', headphonesSupport, dopplerSpeed);
 }
 
 export function rows(wasm, count) {

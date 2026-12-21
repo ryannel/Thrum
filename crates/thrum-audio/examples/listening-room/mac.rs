@@ -10,7 +10,8 @@ use std::{
 };
 
 use thrum_audio::{
-    Config, EmitterId, Handle, MusicId, Place, Play, SoundId, VoiceSettings,
+    Config, DEFAULT_FORWARD, EmitterId, Handle, Listener, MusicId, Place, Play, SoundId,
+    SpatialConfig, SpatialMode, VoiceSettings,
     output::{AppleOutput, OutputMode},
 };
 
@@ -49,11 +50,51 @@ struct Room {
     swamp: MusicId,
     layers: MusicId,
     answer: bool,
+    turned: bool,
+    pass: Option<(f32, f32)>,
     emitter: Option<EmitterId>,
     event: u64,
 }
 
 impl Room {
+    fn listener_frame(&self) -> (Listener, [f32; 3]) {
+        if self.turned {
+            (
+                Listener {
+                    right: [-1.0, 0.0, 0.0],
+                    ..Listener::default()
+                },
+                [0.0, 0.0, 1.0],
+            )
+        } else {
+            (Listener::default(), DEFAULT_FORWARD)
+        }
+    }
+
+    fn advance_pass(&mut self, dt: f32) {
+        let Some((z, mut x)) = self.pass else {
+            return;
+        };
+        let Some(id) = self.emitter else {
+            self.pass = None;
+            return;
+        };
+        x += 4.0 * dt;
+        if x > 4.0 {
+            self.pass = None;
+            return;
+        }
+        self.pass = Some((z, x));
+        self.handle.move_emitter(
+            id,
+            Some(Place {
+                position: [x, 0.0, z],
+                radius: 12.0,
+            }),
+        );
+        self.handle.update_with_dt(dt);
+    }
+
     fn control(&mut self, action: &str) -> Result<(), Box<dyn Error>> {
         match action {
             "knock" | "chime" => {
@@ -66,8 +107,62 @@ impl Room {
                 let number = self.handle.play(Play::new(sound, self.event));
                 writeln!(io::stdout().lock(), "play {action} {}", number.0)?;
             }
+            "stereo" | "headphones" => {
+                let requested = if action == "headphones" {
+                    SpatialMode::Headphones
+                } else {
+                    SpatialMode::Stereo
+                };
+                let active = self.handle.set_spatial_mode(requested);
+                writeln!(
+                    io::stdout().lock(),
+                    "spatial mode={active:?} fallback={:?}",
+                    self.handle.headphone_fallback()
+                )?;
+            }
+            "front" | "rear" => {
+                let z = if action == "front" { -2.0 } else { 2.0 };
+                let (listener, forward) = self.listener_frame();
+                self.handle.teleport_listener(listener, forward);
+                let place = Some(Place {
+                    position: [-4.0, 0.0, z],
+                    radius: 12.0,
+                });
+                let id = if let Some(id) = self.emitter {
+                    self.handle.teleport_emitter(id, place);
+                    id
+                } else {
+                    let id = self.handle.start_emitter(
+                        self.motor,
+                        VoiceSettings {
+                            place,
+                            ..VoiceSettings::default()
+                        },
+                    )?;
+                    self.emitter = Some(id);
+                    id
+                };
+                self.handle.update_room(id, &Door::Unloaded);
+                self.pass = Some((z, -4.0));
+                writeln!(
+                    io::stdout().lock(),
+                    "pass {action} z={z} mode={:?}",
+                    self.handle.spatial_mode()
+                )?;
+            }
+            "turn" => {
+                self.turned = !self.turned;
+                let (listener, forward) = self.listener_frame();
+                self.handle.teleport_listener(listener, forward);
+                writeln!(
+                    io::stdout().lock(),
+                    "listener right={:?} forward={forward:?}",
+                    listener.right
+                )?;
+            }
             "left" | "center" | "right" => {
-                self.handle.set_listener(thrum_audio::Listener::default());
+                self.pass = None;
+                self.handle.set_listener(Listener::default());
                 let x = match action {
                     "left" => -1.25,
                     "right" => 1.25,
@@ -91,6 +186,7 @@ impl Room {
                 }
             }
             "outside" | "open" | "shut" | "side" | "long" | "unload" => {
+                self.pass = None;
                 let door = match action {
                     "shut" => Door::Shut,
                     "side" => Door::Short,
@@ -98,7 +194,7 @@ impl Room {
                     "unload" => Door::Unloaded,
                     _ => Door::Open,
                 };
-                self.handle.set_listener(thrum_audio::Listener {
+                self.handle.set_listener(Listener {
                     position: if action == "outside" {
                         [0., 0., 3.]
                     } else {
@@ -128,6 +224,7 @@ impl Room {
                 writeln!(io::stdout().lock(), "room {path:?}")?;
             }
             "park" => {
+                self.pass = None;
                 if let Some(id) = self.emitter.take() {
                     self.handle.end_emitter(id);
                 }
@@ -222,6 +319,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse()?;
     let (mut handle, mix) = Handle::new(Config {
         rooms: Some(thrum_audio::RoomConfig::default()),
+        spatial: Some(SpatialConfig::default()),
         ..Config::default()
     })?;
     let knock = handle.add_cooked_sound(include_bytes!("assets/knock.sound"))?;
@@ -240,6 +338,8 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         swamp,
         layers,
         answer: false,
+        turned: false,
+        pass: None,
         emitter: None,
         event: 0,
     };
@@ -256,7 +356,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     if !args.script {
         writeln!(
             io::stdout().lock(),
-            "Enter knock, chime, left, center, right, outside, open, shut, side, long, unload, park, disco, swamp, layers, L, silence, or quit."
+            "Enter knock, chime, left, center, right, stereo, headphones, front, rear, turn, outside, open, shut, side, long, unload, park, disco, swamp, layers, L, silence, or quit."
         )?;
         thread::spawn(move || {
             for line in io::stdin().lock().lines() {
@@ -270,7 +370,11 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let mut scene = SCENE.iter().peekable();
     loop {
         output.service()?;
-        room.handle.update();
+        if room.pass.is_some() {
+            room.advance_pass(0.004);
+        } else {
+            room.handle.update();
+        }
         let record = room.handle.record();
         if args.script {
             if let Some((_, action)) = scene.next_if(|(frame, _)| record.frames >= *frame) {

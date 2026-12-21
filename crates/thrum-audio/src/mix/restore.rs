@@ -112,6 +112,7 @@ mod tests {
                 handle.diagnostic_samples(sound),
                 VoiceSettings::default(),
                 Listener::default(),
+                crate::SpatialMode::Stereo,
             )
         };
         let mut voices = [Some(make_voice(1)), Some(make_voice(1)), None];

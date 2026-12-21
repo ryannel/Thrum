@@ -3,8 +3,8 @@
 use std::num::NonZeroUsize;
 
 use crate::{
-    Fate, Listener, MusicId, Outcome, Place, Play, PlayNumber, Record, SoundId, VoiceSettings,
-    Volumes,
+    Fate, Listener, MusicId, Outcome, Place, Play, PlayNumber, Record, SoundId, SpatialMode,
+    VoiceSettings, Volumes,
     mix::{
         Command, EmitterVoice, StateChange,
         music::{
@@ -118,11 +118,13 @@ pub(super) fn state(revision: u64, change: &StateChange) -> Row {
     let mut row = [0; WORDS];
     row[1] = revision;
     match change {
-        StateChange::Listener(listener) => {
+        StateChange::Listener(listener, forward, mode) => {
             row[0] = LISTENER;
             row[2..5].copy_from_slice(&listener.position.map(float));
             row[5..8].copy_from_slice(&listener.right.map(float));
             row[8] = float(listener.near);
+            row[9..12].copy_from_slice(&forward.map(float));
+            row[12] = u64::from(*mode == SpatialMode::Headphones);
         }
         StateChange::Volumes(volumes, buses) => {
             let d = buses.ducking;
@@ -200,11 +202,19 @@ pub(super) fn read_command(
             );
         }
         STOP => return Command::Stop(PlayNumber(row[1])),
-        LISTENER => StateChange::Listener(Listener {
-            position: xyz(&row[2..]),
-            right: xyz(&row[5..]),
-            near: f32_from(row[8]),
-        }),
+        LISTENER => StateChange::Listener(
+            Listener {
+                position: xyz(&row[2..]),
+                right: xyz(&row[5..]),
+                near: f32_from(row[8]),
+            },
+            xyz(&row[9..]),
+            if row[12] != 0 {
+                SpatialMode::Headphones
+            } else {
+                SpatialMode::Stereo
+            },
+        ),
         VOLUMES => StateChange::Volumes(
             Volumes {
                 master: f32_from(row[2]),

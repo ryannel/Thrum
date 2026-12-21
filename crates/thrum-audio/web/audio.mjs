@@ -226,6 +226,11 @@ export class AudioHandle {
         this.#wasm.audio_web_set_emitter(slot, id);
     }
 
+    teleportEmitter([slot, id], place = null) {
+        this.#voice({ place });
+        this.#wasm.audio_web_teleport_emitter(slot, id);
+    }
+
     // A game running its scene queries in Wasm forwards its RoomPath here.
     setRoomPath([slot, id], kind, length) {
         const tag = ['unknown', 'direct', 'opening', 'occluded'].indexOf(kind);
@@ -238,6 +243,30 @@ export class AudioHandle {
     setListener({ position = [0, 0, 0], right = [1, 0, 0], near = 0.25 } = {}) {
         this.#settings([...position, ...right, near]);
         this.#wasm.audio_web_listener();
+    }
+
+    setListenerOriented({ position = [0, 0, 0], right = [1, 0, 0], near = 0.25, forward = [0, 0, -1], teleport = false } = {}) {
+        this.#settings([...position, ...right, near]);
+        this.#wasm.audio_web_listener_oriented(...forward, teleport);
+    }
+
+    selectListener(id, { position = [0, 0, 0], right = [1, 0, 0], near = 0.25, forward = [0, 0, -1], viewOnly = false } = {}) {
+        this.#settings([...position, ...right, near]);
+        return Boolean(this.#wasm.audio_web_select_listener(BigInt(id), ...forward, viewOnly));
+    }
+
+    setSpatialMode(mode) {
+        const code = this.#wasm.audio_web_spatial_mode(mode === 'headphones');
+        return {
+            mode: code === 1 ? 'headphones' : 'stereo',
+            fallback: [null, null, 'disabled', 'not-headphones', 'unsupported-output'][code] ?? null,
+        };
+    }
+
+    updateWithDt(dtSeconds) {
+        this.#device?.beforeUpdate();
+        this.#wasm.audio_web_update_dt(dtSeconds);
+        this.#device?.afterUpdate();
     }
 
     setVolumes({ master = 1, music = 1, effects = 1 } = {}) {

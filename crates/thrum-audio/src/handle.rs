@@ -11,8 +11,8 @@ use rtrb::{Producer, RingBuffer};
 use thrum_audio_format::{MAX_MUSIC_LAYERS, MusicLayout, MusicProduct, SoundProduct};
 
 use crate::{
-    Config, EmitterId, Error, Fate, Listener, Mix, MusicId, Outcome, Play, PlayNumber, Record,
-    SoundId, VoiceSettings, Volumes,
+    Config, DEFAULT_FORWARD, EmitterId, Error, Fate, HeadphoneFallback, Listener, Mix, MusicId,
+    Outcome, Play, PlayNumber, Record, SoundId, SpatialMode, VoiceSettings, Volumes,
     mix::{
         Command, EmitterVoice, StateChange,
         music::{MusicChange, Request, Selection},
@@ -37,6 +37,13 @@ pub struct Handle {
     next_play: u64,
     last_queued_play: Option<Outcome>,
     listener: Listener,
+    forward: [f32; 3],
+    spatial_mode: SpatialMode,
+    headphone_fallback: Option<HeadphoneFallback>,
+    sound_speed: Option<f32>,
+    selected_listener: Option<u64>,
+    prev_listener_pos: Option<[f32; 3]>,
+    listener_discontinuity: bool,
     volumes: Volumes,
     buses: crate::Buses,
     pending_controls: [u64; 3],
@@ -93,6 +100,7 @@ impl Handle {
         if config
             .rooms
             .is_some_and(|room| !room.valid(config.emitters))
+            || config.spatial.is_some_and(|spatial| !spatial.valid())
             || config.commands == 0
             || config.outcomes == 0
             || config.outcomes > isize::MAX as usize / 256
@@ -120,6 +128,10 @@ impl Handle {
             tracks.bank(),
             state_reader,
         );
+        let (spatial_mode, headphone_fallback) = config
+            .spatial
+            .map_or((SpatialMode::Stereo, None), |s| s.resolve(s.mode));
+        let sound_speed = config.spatial.and_then(|s| s.sound_speed);
         Ok((
             Self {
                 config,
@@ -131,6 +143,13 @@ impl Handle {
                 next_play: 0,
                 last_queued_play: None,
                 listener: Listener::default(),
+                forward: DEFAULT_FORWARD,
+                spatial_mode,
+                headphone_fallback,
+                sound_speed,
+                selected_listener: None,
+                prev_listener_pos: None,
+                listener_discontinuity: false,
                 volumes: Volumes::default(),
                 buses: crate::Buses::default(),
                 pending_controls: [0; 3],
@@ -357,8 +376,10 @@ impl Handle {
         } else if let Some(entry) = self.emitters.get_mut(emitter) {
             if settings.place.is_none() {
                 entry.path = crate::rooms::Path::Dry;
+                entry.prev_position = None;
             }
             entry.settings = settings;
+            entry.effective_pitch = settings.pitch;
             entry.revision += 1;
         }
     }
@@ -371,8 +392,27 @@ impl Handle {
         } else if let Some(entry) = self.emitters.get_mut(emitter) {
             if place.is_none() {
                 entry.path = crate::rooms::Path::Dry;
+                entry.prev_position = None;
+                entry.effective_pitch = entry.settings.pitch;
             }
             entry.settings.place = place;
+            entry.revision += 1;
+        }
+    }
+
+    /// Moves an emitter discontinuously so the next motion update discards the jump.
+    pub fn teleport_emitter(&mut self, emitter: EmitterId, place: Option<crate::Place>) {
+        if !spatial::place_valid(place) {
+            self.local_record.bad_values += 1;
+            debug_assert!(spatial::place_finite(place), "nonfinite emitter place");
+        } else if let Some(entry) = self.emitters.get_mut(emitter) {
+            if place.is_none() {
+                entry.path = crate::rooms::Path::Dry;
+                entry.prev_position = None;
+                entry.effective_pitch = entry.settings.pitch;
+            }
+            entry.settings.place = place;
+            entry.discontinuity = true;
             entry.revision += 1;
         }
     }
@@ -431,8 +471,12 @@ impl Handle {
     pub fn set_listener(&mut self, listener: Listener) {
         if let Some(listener) = spatial::normalized(listener) {
             self.listener = listener;
+            self.forward = spatial::default_forward_for(listener.right, self.forward);
             self.publish_state();
-            self.try_control(0, StateChange::Listener(listener));
+            self.try_control(
+                0,
+                StateChange::Listener(listener, self.forward, self.spatial_mode),
+            );
         } else {
             self.local_record.bad_values += 1;
             debug_assert!(
@@ -440,6 +484,137 @@ impl Handle {
                 "nonfinite audio listener"
             );
         }
+    }
+
+    /// Sets the listener with an explicit forward direction perpendicular to right.
+    pub fn set_listener_oriented(&mut self, listener: Listener, forward: [f32; 3]) {
+        if let Some(listener) = spatial::normalized(listener)
+            && let Some(forward) = spatial::normalize_forward(listener.right, forward)
+        {
+            self.listener = listener;
+            self.forward = forward;
+            self.publish_state();
+            self.try_control(
+                0,
+                StateChange::Listener(listener, forward, self.spatial_mode),
+            );
+        } else {
+            self.local_record.bad_values += 1;
+            debug_assert!(
+                spatial::listener_finite(listener) && forward.into_iter().all(f32::is_finite),
+                "nonfinite audio listener or forward"
+            );
+        }
+    }
+
+    /// Teleports the listener so the next motion update discards the jump.
+    pub fn teleport_listener(&mut self, listener: Listener, forward: [f32; 3]) {
+        if let Some(listener) = spatial::normalized(listener)
+            && let Some(forward) = spatial::normalize_forward(listener.right, forward)
+        {
+            self.listener = listener;
+            self.forward = forward;
+            self.listener_discontinuity = true;
+            self.publish_state();
+            self.try_control(
+                0,
+                StateChange::Listener(listener, forward, self.spatial_mode),
+            );
+        } else {
+            self.local_record.bad_values += 1;
+            debug_assert!(
+                spatial::listener_finite(listener) && forward.into_iter().all(f32::is_finite),
+                "nonfinite audio listener or forward"
+            );
+        }
+    }
+
+    /// Selects the one active listener by identity. Switching identities discards the jump.
+    pub fn select_listener(&mut self, id: u64, listener: Listener, forward: [f32; 3]) {
+        if let Some(listener) = spatial::normalized(listener)
+            && let Some(forward) = spatial::normalize_forward(listener.right, forward)
+        {
+            if self.selected_listener != Some(id) {
+                self.selected_listener = Some(id);
+                self.listener_discontinuity = true;
+            }
+            self.listener = listener;
+            self.forward = forward;
+            self.publish_state();
+            self.try_control(
+                0,
+                StateChange::Listener(listener, forward, self.spatial_mode),
+            );
+        } else {
+            self.local_record.bad_values += 1;
+            debug_assert!(
+                spatial::listener_finite(listener) && forward.into_iter().all(f32::is_finite),
+                "nonfinite audio listener or forward"
+            );
+        }
+    }
+
+    /// Updates the listener only when `id` is the selected listener (or none is selected yet).
+    /// Returns false without changing state for a second view.
+    pub fn update_listener_view(&mut self, id: u64, listener: Listener, forward: [f32; 3]) -> bool {
+        if self
+            .selected_listener
+            .is_some_and(|selected| selected != id)
+        {
+            return false;
+        }
+        self.select_listener(id, listener, forward);
+        true
+    }
+
+    /// Requests stereo or headphone spatialisation and returns the active mode.
+    pub fn set_spatial_mode(&mut self, requested: SpatialMode) -> SpatialMode {
+        let (active, fallback) = if let Some(spatial) = self.config.spatial {
+            spatial.resolve(requested)
+        } else {
+            (
+                SpatialMode::Stereo,
+                (requested == SpatialMode::Headphones).then_some(HeadphoneFallback::Disabled),
+            )
+        };
+        self.headphone_fallback = fallback;
+        if self.spatial_mode != active {
+            self.spatial_mode = active;
+            self.publish_state();
+            self.try_control(
+                0,
+                StateChange::Listener(self.listener, self.forward, self.spatial_mode),
+            );
+        }
+        active
+    }
+
+    /// Returns the active spatial output mode.
+    pub fn spatial_mode(&self) -> SpatialMode {
+        self.spatial_mode
+    }
+
+    /// Returns why the last headphone request fell back to stereo, if it did.
+    pub fn headphone_fallback(&self) -> Option<HeadphoneFallback> {
+        self.headphone_fallback
+    }
+
+    /// Returns the latest normalized listener forward direction.
+    pub fn listener_forward(&self) -> [f32; 3] {
+        self.forward
+    }
+
+    /// Sets the speed of sound in game units per second for Doppler, or None to disable Doppler.
+    pub fn set_sound_speed(&mut self, speed: Option<f32>) {
+        if speed.is_some_and(|c| !c.is_finite() || c <= 0.0) {
+            self.local_record.bad_values += 1;
+            debug_assert!(
+                speed.is_none_or(f32::is_finite),
+                "nonfinite audio sound speed"
+            );
+            return;
+        }
+        self.sound_speed = speed;
     }
 
     /// Registers a complete cooked track without decoding it into memory.
@@ -759,6 +934,25 @@ impl Handle {
         self.flush_state();
     }
 
+    /// Computes radial Doppler once for the elapsed game seconds and then updates the mix.
+    pub fn update_with_dt(&mut self, dt_seconds: f32) {
+        if !dt_seconds.is_finite() || dt_seconds < 0.0 {
+            self.local_record.bad_values += 1;
+            debug_assert!(dt_seconds.is_finite(), "nonfinite audio update dt");
+        } else if dt_seconds > 0.0 {
+            self.emitters.update_motion(
+                self.listener.position,
+                self.prev_listener_pos,
+                self.listener_discontinuity,
+                dt_seconds,
+                self.sound_speed,
+            );
+            self.prev_listener_pos = Some(self.listener.position);
+            self.listener_discontinuity = false;
+        }
+        self.update();
+    }
+
     /// Returns whether an emitter was selected for a voice at the last update.
     pub fn emitter_voiced(&self, identity: EmitterId) -> bool {
         (0..self.config.emitters).any(|slot| {
@@ -783,7 +977,10 @@ impl Handle {
         Some(EmitterVoice {
             identity: entry.identity.1,
             sound: entry.sound,
-            settings: entry.settings,
+            settings: VoiceSettings {
+                pitch: entry.effective_pitch,
+                ..entry.settings
+            },
             held: entry.held,
             path: entry.path,
             samples: samples.lease(slot),
@@ -794,6 +991,8 @@ impl Handle {
         self.state_revision += 1;
         let snapshot = self.state_writer.back_mut();
         snapshot.listener = self.listener;
+        snapshot.forward = self.forward;
+        snapshot.spatial_mode = self.spatial_mode;
         snapshot.volumes = self.volumes;
         snapshot.buses = self.buses;
         snapshot.music.clone_from(&self.music);
@@ -857,7 +1056,10 @@ impl Handle {
         for offset in 0..count {
             let state = (self.blocked_state.unwrap_or(0) + offset) % count;
             let applied = match state {
-                0 => self.flush_control(state, StateChange::Listener(self.listener)),
+                0 => self.flush_control(
+                    state,
+                    StateChange::Listener(self.listener, self.forward, self.spatial_mode),
+                ),
                 1 => self.flush_control(state, StateChange::Volumes(self.volumes, self.buses)),
                 2 => self
                     .music

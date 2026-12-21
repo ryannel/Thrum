@@ -788,7 +788,7 @@
     {
       "id": "WP9",
       "name": "Follow a moving source past the listener in stereo or on headphones",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Track 15 S3 on one selected listener. Matched front and rear passes preserve ordinary stereo placement and add direction-dependent ear responses on headphones. Offline frames prove distance, timing, filtering and pitch. Only a listener on actual output can judge perceived placement.",
       "items": [
         {
@@ -796,8 +796,8 @@
           "statement": "Move the same emitter left to right on mirrored paths in front of and behind the listener. At left, centre and right the settled stereo impulses match mechanism 4 in both passes. On headphones the near ear leads and has more high-frequency energy at either side, the ears exchange roles across centre, and the centred front and rear responses differ in spectrum after level and delay are factored out. A half turn swaps left with right and front with rear. At fixed bearing both modes follow the distance curve from inside the radius to silence at its edge and beyond. Guard: CPU comparisons of both channels with the pan law and independent predictions of the headphone impulse responses. Record: measured impulse spans and active filter cost used to choose the tap span.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^passes::direction/)' --no-tests=fail --no-capture",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP9/README.md",
           "ask": "Do the two ear responses depend on both right and forward relative to the selected listener, with the expected samples derived from the documented model independently of the mix?",
           "verdict": "",
           "review": ""
@@ -807,16 +807,16 @@
           "statement": "On the moving loop, phase advance follows the radial Doppler equation and pitch glide in both output modes. Approach raises pitch and recession lowers it at two different unsaturated speeds, whether the source or the listener moves. Stationary, co-moving, transverse and coincident cases retain the authored pitch. Extreme approach and recession reach the pitch limits of 2 and 0.5 respectively. A source teleport, a listener teleport and a switch to a distant listener each discard the jump, then respond to the next ordinary motion. Guard: CPU pitch from a known repeating waveform at non-unit authored pitch, including the first update after each discontinuity.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^passes::pitch/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP9/README.md"
         },
         {
           "id": "WP9.3",
           "statement": "Request headphones with headphone support declared unavailable offline. The caller gets the reason and the moving loop matches the ordinary stereo pass bit for bit, including Doppler. With spatial options off the original reference digest is unchanged. With headphones active, split the pull across the fade across a direction change and a loop wrap. Frames match a run with no extra splits at the same command boundaries. Interrupt with a filter tail pending and end the emitter while stopped. Its samples do not return on resume. A warmed pass allocates and frees nothing in the pull. Guard: CPU fallback, bypass, continuity and heap cases. Record: active filter count, retained bytes and warmed pull times for the same stereo and headphone passes.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^passes::continuity/)' --no-tests=fail --no-capture",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP9/README.md",
           "ask": "Can the owner replay matched front and rear passes in both modes from the Mac listening-room guide? Trace the selected listener, direction and effective pitch through the handle and Chrome's encoder and decoder. Does the shared mix honour the same mode and motion decisions without a second listener, a device query in the pull or headphone work on the stereo path?",
           "verdict": "",
           "review": ""

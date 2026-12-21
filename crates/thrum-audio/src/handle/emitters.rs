@@ -6,6 +6,9 @@ pub(super) struct Emitter {
     pub(super) identity: EmitterId,
     pub(super) sound: SoundId,
     pub(super) settings: VoiceSettings,
+    pub(super) effective_pitch: f32,
+    pub(super) prev_position: Option<[f32; 3]>,
+    pub(super) discontinuity: bool,
     pub(super) held: bool,
     pub(super) path: crate::rooms::Path,
     pub(super) revision: u64,
@@ -68,6 +71,9 @@ impl Emitters {
             identity,
             sound,
             settings,
+            effective_pitch: settings.pitch,
+            prev_position: None,
+            discontinuity: false,
             held: false,
             path: crate::rooms::Path::Dry,
             revision: 1,
@@ -125,6 +131,50 @@ impl Emitters {
 
     pub(super) fn voiced(&self) -> usize {
         self.slots.iter().flatten().count()
+    }
+
+    pub(super) fn update_motion(
+        &mut self,
+        listener_pos: [f32; 3],
+        prev_listener_pos: Option<[f32; 3]>,
+        listener_discontinuity: bool,
+        dt: f32,
+        sound_speed: Option<f32>,
+    ) {
+        for entry in self.entries.iter_mut().flatten() {
+            if let Some(place) = entry.settings.place {
+                let next_pitch = if listener_discontinuity || entry.discontinuity {
+                    entry.settings.pitch
+                } else if let (Some(prev_l), Some(prev_s), Some(c)) =
+                    (prev_listener_pos, entry.prev_position, sound_speed)
+                {
+                    spatial::doppler_pitch(
+                        entry.settings.pitch,
+                        c,
+                        dt,
+                        prev_s,
+                        place.position,
+                        prev_l,
+                        listener_pos,
+                    )
+                } else {
+                    entry.settings.pitch
+                };
+                if next_pitch.to_bits() != entry.effective_pitch.to_bits() {
+                    entry.effective_pitch = next_pitch;
+                    entry.revision += 1;
+                }
+                entry.prev_position = Some(place.position);
+                entry.discontinuity = false;
+            } else {
+                if entry.effective_pitch.to_bits() != entry.settings.pitch.to_bits() {
+                    entry.effective_pitch = entry.settings.pitch;
+                    entry.revision += 1;
+                }
+                entry.prev_position = None;
+                entry.discontinuity = false;
+            }
+        }
     }
 
     pub(super) fn update(&mut self, listener: Listener, margin: f32) {

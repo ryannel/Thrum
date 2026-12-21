@@ -5,6 +5,8 @@ use std::{error, fmt, num::NonZeroUsize};
 pub struct Config {
     /// Optional room paths for placed emitters. Disabled by default.
     pub rooms: Option<crate::RoomConfig>,
+    /// Optional headphone spatialisation and Doppler motion settings. Disabled by default.
+    pub spatial: Option<crate::SpatialConfig>,
     /// Voice slots for sounds that happen.
     pub one_shots: usize,
     /// Voice slots for emitters.
@@ -31,6 +33,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             rooms: None,
+            spatial: None,
             one_shots: 48,
             emitters: 16,
             commands: 256,

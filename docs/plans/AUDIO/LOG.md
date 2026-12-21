@@ -201,3 +201,9 @@
   virtual loop phase by elapsed mix frames and pitch without pull work, and cooked layered music
   streams from a fixed-capacity block queue with starvation and WP6 stand-in recovery. Audible
   speech clarity stays in the Mac listening room under GAME-SDK WP19.
+- 2026-12-21 WP9 added optional short-HRTF headphone spatialisation (4 taps/ear, 32-frame history)
+  and radial Doppler motion on one selected listener. Silent Mac pulls verified direction,
+  half-turn symmetry, distance attenuation, Doppler pitch, teleports, stereo fallback, retained
+  digest `348499a9c1faca35`, split-pull continuity, epoch clear, zero pull heap activity, and the
+  import-free Wasm build. Perceived placement remains for the owner's ear.
+  [WP9 proof](../../../.orchestrate/evidence/AUDIO/WP9/README.md)
