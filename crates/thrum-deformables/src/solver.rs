@@ -1,5 +1,7 @@
 use thrum_core::profile::{Number, StateEncode};
-use thrum_sim3d::{FixedLevel, FixedPrimitive, Shape, Vector3, depth};
+use thrum_sim3d::{
+    FixedHit, FixedLevel, FixedPrimitive, Shape, SweepGap, SweepHit, SweepMode, Vector3, depth,
+};
 
 use crate::{
     ConstraintKind, DeformableError, DeformableWorld, Particle, StepConfig, StepMetrics,
@@ -92,6 +94,7 @@ impl DeformableWorld {
                     &mut self.particles,
                     &self.pinned_rigid,
                     &self.prev_positions,
+                    &mut self.sweep_hits,
                     fixed,
                     config.collision_layers,
                     config.friction,
@@ -522,6 +525,7 @@ fn resolve_fixed_contacts(
     particles: &mut [Particle],
     pinned_rigid: &[bool],
     prev_positions: &[Vector3],
+    sweep_hits: &mut Vec<FixedHit<SweepHit>>,
     fixed: &FixedLevel,
     layers: u64,
     friction: Number,
@@ -533,46 +537,102 @@ fn resolve_fixed_contacts(
             continue;
         }
         let r = particle.radius;
-        let ext = Vector3::new(r, r, r);
-        let mut pos = particle.position;
         let prev = prev_positions[index];
-        fixed.visit_primitives(pos - ext, pos + ext, layers, |prim_id, primitive| {
-            if query_error.is_some() {
-                return;
+        let mut current = prev;
+        let mut remaining = particle.position - prev;
+
+        // 1. Continuous swept-sphere resolution prevents tunneling through thin two-sided
+        //    triangles and heightfield cells at any sub-step count or approach speed.
+        if remaining != Vector3::ZERO {
+            for _ in 0..3 {
+                let sphere = Shape::Sphere {
+                    center: current,
+                    radius: r,
+                };
+                let counts = fixed.sweep(
+                    sphere,
+                    remaining,
+                    layers,
+                    SweepGap::HalfTolerance,
+                    SweepMode::First,
+                    sweep_hits,
+                )?;
+                metrics.contacts_visited += counts.pair_tests;
+                if let Some(&entry) = sweep_hits.first() {
+                    let hit = entry.hit;
+                    current = current + remaining * hit.fraction;
+                    if hit.depth > Number::ZERO {
+                        current = current + hit.normal * hit.depth;
+                    }
+                    metrics.contact_corrections += 1;
+                    if entry.id.piece < 64 {
+                        metrics.contacted_pieces |= 1_u64 << entry.id.piece;
+                    }
+                    let rem_frac = (Number::ONE - hit.fraction).max(Number::ZERO);
+                    let mut slide = remaining * rem_frac;
+                    let vn = slide.dot(hit.normal);
+                    if vn < Number::ZERO {
+                        slide = slide - hit.normal * vn;
+                    }
+                    if friction > Number::ZERO {
+                        slide = slide * (Number::ONE - friction);
+                    }
+                    remaining = slide;
+                    if remaining.dot(remaining) <= Number::literal(1e-12) {
+                        break;
+                    }
+                } else {
+                    current = current + remaining;
+                    break;
+                }
             }
-            visit_primitive_shapes(primitive, |shape| {
+        }
+
+        // 2. Resolve any residual static overlap (e.g. a moving fixed obstacle stepping into
+        //    a resting particle between ticks).
+        let ext = Vector3::new(r, r, r);
+        fixed.visit_primitives(
+            current - ext,
+            current + ext,
+            layers,
+            |prim_id, primitive| {
                 if query_error.is_some() {
                     return;
                 }
-                metrics.contacts_visited += 1;
-                let sphere = Shape::Sphere {
-                    center: pos,
-                    radius: r,
-                };
-                match depth(sphere, shape) {
-                    Ok(pen) => {
-                        if pen.depth > Number::ZERO {
-                            pos = pos + pen.normal * pen.depth;
-                            metrics.contact_corrections += 1;
-                            if prim_id.piece < 64 {
-                                metrics.contacted_pieces |= 1_u64 << prim_id.piece;
-                            }
-                            if friction > Number::ZERO {
-                                let dx = pos - prev;
-                                let dx_n = pen.normal * dx.dot(pen.normal);
-                                let dx_t = dx - dx_n;
-                                pos = pos - dx_t * friction;
+                visit_primitive_shapes(primitive, |shape| {
+                    if query_error.is_some() {
+                        return;
+                    }
+                    metrics.contacts_visited += 1;
+                    let sphere = Shape::Sphere {
+                        center: current,
+                        radius: r,
+                    };
+                    match depth(sphere, shape) {
+                        Ok(pen) => {
+                            if pen.depth > Number::ZERO {
+                                current = current + pen.normal * pen.depth;
+                                metrics.contact_corrections += 1;
+                                if prim_id.piece < 64 {
+                                    metrics.contacted_pieces |= 1_u64 << prim_id.piece;
+                                }
+                                if friction > Number::ZERO {
+                                    let dx = current - prev;
+                                    let dx_n = pen.normal * dx.dot(pen.normal);
+                                    let dx_t = dx - dx_n;
+                                    current = current - dx_t * friction;
+                                }
                             }
                         }
+                        Err(err) => query_error = Some(err.into()),
                     }
-                    Err(err) => query_error = Some(err.into()),
-                }
-            });
-        });
+                });
+            },
+        );
         if let Some(err) = query_error {
             return Err(err);
         }
-        particle.position = pos;
+        particle.position = current;
     }
     Ok(())
 }

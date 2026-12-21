@@ -1144,6 +1144,7 @@ thrum-deformables::it	fixtures::construction_rejections_and_empty_world	cpu	work
 thrum-deformables::it	fixtures::patch_substep_16	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::patch_substeps_1_to_8	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::strand_substep_sweep_and_default	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::thin_surface_swept_contact_prevents_tunneling	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::zero_duration_rewind_baseline_and_reversed_order	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-dynamics3d::it	trial::dropped_crate_reaches_gravity_speed_without_turning	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
 thrum-dynamics3d::it	trial::elastic_head_on_spheres_exchange_velocities	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs

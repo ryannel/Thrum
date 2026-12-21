@@ -3,7 +3,7 @@ use std::mem::size_of;
 use thrum_core::profile::{
     Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader,
 };
-use thrum_sim3d::Vector3;
+use thrum_sim3d::{FixedHit, SweepHit, Vector3};
 
 use crate::{
     Constraint, ConstraintId, ConstraintKind, DeformableError, Particle, ParticleId,
@@ -22,6 +22,7 @@ pub struct DeformableWorld {
     pub(crate) resolved: Vec<[usize; 4]>,
     pub(crate) pinned_rigid: Vec<bool>,
     pub(crate) prev_positions: Vec<Vector3>,
+    pub(crate) sweep_hits: Vec<FixedHit<SweepHit>>,
 }
 
 impl PartialEq for DeformableWorld {
@@ -462,6 +463,13 @@ impl StateDecode for DeformableWorld {
             constraints.push(constraint);
         }
 
+        let derived_bytes = constraint_count
+            .checked_mul(size_of::<[usize; 4]>())
+            .and_then(|b| b.checked_add(particle_count.checked_mul(size_of::<bool>())?))
+            .and_then(|b| b.checked_add(particle_count.checked_mul(size_of::<Vector3>())?))
+            .ok_or(StateDecodeError::Limit)?;
+        reader.charge_allocation(derived_bytes)?;
+
         let mut world = Self {
             particles,
             constraints,
@@ -469,6 +477,7 @@ impl StateDecode for DeformableWorld {
             resolved: Vec::new(),
             pinned_rigid: Vec::new(),
             prev_positions: Vec::new(),
+            sweep_hits: Vec::new(),
         };
         world
             .ensure_resolved()

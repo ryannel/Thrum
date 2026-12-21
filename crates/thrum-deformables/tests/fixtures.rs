@@ -14,7 +14,10 @@ use thrum_deformables::{
         patch_config, strand_config, total_volume,
     },
 };
-use thrum_sim3d::{CONTACT_TOLERANCE_DENOMINATOR, Vector3 as V};
+use thrum_sim3d::{
+    CONTACT_TOLERANCE_DENOMINATOR, FixedLevel, FixedPrimitive, Heightfield, MeshPlacement,
+    MeshSource, PieceBuilder, Vector3 as V,
+};
 
 const SUBSTEPS: [u32; 5] = [1, 2, 4, 8, 16];
 
@@ -137,14 +140,60 @@ fn strand_substep_sweep_and_default() {
     }
 }
 
+/// Extract outward-oriented face planes `(unit_normal, offset)` for the convex triangulated
+/// sphere (piece 0 of the patch level), centered at `sphere_center`.
+fn sphere_polyhedron_planes(level: &FixedLevel, sphere_center: V) -> Vec<(V, N)> {
+    let mut planes = Vec::new();
+    let big = V::new(n(100), n(100), n(100));
+    level.visit_primitives(-big, big, 1, |id, prim| {
+        if id.piece == 0
+            && let FixedPrimitive::Triangle([a, b, c]) = prim
+        {
+            let raw = (b - a).cross(c - a);
+            let len = raw.length();
+            if len > N::ZERO {
+                let mut normal = raw / len;
+                if normal.dot(a - sphere_center) < N::ZERO {
+                    normal = -normal;
+                }
+                planes.push((normal, normal.dot(a)));
+            }
+        }
+    });
+    assert_eq!(planes.len(), 32, "triangulated sphere must have 32 faces");
+    planes
+}
+
+/// True sphere-vs-convex-polyhedron penetration depth `max(0, radius - max_f(dot(n_f, p) - d_f))`.
+/// Unlike zero-thickness triangle `depth()`, this grows unboundedly if a particle tunnels inside.
+fn max_polyhedron_penetration(world: &DeformableWorld, planes: &[(V, N)]) -> N {
+    let mut worst = N::ZERO;
+    for particle in world.particles() {
+        let mut signed_outside = n(-1_000_000);
+        for &(normal, offset) in planes {
+            let s = normal.dot(particle.position) - offset;
+            if s > signed_outside {
+                signed_outside = s;
+            }
+        }
+        let pen = (particle.radius - signed_outside).max(N::ZERO);
+        if pen > worst {
+            worst = pen;
+        }
+    }
+    worst
+}
+
 fn run_patch_substeps(substeps_list: &[u32]) {
     let ds = N::ONE / n(4);
     let y0 = n(4);
     let radius = N::ONE / n(32);
     let pen_limit = radius + contact_tolerance();
+    let sphere_center = V::new(N::literal(1.7), N::literal(2.7), N::literal(-0.7));
 
     for &substeps in substeps_list {
         let (mut world, level) = build_patch(false).expect("build patch");
+        let sphere_planes = sphere_polyhedron_planes(&level, sphere_center);
         let cfg = patch_config(substeps);
 
         let mut min_free_edge_y = y0;
@@ -152,6 +201,7 @@ fn run_patch_substeps(substeps_list: &[u32]) {
         let mut min_bend_cos = N::ONE;
         let mut peak_stretch = N::ZERO;
         let mut peak_pen = N::ZERO;
+        let mut peak_sphere_pen = N::ZERO;
         let mut contacted_pieces = 0_u64;
 
         for _ in 0..FIXTURE_TICKS {
@@ -168,6 +218,10 @@ fn run_patch_substeps(substeps_list: &[u32]) {
             }
             if m.max_penetration > peak_pen {
                 peak_pen = m.max_penetration;
+            }
+            let sphere_pen = max_polyhedron_penetration(&world, &sphere_planes);
+            if sphere_pen > peak_sphere_pen {
+                peak_sphere_pen = sphere_pen;
             }
             for iz in 0..PATCH_SIDE {
                 let free_id = ParticleId(
@@ -205,6 +259,10 @@ fn run_patch_substeps(substeps_list: &[u32]) {
         assert!(
             peak_pen <= pen_limit,
             "substeps={substeps}: penetration {peak_pen:?} > {pen_limit:?}"
+        );
+        assert!(
+            peak_sphere_pen <= pen_limit,
+            "substeps={substeps}: closed-sphere penetration {peak_sphere_pen:?} > {pen_limit:?}"
         );
 
         // Check final edge lengths at tick 600.
@@ -331,8 +389,8 @@ fn check_replay_and_order(
     forward_world: &DeformableWorld,
     reversed_world: DeformableWorld,
     config: StepConfig,
-    static_level: Option<thrum_sim3d::FixedLevel>,
-    stage_builder: Option<fn(u32) -> thrum_sim3d::FixedLevel>,
+    static_level: Option<FixedLevel>,
+    stage_builder: Option<fn(u32) -> FixedLevel>,
 ) {
     let dt = config.dt;
     let window = NonZeroUsize::new(8).expect("nonzero window");
@@ -345,7 +403,7 @@ fn check_replay_and_order(
         config,
         static_level
             .as_ref()
-            .map(|l| thrum_sim3d::FixedLevel::assemble(l.pieces())),
+            .map(|l| FixedLevel::assemble(l.pieces())),
         stage_builder,
     )
     .expect("straight runtime");
@@ -404,7 +462,7 @@ fn check_replay_and_order(
         config,
         static_level
             .as_ref()
-            .map(|l| thrum_sim3d::FixedLevel::assemble(l.pieces())),
+            .map(|l| FixedLevel::assemble(l.pieces())),
         stage_builder,
     )
     .expect("rewind runtime");
@@ -462,7 +520,7 @@ fn check_replay_and_order(
         config,
         static_level
             .as_ref()
-            .map(|l| thrum_sim3d::FixedLevel::assemble(l.pieces())),
+            .map(|l| FixedLevel::assemble(l.pieces())),
         stage_builder,
     )
     .expect("baseline runtime");
@@ -703,4 +761,78 @@ fn construction_rejections_and_empty_world() {
             constraint: ConstraintId(31)
         }
     ));
+}
+
+#[test]
+fn thin_surface_swept_contact_prevents_tunneling() {
+    let radius = N::ONE / n(32);
+    let mut builder = PieceBuilder::default();
+
+    // 1. High-speed particle (20 m/s downward, > radius / h even at 8 sub-steps) against a thin
+    //    two-sided horizontal triangle at y = 0.
+    let tri_mesh = MeshSource::new(
+        vec![
+            V::new(n(-2), N::ZERO, n(-2)),
+            V::new(n(2), N::ZERO, n(-2)),
+            V::new(N::ZERO, N::ZERO, n(2)),
+        ],
+        vec![[0, 1, 2]],
+    )
+    .expect("thin triangle mesh");
+    let tri_piece = builder
+        .mesh(0, &tri_mesh, MeshPlacement::IDENTITY)
+        .expect("tri piece");
+    let tri_level = FixedLevel::assemble(&[tri_piece]);
+
+    for substeps in [1_u32, DEFAULT_SUBSTEPS] {
+        let mut world = DeformableWorld::new();
+        world
+            .add_particle(
+                ParticleId(1),
+                V::new(N::ZERO, N::ONE / n(4), N::ZERO),
+                V::new(N::ZERO, n(-20), N::ZERO),
+                N::ONE,
+                radius,
+            )
+            .expect("fast particle");
+        let cfg = StepConfig {
+            substeps,
+            ..StepConfig::default()
+        };
+        for _ in 0..10 {
+            world.step(cfg, Some(&tri_level)).expect("step fast tri");
+            let y = world.particle(ParticleId(1)).expect("p1").position.y;
+            assert!(
+                y >= radius - contact_tolerance(),
+                "substeps={substeps}: particle tunneled through thin triangle (y={y:?})"
+            );
+        }
+    }
+
+    // 2. High-speed particle against a flat Heightfield (TerrainCell) at y = 0.
+    let hf = Heightfield::new(3, 3, n(2), V::new(n(-2), N::ZERO, n(-2)), vec![N::ZERO; 9])
+        .expect("flat heightfield");
+    let hf_piece = builder.heightfield(0, hf).expect("hf piece");
+    let hf_level = FixedLevel::assemble(&[hf_piece]);
+
+    let mut hf_world = DeformableWorld::new();
+    hf_world
+        .add_particle(
+            ParticleId(1),
+            V::new(N::ZERO, N::ONE / n(4), N::ZERO),
+            V::new(N::ZERO, n(-20), N::ZERO),
+            N::ONE,
+            radius,
+        )
+        .expect("fast hf particle");
+    for _ in 0..10 {
+        hf_world
+            .step(StepConfig::default(), Some(&hf_level))
+            .expect("step fast hf");
+        let y = hf_world.particle(ParticleId(1)).expect("p1").position.y;
+        assert!(
+            y >= radius - contact_tolerance(),
+            "particle tunneled through heightfield (y={y:?})"
+        );
+    }
 }

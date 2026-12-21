@@ -104,7 +104,11 @@ impl StateDecode for Particle {
         let mass = Number::decode(reader)?;
         let inv_mass = Number::decode(reader)?;
         let radius = Number::decode(reader)?;
-        if mass <= Number::ZERO || inv_mass <= Number::ZERO || radius < Number::ZERO {
+        if mass <= Number::ZERO
+            || inv_mass <= Number::ZERO
+            || inv_mass != Number::ONE / mass
+            || radius < Number::ZERO
+        {
             return Err(StateDecodeError::Invalid);
         }
         Ok(Self {
@@ -276,7 +280,10 @@ impl StateDecode for ConstraintKind {
                 let particles = <[ParticleId; 2]>::decode(reader)?;
                 let rest_length = Number::decode(reader)?;
                 let compliance = Number::decode(reader)?;
-                if rest_length <= Number::ZERO || compliance < Number::ZERO {
+                if particles[0] == particles[1]
+                    || rest_length <= Number::ZERO
+                    || compliance < Number::ZERO
+                {
                     return Err(StateDecodeError::Invalid);
                 }
                 Ok(Self::Distance {
@@ -289,7 +296,13 @@ impl StateDecode for ConstraintKind {
                 let particles = <[ParticleId; 3]>::decode(reader)?;
                 let max_cos = Number::decode(reader)?;
                 let compliance = Number::decode(reader)?;
-                if max_cos < -Number::ONE || max_cos > Number::ONE || compliance < Number::ZERO {
+                if particles[0] == particles[1]
+                    || particles[1] == particles[2]
+                    || particles[0] == particles[2]
+                    || max_cos < -Number::ONE
+                    || max_cos > Number::ONE
+                    || compliance < Number::ZERO
+                {
                     return Err(StateDecodeError::Invalid);
                 }
                 Ok(Self::StrandBend {
@@ -302,7 +315,11 @@ impl StateDecode for ConstraintKind {
                 let particles = <[ParticleId; 4]>::decode(reader)?;
                 let max_cos = Number::decode(reader)?;
                 let compliance = Number::decode(reader)?;
-                if max_cos < -Number::ONE || max_cos > Number::ONE || compliance < Number::ZERO {
+                if !all_distinct_four(particles)
+                    || max_cos < -Number::ONE
+                    || max_cos > Number::ONE
+                    || compliance < Number::ZERO
+                {
                     return Err(StateDecodeError::Invalid);
                 }
                 Ok(Self::DihedralBend {
@@ -315,7 +332,10 @@ impl StateDecode for ConstraintKind {
                 let particles = <[ParticleId; 4]>::decode(reader)?;
                 let rest_volume = Number::decode(reader)?;
                 let compliance = Number::decode(reader)?;
-                if rest_volume <= Number::ZERO || compliance < Number::ZERO {
+                if !all_distinct_four(particles)
+                    || rest_volume <= Number::ZERO
+                    || compliance < Number::ZERO
+                {
                     return Err(StateDecodeError::Invalid);
                 }
                 Ok(Self::Volume {
@@ -327,6 +347,10 @@ impl StateDecode for ConstraintKind {
             _ => Err(StateDecodeError::Invalid),
         }
     }
+}
+
+fn all_distinct_four(p: [ParticleId; 4]) -> bool {
+    p[0] != p[1] && p[0] != p[2] && p[0] != p[3] && p[1] != p[2] && p[1] != p[3] && p[2] != p[3]
 }
 
 /// One constraint with its stable identity and last sub-step Lagrange multiplier.

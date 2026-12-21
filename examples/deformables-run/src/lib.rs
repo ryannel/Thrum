@@ -96,17 +96,22 @@ fn measure_one(
     target_particles: usize,
     mut world: DeformableWorld,
     config: StepConfig,
-    level: &FixedLevel,
+    warmup_ticks: u32,
+    level_for_tick: impl Fn(u32) -> FixedLevel,
 ) -> Value {
     let particles = world.particles().len();
     let constraints = world.constraints().len();
 
-    // Warm up one tick so scratch buffers are sized.
-    let _ = black_box(world.step(config, Some(level)).expect("warmup step"));
+    // Warm up into active motion / contact so scratch buffers are sized and contacts are exercised.
+    for tick in 1..=warmup_ticks {
+        let level = level_for_tick(tick);
+        let _ = black_box(world.step(config, Some(&level)).expect("warmup step"));
+    }
 
     // Time one representative tick at default sub-steps.
+    let timed_level = level_for_tick(warmup_ticks + 1);
     let start = Instant::now();
-    let metrics = black_box(world.step(config, Some(level)).expect("timed step"));
+    let metrics = black_box(world.step(config, Some(&timed_level)).expect("timed step"));
     let tick_ms = start.elapsed().as_secs_f64() * 1000.0;
 
     json!({
@@ -137,7 +142,8 @@ pub fn run_wp1_costs() -> String {
             target,
             world,
             strand_config(DEFAULT_SUBSTEPS),
-            &level,
+            1,
+            |_| FixedLevel::assemble(level.pieces()),
         ));
     }
 
@@ -148,11 +154,11 @@ pub fn run_wp1_costs() -> String {
             target,
             world,
             patch_config(DEFAULT_SUBSTEPS),
-            &level,
+            40,
+            |_| FixedLevel::assemble(level.pieces()),
         ));
     }
 
-    let press_level = block_level_for_tick(60);
     for (target, cells) in [(1_000_usize, 9_usize), (10_000, 21)] {
         let world = build_block_sized(cells, false).expect("sized block");
         rows.push(measure_one(
@@ -160,7 +166,8 @@ pub fn run_wp1_costs() -> String {
             target,
             world,
             block_config(DEFAULT_SUBSTEPS),
-            &press_level,
+            1,
+            block_level_for_tick,
         ));
     }
 

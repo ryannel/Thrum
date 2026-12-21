@@ -27,8 +27,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/wp1-1-substep-table.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md"
         },
