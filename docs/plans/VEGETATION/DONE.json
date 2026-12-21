@@ -402,7 +402,7 @@
     {
       "id": "WP12",
       "name": "Authored materials appear on solid and cutout plants",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
