@@ -357,11 +357,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             if let Some(views) = views {
                 self.prepared.publish_secondary_extent(views);
             }
-            let graph = replacement.publish(
-                self.contribution
-                    .as_deref_mut()
-                    .expect("extent contribution owner"),
-            );
+            let contribution = self
+                .contribution
+                .as_deref_mut()
+                .expect("extent contribution owner");
+            let graph = replacement.publish(contribution);
+            let owners = crate::timing::ContributionOwners::of(contribution, &graph);
+            self.prepared.set_contribution_owners(owners);
             self.prepared.set_effect_graph(graph);
         }
         self.switch_capture_extent(candidate.capture);

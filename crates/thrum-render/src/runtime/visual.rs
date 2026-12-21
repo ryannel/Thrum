@@ -25,6 +25,7 @@ pub struct VisualPrepareInputs {
     pub(super) retained_ray_meshes: Option<RetainedRayMeshes>,
     pub(super) surface: bool,
     pub(super) contribution_passes: ContributionPasses,
+    pub(super) contribution_owners: crate::timing::ContributionOwners,
     pub(super) effect_graph: crate::contribution::EffectGraph,
     pub(super) render_extent: [u32; 2],
     pub(super) owner: Arc<()>,
@@ -75,13 +76,18 @@ impl VisualPrepareInputs {
         );
         let (scene, presenter) = preparation::prepare_3d_transition(admission, async |selection| {
             preparation::validate_attempt(&self.capabilities, selection, async || {
-                let (passes, graph) = if preparation::is_candidate_transition(selection) {
+                let (passes, owners, graph) = if preparation::is_candidate_transition(selection) {
                     (
                         ContributionPasses::default(),
+                        crate::timing::ContributionOwners::default(),
                         crate::contribution::EffectGraph::default(),
                     )
                 } else {
-                    (self.contribution_passes, self.effect_graph.clone())
+                    (
+                        self.contribution_passes,
+                        self.contribution_owners.clone(),
+                        self.effect_graph.clone(),
+                    )
                 };
                 let mut scene = prepare_scene(
                     &self.capabilities,
@@ -92,6 +98,7 @@ impl VisualPrepareInputs {
                     self.render_extent,
                     self.surface || surface_profile.is_some(),
                     passes,
+                    owners,
                     graph,
                     self.retained_ray_meshes.clone(),
                     selection,

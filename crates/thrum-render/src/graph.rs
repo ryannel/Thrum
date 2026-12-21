@@ -11,7 +11,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::pass_key::PassKey;
-use crate::timing::{GpuTimings, TimingCategory, TimingError};
+use crate::timing::{GpuTimings, PassOwners, TimingCategory, TimingError};
 
 /// A graph-local resource identity. Constructed only by its owning graph.
 #[derive(Clone, Debug)]
@@ -447,6 +447,8 @@ pub struct FrameGraph {
     // The renderer's key for each declared pass; `None` for a pass declared
     // without one through `pass`.
     keys: Vec<Option<PassKey>>,
+    // The systems each declared pass records, index-matched to `passes`.
+    owners: Vec<PassOwners>,
     native_passes: BTreeSet<usize>,
     explicit_dependencies: Vec<(usize, usize)>,
     resource_producers: BTreeMap<(usize, usize), usize>,
@@ -729,6 +731,8 @@ pub(crate) struct CompiledPass {
     /// Pipeline identity checked during closure; copy passes have none.
     pub(crate) pipeline: Option<PipelineKey>,
     pub(crate) kind: Option<PassKind>,
+    /// The systems its declaration names, kept with its timing slot.
+    pub(crate) owners: PassOwners,
     attachments: Vec<CompiledAttachment>,
 }
 
@@ -769,7 +773,7 @@ impl CompiledPass {
         let timestamp_writes = timings
             .map(|timings| {
                 timings
-                    .reserve_compiled_pass(generation, &self.name, self.timing)
+                    .reserve_compiled_pass(generation, &self.name, self.timing, &self.owners)
                     .map(|writes| {
                         writes.map(|(query_set, index)| wgpu::ComputePassTimestampWrites {
                             query_set,
@@ -886,7 +890,7 @@ impl CompiledPass {
         let timestamp_writes = timings
             .map(|timings| {
                 timings
-                    .reserve_compiled_pass(generation, &self.name, self.timing)
+                    .reserve_compiled_pass(generation, &self.name, self.timing, &self.owners)
                     .map(|writes| {
                         writes.map(|(query_set, index)| wgpu::RenderPassTimestampWrites {
                             query_set,
@@ -1191,6 +1195,13 @@ impl CompiledGraph {
             .map(|pass| (pass.name.as_ref(), pass.timing))
     }
 
+    /// The systems each compiled pass records, in the same order as [`Self::pass_timings`].
+    pub fn pass_owners(&self) -> impl Iterator<Item = (&str, &PassOwners)> {
+        self.passes
+            .iter()
+            .map(|pass| (pass.name.as_ref(), &pass.owners))
+    }
+
     /// Number of render or compute pipelines requiring timestamp slots.
     pub(crate) fn pipeline_pass_count(&self) -> usize {
         self.pipeline_pass_count
@@ -1273,6 +1284,7 @@ impl FrameGraph {
         })();
         self.passes.truncate(pass_count);
         self.keys.truncate(pass_count);
+        self.owners.truncate(pass_count);
         self.explicit_dependencies.truncate(dependency_count);
         self.resource_producers
             .retain(|&(consumer, _), _| consumer < pass_count);
@@ -1422,6 +1434,7 @@ impl FrameGraph {
         let index = self.passes.len();
         self.passes.push(pass);
         self.keys.push(None);
+        self.owners.push(PassOwners::unknown());
         index
     }
 
@@ -1455,7 +1468,24 @@ impl FrameGraph {
         let index = self.passes.len();
         self.passes.push(pass);
         self.keys.push(Some(key));
+        self.owners.push(key.owners());
         index
+    }
+
+    /// Resolve every declared pass's owners against `owners`, attaching contributed passes'
+    /// system identities and fusing opaque/shadow contributors into the renderer's draws.
+    pub(crate) fn apply_contribution_owners(&mut self, owners: &crate::timing::ContributionOwners) {
+        for (key, slot) in self.keys.iter().zip(&mut self.owners) {
+            if let Some(key) = *key {
+                *slot = owners.resolve(key, slot);
+            }
+        }
+    }
+
+    /// The systems declared pass `pass` records.
+    #[must_use]
+    pub fn pass_owners(&self, pass: usize) -> Option<&PassOwners> {
+        self.owners.get(pass)
     }
     /// Require `before` to execute before `after`. A direct writer-to-reader
     /// edge also selects a producer when several writers overlap that read.
@@ -1999,6 +2029,7 @@ impl FrameGraph {
                     name: Arc::from(self.passes[index].name.as_str()),
                     timing: self.passes[index].timing,
                     key: self.keys[index],
+                    owners: self.owners[index].clone(),
                     pipeline: self.passes[index].pipeline,
                     kind: if self.native_passes.contains(&index) {
                         Some(PassKind::Native)

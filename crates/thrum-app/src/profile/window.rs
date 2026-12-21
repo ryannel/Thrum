@@ -1,7 +1,10 @@
 //! Recent completed-frame readouts. No timers: shells supply callback and completion times.
-use std::{collections::VecDeque, time::Duration};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    time::Duration,
+};
 
-use super::TABLE;
+use super::{SystemCostBreakdown, SystemCostScratch, SystemCostUnavailable, TABLE};
 use thrum_controls::Controls;
 use thrum_render::capabilities::{
     AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
@@ -17,6 +20,8 @@ type CpuStage = (&'static str, fn(&FrameSample) -> Duration);
 /// One bounded, live window shared by the native and browser shells.
 pub(crate) struct ProfileWindow {
     samples: VecDeque<FrameSample>,
+    breakdowns: VecDeque<Result<SystemCostBreakdown, SystemCostUnavailable>>,
+    cost_scratch: SystemCostScratch,
     intervals: VecDeque<f64>,
     newest: Option<Duration>,
     callback: Option<Duration>,
@@ -25,6 +30,8 @@ pub(crate) struct ProfileWindow {
     generation: u64,
     minimum: u64,
     names: Vec<String>,
+    not_run: Vec<String>,
+    cleared: Vec<String>,
     untimed: Vec<String>,
     available: bool,
     /// The newest completed frame's ambient occlusion selection, kept while the profiler is
@@ -43,6 +50,8 @@ impl ProfileWindow {
     pub(crate) fn new() -> Self {
         Self {
             samples: VecDeque::with_capacity(CAPACITY),
+            breakdowns: VecDeque::with_capacity(CAPACITY),
+            cost_scratch: SystemCostScratch::new(),
             intervals: VecDeque::with_capacity(CAPACITY),
             newest: None,
             callback: None,
@@ -51,6 +60,8 @@ impl ProfileWindow {
             generation: 0,
             minimum: 0,
             names: Vec::new(),
+            not_run: Vec::new(),
+            cleared: Vec::new(),
             untimed: Vec::new(),
             available: true,
             ambient: None,
@@ -61,11 +72,14 @@ impl ProfileWindow {
     pub(crate) fn configure(&mut self, enabled: bool, generation: u64, minimum: u64) {
         if generation != self.generation {
             self.names.clear();
+            self.not_run.clear();
+            self.cleared.clear();
             self.untimed.clear();
             self.ambient = None;
         }
         if enabled != self.enabled || generation != self.generation {
             self.samples.clear();
+            self.breakdowns.clear();
             self.intervals.clear();
             self.newest = None;
             self.callback = None;
@@ -95,6 +109,7 @@ impl ProfileWindow {
         if available != self.available {
             self.available = available;
             self.samples.clear();
+            self.breakdowns.clear();
             self.intervals.clear();
             self.newest = None;
             self.callback = None;
@@ -113,33 +128,69 @@ impl ProfileWindow {
             .is_some_and(|last| now.saturating_sub(last) > STALE)
         {
             self.samples.clear();
+            self.breakdowns.clear();
             self.intervals.clear();
             self.callback = None;
             self.refreshed = None;
         }
-        if let Some(timings) = &sample.gpu_pass_ns
-            && !self
+        if let Some(timings) = &sample.gpu_pass_ns {
+            if !self
                 .names
                 .iter()
                 .map(String::as_str)
                 .eq(timings.passes().iter().map(|p| p.name.as_ref()))
-        {
-            self.names = timings
-                .passes()
+            {
+                self.names = timings
+                    .passes()
+                    .iter()
+                    .map(|pass| pass.name.to_string())
+                    .collect();
+            }
+            if !self
+                .not_run
                 .iter()
-                .map(|pass| pass.name.to_string())
-                .collect();
-            self.untimed = timings
-                .values()
-                .into_iter()
+                .map(String::as_str)
+                .eq(timings.not_run_passes().iter().map(AsRef::as_ref))
+            {
+                self.not_run = timings
+                    .not_run_passes()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect();
+            }
+            if !self
+                .cleared
+                .iter()
+                .map(String::as_str)
+                .eq(timings.cleared_passes().iter().map(AsRef::as_ref))
+            {
+                self.cleared = timings
+                    .cleared_passes()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect();
+            }
+            let untimed_values = timings.values();
+            let untimed_iter = untimed_values
+                .iter()
                 .filter(|(_, value)| value.is_none())
-                .map(|(name, _)| name.to_owned())
-                .collect();
+                .map(|(&name, _)| name);
+            if !self
+                .untimed
+                .iter()
+                .map(String::as_str)
+                .eq(untimed_iter.clone())
+            {
+                self.untimed = untimed_iter.map(str::to_owned).collect();
+            }
         }
+        let breakdown = self.cost_scratch.attribute_sample(sample);
         if self.samples.len() == CAPACITY {
             self.samples.pop_front();
+            self.breakdowns.pop_front();
         }
         self.samples.push_back(sample.clone());
+        self.breakdowns.push_back(breakdown);
         self.newest = Some(now);
         true
     }
@@ -267,6 +318,9 @@ impl ProfileWindow {
                 }
             })
         });
+        // System-cost attribution rows: aggregated only after per-submission attribution.
+        append_system_cost_rows(&mut rows, &self.breakdowns, gpu_reason, web);
+
         // Keep graph names through off/fault/stale states, replacing every value with its reason.
         if self.names.is_empty() {
             rows.push((
@@ -291,15 +345,128 @@ impl ProfileWindow {
                 rows.push((format!("GPU {name}"), text));
             }
         }
+        for name in &self.not_run {
+            rows.push((
+                format!("GPU {name}"),
+                gpu_reason.unwrap_or("not run").into(),
+            ));
+        }
+        for name in &self.cleared {
+            rows.push((
+                format!("GPU {name}"),
+                gpu_reason.unwrap_or("cleared (no draws)").into(),
+            ));
+        }
         for name in &self.untimed {
             rows.push((
                 format!("GPU {name}"),
-                gpu_reason
-                    .unwrap_or("not timestamped (transfer/resolve)")
-                    .into(),
+                gpu_reason.unwrap_or("unmeasured (not timestamped)").into(),
             ));
         }
         rows
+    }
+}
+
+fn append_system_cost_rows(
+    rows: &mut Vec<(String, String)>,
+    breakdowns: &VecDeque<Result<SystemCostBreakdown, SystemCostUnavailable>>,
+    gpu_reason: Option<&str>,
+    web: bool,
+) {
+    if let Some(reason) = gpu_reason {
+        rows.push(("GPU system costs".into(), reason.into()));
+        return;
+    }
+    match breakdowns.back() {
+        None => {
+            rows.push(("GPU system costs".into(), "waiting for timestamps".into()));
+            return;
+        }
+        Some(Err(unavailable)) => {
+            rows.push(("GPU system costs".into(), unavailable.reason().into()));
+            return;
+        }
+        Some(Ok(_)) => {}
+    }
+    let valid: Vec<&SystemCostBreakdown> = breakdowns
+        .iter()
+        .filter_map(|entry| entry.as_ref().ok())
+        .collect();
+    if valid.is_empty() {
+        rows.push(("GPU system costs".into(), "waiting for timestamps".into()));
+        return;
+    }
+
+    let mut lattice_samples: Vec<f64> = Vec::new();
+    for b in &valid {
+        lattice_samples.push(b.span_ns / 1e6);
+        for entry in &b.exclusive {
+            lattice_samples.push(entry.nanoseconds / 1e6);
+        }
+        for entry in &b.shared {
+            lattice_samples.push(entry.nanoseconds / 1e6);
+        }
+        if b.unassigned_ns > 0.0 {
+            lattice_samples.push(b.unassigned_ns / 1e6);
+        }
+        if b.uncovered_ns > 0.0 {
+            lattice_samples.push(b.uncovered_ns / 1e6);
+        }
+    }
+    let step = web.then(|| browser_step(&lattice_samples));
+
+    let spans: Vec<f64> = valid.iter().map(|b| b.span_ns / 1e6).collect();
+    rows.push((
+        "GPU span".into(),
+        format_ms(median(spans.into_iter()), step),
+    ));
+
+    let mut exclusive_systems: BTreeSet<&str> = BTreeSet::new();
+    let mut shared_sets: BTreeSet<Vec<&str>> = BTreeSet::new();
+    let mut has_unassigned = false;
+    let mut has_uncovered = false;
+    for b in &valid {
+        for entry in &b.exclusive {
+            exclusive_systems.insert(entry.system.as_ref());
+        }
+        for entry in &b.shared {
+            shared_sets.insert(entry.systems.iter().map(AsRef::as_ref).collect());
+        }
+        if b.unassigned_ns > 0.0 {
+            has_unassigned = true;
+        }
+        if b.uncovered_ns > 0.0 {
+            has_uncovered = true;
+        }
+    }
+
+    for system in exclusive_systems {
+        let values: Vec<f64> = valid.iter().map(|b| b.exclusive_ns(system) / 1e6).collect();
+        rows.push((
+            format!("GPU system {system}"),
+            format_ms(median(values.into_iter()), step),
+        ));
+    }
+    for set in shared_sets {
+        let values: Vec<f64> = valid.iter().map(|b| b.shared_ns(&set) / 1e6).collect();
+        rows.push((
+            format!("GPU shared {}", set.join(" + ")),
+            format_ms(median(values.into_iter()), step),
+        ));
+    }
+    if has_unassigned {
+        let values: Vec<f64> = valid.iter().map(|b| b.unassigned_ns / 1e6).collect();
+        rows.push((
+            "GPU unassigned".into(),
+            format_ms(median(values.into_iter()), step),
+        ));
+    }
+    if has_uncovered {
+        let values: Vec<f64> = valid.iter().map(|b| b.uncovered_ns / 1e6).collect();
+        rows.push((
+            "GPU uncovered".into(),
+            format_ms(median(values.into_iter()), step),
+        ));
     }
 }
 

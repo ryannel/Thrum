@@ -45,6 +45,7 @@ pub(super) fn rebuild_3d_contribution(
     let previous_views = prepared.take_secondary();
     let previous_graph = prepared.effect_graph().clone();
     let previous_passes = prepared.contribution_passes();
+    let previous_owners = prepared.contribution_owners().clone();
     let result = (|| {
         let declarations = contribution.secondary_view_slots();
         prepared
@@ -74,16 +75,19 @@ pub(super) fn rebuild_3d_contribution(
                 contribution.effect_draw_target(index)
             })
             .map_err(FrameError::EffectGraph)?;
+        let owners = crate::timing::ContributionOwners::of(contribution, &graph);
         let mut passes = contribution.passes();
         passes.upload |= prepared.secondary_view_count() != 0;
         if !attaching
             && graph == previous_graph
             && passes == previous_passes
+            && owners == previous_owners
             && !had_views
             && prepared.secondary_view_count() == 0
         {
             return Ok(None);
         }
+        prepared.set_contribution_owners(owners);
         prepared.set_effect_graph(graph);
         prepared.set_contribution_passes(passes);
         let mut slots = prepare_slots(
@@ -96,6 +100,7 @@ pub(super) fn rebuild_3d_contribution(
         Ok(Some(slots))
     })();
     if result.is_err() {
+        prepared.set_contribution_owners(previous_owners);
         prepared.set_effect_graph(previous_graph);
         prepared.set_contribution_passes(previous_passes);
         prepared.restore_secondary(previous_views);
@@ -364,6 +369,11 @@ impl PreparedScene {
                 candidate.draw_targets.get(&index)
             })
             .map_err(FrameError::EffectGraph)?;
+        self.prepared
+            .set_contribution_owners(crate::timing::ContributionOwners::of(
+                contribution,
+                &candidate.graph,
+            ));
         self.prepared.set_effect_graph(candidate.graph.clone());
         let mut passes = candidate.passes;
         passes.upload |= self.prepared.secondary_view_count() != 0;
@@ -602,6 +612,7 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
                             inputs.extent,
                             inputs.presenter.is_some(),
                             ContributionPasses::default(),
+                            crate::timing::ContributionOwners::default(),
                             crate::contribution::EffectGraph::default(),
                             if selection == RayStructureSelection::Enabled
                                 && **inputs.capabilities.device()
@@ -692,6 +703,7 @@ pub(super) async fn prepare_scene(
     extent: [u32; 2],
     surface: bool,
     contribution_passes: ContributionPasses,
+    contribution_owners: crate::timing::ContributionOwners,
     effect_graph: crate::contribution::EffectGraph,
     retained_ray_meshes: Option<RetainedRayMeshes>,
     selection: RayStructureSelection,
@@ -710,6 +722,7 @@ pub(super) async fn prepare_scene(
     .map_err(|error| FrameError::gpu("scene prepare", error))?;
     prepared.interface_inputs = interface;
     prepared.set_contribution_passes(contribution_passes);
+    prepared.set_contribution_owners(contribution_owners);
     prepared.set_effect_graph(effect_graph);
     let prepared = PreparedRenderer::ThreeD(Box::new(prepared));
     let slots = prepare_capture_slots(&prepared, queue, extent, surface, None, CaptureSource::Sdr)?;

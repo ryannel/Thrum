@@ -12,6 +12,12 @@ use std::{
 
 use crate::capabilities::DeviceCapabilities;
 
+mod owners;
+pub(crate) use owners::ContributionOwners;
+pub use owners::{
+    ContributedPass, INTERFACE_SYSTEM, MAX_PASS_OWNERS, PassOwners, RENDERER_SYSTEM, SKY_SYSTEM,
+    SPRITES_SYSTEM,
+};
 mod query_sets;
 pub use query_sets::create_timestamp_query_set;
 #[cfg(all(
@@ -133,6 +139,8 @@ pub(crate) struct TimingRecord {
     passes: Vec<PassTiming>,
     /// Index-matched to `passes` when the record came from counters; empty otherwise.
     endpoints: Vec<PassEndpoints>,
+    /// Index-matched to `passes` when the record came from counters; empty otherwise.
+    owners: Vec<PassOwners>,
     unmeasured: Vec<Arc<str>>,
     not_run: Vec<Arc<str>>,
     cleared: Vec<Arc<str>>,
@@ -160,6 +168,7 @@ impl TimingRecord {
             frame: None,
             passes: Vec::with_capacity(passes),
             endpoints: Vec::with_capacity(passes),
+            owners: Vec::with_capacity(passes),
             unmeasured: Vec::with_capacity(graph_passes),
             not_run: Vec::with_capacity(graph_passes),
             cleared: Vec::with_capacity(graph_passes),
@@ -192,7 +201,44 @@ impl TimingRecord {
     }
 }
 
+/// Recorded timing fields for constructing a [`SceneGpuTimings`] without a GPU readback.
+#[derive(Clone, Debug, Default)]
+pub struct RecordedSceneTimings {
+    /// Submission identity from the timing batch, if any.
+    pub frame: Option<TimingFrame>,
+    /// Executed timed passes in encoding order.
+    pub passes: Vec<PassTiming>,
+    /// Recorded pass endpoints, index-matched to `passes` (empty when absent).
+    pub endpoints: Vec<PassEndpoints>,
+    /// Participating system owners, index-matched to `passes` (empty when absent).
+    pub owners: Vec<PassOwners>,
+    /// Measured GPU span in nanoseconds, if a timed pass reached the output end.
+    pub timed_pass_span: Option<f64>,
+    /// Declared passes skipped in this frame.
+    pub not_run: Vec<Arc<str>>,
+    /// Declared passes that ran as clears without rasterising work.
+    pub cleared: Vec<Arc<str>>,
+    /// Declared passes recorded without timestamp queries.
+    pub unmeasured: Vec<Arc<str>>,
+}
+
 impl SceneGpuTimings {
+    /// Construct a completed timing record from explicit fields without opening a GPU device.
+    #[must_use]
+    pub fn from_recorded(recorded: RecordedSceneTimings) -> Self {
+        Self(Arc::new(TimingRecord {
+            frame: recorded.frame,
+            passes: recorded.passes,
+            endpoints: recorded.endpoints,
+            owners: recorded.owners,
+            unmeasured: recorded.unmeasured,
+            not_run: recorded.not_run,
+            cleared: recorded.cleared,
+            effect_boundary: None,
+            timed_pass_span: recorded.timed_pass_span,
+        }))
+    }
+
     pub(crate) fn new(passes: &[PassTiming]) -> Self {
         let mut record = TimingRecord::with_capacity(passes.len(), 0);
         record.passes.extend_from_slice(passes);
@@ -260,6 +306,19 @@ impl SceneGpuTimings {
     #[must_use]
     pub fn pass_endpoints(&self) -> &[PassEndpoints] {
         &self.0.endpoints
+    }
+
+    /// The systems each timed pass recorded, index-matched to [`Self::passes`], from the pass's
+    /// declaration and kept with its timing slot. Empty for timings built from durations alone.
+    #[must_use]
+    pub fn pass_owners(&self) -> &[PassOwners] {
+        &self.0.owners
+    }
+
+    /// Declared passes this frame recorded without a timestamp pair, under their graph names.
+    #[must_use]
+    pub fn unmeasured_passes(&self) -> &[Arc<str>] {
+        &self.0.unmeasured
     }
 
     /// A measured pass, or `None` when absent. Zero is a valid measured delta.
@@ -578,10 +637,7 @@ struct Enabled {
     capacity: u32,
     names: PassNames,
     frame: Option<TimingFrame>,
-    results: Vec<PassTiming>,
-    endpoints: Vec<PassEndpoints>,
-    preceding_gaps: Vec<Option<f64>>,
-    timed_pass_span: Option<f64>,
+    collected: Collected,
     completion: Completion,
     phase: Phase,
     /// The pass whose counters invalidated the last collected batch.
@@ -591,6 +647,8 @@ struct Enabled {
     cleared: PassNames,
     /// The cleared passes of the last collected batch.
     collected_cleared: PassNames,
+    /// The owners of a pass reserved without a declaration, shared so reserving allocates nothing.
+    unknown: PassOwners,
 }
 
 impl Enabled {
@@ -615,15 +673,13 @@ impl Enabled {
             capacity,
             names: PassNames::with_capacity(capacity as usize),
             frame: None,
-            results: Vec::with_capacity(capacity as usize),
-            endpoints: Vec::with_capacity(capacity as usize),
-            preceding_gaps: Vec::with_capacity(capacity as usize),
-            timed_pass_span: None,
+            collected: Collected::with_capacity(capacity as usize),
             completion: Completion::new(),
             phase: Phase::Recording,
             refused_pass: None,
             cleared: PassNames::with_capacity(capacity as usize),
             collected_cleared: PassNames::with_capacity(capacity as usize),
+            unknown: PassOwners::unknown(),
         }
     }
 
@@ -697,6 +753,8 @@ impl Drop for CompletionTicket {
 struct PassNames {
     slots: Vec<Arc<str>>,
     categories: Vec<TimingCategory>,
+    /// The systems each pass's declaration names.
+    owners: Vec<PassOwners>,
     /// Passes whose reserved pair is not read: they encoded no draw.
     voided: Vec<bool>,
     active: usize,
@@ -706,6 +764,7 @@ impl PassNames {
         Self {
             slots: Vec::with_capacity(capacity),
             categories: Vec::with_capacity(capacity),
+            owners: Vec::with_capacity(capacity),
             voided: Vec::with_capacity(capacity),
             active: 0,
         }
@@ -730,17 +789,29 @@ impl PassNames {
             .unwrap_or(false)
     }
 
-    fn push(&mut self, name: &str, category: TimingCategory, own: impl FnOnce() -> Arc<str>) {
+    fn push(
+        &mut self,
+        name: &str,
+        category: TimingCategory,
+        owners: &PassOwners,
+        own: impl FnOnce() -> Arc<str>,
+    ) {
         let index = self.active;
         if let Some(slot) = self.slots.get_mut(index) {
             if slot.as_ref() != name {
                 *slot = own();
             }
             self.categories[index] = category;
+            // A static graph hands the same shared set every frame: keep it without touching
+            // its count. A pass name reused by other contributors takes the new set.
+            if !self.owners[index].same_storage(owners) {
+                self.owners[index] = owners.clone();
+            }
             self.voided[index] = false;
         } else {
             self.slots.push(own());
             self.categories.push(category);
+            self.owners.push(owners.clone());
             self.voided.push(false);
         }
         self.active += 1;
@@ -767,6 +838,10 @@ impl PassNames {
             .iter()
             .zip(self.categories[..self.active].iter().copied())
     }
+
+    fn owners(&self) -> &[PassOwners] {
+        &self.owners[..self.active]
+    }
 }
 
 /// A single bounded reusable timestamp batch; it may be reused after results
@@ -785,12 +860,13 @@ impl GpuTimings {
 
     pub(crate) fn effect_boundary(&self, name: &str) -> Option<f64> {
         let enabled = self.enabled.as_ref()?;
-        let (index, pass) = enabled
+        let collected = &enabled.collected;
+        let (index, pass) = collected
             .results
             .iter()
             .enumerate()
             .find(|(_, pass)| pass.name.as_ref() == name)?;
-        Some(enabled.preceding_gaps[index]? + pass.nanoseconds)
+        Some(collected.preceding_gaps[index]? + pass.nanoseconds)
     }
 
     pub(crate) fn ready_to_resolve(&self) -> bool {
@@ -803,11 +879,12 @@ impl GpuTimings {
     /// last collected batch. Overlapping intervals produce a negative gap.
     pub fn gap_between(&self, before: &str, after: &str) -> Option<f64> {
         let enabled = self.enabled.as_ref()?;
+        let collected = &enabled.collected;
         let index =
-            enabled.results.windows(2).position(|pair| {
+            collected.results.windows(2).position(|pair| {
                 pair[0].name.as_ref() == before && pair[1].name.as_ref() == after
             })? + 1;
-        enabled.preceding_gaps[index]
+        collected.preceding_gaps[index]
     }
 
     /// Allocate bounded query/resolve/readback storage on the executor's device.
@@ -933,7 +1010,7 @@ impl GpuTimings {
         category: TimingCategory,
     ) -> Result<Option<wgpu::RenderPassTimestampWrites<'_>>, TimingError> {
         Ok(self
-            .reserve_pass(generation, name.as_ref(), category, || {
+            .reserve_pass(generation, name.as_ref(), category, None, || {
                 Arc::from(name.as_ref())
             })?
             .map(|(query_set, index)| wgpu::RenderPassTimestampWrites {
@@ -953,7 +1030,7 @@ impl GpuTimings {
         category: TimingCategory,
     ) -> Result<Option<wgpu::ComputePassTimestampWrites<'_>>, TimingError> {
         Ok(self
-            .reserve_pass(generation, name.as_ref(), category, || {
+            .reserve_pass(generation, name.as_ref(), category, None, || {
                 Arc::from(name.as_ref())
             })?
             .map(|(query_set, index)| wgpu::ComputePassTimestampWrites {
@@ -968,15 +1045,21 @@ impl GpuTimings {
         generation: u64,
         name: &Arc<str>,
         category: TimingCategory,
+        owners: &PassOwners,
     ) -> Result<Option<(&wgpu::QuerySet, u32)>, TimingError> {
-        self.reserve_pass(generation, name, category, || Arc::clone(name))
+        self.reserve_pass(generation, name, category, Some(owners), || {
+            Arc::clone(name)
+        })
     }
 
+    /// Reserve the next pair for `name`. `owners` is `None` for a pass reserved without a
+    /// declaration, whose systems are unknown.
     fn reserve_pass(
         &mut self,
         generation: u64,
         name: &str,
         category: TimingCategory,
+        owners: Option<&PassOwners>,
         own: impl FnOnce() -> Arc<str>,
     ) -> Result<Option<(&wgpu::QuerySet, u32)>, TimingError> {
         self.check_generation(generation)?;
@@ -991,7 +1074,8 @@ impl GpuTimings {
             return Err(TimingError::Capacity);
         }
         let query = self.query.as_ref().ok_or(TimingError::Busy)?;
-        enabled.names.push(name, category, own);
+        let owners = owners.unwrap_or(&enabled.unknown);
+        enabled.names.push(name, category, owners, own);
         Ok(Some((query, index)))
     }
     /// Record that a timed pass ran without rasterising work and reserved no
@@ -1018,7 +1102,9 @@ impl GpuTimings {
         if enabled.cleared.len() >= enabled.capacity as usize {
             return Err(TimingError::Capacity);
         }
-        enabled.cleared.push(name, category, || Arc::clone(name));
+        enabled
+            .cleared
+            .push(name, category, &enabled.unknown, || Arc::clone(name));
         Ok(())
     }
 
@@ -1040,15 +1126,20 @@ impl GpuTimings {
             return Err(TimingError::Capacity);
         }
         let category = enabled.names.categories[enabled.names.len() - 1];
-        enabled.cleared.push(name, category, || Arc::clone(name));
+        enabled
+            .cleared
+            .push(name, category, &enabled.unknown, || Arc::clone(name));
         Ok(())
     }
 
     /// The results and cleared passes of the last collected batch.
     pub(crate) fn collected(&self) -> Option<(&[PassTiming], &[Arc<str>])> {
-        self.enabled
-            .as_ref()
-            .map(|enabled| (&enabled.results[..], enabled.collected_cleared.names()))
+        self.enabled.as_ref().map(|enabled| {
+            (
+                &enabled.collected.results[..],
+                enabled.collected_cleared.names(),
+            )
+        })
     }
 
     /// Release pass reservations after dropping their unsubmitted encoder.
@@ -1262,7 +1353,7 @@ impl GpuTimings {
 
     fn collect(
         enabled: &mut Enabled,
-        mut observe: impl FnMut(usize, u64, u64) -> Result<(), TimingError>,
+        observe: impl FnMut(usize, u64, u64) -> Result<(), TimingError>,
     ) -> Result<Option<&[PassTiming]>, TimingError> {
         let Phase::Mapping = enabled.phase else {
             return Ok(None);
@@ -1285,18 +1376,79 @@ impl GpuTimings {
             enabled.names.clear();
             return Err(TimingError::MapFailed);
         };
-        enabled.results.clear();
-        enabled.endpoints.clear();
-        enabled.preceding_gaps.clear();
-        enabled.timed_pass_span = None;
+        let read = enabled
+            .collected
+            .read(&enabled.names, &values, enabled.period, observe);
+        drop(values);
+        enabled.readback.unmap();
+        enabled.refused_pass = read.as_ref().err().map(|(_, name)| Arc::clone(name));
+        enabled.names.clear();
+        read.map_err(|(error, _)| error)?;
+        Ok(Some(&enabled.collected.results))
+    }
+
+    /// The pass whose counters invalidated the last collected batch.
+    pub(crate) fn take_refused_pass(&mut self) -> Option<Arc<str>> {
+        self.enabled.as_mut()?.refused_pass.take()
+    }
+
+    pub(crate) fn move_frame_results(&mut self, record: &mut TimingRecord) {
+        let enabled = self.enabled.as_mut().expect("collected a timed frame");
+        record.frame = enabled.frame.take();
+        enabled
+            .collected
+            .move_into(record, enabled.collected_cleared.names());
+    }
+}
+
+/// One collected batch's per-pass results, retained across batches so a static graph reuses
+/// their storage. It holds no device object, so the timing feed is tested without one.
+pub(crate) struct Collected {
+    results: Vec<PassTiming>,
+    endpoints: Vec<PassEndpoints>,
+    owners: Vec<PassOwners>,
+    preceding_gaps: Vec<Option<f64>>,
+    timed_pass_span: Option<f64>,
+}
+
+impl Collected {
+    pub(crate) fn with_capacity(capacity: usize) -> Self {
+        Self {
+            results: Vec::with_capacity(capacity),
+            endpoints: Vec::with_capacity(capacity),
+            owners: Vec::with_capacity(capacity),
+            preceding_gaps: Vec::with_capacity(capacity),
+            timed_pass_span: None,
+        }
+    }
+
+    fn clear(&mut self) {
+        self.results.clear();
+        self.endpoints.clear();
+        self.owners.clear();
+        self.preceding_gaps.clear();
+        self.timed_pass_span = None;
+    }
+
+    /// Read one batch's counters, two little-endian `u64` per reserved pair in reservation
+    /// order. Each timed pass keeps its name, bucket and the owners its slot was reserved with.
+    /// On a refusal nothing is kept, and the refused pass's name is returned with the error.
+    fn read(
+        &mut self,
+        names: &PassNames,
+        values: &[u8],
+        period: f64,
+        mut observe: impl FnMut(usize, u64, u64) -> Result<(), TimingError>,
+    ) -> Result<(), (TimingError, Arc<str>)> {
+        self.clear();
         let mut first_start = None;
         let mut previous_end = None;
         // Even if one pair invalidates the report, observe the other pairs so
         // a later submission cannot replay them.
-        let mut result = Ok(());
-        let mut refused_index = None;
-        for (index, (name, category)) in enabled.names.iter().enumerate() {
-            if enabled.names.is_void(index) {
+        let mut refused: Option<(TimingError, usize)> = None;
+        let owners = names.owners();
+        for (index, (name, category)) in names.iter().enumerate() {
+            if names.is_void(index) {
                 continue;
             }
             let base = index * 16;
@@ -1308,28 +1460,25 @@ impl GpuTimings {
                     .expect("query scalar"),
             );
             if let Err(error) = observe(index, start, end) {
-                if result.is_ok() {
-                    refused_index = Some(index);
-                    result = Err(error);
-                }
+                refused.get_or_insert((error, index));
                 continue;
             }
-            if result.is_err() {
+            if refused.is_some() {
                 continue;
             }
             first_start.get_or_insert(start);
             if category == TimingCategory::Surface {
-                enabled.timed_pass_span = first_start
+                self.timed_pass_span = first_start
                     .and_then(|first| end.checked_sub(first))
-                    .map(|ticks| ticks as f64 * enabled.period);
+                    .map(|ticks| ticks as f64 * period);
             }
-            enabled.preceding_gaps.push(previous_end.map(|previous| {
+            self.preceding_gaps.push(previous_end.map(|previous| {
                 let ticks = if start >= previous {
                     (start - previous) as f64
                 } else {
                     -((previous - start) as f64)
                 };
-                ticks * enabled.period
+                ticks * period
             }));
             previous_end = Some(end);
             let first = first_start.unwrap_or(start);
@@ -1339,54 +1488,41 @@ impl GpuTimings {
                 } else {
                     -((first - ticks) as f64)
                 };
-                ticks * enabled.period
+                ticks * period
             };
-            enabled.endpoints.push(PassEndpoints {
+            self.endpoints.push(PassEndpoints {
                 begin: offset(start),
                 end: offset(end),
             });
-            enabled.results.push(PassTiming {
+            self.owners.push(owners[index].clone());
+            self.results.push(PassTiming {
                 name: Arc::clone(name),
                 category,
-                nanoseconds: (end - start) as f64 * enabled.period,
+                nanoseconds: (end - start) as f64 * period,
             });
         }
-        drop(values);
-        enabled.readback.unmap();
-        enabled.refused_pass = refused_index
-            .and_then(|index| enabled.names.iter().nth(index))
-            .map(|(name, _)| Arc::clone(name));
-        enabled.names.clear();
-        if let Err(error) = result {
-            enabled.results.clear();
-            enabled.endpoints.clear();
-            enabled.preceding_gaps.clear();
-            enabled.timed_pass_span = None;
-            return Err(error);
+        if let Some((error, index)) = refused {
+            self.clear();
+            return Err((error, Arc::clone(&names.names()[index])));
         }
-        Ok(Some(&enabled.results))
+        Ok(())
     }
 
-    /// The pass whose counters invalidated the last collected batch.
-    pub(crate) fn take_refused_pass(&mut self) -> Option<Arc<str>> {
-        self.enabled.as_mut()?.refused_pass.take()
-    }
-
-    pub(crate) fn move_frame_results(&mut self, record: &mut TimingRecord) {
-        let enabled = self.enabled.as_mut().expect("collected a timed frame");
-        record.frame = enabled.frame.take();
+    /// Hand this batch's results to a published record, taking the record's old storage back
+    /// for the next batch.
+    fn move_into(&mut self, record: &mut TimingRecord, cleared: &[Arc<str>]) {
         record.unmeasured.clear();
         record.not_run.clear();
         record.cleared.clear();
-        record
-            .cleared
-            .extend(enabled.collected_cleared.names().iter().cloned());
+        record.cleared.extend(cleared.iter().cloned());
         record.effect_boundary = None;
-        record.timed_pass_span = enabled.timed_pass_span;
-        std::mem::swap(&mut enabled.results, &mut record.passes);
-        std::mem::swap(&mut enabled.endpoints, &mut record.endpoints);
-        enabled.results.clear();
-        enabled.endpoints.clear();
+        record.timed_pass_span = self.timed_pass_span;
+        std::mem::swap(&mut self.results, &mut record.passes);
+        std::mem::swap(&mut self.endpoints, &mut record.endpoints);
+        std::mem::swap(&mut self.owners, &mut record.owners);
+        self.results.clear();
+        self.endpoints.clear();
+        self.owners.clear();
     }
 }
 

@@ -410,7 +410,7 @@
     {
       "id": "WP9",
       "name": "A creator can separate exclusive, shared and missing GPU time by system",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The completed frame cost report reconciles one clock to its measured span. A fused pass stays shared and a missing measurement stays visible.",
       "depends_on": [
         "GAME-SDK:WP85"
@@ -421,8 +421,8 @@
           "statement": "Two successive timing batches reuse a pass name with different contributors. Each completed sample keeps its own submission, graph pass names, owners and endpoints. A fused ground and plant draw keeps both owners. A discarded batch or a late result after device replacement cannot supply either sample. Guard: device-free renderer tests at the timing feed.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/pass_ownership/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CREATOR/WP9/README.md; .orchestrate/evidence/CREATOR/WP9/wp9-1-pass-ownership.log",
           "ask": "Trace one single-system and one fused draw from their actual declarations to the completed timing record. Do the owners come from the participating systems, with no inference from labels or broad categories, extra GPU commands or collection when disabled?",
           "verdict": "",
           "review": ""
@@ -432,8 +432,8 @@
           "statement": "In the design's 10 ms nested example, the common numeric result and profiler rows both show 4 ms for sky alone, 3 ms for water alone, 2 ms shared by sky and water and 1 ms uncovered. With a fused ground and plant draw in [9,10) of that submission, both show 1 ms shared by ground and plants in place of the gap, keeping the other three durations and their participants unchanged. A lone fused draw counts once in full as shared time for its participants. Adjacent passes share no time. The rows preserve the feed's pass names and distinguish unknown ownership, not run, cleared, unmeasured and an absent batch without inventing zero durations. Guard: CPU cases on the common calculation and Mac and Chrome profiler rows.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib -E 'test(/system_cost_rows/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CREATOR/WP9/README.md; .orchestrate/evidence/CREATOR/WP9/wp9-2-system-cost-rows.log",
           "ask": "Do both shells take shared durations and their participants from the same per-submission calculation before formatting or averaging, retaining original pass durations for drill-down and keeping host time separate from GPU time?",
           "verdict": "",
           "review": ""

@@ -750,6 +750,70 @@ impl SceneContribution for SceneContributions {
     fn main_shadow_drew(&self) -> bool {
         self.entries.iter().any(|entry| entry.main_shadow_drew())
     }
+    fn pass_owners(&self, pass: crate::timing::ContributedPass) -> crate::timing::PassOwners {
+        use crate::timing::{ContributedPass, PassOwners};
+        let union_of = |mut iter: Box<dyn Iterator<Item = PassOwners> + '_>| {
+            let Some(first) = iter.next() else {
+                return PassOwners::unknown();
+            };
+            iter.fold(first, |acc, next| acc.union(&next))
+        };
+        match pass {
+            ContributedPass::Opaque => union_of(Box::new(
+                self.entries
+                    .iter()
+                    .filter(|entry| entry.draw_stages().contains(&super::SceneDrawStage::Opaque))
+                    .map(|entry| entry.pass_owners(ContributedPass::Opaque)),
+            )),
+            ContributedPass::Shadow => union_of(Box::new(
+                self.entries
+                    .iter()
+                    .filter(|entry| entry.draw_stages().contains(&super::SceneDrawStage::Shadow))
+                    .map(|entry| entry.pass_owners(ContributedPass::Shadow)),
+            )),
+            ContributedPass::Upload => union_of(Box::new(
+                self.entries
+                    .iter()
+                    .filter(|entry| entry.passes().upload)
+                    .map(|entry| entry.pass_owners(ContributedPass::Upload)),
+            )),
+            ContributedPass::Compute => union_of(Box::new(
+                self.entries
+                    .iter()
+                    .filter(|entry| entry.passes().compute)
+                    .map(|entry| entry.pass_owners(ContributedPass::Compute)),
+            )),
+            ContributedPass::Effect(mut index) => {
+                for (slot, entry) in self.entries.iter().enumerate() {
+                    let count = self
+                        .pass_counts
+                        .get(slot)
+                        .copied()
+                        .unwrap_or_else(|| entry.effect_graph().passes.len());
+                    if index < count {
+                        return entry.pass_owners(ContributedPass::Effect(index));
+                    }
+                    index -= count;
+                }
+                PassOwners::unknown()
+            }
+            ContributedPass::AfterOpaque(mut index) => {
+                for (slot, entry) in self.entries.iter().enumerate() {
+                    let count = self
+                        .after_counts
+                        .get(slot)
+                        .copied()
+                        .unwrap_or_else(|| entry.effect_graph().after_opaque.len());
+                    if index < count {
+                        return entry.pass_owners(ContributedPass::AfterOpaque(index));
+                    }
+                    index -= count;
+                }
+                PassOwners::unknown()
+            }
+        }
+    }
+
     fn submitted(&mut self, history_advanced: bool) {
         for entry in &mut self.entries {
             entry.submitted(history_advanced);

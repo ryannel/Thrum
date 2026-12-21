@@ -891,6 +891,7 @@ impl super::SyntheticTargetInputs {
             profile,
             interface_reads.as_deref().unwrap_or_default(),
         )?;
+        graph.apply_contribution_owners(&self.contribution_owners);
         graph.validate_capabilities(&self.capabilities)?;
         let day = SceneGraphs::compile(
             &mut graph,

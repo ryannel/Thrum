@@ -668,6 +668,7 @@ pub struct PreparedSynthetic {
     atmosphere: Option<AtmospherePrepared>,
     surface: SurfaceParts,
     contribution_passes: ContributionPasses,
+    contribution_owners: crate::timing::ContributionOwners,
     effect_graph: crate::contribution::EffectGraph,
     effect_time: crate::contribution::EffectTime,
     /// Camera culling pipelines; `None` is the Direct oracle with no extra resources.

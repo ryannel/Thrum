@@ -36,6 +36,7 @@ pub(crate) struct PreparedSprites {
     pub(crate) capabilities: DeviceCapabilities,
     pub(crate) scene: SpriteScene,
     pub(crate) contribution_passes: ContributionPasses,
+    pub(crate) contribution_owners: crate::timing::ContributionOwners,
     pub(crate) effects: EffectGraph,
     sprites: SpritePass,
     world: SpriteWorld,
@@ -131,6 +132,7 @@ impl PreparedSprites {
             capabilities: self.capabilities.clone(),
             scene: self.scene.clone(),
             contribution_passes: self.contribution_passes,
+            contribution_owners: self.contribution_owners.clone(),
             effects: self.effects.clone(),
             sprites: self.sprites.target_inputs(),
             world: SpriteWorld::new(0),
@@ -166,6 +168,7 @@ impl PreparedSprites {
             ordering: std::time::Duration::ZERO,
             scene,
             contribution_passes: ContributionPasses::default(),
+            contribution_owners: crate::timing::ContributionOwners::default(),
             effects: EffectGraph::default(),
             sprites,
             tone,
@@ -504,6 +507,7 @@ impl SpriteTarget {
         } else {
             tone_pass
         };
+        graph.apply_contribution_owners(&prepared.contribution_owners);
         graph.validate_capabilities(capabilities)?;
         let checkpoint = if !float && source == CaptureSource::SceneLinear {
             &scene

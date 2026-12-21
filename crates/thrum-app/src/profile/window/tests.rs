@@ -281,3 +281,450 @@ fn ambient_occlusion_row_follows_encode_and_names_method_radius_and_fallback() {
     window.publish(&mut controls, Duration::from_secs(2), 0, 0, false);
     assert_eq!(controls.revision(), revision);
 }
+
+fn recorded_pass(
+    name: &str,
+    category: thrum_render::timing::TimingCategory,
+    begin_ms: f64,
+    end_ms: f64,
+    owners: thrum_render::timing::PassOwners,
+) -> (
+    thrum_render::timing::PassTiming,
+    thrum_render::timing::PassEndpoints,
+    thrum_render::timing::PassOwners,
+) {
+    let begin = begin_ms * 1e6;
+    let end = end_ms * 1e6;
+    (
+        thrum_render::timing::PassTiming {
+            name: std::sync::Arc::from(name),
+            category,
+            nanoseconds: end - begin,
+        },
+        thrum_render::timing::PassEndpoints { begin, end },
+        owners,
+    )
+}
+
+fn build_timings(
+    submission: u64,
+    span_ms: Option<f64>,
+    entries: Vec<(
+        thrum_render::timing::PassTiming,
+        thrum_render::timing::PassEndpoints,
+        thrum_render::timing::PassOwners,
+    )>,
+) -> thrum_render::timing::SceneGpuTimings {
+    let mut passes = Vec::with_capacity(entries.len());
+    let mut endpoints = Vec::with_capacity(entries.len());
+    let mut owners = Vec::with_capacity(entries.len());
+    for (pass, ep, owner) in entries {
+        passes.push(pass);
+        endpoints.push(ep);
+        owners.push(owner);
+    }
+    thrum_render::timing::SceneGpuTimings::from_recorded(
+        thrum_render::timing::RecordedSceneTimings {
+            frame: Some(thrum_render::timing::TimingFrame {
+                device_generation: 1,
+                submission_order: submission,
+            }),
+            passes,
+            endpoints,
+            owners,
+            timed_pass_span: span_ms.map(|ms| ms * 1e6),
+            ..Default::default()
+        },
+    )
+}
+
+#[test]
+fn system_cost_rows_nested_example_and_fused_draw_reconcile_on_mac_and_chrome() {
+    use crate::profile::attribute_submission;
+    use thrum_render::timing::{PassOwners, TimingCategory};
+
+    let base_entries = vec![
+        recorded_pass(
+            "atmosphere sky",
+            TimingCategory::AtmosphereSky,
+            0.0,
+            6.0,
+            PassOwners::system("sky"),
+        ),
+        recorded_pass(
+            "atmosphere nested",
+            TimingCategory::AtmosphereAerial,
+            1.0,
+            3.0,
+            PassOwners::system("sky"),
+        ),
+        recorded_pass(
+            "water surface",
+            TimingCategory::Effects,
+            4.0,
+            9.0,
+            PassOwners::system("water"),
+        ),
+    ];
+    let timings_gap = build_timings(1, Some(10.0), base_entries.clone());
+    let breakdown_gap = attribute_submission(&timings_gap).expect("valid attribution");
+    assert_eq!(breakdown_gap.span_ns, 10.0e6);
+    assert_eq!(breakdown_gap.exclusive_ns("sky"), 4.0e6);
+    assert_eq!(breakdown_gap.exclusive_ns("water"), 3.0e6);
+    assert_eq!(breakdown_gap.shared_ns(&["sky", "water"]), 2.0e6);
+    assert_eq!(breakdown_gap.uncovered_ns, 1.0e6);
+    assert_eq!(breakdown_gap.unassigned_ns, 0.0);
+    assert_eq!(breakdown_gap.total_ns(), 10.0e6);
+
+    let mut frame_gap = sample(1);
+    frame_gap.tick_cpu = Duration::from_millis(2);
+    frame_gap.encode_cpu = Duration::from_millis(3);
+    frame_gap.gpu_pass_ns = Some(timings_gap);
+
+    for web in [false, true] {
+        let mut window = ProfileWindow::new();
+        window.configure(true, 1, 1);
+        assert!(window.push(&frame_gap, Duration::ZERO));
+        let rows = window.rows(Duration::ZERO, 1, 1, web);
+        let row = |label: &str| {
+            rows.iter()
+                .find(|(name, _)| name == label)
+                .map(|(_, value)| value.as_str())
+        };
+        assert_eq!(row("World tick"), Some("2.000 ms"));
+        assert_eq!(row("Encode + submit"), Some("3.000 ms"));
+        assert!(row("GPU span").unwrap().starts_with("10.000 ms"));
+        assert!(row("GPU system sky").unwrap().starts_with("4.000 ms"));
+        assert!(row("GPU system water").unwrap().starts_with("3.000 ms"));
+        assert!(
+            row("GPU shared sky + water")
+                .unwrap()
+                .starts_with("2.000 ms")
+        );
+        assert!(row("GPU uncovered").unwrap().starts_with("1.000 ms"));
+        assert_eq!(row("GPU unassigned"), None);
+        // Inclusive pass durations stay intact for drill-down.
+        assert!(row("GPU atmosphere sky").unwrap().starts_with("6.000 ms"));
+        assert!(
+            row("GPU atmosphere nested")
+                .unwrap()
+                .starts_with("2.000 ms")
+        );
+        assert!(row("GPU water surface").unwrap().starts_with("5.000 ms"));
+    }
+
+    // Add fused ground + plants draw in [9, 10) to the same submission.
+    let mut fused_entries = base_entries;
+    fused_entries.push(recorded_pass(
+        "synthetic forward opaque",
+        TimingCategory::Forward,
+        9.0,
+        10.0,
+        PassOwners::of(["ground", "plants"]),
+    ));
+    let timings_fused = build_timings(2, Some(10.0), fused_entries);
+    let breakdown_fused = attribute_submission(&timings_fused).expect("valid attribution");
+    assert_eq!(breakdown_fused.exclusive_ns("sky"), 4.0e6);
+    assert_eq!(breakdown_fused.exclusive_ns("water"), 3.0e6);
+    assert_eq!(breakdown_fused.shared_ns(&["sky", "water"]), 2.0e6);
+    assert_eq!(breakdown_fused.shared_ns(&["ground", "plants"]), 1.0e6);
+    assert_eq!(breakdown_fused.uncovered_ns, 0.0);
+    assert_eq!(breakdown_fused.unassigned_ns, 0.0);
+    assert_eq!(breakdown_fused.total_ns(), 10.0e6);
+
+    let mut frame_fused = sample(2);
+    frame_fused.gpu_pass_ns = Some(timings_fused);
+    for web in [false, true] {
+        let mut window = ProfileWindow::new();
+        window.configure(true, 1, 1);
+        assert!(window.push(&frame_fused, Duration::ZERO));
+        let rows = window.rows(Duration::ZERO, 1, 1, web);
+        let row = |label: &str| {
+            rows.iter()
+                .find(|(name, _)| name == label)
+                .map(|(_, value)| value.as_str())
+        };
+        assert!(row("GPU system sky").unwrap().starts_with("4.000 ms"));
+        assert!(row("GPU system water").unwrap().starts_with("3.000 ms"));
+        assert!(
+            row("GPU shared sky + water")
+                .unwrap()
+                .starts_with("2.000 ms")
+        );
+        assert!(
+            row("GPU shared ground + plants")
+                .unwrap()
+                .starts_with("1.000 ms")
+        );
+        assert_eq!(row("GPU uncovered"), None, "gap replaced by fused draw");
+        assert!(
+            row("GPU synthetic forward opaque")
+                .unwrap()
+                .starts_with("1.000 ms")
+        );
+    }
+}
+
+#[test]
+fn system_cost_rows_lone_fused_draw_adjacent_passes_and_missing_states() {
+    use crate::profile::{SystemCostUnavailable, attribute_frame_sample, attribute_submission};
+    use std::sync::Arc;
+    use thrum_render::timing::{
+        PassEndpoints, PassOwners, PassTiming, RecordedSceneTimings, SceneGpuTimings,
+        TimingCategory, TimingFrame,
+    };
+
+    // Lone fused draw counts once in full as shared time for its participants.
+    let lone_fused = build_timings(
+        1,
+        Some(5.0),
+        vec![recorded_pass(
+            "synthetic forward opaque",
+            TimingCategory::Forward,
+            0.0,
+            5.0,
+            PassOwners::of(["ground", "plants"]),
+        )],
+    );
+    let breakdown = attribute_submission(&lone_fused).expect("valid lone fused");
+    assert_eq!(breakdown.exclusive.len(), 0);
+    assert_eq!(breakdown.shared.len(), 1);
+    assert_eq!(breakdown.shared_ns(&["ground", "plants"]), 5.0e6);
+    assert_eq!(breakdown.uncovered_ns, 0.0);
+
+    // Adjacent passes share no time.
+    let adjacent = build_timings(
+        2,
+        Some(10.0),
+        vec![
+            recorded_pass(
+                "atmosphere sky",
+                TimingCategory::AtmosphereSky,
+                0.0,
+                4.0,
+                PassOwners::system("sky"),
+            ),
+            recorded_pass(
+                "water surface",
+                TimingCategory::Effects,
+                4.0,
+                10.0,
+                PassOwners::system("water"),
+            ),
+        ],
+    );
+    let breakdown = attribute_submission(&adjacent).expect("valid adjacent");
+    assert_eq!(breakdown.shared.len(), 0);
+    assert_eq!(breakdown.exclusive_ns("sky"), 4.0e6);
+    assert_eq!(breakdown.exclusive_ns("water"), 6.0e6);
+    assert_eq!(breakdown.uncovered_ns, 0.0);
+
+    // Unknown ownership, not run, cleared and unmeasured passes stay distinct without zero durations.
+    let mixed_states = SceneGpuTimings::from_recorded(RecordedSceneTimings {
+        frame: Some(TimingFrame {
+            device_generation: 1,
+            submission_order: 3,
+        }),
+        passes: vec![PassTiming {
+            name: Arc::from("custom opaque"),
+            category: TimingCategory::Forward,
+            nanoseconds: 3.0e6,
+        }],
+        endpoints: vec![PassEndpoints {
+            begin: 0.0,
+            end: 3.0e6,
+        }],
+        owners: vec![PassOwners::unknown()],
+        timed_pass_span: Some(4.0e6),
+        not_run: vec![Arc::from("effect 0: skipped")],
+        cleared: vec![Arc::from("synthetic Sun shadow near")],
+        unmeasured: vec![Arc::from("contribution upload")],
+    });
+    let breakdown = attribute_submission(&mixed_states).expect("valid with unknown");
+    assert_eq!(breakdown.exclusive.len(), 0);
+    assert_eq!(breakdown.shared.len(), 0);
+    assert_eq!(breakdown.unassigned_ns, 3.0e6);
+    assert_eq!(breakdown.uncovered_ns, 1.0e6);
+
+    let mut frame_mixed = sample(3);
+    frame_mixed.gpu_pass_ns = Some(mixed_states);
+    let mut window = ProfileWindow::new();
+    window.configure(true, 1, 1);
+    window.push(&frame_mixed, Duration::ZERO);
+    let rows = window.rows(Duration::ZERO, 1, 1, false);
+    let row = |label: &str| {
+        rows.iter()
+            .find(|(name, _)| name == label)
+            .map(|(_, value)| value.as_str())
+    };
+    assert_eq!(row("GPU unassigned"), Some("3.000 ms"));
+    assert_eq!(row("GPU uncovered"), Some("1.000 ms"));
+    assert_eq!(row("GPU custom opaque"), Some("3.000 ms"));
+    assert_eq!(row("GPU effect 0: skipped"), Some("not run"));
+    assert_eq!(
+        row("GPU synthetic Sun shadow near"),
+        Some("cleared (no draws)")
+    );
+    assert_eq!(
+        row("GPU contribution upload"),
+        Some("unmeasured (not timestamped)")
+    );
+
+    // Missing endpoints, missing span and invalid endpoints are marked unavailable, never reconstructed.
+    let no_endpoints = SceneGpuTimings::from_recorded(RecordedSceneTimings {
+        passes: vec![PassTiming {
+            name: Arc::from("atmosphere sky"),
+            category: TimingCategory::AtmosphereSky,
+            nanoseconds: 4.0e6,
+        }],
+        timed_pass_span: Some(4.0e6),
+        ..Default::default()
+    });
+    assert_eq!(
+        attribute_submission(&no_endpoints),
+        Err(SystemCostUnavailable::MissingEndpointsOrOwners)
+    );
+
+    let no_span = build_timings(
+        4,
+        None,
+        vec![recorded_pass(
+            "atmosphere sky",
+            TimingCategory::AtmosphereSky,
+            0.0,
+            4.0,
+            PassOwners::system("sky"),
+        )],
+    );
+    assert_eq!(
+        attribute_submission(&no_span),
+        Err(SystemCostUnavailable::MissingSpan)
+    );
+
+    let inverted = SceneGpuTimings::from_recorded(RecordedSceneTimings {
+        passes: vec![PassTiming {
+            name: Arc::from("atmosphere sky"),
+            category: TimingCategory::AtmosphereSky,
+            nanoseconds: 4.0e6,
+        }],
+        endpoints: vec![PassEndpoints {
+            begin: 5.0e6,
+            end: 2.0e6,
+        }],
+        owners: vec![PassOwners::system("sky")],
+        timed_pass_span: Some(6.0e6),
+        ..Default::default()
+    });
+    assert_eq!(
+        attribute_submission(&inverted),
+        Err(SystemCostUnavailable::InvalidEndpoints)
+    );
+
+    // Absent, faulted and not-requested batches report distinct unavailable reasons.
+    let absent = sample(5);
+    assert_eq!(
+        attribute_frame_sample(&absent),
+        Err(SystemCostUnavailable::Unsupported)
+    );
+    let mut faulted = sample(6);
+    faulted.timing_fault = true;
+    assert_eq!(
+        attribute_frame_sample(&faulted),
+        Err(SystemCostUnavailable::MissingTiming)
+    );
+    let mut unrequested = sample(7);
+    unrequested.timing_requested = false;
+    assert_eq!(
+        attribute_frame_sample(&unrequested),
+        Err(SystemCostUnavailable::NotRequested)
+    );
+
+    // Disabled profiler performs no attribution collection.
+    let mut off_window = ProfileWindow::new();
+    assert!(!off_window.push(&frame_mixed, Duration::ZERO));
+    assert_eq!(off_window.breakdowns.len(), 0);
+    assert_eq!(off_window.cost_scratch.retained_bytes(), 0);
+    assert_eq!(
+        off_window
+            .rows(Duration::ZERO, 1, 1, false)
+            .iter()
+            .find(|(name, _)| name == "GPU system costs")
+            .map(|(_, value)| value.as_str()),
+        Some("profiler off")
+    );
+}
+
+#[test]
+fn system_cost_rows_measures_processing_time_and_retained_bytes_on_and_off() {
+    use std::time::Instant;
+    use thrum_render::timing::{PassOwners, TimingCategory};
+
+    let systems = ["sky", "water", "ground", "plants", "renderer"];
+    let mut entries = Vec::with_capacity(32);
+    for i in 0..32u32 {
+        let begin = f64::from(i) * 0.25;
+        let end = begin + 0.4;
+        let owners = if i % 4 == 0 {
+            PassOwners::of([
+                systems[(i as usize) % systems.len()],
+                systems[(i as usize + 1) % systems.len()],
+            ])
+        } else {
+            PassOwners::system(systems[(i as usize) % systems.len()])
+        };
+        entries.push(recorded_pass(
+            &format!("pass_{i:02}"),
+            TimingCategory::Forward,
+            begin,
+            end,
+            owners,
+        ));
+    }
+    let timings = build_timings(1, Some(8.5), entries);
+    let mut batches = Vec::with_capacity(200);
+    for order in 1..=200u64 {
+        let mut frame = sample(order);
+        frame.gpu_pass_ns = Some(timings.clone());
+        batches.push(frame);
+    }
+
+    let mut off = ProfileWindow::new();
+    let off_start = Instant::now();
+    for frame in &batches {
+        assert!(!off.push(frame, Duration::from_millis(16)));
+    }
+    let off_elapsed = off_start.elapsed();
+    let off_retained = off.cost_scratch.retained_bytes();
+    assert_eq!(
+        off_retained, 0,
+        "disabled profiler retains zero attribution scratch"
+    );
+    assert_eq!(off.breakdowns.len(), 0);
+
+    let mut on = ProfileWindow::new();
+    on.configure(true, 1, 1);
+    let on_start = Instant::now();
+    let mut retained_after_10 = 0;
+    for (idx, frame) in batches.iter().enumerate() {
+        assert!(on.push(frame, Duration::from_millis(16)));
+        if idx == 9 {
+            retained_after_10 = on.cost_scratch.retained_bytes();
+        }
+    }
+    let on_elapsed = on_start.elapsed();
+    let on_retained = on.cost_scratch.retained_bytes();
+    assert!(on_retained > 0);
+    assert_eq!(
+        retained_after_10, on_retained,
+        "O(p) scratch storage is reused without growth across identical batches"
+    );
+    assert_eq!(on.breakdowns.len(), CAPACITY);
+    println!(
+        "WP9_MEASUREMENT batches=200 passes=32 off_us={} on_us={} off_scratch_bytes={} on_scratch_bytes={} window_breakdowns={}",
+        off_elapsed.as_micros(),
+        on_elapsed.as_micros(),
+        off_retained,
+        on_retained,
+        on.breakdowns.len(),
+    );
+}

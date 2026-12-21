@@ -1266,6 +1266,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         config.render_extent,
                         config.surface.is_some(),
                         ContributionPasses::default(),
+                        crate::timing::ContributionOwners::default(),
                         crate::contribution::EffectGraph::default(),
                         None,
                         selection,
@@ -1563,6 +1564,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 ContributionPasses::default,
                 PreparedSynthetic::contribution_passes,
             ),
+            contribution_owners: prepared
+                .map_or_else(crate::timing::ContributionOwners::default, |scene| {
+                    scene.contribution_owners().clone()
+                }),
             effect_graph: prepared
                 .map_or_else(crate::contribution::EffectGraph::default, |scene| {
                     scene.effect_graph().clone()

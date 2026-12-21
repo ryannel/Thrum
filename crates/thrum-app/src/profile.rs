@@ -1,6 +1,12 @@
 //! Shared profiler control declarations. Live windows are owned by Mac and web shells.
 use thrum_controls::{ControlError, Controls};
 
+mod system_costs;
+pub use system_costs::{
+    ExclusiveSystemCost, SharedSystemCost, SystemCostBreakdown, SystemCostScratch,
+    SystemCostUnavailable, attribute_frame_sample, attribute_submission,
+};
+
 #[cfg(any(target_os = "macos", target_arch = "wasm32", test))]
 mod window;
 #[cfg(any(target_os = "macos", target_arch = "wasm32", test))]

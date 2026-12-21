@@ -29,6 +29,12 @@ impl PreparedSynthetic {
     pub(crate) fn effect_graph(&self) -> &crate::contribution::EffectGraph {
         &self.effect_graph
     }
+    pub(crate) fn set_contribution_owners(&mut self, owners: crate::timing::ContributionOwners) {
+        self.contribution_owners = owners;
+    }
+    pub(crate) fn contribution_owners(&self) -> &crate::timing::ContributionOwners {
+        &self.contribution_owners
+    }
     pub(crate) fn set_effect_time(&mut self, time: crate::contribution::EffectTime) {
         self.effect_time = time;
     }

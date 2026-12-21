@@ -90,9 +90,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 "2D scene refuses contribution after-opaque stage",
             ));
         }
+        let owners = crate::timing::ContributionOwners::of(contribution, &graph);
         let previous = (
             std::mem::replace(&mut prepared.effects, graph),
             std::mem::replace(&mut prepared.contribution_passes, contribution.passes()),
+            std::mem::replace(&mut prepared.contribution_owners, owners),
         );
         let slots = preparation::prepare_capture_slots(
             &self.prepared,
@@ -116,7 +118,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 let PreparedRenderer::TwoD(prepared) = &mut self.prepared else {
                     unreachable!()
                 };
-                (prepared.effects, prepared.contribution_passes) = previous;
+                (
+                    prepared.effects,
+                    prepared.contribution_passes,
+                    prepared.contribution_owners,
+                ) = previous;
                 Err(error)
             }
         }

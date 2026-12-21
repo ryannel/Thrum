@@ -96,19 +96,31 @@ fn completed_callback_drop_cannot_poison_concurrent_reuse() {
 #[test]
 fn pass_names_reuse_slots_across_batches_and_replace_changed_roles() {
     let mut names = PassNames::with_capacity(2);
-    names.push("depth", TimingCategory::Forward, || "depth".into());
-    names.push("forward", TimingCategory::Forward, || "forward".into());
+    let renderer = super::PassOwners::system(super::RENDERER_SYSTEM);
+    let sky = super::PassOwners::system(super::SKY_SYSTEM);
+    names.push("depth", TimingCategory::Forward, &renderer, || {
+        "depth".into()
+    });
+    names.push("forward", TimingCategory::Forward, &renderer, || {
+        "forward".into()
+    });
     let first = Arc::clone(&names.slots[0]);
     let second = Arc::clone(&names.slots[1]);
     names.clear();
-    names.push("depth", TimingCategory::Forward, || "depth".into());
-    names.push("forward", TimingCategory::Forward, || "forward".into());
+    names.push("depth", TimingCategory::Forward, &renderer, || {
+        "depth".into()
+    });
+    names.push("forward", TimingCategory::Forward, &renderer, || {
+        "forward".into()
+    });
     assert!(Arc::ptr_eq(&first, &names.slots[0]));
     assert!(Arc::ptr_eq(&second, &names.slots[1]));
+    assert!(names.owners()[0].same_storage(&renderer));
     names.clear();
-    names.push("shadow", TimingCategory::Forward, || "shadow".into());
+    names.push("shadow", TimingCategory::Forward, &sky, || "shadow".into());
     assert!(!Arc::ptr_eq(&first, &names.slots[0]));
     assert_eq!(names.slots[1].as_ref(), "forward");
+    assert_eq!(names.owners()[0], sky);
 }
 
 #[test]
@@ -326,11 +338,12 @@ fn shadow_timing_feedback_lists_a_voided_pass_as_cleared_not_timed() {
     // A pass that reserved a pair but drew nothing (a contribution culled every
     // caster for that Sun layer) is voided: its pair is never read.
     let mut names = PassNames::with_capacity(4);
+    let renderer = super::PassOwners::system(super::RENDERER_SYSTEM);
     for (name, category) in [
         ("synthetic Sun shadow near", TimingCategory::ShadowNear),
         ("synthetic Sun shadow far", TimingCategory::ShadowFar),
     ] {
-        names.push(name, category, || Arc::from(name));
+        names.push(name, category, &renderer, || Arc::from(name));
     }
     assert!(
         !names.void_last("synthetic Sun shadow near"),
@@ -343,7 +356,411 @@ fn shadow_timing_feedback_lists_a_voided_pass_as_cleared_not_timed() {
     names.push(
         "synthetic Sun shadow far",
         TimingCategory::ShadowFar,
+        &renderer,
         || Arc::from("synthetic Sun shadow far"),
     );
     assert!(!names.is_void(0), "a reused slot starts unvoided");
+}
+
+struct StubContributor {
+    system: Option<&'static str>,
+    stages: Vec<crate::contribution::SceneDrawStage>,
+}
+
+impl crate::contribution::SceneContribution for StubContributor {
+    fn passes(&self) -> crate::contribution::ContributionPasses {
+        crate::contribution::ContributionPasses::default()
+    }
+
+    fn draw_stages(&self) -> Vec<crate::contribution::SceneDrawStage> {
+        self.stages.clone()
+    }
+
+    fn rebuild(
+        &mut self,
+        _surface: &crate::contribution::SceneSurface<'_>,
+    ) -> Result<(), crate::runtime::FrameError> {
+        Ok(())
+    }
+
+    fn encode_upload(
+        &mut self,
+        _encoder: &mut wgpu::CommandEncoder,
+        _frame: &crate::contribution::ContributionFrame,
+    ) {
+    }
+
+    fn pass_owners(&self, _pass: super::ContributedPass) -> super::PassOwners {
+        self.system
+            .map_or_else(super::PassOwners::unknown, super::PassOwners::system)
+    }
+}
+
+fn compile_declared_graph(
+    contribution: &dyn crate::contribution::SceneContribution,
+    generation: u64,
+) -> crate::graph::CompiledGraph {
+    use crate::graph::{
+        Access, AccessKind, FrameGraph, PassBody, PassScope, ResourceDescriptor, ResourceScope,
+        TextureKind,
+    };
+    use crate::pass_key::PassKey;
+    use std::collections::BTreeSet;
+
+    let mut graph = FrameGraph::default();
+    let colour = graph
+        .resource(
+            ResourceDescriptor::Texture {
+                dimension: TextureKind::D2,
+                width: 8,
+                height: 8,
+                layers: 1,
+                mips: 1,
+                samples: 1,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+            },
+            ResourceScope::Transient,
+        )
+        .expect("colour texture");
+    let key_for = |pass: PassKey| {
+        pass.pipeline_role()
+            .expect("timed pipeline role")
+            .pipeline_key(generation, 1)
+    };
+    let stars_key = key_for(PassKey::Stars);
+    let opaque_key = key_for(PassKey::Opaque);
+    let surface_key = key_for(PassKey::Surface);
+    let stars = graph.declare(
+        PassKey::Stars,
+        PassBody {
+            scope: PassScope::View(1),
+            pipeline: Some(stars_key),
+            accesses: vec![Access::new(
+                colour.clone(),
+                0..1,
+                AccessKind::AttachmentClear,
+            )],
+            external_side_effect: false,
+        },
+    );
+    let opaque = graph.declare(
+        PassKey::Opaque,
+        PassBody {
+            scope: PassScope::View(1),
+            pipeline: Some(opaque_key),
+            accesses: vec![Access::new(
+                colour.clone(),
+                0..1,
+                AccessKind::AttachmentLoad,
+            )],
+            external_side_effect: false,
+        },
+    );
+    let surface = graph.declare(
+        PassKey::Surface,
+        PassBody {
+            scope: PassScope::View(1),
+            pipeline: Some(surface_key),
+            accesses: vec![Access::new(colour, 0..1, AccessKind::SampledRead)],
+            external_side_effect: true,
+        },
+    );
+    graph
+        .dependency(stars, opaque)
+        .expect("stars before opaque");
+    graph
+        .dependency(opaque, surface)
+        .expect("opaque before surface");
+    let owners = super::ContributionOwners::of(contribution, &contribution.effect_graph());
+    graph.apply_contribution_owners(&owners);
+    graph
+        .compile(
+            generation,
+            &BTreeSet::from([stars_key, opaque_key, surface_key]),
+        )
+        .expect("compiled graph")
+}
+
+#[test]
+fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owners_and_endpoints() {
+    use super::{
+        Collected, FrameCounters, PassEndpoints, PassOwners, RENDERER_SYSTEM, SKY_SYSTEM,
+        TimingFrame, TimingRecords,
+    };
+    use crate::contribution::{SceneContributions, SceneDrawStage};
+
+    let ground_only = SceneContributions::new(vec![Box::new(StubContributor {
+        system: Some("ground"),
+        stages: vec![SceneDrawStage::Opaque],
+    })]);
+    let fused_ground_and_plants = SceneContributions::new(vec![
+        Box::new(StubContributor {
+            system: Some("ground"),
+            stages: vec![SceneDrawStage::Opaque],
+        }),
+        Box::new(StubContributor {
+            system: Some("plants"),
+            stages: vec![SceneDrawStage::Opaque],
+        }),
+    ]);
+
+    let graph1 = compile_declared_graph(&ground_only, 1);
+    let graph2 = compile_declared_graph(&fused_ground_and_plants, 1);
+
+    // Real declaration path names and owners match what the timing feed records.
+    let declared1: Vec<_> = graph1.pass_owners().collect();
+    let declared2: Vec<_> = graph2.pass_owners().collect();
+    assert_eq!(declared1.len(), 3);
+    assert_eq!(declared1[0].0, declared2[0].0);
+    assert_eq!(declared1[1].0, declared2[1].0);
+    assert_eq!(declared1[2].0, declared2[2].0);
+    assert_eq!(declared1[0].1, &PassOwners::system(SKY_SYSTEM));
+    assert_eq!(declared1[1].1, &PassOwners::of(["ground", RENDERER_SYSTEM]));
+    assert_eq!(declared1[2].1, &PassOwners::system(RENDERER_SYSTEM));
+    assert_eq!(
+        declared2[1].1,
+        &PassOwners::of(["ground", "plants", RENDERER_SYSTEM])
+    );
+
+    let mut names = PassNames::with_capacity(4);
+    let mut collected = Collected::with_capacity(4);
+    let mut pool = TimingRecords::new(3, 4, 4);
+    let mut counters = FrameCounters::default();
+    let mut resolved = [[0u64; 2]; 4];
+
+    let run_batch = |graph: &crate::graph::CompiledGraph,
+                     names: &mut PassNames,
+                     collected: &mut Collected,
+                     pool: &mut TimingRecords,
+                     counters: &mut FrameCounters,
+                     resolved: &mut [[u64; 2]; 4],
+                     frame: TimingFrame,
+                     pairs: &[[u64; 2]]|
+     -> SceneGpuTimings {
+        names.clear();
+        for ((name, category), (_, owners)) in graph.pass_timings().zip(graph.pass_owners()) {
+            names.push(name, category, owners, || Arc::from(name));
+        }
+        let bytes: Vec<u8> = pairs
+            .iter()
+            .flat_map(|pair| pair.iter().copied())
+            .flat_map(u64::to_le_bytes)
+            .collect();
+        counters.submit(frame.submission_order.checked_sub(1), 4);
+        collected
+            .read(names, &bytes, 1.0, |index, start, end| {
+                counters.observe(frame.submission_order, start, end, &mut resolved[index])
+            })
+            .expect("valid injected counters");
+        pool.publish(|record| {
+            record.frame = Some(frame);
+            collected.move_into(record, &[]);
+        })
+        .expect("free record in pool")
+    };
+
+    let sample1 = run_batch(
+        &graph1,
+        &mut names,
+        &mut collected,
+        &mut pool,
+        &mut counters,
+        &mut resolved,
+        TimingFrame {
+            device_generation: 1,
+            submission_order: 10,
+        },
+        &[[1_000, 3_000], [3_000, 7_000], [7_000, 8_000]],
+    );
+    let sample2 = run_batch(
+        &graph2,
+        &mut names,
+        &mut collected,
+        &mut pool,
+        &mut counters,
+        &mut resolved,
+        TimingFrame {
+            device_generation: 1,
+            submission_order: 11,
+        },
+        &[[20_000, 22_000], [21_000, 26_000], [26_000, 27_000]],
+    );
+
+    // Sample 1 stayed immutable after batch 2 reused the exact same pass names and slots.
+    assert_eq!(
+        sample1.frame(),
+        Some(TimingFrame {
+            device_generation: 1,
+            submission_order: 10,
+        })
+    );
+    assert_eq!(
+        sample1
+            .passes()
+            .iter()
+            .map(|pass| pass.name.as_ref())
+            .collect::<Vec<_>>(),
+        declared1.iter().map(|(name, _)| *name).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        sample1.pass_owners(),
+        &[
+            PassOwners::system(SKY_SYSTEM),
+            PassOwners::of(["ground", RENDERER_SYSTEM]),
+            PassOwners::system(RENDERER_SYSTEM),
+        ]
+    );
+    assert_eq!(
+        sample1.pass_endpoints(),
+        &[
+            PassEndpoints {
+                begin: 0.0,
+                end: 2_000.0,
+            },
+            PassEndpoints {
+                begin: 2_000.0,
+                end: 6_000.0,
+            },
+            PassEndpoints {
+                begin: 6_000.0,
+                end: 7_000.0,
+            },
+        ]
+    );
+    assert_eq!(sample1.timed_pass_span_nanoseconds(), Some(7_000.0));
+
+    // Sample 2 kept its own submission, fused ground + plants owners, and unmodified endpoints.
+    assert_eq!(
+        sample2.frame(),
+        Some(TimingFrame {
+            device_generation: 1,
+            submission_order: 11,
+        })
+    );
+    assert_eq!(
+        sample2.pass_owners(),
+        &[
+            PassOwners::system(SKY_SYSTEM),
+            PassOwners::of(["ground", "plants", RENDERER_SYSTEM]),
+            PassOwners::system(RENDERER_SYSTEM),
+        ]
+    );
+    assert_eq!(
+        sample2.pass_endpoints(),
+        &[
+            PassEndpoints {
+                begin: 0.0,
+                end: 2_000.0,
+            },
+            PassEndpoints {
+                begin: 1_000.0,
+                end: 6_000.0,
+            },
+            PassEndpoints {
+                begin: 6_000.0,
+                end: 7_000.0,
+            },
+        ]
+    );
+    assert_eq!(sample2.timed_pass_span_nanoseconds(), Some(7_000.0));
+}
+
+#[test]
+fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot_falsify_owners() {
+    use super::{Collected, FrameCounters, MAX_PASS_OWNERS, PassOwners};
+    use crate::contribution::{SceneContributions, SceneDrawStage};
+    use crate::graph::{FrameGraph, PassScope, PipelineKey};
+
+    // A Forward category alone never infers an owner; an undeclared pass stays unknown.
+    let mut raw_graph = FrameGraph::default();
+    let pass_id = raw_graph.pass(crate::graph::Pass {
+        name: "custom forward".into(),
+        timing: TimingCategory::Forward,
+        scope: PassScope::View(1),
+        pipeline: Some(PipelineKey {
+            device_generation: 1,
+            revision: 1,
+            role: 1,
+        }),
+        accesses: Vec::new(),
+        external_side_effect: true,
+    });
+    let raw_owners = raw_graph.pass_owners(pass_id).expect("declared pass");
+    assert!(raw_owners.has_unknown());
+    assert_eq!(raw_owners.systems().len(), 0);
+
+    // A fused draw where one contributor leaves pass_owners at its unknown default stays unknown.
+    let mixed = SceneContributions::new(vec![
+        Box::new(StubContributor {
+            system: Some("ground"),
+            stages: vec![SceneDrawStage::Opaque],
+        }),
+        Box::new(StubContributor {
+            system: None,
+            stages: vec![SceneDrawStage::Opaque],
+        }),
+    ]);
+    let compiled = compile_declared_graph(&mixed, 1);
+    let opaque_owners = compiled.pass_owners().nth(1).expect("opaque pass").1;
+    assert!(
+        opaque_owners.has_unknown(),
+        "unknown contributor in fused draw marks the pass unknown"
+    );
+
+    // Overflowing MAX_PASS_OWNERS marks the set unknown instead of silently dropping systems.
+    let many = PassOwners::of((0..=MAX_PASS_OWNERS).map(|i| format!("sys_{i}")));
+    assert_eq!(many.systems().len(), MAX_PASS_OWNERS);
+    assert!(many.has_unknown());
+
+    // A discarded or refused batch leaves no owners or results behind.
+    let mut names = PassNames::with_capacity(2);
+    names.push(
+        "forward",
+        TimingCategory::Forward,
+        &PassOwners::of(["ground", "plants"]),
+        || Arc::from("forward"),
+    );
+    names.clear();
+    assert_eq!(names.len(), 0);
+    assert_eq!(names.owners().len(), 0);
+
+    let mut collected = Collected::with_capacity(2);
+    let mut counters = FrameCounters::default();
+    let mut resolved = [[0u64; 2]; 2];
+    names.push(
+        "forward",
+        TimingCategory::Forward,
+        &PassOwners::of(["ground", "plants"]),
+        || Arc::from("forward"),
+    );
+    // Inverted counter (end < start) refuses the whole batch and clears collected owners.
+    let invalid_bytes: Vec<u8> = [500u64, 400u64]
+        .into_iter()
+        .flat_map(u64::to_le_bytes)
+        .collect();
+    let refused = collected.read(&names, &invalid_bytes, 1.0, |index, start, end| {
+        counters.observe(1, start, end, &mut resolved[index])
+    });
+    assert!(refused.is_err());
+    assert_eq!(collected.results.len(), 0);
+    assert_eq!(collected.endpoints.len(), 0);
+    assert_eq!(collected.owners.len(), 0);
+
+    // A late result or discard from a retired device generation is rejected, and disabled
+    // timing collects nothing.
+    let mut timings = super::GpuTimings {
+        generation: 7,
+        query: None,
+        enabled: None,
+        last_counter: 0,
+    };
+    assert_eq!(
+        timings.discard_unsubmitted(6),
+        Err(TimingError::StaleGeneration)
+    );
+    assert_eq!(timings.try_collect(6), Err(TimingError::StaleGeneration));
+    assert_eq!(timings.try_collect(7), Ok(None));
+    assert!(timings.collected().is_none());
 }

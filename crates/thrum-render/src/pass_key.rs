@@ -10,7 +10,9 @@
 use std::borrow::Cow;
 
 use crate::graph::PipelineKey;
-use crate::timing::TimingCategory;
+use crate::timing::{
+    INTERFACE_SYSTEM, PassOwners, RENDERER_SYSTEM, SKY_SYSTEM, SPRITES_SYSTEM, TimingCategory,
+};
 
 /// One atmosphere preparation stage. Its chart inputs are the table in
 /// `atmosphere::graph`; its validity bit lives with the atmosphere's cache.
@@ -536,6 +538,36 @@ impl PassKey {
         match self.fixed_name() {
             Some(name) => name,
             None => panic!("an indexed or contributed pass has no fixed name"),
+        }
+    }
+
+    /// The systems whose work this pass records when the renderer declares it. A contributed
+    /// pass's owners come from its contribution, and a fused draw adds its contributors' owners
+    /// to these; see [`crate::timing::ContributionOwners`].
+    pub(crate) fn owners(self) -> PassOwners {
+        match self {
+            Self::Atmosphere(_) | Self::Stars | Self::AirShadow => PassOwners::system(SKY_SYSTEM),
+            Self::SpriteLights | Self::Sprites => PassOwners::system(SPRITES_SYSTEM),
+            Self::Interface => PassOwners::system(INTERFACE_SYSTEM),
+            // Named by their contribution or native provider, which the renderer cannot know.
+            Self::Effect(_)
+            | Self::AfterOpaque(_)
+            | Self::ContributionUpload
+            | Self::ContributionCompute
+            | Self::NativeProviderBefore(_)
+            | Self::NativeProvider(_) => PassOwners::unknown(),
+            _ => PassOwners::system(RENDERER_SYSTEM),
+        }
+    }
+
+    /// Whether a contribution's draws are recorded inside this pass, beside the renderer's own.
+    pub(crate) const fn fused_stage(self) -> Option<crate::contribution::SceneDrawStage> {
+        match self {
+            Self::Opaque => Some(crate::contribution::SceneDrawStage::Opaque),
+            Self::ShadowNear | Self::ShadowFar | Self::SunCascade(_) => {
+                Some(crate::contribution::SceneDrawStage::Shadow)
+            }
+            _ => None,
         }
     }
 

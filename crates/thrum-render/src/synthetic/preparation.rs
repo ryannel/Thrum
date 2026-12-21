@@ -1115,6 +1115,7 @@ impl PreparedSynthetic {
                 fragment_entry,
             },
             contribution_passes: ContributionPasses::default(),
+            contribution_owners: crate::timing::ContributionOwners::default(),
             effect_graph: crate::contribution::EffectGraph::default(),
             effect_time: crate::contribution::EffectTime {
                 epoch: 0,

@@ -162,6 +162,7 @@ impl DevicePrepareInputs {
                                 extent,
                                 surface.is_some(),
                                 inputs.contribution_passes,
+                                crate::timing::ContributionOwners::default(),
                                 crate::contribution::EffectGraph::default(),
                                 None,
                                 selection,

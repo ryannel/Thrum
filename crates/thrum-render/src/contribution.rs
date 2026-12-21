@@ -1106,6 +1106,13 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
         self.shadow_bounds().is_some()
     }
 
+    /// The systems whose work `pass` records. The default is unknown, so a
+    /// contribution that does not name its systems is charged to unassigned time
+    /// rather than guessed from a pass label or timing bucket.
+    fn pass_owners(&self, _pass: crate::timing::ContributedPass) -> crate::timing::PassOwners {
+        crate::timing::PassOwners::unknown()
+    }
+
     /// The encoder holding this frame's recording was submitted: commit it. `history_advanced`
     /// is false for a capture, which renders without making itself the scene's previous frame.
     /// This is where a contribution commits what [`Self::encode_upload`] staged; the default

@@ -4270,6 +4270,8 @@ thrum-render	timing::tests::shadow_timing_feedback_accepts_a_browser_timeline_th
 thrum-render	timing::tests::shadow_timing_feedback_refuses_a_query_the_gpu_did_not_write	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 thrum-render	timing::tests::shadow_timing_feedback_refuses_a_pair_another_batch_in_flight_owns	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 thrum-render	timing::tests::shadow_timing_feedback_lists_a_voided_pass_as_cleared_not_timed	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
+thrum-render	timing::tests::pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owners_and_endpoints	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
+thrum-render	timing::tests::pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot_falsify_owners	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 xtask::bin/xtask	check_schedule::tests::windows_type_check_is_scheduled_with_the_cargo_metadata_writers	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_environment_names_only_the_stable_folder_and_sdk	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_are_identical_across_preparations	cpu	workspace	tools/xtask/src/cross_target/tests.rs
@@ -4306,6 +4308,9 @@ xtask::bin/xtask	since_pass::tests::since_pass_ancestor_with_its_own_entry_runs_
 xtask::bin/xtask	since_pass::tests::since_pass_ancestor_without_an_entry_runs_everything_while_a_descendant_failed	cpu	workspace	tools/xtask/src/since_pass/tests.rs
 xtask::bin/xtask	since_pass::tests::since_pass_commit_off_the_failing_line_uses_the_pass_record	cpu	workspace	tools/xtask/src/since_pass/tests.rs
 thrum-app	profile::window::tests::ambient_occlusion_row_follows_encode_and_names_method_radius_and_fallback	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
+thrum-app	profile::window::tests::system_cost_rows_nested_example_and_fused_draw_reconcile_on_mac_and_chrome	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
+thrum-app	profile::window::tests::system_cost_rows_lone_fused_draw_adjacent_passes_and_missing_states	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
+thrum-app	profile::window::tests::system_cost_rows_measures_processing_time_and_retained_bytes_on_and_off	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	sky::tests::ambient_occlusion_asks_for_ray_queries_and_apple_tile_only_when_traced	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::ambient_occlusion_defaults_off_and_refuses_unusable_radii	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::ambient_occlusion_gpu_duration_sums_only_the_active_methods_passes	cpu	workspace	crates/thrum-app/src/sky/tests.rs
