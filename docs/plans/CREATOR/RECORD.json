@@ -756,7 +756,43 @@
     },
     "WP9": {
       "definitions": "5abdfc5f005a3abc4533c8de32be006cd307b75ed7ca2edc15dff36941cc8348",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ae1fb899be2c0f1df62a25c394f22e8837af130e",
+          "review": ".orchestrate/evidence/CREATOR/WP9-review.md",
+          "items": {
+            "WP9.1": "fail",
+            "WP9.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Fused shadow, horizon-height, ambient-receiver and secondary draws drop contributor owners",
+              "item": "WP9.1",
+              "repeat": false
+            },
+            {
+              "name": "Forward and shadow pass owners unconditionally include renderer and omit inline sky draw",
+              "item": "WP9.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP9 fails on WP9.1; WP9.2 passes. While `thrum-app`'s `O(p log p)` endpoint sweep and Mac/Chrome profiler rows accurately partition a submission's GPU span into exclusive, shared, unassigned and uncovered durations, `thrum-render`'s pass declaration path misattributes actual contributors: fused shadow, horizon-height, ambient-receiver and secondary-view draws drop contributors' `PassOwners` (charging 78.8% of a real `mac-metal` starter frame to exclusive `renderer` instead of `unassigned`), and forward/shadow pass declarations unconditionally inject `\"renderer\"` even when zero synthetic instances are active while omitting `\"sky\"` when the atmosphere draws inline in the forward pass.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 34393668,
+            "output": 147338,
+            "turns": 1
+          },
+          "at": "2026-12-21T13:06:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 1 Must Fix fi",

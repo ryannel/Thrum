@@ -410,7 +410,7 @@
     {
       "id": "WP9",
       "name": "A creator can separate exclusive, shared and missing GPU time by system",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The completed frame cost report reconciles one clock to its measured span. A fused pass stays shared and a missing measurement stays visible.",
       "depends_on": [
         "GAME-SDK:WP85"
@@ -421,11 +421,11 @@
           "statement": "Two successive timing batches reuse a pass name with different contributors. Each completed sample keeps its own submission, graph pass names, owners and endpoints. A fused ground and plant draw keeps both owners. A discarded batch or a late result after device replacement cannot supply either sample. Guard: device-free renderer tests at the timing feed.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/pass_ownership/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CREATOR/WP9/README.md; .orchestrate/evidence/CREATOR/WP9/wp9-1-pass-ownership.log",
+          "builder_result": "open",
+          "evidence": "",
           "ask": "Trace one single-system and one fused draw from their actual declarations to the completed timing record. Do the owners come from the participating systems, with no inference from labels or broad categories, extra GPU commands or collection when disabled?",
-          "verdict": "",
-          "review": ""
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/CREATOR/WP9-review.md"
         },
         {
           "id": "WP9.2",
@@ -435,12 +435,24 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CREATOR/WP9/README.md; .orchestrate/evidence/CREATOR/WP9/wp9-2-system-cost-rows.log",
           "ask": "Do both shells take shared durations and their participants from the same per-submission calculation before formatting or averaging, retaining original pass durations for drill-down and keeping host time separate from GPU time?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CREATOR/WP9-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Fused shadow, horizon-height, ambient-receiver and secondary draws drop contributor owners",
+          "item": "WP9.1",
+          "repeat": false
+        },
+        {
+          "name": "Forward and shadow pass owners unconditionally include renderer and omit inline sky draw",
+          "item": "WP9.1",
+          "repeat": false
+        }
+      ]
     }
   ]
 }
