@@ -2523,7 +2523,7 @@
     {
       "id": "WP119",
       "name": "A module adds its commands to `thrum` and `thrum mcp` from a folder of its own, without editing the tool's shared files",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Cargo's and Git's subcommands: a command is found from one table, listed by help and refused when its name is taken. Nothing an existing command does changes.",
       "items": [
         {
@@ -2534,19 +2534,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP119/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP119-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Guard tests in command_table.rs fail when module folders add entries",
-          "item": "WP119.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP120",

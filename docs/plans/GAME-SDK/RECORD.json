@@ -6705,7 +6705,7 @@
         {
           "verdict": "fail",
           "commit": "1eda738311c34c0cc9e6dac86c12937c154271b0",
-          "review": ".orchestrate/evidence/GAME-SDK/WP119-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP119-review-1.md",
           "items": {
             "WP119.1": "fail"
           },
@@ -6730,6 +6730,28 @@
             "turns": 1
           },
           "at": "2026-12-21T17:00:37Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "da47c0c7810aaf56dcda9c0dfd060cade2bddaa1",
+          "review": ".orchestrate/evidence/GAME-SDK/WP119-review.md",
+          "items": {
+            "WP119.1": "pass"
+          },
+          "summary": "`WP119` passes review. `tools/thrum-cli` serves every CLI subcommand, `thrum help` line, flag check, `thrum_cli::surface()` entry and `thrum mcp` tool from one validated command table while keeping existing CLI and MCP outputs byte-for-byte identical (`thrum help` 746 bytes; `tools/list` 22 tools, 9,092 bytes) and refusing duplicate names at startup with both owners named. The earlier Must Fix in `tools/thrum-cli/tests/command_table.rs` is resolved: populating all four module folders (`review`, `playtest`, `bench` and `bake`) simultaneously without editing any shared file of `tools/thrum-cli` passes Clippy, the merge-tier guard suite and live `thrum` / `thrum mcp` execution.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 12033946,
+            "output": 79508,
+            "turns": 1
+          },
+          "at": "2026-12-21T19:06:28Z"
         }
       ],
       "authorised": {
@@ -6758,6 +6780,13 @@
           "output": 317312,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "da47c0c7810aaf56dcda9c0dfd060cade2bddaa1",
+        "review": ".orchestrate/evidence/GAME-SDK/WP119-review.md",
+        "checked": "7b9edc14193e46b23098227d5f40b2379e50421e",
+        "at": "2026-12-21T19:06:28Z"
       }
     },
     "WP120": {
