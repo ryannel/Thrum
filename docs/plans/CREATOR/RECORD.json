@@ -795,7 +795,7 @@
         {
           "verdict": "fail",
           "commit": "86cdc16a31f56acd59e11d6f7b27ef99d56787e9",
-          "review": ".orchestrate/evidence/CREATOR/WP9-review.md",
+          "review": ".orchestrate/evidence/CREATOR/WP9-review-2.md",
           "items": {
             "WP9.1": "fail",
             "WP9.2": "pass"
@@ -822,6 +822,29 @@
             "turns": 1
           },
           "at": "2026-12-21T13:53:25Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "53396b8e94bb69e246ea23ebe879cb8bb170091e",
+          "review": ".orchestrate/evidence/CREATOR/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass"
+          },
+          "summary": "WP9 passes (`WP9.1` and `WP9.2` both pass) and completes module `CREATOR`. Commit `98056bcca764` (merged at `6f59d9dd7274`) resolves Review 2's multi-contribution `SceneContributions` finding by adding `PassOwners::none()` (`is_empty() == true`, `has_unknown() == false`) as the non-participating union identity distinct from `PassOwners::unknown()`, splitting `ContributedPass` per fused role (`Opaque`, `Shadow`, `AmbientReceiver`, `SecondaryOpaque`, `SecondaryShadow`), and filtering `SceneContributions` by per-member `secondary_views_enabled()` and live `shadow_bounds().is_some()`. Across CPU guards and live Apple M3 Max Metal (`Recipe::AppleTile`) runs\u2014including single-system, fused, mixed-secondary, effect-only `\"water\"` alongside geometry, `Rgba16Float` EDR presentation, and live generation-2 device recovery\u2014every frame reconciles `sum(exclusive) + sum(shared) + unassigned + uncovered == span` to `0.0 ns` while preserving inclusive per-pass rows, missing-state reasons, and zero overhead when disabled.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 26291828,
+            "output": 111675,
+            "turns": 1
+          },
+          "at": "2026-12-21T14:52:38Z"
         }
       ],
       "authorised": {
@@ -851,6 +874,13 @@
           "output": 439891,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "53396b8e94bb69e246ea23ebe879cb8bb170091e",
+        "review": ".orchestrate/evidence/CREATOR/WP9-review.md",
+        "checked": "6f59d9dd727467f67d29a187dd1e75df4019f092",
+        "at": "2026-12-21T14:52:38Z"
       }
     }
   },
