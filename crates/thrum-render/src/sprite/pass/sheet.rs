@@ -6,7 +6,7 @@ use crate::{
     shader_constants::{
         SRGB_ENCODED_KNEE, SRGB_GAMMA_F32, SRGB_OFFSET, SRGB_SCALE, SRGB_SLOPE_F32,
     },
-    sprite::{EmbeddedSheet, NamedSheet, SHEET_GUTTER as GUTTER, SHEET_MAX_MIP},
+    sprite::{EmbeddedSheet, NamedSheet, SHEET_GUTTER as GUTTER, SHEET_MAX_MIP, SPRITE_DISC_KIND},
 };
 
 const MIP_LEVELS: u32 = SHEET_MAX_MIP + 1;
@@ -40,11 +40,15 @@ fn pack(sheet: &NamedSheet, limits: &wgpu::Limits) -> Option<(Vec<Placement>, [u
     for &index in &sheet.tiles {
         *tiles.get_mut(index as usize)? = true;
     }
-    let kind = sheet.sampling as u32;
+    let mut discs = vec![false; sheet.sheet.frames.len()];
+    for &index in &sheet.disc_frames {
+        *discs.get_mut(index as usize)? = true;
+    }
+    let default_kind = sheet.sampling as u32;
     let (mut x, mut y, mut shelf, mut page) = (0, 0, 0, 0);
     let mut used_width = 0;
     let mut used_height = 0;
-    for (rect, tile) in sheet.sheet.frames.iter().zip(tiles) {
+    for ((rect, tile), disc) in sheet.sheet.frames.iter().zip(tiles).zip(discs) {
         let block = rect.size.map(padded);
         if x + block[0] > width {
             x = 0;
@@ -60,6 +64,7 @@ fn pack(sheet: &NamedSheet, limits: &wgpu::Limits) -> Option<(Vec<Placement>, [u
                 return None;
             }
         }
+        let kind = if disc { SPRITE_DISC_KIND } else { default_kind };
         placements.push(Placement {
             frame: GpuRect {
                 origin: [x + GUTTER, y + GUTTER],

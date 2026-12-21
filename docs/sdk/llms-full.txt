@@ -3996,6 +3996,100 @@ fn marks(
 A scene draws at least as many of these sprites in a picture as it holds entities. A draw past that is
 dropped, and the screen's diagnostics name it.
 
+## Draw rectangles, lines, discs and rings
+
+`Draw2d` also draws simple shapes for one picture with one call each: `rect` for a filled rectangle,
+`line` for a straight segment with square ends, `polyline` for a path through several points with no
+gap at a corner, `circle` for a filled disc, `ring` for a circle's outline, and `shape` for a
+`Shape2d`. Every shape is drawn as frame rows of the scene's one sprite draw, sorted among the
+sprites of its layer.
+
+`rect`, `circle` and `shape` return a `ShapeDraw`; `line` and `polyline` return a `LineDraw`; and
+`ring` returns a `RingDraw`. All three set `color` (including opacity), `layer`, `sort`, `unlit`,
+`glow` and `lasting`. `LineDraw` and `RingDraw` also set `width` in world units — without it, a line,
+polyline or ring is one output pixel wide at any zoom. `LineDraw` also sets `dashed(on, off)` in
+world units, drawing one row for each dash in view. A shape counts against the scene's frame-row
+limit and is dropped whole if it does not fit, or if a point, width or radius is not finite.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+pub struct Hero;
+
+fn guides(
+    hero: Query<'_, &Pose2d, With<Hero>>,
+    camera: Screen<'_, Camera2d>,
+    mut draw: Draw2d<'_>,
+) {
+    let [cx, cy] = camera.centre();
+    let _ = draw
+        .rect(Rect::centered(vec2(cx, cy), 16, 9))
+        .color(Color::rgba(0.2, 0.4, 0.8, 0.5))
+        .layer(-1);
+    if let Some(pose) = hero.iter().next() {
+        let [x, y] = pose.position;
+        let at = vec2(x, y);
+        let _ = draw
+            .ring(at, 0.8)
+            .width(0.08)
+            .color(Color::rgb(0.4, 0.9, 1.0))
+            .layer(2);
+        let path = [at, at + vec2(2, 0.5), at + vec2(4, 0)];
+        let _ = draw
+            .polyline(&path)
+            .width(0.1)
+            .dashed(0.5, 0.35)
+            .color(Color::WHITE)
+            .layer(2);
+    }
+}
+```
+
+Use `draw.line`, `draw.circle` and `draw.shape` the same way:
+
+```rust
+use thrum::prelude::*;
+
+fn markers(mut draw: Draw2d<'_>) {
+    let _ = draw.line(vec2(-2, 0), vec2(2, 0)).color(Color::WHITE).sort(1.0);
+    let _ = draw.circle(vec2(0, 1), 0.5).color(Color::rgb(1.0, 0.6, 0.2)).unlit().glow(0.5);
+    draw.shape(Shape2d::triangle(1), vec2(2, 1)).lasting(seconds(0.4));
+}
+```
+
+A test screen lists the shapes drawn in the last picture through `drawn_shapes`, returning a
+`DrawnShape` for each with its `kind` (`DrawnShapeKind`), `at`, `size`, `color`, `width`, `dashed`,
+`layer`, `sort`, `unlit`, `glow` and `rows`:
+
+```rust
+use thrum::{DrawnShape, DrawnShapeKind, prelude::*};
+
+fn overlay(mut draw: Draw2d<'_>) {
+    let _ = draw.rect(Rect::centered(Vec2::ZERO, 16, 9)).color(Color::rgba(0.2, 0.4, 0.8, 0.5));
+    let _ = draw.ring(Vec2::ZERO, 0.8).width(0.08);
+    let _ = draw.line(Vec2::ZERO, vec2(4, 0)).dashed(0.5, 0.35);
+}
+
+#[test]
+fn guides_draw_each_shape() -> Result {
+    let mut game = Game::new("Guides")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera2d::exactly(16.0, 9.0));
+            scene.each_frame(overlay);
+        })
+        .test()?;
+    game.screen().picture(true)?;
+    let shapes: Vec<DrawnShape> = game.screen().drawn_shapes();
+    assert_eq!(shapes.len(), 3);
+    assert!(matches!(shapes[0].kind, DrawnShapeKind::Rect));
+    assert_eq!(shapes[0].rows, 1);
+    assert!(matches!(shapes[1].kind, DrawnShapeKind::Ring));
+    assert!(matches!(shapes[2].kind, DrawnShapeKind::Line { .. }));
+    Ok(())
+}
+```
+
 ## Shade a scene's sprites
 
 A shader changes how every world sprite of a scene is coloured, for a night tint, a palette or a
@@ -9622,6 +9716,146 @@ fn dust(mut draw: thrum::Draw2d) {
 }
 ```
 
+### `Draw2d::rect`
+
+```rust
+pub fn rect(&mut self, rect: Rect) -> ShapeDraw<'_>
+```
+
+Draw a filled rectangle for this picture, as one frame row whatever its size.
+
+```rust
+fn box_fill(mut draw: thrum::Draw2d) {
+    let _ = draw.rect(thrum::Rect::centered(thrum::Vec2::ZERO, 4, 2))
+        .color(thrum::Color::rgba(0.0, 0.0, 0.0, 0.5));
+}
+```
+
+### `Draw2d::line`
+
+```rust
+pub fn line(&mut self, from: Vec2, to: Vec2) -> LineDraw<'_>
+```
+
+Draw a straight line with square ends between two world points for this picture.
+Without [`LineDraw::width`] it is one output pixel wide at any zoom.
+
+```rust
+fn segment(mut draw: thrum::Draw2d) {
+    let _ = draw.line(thrum::Vec2::ZERO, thrum::vec2(4, 2))
+        .color(thrum::Color::WHITE);
+}
+```
+
+### `Draw2d::polyline`
+
+```rust
+pub fn polyline(&mut self, points: &[Vec2]) -> LineDraw<'_>
+```
+
+Draw a line through a sequence of world points with no gap at a corner, for this
+picture. Without [`LineDraw::width`] it is one output pixel wide at any zoom.
+
+```rust
+fn path(mut draw: thrum::Draw2d) {
+    let points = [thrum::vec2(0, 0), thrum::vec2(2, 1), thrum::vec2(4, 0)];
+    let _ = draw.polyline(&points).dashed(0.5, 0.25);
+}
+```
+
+### `Draw2d::circle`
+
+```rust
+pub fn circle(&mut self, at: Vec2, radius: f32) -> ShapeDraw<'_>
+```
+
+Draw a filled disc centred at `at` with the given world `radius`, as one frame row.
+
+```rust
+fn dot(mut draw: thrum::Draw2d) {
+    let _ = draw.circle(thrum::Vec2::ZERO, 1.5).color(thrum::Color::WHITE);
+}
+```
+
+### `Draw2d::ring`
+
+```rust
+pub fn ring(&mut self, at: Vec2, radius: f32) -> RingDraw<'_>
+```
+
+Draw a circle's outline centred at `at` with the given world `radius`. Without
+[`RingDraw::width`] it is one output pixel wide at any zoom.
+
+```rust
+fn aura(mut draw: thrum::Draw2d) {
+    let _ = draw.ring(thrum::Vec2::ZERO, 2.0).width(0.1);
+}
+```
+
+### `Draw2d::shape`
+
+```rust
+pub fn shape(&mut self, shape: Shape2d, at: Vec2) -> ShapeDraw<'_>
+```
+
+Draw a [`Shape2d`] at a world place for this picture, as the look draws it on an
+entity.
+
+```rust
+fn marker(mut draw: thrum::Draw2d) {
+    let _ = draw.shape(thrum::Shape2d::triangle(1), thrum::vec2(0, 2));
+}
+```
+
+## `thrum::DrawnShape`
+
+```rust
+pub struct DrawnShape {
+    pub kind: DrawnShapeKind,
+    pub at: Vec2,
+    pub size: Vec2,
+    pub color: Color,
+    pub width: Option<f32>,
+    pub dashed: Option<[f32; 2]>,
+    pub layer: i32,
+    pub sort: Option<f32>,
+    pub unlit: bool,
+    pub glow: f32,
+    pub rows: u32,
+}
+```
+
+A shape drawn in a picture, as the test screen reports it.
+
+```rust
+fn place(shape: &thrum::DrawnShape) -> thrum::Vec2 { shape.at }
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+## `thrum::DrawnShapeKind`
+
+```rust
+pub enum DrawnShapeKind {
+    Rect,
+    Line { to: Vec2 },
+    Polyline { points: Vec<Vec2> },
+    Circle,
+    Ring,
+    Shape(Shape2d),
+}
+```
+
+What kind of shape a frame function drew, as the test screen reports it.
+
+```rust
+fn is_ring(shape: &thrum::DrawnShape) -> bool {
+    matches!(shape.kind, thrum::DrawnShapeKind::Ring)
+}
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
 ## `thrum::DrawnSprite`
 
 ```rust
@@ -11781,6 +12015,123 @@ is named in the screen's diagnostics.
 
 ```rust
 let _few = thrum::Lighting2d::ambient(thrum::Color::NIGHT).lights(16);
+```
+
+## `thrum::LineDraw`
+
+```rust
+pub struct LineDraw<'a> {
+    /* private fields */
+}
+```
+
+Settings for a line or polyline drawn in the current picture.
+
+```rust
+fn path(mut draw: thrum::Draw2d) {
+    draw.line(thrum::Vec2::ZERO, thrum::vec2(6, 0))
+        .width(0.1)
+        .dashed(0.5, 0.25)
+        .color(thrum::Color::WHITE)
+        .lasting(thrum::seconds(0.4));
+}
+```
+
+### `LineDraw::width`
+
+```rust
+pub fn width(self, width: f32) -> Self
+```
+
+Set the line's stroke width in world units. Without this, it is one output pixel wide.
+
+```rust
+fn thick(draw: thrum::LineDraw<'_>) { let _ = draw.width(0.2); }
+```
+
+### `LineDraw::dashed`
+
+```rust
+pub fn dashed(self, on: f32, off: f32) -> Self
+```
+
+Draw the line as dashes of length `on` separated by gaps of length `off`, in world
+units. Each dash in view is one frame row.
+
+```rust
+fn dotted(draw: thrum::LineDraw<'_>) { let _ = draw.dashed(1.0, 1.0); }
+```
+
+### `LineDraw::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Set the line's colour, including its opacity.
+
+```rust
+fn tint(draw: thrum::LineDraw<'_>) { let _ = draw.color(thrum::Color::GREY); }
+```
+
+### `LineDraw::layer`
+
+```rust
+pub fn layer(self, layer: i32) -> Self
+```
+
+Sort the line on a layer among the sprites.
+
+```rust
+fn over(draw: thrum::LineDraw<'_>) { let _ = draw.layer(1); }
+```
+
+### `LineDraw::sort`
+
+```rust
+pub fn sort(self, value: f32) -> Self
+```
+
+Set an explicit sort value within the layer.
+
+```rust
+fn order(draw: thrum::LineDraw<'_>) { let _ = draw.sort(2.0); }
+```
+
+### `LineDraw::unlit`
+
+```rust
+pub fn unlit(self) -> Self
+```
+
+Draw the line at its own colour in a lit scene, whatever light falls on it.
+
+```rust
+fn bright(draw: thrum::LineDraw<'_>) { let _ = draw.unlit(); }
+```
+
+### `LineDraw::glow`
+
+```rust
+pub fn glow(self, amount: f32) -> Self
+```
+
+Add the line's colour to what is under it by an amount from 0 to 1.
+
+```rust
+fn halo(draw: thrum::LineDraw<'_>) { let _ = draw.glow(1.0); }
+```
+
+### `LineDraw::lasting`
+
+```rust
+pub fn lasting(self, duration: Seconds)
+```
+
+Keep the line on the screen for a duration on the screen's clock.
+
+```rust
+fn linger(draw: thrum::LineDraw<'_>) { draw.lasting(thrum::seconds(0.4)); }
 ```
 
 ## `thrum::Link`
@@ -16090,6 +16441,109 @@ let result: thrum::Result<i32> = Ok(3);
 assert_eq!(result.unwrap(), 3);
 ```
 
+## `thrum::RingDraw`
+
+```rust
+pub struct RingDraw<'a> {
+    /* private fields */
+}
+```
+
+Settings for a ring drawn in the current picture.
+
+```rust
+fn aura(mut draw: thrum::Draw2d) {
+    draw.ring(thrum::Vec2::ZERO, 2.0)
+        .width(0.1)
+        .color(thrum::Color::WHITE)
+        .lasting(thrum::seconds(0.4));
+}
+```
+
+### `RingDraw::width`
+
+```rust
+pub fn width(self, width: f32) -> Self
+```
+
+Set the ring's stroke width in world units. Without this, it is one output pixel wide.
+
+```rust
+fn thick(draw: thrum::RingDraw<'_>) { let _ = draw.width(0.2); }
+```
+
+### `RingDraw::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Set the ring's colour, including its opacity.
+
+```rust
+fn tint(draw: thrum::RingDraw<'_>) { let _ = draw.color(thrum::Color::GREY); }
+```
+
+### `RingDraw::layer`
+
+```rust
+pub fn layer(self, layer: i32) -> Self
+```
+
+Sort the ring on a layer among the sprites.
+
+```rust
+fn over(draw: thrum::RingDraw<'_>) { let _ = draw.layer(1); }
+```
+
+### `RingDraw::sort`
+
+```rust
+pub fn sort(self, value: f32) -> Self
+```
+
+Set an explicit sort value within the layer.
+
+```rust
+fn order(draw: thrum::RingDraw<'_>) { let _ = draw.sort(2.0); }
+```
+
+### `RingDraw::unlit`
+
+```rust
+pub fn unlit(self) -> Self
+```
+
+Draw the ring at its own colour in a lit scene, whatever light falls on it.
+
+```rust
+fn bright(draw: thrum::RingDraw<'_>) { let _ = draw.unlit(); }
+```
+
+### `RingDraw::glow`
+
+```rust
+pub fn glow(self, amount: f32) -> Self
+```
+
+Add the ring's colour to what is under it by an amount from 0 to 1.
+
+```rust
+fn halo(draw: thrum::RingDraw<'_>) { let _ = draw.glow(1.0); }
+```
+
+### `RingDraw::lasting`
+
+```rust
+pub fn lasting(self, duration: Seconds)
+```
+
+Keep the ring on the screen for a duration on the screen's clock.
+
+```rust
+fn linger(draw: thrum::RingDraw<'_>) { draw.lasting(thrum::seconds(0.4)); }
+```
+
 ## `thrum::Rot3`
 
 ```rust
@@ -17546,6 +18000,97 @@ Set the shape's colour.
 
 ```rust
 let _rock = thrum::Shape2d::circle(1).color(thrum::Color::GREY);
+```
+
+## `thrum::ShapeDraw`
+
+```rust
+pub struct ShapeDraw<'a> {
+    /* private fields */
+}
+```
+
+Settings for a filled rectangle, disc or [`Shape2d`] drawn in the current picture.
+
+```rust
+fn panel(mut draw: thrum::Draw2d) {
+    draw.rect(thrum::Rect::centered(thrum::Vec2::ZERO, 4, 2))
+        .color(thrum::Color::rgba(1.0, 1.0, 1.0, 0.5))
+        .layer(1)
+        .lasting(thrum::seconds(0.4));
+}
+```
+
+### `ShapeDraw::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Set the shape's colour, including its opacity.
+
+```rust
+fn tint(draw: thrum::ShapeDraw<'_>) { let _ = draw.color(thrum::Color::GREY); }
+```
+
+### `ShapeDraw::layer`
+
+```rust
+pub fn layer(self, layer: i32) -> Self
+```
+
+Sort the shape on a layer among the sprites.
+
+```rust
+fn over(draw: thrum::ShapeDraw<'_>) { let _ = draw.layer(1); }
+```
+
+### `ShapeDraw::sort`
+
+```rust
+pub fn sort(self, value: f32) -> Self
+```
+
+Set an explicit sort value within the layer.
+
+```rust
+fn order(draw: thrum::ShapeDraw<'_>) { let _ = draw.sort(2.0); }
+```
+
+### `ShapeDraw::unlit`
+
+```rust
+pub fn unlit(self) -> Self
+```
+
+Draw the shape at its own colour in a lit scene, whatever light falls on it.
+
+```rust
+fn bright(draw: thrum::ShapeDraw<'_>) { let _ = draw.unlit(); }
+```
+
+### `ShapeDraw::glow`
+
+```rust
+pub fn glow(self, amount: f32) -> Self
+```
+
+Add the shape's colour to what is under it by an amount from 0 to 1.
+
+```rust
+fn halo(draw: thrum::ShapeDraw<'_>) { let _ = draw.glow(1.0); }
+```
+
+### `ShapeDraw::lasting`
+
+```rust
+pub fn lasting(self, duration: Seconds)
+```
+
+Keep the shape on the screen for a duration on the screen's clock.
+
+```rust
+fn linger(draw: thrum::ShapeDraw<'_>) { draw.lasting(thrum::seconds(0.4)); }
 ```
 
 ## `thrum::Shown`
@@ -21024,6 +21569,27 @@ they were drawn.
 use thrum::{Game, Scene};
 let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 assert!(game.screen().drawn_sprites().is_empty());
+```
+
+### `TestScreen::drawn_shapes`
+
+```rust
+pub fn drawn_shapes(&self) -> Vec<DrawnShape>
+```
+
+Read the shapes drawn in the last picture, in the order they were drawn.
+
+```rust
+use thrum::prelude::*;
+fn mark(mut draw: Draw2d) {
+    let _ = draw.circle(Vec2::ZERO, 1.0);
+}
+let mut game = Game::new("Room")
+    .scene(|scene: &mut Scene| scene.each_frame(mark))
+    .test()
+    .unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().drawn_shapes().len(), 1);
 ```
 
 ### `TestScreen::ambient`

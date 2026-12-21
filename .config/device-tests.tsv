@@ -2371,7 +2371,6 @@ thrum-render::sky_overlay_gpu	metal_filters_constant_and_half_sky_in_physical_un
 thrum-render::sprite_band	overlap_pixels_obey_the_pair_rule_with_travel_chains_and_entity_churn	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_band.rs
 thrum-render::sprite_blend	all_orders_in_one_pass_match_the_cpu_blend_with_an_additive_middle	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_blend.rs
 thrum-render::sprite_colour	completes_the_srgb_round_trip_and_keeps_the_linear_checkpoint	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_colour.rs
-thrum-render::sprite_colour	float_mode_preserves_authored_codes_and_clips_at_the_stored_ceiling	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_colour.rs
 thrum-render::sprite_crisp	fractional_camera_scroll_on_both_recipes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_crisp.rs
 thrum-render::sprite_crisp	smooth_checker_mean_and_two_x_colour_crossing_hold	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_crisp.rs
 thrum-render::sprite_crisp	whole_pixel_scroll_equals_shifted_authored_texels	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_crisp.rs
@@ -4367,7 +4366,14 @@ thrum-engine::it	lights::a_light_past_the_scenes_count_is_dropped_and_named_whil
 thrum-engine::it	lights::a_scene_that_is_not_lit_reports_no_light_and_names_the_first_light2d_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs
 thrum-engine::it	lights::sprites_marked_unlit_and_given_a_glow_say_so_and_a_glow_is_clamped	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs
 thrum-engine::it	lights::the_world_after_120_ticks_is_the_same_without_the_frame_functions_and_not_when_unlit	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs
+thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/draw_shapes_tests.rs
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/lights_tests.rs
+thrum-engine::it	draw_shapes::capacity_100_drops_101st_shape_whole_and_counts_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
+thrum-engine::it	draw_shapes::dashed_line_counts_only_dashes_in_view	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
+thrum-engine::it	draw_shapes::lasting_shape_runs_on_screen_clock_and_expires	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
+thrum-engine::it	draw_shapes::non_finite_values_drop_the_shape_and_count_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
+thrum-engine::it	draw_shapes::shapes_leave_world_digest_unchanged_over_120_ticks	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
+thrum-engine::it	draw_shapes::test_screen_reports_every_shape_kind_and_row_counts	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
 thrum-engine::it	pause_holds::kept::pause_holds_kept_recording_replays_to_its_digests	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::kept::pause_holds_kept_world_loads_paused_as_saved	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::kept::pause_holds_write_kept_fixtures	cpu	ignored:feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs

@@ -261,6 +261,14 @@ fn source(row: SpriteRow, frame: SpriteFrameRecord, input: Vertex) -> vec4<f32> 
     let page = i32(frame.page);
     let origin = vec2<f32>(frame.origin);
     let size = vec2<f32>(frame.size);
+    if frame.kind == SPRITE_DISC {
+        let centre = 0.5 * size;
+        let radius = 0.5 * min(size.x, size.y);
+        let delta = (texel - centre) / footprint;
+        let radius_px = radius / max(footprint.x, footprint.y);
+        let alpha = clamp(radius_px - length(delta) + 0.5, 0.0, 1.0);
+        return vec4(alpha);
+    }
     let minification = max(footprint.x, footprint.y);
     if frame.kind == SPRITE_PIXEL && minification <= 1.00001 {
         let scale = 1.0 / footprint;

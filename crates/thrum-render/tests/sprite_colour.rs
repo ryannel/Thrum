@@ -154,9 +154,10 @@ fn completes_the_srgb_round_trip_and_keeps_the_linear_checkpoint() {
             "{recipe}: 256 exact grey codes, 7 exact saturated colours, one linear blend and 2.0 retained before SDR clip"
         );
     }
+    #[cfg(target_os = "macos")]
+    float_mode_preserves_authored_codes_and_clips_at_the_stored_ceiling();
 }
 
-#[test]
 #[cfg(target_os = "macos")]
 fn float_mode_preserves_authored_codes_and_clips_at_the_stored_ceiling() {
     let (art, saturated, sheet, rows) = colour_card();

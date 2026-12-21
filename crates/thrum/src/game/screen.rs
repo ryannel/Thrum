@@ -428,6 +428,14 @@ impl TestGame {
                 true,
             );
         }
+        {
+            let screen = &mut self.screen;
+            let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
+            let view = crate::frame::shape::ShapeView::from_camera(camera, viewport);
+            let looks = screen.looks.get_mut();
+            let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
+            looks.shapes.settle(view, remaining);
+        }
         report_sprite_limit(&mut self.screen, self.hosted);
         {
             let screen = &mut self.screen;
@@ -981,6 +989,24 @@ impl TestScreen<'_> {
             .collect()
     }
 
+    /// Read the shapes drawn in the last picture, in the order they were drawn.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn mark(mut draw: Draw2d) {
+    ///     let _ = draw.circle(Vec2::ZERO, 1.0);
+    /// }
+    /// let mut game = Game::new("Room")
+    ///     .scene(|scene: &mut Scene| scene.each_frame(mark))
+    ///     .test()
+    ///     .unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().drawn_shapes().len(), 1);
+    /// ```
+    pub fn drawn_shapes(&self) -> Vec<crate::DrawnShape> {
+        self.0.screen.looks.borrow().shapes.settled.clone()
+    }
+
     /// Read the last picture's ambient colour: the scene's own, or the one a frame function
     /// set through `Screen<Lighting2d>`. `None` when the scene is not lit.
     ///
@@ -1498,7 +1524,16 @@ impl TestGame {
     reason = "publish the game-maker diagnostic in the hosted game"
 )]
 fn report_sprite_limit(screen: &mut crate::frame::ScreenState, hosted: bool) {
-    if let Some(message) = screen.looks.get_mut().limit_diagnostic() {
+    let looks = screen.looks.get_mut();
+    let limit = looks.sprite_limit;
+    for message in [
+        looks.limit_diagnostic(),
+        looks.shapes.limit_diagnostic(limit),
+        looks.shapes.invalid_diagnostic(),
+    ]
+    .into_iter()
+    .flatten()
+    {
         if hosted {
             eprintln!("{message}");
         }

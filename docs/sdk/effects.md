@@ -205,6 +205,100 @@ fn marks(
 A scene draws at least as many of these sprites in a picture as it holds entities. A draw past that is
 dropped, and the screen's diagnostics name it.
 
+## Draw rectangles, lines, discs and rings
+
+`Draw2d` also draws simple shapes for one picture with one call each: `rect` for a filled rectangle,
+`line` for a straight segment with square ends, `polyline` for a path through several points with no
+gap at a corner, `circle` for a filled disc, `ring` for a circle's outline, and `shape` for a
+`Shape2d`. Every shape is drawn as frame rows of the scene's one sprite draw, sorted among the
+sprites of its layer.
+
+`rect`, `circle` and `shape` return a `ShapeDraw`; `line` and `polyline` return a `LineDraw`; and
+`ring` returns a `RingDraw`. All three set `color` (including opacity), `layer`, `sort`, `unlit`,
+`glow` and `lasting`. `LineDraw` and `RingDraw` also set `width` in world units — without it, a line,
+polyline or ring is one output pixel wide at any zoom. `LineDraw` also sets `dashed(on, off)` in
+world units, drawing one row for each dash in view. A shape counts against the scene's frame-row
+limit and is dropped whole if it does not fit, or if a point, width or radius is not finite.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+pub struct Hero;
+
+fn guides(
+    hero: Query<'_, &Pose2d, With<Hero>>,
+    camera: Screen<'_, Camera2d>,
+    mut draw: Draw2d<'_>,
+) {
+    let [cx, cy] = camera.centre();
+    let _ = draw
+        .rect(Rect::centered(vec2(cx, cy), 16, 9))
+        .color(Color::rgba(0.2, 0.4, 0.8, 0.5))
+        .layer(-1);
+    if let Some(pose) = hero.iter().next() {
+        let [x, y] = pose.position;
+        let at = vec2(x, y);
+        let _ = draw
+            .ring(at, 0.8)
+            .width(0.08)
+            .color(Color::rgb(0.4, 0.9, 1.0))
+            .layer(2);
+        let path = [at, at + vec2(2, 0.5), at + vec2(4, 0)];
+        let _ = draw
+            .polyline(&path)
+            .width(0.1)
+            .dashed(0.5, 0.35)
+            .color(Color::WHITE)
+            .layer(2);
+    }
+}
+```
+
+Use `draw.line`, `draw.circle` and `draw.shape` the same way:
+
+```rust
+use thrum::prelude::*;
+
+fn markers(mut draw: Draw2d<'_>) {
+    let _ = draw.line(vec2(-2, 0), vec2(2, 0)).color(Color::WHITE).sort(1.0);
+    let _ = draw.circle(vec2(0, 1), 0.5).color(Color::rgb(1.0, 0.6, 0.2)).unlit().glow(0.5);
+    draw.shape(Shape2d::triangle(1), vec2(2, 1)).lasting(seconds(0.4));
+}
+```
+
+A test screen lists the shapes drawn in the last picture through `drawn_shapes`, returning a
+`DrawnShape` for each with its `kind` (`DrawnShapeKind`), `at`, `size`, `color`, `width`, `dashed`,
+`layer`, `sort`, `unlit`, `glow` and `rows`:
+
+```rust
+use thrum::{DrawnShape, DrawnShapeKind, prelude::*};
+
+fn overlay(mut draw: Draw2d<'_>) {
+    let _ = draw.rect(Rect::centered(Vec2::ZERO, 16, 9)).color(Color::rgba(0.2, 0.4, 0.8, 0.5));
+    let _ = draw.ring(Vec2::ZERO, 0.8).width(0.08);
+    let _ = draw.line(Vec2::ZERO, vec2(4, 0)).dashed(0.5, 0.35);
+}
+
+#[test]
+fn guides_draw_each_shape() -> Result {
+    let mut game = Game::new("Guides")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera2d::exactly(16.0, 9.0));
+            scene.each_frame(overlay);
+        })
+        .test()?;
+    game.screen().picture(true)?;
+    let shapes: Vec<DrawnShape> = game.screen().drawn_shapes();
+    assert_eq!(shapes.len(), 3);
+    assert!(matches!(shapes[0].kind, DrawnShapeKind::Rect));
+    assert_eq!(shapes[0].rows, 1);
+    assert!(matches!(shapes[1].kind, DrawnShapeKind::Ring));
+    assert!(matches!(shapes[2].kind, DrawnShapeKind::Line { .. }));
+    Ok(())
+}
+```
+
 ## Shade a scene's sprites
 
 A shader changes how every world sprite of a scene is coloured, for a night tint, a palette or a

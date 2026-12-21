@@ -597,6 +597,8 @@ pub(crate) struct Looks {
     /// The world pose each visible entity sprite or shape was drawn at in the last test
     /// picture (position, turn and scale, after prediction and frame dressing).
     pub(crate) entity_poses: std::collections::BTreeMap<Entity, crate::Pose2d>,
+    /// Shapes frame functions drew for this picture or a lasting time.
+    pub(crate) shapes: super::shape::ScreenShapes,
 }
 
 impl Looks {
@@ -608,6 +610,7 @@ impl Looks {
             sprite.visible_since.get_or_insert(now);
         }
         self.lights.submitted(now);
+        self.shapes.submitted(now);
     }
 
     pub(crate) fn begin(&mut self, time: f32) {
@@ -625,6 +628,7 @@ impl Looks {
         });
         self.dropped_sprites = 0;
         self.lights.begin(time);
+        self.shapes.begin(time);
         self.dressing.retain(|_, dressing| {
             // A slot no frame function dressed in the last picture is freed.
             let kept = !dressing.is_plain();

@@ -25,6 +25,7 @@ pub use world::{SpritePose, SpriteSink};
 
 pub(crate) use thrum_asset::layout::{SHEET_GUTTER, SHEET_MAX_MIP};
 pub(crate) const PIXEL_FILTER_RADIUS: f32 = 1.25;
+pub(crate) const SPRITE_DISC_KIND: u32 = 2;
 
 /// One frame's 2D camera. The host supplies the drawable's physical extent.
 #[derive(Clone, Copy, Debug)]
@@ -207,6 +208,8 @@ pub struct NamedSheet {
     pub tiles: Vec<u32>,
     /// Indices of frames with their pivot at the centre of the rectangle.
     pub centred_frames: Vec<u32>,
+    /// Indices of frames sampled as analytic anti-aliased discs.
+    pub disc_frames: Vec<u32>,
 }
 
 impl NamedSheet {
@@ -219,6 +222,7 @@ impl NamedSheet {
             sampling: SpriteSampling::Pixel,
             tiles: Vec::new(),
             centred_frames: Vec::new(),
+            disc_frames: Vec::new(),
         }
     }
 

@@ -338,13 +338,6 @@ impl Camera2d {
         }
     }
 
-    #[cfg(any(
-        test,
-        all(
-            feature = "play",
-            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-        )
-    ))]
     pub(crate) fn bounds(self, extent: [f32; 2]) -> (f32, Option<[f32; 2]>) {
         match self.ease {
             None => self.fit.bounds(extent),

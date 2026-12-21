@@ -58,6 +58,7 @@ pub use frame::look::{
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
+pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
 pub use frame::{Align, Panel, ShownText, Size, Style};
 pub use frame::{
     Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,

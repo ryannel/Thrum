@@ -6,6 +6,7 @@ pub(crate) mod pad;
 mod pose;
 mod request;
 pub(crate) mod shader;
+pub(crate) mod shape;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
