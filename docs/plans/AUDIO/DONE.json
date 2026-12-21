@@ -788,7 +788,7 @@
     {
       "id": "WP9",
       "name": "Follow a moving source past the listener in stereo or on headphones",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Track 15 S3 on one selected listener. Matched front and rear passes preserve ordinary stereo placement and add direction-dependent ear responses on headphones. Offline frames prove distance, timing, filtering and pitch. Only a listener on actual output can judge perceived placement.",
       "items": [
         {
@@ -799,8 +799,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP9/README.md",
           "ask": "Do the two ear responses depend on both right and forward relative to the selected listener, with the expected samples derived from the documented model independently of the mix?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP9-review.md"
         },
         {
           "id": "WP9.2",
@@ -808,7 +808,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^passes::pitch/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP9/README.md"
+          "evidence": ".orchestrate/evidence/AUDIO/WP9/README.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP9-review.md"
         },
         {
           "id": "WP9.3",
@@ -818,8 +820,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP9/README.md",
           "ask": "Can the owner replay matched front and rear passes in both modes from the Mac listening-room guide? Trace the selected listener, direction and effective pitch through the handle and Chrome's encoder and decoder. Does the shared mix honour the same mode and motion decisions without a second listener, a device query in the pull or headphone work on the stereo path?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP9-review.md"
         }
       ],
       "failed_reviews": 0,

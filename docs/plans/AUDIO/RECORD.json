@@ -1261,7 +1261,32 @@
     },
     "WP9": {
       "definitions": "3a8d758016b50892be3989ca234512b2611a20dac0e9dc6d4b2f299aee8b627d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "11bc4073ab4905d32b9f7a9bb5c29dff4221fbb7",
+          "review": ".orchestrate/evidence/AUDIO/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "pass"
+          },
+          "summary": "WP9 passes all three items. Offline 48 kHz pulls preserve mechanism 4 stereo placement across matched front and rear passes, match independent closed-form predictions of the four-tap short-HRTF headphone model (interaural delay, head-shadow low-pass, front/rear pinna notch, 180\u00b0 half-turn symmetry and distance falloff), and follow radial Doppler pitch shifts and discontinuity resets on one selected listener without heap work in the pull. An independent rotated-listener trajectory with room occlusion and bus processing matched the two-instance WebAssembly wire path byte for byte, and silenced runs of the Mac listening room reproduced all five documented front, rear and turned passes on the default output unit tap.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 8756744,
+            "output": 118048,
+            "turns": 1
+          },
+          "at": "2026-12-21T13:48:27Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module AUDIO, up to WP9: write their items in its done-when file. Its plan names them alr",
@@ -1289,6 +1314,13 @@
           "output": 122863,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "11bc4073ab4905d32b9f7a9bb5c29dff4221fbb7",
+        "review": ".orchestrate/evidence/AUDIO/WP9-review.md",
+        "checked": "c1e32b6fe5199f72d4803cbe7d07d4131d3f9b07",
+        "at": "2026-12-21T13:48:27Z"
       }
     },
     "WP10": {
