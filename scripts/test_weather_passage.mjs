@@ -101,3 +101,18 @@ test('only capture-off weather uses the requested budget extent', () => {
   env.THRUM_WEATHER_HEIGHT = '900';
   assert.throws(() => extent('passes'));
 });
+
+test('fixed shore visits select the ordinary walk and keep the ride distinct', () => {
+  const route = (name, mode = 'scout') => weatherRoute({
+    THRUM_WEATHER_PASSAGE:name, THRUM_WATER_CLOUD_CAPTURE:mode,
+    THRUM_WEATHER_WALK_EDITS:JSON.stringify(name.endsWith('.across') ? {'walk.across':true} : {})
+  });
+  const reef = route('walk.reef.across');
+  assert.equal(reef.route, '?walk=reef&quality=high');
+  assert.deepEqual(reef.edits, {'walk.across':true});
+  assert.deepEqual(route('walk.sea').edits, {});
+  assert.deepEqual(route('hollow.across').edits, {});
+  assert.throws(() => route('walk.sea', 'passes'));
+  assert.throws(() => route('walk.sea.unknown'));
+  assert.throws(() => route('walk.missing'));
+});

@@ -11,11 +11,26 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def walk_controls(route):
+    """Fixed visits use the same public panel edits on both hosts."""
+    _, site, *options = route.split('.')
+    if site not in ('river', 'sea', 'lake', 'reef') or options not in ([], ['across'], ['across', 'low']):
+        raise ValueError(f'unknown shore visit {route}')
+    edits = {'walk.across': True} if options else {}
+    if 'low' in options:
+        edits['walk.height'] = 0.68
+    return edits
+
+
 def record(options):
     target = options.target
     size = (2560, 1440) if options.full else (960, 540)
     count = options.seconds * options.fps + 1
     step = 60 // options.fps
+    walk = options.passage.startswith('walk.')
+    edits = walk_controls(options.passage) if walk else {}
+    if walk and options.off:
+        raise ValueError('shore visits have no weather control arm')
     output = options.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     movie = output / 'weather.mp4'
@@ -28,6 +43,7 @@ def record(options):
         stream = directory / 'passage.rgba'
         os.mkfifo(stream, 0o600)
         env = dict(os.environ, THRUM_WEATHER_PASSAGE=options.passage,
+                   THRUM_WEATHER_WALK_EDITS=json.dumps(edits),
                    THRUM_WATER_CLOUD_CAPTURE='fixed' if options.full else 'scout',
                    THRUM_WEATHER_FRAMES=str(count), THRUM_WEATHER_TICKS=str(step),
                    THRUM_WATER_QUALITY=options.quality, THRUM_WATER_OUTPUT=str(directory),
@@ -74,7 +90,7 @@ def record(options):
         raise RuntimeError('encoded frame count differs from the submitted sequence')
     with movie.open('rb') as source:
         digest = hashlib.file_digest(source, 'sha256').hexdigest()
-    receipt = dict(passage=options.passage, quality=options.quality, extent=size, clouds=not options.off,
+    receipt = dict(passage=options.passage, quality=options.quality, extent=size, clouds=not options.off and not walk,
                    target=target, fps=options.fps, frames=count, step=step, commit=commit,
                    dirty=dirty, diff_sha256=hashlib.sha256(changes).hexdigest(),
                    movie=movie.name, sha256=digest, submissions=report.name)

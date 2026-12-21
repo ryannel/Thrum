@@ -4915,6 +4915,14 @@ Metal frame. Expect a gain and loss of density in the trail, matching
 conditions at release and a change in visible pixels as the boat passes.
 The camera stands in the shallows looking along the wake.
 
+`crossing.pair.broken` places the hollow's elevated cloud layer over
+the two launches. The wind aloft moves the cloud while the same light
+surface wind, humidity and lake drive the crossing. The bank's thermal
+station remains in the hollow. Do not select the live wave transition
+from `drift` here. That path removes the interaction patch the boats need.
+The [visual battery](../../CAPTURE.md#visual-battery) pairs this short
+visit with the full passage of a rain front on the coast.
+
 #### Pressure and trim on a fixed clock
 
 At each endpoint, publish the vertical water reaction once over a rectangular

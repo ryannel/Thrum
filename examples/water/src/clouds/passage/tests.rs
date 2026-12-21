@@ -23,6 +23,7 @@ fn the_passage_is_unambiguous_and_the_walk_runs_in_real_time() {
         "veil.rough.rough",
         "ridge.layers.layers",
         "drift.broken",
+        "crossing.pair.broken.broken",
         "hollow.broken.broken",
     ] {
         assert!(s.parse::<Passage>().is_err(), "{s}");
@@ -84,6 +85,12 @@ fn the_second_launch_crosses_a_drifting_wake_after_the_lead_turns() {
     use crate::shore::{Site, weather_walk};
     use glam::DVec2;
     let take = "crossing.pair".parse::<Passage>().unwrap();
+    let over = "crossing.pair.broken".parse::<Passage>().unwrap();
+    let mut forcing = over.forcing();
+    assert!(forcing.middle.take().is_some());
+    forcing.parameters.coverage = take.forcing().parameters.coverage;
+    assert_eq!(forcing, take.forcing());
+    assert!(over.paired_launches());
     let control = "crossing.pair.control".parse::<Passage>().unwrap();
     let (_, mut state) = take.weather().unwrap();
     let (_, mut quiet) = control.weather().unwrap();

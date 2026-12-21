@@ -67,9 +67,9 @@ def check_front(frame):
         raise ValueError(f"invalid submitted front at tick {frame['tick']}")
 
 
-def check_ticks(take, submitted, log):
-    """Match the independent CPU replay, using only views actually submitted."""
-    frames, samples = submitted['frames'], log['samples']
+def check_submissions(take, submitted, *, front=True):
+    """Check every submitted sample, including ticks between survey rows."""
+    frames = submitted['frames']
     if (submitted.get('omissions', 0) or not submitted.get('passed', True)
             or len(frames) != take['frames'] or not frames):
         raise ValueError('incomplete submitted-image sequence')
@@ -80,20 +80,29 @@ def check_ticks(take, submitted, log):
     previous = None
     for frame in frames:
         meter(frame)
-        check_front(frame)
+        if front:
+            check_front(frame)
+        elif frame.get('clouds') is not None:
+            raise ValueError('unexpected weather on a shore walk')
         lo, hi = frame['exposure_words'][5:7]
         serial = lo + (hi << 32)
         if previous is not None and serial != previous + 1:
             raise ValueError(f"non-consecutive exposure serial at tick {frame['tick']}")
         previous = serial
-    expected = list(range(0, frames[-1]['tick'], log['stride'])) + [frames[-1]['tick']]
-    if (log['passage'] != take['passage'] or [r['tick'] for r in samples] != expected
-            or any(t % step for t in expected)):
-        raise ValueError('survey and submitted ticks differ')
     if take['target'] == 'chrome':
         if not submitted.get('instantiated_wasm') or any('presented=true' not in f['identity']
                                                         for f in frames):
             raise ValueError('expected page instance and presentation receipts')
+
+
+def check_ticks(take, submitted, log):
+    """Match the independent CPU replay, using only views actually submitted."""
+    check_submissions(take, submitted)
+    frames, samples, step = submitted['frames'], log['samples'], take['step']
+    expected = list(range(0, frames[-1]['tick'], log['stride'])) + [frames[-1]['tick']]
+    if (log['passage'] != take['passage'] or [r['tick'] for r in samples] != expected
+            or any(t % step for t in expected)):
+        raise ValueError('survey and submitted ticks differ')
     for row in samples:
         observed = frames[row['tick'] // step]['clouds']
         mist = row.get('mist')
@@ -110,9 +119,9 @@ def check_ticks(take, submitted, log):
     return sum(f.get('deferrals', 0) for f in frames)
 
 
-def verify(directory, job, commit, pair=None):
+def checked_take(directory, job, commit, *, front=True):
     take = read(directory / 'take.json')
-    required = dict(target=job.target, passage=job.passage, quality=job.quality, clouds=True,
+    required = dict(target=job.target, passage=job.passage, quality=job.quality, clouds=front,
                     extent=[2560, 1440] if job.full else [960, 540], step=60 // job.fps,
                     fps=job.fps, frames=job.seconds*job.fps+1, commit=commit, dirty=False)
     if any(take.get(key) != value for key, value in required.items()):
@@ -121,6 +130,11 @@ def verify(directory, job, commit, pair=None):
         if hashlib.file_digest(movie, 'sha256').hexdigest() != take['sha256']:
             raise ValueError(f'movie hash differs in {directory}')
     submitted = read(directory / ('fixed.json' if job.target == 'metal' else 'run.json'))
+    return take, submitted
+
+
+def verify(directory, job, commit, pair=None):
+    take, submitted = checked_take(directory, job, commit)
     # Two observations per second at fixed and walking speed. Strides always
     # land on a submitted image, even on a 15 fps time lapse.
     sample_step = max(1, job.fps//2) * take['step']

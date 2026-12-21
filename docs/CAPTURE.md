@@ -396,6 +396,83 @@ The browser's front motion capture at or below 1280 × 720 has 128 export slots.
 The file worker may hold these while storage catches up. Count every submitted image
 and reject the whole take for any renderer or export omission.
 
+### Visual battery
+
+Use the short review to choose the next three visual fixes. A round is 90 seconds per
+device plus six endpoint frames. `python3 scripts/visual_battery.py list` gives the
+exact routes and inspection questions. The two time lapses compress weather at 60×.
+Judge physics and frame continuity in the four normal-speed visits. Judge actual
+throughput separately with [weather in play](#weather-in-play).
+
+| Visit | Seconds | Interactions |
+| --- | ---: | --- |
+| Two launches under moving cloud | 16 | Hull, buoyancy, wake crossing, spray, reflection, mist and shadows |
+| Beach | 9 | Breaking, backwash, wet sand, foam and rock contact |
+| Reef ride | 9 | Crest overturning, inside the barrel, transmission and exit |
+| Alder crossing | 18 | Flood, footing, submerged rock, waterline, refraction and bank vegetation |
+| Coastal squall | 16 | Moving shadows, precipitation arriving and clearing, light on water |
+| Clear sunset | 22 | Direct light leaving the terrain, long shadows, silhouette and exposure |
+
+From a clean checkout use a fresh directory per revision and setting. Run the two
+capture commands separately under Orchestrate's shared `gpu` and `chrome` locks respectively.
+Chrome can reuse a build directory under `tmp/` through `THRUM_SCENE_OUTPUT`.
+The defaults are High, 960 × 540 and 30 frames/s. Add `--full` to both commands for
+2560 × 1440. A restart verifies and skips completed shots. The two host taps
+stream directly to FFmpeg. Each capture records the submitted ticks, controls,
+exposure and movie digest. Build checks both sets and decodes each film.
+The diagnostic strips and the largest luma changes in `round.json` help navigation.
+
+```sh
+out=.orchestrate/evidence/CLOUDS/visual-rounds/01
+python3 scripts/visual_battery.py capture "$out" --target metal
+python3 scripts/visual_battery.py capture "$out" --target chrome
+python3 scripts/visual_battery.py build "$out"
+```
+
+Open `watch.html` locally. Watch all six at 1× against shipped high-end games.
+Reviewers should work independently before reading previous notes. Follow anything
+that breaks the illusion through adjacent frames. Switch device with B, step with
+the arrows, or loop two seconds. Use N to mark the displayed moment. Confirm each
+watched view and export one JSON file per reviewer. Keep files under the round.
+For direct MP4 review use `blank.json` and the routes in `round.json`.
+Record the reviewer, the views actually watched such as `crossing/metal`, and
+an entry like this in `issues` for each sighting. Tick is elapsed playback time
+times 60, rounded to the nearest submitted tick (even at 30 fps). Each reviewer
+must watch every scene on at least one device. An empty list is valid.
+
+```json
+{"key":"example-key","view":"crossing/metal","tick":360,"impact":4,
+ "seen":"Which feature changed and where.","expect":"What a successful replay should show."}
+```
+
+5 breaks the illusion, 4 immediately distracts, 3 is obvious on replay,
+2 is a local distraction and 1 takes close inspection. Describe the visible symptom.
+Separate a suspected cause from the observation. Group synonyms after review with
+an optional JSON dictionary such as `{"second-name":"first-name"}` passed as
+`--aliases file.json`. Keep unrelated problems separate.
+
+```sh
+python3 scripts/visual_battery.py rank "$out" "$out"/review-*.json
+```
+
+Read `findings.md` and `ranked.json`. Each reviewer contributes one peak impact
+per issue. Sort by median impact, then number of independent reviewers, then
+distinct scenes. Repeated frames and backend switches cannot add votes.
+The first three are the proposed fixes. Replay the linked evidence before acting.
+After fixes capture both targets in a new directory. Use
+`python3 scripts/visual_battery.py build "$next" --previous "$out"` for a matched
+toggle with the same clock, routes, dimensions and quality. Recheck old issue
+ticks by copying the hash from each finding to the new player. Record resolved,
+persistent and new issues separately and rank fresh reviews. Keep both rounds
+through comparison. Retire superseded scratch following the [storage rules](ASSET-LIFECYCLE.md).
+
+The fixed visits use the same walks as the playable water example. On the web,
+`?walk=reef` with **Ride the barrel** and `?walk=river` with **Wade across** and
+eye height 0.68 m reproduce the controls. The latter is a low viewpoint chosen
+to enter and leave the water. Use `?passage=crossing.pair.broken` to follow the
+launches. The [weather passages](#weather-passages) remain available for deeper
+coverage and the independent weather survey.
+
 ### Weather passages
 
 Use `THRUM_WEATHER_PASSAGE=tower ./dev scene examples/water` on Mac.

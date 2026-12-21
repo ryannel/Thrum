@@ -91,6 +91,7 @@ scripts/showcase_frames.py	native-motion	Native renderer captures
 scripts/sweep_v1_exit.py	module proof	Native V1 scene sweep
 scripts/view_volume.py	module proof	Native and browser view-volume captures
 scripts/view_volume_ridge.py	module proof	Native ridge view-volume captures
+scripts/visual_battery.py	module proof	Fixed-time cross-scene visual reviews on Metal and Chrome
 scripts/water_cost.py	module proof	Native water scene cost
 scripts/weather_battery.py	module proof	Native and browser weather comparisons
 scripts/weather_budget.py	module proof	Capture-off native and browser weather measurements

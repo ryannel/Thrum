@@ -143,21 +143,11 @@ impl Passage {
                 forcing.parameters.wind = [-0.62, 0.27];
                 forcing.air.temperature = 8.;
                 forcing.air.dew_point = if self.damp { 7.96 } else { 7.35 };
-                if broken {
-                    forcing.parameters.coverage = 0.72;
-                    forcing.middle = Some(super::ElevatedLayer {
-                        altitude: 820.,
-                        depth: 1200.,
-                        deficit: 1.55,
-                        buoyancy: 0.0026,
-                        wind: [3.8, 1.3],
-                    });
-                }
                 // With broken cloud isolate only the change in shortwave heat.
                 let deficit = if !broken && self.control { 0. } else { 6. };
                 forcing.surface = Some((thrum_cloud_model::MistSurface::Ground(deficit), 1600.));
             }
-            Event::Crossing | Event::Drift | Event::Mist => {
+            Event::Crossing { .. } | Event::Drift | Event::Mist => {
                 forcing.parameters.coverage = 0.0;
                 forcing.parameters.wind = [-0.38, 1.05];
                 forcing.air.temperature = 3.;
@@ -201,6 +191,18 @@ impl Passage {
             }
             _ => unreachable!("no contact layer"),
         }
+        // A moving deck above the inlet leaves the surface wind and
+        // interaction waves intact. The valley alone has a thermal station.
+        if self.broken_sky() || matches!(self.event, Event::Crossing { broken: true }) {
+            forcing.parameters.coverage = 0.72;
+            forcing.middle = Some(super::ElevatedLayer {
+                altitude: 820.,
+                depth: 1200.,
+                deficit: 1.55,
+                buoyancy: 0.0026,
+                wind: [3.8, 1.3],
+            });
+        }
     }
 
     fn broken_sky(self) -> bool {
@@ -210,20 +212,23 @@ impl Passage {
     pub(crate) fn local_mist(self) -> bool {
         matches!(
             self.event,
-            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow { .. }
+            Event::Crossing { .. } | Event::Drift | Event::Mist | Event::Hollow { .. }
         )
     }
 
     pub(crate) fn inlet(self) -> bool {
-        matches!(self.event, Event::Crossing | Event::Drift | Event::Mist)
+        matches!(
+            self.event,
+            Event::Crossing { .. } | Event::Drift | Event::Mist
+        )
     }
 
     pub(super) fn mist_view(self) -> (f32, f32, f32, f32, f32) {
         if self.inlet() {
             let (bearing, pitch) = match (self.across(), self.event) {
-                (_, Event::Crossing) if self.paired_launches() => (-24., -8.),
-                (_, Event::Crossing) if self.following() => (154.00, -9.00),
-                (true, Event::Crossing) => (137., -3.),
+                (_, Event::Crossing { .. }) if self.paired_launches() => (-24., -8.),
+                (_, Event::Crossing { .. }) if self.following() => (154.00, -9.00),
+                (true, Event::Crossing { .. }) => (137., -3.),
                 (true, Event::Drift) => (-3., -4.),
                 _ => (19., -3.),
             };

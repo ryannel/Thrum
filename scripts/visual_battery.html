@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thrum · Motion review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f2f1e9;--dim:#a4b4b2;--line:#35403f;--hi:#a5edd2;--card:#1b2223}
+body{margin:auto;max-width:1750px;padding:22px 3%;background:#101516;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header,nav,.row,.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{padding-bottom:17px;border-bottom:1px solid var(--line);margin-bottom:20px}
+header strong{letter-spacing:.18em;font-size:17px}
+header span,small,p,.fine{color:var(--dim)}
+b,code,output,.fine{font:13px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(285px,23vw,370px);gap:24px}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,2.1vw,36px);font-weight:550;letter-spacing:-.03em}h2{font-size:18px}
+button,input,textarea,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 11px}
+input[type=range],input[type=checkbox]{accent-color:var(--hi);padding:0;cursor:pointer}
+button,select{cursor:pointer}button:hover,select:hover{border-color:var(--hi)}
+button[aria-pressed=true],.primary{background:var(--hi);color:#11211e;border-color:var(--hi)}
+button:disabled{opacity:.5;cursor:default}
+a{color:var(--hi)}.end{margin-left:auto}
+video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#050707;margin:13px 0 7px;border-radius:8px;cursor:pointer}
+video:fullscreen{object-fit:contain}#seek{width:100%;margin:2px 0 9px}
+.tools{font-size:14px}.tools button,.tools select{padding:6px 10px}
+#clock{margin-left:5px}#cue{padding:14px 0 8px;max-width:95ch}
+#menu{margin:16px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}
+#menu button{text-align:left;padding:0;overflow:hidden;font-size:13px;background:var(--card);color:var(--ink)}
+#menu button[aria-pressed=true]{color:var(--hi);box-shadow:0 0 0 1px var(--hi)}
+#menu span{display:block;padding:8px}
+#menu i{display:block;aspect-ratio:16/9;background-size:300% 200%;background-position:50% 0}
+aside{padding-left:22px;border-left:1px solid var(--line)}
+label{display:block;color:var(--dim);font-size:14px;margin:12px 0 5px}
+input:not([type=checkbox]),textarea,form select{width:100%;color:var(--ink)}
+textarea{resize:vertical;min-height:65px}::placeholder{color:#81908e}
+hr{border:none;border-top:1px solid var(--line);margin:18px 0}
+#notes{max-height:270px;overflow:auto}#notes div{display:flex;gap:6px;margin:8px 0}
+#notes button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}
+#message{font-size:13px;color:var(--hi);min-height:20px;margin-top:8px}
+[hidden]{display:none!important}
+@media(max-width:980px){main{grid-template-columns:1fr}aside{border-left:none;border-top:1px solid var(--line);padding:18px 0}#menu{grid-template-columns:repeat(3,1fr)}}
+</style>
+<header><strong>THRUM</strong><span> / Motion review</span><code id="identity" class="end"></code></header>
+<main><section>
+<div class="row"><h1 id="title"></h1><nav class="end"><button id="metal">Metal</button><button id="chrome">Chrome</button><button hidden id="prior">Previous</button></nav></div>
+<video id="film" playsinline muted preload="auto"></video>
+<input type="range" min="0" step="1" value="0" id="seek" aria-label="Frame">
+<div class="tools">
+<button id="play" class="primary">Play</button>
+<button id="back" title="Previous frame">−1</button><button id="forward" title="Next frame">+1</button>
+<output id="clock"></output>
+<select aria-label="Speed" id="speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+<button id="loop">Loop 2 s</button><button id="all">Play all</button>
+<button id="full" class="end">Full screen</button><a id="raw">MP4</a>
+</div>
+<p id="cue"></p>
+<div class="row"><code id="route"></code><button class="end" id="copy">Copy moment</button></div>
+<nav id="menu" aria-label="Scenes"></nav>
+<p><small>Space plays or pauses · ← → step · B swaps backend · N starts a note · 1–9 select a scene<br>Fixed clock · Judging motion here cannot establish live frame delivery.</small></p>
+</section>
+<aside>
+<div class="row"><h2>Review</h2><code class="end" id="count"></code></div>
+<label>Reviewer<input required id="name" placeholder="Name or agent ID"></label>
+<label><input id="seen" type="checkbox"> Watched this view at 1×</label>
+<small>Watch each scene in motion before ranking. Check suspected faults on the other backend.</small>
+<hr>
+<form id="issue">
+<div class="row"><h2>Mark a defect</h2><code class="end" id="stamp"></code></div>
+<label>Issue key<input required id="key" pattern="[a-z][a-z0-9\-]{0,62}" placeholder="short-key"></label>
+<label>Impact<select id="impact"><option value="5">5 · Breaks the illusion</option><option value="4">4 · Immediately distracting</option><option value="3" selected>3 · Obvious on replay</option><option value="2">2 · Local distraction</option><option value="1">1 · Only on inspection</option></select></label>
+<label>What happened<textarea required id="observed" placeholder="Where to look and what moved"></textarea></label>
+<label>What should happen<textarea required id="expect" placeholder="Visible test for a fix"></textarea></label>
+<button class="primary" id="save">Add at this frame</button>
+</form>
+<hr><div class="row"><h2>Findings</h2><button class="end" id="export">Export JSON</button></div>
+<div id="message" role="status"></div><div id="notes"></div>
+<small>Notes stay in this tab until exported. Export before closing.</small>
+</aside></main>
+<script>
+const [run,old]=/*ROUNDS*/;
+const $=id=>document.getElementById(id), v=$('film'), shots=run.shots, fps=run.fps, step=60/fps;
+const notes=[], watched=new Set();
+let index=0, device='metal', previous=false, loop=null, continuous=false, pending=null;
+const view=()=>shots[index].id+'/'+device;
+const frame=()=>pending??Math.min(+$('seek').max,Math.floor(v.currentTime*fps+0.001));
+const tick=()=>frame()*step;
+const press=(id,on)=>$(id).setAttribute('aria-pressed',String(on));
+const say=text=>$('message').textContent=text;
+function paint(){
+  const n=frame();
+  $('seek').value=n;
+  $('clock').textContent=(n/fps).toFixed(2)+' / '+shots[index].seconds+' s · tick '+n*step;
+  $('stamp').textContent=view()+' · '+n*step;
+  $('play').textContent=v.paused?'Play':'Pause';
+}
+function play(){v.play().catch(e=>{if(e.name!=='AbortError')say(e.message)})}
+function toggle(){if(v.paused)play();else v.pause()}
+function move(n){
+  pending=Math.max(0,Math.min(+$('seek').max,n));
+  paint();
+  if(v.readyState){v.currentTime=(pending+.05)/fps;pending=null}
+}
+function stopLoop(){loop=null;press('loop',false)}
+function stepTo(n){stopLoop();v.pause();move(n)}
+function sequence(on){continuous=on;press('all',on)}
+function select(i,target,n=0,resume=false){
+  v.pause();stopLoop();index=i;device=target;
+  const source=previous?old:run, shot=source.shots[i], file=shot.views[device].movie;
+  $('identity').textContent=source.commit.slice(0,9)+' · '+source.quality+' · '+source.extent.join(' × ')+' · '+fps+' fps';
+  $('cue').textContent=shot.look;
+  $('title').textContent=shot.title;
+  $('route').textContent=shot.passage+' · '+(shot.rate===1?'real-speed simulation':shot.rate+'× weather time lapse');
+  $('seek').max=shot.seconds*fps;
+  $('raw').href=file;
+  $('seen').checked=watched.has(view());$('seen').disabled=previous;
+  $('save').disabled=previous;
+  press('metal',device==='metal');press('chrome',device==='chrome');press('prior',previous);
+  [...$('menu').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  pending=Math.min(n,+$('seek').max);
+  v.onloadedmetadata=()=>{move(pending??0);v.playbackRate=+$('speed').value;if(resume)play()};
+  v.src=file;v.load();paint();
+}
+function jump(hash){
+  const [id,target,t]=hash.split('/'), i=shots.findIndex(s=>s.id===id);
+  if(i>=0 && ['metal','chrome'].includes(target) && Number.isInteger(+t) && +t>=0 && +t%step===0){
+    previous=false;sequence(false);select(i,target,+t/step);return true;
+  }
+  return false;
+}
+shots.forEach((s,i)=>{
+  const b=document.createElement('button'), thumb=document.createElement('i'), text=document.createElement('span');
+  thumb.style.backgroundImage='url("'+s.id+'/metal/strip.jpg")';
+  text.textContent=(i+1)+' · '+s.title;b.append(thumb,text);b.onclick=()=>select(i,device);$('menu').append(b);
+});
+function draw(){
+  if(loop!==null&&!v.paused&&frame()>=loop+2*fps)move(loop);
+  paint();requestAnimationFrame(draw)
+}
+v.onerror=()=>say('Cannot open this file. Check the original MP4.');
+v.onended=()=>{if(loop!==null){move(loop);play()}else if(continuous&&index+1<shots.length)select(index+1,device,0,true);else sequence(false)};
+$('all').onclick=()=>{sequence(!continuous);if(continuous)select(0,device,0,true)};
+$('loop').onclick=()=>{if(loop!==null)return stopLoop();loop=Math.max(0,Math.min(frame()-fps,+$('seek').max-2*fps));press('loop',true);move(loop);play()};
+$('play').onclick=v.onclick=toggle;
+$('back').onclick=()=>stepTo(frame()-1);$('forward').onclick=()=>stepTo(frame()+1);
+$('full').onclick=()=>v.requestFullscreen();
+$('seek').oninput=e=>stepTo(+e.target.value);
+$('speed').onchange=e=>v.playbackRate=+e.target.value;
+for(const t of ['metal','chrome'])$(t).onclick=()=>select(index,t,frame(),!v.paused);
+$('prior').hidden=!old;
+$('prior').onclick=()=>{previous=!previous;select(index,device,frame(),!v.paused)};
+$('copy').onclick=async()=>{
+  v.pause();
+  const url=location.href.split('#')[0]+'#'+view()+'/'+tick();
+  try{await navigator.clipboard.writeText(url);say('Current round link copied')}catch{say(url)}
+};
+$('seen').onchange=()=>{if($('seen').checked)watched.add(view());else watched.delete(view());refresh()};
+function refresh(){
+  $('count').textContent=watched.size+' / '+shots.length*2+' views';
+  $('notes').replaceChildren();
+  notes.forEach((o,i)=>{
+    const row=document.createElement('div'),b=document.createElement('button'),del=document.createElement('button');
+    b.textContent=o.impact+' · '+o.key+' · '+o.view+' @ '+o.tick;
+    b.onclick=()=>jump(o.view+'/'+o.tick);
+    del.textContent='×';del.title='Remove finding';del.onclick=()=>{notes.splice(i,1);refresh()};
+    row.append(b,del);$('notes').append(row)
+  })
+}
+$('issue').onfocusin=()=>v.pause();
+$('issue').onsubmit=e=>{
+  e.preventDefault();if(previous)return;
+  const issue={view:view(),tick:tick(),impact:+$('impact').value,key:$('key').value,seen:$('observed').value.trim(),expect:$('expect').value.trim()};
+  if(!issue.seen||!issue.expect)return say('Describe both the defect and the expected result.');
+  notes.push(issue);e.target.reset();refresh();say('Saved at tick '+issue.tick)
+};
+$('export').onclick=()=>{
+  const reviewer=$('name').value.trim();
+  if(!reviewer)return say('Enter a reviewer name.');
+  if(shots.some(s=>!Object.keys(s.views).some(t=>watched.has(s.id+'/'+t))))return say('Confirm a full viewing of each scene on at least one device.');
+  if(notes.some(n=>!watched.has(n.view)))return say('Confirm the views used in your findings.');
+  const data={round:run.round,reviewer,watched:[...watched],issues:notes};
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  link.download='review-'+reviewer.replace(/[^\w-]/g,'-')+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+};
+onkeydown=e=>{
+  if(e.target.matches('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+  const action={' ':toggle,ArrowLeft:$('back').onclick,ArrowRight:$('forward').onclick,b:()=>$(device==='metal'?'chrome':'metal').click(),n:()=>$('key').focus()}[e.key];
+  if(action){e.preventDefault();action()}else if(/^[1-9]$/.test(e.key)&&shots[e.key-1])select(e.key-1,device)
+};
+onhashchange=()=>jump(location.hash.slice(1));
+if(!jump(location.hash.slice(1)))select(0,'metal');
+refresh();draw();
+</script>
+</html>

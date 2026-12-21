@@ -34,7 +34,7 @@ enum Event {
     Winds,
     Closing,
     Lifting,
-    Crossing,
+    Crossing { broken: bool },
     Drift,
     Mist,
     Hollow { broken: bool },
@@ -79,7 +79,7 @@ impl FromStr for Passage {
             Some("winds") => Event::Winds,
             Some("closing") => Event::Closing,
             Some("lifting") => Event::Lifting,
-            Some("crossing") => Event::Crossing,
+            Some("crossing") => Event::Crossing { broken: false },
             Some("drift") => Event::Drift,
             Some("mist") => Event::Mist,
             Some("hollow") => Event::Hollow { broken: false },
@@ -96,22 +96,29 @@ impl FromStr for Passage {
             match part {
                 "control" if !control => control = true,
                 "walk" if observer == Observer::Fixed => observer = Observer::Trail,
-                "follow" if observer == Observer::Fixed && event == Event::Crossing => {
+                "follow"
+                    if observer == Observer::Fixed && matches!(event, Event::Crossing { .. }) =>
+                {
                     observer = Observer::Follow;
                 }
-                "pair" if observer == Observer::Fixed && event == Event::Crossing => {
+                "pair"
+                    if observer == Observer::Fixed && matches!(event, Event::Crossing { .. }) =>
+                {
                     observer = Observer::Pair;
                 }
                 "solar" if !solar => solar = true,
                 "broken" if matches!(event, Event::Hollow { broken: false }) => {
                     event = Event::Hollow { broken: true };
                 }
+                "broken" if matches!(event, Event::Crossing { broken: false }) => {
+                    event = Event::Crossing { broken: true };
+                }
                 "damp" if matches!(event, Event::Hollow { .. }) && !damp => damp = true,
                 "across"
                     if observer == Observer::Fixed
                         && matches!(
                             event,
-                            Event::Hollow { .. } | Event::Crossing | Event::Drift
+                            Event::Hollow { .. } | Event::Crossing { .. } | Event::Drift
                         ) =>
                 {
                     observer = Observer::Across;
@@ -143,7 +150,9 @@ impl FromStr for Passage {
             seed: seed.unwrap_or(33),
             start: start.unwrap_or(0),
             rate: rate.unwrap_or(
-                if observer == Observer::Trail || matches!(event, Event::Crossing | Event::Drift) {
+                if observer == Observer::Trail
+                    || matches!(event, Event::Crossing { .. } | Event::Drift)
+                {
                     1
                 } else if event == Event::Mist {
                     8
@@ -155,7 +164,7 @@ impl FromStr for Passage {
         if !(1..=60).contains(&take.rate) || (take.walking() && take.rate != 1) {
             return Err("rate must be 1 through 60 and walking requires 1");
         }
-        if matches!(event, Event::Crossing | Event::Drift)
+        if matches!(event, Event::Crossing { .. } | Event::Drift)
             && (take.walking() || take.rate != 1 || take.start != 0)
         {
             return Err("follow a launch or a wind shift from release at real speed");
@@ -228,7 +237,7 @@ impl Passage {
             Event::Squall | Event::Mist => 1800,
             Event::Winds => 2400,
             Event::Closing => 21600,
-            Event::Crossing => 16,
+            Event::Crossing { .. } => 16,
             Event::Drift => 46,
             Event::Hollow { .. } => 54000,
             Event::Lifting => 7200,
@@ -242,7 +251,7 @@ impl Passage {
 
     fn site(self) -> Option<Site> {
         match self.event {
-            Event::Crossing
+            Event::Crossing { .. }
             | Event::Drift
             | Event::Mist
             | Event::Hollow { .. }
@@ -275,7 +284,7 @@ impl Passage {
     }
 
     pub(crate) fn crossing(self) -> bool {
-        matches!(self.event, Event::Crossing)
+        matches!(self.event, Event::Crossing { .. })
     }
 
     pub(crate) fn walking(self) -> bool {
@@ -387,7 +396,7 @@ impl Passage {
                     supply: 29500.,
                 });
             }
-            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow { .. } => {
+            Event::Crossing { .. } | Event::Drift | Event::Mist | Event::Hollow { .. } => {
                 self.surface_forcing(&mut forcing);
             }
             Event::Lifting => {
@@ -524,7 +533,7 @@ impl Passage {
     ) -> Result<(Front, State), thrum_cloud_model::Error> {
         let forcing = self.forcing();
         let source = self.front()?;
-        let age = if matches!(self.event, Event::Crossing | Event::Drift) {
+        let age = if matches!(self.event, Event::Crossing { .. } | Event::Drift) {
             300.
         } else {
             f64::from(self.start)
@@ -561,7 +570,9 @@ impl Passage {
             Event::Closing => (55., 17., 23., 68., 9.2),
             Event::Ridge { .. } => (19., 17., 22., -18., 15.75),
             Event::Lifting => (60., 6., 11., 110., 5.75),
-            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow { .. } => self.mist_view(),
+            Event::Crossing { .. } | Event::Drift | Event::Mist | Event::Hollow { .. } => {
+                self.mist_view()
+            }
             Event::Streets | Event::Overcast | Event::Clear => {
                 (28., 18., 18., Self::COAST_AZIMUTH, 17.43)
             }
@@ -614,8 +625,8 @@ impl Passage {
         let fov = match self.event {
             Event::Winds => 78.0,
             Event::Tower => 55.0,
-            Event::Crossing if self.paired_launches() => 60.,
-            Event::Crossing | Event::Drift | Event::Mist => 54.0,
+            Event::Crossing { .. } if self.paired_launches() => 60.,
+            Event::Crossing { .. } | Event::Drift | Event::Mist => 54.0,
             Event::Veil { .. } | Event::Ridge { .. } => 71.0,
             _ => 59.0,
         };

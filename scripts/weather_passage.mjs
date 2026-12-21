@@ -7,14 +7,20 @@ import assert from 'node:assert/strict';
 export function weatherRoute(env) {
   const name = env.THRUM_WEATHER_PASSAGE;
   assert(name && /^[a-z0-9.]+$/.test(name), 'select a weather passage');
-  const query = new URLSearchParams({passage:name, quality:env.THRUM_WATER_QUALITY || 'high'});
+  const walk = name.startsWith('walk.');
+  const mode = env.THRUM_WATER_CLOUD_CAPTURE;
+  if (walk) {
+    assert(/^walk\.(sea|river|lake|reef)(\.across(\.low)?)?$/.test(name));
+    assert(['fixed','scout'].includes(mode) && env.THRUM_WATER_CLOUD_CONTROL === undefined);
+  }
+  const query = new URLSearchParams(walk ? {walk:name.split('.')[1]} : {passage:name});
+  query.set('quality',env.THRUM_WATER_QUALITY || 'high');
   if (env.THRUM_WATER_CLOUD_CONTROL !== undefined) query.set('cloud-control','off');
   const count = Number(env.THRUM_WEATHER_FRAMES ?? 1);
   const step = Number(env.THRUM_WEATHER_TICKS ?? 1);
   assert(Number.isInteger(count) && count > 0 && count <= 21601);
   assert(Number.isInteger(step) && step > 0 && step <= 3600);
   let extent = env.THRUM_WATER_CLOUD_CAPTURE === 'scout' ? [960,540] : [2560,1440];
-  const mode = env.THRUM_WATER_CLOUD_CAPTURE;
   const seconds = Number(env.THRUM_WEATHER_SECONDS ?? 4);
   if (mode === 'cadence' || mode === 'passes') {
     const height = Number(env.THRUM_WEATHER_HEIGHT ?? 1440);
@@ -23,10 +29,10 @@ export function weatherRoute(env) {
     query.set('measure','weather');
     // Keep within the shell's 600 frames at the headless 60 Hz rate.
     assert(Number.isInteger(seconds) && seconds >= 1 && seconds <= 7);
-  } else {
+  } else if (!walk) {
     query.set('observe','weather');
   }
-  return {route:'?'+query.toString(), count, step, extent, mode, seconds};
+  return {route:'?'+query.toString(), walk, edits:walk ? JSON.parse(env.THRUM_WEATHER_WALK_EDITS) : {}, count, step, extent, mode, seconds};
 }
 
 // An ordinary elapsed run never waits for a slot between animation
@@ -97,7 +103,7 @@ export async function measurePassage({passage,now,evaluate,result,frameInfo}) {
 
 // Send only one submitted image at a time, with back pressure from the
 // consumer. This also supports a pipe to an encoder for the six-hour front.
-async function submittedImage(timestamp, url) {
+async function submittedImage(timestamp, url, walk) {
   const status = () => Object.fromEntries(game.frame_info().split(' ').map(item => item.split('=')));
   const until = async (label, probe) => {
     const end = performance.now() + 30000;
@@ -126,7 +132,7 @@ async function submittedImage(timestamp, url) {
     if (game.capture_omissions()) throw Error('Passage capture omitted a submitted image');
     return game.capture();
   });
-  const [x,y,quality,eye_rain,streaks,uploaded,parcels,ground_peak,air_wakes] = waterWeatherFrame();
+  const [x,y,quality,eye_rain,streaks,uploaded,parcels,ground_peak,air_wakes] = walk ? [] : waterWeatherFrame();
   const clouds = x ? {extent:[x,y],quality,eye_rain,streaks,uploaded,parcels} : null;
   if (clouds && ground_peak !== undefined) Object.assign(clouds, {ground_peak,air_wakes});
   const sent = await fetch(url, {method:'POST', body:image.rgba});
@@ -138,6 +144,10 @@ async function submittedImage(timestamp, url) {
 export async function capturePassage({passage,now,evaluate,output,result,frameInfo,motionExport,hash}) {
   const stream = await fs.open(path.join(output,'passage.rgba'), 'w');
   try {
+    for (const [key,value] of Object.entries(passage.edits)) {
+      await evaluate(`game.edit_control(${JSON.stringify(key)},${JSON.stringify(value)})`);
+    }
+    result.walk_edits = passage.edits;
     await evaluate('game.begin_capture()');
     // Keep one compiled function for the whole visit, including long fronts.
     await evaluate(`window.__passageFrame=(${submittedImage}); true`);
@@ -145,7 +155,7 @@ export async function capturePassage({passage,now,evaluate,output,result,frameIn
     for (let i=0; i<passage.count; i++) {
       const tick = i*passage.step;
       const timestamp = now + tick*16.666667;
-      const image = await evaluate(`__passageFrame(${timestamp},${JSON.stringify(motionExport.url)})`);
+      const image = await evaluate(`__passageFrame(${timestamp},${JSON.stringify(motionExport.url)},${passage.walk})`);
       const rgba = motionExport.take();
       const info = frameInfo(image.frame);
       assert.equal(image.omissions, 0);
@@ -155,7 +165,7 @@ export async function capturePassage({passage,now,evaluate,output,result,frameIn
       previous = info.submission;
       await stream.writeFile(rgba);
       assert.equal(image.exposure_words?.length, 8, 'missing weather exposure readback');
-      assert.equal(image.clouds != null, !passage.route.includes('cloud-control=off'),
+      assert.equal(image.clouds != null, !passage.walk && !passage.route.includes('cloud-control=off'),
                    'missing or unexpected submitted clouds');
       result.frames.push({...info, clouds:image.clouds, deferrals:image.deferrals, identity:image.identity,
                           exposure_words:image.exposure_words, sha256_rgba:hash(rgba)});

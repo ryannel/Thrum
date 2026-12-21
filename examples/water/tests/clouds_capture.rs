@@ -22,11 +22,22 @@ use water_scene::clouds::{
 enum Take {
     Water(Selection),
     Passage(Passage),
+    Walk(water_scene::shore::Site),
 }
 
 impl Take {
     fn select() -> Self {
         if let Ok(name) = std::env::var(VARIABLE) {
+            if let Some(route) = name.strip_prefix("walk.") {
+                let site = route.split('.').next().expect("walk site");
+                assert!(matches!(site, "sea" | "lake" | "river" | "reef"));
+                let water_scene::settings::Settings::Walk { site: walk, .. } =
+                    water_scene::settings::Settings::from_query(&format!("?walk={site}"))
+                else {
+                    panic!("unknown walk")
+                };
+                return Self::Walk(walk);
+            }
             Self::Passage(name.parse().expect("valid weather passage"))
         } else {
             Self::Water(
@@ -40,6 +51,7 @@ impl Take {
         match self {
             Self::Water(selection) => selection.build(true, enabled),
             Self::Passage(take) => take.build(enabled),
+            Self::Walk(..) => unreachable!("walks use fixed capture only"),
         }
         .expect("selected weather scene")
     }
@@ -53,7 +65,7 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
     let original = water_scene::quality::launch();
     let front = match selection {
         Take::Water(s) => matches!(s.weather, water_scene::clouds::Weather::Front { .. }),
-        Take::Passage(_) => true,
+        Take::Passage(_) | Take::Walk(..) => true,
     };
     if front {
         let quality = water_scene::settings::quality_from_variables(|key| std::env::var(key).ok())
@@ -74,7 +86,17 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
         _ => panic!("unknown weather capture mode {mode}"),
     };
     let enabled = std::env::var_os("THRUM_WATER_CLOUD_CONTROL").is_none();
-    let mut record = if mode == "cost" {
+    let mut record = if let Take::Walk(site) = selection {
+        assert!(matches!(mode, "fixed" | "scout") && enabled);
+        let (game, _) = water_scene::shore::build(site, true, None, None).expect("shore walk");
+        let (mut runtime, device) = primed(gpu, game, extent);
+        let edits = std::env::var("THRUM_WEATHER_WALK_EDITS").expect("shore controls");
+        runtime.parameters(&edits).expect("shore controls");
+        runtime.enable_capture(1).expect("submitted tap");
+        let mut record = passage(&mut runtime, &device, &directory, None);
+        record["walk_edits"] = serde_json::from_str(&edits).expect("applied edits");
+        record
+    } else if mode == "cost" {
         json!({"arms":([false, true].map(|enabled| cost(gpu, selection, extent, enabled)))})
     } else if matches!(mode, "cadence" | "passes") {
         cadence(gpu, selection, extent, enabled, mode == "passes")
@@ -88,7 +110,7 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
             &directory,
         )
     };
-    if matches!(selection, Take::Passage(_)) {
+    if !matches!(selection, Take::Water(_)) {
         record["passage"] = json!(std::env::var(VARIABLE).expect("weather passage"));
     }
     record["launch_quality"] = json!(water_scene::quality::launch().to_string());
@@ -100,6 +122,7 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
     record["selection"] = match selection {
         Take::Water(s) => json!(format!("{s:?}")),
         Take::Passage(take) => json!(format!("{take:?}")),
+        Take::Walk(site) => json!(format!("{site:?}")),
     };
     let record = serde_json::to_vec_pretty(&record).expect("capture report");
     let file = if mode == "scout" { "fixed" } else { mode };
@@ -342,13 +365,10 @@ fn capture(
     if let Take::Passage(take) = selection
         && !realtime
     {
-        return passage(
-            &mut runtime,
-            &device,
-            directory,
-            take,
-            scene.weather.as_ref(),
-        );
+        let mut record = passage(&mut runtime, &device, directory, scene.weather.as_ref());
+        record["start"] = json!(take.start());
+        record["forcing"] = json!(format!("{:?}", take.forcing()));
+        return record;
     }
     if !realtime {
         runtime.step_at(Duration::ZERO).expect("held submission");
@@ -453,7 +473,6 @@ fn passage(
     runtime: &mut Offscreen<SkyGame>,
     device: &wgpu::Device,
     directory: &Path,
-    take: Passage,
     weather: Option<&thrum_clouds::WeatherInput>,
 ) -> Value {
     use std::io::Write;
@@ -498,7 +517,6 @@ fn passage(
         panic!("invalid weather recording {error}");
     }
     assert_eq!(runtime.omissions(), 0);
-    json!({"frames":frames,"omissions":0,"start":take.start(),
-         "forcing":format!("{:?}", take.forcing()),
+    json!({"frames":frames,"omissions":0,
          "reconstructor":format!("{:?}", runtime.host().resolved_reconstructor())})
 }

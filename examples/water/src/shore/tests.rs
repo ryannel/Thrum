@@ -87,6 +87,7 @@ fn swash(chart: &thrum_water_model::Map, period: f64) {
     // Measure from the trough at the offshore gauge. The first rise
     // must reach successive gauges in order, even across a phase wrap.
     let mut previous = 0;
+    let mut moved = false;
     for (x, level) in [
         (4., 0.55),
         (0., 0.26),
@@ -95,17 +96,20 @@ fn swash(chart: &thrum_water_model::Map, period: f64) {
         (-5., 0.045),
     ] {
         let p = [x, 0.];
-        let bed = chart.bed().height(p).unwrap();
+        let row = chart.sample(p).unwrap();
+        let bed = row.bed.unwrap();
         // The previous pulse may still be draining here at the start.
         let mut below = false;
         let tick = (0..128)
             .find(|j| {
                 let time = period * (0.74 + f64::from(*j) / 128.);
                 let s = chart.surf_sheet(&field, 0, time).unwrap();
-                let top = s.forward(p);
-                assert!((top.world[0] - x).abs() < 0.001);
-                below |= top.height < bed + 0.75 * level;
-                below && top.height > bed + level
+                // The front folds over the returning flow. A material point
+                // moves along X, but the gauge stays at the same world column.
+                moved |= (s.forward(p).world[0] - x).abs() > 0.001;
+                let top = s.surface_on_row(p, row).unwrap().sample.height;
+                below |= top < bed + 0.75 * level;
+                below && top > bed + level
             })
             .expect("arrival");
         assert!(
@@ -114,6 +118,7 @@ fn swash(chart: &thrum_water_model::Map, period: f64) {
         );
         previous = tick;
     }
+    assert!(moved, "the surveyed gauges must exercise the rolling front");
     let dry = gauge(-4., 0.25);
     let inward = gauge(-4., 0.4375);
     let slack = gauge(-4., 0.625);
