@@ -1302,7 +1302,7 @@
     {
       "id": "WP16",
       "name": "A frame function draws a rectangle, a line, a dotted path, a disc and a ring with one call each, with clean edges, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Godot's draw_rect, draw_line, draw_polyline and draw_circle: one call for a shape, in the colour and width given, among the sprites of its layer. Each call does in submitted pixels what the design's mechanism 12 says, on both targets. The story game's ENGINE-FEEDBACK entry 15 and the systems game's entry 7 say what two makers drew by hand.",
       "items": [
         {
@@ -1351,17 +1351,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "FRAME_PIXEL leaks ink outside sub-pixel strokes, clipped dashes and 1.5px edges",
-          "repeat": false
-        },
-        {
-          "name": "Scene-rebuilding live reload drops shape pivot centring and analytic disc sampling",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP17",

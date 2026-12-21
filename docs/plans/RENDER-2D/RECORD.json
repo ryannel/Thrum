@@ -1875,7 +1875,7 @@
         {
           "verdict": "fail",
           "commit": "d84a8def1244c8f37b9a7e855d522ec60dcc26c0",
-          "review": ".orchestrate/evidence/RENDER-2D/WP16-review.md",
+          "review": ".orchestrate/evidence/RENDER-2D/WP16-review-1.md",
           "items": {
             "WP16.1": "pass",
             "WP16.2": "pass",
@@ -1906,6 +1906,31 @@
             "turns": 1
           },
           "at": "2026-12-21T17:16:37Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "be689e2f5367c778a878c2a35ffd0be37f364862",
+          "review": ".orchestrate/evidence/RENDER-2D/WP16-review.md",
+          "items": {
+            "WP16.1": "pass",
+            "WP16.2": "pass",
+            "WP16.3": "pass",
+            "WP16.4": "pass"
+          },
+          "summary": "WP16 passes review. Both Must Fix defects from the first review are resolved: `FRAME_PIXEL` (`rect`, `line`, `polyline`, `ring`) now uses analytic per-axis 1-output-pixel box coverage (`SPRITE_BOX`) with 1.5-output-pixel vertex padding instead of `SPRITE_PIXEL`, eliminating sub-pixel, clipped-dash, and `1.5`-px ink leaks on Metal and Chrome WebGPU, and `Hosted::new` and `install_program` now share one `shape_sprite_scene` constructor so scene-rebuilding live reload preserves centred pivots and analytic box/disc sampling. Independent CPU, doc-test, guide, offscreen Metal, `thrum mcp` live-reload, and hardware Chrome WebGPU probes built from `be689e2f5367` (builder work `7b9edc14193e`) verified every item, `ask`, and additional rotated/minified edge case.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 16749966,
+            "output": 106894,
+            "turns": 1
+          },
+          "at": "2026-12-21T19:23:01Z"
         }
       ],
       "authorised": {
@@ -1934,6 +1959,13 @@
           "output": 438175,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "be689e2f5367c778a878c2a35ffd0be37f364862",
+        "review": ".orchestrate/evidence/RENDER-2D/WP16-review.md",
+        "checked": "7b9edc14193e46b23098227d5f40b2379e50421e",
+        "at": "2026-12-21T19:23:01Z"
       }
     },
     "WP17": {
