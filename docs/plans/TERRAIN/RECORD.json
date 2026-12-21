@@ -3,25 +3,22 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/TERRAIN/design-review.md",
-    "commit": "c6c2ad994b14f3cba91421cad437b232550cb92d",
-    "hash": "0a97ad132d0c5860e4b152e84700da924fa3379f788c7bc001a3ece43aa8cb87",
+    "commit": "a3be578cb6a614453536976d660d66d45cef1800",
+    "hash": "78be09f87d4ec5cbd6b11f0dccfc128a289c5aadc67a810bbfa0720ab40cb7e1",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.177.4",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 46575,
-      "cached": 336444,
-      "output": 2042,
+      "input": 0,
+      "cached": 5685047,
+      "output": 73575,
       "turns": 1
     },
-    "at": "2026-12-14T07:18:32Z"
+    "at": "2026-12-21T11:42:43Z"
   },
   "work_packages": {
     "WP1": {
@@ -634,6 +631,29 @@
       "items_owed": [
         "WP5"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/TERRAIN/design-review-6.md",
+      "commit": "c6c2ad994b14f3cba91421cad437b232550cb92d",
+      "hash": "0a97ad132d0c5860e4b152e84700da924fa3379f788c7bc001a3ece43aa8cb87",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 46575,
+        "cached": 336444,
+        "output": 2042,
+        "turns": 1
+      },
+      "at": "2026-12-14T07:18:32Z"
     }
   ]
 }
