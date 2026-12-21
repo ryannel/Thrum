@@ -90,7 +90,7 @@ impl TracedView {
             .begin_render(
                 frame.encoder,
                 [Some(GraphColorAttachment {
-                    resource: &target.ids.output,
+                    resource: &frame.graph_ids.output,
                     range: 0..1,
                     view: &target.view,
                     clear: wgpu::Color::BLACK,

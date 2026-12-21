@@ -446,9 +446,9 @@ impl SceneContext<'_> {
             return Ok(());
         }
         let colour = if pre_tone {
-            &self.target.ids.pre_tone.colour
+            &self.graph_ids.pre_tone.colour
         } else {
-            &self.target.ids.scene
+            &self.graph_ids.scene
         };
         let attachment = |resource, view| {
             Some(GraphColorAttachment {
@@ -471,11 +471,11 @@ impl SceneContext<'_> {
                 self.encoder,
                 [
                     attachment(colour, &self.target.scene_view),
-                    attachment(&self.target.ids.motion, &self.target.motion_view),
-                    attachment(&self.target.ids.reactive, &self.target.reactive_view),
+                    attachment(&self.graph_ids.motion, &self.target.motion_view),
+                    attachment(&self.graph_ids.reactive, &self.target.reactive_view),
                 ],
                 declaration.write_depth.then_some(GraphDepthAttachment {
-                    resource: &self.target.ids.depth,
+                    resource: &self.graph_ids.depth,
                     view: &self.target.depth,
                     range: 0..1,
                     clear: 0.0,
@@ -485,7 +485,7 @@ impl SceneContext<'_> {
             )?
         }
         .ok_or(RenderError::GraphPassMismatch)?;
-        if colour == &self.target.ids.scene {
+        if colour == &self.graph_ids.scene {
             self.target.set_drawn_viewport(&mut pass);
         }
         let view_offset =

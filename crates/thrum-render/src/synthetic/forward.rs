@@ -7,7 +7,7 @@ use crate::binding;
 mod light;
 use super::{
     CompiledPass, GpuTimings, GraphColorAttachment, GraphDepthAttachment, OffscreenTarget,
-    PreparedSynthetic, Projection, RenderError, SceneContribution,
+    PreparedSynthetic, Projection, RenderError, SceneContribution, TargetResources,
 };
 pub(super) use light::{AerialBindings, LightBindings};
 
@@ -89,10 +89,13 @@ impl PreparedSynthetic {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &OffscreenTarget,
+        graph_ids: &TargetResources,
         compiled: &CompiledPass,
         timings: Option<&mut GpuTimings>,
         contribution: Option<&dyn SceneContribution>,
         exposure_side: usize,
+        observing_depth: bool,
+        defer_contribution_to_identity: bool,
     ) -> Result<(), RenderError> {
         if let Some(lamps) = &self.lamp_shadows {
             encoder.clear_buffer(lamps.unshadowed(), 0, None);
@@ -102,10 +105,18 @@ impl PreparedSynthetic {
                 crate::timing::FusedPassRole::Opaque,
                 self.has_synthetic_geometry(),
                 self.atmosphere.is_some(),
-                contribution.is_some(),
+                contribution.is_some() && !defer_contribution_to_identity,
             )
         });
-        let mut pass = self.begin_forward(encoder, target, compiled, timings, owners.as_ref())?;
+        let mut pass = self.begin_forward(
+            encoder,
+            target,
+            graph_ids,
+            compiled,
+            timings,
+            owners.as_ref(),
+            observing_depth,
+        )?;
         target.set_drawn_viewport(&mut pass);
         if let Some(atmosphere) = self.atmosphere.as_ref() {
             atmosphere.draw(&mut pass, exposure_side);
@@ -118,8 +129,31 @@ impl PreparedSynthetic {
             CameraDraw::Forward,
         )?;
         self.draw_camera(&mut pass, target, CameraDraw::Forward)?;
-        if let Some(contribution) = contribution {
+        if !defer_contribution_to_identity && let Some(contribution) = contribution {
             contribution.draw(&mut pass);
+        }
+        Ok(())
+    }
+
+    /// Four-target continuation pass that loads sky and built-in geometry colour/depth
+    /// and clears the `R32Uint` identity target to zero before drawing participating
+    /// contributions once in place of their ordinary draw.
+    pub(super) fn encode_forward_identity(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &OffscreenTarget,
+        graph_ids: &TargetResources,
+        compiled: &CompiledPass,
+        timings: Option<&mut GpuTimings>,
+        contribution: Option<&dyn SceneContribution>,
+        exposure_side: usize,
+    ) -> Result<(), RenderError> {
+        let mut pass =
+            self.begin_forward_identity(encoder, target, graph_ids, compiled, timings)?;
+        target.set_drawn_viewport(&mut pass);
+        self.bind_forward_groups(&mut pass, target, &target.view_bind_group, exposure_side)?;
+        if let Some(contribution) = contribution {
+            contribution.draw_with_identity(&mut pass);
         }
         Ok(())
     }
@@ -129,34 +163,36 @@ impl PreparedSynthetic {
         &self,
         encoder: &'e mut wgpu::CommandEncoder,
         target: &OffscreenTarget,
+        graph_ids: &TargetResources,
         compiled: &CompiledPass,
         timings: Option<&mut GpuTimings>,
         owners: Option<&crate::timing::PassOwners>,
+        observing_depth: bool,
     ) -> Result<wgpu::RenderPass<'e>, RenderError> {
         let colour = [
             Some(GraphColorAttachment {
-                resource: &target.ids.scene,
+                resource: &graph_ids.scene,
                 range: 0..1,
                 view: &target.scene_view,
                 clear: self.background,
             }),
             Some(GraphColorAttachment {
-                resource: &target.ids.motion,
+                resource: &graph_ids.motion,
                 range: 0..1,
                 view: &target.motion_view,
                 clear: wgpu::Color::TRANSPARENT,
             }),
             Some(GraphColorAttachment {
-                resource: &target.ids.reactive,
+                resource: &graph_ids.reactive,
                 range: 0..1,
                 view: &target.reactive_view,
                 clear: wgpu::Color::TRANSPARENT,
             }),
         ];
         let depth = Some(GraphDepthAttachment {
-            resource: &target.ids.depth,
+            resource: &graph_ids.depth,
             range: 0..1,
-            view: target.forward_depth(),
+            view: target.forward_depth_for(observing_depth),
             clear: 0.0,
         });
         let pass = compiled.begin_render_with_owners(
@@ -168,6 +204,78 @@ impl PreparedSynthetic {
             owners,
         )?;
         pass.ok_or(RenderError::GraphPassMismatch)
+    }
+
+    /// Four-target continuation: loads scene, motion, reactive and stored depth,
+    /// and clears the `R32Uint` identity attachment to zero.
+    fn begin_forward_identity<'e>(
+        &self,
+        encoder: &'e mut wgpu::CommandEncoder,
+        target: &OffscreenTarget,
+        graph_ids: &TargetResources,
+        compiled: &CompiledPass,
+        timings: Option<&mut GpuTimings>,
+    ) -> Result<wgpu::RenderPass<'e>, RenderError> {
+        let identity_id = graph_ids
+            .identity
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        let identity_view = target
+            .identity_view()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        let colour = [
+            Some(GraphColorAttachment {
+                resource: &graph_ids.scene,
+                range: 0..1,
+                view: &target.scene_view,
+                clear: self.background,
+            }),
+            Some(GraphColorAttachment {
+                resource: &graph_ids.motion,
+                range: 0..1,
+                view: &target.motion_view,
+                clear: wgpu::Color::TRANSPARENT,
+            }),
+            Some(GraphColorAttachment {
+                resource: &graph_ids.reactive,
+                range: 0..1,
+                view: &target.reactive_view,
+                clear: wgpu::Color::TRANSPARENT,
+            }),
+            Some(GraphColorAttachment {
+                resource: identity_id,
+                range: 0..1,
+                view: identity_view,
+                clear: wgpu::Color::TRANSPARENT,
+            }),
+        ];
+        let depth = Some(GraphDepthAttachment {
+            resource: &graph_ids.depth,
+            range: 0..1,
+            view: target.forward_depth_for(true),
+            clear: 0.0,
+        });
+        let pass =
+            compiled.begin_render(encoder, colour, depth, self.key.device_generation, timings)?;
+        pass.ok_or(RenderError::GraphPassMismatch)
+    }
+
+    /// Bind groups 0, 1, 2 and 3 matching the forward opaque pass.
+    fn bind_forward_groups(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        target: &OffscreenTarget,
+        view_group: &wgpu::BindGroup,
+        exposure_side: usize,
+    ) -> Result<(), RenderError> {
+        let view_offset = self.view_stride * u32::from(target.frame_revision & 1 != 0);
+        let offsets = [view_offset, 0];
+        let bound = if self.bucket_route.is_some() { 2 } else { 1 };
+        pass.set_bind_group(0, view_group, &offsets[..bound]);
+        self.bind_forward_lighting(pass, target, exposure_side)?;
+        pass.set_bind_group(2, &self.materials, &[]);
+        pass.set_bind_group(3, self.history.read_group(), &[]);
+        Ok(())
     }
 
     /// Bind the selected camera pipeline and its view, geometry and scene groups.
@@ -249,10 +357,10 @@ impl PreparedSynthetic {
 }
 
 impl OffscreenTarget {
-    pub(super) fn forward_depth(&self) -> &wgpu::TextureView {
+    pub(super) fn forward_depth_for(&self, observing_depth: bool) -> &wgpu::TextureView {
         self.day_depth
             .as_ref()
-            .filter(|_| !self.draw_stars)
+            .filter(|_| !self.draw_stars && !observing_depth)
             .map_or(&self.depth, |(_, view)| view)
     }
 }

@@ -1,9 +1,10 @@
 //! Compiles and binds the prepared scene and capture graph.
 
 use super::{
-    AUX_BYTES, CaptureSource, DEPTH_FORMAT, DIRECTIONAL_BYTES, ExposureResolve, MOTION_FORMAT,
-    PreToneInput, PreparedSynthetic, RenderError, SCENE_FORMAT, SceneFamily, SceneGraphs,
-    TargetResources, VIEW_BYTES, air_shadow, exposure, history_gpu, shadow,
+    AUX_BYTES, CaptureSource, DEPTH_FORMAT, DIRECTIONAL_BYTES, ExposureResolve,
+    ForwardObservationMode, MOTION_FORMAT, PreToneInput, PreparedSynthetic, RenderError,
+    SCENE_FORMAT, SceneFamily, SceneGraphs, TargetResources, VIEW_BYTES, air_shadow, exposure,
+    history_gpu, shadow,
 };
 use crate::graph::PassBody;
 use crate::graph::{
@@ -190,17 +191,20 @@ impl super::SyntheticTargetInputs {
         format: wgpu::TextureFormat,
         role: AttachmentUse,
         sampled_depth: bool,
+        copy_depth: bool,
         capture_source: CaptureSource,
         native: bool,
     ) -> Result<ResourceId, RenderError> {
         let usage = match role {
             AttachmentUse::Depth => {
-                let usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+                let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
                 if sampled_depth {
-                    usage | wgpu::TextureUsages::TEXTURE_BINDING
-                } else {
-                    usage
+                    usage |= wgpu::TextureUsages::TEXTURE_BINDING;
                 }
+                if copy_depth {
+                    usage |= wgpu::TextureUsages::COPY_SRC;
+                }
+                usage
             }
             AttachmentUse::Scene => {
                 wgpu::TextureUsages::RENDER_ATTACHMENT
@@ -359,16 +363,33 @@ impl super::SyntheticTargetInputs {
         accesses
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "graph assembly follows the full frame's dependency order"
-    )]
     pub(crate) fn compile_graph(
         &self,
         width: u32,
         height: u32,
         capture_source: CaptureSource,
         profile: Option<crate::present::SurfaceProfile>,
+    ) -> Result<CompiledScene, RenderError> {
+        self.compile_graph_with_observation(
+            width,
+            height,
+            capture_source,
+            profile,
+            ForwardObservationMode::None,
+        )
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "graph assembly follows the full frame's dependency order"
+    )]
+    pub(crate) fn compile_graph_with_observation(
+        &self,
+        width: u32,
+        height: u32,
+        capture_source: CaptureSource,
+        profile: Option<crate::present::SurfaceProfile>,
+        observation: ForwardObservationMode,
     ) -> Result<CompiledScene, RenderError> {
         self.validate_target_extent([width, height])?;
         let mut graph = FrameGraph::default();
@@ -484,8 +505,13 @@ impl super::SyntheticTargetInputs {
         if let Some(structure) = ray_structure.as_ref().filter(|_| self.uses_shadow_rays) {
             accesses.push(Access::new(structure.clone(), 0..1, AccessKind::RayQuery));
         }
-        let [depth, scene, motion, reactive] =
-            self.forward_attachments(&mut graph, &mut accesses, [width, height], capture_source)?;
+        let [depth, scene, motion, reactive] = self.forward_attachments(
+            &mut graph,
+            &mut accesses,
+            [width, height],
+            capture_source,
+            observation.copies_depth(),
+        )?;
         let camera_start = accesses.len();
         let camera = self.append_camera_visibility(
             &mut graph,
@@ -509,6 +535,7 @@ impl super::SyntheticTargetInputs {
                     (width, height, &mut graph, &mut receiver_accesses),
                     super::raytrace::ambient::RECEIVER_FORMAT,
                     AttachmentUse::AmbientReceiver,
+                    false,
                     false,
                     capture_source,
                     false,
@@ -630,6 +657,22 @@ impl super::SyntheticTargetInputs {
                 )
             })
             .transpose()?;
+        let identity_reads = if observation.has_identity() {
+            accesses
+                .iter()
+                .filter(|access| {
+                    !matches!(
+                        access.kind,
+                        AccessKind::AttachmentClear
+                            | AccessKind::AttachmentLoad
+                            | AccessKind::DepthAttachmentRead
+                    )
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         let forward = graph.declare(
             PassKey::Opaque,
             PassBody {
@@ -639,12 +682,40 @@ impl super::SyntheticTargetInputs {
                 external_side_effect: true,
             },
         );
+        let (identity, last_opaque) = if observation.has_identity() {
+            let (identity, pass) = super::forward_observation::append_forward_identity_pass(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                [width, height],
+                forward,
+                [&depth, &scene, &motion, &reactive],
+                identity_reads,
+            )?;
+            (Some(identity), pass)
+        } else {
+            (None, forward)
+        };
+        let obs_copy = if observation.copies_depth() {
+            Some(
+                super::forward_observation::append_forward_observation_copy_pass(
+                    &mut graph,
+                    [width, height],
+                    self.capabilities.limits(),
+                    last_opaque,
+                    &depth,
+                    identity.as_ref(),
+                )?,
+            )
+        } else {
+            None
+        };
         let screen_occlusion = if let Some((resources, params, history)) = screen_occlusion {
             let resolve = resources.append(
                 &mut graph,
                 &mut prepared_keys,
                 self.key,
-                (forward, &depth, &motion, params, history),
+                (last_opaque, &depth, &motion, params, history),
                 &scene,
             )?;
             Some((resources, resolve))
@@ -652,12 +723,12 @@ impl super::SyntheticTargetInputs {
             None
         };
         if let Some((_, receiver)) = &ambient_receiver {
-            graph.dependency(forward, *receiver)?;
+            graph.dependency(last_opaque, *receiver)?;
         }
         self.append_forward_epilogues(
             &mut graph,
             &mut prepared_keys,
-            forward,
+            last_opaque,
             &camera.stats,
             (instance, history_write, history_bytes),
             &effect_resources.simulate,
@@ -673,7 +744,7 @@ impl super::SyntheticTargetInputs {
             self.append_optional_stars(
                 &mut graph,
                 &mut prepared_keys,
-                forward,
+                last_opaque,
                 atmosphere_inputs.as_ref(),
                 (&depth, &scene, &motion, &reactive, &exposure_sample),
             )?
@@ -685,14 +756,14 @@ impl super::SyntheticTargetInputs {
             [width, height],
             &effect_resources,
             &late_uniforms,
-            (forward, early_stars.unwrap_or(forward)),
+            (last_opaque, early_stars.unwrap_or(last_opaque)),
         )?;
         if let Some((_, passes)) = &soft_sun {
             if let Some(ambient) = &ambient {
                 graph.dependency(passes[0], ambient.filter)?;
             }
             for pass in passes {
-                graph.dependency(forward, *pass)?;
+                graph.dependency(last_opaque, *pass)?;
             }
             if let Some(first) = late.first {
                 graph.dependency(passes[3], first)?;
@@ -705,7 +776,7 @@ impl super::SyntheticTargetInputs {
         }
         if let Some(ambient) = &ambient {
             if let Some(trace) = ambient.trace {
-                graph.dependency(forward, trace)?;
+                graph.dependency(last_opaque, trace)?;
             }
             if let Some(first) = late.first {
                 graph.dependency(ambient.filter, first)?;
@@ -826,6 +897,23 @@ impl super::SyntheticTargetInputs {
             graph.select_producer(pre_tone_last, display_pass, &pre_tone.colour)?;
         }
         late.order_consumers(&mut graph, [Some(display_pass), temporal.witness_pass])?;
+        if let Some(copy) = obs_copy {
+            for consumer in [
+                early_stars,
+                late.first,
+                native.as_ref().map(|native| native.pass),
+                Some(display_pass),
+                temporal.witness_pass,
+                taau.as_ref()
+                    .filter(|_| !use_native_reconstruction)
+                    .map(|taau| taau.pass),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                graph.dependency(copy, consumer)?;
+            }
+        }
         if let Some(stars) = early_stars
             && late.first.is_none()
         {
@@ -898,6 +986,13 @@ impl super::SyntheticTargetInputs {
                 has_inline_sky: self.atmosphere.is_some(),
             },
         );
+        if observation.has_identity() {
+            graph.select_default_producers(
+                last_opaque,
+                last_opaque + 1,
+                &[&depth, &scene, &motion, &reactive],
+            )?;
+        }
         graph.validate_capabilities(&self.capabilities)?;
         let day = SceneGraphs::compile(
             &mut graph,
@@ -925,11 +1020,40 @@ impl super::SyntheticTargetInputs {
             self.append_optional_stars(
                 &mut graph,
                 &mut prepared_keys,
-                forward,
+                last_opaque,
                 atmosphere_inputs.as_ref(),
                 (&depth, &scene, &motion, &reactive, &exposure_sample),
             )?
         };
+        if let (Some(copy), Some(stars_pass)) = (obs_copy, stars) {
+            graph.dependency(copy, stars_pass)?;
+        }
+        if observation.has_identity()
+            && let Some(stars_pass) = stars
+        {
+            graph.select_default_producers(
+                last_opaque,
+                stars_pass,
+                &[&depth, &scene, &motion, &reactive],
+            )?;
+            for consumer in [
+                native.as_ref().map(|native| native.pass),
+                Some(display_pass),
+                temporal.witness_pass,
+                taau.as_ref()
+                    .filter(|_| !use_native_reconstruction)
+                    .map(|taau| taau.pass),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                graph.replace_producers_if_read(
+                    stars_pass,
+                    consumer,
+                    &[&scene, &motion, &reactive],
+                )?;
+            }
+        }
         let night = SceneGraphs::compile_night(
             &mut graph,
             stars,
@@ -965,6 +1089,7 @@ impl super::SyntheticTargetInputs {
                 scene,
                 motion,
                 reactive,
+                identity,
                 ambient_receiver: ambient_receiver.map(|(id, _)| id),
                 screen_occlusion: screen_occlusion.map(|(resources, _)| resources),
                 output,
@@ -1031,6 +1156,7 @@ impl super::SyntheticTargetInputs {
         accesses: &mut Vec<Access>,
         [width, height]: [u32; 2],
         source: CaptureSource,
+        copy_depth: bool,
     ) -> Result<[ResourceId; 4], RenderError> {
         let source = if self
             .effect_graph
@@ -1048,6 +1174,7 @@ impl super::SyntheticTargetInputs {
                 format,
                 role,
                 sampled,
+                copy_depth && matches!(role, AttachmentUse::Depth),
                 source,
                 self.native.is_some(),
             )
@@ -1722,6 +1849,12 @@ impl super::SyntheticTargetInputs {
         type B = RecordBinding<SceneFamily>;
         Ok(match key {
             PassKey::Opaque => B::new(id, PassKind::Render, |frame, pass| frame.opaque(pass)),
+            PassKey::ForwardIdentity => B::new(id, PassKind::Render, |frame, pass| {
+                frame.forward_identity(pass)
+            }),
+            PassKey::ForwardObservationCopy => B::new(id, PassKind::Copy, |frame, _| {
+                frame.forward_observation_copy()
+            }),
             PassKey::Display => B::new(id, PassKind::Render, |frame, pass| frame.tone(pass)),
             PassKey::Interface => B::new(id, PassKind::Render, |frame, pass| frame.interface(pass)),
             PassKey::ShadowNear

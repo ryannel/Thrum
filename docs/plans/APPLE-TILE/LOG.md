@@ -943,3 +943,7 @@
   | `chrome-day-scene-linear` | `4b42e6477ba5ea22411531d934f0561ac459e7f5b4fcaf88a6d1c67c38102e5a` | `6a5605f5abcb768162bce1d525b096e8bfc7573ab5b9c0909fd837b4e4132105` |
   | `chrome-night-sdr` | `5b5d0368efadeb84e1f71a3151f83818ae1e56a57023990761ae921c6c17df8f` | `bf8771f06cc0dac7a8bf621c99b0ba3455b8d3dcfc18b9b118c21cc648d6366d` |
   | `chrome-night-scene-linear` | `26faa57d5885ec2ecf817ccb247a1fddd83e3c7be3a26f1e50ef1f8b28fe549c` | `deec2261d8c2adffb7bbd86792df374d2dacc7b92731116af2af1d859b7dd448` |
+
+- 2026-12-21 APPLE-TILE WP20 added the forward depth and winning-primitive identity observation seam in `thrum-render` (`ForwardObservationRequest`/`Selection`/`Refusal`/`Destination`/`Result`, optional `SceneSurface::forward_identity`, `SceneContribution` identity hooks with nested `SceneContributions` forwarding, `PassKey::ForwardIdentity`, and `PassKey::ForwardObservationCopy`).
+  Verified: CPU graph (WP20.1), CPU selection/forwarding (WP20.2), and Metal GPU tests on Portable and Apple Tile with `creation-counters` (WP20.3); combined two WP3 `display/tests/input.rs` tests into one to keep the device-test count flat. Held sky/light sources and WP19 references are untouched.
+  [Evidence](../../../.orchestrate/evidence/APPLE-TILE/WP20/README.md)

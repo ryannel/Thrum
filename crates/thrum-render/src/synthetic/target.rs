@@ -62,6 +62,42 @@ impl OffscreenTarget {
             .night
             .map(|graphs| graphs.bind(prepared))
             .transpose()?;
+        if let Some(observation) = &mut self.observation {
+            if observation.depth.is_some() {
+                let compiled = prepared.compile_graph_with_observation(
+                    self.width,
+                    self.height,
+                    self.capture_source,
+                    Some(profile),
+                    super::ForwardObservationMode::Depth,
+                )?;
+                observation.depth = Some(super::ObservationVariant {
+                    day_graphs: compiled.day.bind(prepared)?,
+                    night_graphs: compiled
+                        .night
+                        .map(|graphs| graphs.bind(prepared))
+                        .transpose()?,
+                    ids: compiled.ids,
+                });
+            }
+            if observation.identity.is_some() {
+                let compiled = prepared.compile_graph_with_observation(
+                    self.width,
+                    self.height,
+                    self.capture_source,
+                    Some(profile),
+                    super::ForwardObservationMode::DepthAndIdentity,
+                )?;
+                observation.identity = Some(super::ObservationVariant {
+                    day_graphs: compiled.day.bind(prepared)?,
+                    night_graphs: compiled
+                        .night
+                        .map(|graphs| graphs.bind(prepared))
+                        .transpose()?,
+                    ids: compiled.ids,
+                });
+            }
+        }
         Ok(())
     }
 }

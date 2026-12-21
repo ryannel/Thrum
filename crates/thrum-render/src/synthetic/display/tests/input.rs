@@ -25,6 +25,11 @@ fn capture(
 }
 
 #[test]
+fn pre_tone_rebind_and_reconstruction_copy_preserve_exact_bytes() {
+    identity_pre_tone_rebind_preserves_exact_linear_and_sdr_bytes_and_rejects_foreign_reads();
+    prepared_reconstruction_texture_uses_declared_copy_to_tone_hazard_and_same_sdr_pixels();
+}
+
 fn identity_pre_tone_rebind_preserves_exact_linear_and_sdr_bytes_and_rejects_foreign_reads() {
     pollster::block_on(async {
         let Some(crate::test_device::Opened { device, queue, .. }) = crate::test_device::open(
@@ -83,7 +88,6 @@ fn identity_pre_tone_rebind_preserves_exact_linear_and_sdr_bytes_and_rejects_for
     });
 }
 
-#[test]
 fn prepared_reconstruction_texture_uses_declared_copy_to_tone_hazard_and_same_sdr_pixels() {
     use crate::graph::{
         Access, AccessKind, FrameGraph, GraphTextures, Pass, PassScope, ResourceDescriptor,

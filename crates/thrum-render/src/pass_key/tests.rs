@@ -13,6 +13,8 @@ const MAX_SECONDARY_VIEWS: u32 = 1000;
 pub(crate) fn fixed() -> impl Iterator<Item = PassKey> {
     [
         PassKey::Opaque,
+        PassKey::ForwardIdentity,
+        PassKey::ForwardObservationCopy,
         PassKey::Display,
         PassKey::DisplayReferred,
         PassKey::ShadowNear,

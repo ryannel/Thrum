@@ -410,19 +410,19 @@ impl SceneContext<'_> {
                 self.encoder,
                 [
                     Some(GraphColorAttachment {
-                        resource: &self.target.ids.scene,
+                        resource: &self.graph_ids.scene,
                         range: 0..1,
                         view: &self.target.scene_view,
                         clear: self.prepared.background,
                     }),
                     Some(GraphColorAttachment {
-                        resource: &self.target.ids.motion,
+                        resource: &self.graph_ids.motion,
                         range: 0..1,
                         view: &self.target.motion_view,
                         clear: wgpu::Color::BLACK,
                     }),
                     Some(GraphColorAttachment {
-                        resource: &self.target.ids.reactive,
+                        resource: &self.graph_ids.reactive,
                         range: 0..1,
                         view: &self.target.reactive_view,
                         clear: wgpu::Color::BLACK,

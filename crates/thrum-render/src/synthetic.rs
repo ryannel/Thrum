@@ -44,6 +44,18 @@ mod contributed;
 pub(crate) mod display;
 pub(crate) mod exposure;
 mod forward;
+mod forward_observation;
+use forward_observation::{
+    ActiveForwardObservation, ForwardObservationMode, ForwardObservationTarget, ObservationVariant,
+};
+pub use forward_observation::{
+    ForwardIdentityDemand, ForwardIdentityGrant, ForwardIdentityPrimitiveKey,
+    ForwardIdentitySurface, ForwardObservationDestination, ForwardObservationFrame,
+    ForwardObservationPlaneLayout, ForwardObservationRefusal, ForwardObservationRequest,
+    ForwardObservationResult, ForwardObservationSelection, IDENTITY_COLOR_BYTES_PER_SAMPLE,
+    IDENTITY_COLOR_FORMATS, IDENTITY_COLOR_TARGETS, IDENTITY_FORMAT, color_bytes_per_sample,
+    select_forward_observation, select_forward_observation_for_capabilities,
+};
 pub(crate) mod frame_stats;
 mod history_gpu;
 mod mesh_arena;
@@ -700,6 +712,8 @@ struct SceneContext<'a> {
     surface: Option<LateSurface<'a>>,
     prepared: &'a PreparedSynthetic,
     target: &'a OffscreenTarget,
+    graph_ids: &'a TargetResources,
+    observation: Option<ActiveForwardObservation<'a>>,
     encoder: &'a mut wgpu::CommandEncoder,
     timings: Option<&'a mut GpuTimings>,
     generation: u64,
@@ -877,8 +891,7 @@ impl SceneContext<'_> {
             self.generation,
             index,
             pass,
-            self.target
-                .ids
+            self.graph_ids
                 .shadow
                 .as_ref()
                 .ok_or(RenderError::GraphPassMismatch)?,
@@ -901,13 +914,24 @@ impl SceneContext<'_> {
     }
 
     fn opaque(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
+        let observing_depth = self
+            .observation
+            .as_ref()
+            .is_some_and(|obs| obs.depth.is_some());
+        let defer_to_identity = self
+            .observation
+            .as_ref()
+            .is_some_and(|obs| obs.identity.is_some());
         self.prepared.encode_opaque(
             self.encoder,
             self.target,
+            self.graph_ids,
             pass,
             self.timings.as_deref_mut(),
             self.contribution.as_deref(),
             self.exposure_side,
+            observing_depth,
+            defer_to_identity,
         )
     }
 
@@ -958,7 +982,7 @@ impl SceneContext<'_> {
             .zip(self.target.air_shadow.as_ref())
             .ok_or(RenderError::GraphPassMismatch)?;
         let resource =
-            (self.target.ids.air_shadow.as_ref()).ok_or(RenderError::GraphPassMismatch)?;
+            (self.graph_ids.air_shadow.as_ref()).ok_or(RenderError::GraphPassMismatch)?;
         let timings = self.timings.as_deref_mut();
         air.encode(
             self.encoder,
@@ -1012,18 +1036,31 @@ impl SceneContext<'_> {
         {
             return traced.encode(self, pass);
         }
-        self.prepared.display.encode(
-            self.encoder,
-            self.generation,
-            &self.target.display,
-            pass,
-            ToneOutput {
-                resource: &self.target.ids.output,
-                view: &self.target.view,
-                exposure_side: self.exposure_side,
-            },
-            self.timings.as_deref_mut(),
-        )
+        let output = ToneOutput {
+            resource: &self.graph_ids.output,
+            view: &self.target.view,
+            exposure_side: self.exposure_side,
+        };
+        if std::ptr::eq(self.graph_ids, &raw const self.target.ids) {
+            self.prepared.display.encode(
+                self.encoder,
+                self.generation,
+                &self.target.display,
+                pass,
+                output,
+                self.timings.as_deref_mut(),
+            )
+        } else {
+            self.prepared.display.encode_for(
+                self.encoder,
+                self.generation,
+                &self.target.display,
+                &self.graph_ids.pre_tone,
+                pass,
+                output,
+                self.timings.as_deref_mut(),
+            )
+        }
     }
 
     fn interface(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
@@ -1037,7 +1074,7 @@ impl SceneContext<'_> {
             self.encoder,
             pass,
             GraphColorAttachment {
-                resource: &self.target.ids.output,
+                resource: &self.graph_ids.output,
                 range: 0..1,
                 view,
                 clear: wgpu::Color::BLACK,
@@ -1968,6 +2005,10 @@ impl PreparedSynthetic {
     /// polling. Skipping or failing this method cannot advance view histories.
     /// # Errors
     /// Refuses a stale target/device generation or unavailable timestamp batch capacity.
+    /// Encode an already prepared draw. The caller owns submission and device
+    /// polling. Skipping or failing this method cannot advance view histories.
+    /// # Errors
+    /// Refuses a stale target/device generation or unavailable timestamp batch capacity.
     pub fn encode(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -1976,7 +2017,7 @@ impl PreparedSynthetic {
         timings: Option<&mut GpuTimings>,
     ) -> Result<(), RenderError> {
         self.encode_inner(
-            encoder, generation, target, timings, None, None, None, None, None,
+            encoder, generation, target, timings, None, None, None, None, None, None,
         )
     }
 
@@ -2009,6 +2050,7 @@ impl PreparedSynthetic {
             native,
             Some(segments),
             interface,
+            None,
         )
     }
 
@@ -2031,6 +2073,7 @@ impl PreparedSynthetic {
             target,
             timings,
             Some(readback),
+            None,
             None,
             None,
             None,
@@ -2067,6 +2110,8 @@ impl PreparedSynthetic {
                 surface: Some(surface),
                 prepared: self,
                 target,
+                graph_ids: &target.ids,
+                observation: None,
                 encoder,
                 timings,
                 generation: self.key.device_generation,
@@ -2080,6 +2125,10 @@ impl PreparedSynthetic {
             })
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "internal scene recording entry shared by ordinary, contributed and observation paths"
+    )]
     fn encode_inner<'a>(
         &'a self,
         encoder: &'a mut wgpu::CommandEncoder,
@@ -2091,6 +2140,7 @@ impl PreparedSynthetic {
         native: Option<&'a NativeFrame>,
         segments: Option<&'a mut Vec<wgpu::CommandBuffer>>,
         interface: Option<&'a crate::sprite::interface::PreparedInterface>,
+        observation: Option<ActiveForwardObservation<'a>>,
     ) -> Result<(), RenderError> {
         self.check_target(target)?;
         if generation != self.key.device_generation {
@@ -2104,7 +2154,12 @@ impl PreparedSynthetic {
                     .camera_position(),
             );
         }
-        let graph = target.graph(readback.is_some());
+        let obs_mode = match &observation {
+            Some(obs) if obs.identity.is_some() => ForwardObservationMode::DepthAndIdentity,
+            Some(obs) if obs.depth.is_some() => ForwardObservationMode::Depth,
+            _ => ForwardObservationMode::None,
+        };
+        let (graph, graph_ids) = target.graph_for(readback.is_some(), obs_mode)?;
         if graph.plan().device_generation != generation {
             return Err(RenderError::StaleTarget);
         }
@@ -2120,6 +2175,8 @@ impl PreparedSynthetic {
             surface: None,
             prepared: self,
             target,
+            graph_ids,
+            observation,
             encoder,
             timings,
             generation,
@@ -2228,6 +2285,7 @@ struct TargetResources {
     scene: ResourceId,
     motion: ResourceId,
     reactive: ResourceId,
+    identity: Option<ResourceId>,
     ambient_receiver: Option<ResourceId>,
     screen_occlusion: Option<screen_occlusion::Resources>,
     output: ResourceId,
@@ -2256,6 +2314,7 @@ pub struct OffscreenTarget {
     prepared_owner: Arc<()>,
     day_graphs: SceneGraphs<ExecutableGraph<SceneFamily>>,
     night_graphs: Option<SceneGraphs<ExecutableGraph<SceneFamily>>>,
+    observation: Option<ForwardObservationTarget>,
     draw_stars: bool,
     textures: GraphTextures,
     ids: TargetResources,
@@ -2387,16 +2446,34 @@ impl OffscreenTarget {
         Self::from_compiled_graph(device, &inputs, [width, height], capture_source, compiled)
     }
 
+    pub(crate) fn from_compiled_graph(
+        device: &wgpu::Device,
+        prepared: &SyntheticTargetInputs,
+        extent: [u32; 2],
+        capture_source: CaptureSource,
+        compiled: scene_graph::CompiledScene,
+    ) -> Result<Self, RenderError> {
+        Self::from_compiled_graph_with_observation(
+            device,
+            prepared,
+            extent,
+            capture_source,
+            compiled,
+            ForwardObservationSelection::default(),
+        )
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "prepares the scene attachments in dependency order"
     )]
-    pub(crate) fn from_compiled_graph(
+    pub(crate) fn from_compiled_graph_with_observation(
         device: &wgpu::Device,
         prepared: &SyntheticTargetInputs,
         [width, height]: [u32; 2],
         capture_source: CaptureSource,
         compiled: scene_graph::CompiledScene,
+        observation_selection: ForwardObservationSelection,
     ) -> Result<Self, RenderError> {
         if !prepared.capabilities.matches(device) {
             return Err(RenderError::StaleTarget);
@@ -2406,7 +2483,8 @@ impl OffscreenTarget {
             .recipe()
             .map_err(RenderError::Recipe)?;
         target_allocation::started();
-        let day_depth = compiled.prepare_day_depth(device, recipe, width, height);
+        let day_depth =
+            compiled.prepare_day_depth(device, recipe, width, height, observation_selection.depth);
         let scene_graph::CompiledScene {
             day,
             night,
@@ -2414,11 +2492,13 @@ impl OffscreenTarget {
             capture_layout,
         } = compiled;
         // The night capture extends scene and output lifetimes.
-        let textures = GraphTextures::with_srgb_view(
+        let textures = GraphTextures::with_options(
             device,
             &night.as_ref().unwrap_or(&day).readback,
             recipe,
             prepared.interface_inputs.as_ref().map(|_| &ids.output),
+            observation_selection.depth.then_some(&ids.depth),
+            observation_selection.identity.then_some(&ids.reactive),
         );
         let texture_view = |id: &ResourceId| {
             textures
@@ -2588,6 +2668,13 @@ impl OffscreenTarget {
         );
         let day_graphs = day.bind(prepared)?;
         let night_graphs = night.map(|graphs| graphs.bind(prepared)).transpose()?;
+        let observation = ForwardObservationTarget::prepare(
+            device,
+            prepared,
+            [width, height],
+            capture_source,
+            observation_selection,
+        )?;
         Ok(Self {
             secondary,
             native,
@@ -2600,6 +2687,7 @@ impl OffscreenTarget {
             prepared_owner: Arc::clone(&prepared.owner),
             day_graphs,
             night_graphs,
+            observation,
             draw_stars,
             textures,
             ids,
@@ -2644,13 +2732,23 @@ impl OffscreenTarget {
     /// pairs one frame on it can write. Read from the graphs compiled with the
     /// target, so it builds nothing.
     pub(crate) fn timed_pass_count(&self) -> u32 {
-        [Some(&self.day_graphs), self.night_graphs.as_ref()]
+        let base = [Some(&self.day_graphs), self.night_graphs.as_ref()]
             .into_iter()
             .flatten()
             .flat_map(|graphs| [&graphs.scene, &graphs.readback])
             .map(|graph| graph.plan().pipeline_pass_count())
             .max()
-            .map_or(0, crate::pass_key::pass_index)
+            .unwrap_or(0);
+        let obs = self
+            .observation
+            .as_ref()
+            .into_iter()
+            .flat_map(|obs| [&obs.depth, &obs.identity])
+            .flatten()
+            .map(ObservationVariant::max_pipeline_pass_count)
+            .max()
+            .unwrap_or(0);
+        crate::pass_key::pass_index(base.max(obs))
     }
 
     fn graph(&self, readback: bool) -> &ExecutableGraph<SceneFamily> {
@@ -2703,12 +2801,16 @@ impl OffscreenTarget {
     pub(crate) fn texture_allocation(&self) -> (u32, u64) {
         let (count, bytes) = self.textures.allocation();
         let extra = u64::from(self.day_depth.is_some());
+        let identity = u64::from(self.identity_texture().is_some());
         let soft_textures =
             4 * (u32::from(self.soft_sun.is_some()) + u32::from(self.ambient.is_some()));
         (
-            count + u32::from(self.day_depth.is_some()) + soft_textures,
+            count
+                + u32::from(self.day_depth.is_some())
+                + u32::from(self.identity_texture().is_some())
+                + soft_textures,
             bytes
-                + extra * u64::from(self.width) * u64::from(self.height) * 4
+                + (extra + identity) * u64::from(self.width) * u64::from(self.height) * 4
                 + self.sun_penumbra_history_bytes()
                 + if self.ambient.is_some() {
                     u64::from(self.width) * u64::from(self.height) * 48
@@ -2761,6 +2863,8 @@ mod tests {
     use super::*;
 
     mod cloud;
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    mod forward_observation_gpu;
     mod motion;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod screen_bounce_gpu;

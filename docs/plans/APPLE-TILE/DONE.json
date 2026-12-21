@@ -679,7 +679,7 @@
     {
       "id": "WP20",
       "name": "A capture can keep the depth and code of the surface that won the forward draw",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "APPLE-PRESENTATION:WP2",
         "CULLING:WP3"
@@ -691,8 +691,8 @@
           "statement": "For Apple Tile and Portable the compiled graph keeps forward depth through the requested copy and existing readers. A discardable day switches to stored depth for the read. A sampled night keeps its readers. Depth alone adds no colour output. Identity loads the original three colours and depth and clears only the code. No request and colour alone preserve the original passes, usages and transient eligibility. Guard: CPU graph cases for both recipes.",
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/forward_observation_graph/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP20/README.md",
           "verdict": "",
           "review": ""
         },
@@ -701,8 +701,8 @@
           "statement": "The four-target variant fits at four colour targets and 20 bytes per sample. One fewer target, one fewer byte, unsupported identity usage and a nested list with a legacy opaque member each decline identity with a reason before creating that variant. A nested list with two participants and a member declaring compute alone delivers the assigned code ranges to the right draws in order. A refused identity leaves a valid depth request and the normal frame available. Guard: CPU selection and contribution tests.",
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/forward_observation_selection/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP20/README.md",
           "verdict": "",
           "review": ""
         },
@@ -713,8 +713,8 @@
           "lock": "gpu",
           "ask": "Trace an admitted draw and a refused one through graph compilation and recording. Does each contributor draw once in its original order, with the original bindings, coverage and depth test? Do the copies and later readers use the same stored depth under one coordinator submission, with transient day depth still available to the ordinary path?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP20/README.md",
           "verdict": "",
           "review": ""
         }

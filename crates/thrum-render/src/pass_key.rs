@@ -151,6 +151,8 @@ impl SecondaryStage {
 pub(crate) enum PipelineRole {
     /// The scene's forward opaque draw.
     Opaque,
+    /// Four-target continuation of the forward opaque draw writing winning primitive codes.
+    ForwardIdentity,
     /// The 2D scene's sprite draw, in its own closure.
     Sprites,
     /// The interface sprite draw on the 8-bit display image.
@@ -233,6 +235,7 @@ impl PipelineRole {
     pub(crate) const fn value(self) -> u32 {
         match self {
             Self::Opaque | Self::Sprites => 0,
+            Self::ForwardIdentity => 0x4649,
             Self::Display => 1,
             Self::ShadowNear => 2,
             Self::ShadowFar => 3,
@@ -315,6 +318,10 @@ pub(crate) fn pass_index(index: usize) -> u32 {
 pub(crate) enum PassKey {
     /// Forward opaque draw.
     Opaque,
+    /// Four-target continuation of the forward opaque draw writing winning primitive codes.
+    ForwardIdentity,
+    /// Copy of winning forward depth (and optional identity) into a caller-lent destination.
+    ForwardObservationCopy,
     /// Display tone encode.
     Display,
     /// Display-referred tone encode of the 2D scene.
@@ -482,6 +489,8 @@ impl PassKey {
     pub(crate) const fn fixed_name(self) -> Option<&'static str> {
         Some(match self {
             Self::Opaque => "synthetic forward opaque",
+            Self::ForwardIdentity => "synthetic forward identity",
+            Self::ForwardObservationCopy => "forward observation copy",
             Self::Display => "synthetic tone encode",
             Self::DisplayReferred => "display-referred tone encode",
             Self::ShadowNear => "synthetic Sun shadow near",
@@ -564,7 +573,7 @@ impl PassKey {
     pub(crate) const fn fused_role(self) -> Option<crate::timing::FusedPassRole> {
         use crate::timing::FusedPassRole;
         match self {
-            Self::Opaque => Some(FusedPassRole::Opaque),
+            Self::Opaque | Self::ForwardIdentity => Some(FusedPassRole::Opaque),
             Self::ShadowNear | Self::ShadowFar | Self::SunCascade(_) | Self::HorizonHeights => {
                 Some(FusedPassRole::Shadow)
             }
@@ -590,6 +599,7 @@ impl PassKey {
             }
             Self::Cluster => TimingCategory::Clusters,
             Self::Opaque
+            | Self::ForwardIdentity
             | Self::Stars
             | Self::ContributionCompute
             | Self::CameraVisibility
@@ -617,6 +627,7 @@ impl PassKey {
             Self::CullingStats
             | Self::ContributionUpload
             | Self::AfterOpaqueCopy
+            | Self::ForwardObservationCopy
             | Self::RayStructureBuild
             | Self::NativeProviderBefore(_)
             | Self::NativeProvider(_)
@@ -629,6 +640,7 @@ impl PassKey {
     pub(crate) const fn pipeline_role(self) -> Option<PipelineRole> {
         Some(match self {
             Self::Opaque => PipelineRole::Opaque,
+            Self::ForwardIdentity => PipelineRole::ForwardIdentity,
             Self::SpriteLights => PipelineRole::SpriteLights,
             Self::Sprites => PipelineRole::Sprites,
             Self::Interface => PipelineRole::Interface,
@@ -665,6 +677,7 @@ impl PassKey {
             Self::CullingStats
             | Self::ContributionUpload
             | Self::AfterOpaqueCopy
+            | Self::ForwardObservationCopy
             | Self::RayStructureBuild
             | Self::NativeProviderBefore(_)
             | Self::NativeProvider(_)

@@ -372,7 +372,7 @@ impl SceneContext<'_> {
             self.generation,
             layer,
             pass,
-            self.target.ids.secondary[index]
+            self.graph_ids.secondary[index]
                 .sun
                 .as_ref()
                 .ok_or(RenderError::GraphPassMismatch)?,

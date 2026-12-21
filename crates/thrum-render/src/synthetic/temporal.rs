@@ -258,19 +258,14 @@ impl SceneContext<'_> {
             (
                 view,
                 groups,
-                self.target
-                    .ids
+                self.graph_ids
                     .temporal
                     .witness
                     .as_ref()
                     .ok_or(RenderError::GraphPassMismatch)?,
             )
         } else {
-            (
-                exposure,
-                exposure_groups,
-                &self.target.ids.temporal.exposure,
-            )
+            (exposure, exposure_groups, &self.graph_ids.temporal.exposure)
         };
         let mut render = pass
             .begin_render(

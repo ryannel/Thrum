@@ -959,7 +959,7 @@ impl SceneContext<'_> {
                     .and_then(crate::contribution::SceneContribution::shadow_bounds),
             )?;
         }
-        let ids = &self.target.ids.secondary[index];
+        let ids = &self.graph_ids.secondary[index];
         let secondary_contrib = self
             .contribution
             .as_deref()

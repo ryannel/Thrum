@@ -643,8 +643,8 @@ impl SceneContext<'_> {
             return Ok(());
         }
         let target = self.target;
-        let (resource, view) = target
-            .ids
+        let (resource, view) = self
+            .graph_ids
             .ambient_receiver
             .as_ref()
             .zip(target.ambient_receiver_view.as_ref())
@@ -667,9 +667,9 @@ impl SceneContext<'_> {
                     clear: wgpu::Color::TRANSPARENT,
                 })],
                 Some(GraphDepthAttachment {
-                    resource: &target.ids.depth,
+                    resource: &self.graph_ids.depth,
                     range: 0..1,
-                    view: target.forward_depth(),
+                    view: target.forward_depth_for(self.observation.is_some()),
                     clear: 0.0,
                 }),
                 self.generation,

@@ -275,7 +275,10 @@ pub fn material_hook_point(source: &str) -> Result<std::ops::Range<usize>, HookP
     }
 }
 
-pub use crate::synthetic::{HitRadianceProducts, RayNormals};
+pub use crate::synthetic::{
+    ForwardIdentityDemand, ForwardIdentityGrant, ForwardIdentityPrimitiveKey,
+    ForwardIdentitySurface, ForwardObservationRefusal, HitRadianceProducts, RayNormals,
+};
 
 /// Ray instance mask bit 0: casts shadows (Sun and lamps).
 pub const RAY_MASK_CAST_SHADOW: u8 = 0b001;
@@ -359,6 +362,10 @@ pub struct SceneSurface<'a> {
     pub fragment_entry: &'static str,
     /// Colour attachments of the forward pass: scene radiance, motion and reactive.
     pub color_formats: [wgpu::TextureFormat; 3],
+    /// Optional four-target continuation surface for contributors that write winning primitive codes.
+    /// Present only when forward identity observation is requested and admitted for this device
+    /// and contribution set.
+    pub forward_identity: Option<ForwardIdentitySurface>,
     /// Optional separate ambient receiver pass for opaque geometry.
     pub ambient_receiver: Option<AmbientReceiverSurface>,
     /// Reverse-Z depth attachment (compare `Greater`, cleared to zero).
@@ -1077,6 +1084,48 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// Draw at the end of the forward pass. Groups 0, 1 and 3 are the scene's. The default
     /// draws nothing.
     fn draw(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+
+    /// Whether this contribution supports the four-target forward identity draw.
+    ///
+    /// A contribution declaring no [`SceneDrawStage::Opaque`] draws needs no identity variant
+    /// and returns `true` by default. An opaque contribution defaults to unsupported (`false`)
+    /// until it opts in and prepares a four-target pipeline from [`SceneSurface::forward_identity`].
+    fn supports_forward_identity(&self) -> bool {
+        !self.draw_stages().contains(&SceneDrawStage::Opaque)
+    }
+
+    /// Report the codes needed by this contribution for the selected main view's
+    /// forward identity draw, pushing one entry per participating opaque contributor
+    /// in draw order. Non-opaque contributors push nothing.
+    fn collect_forward_identity_demands(
+        &self,
+        _frame: &ContributionFrame,
+        _demands: &mut Vec<ForwardIdentityDemand>,
+    ) {
+    }
+
+    /// Receive the disjoint code ranges assigned for this frame's forward identity draw,
+    /// consuming from the front of `grants` in the same order as
+    /// [`Self::collect_forward_identity_demands`]. Non-participating contributors consume nothing.
+    ///
+    /// # Errors
+    /// Returns [`ForwardObservationRefusal::InvalidCodeGrant`] if the grant slice does not
+    /// match this contribution's demand or contains an invalid code range.
+    fn apply_forward_identity_grants(
+        &mut self,
+        _grants: &mut &[ForwardIdentityGrant],
+    ) -> Result<(), ForwardObservationRefusal> {
+        Ok(())
+    }
+
+    /// Clear any tentative per-frame identity code grant before an ordinary draw or after refusal.
+    fn clear_forward_identity_grants(&mut self) {}
+
+    /// Draw opaque geometry into the four-target forward identity continuation pass.
+    ///
+    /// Groups 0, 1 and 3 are the scene's, matching [`Self::draw`]. Called once in place of
+    /// [`Self::draw`] on an admitted identity frame.
+    fn draw_with_identity(&self, _pass: &mut wgpu::RenderPass<'_>) {}
 
     /// Replay the same opaque draws in the optional ambient receiver pass.
     /// Forward-only or translucent contributions may leave this empty.

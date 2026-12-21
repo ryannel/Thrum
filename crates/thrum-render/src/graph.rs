@@ -980,13 +980,29 @@ impl GraphTextures {
         recipe: crate::capabilities::Recipe,
         srgb: Option<&ResourceId>,
     ) -> Self {
-        let srgb_slot = srgb.and_then(|resource| {
-            graph
-                .lifetimes
-                .iter()
-                .find(|life| life.resource == *resource)?
-                .transient_slot
-        });
+        Self::with_options(device, graph, recipe, srgb, None, None)
+    }
+
+    pub(crate) fn with_options(
+        device: &wgpu::Device,
+        graph: &CompiledGraph,
+        recipe: crate::capabilities::Recipe,
+        srgb: Option<&ResourceId>,
+        copyable_stored_depth: Option<&ResourceId>,
+        stored_reactive: Option<&ResourceId>,
+    ) -> Self {
+        let slot_of = |resource: Option<&ResourceId>| {
+            resource.and_then(|resource| {
+                graph
+                    .lifetimes
+                    .iter()
+                    .find(|life| life.resource == *resource)?
+                    .transient_slot
+            })
+        };
+        let srgb_slot = slot_of(srgb);
+        let depth_copy_slot = slot_of(copyable_stored_depth);
+        let reactive_stored_slot = slot_of(stored_reactive);
         let mut slots: Vec<Option<wgpu::Texture>> =
             (0..graph.transient_slots).map(|_| None).collect();
         let mut resource_slots = vec![None; graph.resources.len()];
@@ -1009,8 +1025,11 @@ impl GraphTextures {
                 continue;
             };
             if slots[slot].is_none() {
+                let forced_stored_copy = depth_copy_slot == Some(slot);
+                let forced_stored = forced_stored_copy || reactive_stored_slot == Some(slot);
                 // Every resource sharing this allocation must admit transient storage.
-                let memoryless = recipe == crate::capabilities::Recipe::AppleTile
+                let memoryless = !forced_stored
+                    && recipe == crate::capabilities::Recipe::AppleTile
                     && graph
                         .lifetimes
                         .iter()
@@ -1019,6 +1038,8 @@ impl GraphTextures {
                 let usage = if memoryless {
                     wgpu::TextureUsages::RENDER_ATTACHMENT
                         | wgpu::TextureUsages::TRANSIENT_ATTACHMENT
+                } else if forced_stored_copy {
+                    usage | wgpu::TextureUsages::COPY_SRC
                 } else {
                     usage
                 };
@@ -1165,7 +1186,7 @@ impl CompiledGraph {
     }
 
     /// The descriptor `resource` was declared with in this graph.
-    #[cfg(feature = "test-support")]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn resource_descriptor(&self, resource: &ResourceId) -> Option<&ResourceDescriptor> {
         self.resources
             .get(resource.index)
@@ -1245,6 +1266,21 @@ impl FrameGraph {
                 let terminal = self.declare(key, readback);
                 if let Some(producer) = producer {
                     self.dependency(producer, terminal)?;
+                    let shared_reads: Vec<_> = self.passes[terminal]
+                        .accesses
+                        .iter()
+                        .filter(|access| {
+                            access.kind.reads()
+                                && self.passes[producer].accesses.iter().any(|prod| {
+                                    prod.resource == access.resource && prod.kind.writes()
+                                })
+                        })
+                        .map(|access| access.resource.clone())
+                        .collect();
+                    for resource in shared_reads {
+                        let key = (terminal, resource.index);
+                        self.resource_producers.entry(key).or_insert(producer);
+                    }
                 }
             }
             if let Some((surface, pass)) = surface {
@@ -1534,6 +1570,60 @@ impl FrameGraph {
         self.resource_producers.insert(key, before);
         Ok(())
     }
+    /// Select `producer` as the default producer for `resources` on every pass
+    /// from `after_start` onward that reads them and has no explicit producer yet.
+    pub(crate) fn select_default_producers(
+        &mut self,
+        producer: usize,
+        after_start: usize,
+        resources: &[&ResourceId],
+    ) -> Result<(), GraphError> {
+        for consumer in after_start..self.passes.len() {
+            if consumer == producer {
+                continue;
+            }
+            for &resource in resources {
+                let reads = self.passes[consumer]
+                    .accesses
+                    .iter()
+                    .any(|access| access.resource == *resource && access.kind.reads());
+                if reads
+                    && !self
+                        .resource_producers
+                        .contains_key(&(consumer, resource.index))
+                {
+                    self.select_producer(producer, consumer, resource)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Replace an existing producer selection for `(after, resource)` with `before`
+    /// whenever `after` reads `resource`.
+    pub(crate) fn replace_producers_if_read(
+        &mut self,
+        before: usize,
+        after: usize,
+        resources: &[&ResourceId],
+    ) -> Result<(), GraphError> {
+        for &resource in resources {
+            if self.descriptor(resource).is_none() {
+                return Err(GraphError::InvalidDependency);
+            }
+            let reads = self.passes[after]
+                .accesses
+                .iter()
+                .any(|access| access.resource == *resource && access.kind.reads());
+            if reads {
+                self.dependency(before, after)?;
+                self.resource_producers
+                    .insert((after, resource.index), before);
+            }
+        }
+        Ok(())
+    }
+
     fn attachment_storage(&self, order: &[usize]) -> Vec<AttachmentStorage> {
         self.resources
             .iter()

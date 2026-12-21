@@ -246,10 +246,17 @@ impl PreparedPreToneInput {
     }
 
     pub(super) fn check_pass(&self, pass: &CompiledPass) -> Result<(), RenderError> {
+        Self::check_pass_for(pass, &self.input)
+    }
+
+    pub(super) fn check_pass_for(
+        pass: &CompiledPass,
+        input: &PreToneInput,
+    ) -> Result<(), RenderError> {
         for (resource, kind) in [
-            (&self.input.colour, AccessKind::SampledRead),
-            (&self.input.motion, AccessKind::SampledRead),
-            (&self.input.exposure, AccessKind::UniformRead),
+            (&input.colour, AccessKind::SampledRead),
+            (&input.motion, AccessKind::SampledRead),
+            (&input.exposure, AccessKind::UniformRead),
         ] {
             if !pass
                 .reads
@@ -463,6 +470,27 @@ impl SdrToneStage {
         output: ToneOutput<'_>,
         timings: Option<&mut GpuTimings>,
     ) -> Result<(), RenderError> {
+        self.encode_for(
+            encoder,
+            generation,
+            input,
+            &input.input,
+            compiled,
+            output,
+            timings,
+        )
+    }
+
+    pub(crate) fn encode_for(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        generation: u64,
+        input: &PreparedPreToneInput,
+        expected: &PreToneInput,
+        compiled: &CompiledPass,
+        output: ToneOutput<'_>,
+        timings: Option<&mut GpuTimings>,
+    ) -> Result<(), RenderError> {
         if generation != input.generation
             || generation != self.key.device_generation
             || output.exposure_side > 1
@@ -472,7 +500,7 @@ impl SdrToneStage {
         if compiled.pipeline != Some(self.key) {
             return Err(RenderError::GraphPassMismatch);
         }
-        input.check_pass(compiled)?;
+        PreparedPreToneInput::check_pass_for(compiled, expected)?;
         if [
             output.view.texture().width(),
             output.view.texture().height(),

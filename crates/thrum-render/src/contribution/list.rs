@@ -33,6 +33,7 @@ impl SceneContributions {
         surface: &SceneSurface<'_>,
         attaching: bool,
     ) -> Result<(), FrameError> {
+        let identity_supported = self.supports_forward_identity();
         let mut first = 0;
         let staged = self.staged.take();
         let mut index = 0;
@@ -46,6 +47,9 @@ impl SceneContributions {
             let mut member = surface.clone();
             if !entry.secondary_views_enabled() {
                 member.secondary_surfaces.clear();
+            }
+            if !identity_supported {
+                member.forward_identity = None;
             }
             member.secondary_views =
                 surface
@@ -336,12 +340,16 @@ impl SceneContribution for SceneContributions {
         &self,
         surface: &SceneSurface<'_>,
     ) -> Result<super::ContributionCandidate, FrameError> {
+        let identity_supported = self.supports_forward_identity();
         let mut first = 0;
         self.prepare_members(|entry| {
             let end = first + entry.secondary_view_slots().len();
             let mut member = surface.clone();
             if !entry.secondary_views_enabled() {
                 member.secondary_surfaces.clear();
+            }
+            if !identity_supported {
+                member.forward_identity = None;
             }
             member.secondary_views =
                 surface
@@ -723,6 +731,39 @@ impl SceneContribution for SceneContributions {
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         for entry in &self.entries {
             entry.draw(pass);
+        }
+    }
+    fn supports_forward_identity(&self) -> bool {
+        self.entries
+            .iter()
+            .all(|entry| entry.supports_forward_identity())
+    }
+    fn collect_forward_identity_demands(
+        &self,
+        frame: &ContributionFrame,
+        demands: &mut Vec<super::ForwardIdentityDemand>,
+    ) {
+        for entry in &self.entries {
+            entry.collect_forward_identity_demands(frame, demands);
+        }
+    }
+    fn apply_forward_identity_grants(
+        &mut self,
+        grants: &mut &[super::ForwardIdentityGrant],
+    ) -> Result<(), super::ForwardObservationRefusal> {
+        for entry in &mut self.entries {
+            entry.apply_forward_identity_grants(grants)?;
+        }
+        Ok(())
+    }
+    fn clear_forward_identity_grants(&mut self) {
+        for entry in &mut self.entries {
+            entry.clear_forward_identity_grants();
+        }
+    }
+    fn draw_with_identity(&self, pass: &mut wgpu::RenderPass<'_>) {
+        for entry in &self.entries {
+            entry.draw_with_identity(pass);
         }
     }
     fn draw_ambient_receivers(&self, pass: &mut wgpu::RenderPass<'_>) {

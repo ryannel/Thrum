@@ -210,6 +210,7 @@ impl PreparedSynthetic {
             material_layout: &self.surface.material_layout,
             fragment_entry: self.surface.fragment_entry,
             color_formats: [SCENE_FORMAT, MOTION_FORMAT, super::REACTIVE_FORMAT],
+            forward_identity: None,
             ambient_receiver: self.ambient.as_ref().map(|_| {
                 crate::contribution::AmbientReceiverSurface {
                     fragment_entry: super::raytrace::ambient::RECEIVER_ENTRY,
@@ -223,6 +224,41 @@ impl PreparedSynthetic {
                 .as_ref()
                 .map(super::shadow::ShadowPrepared::surface),
         }
+    }
+
+    /// Evaluate forward observation admission against this prepared scene's capabilities,
+    /// forward pipeline layout limits and contributor support.
+    #[must_use]
+    pub fn forward_observation_selection(
+        &self,
+        request: super::ForwardObservationRequest,
+        contributor_supports_identity: bool,
+    ) -> super::ForwardObservationSelection {
+        let layout_fits = self.capabilities.limits().max_bind_groups >= 4;
+        super::select_forward_observation_for_capabilities(
+            request,
+            &self.capabilities,
+            layout_fits,
+            contributor_supports_identity,
+        )
+    }
+
+    /// Build a [`SceneSurface`] that offers the optional four-target forward identity
+    /// surface only when `request` asks for identity and this scene's device limits,
+    /// format usages, layout and contribution set admit it.
+    pub fn scene_surface_with_observation<'a>(
+        &'a self,
+        queue: &'a wgpu::Queue,
+        request: super::ForwardObservationRequest,
+        contribution: &dyn crate::contribution::SceneContribution,
+    ) -> (SceneSurface<'a>, super::ForwardObservationSelection) {
+        let selection =
+            self.forward_observation_selection(request, contribution.supports_forward_identity());
+        let mut surface = self.scene_surface(queue);
+        if selection.identity {
+            surface.forward_identity = Some(super::ForwardIdentitySurface::STANDARD);
+        }
+        (surface, selection)
     }
 
     pub(crate) fn scene_surface_with_views<'a>(

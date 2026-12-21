@@ -392,7 +392,7 @@ impl TracedReflectionView {
             .begin_render(
                 frame.encoder,
                 [Some(GraphColorAttachment {
-                    resource: &target.ids.pre_tone.colour,
+                    resource: &frame.graph_ids.pre_tone.colour,
                     range: 0..1,
                     view: &target.display.colour,
                     clear: wgpu::Color::BLACK,

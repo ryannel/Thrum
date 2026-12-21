@@ -27,13 +27,18 @@ impl CompiledScene {
         recipe: Recipe,
         width: u32,
         height: u32,
+        armed_observation_depth: bool,
     ) -> Option<(wgpu::Texture, wgpu::TextureView)> {
-        // A sampled night depth and a discard-only day depth are unique resident
-        // allocations. No stored twin is allocated solely for a force override.
-        (recipe == Recipe::AppleTile
-            && self.night.is_some()
-            && self.day.scene.memoryless_eligible(&self.ids.depth)
-            && self.day.readback.memoryless_eligible(&self.ids.depth))
+        // A sampled night depth or armed observation depth and a discard-only day depth
+        // are unique resident allocations. No stored twin is allocated solely for a force override.
+        super::forward_observation::allocates_separate_day_depth(
+            recipe,
+            self.night.is_some(),
+            armed_observation_depth,
+            &self.day.scene,
+            &self.day.readback,
+            &self.ids.depth,
+        )
         .then(|| {
             let texture = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("graph-qualified day depth"),
