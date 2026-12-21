@@ -41,12 +41,12 @@
       }
     },
     "WP3": {
-      "definitions": "38126c9f8ad6f5358daf2d2724596b5417bed39f293699ea843c018f52c9e2c9",
+      "definitions": "104f9bfb257b71b6d1e69e43b1e70a176c52ac1d7fb9da5e7f165618088a586e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module BENCHMARKS, up to WP3: write their items in its done-when file. Its plan names the",
-        "at": "2026-12-21T12:44:24Z"
+        "task": "The design review of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-21T13:13:57Z"
       },
       "ends_stretch": true
     }
@@ -67,11 +67,15 @@
     {
       "task": "Plan the next work packages of module BENCHMARKS, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' References: folder hold the answer; write the new items against it. Leave your work uncommitted.",
       "at": "2026-12-21T12:44:24Z"
+    },
+    {
+      "task": "The design review of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-21T13:13:57Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-21T12:44:24Z"
+    "at": "2026-12-21T13:13:57Z"
   },
   "design_history": [
     {
