@@ -47,7 +47,19 @@ impl PassOwners {
         }
     }
 
-    /// The pass recorded only the named systems' work. An empty list is an unknown owner.
+    /// No participating systems: a contributor that records no work in this pass.
+    ///
+    /// Acts as the identity element for [`Self::union`], so a non-participating contributor
+    /// neither adds a false system nor poisons a fused pass with an unknown owner.
+    #[must_use]
+    pub fn none() -> Self {
+        Self {
+            systems: Arc::from([]),
+            unknown: false,
+        }
+    }
+
+    /// The pass recorded only the named systems' work. An empty list is [`Self::none`].
     #[must_use]
     pub fn of<S: AsRef<str>>(systems: impl IntoIterator<Item = S>) -> Self {
         Self::from_parts(systems, false)
@@ -69,7 +81,7 @@ impl PassOwners {
         names.dedup();
         let overflow = names.len() > MAX_PASS_OWNERS;
         names.truncate(MAX_PASS_OWNERS);
-        let unknown = unknown || overflow || names.is_empty();
+        let unknown = unknown || overflow;
         Self {
             systems: Arc::from(names),
             unknown,
@@ -77,8 +89,15 @@ impl PassOwners {
     }
 
     /// The participants of both sets: a fused pass records each one's work.
+    /// [`Self::none`] is the identity element.
     #[must_use]
     pub fn union(&self, other: &Self) -> Self {
+        if self.is_empty() {
+            return other.clone();
+        }
+        if other.is_empty() {
+            return self.clone();
+        }
         if self.unknown == other.unknown && self.systems == other.systems {
             return self.clone();
         }
@@ -104,6 +123,12 @@ impl PassOwners {
         self.unknown
     }
 
+    /// Whether this set represents no participation (neither named systems nor unknown).
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.systems.is_empty() && !self.unknown
+    }
+
     /// Whether this is the same shared set, compared without reading the names.
     pub(crate) fn same_storage(&self, other: &Self) -> bool {
         self.unknown == other.unknown && Arc::ptr_eq(&self.systems, &other.systems)
@@ -115,8 +140,14 @@ impl PassOwners {
 pub enum ContributedPass {
     /// The contribution's draws fused into the forward opaque pass.
     Opaque,
-    /// The contribution's casters fused into the Sun shadow passes.
+    /// The contribution's casters fused into the Sun shadow and horizon-height passes.
     Shadow,
+    /// The contribution's draws fused into the ambient receiver raster pass.
+    AmbientReceiver,
+    /// The contribution's draws fused into a secondary view's opaque pass.
+    SecondaryOpaque,
+    /// The contribution's casters fused into a secondary view's Sun shadow pass.
+    SecondaryShadow,
     /// The `contribution upload` copy pass.
     Upload,
     /// The `contribution compute` pass.
@@ -161,6 +192,7 @@ pub(crate) struct ContributionOwners(Option<Arc<ContributionOwnersInner>>);
 struct ContributionOwnersInner {
     opaque: Option<PassOwners>,
     shadow: Option<PassOwners>,
+    ambient_receiver: Option<PassOwners>,
     secondary_opaque: Option<PassOwners>,
     secondary_shadow: Option<PassOwners>,
     upload: Option<PassOwners>,
@@ -175,19 +207,18 @@ impl ContributionOwners {
         contribution: &dyn crate::contribution::SceneContribution,
         graph: &crate::contribution::EffectGraph,
     ) -> Self {
-        let stages = contribution.draw_stages();
-        let draws_opaque = stages.contains(&crate::contribution::SceneDrawStage::Opaque);
-        // `SceneContext::shadow` calls `draw_main_shadow` on every attached 3D drawing
-        // contribution without checking `draw_stages()` (which defaults to `[Opaque]`).
-        let draws_shadow = !stages.is_empty() || contribution.shadow_bounds().is_some();
+        let non_empty = |owners: PassOwners| (!owners.is_empty()).then_some(owners);
         let secondary = contribution.secondary_views_enabled();
-        let opaque = draws_opaque.then(|| contribution.pass_owners(ContributedPass::Opaque));
-        let shadow = draws_shadow.then(|| contribution.pass_owners(ContributedPass::Shadow));
         Self(Some(Arc::new(ContributionOwnersInner {
-            secondary_opaque: secondary.then(|| opaque.clone()).flatten(),
-            secondary_shadow: secondary.then(|| shadow.clone()).flatten(),
-            opaque,
-            shadow,
+            opaque: non_empty(contribution.pass_owners(ContributedPass::Opaque)),
+            shadow: non_empty(contribution.pass_owners(ContributedPass::Shadow)),
+            ambient_receiver: non_empty(contribution.pass_owners(ContributedPass::AmbientReceiver)),
+            secondary_opaque: secondary
+                .then(|| contribution.pass_owners(ContributedPass::SecondaryOpaque))
+                .and_then(non_empty),
+            secondary_shadow: secondary
+                .then(|| contribution.pass_owners(ContributedPass::SecondaryShadow))
+                .and_then(non_empty),
             upload: Some(contribution.pass_owners(ContributedPass::Upload)),
             compute: Some(contribution.pass_owners(ContributedPass::Compute)),
             effects: (0..graph.passes.len())
@@ -231,31 +262,53 @@ impl ContributionOwners {
         has_inline_sky: bool,
         has_contribution: bool,
     ) -> PassOwners {
-        let mut participants: Option<PassOwners> = None;
-        let mut add = |owners: PassOwners| {
-            participants = Some(match participants.take() {
-                None => owners,
-                Some(existing) => existing.union(&owners),
-            });
-        };
-        if has_synthetic {
-            add(PassOwners::system(RENDERER_SYSTEM));
-        }
-        if role == FusedPassRole::Opaque && has_inline_sky {
-            add(PassOwners::system(SKY_SYSTEM));
-        }
-        if has_contribution && let Some(inner) = self.0.as_deref() {
-            let contrib = match role {
-                FusedPassRole::Opaque | FusedPassRole::AmbientReceiver => inner.opaque.as_ref(),
+        let contrib = if has_contribution {
+            self.0.as_deref().and_then(|inner| match role {
+                FusedPassRole::Opaque => inner.opaque.as_ref(),
                 FusedPassRole::Shadow => inner.shadow.as_ref(),
+                FusedPassRole::AmbientReceiver => inner.ambient_receiver.as_ref(),
                 FusedPassRole::SecondaryOpaque => inner.secondary_opaque.as_ref(),
                 FusedPassRole::SecondaryShadow => inner.secondary_shadow.as_ref(),
-            };
-            if let Some(contrib) = contrib {
-                add(contrib.clone());
-            }
+            })
+        } else {
+            None
+        };
+        Self::combine_fused(role, has_synthetic, has_inline_sky, contrib)
+    }
+
+    /// Resolve a fused pass using a live per-frame contributor owner set (for example shadow
+    /// passes filtered to members whose `shadow_bounds()` is `Some` on this frame).
+    pub(crate) fn resolve_fused_live(
+        role: FusedPassRole,
+        has_synthetic: bool,
+        has_inline_sky: bool,
+        live_contrib: Option<&PassOwners>,
+    ) -> PassOwners {
+        let contrib = live_contrib.filter(|owners| !owners.is_empty());
+        Self::combine_fused(role, has_synthetic, has_inline_sky, contrib)
+    }
+
+    fn combine_fused(
+        role: FusedPassRole,
+        has_synthetic: bool,
+        has_inline_sky: bool,
+        contrib: Option<&PassOwners>,
+    ) -> PassOwners {
+        let mut participants = PassOwners::none();
+        if has_synthetic {
+            participants = participants.union(&PassOwners::system(RENDERER_SYSTEM));
         }
-        participants.unwrap_or_else(|| PassOwners::system(RENDERER_SYSTEM))
+        if role == FusedPassRole::Opaque && has_inline_sky {
+            participants = participants.union(&PassOwners::system(SKY_SYSTEM));
+        }
+        if let Some(contrib) = contrib {
+            participants = participants.union(contrib);
+        }
+        if participants.is_empty() {
+            PassOwners::system(RENDERER_SYSTEM)
+        } else {
+            participants
+        }
     }
 }
 

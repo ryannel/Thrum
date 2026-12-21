@@ -477,6 +477,10 @@ impl SpriteTarget {
                 Ok::<_, RenderError>((output, pass))
             })
             .transpose()?;
+        graph.apply_contribution_owners(
+            &prepared.contribution_owners,
+            crate::timing::ScenePassContext::default(),
+        );
         let float_output = if float {
             let checkpoint = (source == CaptureSource::SceneLinear).then_some((&scene, sprites));
             Some(output_graphs(
@@ -507,10 +511,6 @@ impl SpriteTarget {
         } else {
             tone_pass
         };
-        graph.apply_contribution_owners(
-            &prepared.contribution_owners,
-            crate::timing::ScenePassContext::default(),
-        );
         graph.validate_capabilities(capabilities)?;
         let checkpoint = if !float && source == CaptureSource::SceneLinear {
             &scene

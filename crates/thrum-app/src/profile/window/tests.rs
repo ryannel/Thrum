@@ -465,6 +465,104 @@ fn system_cost_rows_nested_example_and_fused_draw_reconcile_on_mac_and_chrome() 
     }
 }
 
+struct SeamMember {
+    system: &'static str,
+    draws_fused: bool,
+    secondary: bool,
+}
+
+impl thrum_render::contribution::SceneContribution for SeamMember {
+    fn passes(&self) -> thrum_render::contribution::ContributionPasses {
+        thrum_render::contribution::ContributionPasses::default()
+    }
+    fn secondary_views_enabled(&self) -> bool {
+        self.secondary
+    }
+    fn rebuild(
+        &mut self,
+        _surface: &thrum_render::contribution::SceneSurface<'_>,
+    ) -> Result<(), thrum_render::runtime::FrameError> {
+        Ok(())
+    }
+    fn encode_upload(
+        &mut self,
+        _encoder: &mut wgpu::CommandEncoder,
+        _frame: &thrum_render::contribution::ContributionFrame,
+    ) {
+    }
+    fn pass_owners(
+        &self,
+        pass: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        match pass {
+            thrum_render::timing::ContributedPass::Effect(_) if !self.draws_fused => {
+                thrum_render::timing::PassOwners::system(self.system)
+            }
+            _ if self.draws_fused => thrum_render::timing::PassOwners::system(self.system),
+            _ => thrum_render::timing::PassOwners::none(),
+        }
+    }
+}
+
+fn assert_scene_contributions_seam() {
+    use crate::profile::attribute_submission;
+    use thrum_render::contribution::{SceneContribution as _, SceneContributions};
+    use thrum_render::timing::{ContributedPass, PassOwners, TimingCategory};
+
+    let list = SceneContributions::new(vec![
+        Box::new(SeamMember {
+            system: "ground",
+            draws_fused: true,
+            secondary: true,
+        }),
+        Box::new(SeamMember {
+            system: "plants",
+            draws_fused: true,
+            secondary: false,
+        }),
+        Box::new(SeamMember {
+            system: "water",
+            draws_fused: false,
+            secondary: false,
+        }),
+    ]);
+    let opaque_owners = list.pass_owners(ContributedPass::Opaque);
+    let secondary_owners = list.pass_owners(ContributedPass::SecondaryOpaque);
+    let seam_timings = build_timings(
+        10,
+        Some(6.0),
+        vec![
+            recorded_pass(
+                "synthetic forward opaque",
+                TimingCategory::Forward,
+                0.0,
+                2.0,
+                opaque_owners,
+            ),
+            recorded_pass(
+                "secondary 0 opaque",
+                TimingCategory::SecondaryViews,
+                2.0,
+                5.0,
+                secondary_owners,
+            ),
+            recorded_pass(
+                "effect 0: water spectrum",
+                TimingCategory::Effects,
+                5.0,
+                6.0,
+                PassOwners::system("water"),
+            ),
+        ],
+    );
+    let seam_breakdown = attribute_submission(&seam_timings).expect("valid seam attribution");
+    assert_eq!(seam_breakdown.shared_ns(&["ground", "plants"]), 2.0e6);
+    assert_eq!(seam_breakdown.exclusive_ns("ground"), 3.0e6);
+    assert_eq!(seam_breakdown.exclusive_ns("water"), 1.0e6);
+    assert_eq!(seam_breakdown.unassigned_ns, 0.0);
+    assert_eq!(seam_breakdown.uncovered_ns, 0.0);
+}
+
 #[test]
 fn system_cost_rows_lone_fused_draw_adjacent_passes_and_missing_states() {
     use crate::profile::{SystemCostUnavailable, attribute_frame_sample, attribute_submission};
@@ -647,6 +745,11 @@ fn system_cost_rows_lone_fused_draw_adjacent_passes_and_missing_states() {
             .any(|(name, _)| name == "GPU uncovered" || name == "GPU unassigned"),
         "zero-median optional buckets are omitted rather than shown as below timer resolution"
     );
+
+    // End-to-end seam from thrum-render's SceneContributions pass_owners into attribute_submission
+    // (fused ground + plants, opt-out secondary, and effect-only water returning PassOwners::none).
+    assert_scene_contributions_seam();
+
     let mut faulted = sample(6);
     faulted.timing_fault = true;
     assert_eq!(

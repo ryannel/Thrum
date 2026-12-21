@@ -121,8 +121,23 @@ impl EdrTone {
             return Err(RenderError::TargetExtent);
         }
         let (generation, group, draw) = input;
+        let owners = timings.as_ref().and_then(|_| {
+            overlay.map(|_| {
+                crate::timing::PassOwners::of([
+                    crate::timing::INTERFACE_SYSTEM,
+                    crate::timing::RENDERER_SYSTEM,
+                ])
+            })
+        });
         let mut pass = compiled
-            .begin_render(encoder, [Some(output)], None, generation, timings)?
+            .begin_render_with_owners(
+                encoder,
+                [Some(output)],
+                None,
+                generation,
+                timings,
+                owners.as_ref(),
+            )?
             .ok_or(RenderError::GraphPassMismatch)?;
         presenter.set_viewport(&mut pass, binding);
         crate::command_recording::draw_fullscreen(

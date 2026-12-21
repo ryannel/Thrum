@@ -752,27 +752,47 @@ impl SceneContribution for SceneContributions {
     }
     fn pass_owners(&self, pass: crate::timing::ContributedPass) -> crate::timing::PassOwners {
         use crate::timing::{ContributedPass, PassOwners};
-        let union_of = |mut iter: Box<dyn Iterator<Item = PassOwners> + '_>| {
-            let Some(first) = iter.next() else {
-                return PassOwners::unknown();
-            };
-            iter.fold(first, |acc, next| acc.union(&next))
+        let union_of = |iter: Box<dyn Iterator<Item = PassOwners> + '_>| {
+            iter.fold(PassOwners::none(), |acc, next| acc.union(&next))
         };
         match pass {
-            ContributedPass::Opaque => union_of(Box::new(
+            ContributedPass::Opaque | ContributedPass::AmbientReceiver => union_of(Box::new(
+                self.entries.iter().map(|entry| entry.pass_owners(pass)),
+            )),
+            ContributedPass::Shadow => {
+                let any_bounds = self
+                    .entries
+                    .iter()
+                    .any(|entry| entry.shadow_bounds().is_some());
+                union_of(Box::new(
+                    self.entries
+                        .iter()
+                        .filter(move |entry| !any_bounds || entry.shadow_bounds().is_some())
+                        .map(|entry| entry.pass_owners(ContributedPass::Shadow)),
+                ))
+            }
+            ContributedPass::SecondaryOpaque => union_of(Box::new(
                 self.entries
                     .iter()
-                    .filter(|entry| entry.draw_stages().contains(&super::SceneDrawStage::Opaque))
-                    .map(|entry| entry.pass_owners(ContributedPass::Opaque)),
+                    .filter(|entry| entry.secondary_views_enabled())
+                    .map(|entry| entry.pass_owners(ContributedPass::SecondaryOpaque)),
             )),
-            ContributedPass::Shadow => union_of(Box::new(
-                self.entries
+            ContributedPass::SecondaryShadow => {
+                let any_bounds = self
+                    .entries
                     .iter()
-                    .filter(|entry| {
-                        !entry.draw_stages().is_empty() || entry.shadow_bounds().is_some()
-                    })
-                    .map(|entry| entry.pass_owners(ContributedPass::Shadow)),
-            )),
+                    .filter(|entry| entry.secondary_views_enabled())
+                    .any(|entry| entry.shadow_bounds().is_some());
+                union_of(Box::new(
+                    self.entries
+                        .iter()
+                        .filter(move |entry| {
+                            entry.secondary_views_enabled()
+                                && (!any_bounds || entry.shadow_bounds().is_some())
+                        })
+                        .map(|entry| entry.pass_owners(ContributedPass::SecondaryShadow)),
+                ))
+            }
             ContributedPass::Upload => union_of(Box::new(
                 self.entries
                     .iter()

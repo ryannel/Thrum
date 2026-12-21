@@ -786,6 +786,87 @@ fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot
     assert!(timings.collected().is_none());
 }
 
+struct EffectOnlyWater {
+    return_empty_for_fused: bool,
+}
+
+impl crate::contribution::SceneContribution for EffectOnlyWater {
+    fn passes(&self) -> crate::contribution::ContributionPasses {
+        crate::contribution::ContributionPasses::default()
+    }
+    fn rebuild(
+        &mut self,
+        _surface: &crate::contribution::SceneSurface<'_>,
+    ) -> Result<(), crate::runtime::FrameError> {
+        Ok(())
+    }
+    fn encode_upload(
+        &mut self,
+        _encoder: &mut wgpu::CommandEncoder,
+        _frame: &crate::contribution::ContributionFrame,
+    ) {
+    }
+    fn effect_graph(&self) -> crate::contribution::EffectGraph {
+        use crate::contribution::{EffectAccess, EffectCadence, EffectGraph, EffectPass};
+        use crate::graph::{AccessKind, ResourceDescriptor, ResourceScope};
+        EffectGraph {
+            resources: vec![(
+                ResourceDescriptor::Buffer {
+                    bytes: 16,
+                    usage: wgpu::BufferUsages::STORAGE,
+                },
+                ResourceScope::Imported { initialized: true },
+            )],
+            passes: vec![EffectPass {
+                name: "water spectrum".into(),
+                cadence: EffectCadence::EveryFrame,
+                async_eligible: false,
+                accesses: vec![EffectAccess {
+                    resource: 0,
+                    range: 0..16,
+                    kind: AccessKind::StorageWrite,
+                    history: None,
+                    view: None,
+                }],
+            }],
+            ..Default::default()
+        }
+    }
+    fn pass_owners(&self, pass: super::ContributedPass) -> super::PassOwners {
+        match pass {
+            super::ContributedPass::Effect(_) => super::PassOwners::system("water"),
+            _ if self.return_empty_for_fused => super::PassOwners::of::<&str>([]),
+            _ => super::PassOwners::system("water"),
+        }
+    }
+}
+
+struct ShadowCastingGround;
+
+impl crate::contribution::SceneContribution for ShadowCastingGround {
+    fn passes(&self) -> crate::contribution::ContributionPasses {
+        crate::contribution::ContributionPasses::default()
+    }
+    fn rebuild(
+        &mut self,
+        _surface: &crate::contribution::SceneSurface<'_>,
+    ) -> Result<(), crate::runtime::FrameError> {
+        Ok(())
+    }
+    fn encode_upload(
+        &mut self,
+        _encoder: &mut wgpu::CommandEncoder,
+        _frame: &crate::contribution::ContributionFrame,
+    ) {
+    }
+    fn shadow_bounds(&self) -> Option<crate::contribution::ShadowBounds> {
+        crate::contribution::ShadowBounds::new([-1.0; 3], [1.0; 3])
+    }
+    fn pass_owners(&self, _pass: super::ContributedPass) -> super::PassOwners {
+        super::PassOwners::system("ground")
+    }
+}
+
 #[test]
 fn pass_ownership_fused_shadow_horizon_ambient_secondary_and_inline_sky_match_actual_participants()
 {
@@ -952,4 +1033,158 @@ fn pass_ownership_fused_shadow_horizon_ambient_secondary_and_inline_sky_match_ac
             "{key:?} with unknown contributor must be marked unknown"
         );
     }
+
+    assert_mixed_scene_contributions(
+        &default_declared,
+        no_synthetic_no_sky,
+        no_synthetic_with_sky,
+        &gp,
+    );
+}
+
+fn assert_mixed_scene_contributions(
+    default_declared: &super::PassOwners,
+    no_synthetic_no_sky: super::ScenePassContext,
+    no_synthetic_with_sky: super::ScenePassContext,
+    gp: &super::PassOwners,
+) {
+    use super::{ContributionOwners, FusedPassRole, PassOwners, SKY_SYSTEM};
+    use crate::contribution::{
+        EffectGraph, SceneContribution as _, SceneContributions, SceneDrawStage,
+    };
+    use crate::pass_key::{PassKey, SecondaryStage};
+
+    // PassOwners::none() and PassOwners::of([]) are non-participating union identities, distinct
+    // from PassOwners::unknown() / Default.
+    assert!(PassOwners::none().is_empty());
+    assert!(!PassOwners::none().has_unknown());
+    assert_eq!(PassOwners::of::<&str>([]), PassOwners::none());
+    assert!(PassOwners::unknown().has_unknown());
+    assert!(!PassOwners::unknown().is_empty());
+    assert_eq!(
+        PassOwners::system("ground").union(&PassOwners::none()),
+        PassOwners::system("ground")
+    );
+    assert_eq!(
+        PassOwners::none().union(&PassOwners::system("ground")),
+        PassOwners::system("ground")
+    );
+    assert!(
+        PassOwners::system("ground")
+            .union(&PassOwners::unknown())
+            .has_unknown()
+    );
+
+    // Mixed secondary_views_enabled() in SceneContributions excludes opt-out members from
+    // SecondaryOpaque and SecondaryShadow while keeping them in main Opaque and Shadow.
+    let mixed_secondary = SceneContributions::new(vec![
+        Box::new(StubContributor {
+            system: Some("ground"),
+            stages: vec![SceneDrawStage::Opaque],
+            secondary: true,
+        }),
+        Box::new(StubContributor {
+            system: Some("plants"),
+            stages: vec![SceneDrawStage::Opaque],
+            secondary: false,
+        }),
+    ]);
+    let mixed_sec_owners = ContributionOwners::of(&mixed_secondary, &EffectGraph::default());
+    assert_eq!(
+        mixed_sec_owners.resolve(PassKey::Opaque, default_declared, no_synthetic_no_sky),
+        *gp
+    );
+    assert_eq!(
+        mixed_sec_owners.resolve(PassKey::ShadowNear, default_declared, no_synthetic_no_sky),
+        *gp
+    );
+    assert_eq!(
+        mixed_sec_owners.resolve(
+            PassKey::Secondary {
+                view: 0,
+                stage: SecondaryStage::Opaque,
+            },
+            default_declared,
+            no_synthetic_no_sky
+        ),
+        PassOwners::system("ground")
+    );
+    assert_eq!(
+        mixed_sec_owners.resolve(
+            PassKey::Secondary {
+                view: 0,
+                stage: SecondaryStage::Sun(0),
+            },
+            default_declared,
+            no_synthetic_no_sky
+        ),
+        PassOwners::system("ground")
+    );
+
+    // A 3D effect-only contributor (default draw_stages() = [Opaque], shadow_bounds = None)
+    // alongside a geometry contributor is excluded from fused passes when returning
+    // PassOwners::none() / PassOwners::of([]) and from live Shadow passes by shadow_bounds().
+    let composite_clean = SceneContributions::new(vec![
+        Box::new(ShadowCastingGround),
+        Box::new(EffectOnlyWater {
+            return_empty_for_fused: true,
+        }),
+    ]);
+    let composite_graph = composite_clean.effect_graph();
+    let composite_owners = ContributionOwners::of(&composite_clean, &composite_graph);
+    assert_eq!(
+        composite_owners.resolve(PassKey::Opaque, default_declared, no_synthetic_with_sky),
+        PassOwners::of(["ground", SKY_SYSTEM])
+    );
+    assert_eq!(
+        composite_owners.resolve(PassKey::ShadowNear, default_declared, no_synthetic_with_sky),
+        PassOwners::system("ground")
+    );
+    assert_eq!(
+        composite_owners.resolve(
+            PassKey::HorizonHeights,
+            default_declared,
+            no_synthetic_with_sky
+        ),
+        PassOwners::system("ground")
+    );
+    assert_eq!(
+        composite_owners.resolve(
+            PassKey::AmbientReceiver,
+            default_declared,
+            no_synthetic_with_sky
+        ),
+        PassOwners::system("ground")
+    );
+    assert_eq!(
+        composite_owners.resolve(PassKey::Effect(0), default_declared, no_synthetic_with_sky),
+        PassOwners::system("water")
+    );
+
+    // Even if an effect-only contributor returns PassOwners::system("water") for Shadow,
+    // live shadow_bounds() filtering excludes it when ShadowCastingGround provides bounds.
+    let composite_naive_water = SceneContributions::new(vec![
+        Box::new(ShadowCastingGround),
+        Box::new(EffectOnlyWater {
+            return_empty_for_fused: false,
+        }),
+    ]);
+    let live_shadow = composite_naive_water.pass_owners(super::ContributedPass::Shadow);
+    assert_eq!(
+        ContributionOwners::resolve_fused_live(
+            FusedPassRole::Shadow,
+            false,
+            false,
+            Some(&live_shadow)
+        ),
+        PassOwners::system("ground")
+    );
+
+    // Empty SceneContributions does not poison fused passes with unknown.
+    let empty_list = SceneContributions::default();
+    let empty_owners = ContributionOwners::of(&empty_list, &EffectGraph::default());
+    assert_eq!(
+        empty_owners.resolve(PassKey::Opaque, default_declared, no_synthetic_with_sky),
+        PassOwners::system(SKY_SYSTEM)
+    );
 }

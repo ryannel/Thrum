@@ -855,11 +855,18 @@ impl SceneContext<'_> {
             timings => timings,
         };
         let shadow_owners = timings.as_ref().map(|_| {
-            prepared.contribution_owners.resolve_fused(
+            let live_contrib = (contribution.is_some() && contributes).then(|| {
+                self.contribution
+                    .as_deref()
+                    .map_or_else(crate::timing::PassOwners::none, |entry| {
+                        entry.pass_owners(crate::timing::ContributedPass::Shadow)
+                    })
+            });
+            crate::timing::ContributionOwners::resolve_fused_live(
                 crate::timing::FusedPassRole::Shadow,
                 synthetic,
                 false,
-                contribution.is_some() && contributes,
+                live_contrib.as_ref(),
             )
         });
         shadow.encode_cascade(

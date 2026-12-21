@@ -352,11 +352,16 @@ impl SceneContext<'_> {
                 shadow::CasterContribution::Secondary(entry, index, cascade)
             });
         let shadow_owners = self.timings.as_ref().map(|_| {
-            prepared.contribution_owners().resolve_fused(
+            let live_contrib = self
+                .contribution
+                .as_deref()
+                .filter(|entry| entry.secondary_views_enabled())
+                .map(|entry| entry.pass_owners(crate::timing::ContributedPass::SecondaryShadow));
+            crate::timing::ContributionOwners::resolve_fused_live(
                 crate::timing::FusedPassRole::SecondaryShadow,
                 synthetic,
                 false,
-                secondary_contrib.is_some(),
+                live_contrib.as_ref(),
             )
         });
         sun.prepared.encode_cascade(
