@@ -406,6 +406,10 @@ pub(crate) fn build_basin_water() -> Result<(Water, Arc<Mutex<WaterReport>>), St
 }
 
 /// Prepare any WP2 vegetation proving-ground scene mode.
+#[expect(
+    clippy::too_many_lines,
+    reason = "dispatches all WP2 vegetation proving-ground modes"
+)]
 pub(crate) fn prepare(
     source: CookedSource,
     mode: &str,
