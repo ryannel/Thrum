@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The owner's words: \"Trying to get that workflow working as FAST as possible\". Flutter's hot-reload timings and Talos's inner-loop figures are the kind of record meant: each stage named, a spread and not one number, cold apart from warm. Baselines only: no figure here is a target or a pass mark.",
       "items": [
         {
@@ -23,8 +23,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/BENCHMARKS/WP1/wp1-1-cpu-tests.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -33,10 +33,10 @@
           "ask": "Read the driver and `thrum-bench`. Does the driver exercise only the public `thrum` and `thrum mcp` interfaces (running `mac-metal` through `thrum mcp` `start` `offscreen` with no display lease or private build shims), measuring each completed cold, warm and loop row's outer total between the real start action (`thrum new`, completed file save or loop invocation) and the verified submitted `picture`, structured diagnostic reply or playable export, while taking inner promotion spans strictly from the stamps the tool and engine report rather than wrapping internal sub-steps? Is any figure in the record treated as a target, a budget or a pass mark? The second answer must be no.",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BENCHMARKS/WP1/mac-metal/report.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -44,14 +44,26 @@
           "check": "python3 scripts/iteration_bench.py run --target chrome-webgpu --cold-runs 3 --runs 5",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BENCHMARKS/WP1/chrome-webgpu/report.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Mac load sampler always reports zero runnable threads",
+          "item": "WP1.2",
+          "repeat": false
+        },
+        {
+          "name": "Chrome record reports zero runnable threads and no load-unjudged rows",
+          "item": "WP1.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",

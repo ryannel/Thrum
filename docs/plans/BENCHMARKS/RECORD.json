@@ -23,7 +23,44 @@
   "work_packages": {
     "WP1": {
       "definitions": "1038d80ae603557df9e8b3d1f760366d7149a52eccabb97aaa10767dbca9b9fb",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "4e0dde73d66fd16c6b12296f8ac9628575ea5642",
+          "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "fail",
+            "WP1.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Mac load sampler always reports zero runnable threads",
+              "item": "WP1.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome record reports zero runnable threads and no load-unjudged rows",
+              "item": "WP1.3",
+              "repeat": false
+            }
+          ],
+          "summary": "`BENCHMARKS` WP1 fails review on `WP1.2` and `WP1.3`, while `WP1.1` passes. `crates/thrum-bench` cleanly implements and tests the benchmark record schema, non-double-counting stage-partition arithmetic, diagnosis/recovery validation and grouped distribution reporting on the CPU, and `scripts/iteration_bench.py` genuinely exercises the public `thrum` and `thrum mcp` interfaces across cold starts, all five warm edit surfaces and all five surrounding-loop actions on `mac-metal` (`offscreen`) and `chrome-webgpu`. However, `sample_outside_runnable_threads` in `scripts/iteration_bench.py` misparses macOS `/bin/ps -M` output and unconditionally returns `0`, so all 106 recorded rows on `mac-metal` and `chrome-webgpu` report `runnable_threads: 0.0` and `0` `unjudged` observations despite 1-minute OS load averages of `25.3` to `84.6` on this 14-processor Mac.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 7454111,
+            "output": 79947,
+            "turns": 1
+          },
+          "at": "2026-12-21T18:41:38Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Design review 2 of BENCHMARKS at .orchestrate/evidence/BENCHMARKS/design-review.md found review 1's three Must Fix findi",
