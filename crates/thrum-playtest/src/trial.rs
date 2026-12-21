@@ -116,6 +116,11 @@ impl<S, P, M> BatchResults<S, P, M> {
         &self.results
     }
 
+    /// Consume the batch and return all trial results in request order.
+    pub fn into_results(self) -> Vec<TrialResult<S, P, M>> {
+        self.results
+    }
+
     /// Look up the result for a specific scenario regardless of execution order.
     ///
     /// # Errors

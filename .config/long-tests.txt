@@ -63,3 +63,4 @@ thrum-transport features=native,conditioner lib it # Conditioner timing and loss
 
 thrum-engine features=multiplayer,dev lib it
 thrum-sim2d it release # piles::sleep::two_thousand_*: SIM-2D WP12.1 (2), with (8) for the same pile, a pile of 2,000 poured circles that never sleeps as one island, keeps solving contacts once asleep, or steps differently after a rewind; only a pile that size shows it, and the 200- and 120-circle piles in the merge tier prove the behaviour
+helm-course it release # sweep_scale::two_thousand_one_hundred_*: PLAYTEST WP2.3 2,100-trial sweep across three steering settings and 700 distinct seeds exposes runners that truncate at 1,000 trials while smaller merge-tier sweeps prove the statistics and controls

@@ -4486,9 +4486,18 @@ xtask::bin/xtask	touched_builds::tests::touched_package_builds_leave_a_dependant
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_follow_a_declared_edge_to_its_reader	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_run_neither_for_a_change_outside_every_package	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_take_the_whole_workspace_when_unsure_and_in_check_all	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
+thrum-playtest	tests::paired_metric_comparison_ranks_only_when_interval_excludes_zero	cpu	workspace	crates/thrum-playtest/src/lib.rs
 thrum-playtest	tests::runner_rejects_zero_workers_and_empty_program	cpu	workspace	crates/thrum-playtest/src/lib.rs
 thrum-playtest	tests::scenario_keys_are_order_independent_for_parameters	cpu	workspace	crates/thrum-playtest/src/lib.rs
+thrum-playtest	tests::sweep_spec_rejects_empty_or_duplicate_seeds	cpu	workspace	crates/thrum-playtest/src/lib.rs
 thrum-playtest	tests::trial_status_keeps_outcomes_and_infrastructure_failures_apart	cpu	workspace	crates/thrum-playtest/src/lib.rs
+helm-course::it	sweep::controls_read_by_game_match_supplied_plan_across_all_three_settings	cpu	workspace	examples/helm-course/tests/sweep.rs
+helm-course::it	sweep::identical_settings_and_zero_crossing_intervals_report_no_ranking	cpu	workspace	examples/helm-course/tests/sweep.rs
+helm-course::it	sweep::impossible_course_counts_every_run_as_miss_with_zero_settling_pairs	cpu	workspace	examples/helm-course/tests/sweep.rs
+helm-course::it	sweep::mixed_outcomes_table_matches_design_counts_pairs_and_unranked_settling	cpu	workspace	examples/helm-course/tests/sweep.rs
+helm-course::it	sweep::three_steering_values_over_200_seeds_report_distributions_and_comparisons	cpu	workspace	examples/helm-course/tests/sweep.rs
+helm-course::it	sweep_scale::two_thousand_one_hundred_trial_sweep_accounts_for_every_request_and_tick	cpu	ignored:workspace, long:helm-course:it:release	examples/helm-course/tests/sweep_scale.rs
+helm-course::it	sweep_storage::compact_results_stay_within_256_bytes_and_only_selected_runs_keep_full_traces	cpu	workspace	examples/helm-course/tests/sweep_storage.rs
 helm-course::it	trials::changed_start_and_changed_plan_match_direct_game_steps	cpu	workspace	examples/helm-course/tests/trials.rs
 helm-course::it	trials::changing_steering_without_rebuilding_changes_outcome_and_reproduces_digest	cpu	workspace	examples/helm-course/tests/trials.rs
 helm-course::it	trials::earlier_of_game_stop_and_tick_limit_ends_play_in_both_orders	cpu	workspace	examples/helm-course/tests/trials.rs

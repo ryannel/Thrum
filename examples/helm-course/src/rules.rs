@@ -75,6 +75,8 @@ pub struct CourseState {
     pub gust_initialized: bool,
     /// Per-tick acceleration applied during ticks [`GUST_START_TICK`]..=[`GUST_END_TICK`].
     pub gust_accel: Num,
+    /// Steering control value read by [`step_ship`] on the most recent tick.
+    pub last_steer_read: Num,
 }
 
 /// Spawn the course ship at the origin with zero initial velocity.
@@ -125,6 +127,7 @@ pub fn step_ship(
     };
 
     let thrust = pilot.steer * helm.steering * num(BASE_THRUST);
+    state.last_steer_read = *pilot.steer;
     ship.velocity_x = ship.velocity_x * num(DRAG_RETENTION) + thrust + gust;
     at.position.x += ship.velocity_x;
 

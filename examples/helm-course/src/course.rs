@@ -4,7 +4,9 @@ use std::num::NonZeroUsize;
 
 use serde::{Deserialize, Serialize};
 use thrum::prelude::*;
-use thrum_playtest::{Scenario, StopCondition, StopReason, TrialOutcome, TrialRunner};
+use thrum_playtest::{
+    MetricDirection, MetricSpec, Scenario, StopCondition, StopReason, TrialOutcome, TrialRunner,
+};
 
 use crate::{
     game, rule_set_id,
@@ -63,6 +65,90 @@ impl InputPlan {
             ],
         }
     }
+
+    /// Planned steering axis value active on 1-based `tick`.
+    pub fn steer_at_tick(&self, tick: u64) -> f32 {
+        let mut active = 0.0_f32;
+        for event in &self.events {
+            if event.tick <= tick {
+                active = event.steer;
+            }
+        }
+        active
+    }
+}
+
+/// Compact course metrics retained for every trial in sweep storage.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CompactCourseMetrics {
+    /// Positive part of `peak_x - TARGET_X`.
+    #[serde(rename = "o")]
+    pub overshoot: f32,
+    /// First tick of the ten-tick settling streak, if settled.
+    #[serde(rename = "st")]
+    pub settling_tick: Option<u64>,
+    /// Final horizontal position at the end of the trial.
+    #[serde(rename = "x")]
+    pub final_x: f32,
+}
+
+impl From<&CourseMetrics> for CompactCourseMetrics {
+    fn from(metrics: &CourseMetrics) -> Self {
+        Self {
+            overshoot: metrics.overshoot,
+            settling_tick: metrics.settling_tick,
+            final_x: metrics.final_x,
+        }
+    }
+}
+
+/// One per-tick snapshot recorded in a full course trace.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TraceFrame {
+    /// 1-based tick number.
+    pub tick: u64,
+    /// Steering control value read by `step_ship` on this tick.
+    pub steer_read: f32,
+    /// Ship horizontal position after stepping this tick.
+    pub x: f32,
+    /// Ship horizontal velocity after stepping this tick.
+    pub velocity_x: f32,
+    /// Authoritative world digest after stepping this tick.
+    pub digest: u64,
+}
+
+/// Metric name for overshoot in sweep reports.
+pub const OVERSHOOT_METRIC: &str = "overshoot";
+
+/// Metric name for settling time (in ticks) in sweep reports.
+pub const SETTLING_TICK_METRIC: &str = "settling_tick";
+
+/// Metric specifications for helm-course sweep reports.
+pub fn course_metric_specs() -> Vec<MetricSpec<CourseMetrics>> {
+    vec![
+        MetricSpec::new(OVERSHOOT_METRIC, |m: &CourseMetrics| {
+            Some(f64::from(m.overshoot))
+        })
+        .with_direction(MetricDirection::LowerIsBetter),
+        MetricSpec::new(SETTLING_TICK_METRIC, |m: &CourseMetrics| {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "settling ticks in the course fit well within exact f64 integer range"
+            )]
+            m.settling_tick.map(|tick| tick as f64)
+        })
+        .with_direction(MetricDirection::LowerIsBetter),
+    ]
+}
+
+/// Whether a completed course trial missed its settling goal.
+pub const fn goal_missed(metrics: &CourseMetrics) -> bool {
+    !metrics.settled
+}
+
+/// Severity score for selecting the worst missed-goal run (distance from target at stop).
+pub fn miss_severity(metrics: &CourseMetrics) -> f64 {
+    f64::from((metrics.final_x - TARGET_X).abs())
 }
 
 /// Course-defined metrics reported by a completed trial.
@@ -123,6 +209,24 @@ pub fn num_to_f32(value: Num) -> f32 {
 /// # Errors
 /// Returns an SDK error if the game fails to start, apply settings, or step.
 pub fn run_direct(scenario: &CourseScenario) -> Result<TrialOutcome<CourseMetrics>> {
+    let (outcome, _) = run_direct_inner(scenario, false)?;
+    Ok(outcome)
+}
+
+/// Execute one helm-course scenario directly in-process and capture a per-tick [`TraceFrame`] log.
+///
+/// # Errors
+/// Returns an SDK error if the game fails to start, apply settings, or step.
+pub fn run_direct_with_trace(
+    scenario: &CourseScenario,
+) -> Result<(TrialOutcome<CourseMetrics>, Vec<TraceFrame>)> {
+    run_direct_inner(scenario, true)
+}
+
+fn run_direct_inner(
+    scenario: &CourseScenario,
+    record_trace: bool,
+) -> Result<(TrialOutcome<CourseMetrics>, Vec<TraceFrame>)> {
     let mut test_game = game()
         .test_setup()
         .history_ticks(NonZeroUsize::MIN)
@@ -159,6 +263,15 @@ pub fn run_direct(scenario: &CourseScenario) -> Result<TrialOutcome<CourseMetric
     let mut crossed_target_by_tick_12 = scenario.start.x >= TARGET_X;
     let mut stop_reason = StopReason::TickLimit;
     let mut ticks_run = 0_u64;
+    let mut frames = if record_trace {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "trace frame counts are bounded by max_ticks in tests"
+        )]
+        Vec::with_capacity(scenario.stop.max_ticks as usize)
+    } else {
+        Vec::new()
+    };
 
     for tick in 1..=scenario.stop.max_ticks {
         for event in &scenario.input.events {
@@ -177,6 +290,18 @@ pub fn run_direct(scenario: &CourseScenario) -> Result<TrialOutcome<CourseMetric
             crossed_target_by_tick_12 = true;
         }
 
+        if record_trace {
+            let velocity_x = num_to_f32(test_game.get::<Ship>(ship_entity)?.velocity_x);
+            let steer_read = num_to_f32(test_game.resource::<CourseState>()?.last_steer_read);
+            frames.push(TraceFrame {
+                tick,
+                steer_read,
+                x,
+                velocity_x,
+                digest: test_game.digest(),
+            });
+        }
+
         if scenario.stop.stop_on_game_condition && test_game.resource::<CourseState>()?.settled {
             stop_reason = StopReason::GameStop;
             break;
@@ -190,21 +315,24 @@ pub fn run_direct(scenario: &CourseScenario) -> Result<TrialOutcome<CourseMetric
     let gust_accel = num_to_f32(state.gust_accel);
     let digest = test_game.digest();
 
-    Ok(TrialOutcome {
-        digest,
-        ticks_run,
-        stop_reason,
-        metrics: CourseMetrics {
-            final_x,
-            peak_x,
-            overshoot,
-            settling_tick: state.settling_tick,
-            settled: state.settled,
-            gust_accel,
-            x_at_tick_6,
-            crossed_target_by_tick_12,
+    Ok((
+        TrialOutcome {
+            digest,
+            ticks_run,
+            stop_reason,
+            metrics: CourseMetrics {
+                final_x,
+                peak_x,
+                overshoot,
+                settling_tick: state.settling_tick,
+                settled: state.settled,
+                gust_accel,
+                x_at_tick_6,
+                crossed_target_by_tick_12,
+            },
         },
-    })
+        frames,
+    ))
 }
 
 /// [`TrialRunner`] implementation for the helm-course headless worker process.

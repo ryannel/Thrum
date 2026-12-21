@@ -62,7 +62,7 @@
     {
       "id": "WP2",
       "name": "Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A report an engineer would trust from an A/B test: paired samples, the size of the difference with its uncertainty and the method named, the sample count, and failures shown and not hidden. The designer judges fun. The report never does.",
       "items": [
         {
@@ -84,8 +84,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAYTEST/WP2/wp2-1-sweep.txt",
           "verdict": "",
           "review": ""
         },
@@ -107,8 +107,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAYTEST/WP2/wp2-2-storage.txt",
           "verdict": "",
           "review": ""
         },
@@ -131,8 +131,8 @@
             "rust-toolchain.toml",
             ".config/long-tests.txt"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAYTEST/WP2/wp2-3-scale.txt",
           "verdict": "",
           "review": ""
         }
