@@ -83,7 +83,23 @@ pub(super) fn shape_sheet() -> EmbeddedSheet {
     }
 }
 
-pub(super) fn push_drawn_shape(
+pub(super) fn push_drawn_shapes(
+    rows: &mut Vec<SpriteRow>,
+    shapes: &[crate::DrawnShape],
+    camera: Camera2d,
+    extent: [f32; 2],
+    density: f32,
+) {
+    if shapes.is_empty() {
+        return;
+    }
+    let view = crate::frame::shape::ShapeView::from_camera(camera, Some(extent));
+    for shape in shapes {
+        push_drawn_shape(rows, shape, camera, extent, density, view);
+    }
+}
+
+fn push_drawn_shape(
     rows: &mut Vec<SpriteRow>,
     shape: &crate::DrawnShape,
     camera: Camera2d,
@@ -148,8 +164,8 @@ pub(super) fn push_drawn_shape(
         let ux = dx / len;
         let uy = dy / len;
         let shift = 0.5 * (ext_end - ext_start);
-        let mid_x = 0.5 * (a[0] + b[0]) + ux * shift;
-        let mid_y = 0.5 * (a[1] + b[1]) + uy * shift;
+        let mid_x = f32::midpoint(a[0], b[0]) + ux * shift;
+        let mid_y = f32::midpoint(a[1], b[1]) + uy * shift;
         let total = len + ext_start + ext_end;
         rows.push(base(
             FRAME_PIXEL,

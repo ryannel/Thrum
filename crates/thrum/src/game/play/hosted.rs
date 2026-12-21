@@ -35,7 +35,7 @@ use crate::{
 };
 
 mod shapes;
-use shapes::{push_drawn_shape, shape_row, shape_sheet};
+use shapes::{push_drawn_shapes, shape_row, shape_sheet};
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::time::Instant;
@@ -2219,39 +2219,8 @@ impl Source {
         }
         self.dropped_drawn +=
             u64::from(looks.dropped_sprites) + u64::from(looks.shapes.dropped_total());
-        // Sprites that are no entity are frame rows of the one sprite draw.
-        for drawn in &looks.sprites {
-            let Some(frame) = self.assets.catalog.frames.get(&drawn.asset.id) else {
-                continue;
-            };
-            let position = [drawn.position.x.float(), drawn.position.y.float()].map(f64::from);
-            if let Some(mut row) = self.assets.frame(frame, position) {
-                let mirror = |flip: bool| if flip { -1.0 } else { 1.0 };
-                row.rotation = drawn.turn;
-                row.scale = [
-                    drawn.scale[0] * mirror(drawn.flip[0]),
-                    drawn.scale[1] * mirror(drawn.flip[1]),
-                ];
-                row.tint = drawn.shown_tint().0.map(crate::Num::float);
-                row.layer = drawn.layer;
-                row.unlit = if drawn.unlit { 1.0 } else { 0.0 };
-                row.additive = drawn.glow;
-                rows.push(row);
-            }
-        }
-        if !looks.shapes.settled.is_empty() {
-            let shape_view = crate::frame::shape::ShapeView::from_camera(camera, Some(extent));
-            for shape in &looks.shapes.settled {
-                push_drawn_shape(&mut rows, shape, camera, extent, density, shape_view);
-            }
-        }
-        for burst in &looks.bursts {
-            let (center, size) = burst.quad();
-            rows.push(SpriteRow {
-                unlit: if burst.unlit { 1.0 } else { 0.0 },
-                ..rectangle(center, size, burst.color, 2)
-            });
-        }
+        push_drawn_sprites(&self.assets, &looks, &mut rows);
+        push_drawn_shapes(&mut rows, &looks.shapes.settled, camera, extent, density);
         let mut lights = std::mem::take(&mut self.lights);
         let ambient = picture_lights(&looks.lights, &mut lights);
         Ok(Picture {
@@ -2266,6 +2235,40 @@ impl Source {
             clocks: game.screen.shader_clocks,
             shader_values: shader_inputs::fill(&game, &mut self.shader_values),
         })
+    }
+}
+
+/// Append frame rows for drawn sprites and bursts of this picture.
+fn push_drawn_sprites(
+    assets: &AssetReader,
+    looks: &crate::frame::look::Looks,
+    rows: &mut Vec<SpriteRow>,
+) {
+    for drawn in &looks.sprites {
+        let Some(frame) = assets.catalog.frames.get(&drawn.asset.id) else {
+            continue;
+        };
+        let position = [drawn.position.x.float(), drawn.position.y.float()].map(f64::from);
+        if let Some(mut row) = assets.frame(frame, position) {
+            let mirror = |flip: bool| if flip { -1.0 } else { 1.0 };
+            row.rotation = drawn.turn;
+            row.scale = [
+                drawn.scale[0] * mirror(drawn.flip[0]),
+                drawn.scale[1] * mirror(drawn.flip[1]),
+            ];
+            row.tint = drawn.shown_tint().0.map(crate::Num::float);
+            row.layer = drawn.layer;
+            row.unlit = if drawn.unlit { 1.0 } else { 0.0 };
+            row.additive = drawn.glow;
+            rows.push(row);
+        }
+    }
+    for burst in &looks.bursts {
+        let (center, size) = burst.quad();
+        rows.push(SpriteRow {
+            unlit: if burst.unlit { 1.0 } else { 0.0 },
+            ..rectangle(center, size, burst.color, 2)
+        });
     }
 }
 

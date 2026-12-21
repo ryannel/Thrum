@@ -259,7 +259,7 @@ impl PendingShape {
                 let max_y = rect.min.y.float().max(rect.max.y.float());
                 (
                     DrawnShapeKind::Rect,
-                    vec2((min_x + max_x) * 0.5, (min_y + max_y) * 0.5),
+                    vec2(f32::midpoint(min_x, max_x), f32::midpoint(min_y, max_y)),
                     vec2(max_x - min_x, max_y - min_y),
                 )
             }
