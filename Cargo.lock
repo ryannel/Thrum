@@ -3833,6 +3833,18 @@ name = "thrum-fixtures"
 version = "0.1.0"
 
 [[package]]
+name = "thrum-lightbake"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "libc",
+ "serde",
+ "serde_json",
+ "thrum-asset",
+ "thrum-test-support",
+]
+
+[[package]]
 name = "thrum-lighthouse"
 version = "0.1.0"
 dependencies = [

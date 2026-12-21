@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "CONTENT-LOOP:WP12"
       ],
@@ -26,8 +26,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP1/wp1-1-job-tests.txt",
           "verdict": "",
           "review": ""
         },
@@ -37,8 +37,8 @@
           "check": "python3 scripts/bake_isolation.py foreground --target mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP1/isolation-report.json",
           "verdict": "",
           "review": ""
         },
@@ -48,8 +48,8 @@
           "check": "test \"$(cargo tree --locked --offline --workspace -i thrum-lightbake -e normal,build --prefix none | sort -u | wc -l | tr -d ' ')\" = 1",
           "ask": "Trace the job service and its callers through build, cook, start, edit, save, reload, play, test, export, capture, headless run and shutdown, including requester exit. Require yes throughout. 1. Without a request, do these paths skip bake startup, input scans and status reads? 2. With a job queued, running, stalled or cancelling, can each path and the next agent command proceed without waiting for status, product publication, cancellation or worker exit? Reject even a bounded poll, sleep or timeout before fallback, a lock shared with the worker or a foreground read from its pipe. 3. Does publication expose each complete product in one atomic step only in the separate bake store?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP1/wp1-3-isolation-trace.md",
           "verdict": "",
           "review": ""
         }

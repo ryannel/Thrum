@@ -4492,3 +4492,10 @@ thrum-bench::it	record::report_groups_distributions_separately_and_marks_unjudge
 thrum-bench::it	record::stage_partition_handles_overlap_gaps_and_not_measured_reasons	cpu	workspace	crates/thrum-bench/tests/record.rs
 thrum-bench::it	record::surrounding_loop_rows_are_distinct_and_validate_diagnosis_and_recovery	cpu	workspace	crates/thrum-bench/tests/record.rs
 water-scene	floating::draw::landscape::mesh::stones::tests::shore_stones_share_their_clearance_and_worn_contours	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/stones.rs
+thrum-lightbake::it	job::crashed_worker_reports_failure_with_exit_and_exposes_no_product	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::five_requests_while_running_leave_one_running_and_one_pending_newest	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::request_returns_reference_immediately_without_waiting_for_worker	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::scratch_allowance_exhaustion_fails_with_reason_and_bounds_scratch_size	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::stalled_worker_reports_heartbeat_age_and_cancel_removes_worker_within_five_seconds	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::superseded_revision_is_not_published_as_current_and_refused_at_activation	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::worker_reads_snapshot_bytes_after_source_files_are_edited	cpu	workspace	crates/thrum-lightbake/tests/job.rs
