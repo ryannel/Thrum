@@ -1,4 +1,5 @@
 """Exercise the review loop without a graphics device."""
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import hashlib
 import json
@@ -8,7 +9,7 @@ import unittest
 
 from capture_weather import walk_controls
 from visual_battery import comparison, digest, player, schedule
-from visual_findings import rank, report
+from visual_findings import rank, report, shared_report
 
 
 def observation(key, impact=4, view='crossing/metal', tick=60):
@@ -71,6 +72,42 @@ class Review(unittest.TestCase):
             self.assertIn('## Remaining findings', (path / 'findings.md').read_text())
             rows = json.loads((path / 'ranked.json').read_text())['findings']
             self.assertEqual([r['key'] for r in rows], list('dcba'))
+
+    def test_shared_reproduction_history_survives_parallel_updates_and_retries(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            first, second = path / '01', path / '02'
+            history = path / 'FINDINGS.md'
+            for folder in (first, second):
+                folder.mkdir()
+                run = self.run_data | {'round': folder.name}
+                player(folder, run, None)
+                review = self.review('A', observation('mist')) | {'round': folder.name}
+                (folder / 'review-a.json').write_text(json.dumps(review))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                list(pool.map(shared_report, (first, second)))
+            extra = self.review('B-1', observation('fog', 2)) | {'round': '01'}
+            (first / 'review-b.json').write_text(json.dumps(extra))
+            (first / 'aliases.json').write_text(json.dumps({'fog': 'mist'}))
+            shared_report(first)
+            saved = history.read_text()
+            self.assertEqual(saved.count('01/watch.html#crossing/metal/60'), 2)
+            self.assertEqual(saved.count('02/watch.html#crossing/metal/60'), 1)
+            self.assertIn('Impact 3/5 · 2 reviewers', saved)
+            self.assertIn('crossing.pair.broken', saved)
+            self.assertIn('A visible defect.', saved)
+            self.assertIn('A testable outcome.', saved)
+            shared_report(first)
+            self.assertEqual(history.read_text(), saved)
+            (first / 'review-b.json').unlink()
+            with self.assertRaisesRegex(ValueError, 'missing reviews'):
+                shared_report(first)
+            self.assertEqual(history.read_text(), saved)
+            (first / 'review-a.json').write_text((second / 'review-a.json').read_text())
+            (first / 'round.json').write_text((second / 'round.json').read_text())
+            with self.assertRaisesRegex(ValueError, 'fresh directory'):
+                shared_report(first)
+            self.assertEqual(history.read_text(), saved)
 
     def test_previous_round_requires_matched_clocks_and_movies(self):
         with tempfile.TemporaryDirectory() as temp:

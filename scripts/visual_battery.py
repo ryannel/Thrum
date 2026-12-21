@@ -162,7 +162,9 @@ def main():
     build.add_argument('--previous', type=Path)
     rank = modes.add_parser('rank')
     rank.add_argument('output', type=Path)
-    rank.add_argument('reviews', type=Path, nargs='+')
+    rank.add_argument('reviews', type=Path, nargs='*')
+    rank.add_argument('--shared', action='store_true',
+                      help='rank every review-*.json in this round and update the shared FINDINGS.md')
     rank.add_argument('--aliases', type=Path, help='JSON map of equivalent issue keys to one name')
     args = parser.parse_args()
     if args.mode == 'list':
@@ -174,9 +176,16 @@ def main():
         old = comparison(data, args.previous, args.output) if args.previous else None
         player(args.output, data, old)
     else:
-        from visual_findings import report
-        report(args.output, [read(p) for p in args.reviews],
-               read(args.aliases) if args.aliases else {})
+        from visual_findings import report, shared_report
+        if args.shared:
+            if args.reviews:
+                parser.error('save review-*.json in the round directory before using --shared')
+            shared_report(args.output.resolve(), args.aliases)
+        elif args.reviews:
+            report(args.output, [read(p) for p in args.reviews],
+                   read(args.aliases) if args.aliases else {})
+        else:
+            parser.error('choose --shared or supply review files')
 
 
 if __name__ == '__main__':

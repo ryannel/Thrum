@@ -449,12 +449,25 @@ must watch every scene on at least one device. An empty list is valid.
 5 breaks the illusion, 4 immediately distracts, 3 is obvious on replay,
 2 is a local distraction and 1 takes close inspection. Describe the visible symptom.
 Separate a suspected cause from the observation. Group synonyms after review with
-an optional JSON dictionary such as `{"second-name":"first-name"}` passed as
-`--aliases file.json`. Keep unrelated problems separate.
+an optional JSON dictionary such as `{"second-name":"first-name"}` saved as
+`aliases.json` in the round directory. Keep unrelated problems separate.
 
 ```sh
-python3 scripts/visual_battery.py rank "$out" "$out"/review-*.json
+python3 scripts/visual_battery.py rank "$out" --shared
 ```
+
+Every reviewer runs this command after saving a complete `review-<agent>.json`
+with a distinct name in the same round directory. It combines all the round's
+reviews under a lock and updates one [shared findings file](../.orchestrate/evidence/CLOUDS/visual-rounds/FINDINGS.md)
+in the parent directory. All worktrees use the common Git directory shown above.
+Keep the ballots and aliases. The command replaces only that round's section, so
+repeating it adds no votes and older rounds stay separate. Use the command to
+update the file. Hand edits within the section will be replaced.
+
+Each entry links to the recorded moment and gives the route, backend, elapsed
+time, tick, observed behaviour and visible recheck. To reproduce a finding, open
+the link, loop two seconds at 1× and press B to check the other backend. The round
+heading gives the revision and capture settings to recreate a retired recording.
 
 Open `ranked.html` to jump from each finding to its evidence. Give fresh reviewers
 only `watch.html` until they export. Use `findings.md` for direct links and

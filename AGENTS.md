@@ -51,6 +51,25 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
 - Local commits are verified checkpoints. The owner authorises pushing verified checkpoints to `main`, as
   ORCHESTRATE.md's `Merge` line says. Don't publish or deploy anything else without authorisation.
 
+## Walk the visual test battery
+
+When asked to “walk the test battery” or rank visual issues, follow the
+[visual battery procedure](docs/CAPTURE.md#visual-battery). Use the requested round or the latest complete
+one in `.orchestrate/evidence/CLOUDS/visual-rounds/` ([round 01 player](.orchestrate/evidence/CLOUDS/visual-rounds/01/watch.html)).
+In a worktree without the evidence link, use `$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/`.
+Report the recorded revision. If the requested build has no matching round, capture both backends in a fresh directory.
+
+1. Open `watch.html` before reading findings. Watch all six scenes independently at 1×. Check suspected defects
+   at the same tick on Metal and Chrome WebGPU. Save a unique `review-<agent>.json` in the round directory
+   with the scene, backend, tick, impact (1–5), visible symptom and expected result.
+2. With `out` set to that directory, run `python3 scripts/visual_battery.py rank "$out" --shared` to contribute
+   to the [shared findings and reproduction steps](.orchestrate/evidence/CLOUDS/visual-rounds/FINDINGS.md).
+   Group synonyms after independent review and rerank. Priority follows median visual impact, independent
+   reviewer count, then scenes affected.
+3. Replay the top three in `ranked.html`. Report each with a timestamped evidence link, affected backends and
+   a visible test for success. For a ranking request, stop there. When asked to fix them, capture a new round,
+   compare the same moments with `--previous`, then walk the full battery again and rerank.
+
 ## Engine rules
 
 - [C4 contracts](docs/design/CONTRACTS.md) own shared invariants. Resolve changes with producers and consumers before

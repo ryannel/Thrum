@@ -1,6 +1,10 @@
 """Combine independent observations of the exact same submitted movies."""
 from collections import defaultdict
 import html
+import os
+from pathlib import Path
+import tempfile
+from urllib.parse import quote
 import json
 import re
 from statistics import median
@@ -62,31 +66,100 @@ def count(n, noun):
     return f"{n} {noun}" + ("" if n == 1 else "s")
 
 
-def report(root, reviews, aliases):
+def evidence_lines(data, result, prefix=''):
+    level = '###' if prefix else '##'
+    routes = {s['id']: s['passage'] for s in data['shots']}
+    lines = [level + ' Next three', '']
+    for index, item in enumerate(result['findings']):
+        if index == 3:
+            lines += [level + ' Remaining findings', '']
+        lines += [f"{level}# {index+1}. {item['key'].replace('-', ' ').capitalize()}",
+                  f"Impact {item['impact']:g}/5 · {count(item['reviewers'], 'reviewer')} · {count(item['scenes'], 'scene')}", '']
+        for row in item['evidence']:
+            view, tick = row['view'], row['tick']
+            route = routes[view.split('/')[0]]
+            lines += [f"- [{view} · {tick/60:.2f} s · tick {tick}]({prefix}watch.html#{view}/{tick}) "
+                      f"on `{route}` · {plain(row['reviewer'])} · {row['impact']}/5",
+                      f"  {plain(row['seen'])} **Recheck** — {plain(row['expect'])}"]
+        lines.append('')
+    if not result['findings']:
+        lines.append('No defects reported.')
+    return lines
+
+
+def report(root, reviews, aliases, *, shared=False):
     data = json.loads((root / 'round.json').read_text())
     result = rank(data, reviews, aliases)
     lines = ['# Visual review', '', f"Engine `{data['commit'][:9]}` · {count(len(reviews), 'reviewer')}",
              '', 'Median impact first, then independent reviewers, then distinct scenes.',
-             '', '## Next three', '']
-    for index, item in enumerate(result['findings']):
-        if index == 3:
-            lines += ['## Remaining findings', '']
-        lines += [f"### {index+1}. {item['key'].replace('-', ' ').capitalize()}",
-                  f"Impact {item['impact']}/5 · {count(item['reviewers'], 'reviewer')} · {count(item['scenes'], 'scene')}", '']
-        for row in item['evidence']:
-            view, tick = row['view'], row['tick']
-            lines += [f"- [{view} · {tick/60:.2f} s](watch.html#{view}/{tick}) "
-                      f"{plain(row['seen'])} {plain(row['expect'])} ({plain(row['reviewer'])})"]
-        lines.append('')
-    if not result['findings']:
-        lines.append('No defects reported.')
-    (root / 'findings.md').write_text('\n'.join(lines) + '\n')
-    (root / 'ranked.json').write_text(json.dumps(result, indent=2) + '\n')
+             '']
+    lines += evidence_lines(data, result)
     # A separate copy of the interface leaves the blind player uncontaminated.
     page = (root / 'watch.html').read_text()
     marker = 'const ranking=/*FINDINGS*/null;'
     encoded = json.dumps(result).replace('<', r'\u003c')
     if marker not in page:
         raise ValueError('rebuild the review player before ranking this round')
+    if shared:
+        update_history(root, data, result)
+    (root / 'findings.md').write_text('\n'.join(lines) + '\n')
+    (root / 'ranked.json').write_text(json.dumps(result, indent=2) + '\n')
     (root / 'ranked.html').write_text(page.replace(marker, 'const ranking=' + encoded + ';', 1))
     print(root / 'ranked.html')
+
+
+def shared_report(root, aliases=None):
+    """Discover ballots under the lock so two reviewers cannot publish stale subsets."""
+    with (root.parent / '.findings.lock').open('a+b') as lock:
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        reviews = [json.loads(p.read_bytes()) for p in sorted(root.glob('review-*.json'))]
+        if not reviews:
+            raise ValueError(f'no review-*.json in {root}')
+        mapping = aliases or root / 'aliases.json'
+        keys = json.loads(mapping.read_bytes()) if aliases or mapping.exists() else {}
+        report(root, reviews, keys, shared=True)
+
+
+def update_history(root, data, result):
+    """Replace just this round. Older rounds survive retirement of their recordings."""
+    path = root.parent / 'FINDINGS.md'
+    history = path.read_text(encoding='utf-8') if path.exists() else (
+        '# Visual battery findings\n\n'
+        'Each round ranks independent reviews of the same recordings. Follow a time link '
+        'and loop two seconds to reproduce the symptom. B switches backend at the same tick.\n\n'
+        'Contribute through `rank --shared`. Keep review files in the round directory.\n\n')
+    name = quote(root.name, safe='')
+    start = f'<!-- round {name} -->\n'
+    end = f'<!-- end {name} -->\n'
+    before, found, rest = history.partition(start)
+    if found:
+        prior, closed, after = rest.partition(end)
+        if not closed or start in after or start in prior:
+            raise ValueError(f'check round markers in {path}')
+        previous = json.loads(prior.splitlines()[0].removeprefix('<!-- ').removesuffix(' -->'))
+        if previous['round'] != data['round']:
+            raise ValueError('use a fresh directory for a different round')
+        if set(previous['reviewers']) - result['coverage'].keys():
+            raise ValueError('restore missing reviews before updating this round')
+    else:
+        after = ''
+    # Keep the review guard out of rendered prose. Escape user text in the comment.
+    guard = json.dumps(dict(round=data['round'], reviewers=sorted(result['coverage'])))
+    guard = guard.replace('-', r'\u002d').replace('<', r'\u003c').replace('>', r'\u003e')
+    width, height = data['extent']
+    section = [f'<!-- {guard} -->', f"## [Round {plain(root.name)}]({name}/ranked.html)", '',
+               f"`{data['commit']}` · {data['quality']} · {width} × {height} · {data['fps']} fps · "
+               f"{count(len(result['coverage']), 'reviewer')}", '']
+    section += evidence_lines(data, result, name + '/')
+    text = before + start + '\n'.join(section) + '\n' + end + after
+    with tempfile.TemporaryDirectory(dir=root.parent) as temp:
+        draft = Path(temp) / path.name
+        draft.write_text(text, encoding='utf-8')
+        draft.replace(path)
+    print(path)
