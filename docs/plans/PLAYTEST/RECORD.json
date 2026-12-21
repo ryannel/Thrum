@@ -26,7 +26,31 @@
   "work_packages": {
     "WP1": {
       "definitions": "ad4cd87dcdfa23109bfba143d398e3bc27c8de08dfc46ee2b7fefc34053ede25",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "5e0d395f8d378ffb7d5fc92d037bbc54ae0c8292",
+          "review": ".orchestrate/evidence/PLAYTEST/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass"
+          },
+          "summary": "WP1 passes. `thrum-playtest` runs game-agnostic scenarios across isolated headless worker processes with deterministic per-seed digests and metrics independent of scenario order and worker count, keeping never-settled outcomes strictly apart from worker crashes and timeouts. `examples/helm-course` meets the portable rules profile, matches hand calculations and direct `TestGame` stepping across changed starts, changed action plans, stop-condition orderings and runtime steering overrides, and its worker build excludes every renderer, GPU, audio-device and network-host dependency.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 5706032,
+            "output": 81101,
+            "turns": 1
+          },
+          "at": "2026-12-21T17:41:12Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLAYTEST at .orchestrate/evidence/PLAYTEST/design-review.md asked for changes, with its 3 Must Fix ",
@@ -57,6 +81,13 @@
           "output": 109557,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5e0d395f8d378ffb7d5fc92d037bbc54ae0c8292",
+        "review": ".orchestrate/evidence/PLAYTEST/WP1-review.md",
+        "checked": "6950039a554dd6a9f904c4bc0386acd24eb9a05c",
+        "at": "2026-12-21T17:41:12Z"
       }
     },
     "WP2": {

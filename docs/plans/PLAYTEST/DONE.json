@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A course with wind is flown many times with no window, in any order and on any number of workers, and each seed gives the same result",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "A trial is as repeatable as a unit test and as cheap as one: the game's rules, a seed and nothing else. Unity's and Unreal's automated playtest farms run whole clients; this runs the rules profile, so every result is exact and can be opened later tick for tick.",
       "items": [
         {
@@ -28,8 +28,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAYTEST/WP1/wp1-1-trials.txt",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLAYTEST/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -52,8 +52,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAYTEST/WP1/wp1-2-tree.txt",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLAYTEST/WP1-review.md"
         }
       ],
       "failed_reviews": 0,
