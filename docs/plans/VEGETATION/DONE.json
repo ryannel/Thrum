@@ -402,7 +402,7 @@
     {
       "id": "WP12",
       "name": "Authored materials appear on solid and cutout plants",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -425,15 +425,15 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP12/verify.py (record/record.json, fixed-pairs.json, cost.json at f51ef8802)",
           "check": "python3 .orchestrate/evidence/VEGETATION/WP12/verify.py",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP12-review.md"
         },
         {
           "id": "WP12.2",
           "statement": "Authored materials appear on solid and cutout plants on mac-metal.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP12/inspection.md (mac-metal/{fixed-default,fixed-dark,fixed-height,fixed-default-12.2,fixed-rough}.png, turn-{default,tint}.mp4)",
+          "builder_result": "open",
+          "evidence": "",
           "inspect": "On mac-metal, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do solid and cutout draws match the rigid colour and highlight changes together in both views? 3. In the height comparison, does each card darken only below the same world height as the rigid card, including in the mirror? 4. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP12-review.md"
@@ -442,34 +442,26 @@
           "id": "WP12.3",
           "statement": "Authored materials appear on solid and cutout plants on chrome-webgpu.",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP12/inspection.md (chrome-webgpu/{fixed-default,fixed-dark,fixed-height,fixed-default-12.2,fixed-rough}.png, turn-{default,tint}.mp4)",
+          "builder_result": "open",
+          "evidence": "",
           "inspect": "On chrome-webgpu, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do solid and cutout draws match the rigid colour and highlight changes together in both views? 3. In the height comparison, does each card darken only below the same world height as the rigid card, including in the mirror? 4. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP12-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Fixed-pair checks pass when Chrome foliage ignores hooks and skip roughness and triangle height agreement",
-          "item": "WP12.1",
-          "repeat": false
-        },
-        {
-          "name": "Cost record omits Chrome compile cost, reads Mac wall time and post-hoc load, and leaves foliage timings ungated",
-          "item": "WP12.1",
-          "repeat": false
-        },
-        {
-          "name": "Proving-ground cards face away from the Sun and cast no moving shadow onto the receiver pad on mac-metal",
+          "name": "Ferns and grass beside the camera at the end of the windy turn read as loose floating pieces on mac-metal",
           "item": "WP12.2",
+          "different": "The earlier defect was the comparison cards' Sun direction and missing moving pad shadow, which is fixed. This one is the stand's own fern and grass plants coming apart in the foreground of the new camera turn.",
           "repeat": false
         },
         {
-          "name": "Proving-ground cards face away from the Sun and cast no moving shadow onto the receiver pad on chrome-webgpu",
+          "name": "Ferns and grass beside the camera at the end of the windy turn read as loose floating pieces on chrome-webgpu",
           "item": "WP12.3",
+          "different": "The earlier defect was the comparison cards' Sun direction and missing moving pad shadow, which is fixed. This one is the stand's own fern and grass plants coming apart in the foreground of the new camera turn.",
           "repeat": false
         }
       ]
