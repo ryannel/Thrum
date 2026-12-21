@@ -443,6 +443,9 @@ impl TestGame {
                 .finish(state, &page, &music, surroundings);
         }
         self.gather_lights(&page, alpha);
+        if !self.hosted {
+            self.gather_sprite_poses(&page, alpha);
+        }
         let saves = std::mem::take(self.screen.save_requests.get_mut());
         self.save_committed_requests(saves);
         #[cfg(feature = "multiplayer")]
@@ -930,6 +933,35 @@ impl TestScreen<'_> {
         Some(self.0.screen.looks.borrow().sprite_look(entity, &sprite))
     }
 
+    /// Read the world place, turn and scale an entity's sprite or 2D shape was drawn at in
+    /// the last picture, after prediction and any turn or offset added by a frame function.
+    /// `None` before a picture is drawn, or when the entity has no visible sprite or shape.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room")
+    ///     .scene(|scene: &mut Scene| {
+    ///         scene.camera(Camera2d::exactly(20.0, 10.0));
+    ///     })
+    ///     .test()
+    ///     .unwrap();
+    /// let hero = game
+    ///     .spawn((Transform2d::at(2, 3), Sprite::named("hero/idle")))
+    ///     .unwrap();
+    /// game.step().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().sprite_pose(hero).unwrap().position, [2.0, 3.0]);
+    /// ```
+    pub fn sprite_pose(&self, entity: crate::Entity) -> Option<crate::Pose2d> {
+        self.0
+            .screen
+            .looks
+            .borrow()
+            .entity_poses
+            .get(&entity)
+            .copied()
+    }
+
     /// Read the sprites drawn with no entity that the last picture shows, in the order
     /// they were drawn.
     ///
@@ -1381,6 +1413,78 @@ impl TestGame {
                 eprintln!("{message}");
             }
             screen.diagnostics.push(message);
+        }
+    }
+
+    fn gather_sprite_poses(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
+        let state = &self.authority.state;
+        let screen = &mut self.screen;
+        #[cfg(feature = "multiplayer")]
+        let prediction = &screen.prediction;
+        let looks = screen.looks.get_mut();
+        looks.entity_poses.clear();
+        for slot in 0..u32::try_from(page.slot_capacity()).unwrap_or(u32::MAX) {
+            let Some(handle) = page.handle(slot) else {
+                continue;
+            };
+            let Some(stable) = page.stable_id(slot) else {
+                continue;
+            };
+            let entity = crate::Entity(stable.0);
+            if state.tree.is_disabled(entity) {
+                continue;
+            }
+            let has_sprite = page.component::<crate::data::Stored<crate::Sprite>>(handle).is_some();
+            let has_shape = page.component::<crate::data::Stored<crate::Shape2d>>(handle).is_some();
+            if !has_sprite && !has_shape {
+                continue;
+            }
+            let Some(at) = page.component::<crate::data::Stored<crate::Transform2d>>(handle) else {
+                continue;
+            };
+            let previous = if state.cuts.contains(&entity) {
+                None
+            } else {
+                page.previous_component::<crate::data::Stored<crate::Transform2d>>(handle)
+                    .map(|at| at.0)
+            };
+            let mut pose = {
+                #[cfg(feature = "multiplayer")]
+                {
+                    prediction.pose2d(entity).unwrap_or_else(|| {
+                        crate::Pose2d::sample(
+                            at.0,
+                            previous,
+                            alpha,
+                            state.cuts.contains(&entity),
+                            false,
+                        )
+                    })
+                }
+                #[cfg(not(feature = "multiplayer"))]
+                {
+                    crate::Pose2d::sample(
+                        at.0,
+                        previous,
+                        alpha,
+                        state.cuts.contains(&entity),
+                        false,
+                    )
+                }
+            };
+            if let Some(dressing) = looks.dressing.get(&entity) {
+                if dressing.hidden {
+                    continue;
+                }
+                if let Some(offset) = dressing.offset {
+                    pose.position[0] += offset[0];
+                    pose.position[1] += offset[1];
+                }
+                if let Some(turn) = dressing.turn {
+                    pose.turn += turn;
+                }
+            }
+            looks.entity_poses.insert(entity, pose);
         }
     }
 }

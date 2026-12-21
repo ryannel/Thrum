@@ -25,6 +25,8 @@ pub struct Witnesses {
     pub contacts_pressed: u32,
     /// Rocks shattered by the rule.
     pub shattered: u32,
+    /// Original rocks shattered per starting size (small, medium, large).
+    pub shattered_by_tier: [u32; 3],
     /// Ticks the character pushed a crate.
     pub push_ticks: u32,
     /// Ticks the lift carried a crate.
@@ -121,6 +123,7 @@ pub fn trace(rocks: u32, ticks: u32, straight: bool) -> Result<Trace> {
             contacts_begun: run.contacts_begun,
             contacts_pressed: run.contacts_pressed,
             shattered: run.shattered,
+            shattered_by_tier: run.shattered_by_tier,
             push_ticks: run.push_ticks,
             lift_ticks: run.lift_ticks,
             slept: run.slept,

@@ -594,6 +594,9 @@ pub(crate) struct Looks {
     pub(crate) limit_reported: bool,
     /// The lights frame functions dressed and drew, and the picture's lights.
     pub(crate) lights: super::light::ScreenLights,
+    /// The world pose each visible entity sprite or shape was drawn at in the last test
+    /// picture (position, turn and scale, after prediction and frame dressing).
+    pub(crate) entity_poses: std::collections::BTreeMap<Entity, crate::Pose2d>,
 }
 
 impl Looks {

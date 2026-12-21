@@ -529,8 +529,14 @@ unsafe impl<T: crate::Resource> Param for ResMut<'_, T> {
         ResMut(state.as_mut().expect("resource was prepared"))
     }
     fn write(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
-        let value = state.take().expect("resource was prepared");
+        let mut value = state.take().expect("resource was prepared");
         crate::runtime::check_value(&value)?;
+        let any: &mut dyn std::any::Any = &mut value;
+        if let Some(physics) = any.downcast_mut::<crate::Physics2d>()
+            && let Some(current) = context.candidate.state.resources.get::<crate::Physics2d>()
+        {
+            physics.keep_substeps(current.substeps_now());
+        }
         context.candidate.state.resources.replace(value);
         Ok(())
     }

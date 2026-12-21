@@ -208,7 +208,7 @@ impl Changes {
         columns: &[Column],
     ) -> Result {
         self.apply_family(candidate, world, bindings)?;
-        self.check(world, columns, "dev edit")?;
+        self.check(world, bindings, columns, "dev edit")?;
         candidate.state.next_entity = self.next_entity;
         Ok(())
     }
@@ -687,7 +687,13 @@ impl Changes {
         false
     }
 
-    fn check(&self, world: &WorldRead<'_>, columns: &[Column], rule: &str) -> Result {
+    fn check(
+        &mut self,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
+        columns: &[Column],
+        rule: &str,
+    ) -> Result {
         let mut unknown = None;
         let mut check = |column: Column| {
             if !columns.iter().any(|known| known.key == column.key) {
@@ -718,6 +724,7 @@ impl Changes {
                 ));
             }
         }
+        self.check_body_edits(world, bindings, rule)?;
         let real_despawns = self
             .despawns
             .iter()
@@ -725,6 +732,84 @@ impl Changes {
             .count();
         if world.capacity() - self.family.len() + real_despawns < self.spawns.len() {
             return Err(capacity_error(rule));
+        }
+        Ok(())
+    }
+
+    fn check_body_edits(
+        &mut self,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
+        rule: &str,
+    ) -> Result {
+        let body_key = Column::of::<crate::Body2d>().key;
+        let collider_key = Column::of::<crate::Collider2d>().key;
+        let transform_key = Column::of::<Transform2d>().key;
+        let mut touched = Vec::new();
+        for (entity, change) in &self.sets {
+            let key = change.column().key;
+            if (key == body_key || key == collider_key)
+                && !self.despawns.contains(entity)
+                && !touched.contains(entity)
+            {
+                touched.push(*entity);
+            }
+        }
+        if touched.is_empty() {
+            return Ok(());
+        }
+        let mut reshaped = Vec::new();
+        for entity in touched {
+            let Some(handle) = world.handle(entity.stable()) else {
+                continue;
+            };
+            let mut body = crate::save::kept::component::<crate::Body2d>(world, bindings, handle);
+            let mut collider =
+                crate::save::kept::component::<crate::Collider2d>(world, bindings, handle);
+            let mut at = crate::save::kept::component::<Transform2d>(world, bindings, handle)
+                .unwrap_or(Transform2d::ORIGIN);
+            for (target, change) in &self.sets {
+                if *target != entity {
+                    continue;
+                }
+                let key = change.column().key;
+                if key == body_key {
+                    body = change
+                        .value()
+                        .and_then(|v| v.downcast_ref::<Stored<crate::Body2d>>().map(|s| s.0));
+                } else if key == collider_key {
+                    collider = change
+                        .value()
+                        .and_then(|v| v.downcast_ref::<Stored<crate::Collider2d>>().map(|s| s.0));
+                } else if key == transform_key
+                    && let Some(next) = change
+                        .value()
+                        .and_then(|v| v.downcast_ref::<Stored<Transform2d>>().map(|s| s.0))
+                {
+                    at = next;
+                }
+            }
+            if let Some(fault) = crate::physics::fault(body.is_some(), collider) {
+                return Err(Error::refused(
+                    "T0251",
+                    rule,
+                    format!("edited {fault}"),
+                    "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
+                ));
+            }
+            if let (Some(body), Some(collider)) = (body, collider) {
+                reshaped.push((entity, body.shaped_by(collider, at)));
+            }
+        }
+        for (entity, body) in reshaped {
+            self.sets
+                .retain(|(target, change)| !(*target == entity && change.column().key == body_key));
+            let change = self
+                .pool
+                .lock()
+                .expect("structural edit pool")
+                .component(ComponentChange(Some(Stored(body))));
+            self.sets.push((entity, change));
         }
         Ok(())
     }
@@ -913,7 +998,7 @@ unsafe impl Param for Entities<'_> {
             .candidate
             .replaced_glyphs
             .append(&mut state.kept_glyphs);
-        state.check(&world, context.columns, context.name)?;
+        state.check(&world, context.bindings, context.columns, context.name)?;
         context.candidate.state.next_entity = state.next_entity;
         Ok(())
     }
@@ -1082,17 +1167,14 @@ impl Birth {
     ) -> std::result::Result<(), RegisteredWorldError> {
         let poses = [self.two.map(Pose::Two), self.three.map(Pose::Three)];
         // A rigid body meets its collider as it is born: its mass, shape, place and turn
-        // are set before any rule reads it.
-        let body = self
-            .get::<crate::Body2d>(staging)
-            .filter(|body| !body.is_shaped())
-            .and_then(|body| {
-                let collider = self.get::<crate::Collider2d>(staging)?;
-                let at = self
-                    .get::<Transform2d>(staging)
-                    .unwrap_or(Transform2d::ORIGIN);
-                Some(body.shaped_by(collider, at))
-            });
+        // are set before any rule reads it, even when copied from another shaped body.
+        let body = self.get::<crate::Body2d>(staging).and_then(|body| {
+            let collider = self.get::<crate::Collider2d>(staging)?;
+            let at = self
+                .get::<Transform2d>(staging)
+                .unwrap_or(Transform2d::ORIGIN);
+            Some(body.shaped_by(collider, at))
+        });
         let body_column = Column::of::<crate::Body2d>();
         let at = |column: Column| {
             (body.is_some() && column.key == body_column.key)

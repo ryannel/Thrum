@@ -603,9 +603,8 @@ pub(crate) fn component<T: Data + Copy>(
     bindings: &crate::rule::access::Bindings,
     handle: Handle,
 ) -> Option<T> {
-    world
-        .with(bindings.read::<T>(), handle, |stored| stored.0)
-        .ok()
+    let permit = bindings.try_read::<T>()?;
+    world.with(permit, handle, |stored| stored.0).ok()
 }
 
 #[doc(hidden)]

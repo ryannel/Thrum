@@ -204,11 +204,14 @@ impl Bindings {
         loans.rows = loans.family.then(|| world.rule_rows());
     }
 
+    pub(crate) fn try_read<T: Data>(&self) -> Option<&ReadPermit<Stored<T>>> {
+        self.0
+            .get(&TypeId::of::<T>())
+            .and_then(|binding| binding.read.downcast_ref())
+    }
+
     pub(crate) fn read<T: Data>(&self) -> &ReadPermit<Stored<T>> {
-        self.0[&TypeId::of::<T>()]
-            .read
-            .downcast_ref()
-            .expect("typed read binding")
+        self.try_read::<T>().expect("typed read binding")
     }
 
     pub(crate) fn write<T: Data>(&self) -> &WritePermit<Stored<T>> {

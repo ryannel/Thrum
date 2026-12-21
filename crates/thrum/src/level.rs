@@ -303,6 +303,7 @@ struct TileSpan {
 pub(crate) struct Built {
     index: FixedCollision,
     solids: Vec<Fixed>,
+    solid_ids: Vec<u128>,
     tile_bounds: BTreeMap<Layer, Rect>,
     boundary: tile_collision::Boundary,
     marks: BTreeMap<Mark, Vec<Vec2>>,
@@ -326,6 +327,7 @@ impl Built {
             }));
         };
         for piece in &recipe.pieces {
+            let first = out.solids.len();
             match piece.solid {
                 SolidPiece::Rect(rect, layer) => {
                     out.rectangle(rect, layer, false, None);
@@ -351,6 +353,9 @@ impl Built {
                     out.map(map, origin, tiles);
                 }
             }
+            // A map can contribute multiple spans. Only the local ordinal
+            // belongs in its identity, never the offset in the whole level.
+            out.solid_ids.extend((0..out.solids.len()-first).map(|span| (u128::from(piece.id.0) << 63) | span as u128));
         }
         out.bounds = bounds.unwrap_or_default();
         let invalid_collision = |error: thrum_sim2d::QueryError| {
@@ -463,11 +468,11 @@ pub struct Level2d<'t> {
 impl<'t> Level2d<'t> {
     /// Every solid piece on every layer, in the level's built order, with whether it is
     /// one-way: what the rigid-body step meets as static shapes.
-    pub(crate) fn fixed_shapes(&self) -> impl Iterator<Item = (Shape, bool)> + 't {
+    pub(crate) fn fixed_shapes(&self) -> impl Iterator<Item = (u128, Shape, bool)> + 't {
         self.built
             .solids
             .iter()
-            .map(|fixed| (fixed.shape, fixed.one_way))
+            .zip(&self.built.solid_ids).map(|(fixed,&id)| (id,fixed.shape, fixed.one_way))
     }
 
     pub(crate) const fn view(

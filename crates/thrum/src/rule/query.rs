@@ -516,7 +516,10 @@ impl sealed::Filter for () {
 // scope until it has journaled all touched rows.
 fn buffers_writes<T: Component>() -> bool {
     let ty = TypeId::of::<T>();
-    ty == TypeId::of::<Transform2d>() || ty == TypeId::of::<Transform3d>()
+    ty == TypeId::of::<Transform2d>()
+        || ty == TypeId::of::<Transform3d>()
+        || ty == TypeId::of::<crate::Body2d>()
+        || ty == TypeId::of::<crate::Collider2d>()
 }
 
 #[expect(
@@ -564,6 +567,78 @@ fn journal_component<T: Component, R>(
             }
         }
     }
+    let mut reshaped_bodies: Vec<(Handle, Stored<crate::Body2d>)> = Vec::new();
+    if TypeId::of::<T>() == TypeId::of::<crate::Collider2d>() {
+        let world = context.world.as_ref().expect("query world").read();
+        let body_key = Column::of::<crate::Body2d>().key;
+        for row in rows.iter_mut() {
+            if let Some(value) = project(&mut row.data).as_ref() {
+                let any: &dyn std::any::Any = value;
+                if let Some(&collider) = any.downcast_ref::<crate::Collider2d>() {
+                    let has_body = world.has_component(row.handle, body_key);
+                    if let Some(fault) = crate::physics::fault(has_body, Some(collider)) {
+                        return Err(Error::refused(
+                            "T0251",
+                            context.name,
+                            format!("edited {fault}"),
+                            "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
+                        ));
+                    }
+                    if has_body
+                        && let Some(body) = crate::save::kept::component::<crate::Body2d>(
+                            &world,
+                            context.bindings,
+                            row.handle,
+                        )
+                        && !body.matches_collider(collider)
+                    {
+                        let at = crate::save::kept::component::<Transform2d>(
+                            &world,
+                            context.bindings,
+                            row.handle,
+                        )
+                        .unwrap_or(Transform2d::ORIGIN);
+                        reshaped_bodies.push((row.handle, Stored(body.shaped_by(collider, at))));
+                    }
+                }
+            }
+        }
+    } else if TypeId::of::<T>() == TypeId::of::<crate::Body2d>()
+        && context.name != crate::physics::STEP_NAME
+    {
+        let world = context.world.as_ref().expect("query world").read();
+        for row in rows.iter_mut() {
+            if let Some(value) = project(&mut row.data).as_mut() {
+                let any: &mut dyn std::any::Any = value;
+                if let Some(body) = any.downcast_mut::<crate::Body2d>() {
+                    let collider = crate::save::kept::component::<crate::Collider2d>(
+                        &world,
+                        context.bindings,
+                        row.handle,
+                    );
+                    if let Some(fault) = crate::physics::fault(true, collider) {
+                        return Err(Error::refused(
+                            "T0251",
+                            context.name,
+                            format!("edited {fault}"),
+                            "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
+                        ));
+                    }
+                    if let Some(collider) = collider
+                        && (!body.is_shaped() || !body.matches_collider(collider))
+                    {
+                        let at = crate::save::kept::component::<Transform2d>(
+                            &world,
+                            context.bindings,
+                            row.handle,
+                        )
+                        .unwrap_or(Transform2d::ORIGIN);
+                        *body = body.shaped_by(collider, at);
+                    }
+                }
+            }
+        }
+    }
     let writes = rows.iter_mut().filter_map(|row| {
         project(&mut row.data)
             .take()
@@ -596,7 +671,27 @@ fn journal_component<T: Component, R>(
             error.to_string(),
             "Correct the rule's component value.",
         )
-    })
+    })?;
+    if !reshaped_bodies.is_empty() {
+        let body_permit = context.bindings.write::<crate::Body2d>();
+        // SAFETY: All loans have ended. Each handle holds a live Body2d whose Collider2d just changed.
+        unsafe {
+            context
+                .world
+                .as_mut()
+                .expect("query world")
+                .apply_rule_column(body_permit, reshaped_bodies, StateEncode::is_finite)
+        }
+        .map_err(|error| {
+            Error::refused(
+                "T0308",
+                std::any::type_name::<crate::Body2d>(),
+                error.to_string(),
+                "Correct the rule's component value.",
+            )
+        })?;
+    }
+    Ok(())
 }
 
 macro_rules! component_data {

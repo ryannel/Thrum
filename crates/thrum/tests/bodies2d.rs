@@ -611,22 +611,64 @@ fn a_rolling_ball_turns_the_way_it_rolls_on_screen() {
         })
         .test()
         .expect("starts");
-    steps(&mut game, 20);
+    steps(&mut game, 19);
     let ball = probe(&game);
     let place = at(&game, ball);
     let spin = body(&game, ball).spin();
     assert!(spin < 0, "rolling right turns clockwise: {spin:?}");
     assert!(place.position.x > num(0.5));
     assert!(place.turn != Angle::ZERO);
+    // Step to tick 20 so the published page's previous pose (drawn at alpha = 0) is tick 19,
+    // then step to tick 21 and verify the picture's sprite pose advances to tick 20.
+    game.step().expect("tick 20");
+    let next_place = at(&game, ball);
+    assert!(next_place.position.x > place.position.x);
     game.screen().picture(true).expect("a picture");
     let look = game.screen().sprite_look(ball).expect("the ball's sprite");
-    // The picture adds no turn of its own, so the sprite is drawn at the entity's world
-    // place and turn, which are the body's.
     assert_eq!(look.turn, 0.0);
-    let drawn = game
-        .run(move |family: Family<'_>| family.world2d(ball))
-        .expect("the world place");
-    assert!(drawn.same_encoding(&place), "{drawn:?} against {place:?}");
+    let pose = game
+        .screen()
+        .sprite_pose(ball)
+        .expect("the ball's drawn sprite pose");
+    assert!(
+        (num(pose.position[0]) - place.position.x).abs() < num(1e-4)
+            && (num(pose.position[1]) - place.position.y).abs() < num(1e-4),
+        "sprite position {:?} against {:?}",
+        pose.position,
+        place.position
+    );
+    let direction = place.turn.direction();
+    assert!(
+        (num(pose.turn.cos()) - direction.x).abs() < num(1e-3)
+            && (num(pose.turn.sin()) - direction.y).abs() < num(1e-3)
+            && pose.turn.abs() > 0.1,
+        "sprite turn {} against {:?}",
+        pose.turn,
+        direction
+    );
+    game.step().expect("tick 21");
+    game.screen().picture(true).expect("next picture");
+    let next_pose = game
+        .screen()
+        .sprite_pose(ball)
+        .expect("the ball's next drawn sprite pose");
+    assert!(
+        (num(next_pose.position[0]) - next_place.position.x).abs() < num(1e-4)
+            && (num(next_pose.position[1]) - next_place.position.y).abs() < num(1e-4),
+        "next sprite position {:?} against {:?}",
+        next_pose.position,
+        next_place.position
+    );
+    let next_dir = next_place.turn.direction();
+    assert!(
+        (num(next_pose.turn.cos()) - next_dir.x).abs() < num(1e-3)
+            && (num(next_pose.turn.sin()) - next_dir.y).abs() < num(1e-3)
+            && (next_pose.turn - pose.turn).abs() > 1e-3,
+        "next sprite turn {} against {:?} (was {})",
+        next_pose.turn,
+        next_dir,
+        pose.turn
+    );
 }
 
 fn teleport(mut bodies: Query<'_, &mut Transform2d, With<Probe>>, tick: Tick) {
@@ -912,4 +954,370 @@ fn a_recorded_run_of_bodies_replays_tick_for_tick() {
         recorded.ends_with(&digests),
         "the recording holds every tick's digest"
     );
+}
+
+#[derive(Component)]
+struct Support;
+
+#[derive(Component)]
+struct Upper;
+
+#[derive(Component)]
+struct SecondPile;
+
+#[derive(Resource, Default)]
+struct FloorHandle(Option<LevelPiece>);
+
+#[derive(Data, Copy)]
+struct LoggedContact {
+    kind: ContactKind,
+    a: Entity,
+    b: Option<Entity>,
+    point: Vec2,
+    normal: Vec2,
+}
+
+#[derive(Resource, Default)]
+struct PairLog {
+    entries: [Option<LoggedContact>; 16],
+    len: u32,
+}
+
+fn log_pair_contacts(contacts: Events<'_, Contact2d>, mut log: ResMut<'_, PairLog>) {
+    for c in contacts.read() {
+        let idx = log.len as usize;
+        if idx < log.entries.len() {
+            log.entries[idx] = Some(LoggedContact {
+                kind: c.kind,
+                a: c.a,
+                b: c.b,
+                point: c.point,
+                normal: c.normal,
+            });
+            log.len += 1;
+        }
+    }
+}
+
+fn start_marked(scene: impl FnOnce(&mut Scene)) -> TestGame {
+    marked("Bodies")
+        .component::<Support>()
+        .component::<Upper>()
+        .component::<SecondPile>()
+        .tick_rate(RATE)
+        .scene(scene)
+        .test()
+        .expect("the game starts")
+}
+
+// Review findings 1 & 9: teleporting a sleeping support far away wakes its previous island
+// on the same tick, and the Ended event preserves the last contact point and normal.
+#[test]
+fn teleporting_support_far_away_wakes_upper_crate_and_ended_keeps_geometry() {
+    let mut game = start_marked(|scene| {
+        scene.resource(PairLog::default());
+        scene.on_enter(|mut level: LevelMut2d<'_>, mut entities: Entities<'_>| {
+            level.add_rect(Rect::new(vec2(-10, -1), vec2(10, 0)), Layer::new("ground"));
+            entities.spawn((
+                Transform2d::at(0, 0.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Support,
+            ));
+            entities.spawn((
+                Transform2d::at(0, 1.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Upper,
+            ));
+        });
+        scene.rules((physics::step, log_pair_contacts));
+    });
+    steps(&mut game, 120);
+    let support = game
+        .run(|q: Query<'_, Entity, With<Support>>| q.iter().next().expect("support"))
+        .expect("support");
+    let upper = game
+        .run(|q: Query<'_, Entity, With<Upper>>| q.iter().next().expect("upper"))
+        .expect("upper");
+    assert!(body(&game, support).asleep() && body(&game, upper).asleep());
+    game.run(|mut log: ResMut<'_, PairLog>| *log = PairLog::default())
+        .expect("clear log");
+    game.run(|mut q: Query<'_, &mut Transform2d, With<Support>>| {
+        for at in &mut q {
+            at.position.x = num(4.0);
+        }
+    })
+    .expect("teleport support");
+    game.step().expect("step after teleport");
+    assert!(!body(&game, upper).asleep(), "upper crate must wake on the same tick");
+    let log: PairLog = game.resource().expect("log");
+    let ended = log.entries[..log.len as usize]
+        .iter()
+        .flatten()
+        .find(|c| {
+            c.kind == ContactKind::Ended
+                && ((c.a == support && c.b == Some(upper))
+                    || (c.a == upper && c.b == Some(support)))
+        })
+        .expect("pair Ended event");
+    assert!(
+        ended.point != Vec2::ZERO && ended.normal != Vec2::ZERO,
+        "Ended must keep meaningful contact point and normal: {ended:?}"
+    );
+    steps(&mut game, 60);
+    assert!(
+        at(&game, upper).position.y < num(0.6),
+        "upper crate fell to the floor: {:?}",
+        at(&game, upper).position
+    );
+}
+
+// Review finding 2: removing a level floor with another distant level rect present preserves
+// the surviving piece's identity, wakes sleeping crates, and emits Ended once with geometry.
+#[test]
+fn removing_level_floor_with_distant_solid_wakes_and_ends_contact_once() {
+    let mut game = start_marked(|scene| {
+        scene.resource(FloorHandle::default());
+        scene.resource(PairLog::default());
+        scene.on_enter(
+            |mut level: LevelMut2d<'_>,
+             mut entities: Entities<'_>,
+             mut floor_handle: ResMut<'_, FloorHandle>| {
+                let piece =
+                    level.add_rect(Rect::new(vec2(-4, -1), vec2(4, 0)), Layer::new("ground"));
+                level.add_rect(Rect::new(vec2(12, -1), vec2(14, 0)), Layer::new("ground"));
+                floor_handle.0 = Some(piece);
+                entities.spawn((
+                    Transform2d::at(0, 0.5),
+                    Body2d::dynamic(),
+                    Collider2d::rect(1, 1),
+                    Support,
+                ));
+                entities.spawn((
+                    Transform2d::at(0, 1.5),
+                    Body2d::dynamic(),
+                    Collider2d::rect(1, 1),
+                    Upper,
+                ));
+            },
+        );
+        scene.rules((physics::step, log_pair_contacts));
+    });
+    steps(&mut game, 120);
+    let support = game
+        .run(|q: Query<'_, Entity, With<Support>>| q.iter().next().expect("support"))
+        .expect("support");
+    let upper = game
+        .run(|q: Query<'_, Entity, With<Upper>>| q.iter().next().expect("upper"))
+        .expect("upper");
+    assert!(body(&game, support).asleep() && body(&game, upper).asleep());
+    game.run(|mut log: ResMut<'_, PairLog>| *log = PairLog::default())
+        .expect("clear");
+    game.run(|mut level: LevelMut2d<'_>, floor_handle: Res<'_, FloorHandle>| {
+        level.remove(floor_handle.0.expect("floor piece"));
+    })
+    .expect("remove floor");
+    game.step().expect("step after floor removal");
+    assert!(
+        !body(&game, support).asleep() && !body(&game, upper).asleep(),
+        "both crates must wake when their floor is removed"
+    );
+    let log: PairLog = game.resource().expect("log");
+    let level_ends: Vec<_> = log.entries[..log.len as usize]
+        .iter()
+        .flatten()
+        .filter(|c| c.kind == ContactKind::Ended && c.a == support && c.b.is_none())
+        .collect();
+    assert_eq!(level_ends.len(), 1, "exactly one level Ended: {level_ends:?}");
+    assert!(
+        level_ends[0].normal != Vec2::ZERO,
+        "level Ended keeps normal: {:?}",
+        level_ends[0]
+    );
+    steps(&mut game, 30);
+    assert!(at(&game, support).position.y < num(-0.5));
+}
+
+// Review finding 3: adding a level solid overlapping one of two sleeping piles wakes only
+// that pile and resolves contact on the same tick.
+#[test]
+fn adding_level_solid_wakes_only_the_touched_sleeping_pile() {
+    let mut game = start_marked(|scene| {
+        scene.on_enter(|mut level: LevelMut2d<'_>, mut entities: Entities<'_>| {
+            level.add_rect(Rect::new(vec2(-20, -1), vec2(20, 0)), Layer::new("ground"));
+            entities.spawn((
+                Transform2d::at(0, 0.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Support,
+            ));
+            entities.spawn((
+                Transform2d::at(0, 1.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Upper,
+            ));
+            entities.spawn((
+                Transform2d::at(10, 0.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                SecondPile,
+            ));
+        });
+        scene.rules(physics::step);
+    });
+    steps(&mut game, 120);
+    let support = game
+        .run(|q: Query<'_, Entity, With<Support>>| q.iter().next().expect("support"))
+        .expect("support");
+    let upper = game
+        .run(|q: Query<'_, Entity, With<Upper>>| q.iter().next().expect("upper"))
+        .expect("upper");
+    let other = game
+        .run(|q: Query<'_, Entity, With<SecondPile>>| q.iter().next().expect("other"))
+        .expect("other");
+    assert!(body(&game, support).asleep() && body(&game, upper).asleep() && body(&game, other).asleep());
+    game.run(|mut level: LevelMut2d<'_>| {
+        level.add_rect(Rect::new(vec2(-1, 0), vec2(1, 0.3)), Layer::new("ground"));
+    })
+    .expect("add solid");
+    game.step().expect("step after adding solid");
+    assert!(
+        !body(&game, support).asleep() && !body(&game, upper).asleep(),
+        "touched pile must wake"
+    );
+    assert!(body(&game, other).asleep(), "untouched pile must stay asleep");
+    steps(&mut game, 30);
+    assert!(
+        at(&game, support).position.y > num(0.75),
+        "support pushed out of new solid: {:?}",
+        at(&game, support).position
+    );
+}
+
+fn remove_collider_rule(mut entities: Entities<'_>, q: Query<'_, Entity, With<Support>>) {
+    if let Some(e) = q.iter().next() {
+        entities.remove::<Collider2d>(e);
+    }
+}
+
+// Review findings 4 & 8: component edits preserve the body/collider invariant (or refuse the
+// tick naming the rule), and spawning with a copied shaped body binds to the new collider.
+#[test]
+fn component_edits_and_copied_body_spawns_keep_shape_and_mass_invariant() {
+    // Removing a collider from a body refuses the tick naming the rule without committing.
+    let mut bad = start(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((
+                Transform2d::at(0, 1),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Support,
+            ));
+        });
+        scene.rules((remove_collider_rule, physics::step));
+    });
+    let err = bad.step().expect_err("removing Collider2d from Body2d must be refused");
+    assert!(
+        err.to_string().contains("remove_collider_rule"),
+        "refusal names the rule: {err}"
+    );
+    assert!(
+        bad.run(|q: Query<'_, &Collider2d, With<Support>>| q.iter().count())
+            .expect("query")
+            == 1,
+        "refused removal left collider intact"
+    );
+
+    // Replacing collider or body via Entities::insert and via Query<&mut _>, plus spawning
+    // with a copy of an already-shaped body on a 2x2 rect.
+    let mut game = start_marked(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((
+                Transform2d::at(0, 2),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Support,
+            ));
+        });
+        scene.rules(physics::step);
+    });
+    let e = game
+        .run(|q: Query<'_, Entity, With<Support>>| q.iter().next().expect("support"))
+        .expect("support");
+    assert!((body(&game, e).mass_now() - num(1.0)).abs() < num(1e-4));
+
+    // Copy shaped 1x1 body onto a new 2x2 rect entity (finding 8): mass must be 4 immediately.
+    let copied_body = body(&game, e);
+    let spawned = game
+        .run(move |mut entities: Entities<'_>| {
+            entities.spawn((
+                Transform2d::at(5, 2),
+                copied_body,
+                Collider2d::rect(2, 2),
+                Upper,
+            ))
+        })
+        .expect("spawn copied");
+    assert!(
+        (body(&game, spawned).mass_now() - num(4.0)).abs() < num(1e-4),
+        "copied body on 2x2 rect must have mass 4, got {:?}",
+        body(&game, spawned).mass_now()
+    );
+
+    // Replace collider via Entities::insert -> mass updates from 1 to 3 before next step.
+    game.run(move |mut entities: Entities<'_>| {
+        entities.insert(e, Collider2d::rect(1, 3));
+    })
+    .expect("replace collider");
+    assert!(
+        (body(&game, e).mass_now() - num(3.0)).abs() < num(1e-4),
+        "replaced collider mass must be 3, got {:?}",
+        body(&game, e).mass_now()
+    );
+
+    // Replace body via direct Query<&mut Body2d> assignment with density 2 -> mass 6 (not pi!).
+    game.run(|mut q: Query<'_, &mut Body2d, With<Support>>| {
+        for b in &mut q {
+            *b = Body2d::dynamic().density(2);
+        }
+    })
+    .expect("replace body");
+    assert!(
+        (body(&game, e).mass_now() - num(6.0)).abs() < num(1e-4),
+        "replaced body with density 2 on 1x3 rect must have mass 6, got {:?}",
+        body(&game, e).mass_now()
+    );
+
+    // Replace collider via Query<&mut Collider2d> back to 1x1 -> mass updates to 2.
+    game.run(|mut q: Query<'_, &mut Collider2d, With<Support>>| {
+        for c in &mut q {
+            *c = Collider2d::rect(1, 1);
+        }
+    })
+    .expect("mutate collider");
+    assert!(
+        (body(&game, e).mass_now() - num(2.0)).abs() < num(1e-4),
+        "mutated collider back to 1x1 with density 2 must have mass 2, got {:?}",
+        body(&game, e).mass_now()
+    );
+}
+
+// Review finding 5: whole-resource replacement of Physics2d in a rule preserves the scene's
+// sub-step count while gravity and report_above changes take effect.
+#[test]
+fn whole_resource_replacement_preserves_scene_substeps() {
+    let mut game = start(|scene| {
+        scene.physics2d(Physics2d::default().substeps(6));
+        scene.rules(physics::step);
+    });
+    game.run(|mut physics: ResMut<'_, Physics2d>| {
+        *physics = Physics2d::gravity(vec2(0, -2)).report_above(10).substeps(1);
+    })
+    .expect("replace Physics2d");
+    let p: Physics2d = game.resource().expect("Physics2d");
+    assert_eq!(p.substeps_now(), 6, "scene substeps must be preserved");
+    assert_eq!(p.gravity_now(), vec2(0, -2));
+    assert_eq!(p.report_above_now(), Some(num(10.0)));
 }

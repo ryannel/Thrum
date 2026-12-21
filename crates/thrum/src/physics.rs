@@ -392,11 +392,9 @@ impl Body2d {
         self.body.wake();
     }
 
-    /// Give the body its shape, mass, place and turn from the entity it is spawned on.
+    /// Give the body its shape, mass, place and turn from the entity it is spawned or
+    /// edited on.
     pub(crate) fn shaped_by(mut self, collider: Collider2d, at: Transform2d) -> Self {
-        if self.shaped {
-            return self;
-        }
         let Ok(shape) = body_shape(collider.geometry()) else {
             return self;
         };
@@ -434,6 +432,13 @@ impl Body2d {
     /// Whether the body has met its collider.
     pub(crate) fn is_shaped(&self) -> bool {
         self.shaped
+    }
+
+    /// Whether the body's solver shape matches `collider`.
+    pub(crate) fn matches_collider(&self, collider: Collider2d) -> bool {
+        body_shape(collider.geometry())
+            .ok()
+            .is_some_and(|shape| self.body.shape() == shape)
     }
 }
 
@@ -660,6 +665,11 @@ impl Physics2d {
     pub fn substeps_now(&self) -> u8 {
         self.substeps
     }
+
+    /// Keep the scene's sub-step count when a rule replaces the whole resource.
+    pub(crate) fn keep_substeps(&mut self, substeps: u8) {
+        self.substeps = substeps;
+    }
 }
 
 /// Every pair's contact, the level's included: the step's own world state.
@@ -669,11 +679,14 @@ impl Physics2d {
 /// }
 /// ```
 #[doc(hidden)]
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PhysicsContacts(Contacts);
+impl Default for PhysicsContacts {
+    fn default() -> Self { Self(Contacts::editable()) }
+}
 
 impl Data for PhysicsContacts {
-    const SCHEMA: &'static str = "thrum::physics::PhysicsContacts(thrum-sim2d contacts)";
+    const SCHEMA: &'static str = "thrum::physics::PhysicsContacts(editable thrum-sim2d contacts)";
 
     fn same_encoding(&self, other: &Self) -> bool {
         let digest = |contacts: &Self| {
@@ -827,8 +840,8 @@ struct Carried {
 
 /// The level's fixed collision as static bodies: every solid piece on every layer.
 fn level_bodies(level: &Level2d<'_>, entries: &mut Vec<BodyEntry>) {
-    for (index, (shape, one_way)) in level.fixed_shapes().enumerate() {
-        let id = StableId(LEVEL_BASE + index as u128);
+    for (index, shape, one_way) in level.fixed_shapes() {
+        let id = StableId(LEVEL_BASE + index);
         let body = match shape {
             Shape::Box { minimum, maximum } => {
                 let (bottom, top) = if one_way {
@@ -941,7 +954,7 @@ fn run(
     scratch.entries.clear();
     scratch.carried.clear();
     scratch.events.clear();
-    let mut moved_fixed = Vec::new();
+
     for (rank, (entity, body2d, at, collider)) in bodies.iter_mut().enumerate() {
         let geometry = collider.geometry();
         let mut body = body2d.body;
@@ -980,7 +993,7 @@ fn run(
                 Kind::Fixed => {
                     body.position = position;
                     body.rotation = rotation;
-                    moved_fixed.push(entity.stable());
+                    contacts.0.moved_support(entity.stable());
                 }
             }
         }
@@ -989,27 +1002,6 @@ fn run(
         scratch.entries.push(entry);
     }
     let count = scratch.entries.len();
-    // What rests on a fixed body a rule moved wakes.
-    if !moved_fixed.is_empty() {
-        let partners: Vec<StableId> = contacts
-            .0
-            .touching_pairs()
-            .filter_map(|(a, b)| {
-                if moved_fixed.contains(&a) {
-                    Some(b)
-                } else if moved_fixed.contains(&b) {
-                    Some(a)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        for entry in &mut scratch.entries {
-            if partners.contains(&entry.id) {
-                entry.body.wake();
-            }
-        }
-    }
     level_bodies(level, &mut scratch.entries);
     let mut settings = Settings::new(dt);
     settings.substeps = u32::from(physics.substeps);

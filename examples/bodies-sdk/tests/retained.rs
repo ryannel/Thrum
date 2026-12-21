@@ -21,3 +21,20 @@ fn retained_slice_and_witnesses() {
     // Includes the first reversal. The crate must stay on the platform.
     assert_eq!(seen.lift_ticks, 240);
 }
+
+/// Every starting rock size (small, medium, large) shatters when struck hard, while
+/// fragments do not shatter again.
+#[test]
+fn retained_shatters_all_starting_rock_sizes() {
+    let trace = rehearsal::trace(60, 1500, true).expect("field past release");
+    let tiers = trace.witnesses.shattered_by_tier;
+    assert!(
+        tiers[0] > 0 && tiers[1] > 0 && tiers[2] > 0,
+        "every starting size must shatter: {tiers:?}"
+    );
+    assert_eq!(
+        tiers[0] + tiers[1] + tiers[2],
+        trace.witnesses.shattered,
+        "only original rocks shatter"
+    );
+}

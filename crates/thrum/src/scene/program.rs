@@ -698,18 +698,48 @@ impl Program {
                         .map(|column| (column, AccessMode::Write)),
                 );
             } else {
+                let add_access = |accesses: &mut Vec<(Column, AccessMode)>,
+                                      column: Column,
+                                      mode: AccessMode| {
+                    if let Some((_, current)) = accesses
+                        .iter_mut()
+                        .find(|(known, _)| known.key == column.key)
+                    {
+                        if mode == AccessMode::Write {
+                            *current = mode;
+                        }
+                    } else {
+                        accesses.push((column, mode));
+                    }
+                };
                 for (_, signature) in step.signatures() {
                     for (column, mode) in signature.columns() {
-                        if let Some((_, current)) = accesses
-                            .iter_mut()
-                            .find(|(known, _)| known.key == column.key)
-                        {
-                            if mode == AccessMode::Write {
-                                *current = mode;
-                            }
-                        } else {
-                            accesses.push((column, mode));
-                        }
+                        add_access(&mut accesses, column, mode);
+                    }
+                }
+                let body_col = Column::of::<crate::Body2d>();
+                let collider_col = Column::of::<crate::Collider2d>();
+                let transform_col = Column::of::<Transform2d>();
+                let writes_body = accesses
+                    .iter()
+                    .any(|&(c, m)| c.key == body_col.key && m == AccessMode::Write);
+                let writes_collider = accesses
+                    .iter()
+                    .any(|&(c, m)| c.key == collider_col.key && m == AccessMode::Write);
+                if writes_body {
+                    if columns.iter().any(|c| c.key == collider_col.key) {
+                        add_access(&mut accesses, collider_col, AccessMode::Read);
+                    }
+                    if columns.iter().any(|c| c.key == transform_col.key) {
+                        add_access(&mut accesses, transform_col, AccessMode::Read);
+                    }
+                }
+                if writes_collider {
+                    if columns.iter().any(|c| c.key == body_col.key) {
+                        add_access(&mut accesses, body_col, AccessMode::Write);
+                    }
+                    if columns.iter().any(|c| c.key == transform_col.key) {
+                        add_access(&mut accesses, transform_col, AccessMode::Read);
                     }
                 }
             }

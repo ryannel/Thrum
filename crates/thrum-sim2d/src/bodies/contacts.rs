@@ -24,6 +24,8 @@ pub(super) struct Pair {
     pub(super) b: StableId,
     /// Whether the pair touched in the tick that left it.
     pub(super) touching: bool,
+    pub(super) centre: Vector,
+    pub(super) normal: Vector,
     pub(super) count: u8,
     pub(super) points: [KeptPoint; 2],
 }
@@ -41,6 +43,9 @@ impl Pair {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Contacts {
     pub(super) pairs: Vec<Pair>,
+    // The original trace format carries warm starts only. Editable worlds also
+    // retain event geometry and the identities of stationary supports.
+    pub(super) supports: Option<Vec<StableId>>,
 }
 
 impl Contacts {
@@ -48,6 +53,19 @@ impl Contacts {
     pub fn new() -> Self {
         Self::default()
     }
+    /// Track support additions and preserve the last geometry of ended pairs
+    /// across saves. Use this format for worlds with editable fixed collision.
+    pub fn editable() -> Self {
+        Self { pairs: Vec::new(), supports: Some(Vec::new()) }
+    }
+
+    /// Treat a relocated fixed support as newly placed on the next step.
+    pub fn moved_support(&mut self, id: StableId) {
+        if let Some(ids) = &mut self.supports && let Ok(i) = ids.binary_search(&id) {
+            ids.remove(i);
+        }
+    }
+
     /// Pairs held, touching or about to.
     pub fn len(&self) -> usize {
         self.pairs.len()
@@ -71,6 +89,11 @@ impl Contacts {
 
 impl StateEncode for Contacts {
     fn encode(&self, digest: &mut Digest<'_>) {
+        if let Some(ids) = &self.supports {
+            u64::MAX.encode(digest);
+            (ids.len() as u64).encode(digest);
+            for id in ids { id.0.encode(digest); }
+        }
         u64::try_from(self.pairs.len())
             .expect("pair count fits")
             .encode(digest);
@@ -79,6 +102,10 @@ impl StateEncode for Contacts {
             pair.b.0.encode(digest);
             pair.touching.encode(digest);
             pair.count.encode(digest);
+            if self.supports.is_some() {
+                pair.centre.encode(digest);
+                pair.normal.encode(digest);
+            }
             for point in pair.kept() {
                 point.feature.encode(digest);
                 point.normal_impulse.encode(digest);
@@ -90,7 +117,20 @@ impl StateEncode for Contacts {
 
 impl StateDecode for Contacts {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
-        let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
+        let mut length = u64::decode(reader)?;
+        let supports = if length == u64::MAX {
+            let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
+            reader.charge_allocation(count.checked_mul(size_of::<StableId>()).ok_or(StateDecodeError::Limit)?)?;
+            let mut ids = Vec::with_capacity(count);
+            for _ in 0..count {
+                let id = StableId(u128::decode(reader)?);
+                if ids.last().is_some_and(|last| *last >= id) { return Err(StateDecodeError::Invalid); }
+                ids.push(id);
+            }
+            length = u64::decode(reader)?;
+            Some(ids)
+        } else { None };
+        let count = usize::try_from(length).map_err(|_| StateDecodeError::Invalid)?;
         reader.charge_allocation(
             count
                 .checked_mul(size_of::<Pair>())
@@ -105,6 +145,12 @@ impl StateDecode for Contacts {
             if !(1..=2).contains(&kept) || a >= b {
                 return Err(StateDecodeError::Invalid);
             }
+            let (centre,normal) = if supports.is_some() {
+                let centre = Vector::decode(reader)?;
+                let normal = Vector::decode(reader)?;
+                if !centre.is_finite() || !normal.is_finite() { return Err(StateDecodeError::Invalid); }
+                (centre, normal)
+            } else { (Vector::default(),Vector::default()) };
             let mut points = [KeptPoint::default(); 2];
             for point in &mut points[..usize::from(kept)] {
                 *point = KeptPoint {
@@ -129,11 +175,11 @@ impl StateDecode for Contacts {
                 a,
                 b,
                 touching,
-                count: kept,
+                centre, normal, count: kept,
                 points,
             });
         }
-        Ok(Self { pairs })
+        Ok(Self { pairs, supports })
     }
 }
 
@@ -158,9 +204,9 @@ pub struct ContactEvent {
     pub a: StableId,
     /// The greater stable identity.
     pub b: StableId,
-    /// The middle of the contact points, or zero for an end with no contact left.
+    /// The middle of the contact points, retained on separation in editable worlds.
     pub point: Vector,
-    /// The normal from `a` toward `b`, or zero for an end with no contact left.
+    /// The normal from `a` toward `b`, retained on separation in editable worlds.
     pub normal: Vector,
     /// The speed of approach along the normal: the speed at the start of the tick,
     /// quickened by gravity across the gap that was left. Never negative.

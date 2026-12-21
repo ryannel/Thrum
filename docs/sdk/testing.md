@@ -361,7 +361,8 @@ a modal, just as a player couldn't press it. `choose` picks a card by its key. `
 press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `music` report what the
 picture played ([Give a game sound](sound.md)), `bursts` the effects it drew
 ([Add effects](effects.md)), `sprite_look` an entity's sprite as a `SpriteLook` with the turn,
-scale, mirrors, tint, alpha and layer the picture gave it, and `drawn_sprites` each sprite drawn with
+scale, mirrors, tint, alpha and layer the picture gave it, `sprite_pose` an entity's drawn world
+place and turn as a `Pose2d`, and `drawn_sprites` each sprite drawn with
 no entity as a `DrawnSprite`. `texts` lists each text, title and button label in the picture as a
 `ShownText`, in the order they are painted, with the colour, opacity, alignment, size, digits and
 panel its style gave it, whether it adds to the picture at all and how many of its characters the font

@@ -46,6 +46,7 @@ pub(crate) struct Count(pub(crate) u32);
 pub(crate) struct Rock {
     tier: u8,
     radius: Num,
+    fragment: bool,
 }
 
 /// The bar that shows a rock turn: its own entity, placed on its rock after the step, since
@@ -85,6 +86,7 @@ pub(crate) struct Run {
     pub(crate) contacts_begun: u32,
     pub(crate) contacts_pressed: u32,
     pub(crate) shattered: u32,
+    pub(crate) shattered_by_tier: [u32; 3],
     pub(crate) push_ticks: u32,
     pub(crate) lift_ticks: u32,
     pub(crate) slept: u32,
@@ -96,7 +98,7 @@ pub(crate) struct Run {
     lift_crates: i32,
 }
 
-fn rock(at: Vec2, velocity: Vec2, radius: Num) -> impl Spawn {
+fn rock(at: Vec2, velocity: Vec2, radius: Num, fragment: bool) -> impl Spawn {
     let tier = if radius >= num(1.0) {
         3
     } else if radius >= num(0.6) {
@@ -113,16 +115,27 @@ fn rock(at: Vec2, velocity: Vec2, radius: Num) -> impl Spawn {
             .moving(velocity),
         Collider2d::circle(radius).on(ROCKS),
         Shape2d::circle(radius).color(ROCK_COLORS[usize::from(tier - 1)]),
-        Rock { tier, radius },
+        Rock {
+            tier,
+            radius,
+            fragment,
+        },
     )
 }
 
-/// Spawn a rock with a bar across it that turns with it.
-fn spawn_rock(entities: &mut Entities<'_>, at: Vec2, velocity: Vec2, radius: Num) {
-    let rock = entities.spawn(rock(at, velocity, radius));
+/// Spawn a rock with a diameter bar across it that turns with it. Placed 0.001 units below
+/// the rock's centre so y-sorting always keeps the bar in front of its disc at every angle.
+fn spawn_rock(
+    entities: &mut Entities<'_>,
+    at: Vec2,
+    velocity: Vec2,
+    radius: Num,
+    fragment: bool,
+) {
+    let rock = entities.spawn(rock(at, velocity, radius, fragment));
     entities.spawn((
-        Transform2d::at(at.x + radius * num(0.45), at.y),
-        Shape2d::rect(radius * num(0.9), radius * num(0.22)).color(MARK_COLOR),
+        Transform2d::at(at.x, at.y - num(0.001)),
+        Shape2d::rect(radius * num(1.75), radius * num(0.24)).color(MARK_COLOR),
         Mark { rock },
     ));
 }
@@ -262,6 +275,7 @@ pub(crate) fn release(count: Res<'_, Count>, mut run: ResMut<'_, Run>, mut entit
             vec2(column * num(2.4) - num(58.0), row * num(2.4) + num(16.0)),
             Vec2::ZERO,
             radius,
+            false,
         );
     }
 }
@@ -328,7 +342,8 @@ pub(crate) fn wake_pile(mut pile: Query<'_, &mut Body2d, With<Sleeper>>, tick: T
     }
 }
 
-/// After the step: a hard contact breaks a large rock into parts that keep its velocity.
+/// After the step: a hard contact breaks any original rock into fragments that keep its
+/// velocity and do not break again.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the SDK lends rule parameters by value"
@@ -352,13 +367,13 @@ pub(crate) fn shatter(
             let Some((body, at, kind)) = rocks.get(me) else {
                 continue;
             };
-            if kind.tier < 3 || !entities.despawn(me) {
+            if kind.fragment || !entities.despawn(me) {
                 continue;
             }
             run.shattered += 1;
-            // Only a large rock breaks, into three that do not break again.
-            let parts: u8 = 3;
-            let radius = kind.radius * num(0.5);
+            run.shattered_by_tier[usize::from(kind.tier - 1)] += 1;
+            let parts: u8 = if kind.tier >= 3 { 3 } else { 2 };
+            let radius = (kind.radius * num(0.55)).max(num(0.25));
             let side = Angle::degrees(90).rotate(contact.normal);
             for k in 0..parts {
                 let turn = Angle::turns(
@@ -367,7 +382,7 @@ pub(crate) fn shatter(
                 let out = turn.rotate(side);
                 let place = at.position + out * (kind.radius * num(0.7));
                 let kick = out * random.between(num(1.0), num(2.5));
-                spawn_rock(&mut entities, place, body.velocity() + kick, radius);
+                spawn_rock(&mut entities, place, body.velocity() + kick, radius, true);
             }
             run.rocks += u32::from(parts) - 1;
         }
@@ -380,16 +395,16 @@ pub(crate) fn shatter(
     reason = "the SDK lends rule parameters by value"
 )]
 pub(crate) fn follow_marks(
-    rocks: Query<'_, (&Transform2d, &Rock)>,
+    rocks: Query<'_, &Transform2d, With<Rock>>,
     mut marks: Query<'_, (Entity, &mut Transform2d, &Mark), Without<Rock>>,
     mut entities: Entities<'_>,
 ) {
     for (me, at, mark) in &mut marks {
-        let Some((rock_at, kind)) = rocks.get(mark.rock) else {
+        let Some(rock_at) = rocks.get(mark.rock) else {
             entities.despawn(me);
             continue;
         };
-        let place = rock_at.position + rock_at.turn.rotate(vec2(kind.radius * num(0.45), 0));
+        let place = vec2(rock_at.position.x, rock_at.position.y - num(0.001));
         if at.position != place || at.turn != rock_at.turn {
             at.position = place;
             at.turn = rock_at.turn;
