@@ -393,7 +393,7 @@ impl Body2d {
     }
 
     /// Give the body its shape, mass, place and turn from the entity it is spawned or
-    /// edited on.
+    /// replaced on, preserving pending forces, velocities and material properties.
     pub(crate) fn shaped_by(mut self, collider: Collider2d, at: Transform2d) -> Self {
         let Ok(shape) = body_shape(collider.geometry()) else {
             return self;
@@ -416,6 +416,8 @@ impl Body2d {
             .with_friction(old.friction)
             .moving(old.linear);
         body.angular = old.angular;
+        body.force = old.force;
+        body.torque = if self.upright { N::ZERO } else { old.torque };
         body.linear_damping = old.linear_damping;
         body.angular_damping = old.angular_damping;
         body.gravity_scale = old.gravity_scale;
@@ -429,9 +431,82 @@ impl Body2d {
         self
     }
 
-    /// Whether the body has met its collider.
-    pub(crate) fn is_shaped(&self) -> bool {
-        self.shaped
+    /// Update an existing entity's body shape and mass when its `Collider2d` changes,
+    /// preserving its current solver pose, `placed`/`turned` baseline (so same-tick
+    /// `Transform2d` edits are still seen by `physics::step`), pending forces/torques,
+    /// and marking a `Fixed` body as a changed support.
+    pub(crate) fn reshaped_by(
+        mut self,
+        old_collider: Option<Collider2d>,
+        collider: Collider2d,
+    ) -> Self {
+        let Ok(shape) = body_shape(collider.geometry()) else {
+            return self;
+        };
+        let density = if self.kind == Kind::Dynamic && self.given_mass > Num::ZERO {
+            let unit =
+                Body::try_new(BodyKind::Dynamic, shape, N::ONE).map_or(N::ONE, |body| body.mass());
+            self.given_mass.0 / unit
+        } else {
+            self.density.0
+        };
+        let Ok(made) = Body::try_new(self.kind.engine(), shape, density) else {
+            return self;
+        };
+        let old = self.body;
+        let rotation = match old_collider {
+            Some(prev) if quarter(prev.geometry()) != quarter(collider.geometry()) => {
+                rotation_of(angle_of(old.rotation, prev.geometry()), collider.geometry())
+            }
+            _ => old.rotation,
+        };
+        let mut body = made
+            .at(old.position)
+            .turned(rotation)
+            .bounce(old.restitution)
+            .with_friction(old.friction)
+            .moving(old.linear);
+        body.angular = old.angular;
+        body.force = old.force;
+        body.torque = if self.upright { N::ZERO } else { old.torque };
+        body.linear_damping = old.linear_damping;
+        body.angular_damping = old.angular_damping;
+        body.gravity_scale = old.gravity_scale;
+        if self.upright {
+            body = body.upright();
+        }
+        self.body = body;
+        self.shaped = true;
+        if self.kind == Kind::Fixed {
+            self.mark_support_changed();
+        }
+        self
+    }
+
+    /// Mark a fixed body's shape as changed so the next step wakes sleeping islands
+    /// previously resting on it or newly overlapped by it. Uses `acceleration`, which
+    /// fixed bodies do not otherwise use and `physics::step` clears each tick.
+    pub(crate) fn mark_support_changed(&mut self) {
+        if self.kind == Kind::Fixed {
+            self.acceleration = vec2(1, 0);
+        }
+    }
+
+    /// Whether a fixed body's collider changed since the last step.
+    pub(crate) fn support_changed(&self) -> bool {
+        self.kind == Kind::Fixed && self.acceleration != Vec2::ZERO
+    }
+
+    /// Whether a written `Body2d` needs shaping against its entity's collider and pose:
+    /// unshaped, mismatched collider shape, or copied from another entity/kind/pose.
+    pub(crate) fn needs_shaping(&self, old: Option<&Self>, collider: Collider2d) -> bool {
+        !self.shaped
+            || !self.matches_collider(collider)
+            || old.is_some_and(|prev| {
+                self.kind != prev.kind
+                    || !self.placed.same_encoding(&prev.placed)
+                    || !self.turned.same_encoding(&prev.turned)
+            })
     }
 
     /// Whether the body's solver shape matches `collider`.
@@ -996,6 +1071,8 @@ fn run(
                     contacts.0.moved_support(entity.stable());
                 }
             }
+        } else if body2d.support_changed() {
+            contacts.0.moved_support(entity.stable());
         }
         let mut entry = BodyEntry::new(entity.stable(), body);
         entry.acceleration = planar(body2d.acceleration);
@@ -1137,8 +1214,15 @@ pub(crate) fn fault(body: bool, collider: Option<Collider2d>) -> Option<String> 
             "a Body2d whose Collider2d has an offset; a body's collider is centred on its entity",
         ));
     }
-    if body && let Err(why) = body_shape(geometry) {
-        return Some(format!("a Body2d whose collider is refused: {why}"));
+    if body {
+        match body_shape(geometry) {
+            Err(why) => return Some(format!("a Body2d whose collider is refused: {why}")),
+            Ok(shape) => {
+                if let Err(why) = Body::try_new(BodyKind::Dynamic, shape, N::ONE) {
+                    return Some(format!("a Body2d whose collider is refused: {why:?}"));
+                }
+            }
+        }
     }
     None
 }

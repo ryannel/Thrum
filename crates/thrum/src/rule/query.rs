@@ -549,6 +549,67 @@ fn write_component<'a, T: Component>(
     pending.as_mut()
 }
 
+pub(crate) fn check_collider_write(
+    world: &WorldRead<'_>,
+    bindings: &Bindings,
+    rule: &str,
+    handle: Handle,
+    collider: crate::Collider2d,
+) -> Result<Option<(Handle, Stored<crate::Body2d>)>> {
+    let has_body = world.has_component(handle, Column::of::<crate::Body2d>().key);
+    if let Some(fault) = crate::physics::fault(has_body, Some(collider)) {
+        return Err(Error::refused(
+            "T0251",
+            rule,
+            format!("edited {fault}"),
+            "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
+        ));
+    }
+    if has_body
+        && let Some(body) = crate::save::kept::component::<crate::Body2d>(world, bindings, handle)
+        && !body.matches_collider(collider)
+    {
+        let old_collider =
+            crate::save::kept::component::<crate::Collider2d>(world, bindings, handle);
+        return Ok(Some((
+            handle,
+            Stored(body.reshaped_by(old_collider, collider)),
+        )));
+    }
+    Ok(None)
+}
+
+pub(crate) fn check_body_write(
+    world: &WorldRead<'_>,
+    bindings: &Bindings,
+    rule: &str,
+    handle: Handle,
+    body: &mut crate::Body2d,
+) -> Result {
+    let collider = crate::save::kept::component::<crate::Collider2d>(world, bindings, handle);
+    if let Some(fault) = crate::physics::fault(true, collider) {
+        return Err(Error::refused(
+            "T0251",
+            rule,
+            format!("edited {fault}"),
+            "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
+        ));
+    }
+    let old_body = crate::save::kept::component::<crate::Body2d>(world, bindings, handle);
+    if let Some(collider) = collider
+        && body.needs_shaping(old_body.as_ref(), collider)
+    {
+        let at = crate::save::kept::component::<Transform2d>(world, bindings, handle)
+            .unwrap_or(Transform2d::ORIGIN);
+        let mut shaped = body.shaped_by(collider, at);
+        if old_body.is_some() {
+            shaped.mark_support_changed();
+        }
+        *body = shaped;
+    }
+    Ok(())
+}
+
 #[expect(
     unsafe_code,
     reason = "apply values to the current rows of the ended projection"
@@ -570,36 +631,19 @@ fn journal_component<T: Component, R>(
     let mut reshaped_bodies: Vec<(Handle, Stored<crate::Body2d>)> = Vec::new();
     if TypeId::of::<T>() == TypeId::of::<crate::Collider2d>() {
         let world = context.world.as_ref().expect("query world").read();
-        let body_key = Column::of::<crate::Body2d>().key;
         for row in rows.iter_mut() {
             if let Some(value) = project(&mut row.data).as_ref() {
                 let any: &dyn std::any::Any = value;
-                if let Some(&collider) = any.downcast_ref::<crate::Collider2d>() {
-                    let has_body = world.has_component(row.handle, body_key);
-                    if let Some(fault) = crate::physics::fault(has_body, Some(collider)) {
-                        return Err(Error::refused(
-                            "T0251",
-                            context.name,
-                            format!("edited {fault}"),
-                            "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
-                        ));
-                    }
-                    if has_body
-                        && let Some(body) = crate::save::kept::component::<crate::Body2d>(
-                            &world,
-                            context.bindings,
-                            row.handle,
-                        )
-                        && !body.matches_collider(collider)
-                    {
-                        let at = crate::save::kept::component::<Transform2d>(
-                            &world,
-                            context.bindings,
-                            row.handle,
-                        )
-                        .unwrap_or(Transform2d::ORIGIN);
-                        reshaped_bodies.push((row.handle, Stored(body.shaped_by(collider, at))));
-                    }
+                if let Some(&collider) = any.downcast_ref::<crate::Collider2d>()
+                    && let Some(updated) = check_collider_write(
+                        &world,
+                        context.bindings,
+                        context.name,
+                        row.handle,
+                        collider,
+                    )?
+                {
+                    reshaped_bodies.push(updated);
                 }
             }
         }
@@ -611,30 +655,7 @@ fn journal_component<T: Component, R>(
             if let Some(value) = project(&mut row.data).as_mut() {
                 let any: &mut dyn std::any::Any = value;
                 if let Some(body) = any.downcast_mut::<crate::Body2d>() {
-                    let collider = crate::save::kept::component::<crate::Collider2d>(
-                        &world,
-                        context.bindings,
-                        row.handle,
-                    );
-                    if let Some(fault) = crate::physics::fault(true, collider) {
-                        return Err(Error::refused(
-                            "T0251",
-                            context.name,
-                            format!("edited {fault}"),
-                            "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
-                        ));
-                    }
-                    if let Some(collider) = collider
-                        && (!body.is_shaped() || !body.matches_collider(collider))
-                    {
-                        let at = crate::save::kept::component::<Transform2d>(
-                            &world,
-                            context.bindings,
-                            row.handle,
-                        )
-                        .unwrap_or(Transform2d::ORIGIN);
-                        *body = body.shaped_by(collider, at);
-                    }
+                    check_body_write(&world, context.bindings, context.name, row.handle, body)?;
                 }
             }
         }

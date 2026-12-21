@@ -1235,7 +1235,10 @@ thrum-engine::it	bodies2d::adding_level_solid_wakes_only_the_touched_sleeping_pi
 thrum-engine::it	bodies2d::an_upright_character_keeps_its_turn	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::component_edits_and_copied_body_spawns_keep_shape_and_mass_invariant	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::contacts_begin_press_and_end_and_name_their_entities	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::control_function_body_and_collider_edits_keep_invariant	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::copied_body_query_write_and_same_tick_push_resize_keep_pose_and_force	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::each_shape_rests_on_the_level_a_ledge_and_a_fixed_body	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::fixed_body_collider_and_combined_transform_edits_wake_sleeping_islands	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::kinematic_bodies_push_and_a_written_one_ends_where_it_was_put	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::removing_level_floor_with_distant_solid_wakes_and_ends_contact_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::teleporting_support_far_away_wakes_upper_crate_and_ended_keeps_geometry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
@@ -1244,6 +1247,7 @@ thrum-engine::it	bodies2d::writing_a_dynamic_body_transform_teleports_it_with_it
 thrum-engine::it	bodies2d_match::bodies2d_match_a_dynamic_character_is_confirmed_state	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
 thrum-engine::it	bodies2d_match::bodies2d_match_a_late_joiner_holds_a_settling_pile	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
 thrum-engine::it	bodies2d_match::bodies2d_match_kinematic_characters_push_crates_in_one_world	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
+thrum-engine::it	bodies2d_match::bodies2d_match_late_joiner_agrees_after_level_piece_replacement	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
 thrum-engine::it	carried_rider::carry_and_step_share_one_tick_and_another_origin_starts_over	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/carried_rider.rs
 thrum-engine::it	content_fields::authored_world_values_reach_a_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/content_fields.rs
 thrum-engine::it	demo_traps::a_held_key_and_the_tests_controls_add_as_a_keyboard_and_a_pad_do	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/demo_traps.rs

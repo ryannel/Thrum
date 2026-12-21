@@ -839,8 +839,8 @@
           "statement": "With no window, in matches of two peers on the SDK's multiplayer test harness, a game of bodies that are poured, pushed by each player's character and struck holds one world. (1) The guest's world digest equals the host's at every tick. (2) A guest that joins while a pile is settling, with pairs in contact and some bodies asleep, holds the host's digest from its first tick on. (3) Where each character is a kinematic body its control function moves with the level's kinematic move, taking no Body2d, the game starts with multiplayer on and no unpredicted line; a walking guest's own screen shows its character ahead of the place the host has confirmed; the character pushes a crate on both machines; and each dynamic body is shown on the guest's screen at its confirmed place. (4) Where a character is a dynamic body its control function steers through its Body2d, the game refuses to start with multiplayer on, with an error that names that parameter and unpredicted; with the control line marked unpredicted it starts, the guest's screen shows its character at the confirmed place, and (1) holds; and alone the same game starts with no such mark. Guard: CPU tests of the SDK's multiplayer harness.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/bodies2d_match/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.2-check.log (4 bodies2d_match tests incl. late joiner after same-geometry level piece replacement)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },

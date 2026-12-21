@@ -1337,3 +1337,336 @@ fn whole_resource_replacement_preserves_scene_substeps() {
     assert_eq!(p.gravity_now(), vec2(0, -2));
     assert_eq!(p.report_above_now(), Some(num(10.0)));
 }
+
+#[derive(Actions)]
+struct EditCtrl {
+    #[bind(Keys::SPACE)]
+    trigger: Button,
+}
+
+fn ctrl_offset_collider(collider: &mut Collider2d, input: &EditCtrl) {
+    if input.trigger.held {
+        *collider = Collider2d::rect(1, 1).offset(0, 1);
+    }
+}
+
+fn ctrl_resize_collider(collider: &mut Collider2d, input: &EditCtrl) {
+    if input.trigger.held {
+        *collider = Collider2d::rect(2, 2);
+    }
+}
+
+fn ctrl_replace_body(body: &mut Body2d, input: &EditCtrl) {
+    if input.trigger.held {
+        *body = Body2d::dynamic().density(2).upright();
+    }
+}
+
+// Review Must Fix 2 (E4a, E4b, E4c): character control function &mut Collider2d and
+// &mut Body2d parameters enforce the body/collider invariant and reshape immediately.
+#[test]
+fn control_function_body_and_collider_edits_keep_invariant() {
+    // E4a: offset collider in control function refuses with T0251.
+    let mut bad = Game::new("CtrlOffset")
+        .tick_rate(RATE)
+        .scene(|scene: &mut Scene| {
+            scene
+                .players()
+                .spawn(|_: Joined| {
+                    (
+                        Transform2d::at(0, 2),
+                        Body2d::dynamic().upright(),
+                        Collider2d::rect(1, 1),
+                    )
+                })
+                .control(ctrl_offset_collider);
+            scene.rules(physics::step);
+        })
+        .test()
+        .expect("starts");
+    bad.player(Player::FIRST).hold(EditCtrl::TRIGGER);
+    let err = bad
+        .step()
+        .expect_err("control function offset collider must be refused");
+    assert!(err.to_string().contains("T0251"), "expected T0251: {err}");
+
+    // E4b: resizing collider in control function updates mass from 1 to 4.
+    let mut resize = Game::new("CtrlResize")
+        .tick_rate(RATE)
+        .scene(|scene: &mut Scene| {
+            scene
+                .players()
+                .spawn(|_: Joined| {
+                    (
+                        Transform2d::at(0, 2),
+                        Body2d::dynamic().density(1).upright(),
+                        Collider2d::rect(1, 1),
+                    )
+                })
+                .control(ctrl_resize_collider);
+            scene.rules(physics::step);
+        })
+        .test()
+        .expect("starts");
+    let hero = resize.character(Player::FIRST).expect("hero");
+    assert!((body(&resize, hero).mass_now() - num(1.0)).abs() < num(1e-4));
+    resize.player(Player::FIRST).hold(EditCtrl::TRIGGER);
+    resize.step().expect("resize step");
+    assert!(
+        (body(&resize, hero).mass_now() - num(4.0)).abs() < num(1e-4),
+        "control resize must give mass 4, got {:?}",
+        body(&resize, hero).mass_now()
+    );
+
+    // E4c: assigning a fresh Body2d in control function on a 2x2 character gives mass 8 (not pi).
+    let mut replace = Game::new("CtrlReplace")
+        .tick_rate(RATE)
+        .scene(|scene: &mut Scene| {
+            scene
+                .players()
+                .spawn(|_: Joined| {
+                    (
+                        Transform2d::at(5, 3),
+                        Body2d::dynamic().density(1).upright(),
+                        Collider2d::rect(2, 2),
+                    )
+                })
+                .control(ctrl_replace_body);
+            scene.rules(physics::step);
+        })
+        .test()
+        .expect("starts");
+    let hero = replace.character(Player::FIRST).expect("hero");
+    replace.player(Player::FIRST).hold(EditCtrl::TRIGGER);
+    replace.step().expect("replace step");
+    assert!(
+        (body(&replace, hero).mass_now() - num(8.0)).abs() < num(1e-4),
+        "control body replace with density 2 on 2x2 must give mass 8, got {:?}",
+        body(&replace, hero).mass_now()
+    );
+}
+
+// Review Must Fix 2 (E2a, E2b, E3a): fixed-body collider edits wake sleeping islands that
+// lost support or became overlapped, and combined Transform2d + Collider2d edits preserve
+// placed so physics::step still sees the move.
+#[test]
+fn fixed_body_collider_and_combined_transform_edits_wake_sleeping_islands() {
+    // E2a: shrinking a Body2d::fixed() floor wakes the sleeping crate that lost support.
+    let mut shrink = start_marked(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((
+                Transform2d::at(0, -0.5),
+                Body2d::fixed(),
+                Collider2d::rect(8, 1),
+                Support,
+            ));
+            entities.spawn((
+                Transform2d::at(2, 0.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Upper,
+            ));
+        });
+        scene.rules(physics::step);
+    });
+    steps(&mut shrink, 120);
+    let floor_e = shrink
+        .run(|q: Query<'_, Entity, With<Support>>| q.iter().next().expect("floor"))
+        .expect("floor");
+    let crate_e = shrink
+        .run(|q: Query<'_, Entity, With<Upper>>| q.iter().next().expect("crate"))
+        .expect("crate");
+    assert!(body(&shrink, crate_e).asleep());
+    shrink
+        .run(move |mut entities: Entities<'_>| {
+            entities.insert(floor_e, Collider2d::rect(1, 1));
+        })
+        .expect("shrink floor");
+    steps(&mut shrink, 30);
+    assert!(
+        !body(&shrink, crate_e).asleep() && at(&shrink, crate_e).position.y < num(0.0),
+        "crate must wake and fall after fixed floor shrinks: {:?}, asleep={}",
+        at(&shrink, crate_e).position,
+        body(&shrink, crate_e).asleep()
+    );
+
+    // E2b: expanding a Body2d::fixed() post into one of two sleeping piles wakes only that pile.
+    let mut expand = start_marked(|scene| {
+        scene.on_enter(|mut level: LevelMut2d<'_>, mut entities: Entities<'_>| {
+            level.add_rect(Rect::new(vec2(-20, -1), vec2(20, 0)), Layer::new("ground"));
+            entities.spawn((
+                Transform2d::at(-2, 0.5),
+                Body2d::fixed(),
+                Collider2d::rect(1, 1),
+                Support,
+            ));
+            entities.spawn((
+                Transform2d::at(0, 0.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Upper,
+            ));
+            entities.spawn((
+                Transform2d::at(10, 0.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                SecondPile,
+            ));
+        });
+        scene.rules(physics::step);
+    });
+    steps(&mut expand, 120);
+    let upper_e = expand
+        .run(|q: Query<'_, Entity, With<Upper>>| q.iter().next().expect("upper"))
+        .expect("upper");
+    let other_e = expand
+        .run(|q: Query<'_, Entity, With<SecondPile>>| q.iter().next().expect("other"))
+        .expect("other");
+    assert!(body(&expand, upper_e).asleep() && body(&expand, other_e).asleep());
+    expand
+        .run(|mut q: Query<'_, &mut Collider2d, With<Support>>| {
+            for c in &mut q {
+                *c = Collider2d::rect(3.6, 1);
+            }
+        })
+        .expect("expand post");
+    expand.step().expect("step after expand");
+    assert!(
+        !body(&expand, upper_e).asleep(),
+        "overlapped crate must wake"
+    );
+    assert!(
+        body(&expand, other_e).asleep(),
+        "untouched pile must stay asleep"
+    );
+
+    // E3a: moving a Body2d::fixed() support and resizing its Collider2d in the same query
+    // still wakes the upper sleeping crate.
+    let mut combined = start_marked(|scene| {
+        scene.on_enter(|mut level: LevelMut2d<'_>, mut entities: Entities<'_>| {
+            level.add_rect(Rect::new(vec2(-20, -1), vec2(20, 0)), Layer::new("ground"));
+            entities.spawn((
+                Transform2d::at(0, 0.5),
+                Body2d::fixed(),
+                Collider2d::rect(2, 1),
+                Support,
+            ));
+            entities.spawn((
+                Transform2d::at(0, 1.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Upper,
+            ));
+        });
+        scene.rules(physics::step);
+    });
+    steps(&mut combined, 120);
+    let upper_e = combined
+        .run(|q: Query<'_, Entity, With<Upper>>| q.iter().next().expect("upper"))
+        .expect("upper");
+    assert!(body(&combined, upper_e).asleep());
+    combined
+        .run(
+            |mut q: Query<'_, (&mut Transform2d, &mut Collider2d), With<Support>>| {
+                for (at, c) in &mut q {
+                    at.position.x = num(5.0);
+                    *c = Collider2d::rect(1, 1);
+                }
+            },
+        )
+        .expect("move and resize support");
+    steps(&mut combined, 40);
+    assert!(
+        !body(&combined, upper_e).asleep() && at(&combined, upper_e).position.y < num(0.6),
+        "upper crate must wake and fall after combined move+resize: {:?}",
+        at(&combined, upper_e).position
+    );
+}
+
+// Review Must Fix 2 (E5a, E6): copying a shaped Body2d onto another same-shape entity via
+// Query<&mut Body2d> binds to the target's pose (no phantom sweep), and pushing + resizing
+// in the same query preserves the pending force.
+#[test]
+fn copied_body_query_write_and_same_tick_push_resize_keep_pose_and_force() {
+    // E5a: copying a shaped kinematic body at x=0 onto a same-shape kinematic body at x=10
+    // must not sweep across the untouched crate at x=5.
+    let mut copy_game = start_marked(|scene| {
+        scene.physics2d(Physics2d::gravity(Vec2::ZERO));
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((
+                Transform2d::at(0, 0.5),
+                Body2d::kinematic(),
+                Collider2d::rect(1, 1),
+                Support,
+            ));
+            entities.spawn((
+                Transform2d::at(5, 0.5),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Upper,
+            ));
+            entities.spawn((
+                Transform2d::at(10, 0.5),
+                Body2d::kinematic(),
+                Collider2d::rect(1, 1),
+                SecondPile,
+            ));
+        });
+        scene.rules(physics::step);
+    });
+    copy_game.step().expect("initial step");
+    let src_body = copy_game
+        .run(|q: Query<'_, &Body2d, With<Support>>| *q.iter().next().expect("src"))
+        .expect("src");
+    copy_game
+        .run(move |mut q: Query<'_, &mut Body2d, With<SecondPile>>| {
+            for b in &mut q {
+                *b = src_body;
+            }
+        })
+        .expect("copy body");
+    copy_game.step().expect("step after copy");
+    let middle = copy_game
+        .run(|q: Query<'_, Entity, With<Upper>>| q.iter().next().expect("middle"))
+        .expect("middle");
+    assert_eq!(
+        body(&copy_game, middle).velocity(),
+        Vec2::ZERO,
+        "untouched crate at x=5 must not be swept by copied body"
+    );
+
+    // E6: calling push() and resizing Collider2d in the same query preserves the force.
+    let mut push_game = start_marked(|scene| {
+        scene.physics2d(Physics2d::gravity(Vec2::ZERO));
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((
+                Transform2d::at(0, 1),
+                Body2d::dynamic(),
+                Collider2d::rect(1, 1),
+                Support,
+            ));
+        });
+        scene.rules(physics::step);
+    });
+    let e = push_game
+        .run(|q: Query<'_, Entity, With<Support>>| q.iter().next().expect("e"))
+        .expect("e");
+    push_game
+        .run(
+            |mut q: Query<'_, (&mut Body2d, &mut Collider2d), With<Support>>| {
+                for (b, c) in &mut q {
+                    b.push(vec2(120, 0));
+                    *c = Collider2d::rect(1, 2);
+                }
+            },
+        )
+        .expect("push and resize");
+    push_game.step().expect("step after push+resize");
+    assert!(
+        (body(&push_game, e).mass_now() - num(2.0)).abs() < num(1e-4)
+            && body(&push_game, e).velocity().x > num(0.5),
+        "push+resize must update mass to 2 and keep force: mass={:?}, vel={:?}",
+        body(&push_game, e).mass_now(),
+        body(&push_game, e).velocity()
+    );
+}

@@ -763,9 +763,13 @@ impl Changes {
             let Some(handle) = world.handle(entity.stable()) else {
                 continue;
             };
-            let mut body = crate::save::kept::component::<crate::Body2d>(world, bindings, handle);
-            let mut collider =
+            let existing_body =
+                crate::save::kept::component::<crate::Body2d>(world, bindings, handle);
+            let existing_collider =
                 crate::save::kept::component::<crate::Collider2d>(world, bindings, handle);
+            let mut body = existing_body;
+            let mut body_edited = false;
+            let mut collider = existing_collider;
             let mut at = crate::save::kept::component::<Transform2d>(world, bindings, handle)
                 .unwrap_or(Transform2d::ORIGIN);
             for (target, change) in &self.sets {
@@ -777,6 +781,7 @@ impl Changes {
                     body = change
                         .value()
                         .and_then(|v| v.downcast_ref::<Stored<crate::Body2d>>().map(|s| s.0));
+                    body_edited = true;
                 } else if key == collider_key {
                     collider = change
                         .value()
@@ -798,7 +803,16 @@ impl Changes {
                 ));
             }
             if let (Some(body), Some(collider)) = (body, collider) {
-                reshaped.push((entity, body.shaped_by(collider, at)));
+                let updated = if body_edited {
+                    let mut shaped = body.shaped_by(collider, at);
+                    if existing_body.is_some() {
+                        shaped.mark_support_changed();
+                    }
+                    shaped
+                } else {
+                    body.reshaped_by(existing_collider, collider)
+                };
+                reshaped.push((entity, updated));
             }
         }
         for (entity, body) in reshaped {

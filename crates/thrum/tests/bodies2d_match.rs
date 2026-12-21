@@ -28,8 +28,42 @@ struct Yard {
 }
 
 mod rules {
-    use super::{Crate, Hero, STONE, Walk, Yard};
+    use super::{Crate, Hero, ReplacedFloor, STONE, Walk, Yard};
     use thrum::prelude::*;
+
+    pub(super) fn build_replaceable_floor(
+        mut level: LevelMut2d<'_>,
+        mut floor: ResMut<'_, ReplacedFloor>,
+        mut entities: Entities<'_>,
+    ) {
+        floor.piece = Some(level.add_rect(Rect::new(vec2(-30, -1), vec2(30, 0)), STONE));
+        entities.spawn((
+            Transform2d::at(0, 0.5),
+            Body2d::dynamic(),
+            Collider2d::rect(1, 1),
+            Crate,
+        ));
+        entities.spawn((
+            Transform2d::at(0, 1.5),
+            Body2d::dynamic(),
+            Collider2d::rect(1, 1),
+            Crate,
+        ));
+    }
+
+    pub(super) fn replace_floor_at_tick_30(
+        mut level: LevelMut2d<'_>,
+        mut floor: ResMut<'_, ReplacedFloor>,
+        tick: Tick,
+    ) {
+        if !floor.done && tick.number() >= Tick::test(30).number() {
+            if let Some(old) = floor.piece.take() {
+                level.remove(old);
+            }
+            floor.piece = Some(level.add_rect(Rect::new(vec2(-30, -1), vec2(30, 0)), STONE));
+            floor.done = true;
+        }
+    }
 
     pub(super) fn yard(mut level: LevelMut2d<'_>, mut entities: Entities<'_>) {
         level.add_rect(Rect::new(vec2(-30, -1), vec2(30, 0)), STONE);
@@ -298,6 +332,52 @@ fn bodies2d_match_a_late_joiner_holds_a_settling_pile() -> Result {
     println!(
         "guest joined with {touching} pairs touching and {sleeping} bodies asleep; seated at host tick {first}"
     );
+    Ok(())
+}
+
+#[derive(Resource, Default)]
+struct ReplacedFloor {
+    piece: Option<LevelPiece>,
+    done: bool,
+}
+
+fn replaceable_floor_game() -> Game {
+    base("bodies-floor-replace", true).scene(|scene: &mut Scene| {
+        scene.camera(Camera2d::exactly(24.0, 14.0));
+        scene.resource(ReplacedFloor::default());
+        scene.on_enter(rules::build_replaceable_floor);
+        scene.rules((rules::replace_floor_at_tick_30, physics::step));
+    })
+}
+
+// Review Must Fix 1: replacing a level piece with identical geometry advances piece.id in
+// world state; a late-joining guest with an empty LevelCache must still match the host's
+// sleep state and world digest from its very first seated tick.
+#[test]
+fn bodies2d_match_late_joiner_agrees_after_level_piece_replacement() -> Result {
+    let mut table = TestMatch::new(replaceable_floor_game)?;
+    for _ in 0..160 {
+        table.step_for(seconds(TICK))?;
+    }
+    assert_eq!(asleep(table.host())?, 2, "both crates sleep on host");
+    let guest = table.join(Link::delayed(seconds(0.06)))?;
+    let mut seated = false;
+    for _ in 0..120 {
+        table.step_for(seconds(TICK))?;
+        if !seated && table.peer(guest).my_player().is_ok() {
+            seated = true;
+        }
+        if seated {
+            assert!(
+                table.digests_agree(),
+                "digests differ after level piece replacement at host tick {} (host asleep={}, guest asleep={})",
+                table.host().committed_tick(),
+                asleep(table.host())?,
+                asleep(table.peer(guest))?,
+            );
+        }
+    }
+    assert!(seated, "guest seated in match");
     Ok(())
 }
 

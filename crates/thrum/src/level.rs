@@ -303,7 +303,10 @@ struct TileSpan {
 pub(crate) struct Built {
     index: FixedCollision,
     solids: Vec<Fixed>,
-    solid_ids: Vec<u128>,
+    /// How many spans each piece in the recipe contributed to `solids`. Purely geometric,
+    /// so geometry-keyed cache entries can be shared while authoritative piece IDs come
+    /// from the world's `Recipe`.
+    piece_span_counts: Vec<usize>,
     tile_bounds: BTreeMap<Layer, Rect>,
     boundary: tile_collision::Boundary,
     marks: BTreeMap<Mark, Vec<Vec2>>,
@@ -353,12 +356,9 @@ impl Built {
                     out.map(map, origin, tiles);
                 }
             }
-            // A map can contribute multiple spans. Only the local ordinal
-            // belongs in its identity, never the offset in the whole level.
-            out.solid_ids.extend(
-                (0..out.solids.len() - first)
-                    .map(|span| (u128::from(piece.id.0) << 63) | span as u128),
-            );
+            // Record only how many spans this piece contributed; the authoritative
+            // piece identity comes from the world's Recipe, never the geometry cache.
+            out.piece_span_counts.push(out.solids.len() - first);
         }
         out.bounds = bounds.unwrap_or_default();
         let invalid_collision = |error: thrum_sim2d::QueryError| {
@@ -463,6 +463,7 @@ type Hits = SmallVec<[Hit; 4]>;
 #[derive(Clone, Copy)]
 pub struct Level2d<'t> {
     built: &'t Built,
+    piece_ids: &'t [u64],
     count: usize,
     requests: Option<&'t Mutex<Requests>>,
     dt: Num,
@@ -470,23 +471,34 @@ pub struct Level2d<'t> {
 
 impl<'t> Level2d<'t> {
     /// Every solid piece on every layer, in the level's built order, with whether it is
-    /// one-way: what the rigid-body step meets as static shapes.
+    /// one-way: what the rigid-body step meets as static shapes. Each span's identity
+    /// combines its authoritative `LevelPiece` ID from the world's recipe with its local
+    /// span ordinal.
     pub(crate) fn fixed_shapes(&self) -> impl Iterator<Item = (u128, Shape, bool)> + 't {
+        let ids = self
+            .piece_ids
+            .iter()
+            .zip(&self.built.piece_span_counts)
+            .flat_map(|(&piece_id, &spans)| {
+                (0..spans).map(move |span| (u128::from(piece_id) << 63) | span as u128)
+            });
         self.built
             .solids
             .iter()
-            .zip(&self.built.solid_ids)
-            .map(|(fixed, &id)| (id, fixed.shape, fixed.one_way))
+            .zip(ids)
+            .map(|(fixed, id)| (id, fixed.shape, fixed.one_way))
     }
 
     pub(crate) const fn view(
         built: &'t Built,
+        piece_ids: &'t [u64],
         count: usize,
         requests: Option<&'t Mutex<Requests>>,
         dt: Num,
     ) -> Self {
         Self {
             built,
+            piece_ids,
             count,
             requests,
             dt,
@@ -798,6 +810,7 @@ impl IntoIterator for FoundTiles<'_> {
 /// ```
 pub struct LevelLoan {
     built: Arc<Built>,
+    piece_ids: Vec<u64>,
     count: usize,
     requests: Option<Arc<Mutex<Requests>>>,
     dt: Num,
@@ -810,6 +823,7 @@ impl Default for LevelLoan {
     fn default() -> Self {
         Self {
             built: Arc::clone(&EMPTY_LEVEL),
+            piece_ids: Vec::new(),
             count: 0,
             requests: None,
             dt: Num::ZERO,
@@ -828,6 +842,10 @@ unsafe impl Param for Level2d<'_> {
         state
             .built
             .clone_from(&context.candidate.state.level_built.0);
+        state.piece_ids.clear();
+        state
+            .piece_ids
+            .extend(context.candidate.state.level.pieces.iter().map(|p| p.id.0));
         state.count = context.candidate.state.level.pieces.len();
         state.requests = Some(Arc::clone(&context.candidate.requests));
         state.dt = context.tick.dt();
@@ -836,13 +854,18 @@ unsafe impl Param for Level2d<'_> {
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
         Level2d::view(
             &state.built,
+            &state.piece_ids,
             state.count,
             state.requests.as_deref(),
             state.dt,
         )
     }
     fn journal(state: &mut Self::State, _: &mut Context<'_, '_>) -> Result {
-        *state = Self::State::default();
+        state.built = Arc::clone(&EMPTY_LEVEL);
+        state.piece_ids.clear();
+        state.count = 0;
+        state.requests = None;
+        state.dt = Num::ZERO;
         Ok(())
     }
 }

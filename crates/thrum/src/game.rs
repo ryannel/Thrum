@@ -1133,6 +1133,7 @@ impl TestGame {
         let state = &self.authority.state;
         crate::Level2d::view(
             &state.level_built.0,
+            &[],
             state.level.count(),
             None,
             crate::Num::ratio(1, u64::from(self.authority.program.rate())),

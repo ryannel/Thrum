@@ -802,6 +802,7 @@ impl Source<'_> {
                 (
                     crate::Level2d::view(
                         built,
+                        &[],
                         space.view.level_count,
                         space.view.requests.as_deref(),
                         space.view.tick_dt,

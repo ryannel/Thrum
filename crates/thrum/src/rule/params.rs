@@ -364,12 +364,39 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
         {
             crate::space::path::submit(value, *entity, context.candidate);
         }
-        let (_, handle, value) = state.take().expect("prepared control component");
+        let (_, handle, mut value) = state.take().expect("prepared control component");
         #[cfg(feature = "multiplayer")]
         if let Some(columns) = &mut context.controller {
             crate::runtime::check_value(&value)?;
             columns.set(value);
             return Ok(());
+        }
+        let handle = handle.expect("live character");
+        let mut reshaped_body = None;
+        if TypeId::of::<T>() == TypeId::of::<crate::Collider2d>() {
+            let world = context.world.as_ref().expect("control world").read();
+            let any: &dyn std::any::Any = &value;
+            if let Some(&collider) = any.downcast_ref::<crate::Collider2d>() {
+                reshaped_body = crate::rule::query::check_collider_write(
+                    &world,
+                    context.bindings,
+                    context.name,
+                    handle,
+                    collider,
+                )?;
+            }
+        } else if TypeId::of::<T>() == TypeId::of::<crate::Body2d>() {
+            let world = context.world.as_ref().expect("control world").read();
+            let any: &mut dyn std::any::Any = &mut value;
+            if let Some(body) = any.downcast_mut::<crate::Body2d>() {
+                crate::rule::query::check_body_write(
+                    &world,
+                    context.bindings,
+                    context.name,
+                    handle,
+                    body,
+                )?;
+            }
         }
         let permit = context.bindings.write::<T>();
         // SAFETY: The registered control projection exclusively owns this character
@@ -381,11 +408,28 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
                 .expect("control world")
                 .apply_rule_column(
                     permit,
-                    std::iter::once((handle.expect("live character"), crate::data::Stored(value))),
+                    std::iter::once((handle, crate::data::Stored(value))),
                     thrum_core::profile::StateEncode::is_finite,
                 )
         }
-        .map_err(|error| Error::invalid(context.name, error.to_string()))
+        .map_err(|error| Error::invalid(context.name, error.to_string()))?;
+        if let Some(updated) = reshaped_body {
+            let body_permit = context.bindings.write::<crate::Body2d>();
+            // SAFETY: All loans have ended. The character holds a live Body2d whose Collider2d just changed.
+            unsafe {
+                context
+                    .world
+                    .as_mut()
+                    .expect("control world")
+                    .apply_rule_column(
+                        body_permit,
+                        std::iter::once(updated),
+                        thrum_core::profile::StateEncode::is_finite,
+                    )
+            }
+            .map_err(|error| Error::invalid(context.name, error.to_string()))?;
+        }
+        Ok(())
     }
 }
 
