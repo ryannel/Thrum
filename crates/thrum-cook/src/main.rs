@@ -198,6 +198,18 @@ fn write_result(out: &mut impl Write, report: &CookReport, status: &str) -> std:
     let refused = report.refused.iter().map(|(asset, profile, reason)| {
         json!({"asset": asset, "profile": profile.name(), "reason": reason})
     }).collect::<Vec<_>>();
+    let animations = report
+        .animations
+        .iter()
+        .map(|anim| {
+            json!({
+                "asset": anim.asset,
+                "dropped_skin_influences": anim.dropped_skin_influences,
+                "max_dropped_skin_weight": anim.max_dropped_skin_weight,
+                "axis_conversion": anim.axis_conversion,
+            })
+        })
+        .collect::<Vec<_>>();
     let published = report
         .published
         .map(|head| json!({"generation": head.generation, "manifest": head.manifest.to_hex()}));
@@ -206,6 +218,7 @@ fn write_result(out: &mut impl Write, report: &CookReport, status: &str) -> std:
         "status": status,
         "failed": failed,
         "refused": refused,
+        "animations": animations,
         "published": published,
     });
     writeln!(out, "{result}")

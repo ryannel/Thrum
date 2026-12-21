@@ -295,6 +295,17 @@ pub(crate) fn cook(bytes: &[u8]) -> Result<Cooked, CookError> {
 
 /// The ordered joint records a `.thanim` source cooks to, from its joints alone.
 pub(crate) fn skeleton_joints(bytes: &[u8]) -> Result<Vec<Joint>, CookError> {
+    let (parsed, axis) = skeleton_header(bytes)?;
+    joints(&parsed, axis)
+}
+
+/// The coordinate conversion declared by a `.thanim` source.
+pub(crate) fn skeleton_axis(bytes: &[u8]) -> Result<AxisConversion, CookError> {
+    let (_, axis) = skeleton_header(bytes)?;
+    Ok(axis)
+}
+
+fn skeleton_header(bytes: &[u8]) -> Result<(Vec<SourceJoint>, AxisConversion), CookError> {
     #[derive(Deserialize)]
     struct RigHeader {
         #[serde(default)]
@@ -306,7 +317,7 @@ pub(crate) fn skeleton_joints(bytes: &[u8]) -> Result<Vec<Joint>, CookError> {
     let source: RigHeader = serde_json::from_slice(bytes)
         .map_err(|error| CookError::Source(format!("animation: {error}")))?;
     let axis = AxisConversion::parse(source.up_axis.as_deref(), source.handedness.as_deref())?;
-    joints(&source.joints, axis)
+    Ok((source.joints, axis))
 }
 
 fn joints(source: &[SourceJoint], axis: AxisConversion) -> Result<Vec<Joint>, CookError> {

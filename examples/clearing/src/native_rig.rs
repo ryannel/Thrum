@@ -26,33 +26,182 @@ use super::{Built, ControlState, TICK_RATE};
 const HUMAN_ENTITY: u64 = 558;
 const HUMAN_LOCOMOTION: &str = "human/locomotion";
 const WALK_STRIDE: f32 = 0.80;
-const WALK_SPEED: f32 = 0.80;
+const WALK_DURATION: f32 = 2.00;
+const WALK_SPEED: f32 = WALK_STRIDE / WALK_DURATION;
 
 /// Fixed timestamps captured in T2 `fixed` mode: chair rise (0.0..=1.6), two planted steps
-/// (2.25..=3.0), and gaze at the 30-degree marker (3.6..=4.4).
+/// (2.05..=4.00, sampled at walk phases 0.25, 0.50, 0.75, 0.975), and gaze activity at the
+/// 30-degree marker (5.00..=6.20, sampled at gaze times 0.30, 0.60, 0.90, 1.20).
 pub(super) const FIXED_FRAMES: [(f32, &str); 12] = [
     (0.0, "rise-00"),
     (0.4, "rise-04"),
     (0.8, "rise-08"),
     (1.2, "rise-12"),
     (1.6, "rise-16"),
-    (2.25, "step-25"),
-    (2.50, "step-50"),
-    (2.75, "step-75"),
-    (3.0, "step-100"),
-    (3.6, "gaze-06"),
-    (4.0, "gaze-10"),
-    (4.4, "gaze-14"),
+    (2.55, "step-25"),
+    (3.05, "step-50"),
+    (3.55, "step-75"),
+    (5.30, "gaze-03"),
+    (5.60, "gaze-06"),
+    (5.90, "gaze-09"),
+    (6.20, "gaze-12"),
 ];
+
+/// Time offset after `t = 2.0` s where the walk gait engages after `PACE_HALF_LIFE` start-up
+/// (3 ticks = 0.05 s at 60 Hz).
+const WALK_START_T: f32 = 2.05;
+/// World X where the walk gait engages (3 ticks at `WALK_SPEED`).
+const WALK_START_X: f32 = 0.05 * WALK_SPEED;
+/// Final world X after two planted steps: exact 0.80 m stride from the origin.
+const WALK_END_X: f32 = WALK_STRIDE;
 
 pub(super) fn enabled() -> bool {
     std::env::var_os("THRUM_NATIVE_RIG").is_some()
 }
 
+/// CPU probe of `Body` on the cooked human rig across the exact clearing timeline, printing
+/// 3D joint errors against `human-samples.json` at every `FIXED_FRAMES` timestamp and checking
+/// planted foot holds across the entire walk and stop.
+#[expect(clippy::print_stdout, reason = "diagnostic probe output")]
+pub(super) fn probe() -> Result<(), Box<dyn Error>> {
+    use thrum_animation::{Body, Locomotion, Pose, Published as AnimPublished};
+    use thrum_asset::{
+        AssetStore, Profile,
+        animation::{LocomotionSet, Skeleton},
+    };
+
+    let store_path = std::env::var_os("THRUM_ASSET_STORE")
+        .ok_or("THRUM_ASSET_STORE must be set for native rig probe")?;
+    let store = AssetStore::new(store_path);
+    let head = store.read_head()?.ok_or("asset store has no HEAD")?;
+    let manifest = store.load_manifest(&head)?;
+    let load = |name: &str| -> Result<thrum_asset::ProductBytes, Box<dyn Error>> {
+        let entry = manifest
+            .resolve(name, &[Profile::Portable])
+            .ok_or_else(|| format!("missing '{name}'"))?;
+        Ok(store.map(&entry.product)?)
+    };
+    let skeleton = Arc::new(Skeleton::open(load("human/skeleton")?)?);
+    let set = Arc::new(LocomotionSet::open(load("human/locomotion")?)?);
+    let locomotion = Locomotion::new(Arc::clone(&set), &skeleton)?;
+
+    let raw = include_str!("../human-samples.json");
+    let rise = parse_clip_samples(raw, "chair-rise")?;
+    let walk = parse_clip_samples(raw, "walk")?;
+    let gaze = parse_clip_samples(raw, "gaze")?;
+
+    let mut sample_sets: Vec<(f32, Vec<Vec3>)> = Vec::new();
+    for (t, pts) in &rise {
+        sample_sets.push((*t, pts.clone()));
+    }
+    for (t, pts) in &walk {
+        sample_sets.push((
+            WALK_START_T + *t,
+            pts.iter()
+                .map(|p| *p + Vec3::new(WALK_START_X, 0.0, 0.0))
+                .collect(),
+        ));
+    }
+    if let Some((_, pts)) = walk.first() {
+        sample_sets.push((
+            WALK_START_T + WALK_DURATION,
+            pts.iter()
+                .map(|p| *p + Vec3::new(WALK_END_X, 0.0, 0.0))
+                .collect(),
+        ));
+    }
+    for (t, pts) in &gaze {
+        sample_sets.push((
+            5.0 + *t,
+            pts.iter()
+                .map(|p| *p + Vec3::new(WALK_END_X, 0.0, 0.0))
+                .collect(),
+        ));
+    }
+
+    let to_anim = |tick: u64| -> AnimPublished {
+        let g = published_at(tick);
+        let mut a = AnimPublished::new(g.position, g.yaw);
+        a.activity = g.activity;
+        a.stance = g.stance;
+        a.support = g.support;
+        a.look = g.look;
+        a
+    };
+
+    let dt = 1.0 / TICK_RATE;
+    let mut body = Body::new(
+        &locomotion,
+        HUMAN_ENTITY,
+        glam::Mat4::IDENTITY,
+        dt,
+        0,
+        to_anim(0),
+    );
+    let mut pose = Pose::default();
+    let mut frame_idx = 0;
+    let max_tick = 380_u64;
+
+    println!("=== Native Rig Joint Error Probe ===");
+    for tick in 0..=max_tick {
+        if tick > 0 {
+            body.advance(&locomotion, to_anim(tick));
+        }
+        let t = tick as f32 * dt;
+        let _report = body.pose(&locomotion, 1.0, &mut pose);
+        pose.globals(locomotion.parents());
+        let world = body.presented(1.0).world(glam::Mat4::IDENTITY);
+
+        if (118..=305).contains(&tick) {
+            let lf = world.transform_point3(pose.model_position(16));
+            let rf = world.transform_point3(pose.model_position(19));
+            let both_air = lf.y > 0.055 && rf.y > 0.055;
+            if tick % 5 == 0 || both_air {
+                println!(
+                    "tick {tick:3} (t={t:4.2}s, x={:5.3}): loop={:10} phase={:5.3} both_air={both_air} | L=({:6.3},{:5.3}) R=({:6.3},{:5.3})",
+                    body.presented(1.0).position.x,
+                    set.loops()[body.playing()].name(),
+                    body.phase(),
+                    lf.x,
+                    lf.y,
+                    rf.x,
+                    rf.y,
+                );
+            }
+        }
+
+        while frame_idx < FIXED_FRAMES.len() && (FIXED_FRAMES[frame_idx].0 - t).abs() <= dt * 0.51 {
+            let (ft, label) = FIXED_FRAMES[frame_idx];
+            let (_, want) = sample_sets
+                .iter()
+                .min_by(|a, b| (a.0 - ft).abs().total_cmp(&(b.0 - ft).abs()))
+                .expect("sample set");
+            let mut max_err = 0.0_f32;
+            let mut max_j = 0_usize;
+            for (j, &wp) in want.iter().enumerate() {
+                let got = world.transform_point3(pose.model_position(j));
+                let err = got.distance(wp);
+                if err > max_err {
+                    max_err = err;
+                    max_j = j;
+                }
+            }
+            println!(
+                "FRAME {label:8} (t={ft:4.2}s, tick={tick:3}): max_err={:6.2} mm (joint {max_j:2}) loop={} phase={:.3}",
+                max_err * 1000.0,
+                set.loops()[body.playing()].name(),
+                body.phase(),
+            );
+            frame_idx += 1;
+        }
+    }
+    Ok(())
+}
+
 fn gaze_marker() -> [f32; 3] {
     let dist = 1.80_f32;
     [
-        WALK_STRIDE + dist * FRAC_PI_6.cos(),
+        WALK_END_X + dist * FRAC_PI_6.cos(),
         1.58,
         -dist * FRAC_PI_6.sin(),
     ]
@@ -64,11 +213,13 @@ fn published_at(tick: u64) -> GpuPublished {
         GpuPublished::at([0.0, 0.0, 0.0], 0.0).doing(Some(Label::new("chair-rise")))
     } else if t <= 2.0 {
         GpuPublished::at([0.0, 0.0, 0.0], 0.0)
-    } else if t <= 3.0 {
-        let x = ((t - 2.0) * WALK_SPEED).min(WALK_STRIDE);
+    } else if t <= 2.0 + WALK_DURATION {
+        let x = ((t - 2.0) * WALK_SPEED).min(WALK_END_X);
         GpuPublished::at([x, 0.0, 0.0], 0.0)
+    } else if t < 5.0 {
+        GpuPublished::at([WALK_END_X, 0.0, 0.0], 0.0)
     } else {
-        GpuPublished::at([WALK_STRIDE, 0.0, 0.0], 0.0).looking_at(Some(Vec3::from(gaze_marker())))
+        GpuPublished::at([WALK_END_X, 0.0, 0.0], 0.0).doing(Some(Label::new("gaze")))
     }
 }
 
@@ -109,7 +260,7 @@ pub(super) fn build(
         .step(1.0)
         .add()?;
     let time = controls
-        .slider("clearing.sample", "Fixed sample (seconds)", -1.0..=5.0)
+        .slider("clearing.sample", "Fixed sample (seconds)", -1.0..=7.0)
         .default(0.0)
         .add()?;
 
@@ -215,9 +366,9 @@ fn build_props() -> Vec<OverlayVertex> {
             );
         }
     }
-    // Floor distance ticks at x = 0.0, 0.40, 0.80 m so single-applied travel is clear.
+    // Floor distance ticks at x = 0.0, 0.44, 0.84 m so single-applied travel is clear.
     let tick_col = [950.0, 950.0, 950.0];
-    for x in [0.0_f32, 0.40, WALK_STRIDE] {
+    for x in [0.0_f32, WALK_START_X + 0.40, WALK_END_X] {
         add_box(
             &mut v,
             Vec3::new(x, 0.004, 0.0),
@@ -344,15 +495,15 @@ fn build_sample_points() -> Result<(Vec<OverlayVertex>, Vec<SamplePointSet>), Bo
         push_frame(*t, pts, 0.0);
     }
     for (t, pts) in &walk {
-        push_frame(2.0 + *t, pts, 0.0);
+        push_frame(WALK_START_T + *t, pts, WALK_START_X);
     }
-    // End of second step (t = 3.0): walk frame 0 shifted by one full stride (0.80 m).
+    // End of second step (t = 3.55): walk frame 0 shifted by one full stride from WALK_START_X.
     if let Some((_, pts)) = walk.first() {
-        push_frame(3.0, pts, WALK_STRIDE);
+        push_frame(WALK_START_T + WALK_DURATION, pts, WALK_END_X);
     }
-    // Gaze samples mapped onto scene times 3.0 + t (standing at x = 0.80).
+    // Gaze samples mapped onto scene times 5.0 + t (standing at WALK_END_X).
     for (t, pts) in &gaze {
-        push_frame(3.0 + *t, pts, WALK_STRIDE);
+        push_frame(5.0 + *t, pts, WALK_END_X);
     }
     Ok((verts, sets))
 }

@@ -50,6 +50,14 @@ const REST_SECONDS: f32 = 2.0;
 )]
 fn main() {
     #[cfg(target_os = "macos")]
+    if std::env::var_os("THRUM_NATIVE_RIG_PROBE").is_some() {
+        if let Err(error) = native_rig::probe() {
+            eprintln!("native rig probe: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(target_os = "macos")]
     if let Some(path) = std::env::var_os("THRUM_CLEARING_COST") {
         if let Err(error) = inspection::cost::run(std::path::Path::new(&path)) {
             eprintln!("clearing cost: {error}");

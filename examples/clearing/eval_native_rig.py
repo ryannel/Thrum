@@ -20,7 +20,7 @@ OUT = ROOT / "human-samples.json"
 # Named sample times for each clip (at least four per clip).
 SAMPLE_TIMES = {
     "chair-rise": [0.0, 0.4, 0.8, 1.2, 1.6],
-    "walk": [0.0, 0.25, 0.5, 0.75],
+    "walk": [0.0, 0.5, 1.0, 1.5],
     "gaze": [0.0, 0.3, 0.6, 0.9, 1.2],
 }
 

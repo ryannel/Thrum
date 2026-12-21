@@ -178,10 +178,23 @@ struct Loop {
 fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
     let source: Source =
         serde_json::from_slice(source).map_err(|error| reject(format!("source: {error}")))?;
-    let axis = crate::animation::AxisConversion::parse(
-        source.up_axis.as_deref(),
-        source.handedness.as_deref(),
-    )?;
+    let rig_axis = crate::animation::skeleton_axis(rig)?;
+    let axis = if source.up_axis.is_none() && source.handedness.is_none() {
+        rig_axis
+    } else {
+        let parsed = crate::animation::AxisConversion::parse(
+            source.up_axis.as_deref(),
+            source.handedness.as_deref(),
+        )?;
+        if parsed != rig_axis {
+            return Err(reject(format!(
+                "axis convention '{}' does not match sibling skeleton '{}'",
+                parsed.label().unwrap_or("Y-up"),
+                rig_axis.label().unwrap_or("Y-up"),
+            )));
+        }
+        parsed
+    };
     let skeleton = skeleton(rig)?;
     let count = skeleton.joints.len();
     if count == 0 {

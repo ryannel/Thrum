@@ -14,10 +14,12 @@ HIP_Z = 0.10
 SIDES = (("left", -1), ("right", 1))
 FOOT_NAMES = ("left", "right")
 
-# Two steps = one full walk cycle: stance 0.60 (36 exact frames), step 0.48 m -> exact 0.80 m stride at 0.80 m/s.
+# Two steps = one full walk cycle: stance 0.60, step 0.48 m -> exact 0.80 m stride over 2.0 s
+# (120 frames at 60 Hz, 0.40 m/s), so quarter-cycle sample times (0.5, 1.0, 1.5, 2.0 s) are exact
+# ticks and the first footfall (phase 0.175 = 0.35 s) lands after idle->walk settles.
 WALK = dict(
-    cycle=1.0,
-    frames=60,
+    cycle=2.0,
+    frames=120,
     stance=0.60,
     step=0.48,
     lift=0.09,
@@ -26,7 +28,9 @@ WALK = dict(
     arm=0.28,
     elbow=0.22,
 )
-PHASES = (0.0, 0.5)
+# Phase 0.325 puts left foot at x = -0.020 m (matching world x = 0.000 m when walk engages at
+# x = 0.020 m after 3 start-up ticks) and right foot (0.825) unlocked in mid-swing.
+PHASES = (0.325, 0.825)
 
 IDLE_CYCLE = 2.0
 IDLE_FRAMES = 60

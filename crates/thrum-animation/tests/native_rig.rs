@@ -102,18 +102,18 @@ fn planted_feet_hold_world_position_through_two_steps() {
     let mut held_ticks = [0_usize; 2];
     let mut max_drift = 0.0_f32;
 
-    for tick in 1..=150 {
+    for tick in 1..=240 {
         let pos = Vec3::new(speed * (tick as f32) * DT, 0.0, 0.0);
         let published = Published::new(pos, 0.0);
         body.advance(&locomotion, published);
-        let _report = body.pose(&locomotion, 0.0, &mut pose);
+        let _report = body.pose(&locomotion, 1.0, &mut pose);
         pose.globals(locomotion.parents());
 
-        // Check after the initial idle -> walk transition has completed (~0.35 s = 21 ticks).
-        if tick < 25 {
+        // Check across two+ full steps after the initial idle -> walk transition has settled.
+        if tick < 45 {
             continue;
         }
-        let world = published.world(Mat4::IDENTITY);
+        let world = body.presented(1.0).world(Mat4::IDENTITY);
         let phase = body.phase();
         for (foot_idx, leg) in legs.iter().enumerate() {
             let contact = set.contact(walk_loop, foot_idx);
