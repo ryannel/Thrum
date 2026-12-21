@@ -62,6 +62,11 @@ manifest = "crates/thrum-deformables/Cargo.toml"
 rule_package = true
 allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
 
+[packages.thrum-dynamics3d]
+manifest = "crates/thrum-dynamics3d/Cargo.toml"
+rule_package = true
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
+
 [packages.thrum-npc]
 manifest = "crates/thrum-npc/Cargo.toml"
 rule_package = true

@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP2"
       ],
@@ -26,8 +26,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "crates/thrum-dynamics3d/tests/trial.rs and .orchestrate/evidence/DYNAMICS-3D/WP1/report-mac-metal.json (kernel, rapier and jolt WP1.1 reference checks and mass refusals pass on mac-metal)",
           "verdict": "",
           "review": ""
         },
@@ -36,8 +36,8 @@
           "statement": "For each candidate that runs on Mac, compare the three 600-tick runs with their retained per-tick body and contact digests from the same build. In the zero-bounce case restore the touching tick in a fresh process. Compare live state with the straight run before the next step and at each remaining tick as in design \u00a72. The comparison rejects a changed body value and, with bodies unchanged, a changed cached impulse if carried, otherwise a changed retained contact value if present. Record: Mac digests, perturbation results and any candidate failure with its build error or first mismatch.",
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target mac-metal",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP1/report-mac-metal.json and .orchestrate/evidence/DYNAMICS-3D/WP1/digests/ (600-tick Mac digests, fresh-process zero-bounce restore with cached impulse, and body/impulse perturbation controls pass for kernel and rapier; jolt fails G2 restore)",
           "verdict": "",
           "review": ""
         },
@@ -47,8 +47,8 @@
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP1/report-chrome-webgpu.json (HeadlessChrome 159 bit-equal to Mac across 3x600 ticks and fresh-instance restore passes for kernel and rapier; jolt fails G1 on impulse tick 1 and G2 restore)",
           "verdict": "",
           "review": ""
         },
@@ -58,8 +58,8 @@
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target ios-sim",
           "target": "ios-sim",
           "lock": "simulator",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP1/report-ios-sim.json (iPhone 18 Pro simulator bit-equal to Mac and Chrome across 3x600 ticks and fresh-process restore passes for kernel and rapier; jolt fails G3 build for aarch64-apple-ios-sim)",
           "verdict": "",
           "review": ""
         },
@@ -69,8 +69,8 @@
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py decision",
           "ask": "Do the builds, licence and traces support the gate results and explain each unavailable measurement? Does G2 compare the live contact state used by the next step, including warm-start impulses, at restore and through continuation? For G5, can the next step's body and contact inputs be traced to world state or its deterministic reconstruction, including where the solver retains no contacts? Does the chosen solver pass G1\u2013G5 and follow from the comparison? For an external winner, does the decision account for the digest, undo journal and arithmetic outside the profile check? Do the game calls remain solver-independent?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "docs/plans/DYNAMICS-3D/LOG.md and .orchestrate/evidence/DYNAMICS-3D/WP1/decision.json (kernel selected as sole G1-G5 pass; rapier fails G5 with 441 KB / 4.38 MB per-tick rewind state; jolt fails G1, G2, G3 and G5)",
           "verdict": "",
           "review": ""
         }

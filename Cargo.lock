@@ -3782,6 +3782,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "thrum-dynamics3d"
+version = "0.1.0"
+dependencies = [
+ "thrum-core",
+ "thrum-sim3d",
+]
+
+[[package]]
 name = "thrum-engine"
 version = "0.1.0"
 dependencies = [

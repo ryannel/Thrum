@@ -1145,6 +1145,11 @@ thrum-deformables::it	fixtures::patch_substep_16	cpu	workspace	crates/thrum-defo
 thrum-deformables::it	fixtures::patch_substeps_1_to_8	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::strand_substep_sweep_and_default	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::zero_duration_rewind_baseline_and_reversed_order	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-dynamics3d::it	trial::dropped_crate_reaches_gravity_speed_without_turning	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
+thrum-dynamics3d::it	trial::elastic_head_on_spheres_exchange_velocities	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
+thrum-dynamics3d::it	trial::inelastic_head_on_spheres_conserve_momentum_and_cache_impulse	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
+thrum-dynamics3d::it	trial::invalid_masses_are_refused_by_name	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
+thrum-dynamics3d::it	trial::off_centre_impulse_matches_closed_form_for_offset_com_and_turned_crate	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
 thrum-engine	dev::wire::tests::waiting_for_input_leaves_framing_and_disconnect_to_the_pump	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/dev/wire.rs
 thrum-engine	frame::camera::tests::a_new_target_uses_the_current_zoom_and_clip_as_its_start	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
 thrum-engine	frame::camera::tests::easing_between_equal_visible_views_keeps_the_whole_playfield	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs

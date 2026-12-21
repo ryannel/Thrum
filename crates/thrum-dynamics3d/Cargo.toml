@@ -1,0 +1,20 @@
+[package]
+name = "thrum-dynamics3d"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Deterministic 3D rigid bodies in the portable rules profile"
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
+
+# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10).
+[[test]]
+name = "it"
+path = "tests/it.rs"
