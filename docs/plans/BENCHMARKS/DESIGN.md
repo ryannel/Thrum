@@ -204,38 +204,59 @@ Cargo builds), while `chrome-webgpu` sessions start through `thrum mcp` `start` 
 ### 4. Controlled interference (WP3)
 
 Before any automatic local bake scheduling is considered (decision 98) or agent bake commands are
-added in `LIGHT-BAKING` WP6, WP3 runs identical foreground bursts on `mac-metal` (`offscreen`) and
-`chrome-webgpu` across six controlled bake states — `disabled`, `queued`, `active`, `interrupted`,
-`stuck` and `competing` — alternating each active state with `disabled` (`disabled`, `<state>`,
-`disabled`, `<state>`, ...) under recorded machine load:
+added in `LIGHT-BAKING` WP6, WP3 runs identical foreground launches and bursts on `mac-metal`
+(`offscreen`) and `chrome-webgpu` across six controlled bake states — `disabled`, `queued`,
+`active`, `interrupted`, `stuck` and `competing` — alternating each state with `disabled`
+(`disabled`, `<state>`, `disabled`, `<state>`, ...) under recorded machine load:
 
 - **Out-of-process baker isolation:** Foreground project creation, reloads, active play and captures
-  run strictly through public `thrum` and `thrum mcp`. Bake jobs use `LIGHT-BAKING` WP1's
-  out-of-process job service and stand-in worker executable (`crates/thrum-lightbake`, which does no
-  light transport yet; real transport enters in WP7), started and controlled as separate processes
-  with zero `normal` or `build` Cargo dependency from `thrum-bench` or any other workspace package
-  onto `thrum-lightbake` (preserving `LIGHT-BAKING` WP1.3's reverse-dependency guard) and zero edits
-  to `crates/thrum-lightbake`. In `queued`, a pending job sits behind a held running slot; in
-  `active`, the low-priority worker runs bounded scratch chunks and pauses at chunk boundaries on
-  foreground signals (`input`, `save`, `compile`, `cook`, `simulation`, `capture` or pressure); in
-  `interrupted`, active jobs are superseded and cancelled mid-burst while an idle or running bake is
-  interrupted by active play and rapid agent saves; in `stuck`, the running worker process is frozen
-  by `SIGSTOP` before and throughout the burst so it holds forever whatever it holds; and in
-  `competing`, `BENCHMARKS`'s harness runs a deliberately non-yielding competing worker applying
-  sustained CPU/disk/memory contention so detection and automatic suspension are tested without
-  modifying `thrum-lightbake`.
-- **Nine measured foreground and pressure metrics:** Each burst records `command_response_ms`
-  (foreground tool/MCP status round-trips), `first_playable_ms` (cold launch in a fresh scratch
-  folder with an empty Cargo target directory and empty cook store to the first verified submitted
-  `picture`), `save_to_visible_ms` (rapid distinct warm file saves to verified changed submitted
+  run strictly through public `thrum` and `thrum mcp` (which emit no bake signals and do no bake work
+  before `LIGHT-BAKING` WP6). Every workspace package keeps zero Cargo dependencies (normal, build
+  or dev) onto `thrum-lightbake`, preserving `.config/architecture.toml` and `LIGHT-BAKING` WP1.3's
+  reverse-dependency guard, and `crates/thrum-lightbake` is left unmodified. To exercise
+  `LIGHT-BAKING` WP1's out-of-process job service and stand-in worker (`crates/thrum-lightbake`,
+  which does no light transport yet; real transport enters in WP7), the driver invokes whatever CLI
+  `crates/thrum-lightbake` or `scripts/bake_isolation.py` exposes, or compiles a small
+  out-of-workspace helper binary in `tmp/` (cleaned up at closeout so the repository tree stays
+  clean):
+  - in `queued`, a pending job sits in `LIGHT-BAKING` WP1's 1-running/1-pending queue behind one
+    held running slot;
+  - in `active`, a low-priority controlled worker executes bounded scratch chunks in a separate bake
+    store when the foreground is idle and pauses at chunk boundaries when the benchmark driver
+    non-blockingly asserts foreground activity around its `thrum` / `thrum mcp` actions (`input`,
+    `save`, `compile`, `cook`, `simulation`, `capture` or observed resource pressure, never waiting
+    for the worker to reach a chunk boundary so `wait_on_bake_ms` stays zero) — using
+    `thrum-lightbake`'s foreground-signal hook if already present, or `BENCHMARKS`'s own controlled
+    chunked stand-in worker before `LIGHT-BAKING` WP3.4 and WP6 land (real lightmap-worker yielding
+    and tool-integrated bakes are proved in `LIGHT-BAKING` WP3.4, `LIGHT-BAKING` WP6 and
+    `BENCHMARKS` WP7);
+  - in `interrupted`, active jobs in `LIGHT-BAKING` WP1's job service are superseded by newer
+    revisions and cancelled mid-burst while an idle or running controlled bake is interrupted by
+    active play and rapid agent saves;
+  - in `stuck`, `LIGHT-BAKING` WP1's running worker process is frozen by `SIGSTOP` before and
+    throughout the launch or burst so it holds forever whatever it holds; and
+  - in `competing`, `BENCHMARKS`'s harness runs a deliberately non-yielding competing worker that
+    ignores foreground activity and applies sustained CPU/disk/memory contention so detection and
+    automatic suspension are tested without modifying `crates/thrum-lightbake`.
+- **Nine measured foreground and pressure metrics across cold-launch pairs and warm bursts:** Device
+  runs separate empty-cache cold-launch pairs from warm bursts so warm bursts do not rebuild from an
+  empty Cargo target directory on every sample. Each empty-cache cold-launch observation (`--cold-pairs
+  2`: two cold pairs total per target, one `disabled` versus `active` pair and one `disabled` versus
+  `stuck` pair, i.e. four empty-cache builds before any bounded load retry) records
+  `first_playable_ms` (cold launch in a fresh scratch folder with an empty Cargo target directory and
+  empty cook store to the first verified submitted `picture`) alongside `memory_bytes`, `disk_bytes`,
+  `wait_on_bake_ms` and the Mac's measured load. Each warm-burst observation (`--pairs 3` per
+  non-disabled state) records the eight warm foreground and pressure metrics alongside
+  `wait_on_bake_ms` and measured load: `command_response_ms` (foreground tool/MCP status
+  round-trips), `save_to_visible_ms` (rapid distinct warm file saves to verified changed submitted
   `picture`s), `capture_delay_ms` (request-to-receipt latency of verified submitted `picture`s),
   `input_to_frame_ms` (admitting a control `input` and stepping to the first submitted `picture`
   showing the committed response), `frame_tail_ms` with `missed_frames` (median and tail submission
   intervals and omitted frames across an active-play burst), `memory_bytes` (foreground and baker
   resident bytes plus memory-pressure state), `disk_bytes` (foreground cook/target writes and bake
   scratch usage against its allowance), and `gpu_pressure` (`frame_costs` GPU span or submission
-  delay plus confirmation that the CPU baker opens zero GPU queues), alongside `wait_on_bake_ms` and
-  the Mac's measured load.
+  delay plus confirmation that the CPU baker opens zero GPU queues). Together, the cold-launch and
+  warm-burst observations validate all nine metrics across the interference record.
 - **Zero-wait failure, automatic suspension and conservative eligibility:** Any positive
   `wait_on_bake_ms` (a foreground join, shared lock wait, pipe read or bounded poll on a bake job) or
   any incomplete foreground action while a job is `queued`, `active`, `interrupted` or `stuck` fails
@@ -294,7 +315,8 @@ The last work package of each stretch carries a reviewer's question, and no timi
 | **The largest avoidable wait** | The owning module's planner | A stage, its share and a bounded change to try, from WP2 |
 
 **Used.** `GAME-SDK`'s tool, dev loop stamps and command table. `PLAY-REVIEW`'s takes and `PLAYTEST`'s
-trials from WP2. `T2-CAPTURE`'s time records. `GATE-TIME`'s load measure. This module's files in the tool
+trials from WP2. `LIGHT-BAKING`'s bake jobs out-of-process from WP3 (with no workspace Cargo
+dependency). `T2-CAPTURE`'s time records. `GATE-TIME`'s load measure. This module's files in the tool
 are `tools/thrum-cli/src/bench/`. No contract's text changes.
 
 ## Risks
