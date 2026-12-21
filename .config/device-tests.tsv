@@ -1138,6 +1138,13 @@ thrum-core::v1_workload	representative_scaffold_is_deterministic_and_allocation_
 thrum-core::world_image_untrusted	every_truncation_and_trailing_data_leave_authority_intact	cpu	workspace	crates/thrum-core/tests/world_image_untrusted/main.rs
 thrum-core::world_image_untrusted	random_images_and_mutated_structural_fields_are_refused	cpu	workspace	crates/thrum-core/tests/world_image_untrusted/main.rs
 thrum-core::world_image_untrusted	rejects_wrong_identity_and_lengths_without_allocating	cpu	workspace	crates/thrum-core/tests/world_image_untrusted/main.rs
+thrum-deformables::it	fixtures::block_substep_16	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::block_substeps_1_to_8	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::construction_rejections_and_empty_world	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::patch_substep_16	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::patch_substeps_1_to_8	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::strand_substep_sweep_and_default	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::zero_duration_rewind_baseline_and_reversed_order	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-engine	dev::wire::tests::waiting_for_input_leaves_framing_and_disconnect_to_the_pump	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/dev/wire.rs
 thrum-engine	frame::camera::tests::a_new_target_uses_the_current_zoom_and_clip_as_its_start	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
 thrum-engine	frame::camera::tests::easing_between_equal_visible_views_keeps_the_whole_playfield	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs

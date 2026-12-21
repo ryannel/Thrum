@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP3"
       ],
@@ -27,8 +27,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/wp1-1-substep-table.md",
           "verdict": "",
           "review": ""
         },
@@ -50,8 +50,8 @@
             "scripts/deformables_conformance.py",
             "examples/"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/conformance-mac-metal.json",
           "verdict": "",
           "review": ""
         },
@@ -74,8 +74,8 @@
             "scripts/deformables_conformance.py",
             "examples/"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/conformance-chrome-webgpu.json",
           "verdict": "",
           "review": ""
         },
@@ -98,8 +98,8 @@
             "scripts/deformables_conformance.py",
             "examples/"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/conformance-ios-sim.json",
           "verdict": "",
           "review": ""
         },
@@ -109,8 +109,8 @@
           "check": "python3 scripts/deformables_conformance.py costs --target mac-metal && python3 scripts/deformables_conformance.py costs --target chrome-webgpu",
           "target": "mac-metal",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/costs-mac-metal.json, .orchestrate/evidence/DEFORMABLES/WP1/costs-chrome-webgpu.json",
           "verdict": "",
           "review": ""
         }
