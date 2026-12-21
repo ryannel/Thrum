@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "206072914a586d2db7df8b79a905b26e0e29d948",
-          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "pass",
@@ -59,6 +59,46 @@
             "turns": 1
           },
           "at": "2026-12-21T18:09:44Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "724eda9735d65e2761cfa455241e061c57fbe167",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Swept fixed-contact solver welds particles within HalfTolerance, blocking tangential slide and liftoff",
+              "item": "WP1.1",
+              "different": "Review 1's sphere tunneling and tautological triangle penetration test are resolved, but the replacement FixedLevel::sweep loop in resolve_fixed_contacts hits fraction 0 on every primitive within HalfTolerance regardless of motion direction, permanently freezing contacted particles against tangential sliding and upward liftoff.",
+              "repeat": false
+            },
+            {
+              "name": "Retained WP1.1 evidence file omits the 15-row sub-step tick-end peak error table",
+              "item": "WP1.1",
+              "different": "Review 1 retained the numerical sub-step peak table in wp1-1-substep-table.md; rewriting that file in the fix commit replaced the 15-row table across 1, 2, 4, 8 and 16 sub-steps with prose summary bounds.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails on `WP1.1`. Review 1's sphere-tunneling defect is prevented, but the replacement `FixedLevel::sweep` loop in `resolve_fixed_contacts` triggers a `fraction == 0` hit whenever a particle starts within `SweepGap::HalfTolerance` (`1/128` m) of any fixed primitive\u2014regardless of motion direction\u2014permanently welding contacted particles against both tangential sliding (even at `friction = 0.0` on ramps and vertical walls) and upward liftoff, and immobilizing 55\u201391 of the 240 free cloth particles in `build_patch` on first touch. In addition, rewriting `.orchestrate/evidence/DEFORMABLES/WP1/wp1-1-substep-table.md` omitted the 15-row numerical table of tick-end peaks across `1, 2, 4, 8, 16` sub-steps required by `WP1.1` clauses `(4)` and `(7)`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 10676200,
+            "output": 101862,
+            "turns": 1
+          },
+          "at": "2026-12-21T19:30:07Z"
         }
       ],
       "authorised": {
