@@ -16,12 +16,12 @@ and `build` commands with the project settings below.
 - **Merge:** push  *(loop: owner allows verified checkpoints straight to main)*
 - **Branch:** main  *(loop)*
 - **Remote:** origin  *(loop)*
-- **Builders:** ten Codex builders
+- **Builders:** ten Claude builders
 - **Codex model:** gpt-6.3-astra low
 - **Claude model:** claude-opus-5-5  *(loop)*
-- **Default host:** codex  *(loop: builders)*
-- **Review host:** codex  *(loop: owner, 11 Nov 2026: "move milestone reviews to astra on medium"; design reviews stay on Codex since Claude plans)*
-- **Planner host:** codex
+- **Default host:** claude
+- **Review host:** claude
+- **Planner host:** claude
 - **Claude planner:** claude-fable-5-2 high  *(loop: owner, 10 Nov 2026)*
 - **Claude reviewer:** high  *(loop: owner, 10 Nov 2026; Opus 5.5; used only when a review is sent to Claude by hand)*
 - **Codex sandbox:** danger-full-access  *(owner, 14 Nov 2026: agents get full access; the Mac stays unlocked)*
