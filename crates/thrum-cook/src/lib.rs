@@ -18,6 +18,7 @@ mod cas;
 mod cooker;
 pub mod demo;
 mod font;
+pub mod lightmap;
 mod locomotion;
 mod mesh;
 #[cfg(target_os = "macos")]

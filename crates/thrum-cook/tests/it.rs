@@ -9,6 +9,8 @@ mod decode_once;
 mod edit_to_visible;
 mod hostile_products;
 mod leg_geometry;
+mod lightmap_absent;
+mod lightmap_layout;
 mod locomotion_rig;
 mod locomotion_set;
 mod look_chain;

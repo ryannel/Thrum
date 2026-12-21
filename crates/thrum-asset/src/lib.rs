@@ -37,6 +37,7 @@ mod hash;
 mod head;
 pub mod ktx2;
 pub mod layout;
+pub mod lightmap_layout;
 mod manifest;
 mod mesh;
 mod profile;

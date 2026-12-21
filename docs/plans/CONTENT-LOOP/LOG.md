@@ -391,3 +391,16 @@
   and named refusals. WP25.2 matched all seven ordinary product hashes captured before the change.
   Proof is in [.orchestrate/evidence/CONTENT-LOOP/WP25](../../../.orchestrate/evidence/CONTENT-LOOP/WP25/).
   DYNAMICS-3D WP12 owns breaking at runtime.
+
+- 2026-12-21 WP26 adds an explicit lightmap layout product (`thrum_asset::lightmap_layout::LightmapLayout`)
+  and cooker entry point (`thrum_cook::lightmap::request_layout` and `mip_chain`), cached under
+  `lightmap-layout/` outside the ordinary cook. Verified on Mac CPU: WP26.1 passed across all five
+  fixtures (room, two transformed instances, overlapping material UVs, 40 small pieces and an oversized
+  multi-atlas scene), unchanged material UV bytes, at most one chart per texel including padding,
+  minimum 2×2 interiors, 25% density bound, and level-1 checkerboard averaging plus multi-level chart
+  isolation. WP26.2 passed key invalidation for identity replacement and edge doubling (cached vs empty
+  cache), identical ordinary cook bytes/action keys/input scans before, after and after deleting the
+  layout product, and repo-wide audit confirming no ordinary cook, watcher, dev server or tool command
+  calls the layout step. Proof is in
+  [.orchestrate/evidence/CONTENT-LOOP/WP26](../../../.orchestrate/evidence/CONTENT-LOOP/WP26/).
+  LIGHT-BAKING reads the layout; no baking or GPU work runs here.
