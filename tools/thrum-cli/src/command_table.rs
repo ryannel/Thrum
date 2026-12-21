@@ -270,8 +270,7 @@ impl CommandEntry {
     pub fn cli_help_lines(&self) -> Vec<&'static str> {
         self.cli
             .as_ref()
-            .map(|cli| cli.help.iter().map(|line| line.text).collect())
-            .unwrap_or_default()
+            .map_or_default(|cli| cli.help.iter().map(|line| line.text).collect())
     }
 
     /// The `tools/list` schema entry contributed by this entry, if it defines an MCP tool.
