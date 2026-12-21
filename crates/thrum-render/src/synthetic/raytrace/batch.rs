@@ -183,7 +183,8 @@ mod layout_tests {
             "const RAY_HIT_INV_PI: f32 = 0.31830988618;\n\
              struct RayHitRaw {{ hit: bool, front_face: bool, distance: f32, radiance: vec3<f32> }}\n\
              fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32) -> RayHitRaw {{ return RayHitRaw(false, true, 1.0, vec3(0.0)); }}\n\
-             fn environment_diffuse(_n: vec3<f32>) -> vec3<f32> {{ return vec3(0.1); }}\n{}",
+             fn environment_diffuse(_n: vec3<f32>) -> vec3<f32> {{ return vec3(0.1); }}\n{}\n{}",
+            wgsl!("synthetic/raytrace/batch_records.wgsl"),
             wgsl!("synthetic/raytrace/batch.wgsl"),
         );
         let module = wgpu::naga::front::wgsl::parse_str(&source).expect("parse batch.wgsl");

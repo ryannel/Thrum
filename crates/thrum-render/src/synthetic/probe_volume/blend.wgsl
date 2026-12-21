@@ -5,44 +5,6 @@
 // the blended interior texels to a compact staging buffer so the write pass can
 // commit interior + octahedral wrap borders cleanly into the atlases.
 
-struct ProbeCascade {
-    origin_cell: vec3<i32>,
-    spacing: f32,
-    prev_origin_cell: vec3<i32>,
-    reset: u32,
-}
-
-struct ProbeVolumeConfig {
-    cascades: array<ProbeCascade, 4>,
-    dims_frame: vec4<u32>,
-    schedule: vec4<u32>,
-    params: vec4<f32>,
-    ray_rot_x: vec4<f32>,
-    ray_rot_y: vec4<f32>,
-    ray_rot_z: vec4<f32>,
-}
-
-struct ProbeState {
-    offset: vec3<f32>,
-    state: u32,
-}
-
-struct RayBatchRequest {
-    origin: vec3<f32>,
-    reach: f32,
-    direction: vec3<f32>,
-    flags: u32,
-}
-
-struct RayBatchResult {
-    radiance: vec3<f32>,
-    distance: f32,
-    hit_kind: u32,
-    _pad0: u32,
-    _pad1: u32,
-    _pad2: u32,
-}
-
 // Per-updated-probe staging record:
 //   probe_idx (u32), 36 irradiance vec4s (6x6), 100 distance vec2s (10x10).
 // Stored in two flat arrays for compact alignment.

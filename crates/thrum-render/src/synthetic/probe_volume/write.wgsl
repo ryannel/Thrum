@@ -1,22 +1,5 @@
 // LIGHTING WP2: Probe volume atlas write + octahedral 1-texel wrap border pass.
 
-struct ProbeCascade {
-    origin_cell: vec3<i32>,
-    spacing: f32,
-    prev_origin_cell: vec3<i32>,
-    reset: u32,
-}
-
-struct ProbeVolumeConfig {
-    cascades: array<ProbeCascade, 4>,
-    dims_frame: vec4<u32>,
-    schedule: vec4<u32>,
-    params: vec4<f32>,
-    ray_rot_x: vec4<f32>,
-    ray_rot_y: vec4<f32>,
-    ray_rot_z: vec4<f32>,
-}
-
 const IRR_INTERIOR: u32 = 6u;
 const IRR_TILE: u32 = 8u;
 const DIST_INTERIOR: u32 = 10u;

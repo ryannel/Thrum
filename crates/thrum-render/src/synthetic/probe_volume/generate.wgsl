@@ -3,35 +3,6 @@
 // Never names hardware ray queries: emits generic RayBatchRequest records for
 // the active ray provider to trace.
 
-struct ProbeCascade {
-    origin_cell: vec3<i32>,
-    spacing: f32,
-    prev_origin_cell: vec3<i32>,
-    reset: u32,
-}
-
-struct ProbeVolumeConfig {
-    cascades: array<ProbeCascade, 4>,
-    dims_frame: vec4<u32>,
-    schedule: vec4<u32>,
-    params: vec4<f32>,
-    ray_rot_x: vec4<f32>,
-    ray_rot_y: vec4<f32>,
-    ray_rot_z: vec4<f32>,
-}
-
-struct ProbeState {
-    offset: vec3<f32>,
-    state: u32,
-}
-
-struct RayBatchRequest {
-    origin: vec3<f32>,
-    reach: f32,
-    direction: vec3<f32>,
-    flags: u32,
-}
-
 const PROBE_STATE_NEW: u32 = 0u;
 const GOLDEN_RATIO: f32 = 1.618034;
 const TAU: f32 = 6.28318530718;

@@ -81,11 +81,13 @@ pub(crate) fn read_wgsl(group: u32, first_binding: u32) -> String {
     let b3 = first_binding + 3;
     let b4 = first_binding + 4;
     format!(
-        "@group({group}) @binding({b0}) var<uniform> probe_config: ProbeVolumeConfig;\n\
+        "{}\n\
+         @group({group}) @binding({b0}) var<uniform> probe_config: ProbeVolumeConfig;\n\
          @group({group}) @binding({b1}) var<storage, read> probe_states: array<ProbeState>;\n\
          @group({group}) @binding({b2}) var probe_irradiance_atlas: texture_2d_array<f32>;\n\
          @group({group}) @binding({b3}) var probe_distance_atlas: texture_2d_array<f32>;\n\
          @group({group}) @binding({b4}) var probe_sampler: sampler;\n{}",
+        wgsl!("synthetic/probe_volume/records.wgsl"),
         wgsl!("synthetic/probe_volume/read.wgsl")
     )
 }
@@ -923,15 +925,12 @@ mod layout_tests {
 
         // Also validate the three compute shaders parse and validate cleanly under portable WebGPU capabilities.
         for (name, src) in [
-            (
-                "generate.wgsl",
-                wgsl!("synthetic/probe_volume/generate.wgsl"),
-            ),
-            ("blend.wgsl", wgsl!("synthetic/probe_volume/blend.wgsl")),
-            ("write.wgsl", wgsl!("synthetic/probe_volume/write.wgsl")),
+            ("generate.wgsl", Shader::ProbeVolumeGenerate.source()),
+            ("blend.wgsl", Shader::ProbeVolumeBlend.source()),
+            ("write.wgsl", Shader::ProbeVolumeWrite.source()),
         ] {
-            let parsed = wgpu::naga::front::wgsl::parse_str(src)
-                .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(src)));
+            let parsed = wgpu::naga::front::wgsl::parse_str(&src)
+                .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
             wgpu::naga::valid::Validator::new(
                 wgpu::naga::valid::ValidationFlags::all(),
                 wgpu::naga::valid::Capabilities::empty(),
