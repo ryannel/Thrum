@@ -282,13 +282,17 @@ impl Body {
         if mass.kilograms < N::ZERO {
             return Err(BodyError::NegativeMass);
         }
+        let inverse_mass = N::ONE / mass.kilograms;
+        if !inverse_mass.is_finite() || inverse_mass <= N::ZERO {
+            return Err(BodyError::NonFiniteMass);
+        }
         if !vec_is_finite(mass.centre) {
             return Err(BodyError::InvalidCentre);
         }
         let inverse_inertia = mass.inertia.inverse().ok_or(BodyError::InvalidInertia)?;
         let turn = Self::checked(shape, position, turn)?;
         let mut body = Self::new(BodyKind::Dynamic, shape, position, turn);
-        body.inverse_mass = N::ONE / mass.kilograms;
+        body.inverse_mass = inverse_mass;
         body.centre = mass.centre;
         body.inverse_inertia = inverse_inertia;
         Ok(body)

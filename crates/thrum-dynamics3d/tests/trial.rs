@@ -251,7 +251,7 @@ fn inelastic_head_on_spheres_conserve_momentum_and_cache_impulse() {
         if contacts
             .pairs()
             .iter()
-            .any(|p| p.touching && p.kept().iter().any(|pt| pt.normal_impulse > N::ZERO))
+            .any(|p| p.touching() && p.kept().iter().any(|pt| pt.normal_impulse > N::ZERO))
         {
             saw_cached_impulse = true;
             // Verify Contacts round-trips bit-identically through StateEncode/StateDecode.
@@ -306,4 +306,5 @@ fn invalid_masses_are_refused_by_name() {
         make(N::literal(f32::NEG_INFINITY)),
         Err(BodyError::NonFiniteMass)
     );
+    assert_eq!(make(N::literal(1e-40)), Err(BodyError::NonFiniteMass));
 }

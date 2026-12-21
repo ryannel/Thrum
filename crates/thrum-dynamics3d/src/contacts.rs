@@ -20,26 +20,36 @@ pub struct ContactPoint {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactPair {
     /// The lesser stable identity.
-    pub a: StableId,
+    pub(crate) a: StableId,
     /// The greater stable identity.
-    pub b: StableId,
+    pub(crate) b: StableId,
     /// Whether the pair touched in the tick that left it.
-    pub touching: bool,
+    pub(crate) touching: bool,
     /// Number of active contact points, up to four.
-    pub count: u8,
+    pub(crate) count: u8,
     /// Active points occupy `..usize::from(self.count)`.
-    pub points: [ContactPoint; 4],
+    pub(crate) points: [ContactPoint; 4],
 }
 
 impl ContactPair {
+    /// The lesser stable identity.
+    pub fn a(&self) -> StableId {
+        self.a
+    }
+
+    /// The greater stable identity.
+    pub fn b(&self) -> StableId {
+        self.b
+    }
+
+    /// Whether the pair touched in the tick that left it.
+    pub fn touching(&self) -> bool {
+        self.touching
+    }
+
     /// The active contact points for this pair.
     pub fn kept(&self) -> &[ContactPoint] {
         &self.points[..usize::from(self.count)]
-    }
-
-    /// Mutable view of the active contact points for this pair.
-    pub fn kept_mut(&mut self) -> &mut [ContactPoint] {
-        &mut self.points[..usize::from(self.count)]
     }
 }
 
@@ -76,11 +86,6 @@ impl Contacts {
     /// All retained pairs in identity order.
     pub fn pairs(&self) -> &[ContactPair] {
         &self.pairs
-    }
-
-    /// Mutable access to retained pairs, for inspection controls and perturbation tests.
-    pub fn pairs_mut(&mut self) -> &mut [ContactPair] {
-        &mut self.pairs
     }
 
     /// The stable identities of each touching pair, in the fixed order.

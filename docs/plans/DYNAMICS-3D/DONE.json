@@ -26,8 +26,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "crates/thrum-dynamics3d/tests/trial.rs and .orchestrate/evidence/DYNAMICS-3D/WP1/report-mac-metal.json (all three WP1.1 cases including both offset-COM and turned impulse subcases and bounce-1/bounce-0 spheres verified against closed-form references for kernel, rapier and deterministic jolt; invalid and overflow-subnormal masses refused by name)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md"
         },
@@ -36,8 +36,8 @@
           "statement": "For each candidate that runs on Mac, compare the three 600-tick runs with their retained per-tick body and contact digests from the same build. In the zero-bounce case restore the touching tick in a fresh process. Compare live state with the straight run before the next step and at each remaining tick as in design \u00a72. The comparison rejects a changed body value and, with bodies unchanged, a changed cached impulse if carried, otherwise a changed retained contact value if present. Record: Mac digests, perturbation results and any candidate failure with its build error or first mismatch.",
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target mac-metal",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP1/report-mac-metal.json and .orchestrate/evidence/DYNAMICS-3D/WP1/digests/ (600-tick Mac digests compared by build_key without overwriting on mismatch, fresh-process zero-bounce restore with live contact cache, and body/contact perturbation controls pass for kernel, rapier and cross-platform-deterministic jolt)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md"
         },
@@ -47,8 +47,8 @@
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py run --target chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP1/report-chrome-webgpu.json (HeadlessChrome 159 bit-equal to Mac across 3x600 ticks and fresh-instance zero-bounce restore with live contact state pass for kernel, rapier and cross-platform-deterministic jolt)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md"
         },
@@ -69,8 +69,8 @@
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP1/trial.py decision",
           "ask": "Do the builds, licence and traces support the gate results and explain each unavailable measurement? Does G2 compare the live contact state used by the next step, including warm-start impulses, at restore and through continuation? For G5, can the next step's body and contact inputs be traced to world state or its deterministic reconstruction, including where the solver retains no contacts? Does the chosen solver pass G1\u2013G5 and follow from the comparison? For an external winner, does the decision account for the digest, undo journal and arithmetic outside the profile check? Do the game calls remain solver-independent?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "docs/plans/DYNAMICS-3D/LOG.md, .orchestrate/evidence/DYNAMICS-3D/WP1/decision.md and .orchestrate/evidence/DYNAMICS-3D/WP1/decision.json (kernel selected as sole G1-G5 pass; rapier fails G5 with 441,518 B / 4,376,985 B per-tick rewind state; deterministic jolt passes Mac+Chrome G1/G2 with 13,433 B / 134,033 B rewind state and fails G3 ios-sim and G5)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md"
         }
