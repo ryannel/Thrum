@@ -770,7 +770,7 @@
         {
           "verdict": "fail",
           "commit": "407d3a0c7813b596edf683e5510cbf1412ac80ce",
-          "review": ".orchestrate/evidence/ANIMATION/WP13-review.md",
+          "review": ".orchestrate/evidence/ANIMATION/WP13-review-1.md",
           "items": {
             "WP13.1": "pass",
             "WP13.2": "pass",
@@ -797,6 +797,41 @@
             "turns": 1
           },
           "at": "2026-12-21T19:42:10Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "8e1171eea3dfc8516b201fb43e1b5a61c2067ea7",
+          "review": ".orchestrate/evidence/ANIMATION/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "right foot slides 0.395 m along the floor through the first of the two steps",
+              "item": "WP13.3",
+              "different": "The earlier finding was the steady walk and gaze poses missing their samples by up to 239 mm and the left foot stepping again mid-stance. Those are fixed: 5 mm in the captured steps, 1.3 mm in the gaze, and the left foot holds. This is the other foot, sliding flat on the floor from t=2.05 to 2.38 s. The rework's new walk phases caused it: at the last review this foot lifted in its first step, and now it doesn't.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP13 fails on WP13.3; WP13.1 and WP13.2 pass. The last review's Must Fix is resolved: the captured walk frames sit within 5.3 mm of their samples, the gaze within 1.3 mm, and the left foot holds until it lifts. But the first of the two steps is now a slide: from `t = 2.05` to `2.38` s the right foot moves 0.395 m flat along the floor while its source samples lift it 87 mm, and none of the twelve captured frames falls in that time.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 221823,
+            "cached": 3477753,
+            "output": 27185,
+            "cost_usd": 3.013659,
+            "turns": 1
+          },
+          "at": "2026-12-21T22:17:56Z"
         }
       ],
       "authorised": {
