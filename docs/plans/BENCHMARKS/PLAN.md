@@ -19,11 +19,11 @@ Brief label B1. `tools/thrum-cli/tests/dev_cost.rs` and `change_and_see.rs` show
 
 ## WP2 Restore, capture and simulation speed are measured, and the largest avoidable wait is named with its owner
 
-Brief label B2. After `BENCHMARKS` WP1, `PLAY-REVIEW` WP3, `PLAYTEST` WP1.
+Brief label B2. `PLAYTEST` WP1 provides the course game in `examples/helm-course` and headless multi-worker trials in `crates/thrum-playtest`, `PLAY-REVIEW` WP1 to WP3 provide durable takes, markers and matched-still, fixed-playback and realtime views in `crates/thrum-review` and `tools/thrum-cli/src/review/`, and `T2-CAPTURE` WP0 and WP1 provide offscreen Metal and Chrome submitted frame and time records. Stage an isolated scratch copy of `examples/helm-course` pinned to this checkout so takes, restores, edits and negative equivalence controls leave the repository working tree clean. Touch only `BENCHMARKS`-owned files (`crates/thrum-bench`, `scripts/iteration_bench.py` and, if needed under `GAME-SDK` WP119's command table, `tools/thrum-cli/src/bench/`): run the live alternating baseline-versus-candidate bottleneck-removal trial and negative controls inside `BENCHMARKS`'s own driver and scratch workflow, and record the largest avoidable engine or tool wait with its stage, measured share, owning module and bounded change proposal in the evidence report and `docs/plans/BENCHMARKS/LOG.md` without editing another module's code.
 
 ## WP3 Editing is as fast with a bake queued, running, interrupted or stuck as with baking off
 
-Brief label I9. After `LIGHT-BAKING` WP1, `BENCHMARKS` WP1.
+Brief label I9. `LIGHT-BAKING` WP1 provides the out-of-process job service and stand-in controlled worker in `crates/thrum-lightbake` (`scripts/bake_isolation.py` shows how it is started and stopped with signals), while `LIGHT-BAKING` WP6 (`tools/thrum-cli/src/bake/`) waits on WP3 and does not exist yet. Leave `crates/thrum-lightbake` untouched so concurrent `LIGHT-BAKING` work packages do not collide, and add no `normal` or `build` Cargo dependency on `thrum-lightbake` from `thrum-bench` or any other workspace package so `LIGHT-BAKING` WP1.3's reverse-dependency guard continues to pass. Drive foreground creation, saves, active play and captures through `thrum` and `thrum mcp` (`offscreen` on `mac-metal`, `chrome-webgpu` in Chrome), control `thrum-lightbake`'s stand-in worker as a separate process for `queued`, `active`, `interrupted` and `stuck` (`SIGSTOP`), and run the deliberately competing non-yielding worker inside `BENCHMARKS`'s own harness so contention detection and automatic suspension are proved without modifying `thrum-lightbake`.
 
 ## WP4 One portable scene is measured in Thrum and in one peer engine
 

@@ -90,13 +90,54 @@ record's stated load limit, and the separate count of failed attempts. On the sh
 above the load limit keep their measured times and load values and appear as unjudged under load in the
 report without failing a baseline run or pausing builders.
 
-From WP2, baseline and candidate runs alternate in order under recorded load, and the report adds worker
-count, resident bytes and repeated work, identifying the largest avoidable wait. A candidate is rejected if
-it changes an outcome or a digest, omits a frame or lowers quality. A run the load spoiled is marked
-unjudged and boundedly retried, and blames nothing.
+From WP2, the record and report extend to three more workloads, resource and repeated-work columns,
+alternating baseline-versus-candidate comparisons and naming the largest avoidable wait:
 
-Three classes of motion are never compared with each other: the built-in panel's presentation, submitted
-frames, and a fixed-rate film.
+- **Checkpoint restore, comparable capture and simulation throughput:**
+  - *Checkpoint restore (`restore`):* `session_rewind` (marking tick 12 in a started solo MCP session
+    on `PLAYTEST`'s course game, stepping forward, rewinding to the mark and verifying the restored
+    committed tick, world digest and submitted `picture`) and `take_restore` (in a fresh session,
+    resolving a `PLAY-REVIEW` marker or retained take for tick 12 of the course and restoring from the
+    retained start to its verified matching committed tick, world digest and submitted `picture`),
+    kept in separate groups so in-memory rewind is never pooled with cross-session take restore.
+  - *Comparable capture (`capture`) and measurement classes:* Every capture or motion row carries an
+    explicit `measurement_class` (`submitted_frames`, `fixed_playback`, `realtime_submitted`,
+    `realtime_browser_callbacks` or `panel_presentation`), and `thrum-bench` refuses to pool or
+    compare rows of different classes. On the course turn, WP2 measures three separate groups:
+    `comparison_pair` (`submitted_frames`, producing matched before-and-after comparison stills at
+    tick 12 across two steering settings via `experiment` `pairs: true` and `PLAY-REVIEW` WP3's
+    matched-still comparison, verifying paired camera identity, preserved baseline hash and distinct
+    candidate submission while refusing or marking unpaired camera views), `fixed_playback`
+    (`fixed_playback`, the deterministic one-frame-per-tick sequence over the turn with zero omitted
+    ticks, as `PLAY-REVIEW` WP3 labels fixed playback), and `realtime_capture` (`realtime_submitted`
+    on offscreen `mac-metal`, `realtime_browser_callbacks` on `chrome-webgpu`, an elapsed-time
+    running sequence recording submitted frames, omitted opportunities and host-time span separately
+    from `fixed_playback` and never claiming built-in-panel `panel_presentation` cadence).
+  - *Simulation throughput (`simulation_throughput`):* Headless `PLAYTEST` WP1 trials on
+    `examples/helm-course` across repeated batches at `workers = 1` (`throughput_scope:
+    single_worker`) and at multiple workers (`workers >= 4`, `throughput_scope: aggregate`, reported
+    beside per-worker throughput), naming hardware, measured machine load, work per tick (scene,
+    entity/body count, fixed tick `dt`, seed count and completed ticks excluding any failed worker),
+    batch count, `workers`, `resident_bytes` and `repeated_work`, and reporting `ticks_per_second`
+    and `realtime_multiple` (`simulated_world_seconds / elapsed_wall_seconds`) with median and tail
+    while verifying identical per-seed digests across worker counts.
+- **Resources, repeated work, alternating pairs and the largest avoidable wait:** Every row and group
+  from WP2 records `workers`, `resident_bytes` (observed process RSS in bytes, kept apart from
+  logical content bytes under C05 and C12) and structured `repeated_work` observed from public stamps
+  and process outputs (such as recompiled units or lint runs, recooked unchanged assets, ticks
+  re-stepped from tick 0 versus restored from a mark, or fresh worker spawns versus reused workers).
+  Baseline and candidate runs execute in strictly alternating pair order (`A, B, A, B, ...`) under
+  recorded load on the same target, scene, workload and `measurement_class` (refusing non-interleaved
+  block runs or mismatched classes). A candidate is rejected by name if it changes any simulation
+  outcome or committed world/trial digest (`outcome_mismatch` or `digest_mismatch`), omits a
+  requested frame (`omitted_frames`), pairs mismatched camera views (`unpaired_view`), or lowers
+  quality (`quality_lowered`: smaller render extent, `fallback: true` adapter or reduced quality
+  setting). When load on either arm exceeds the stated load limit, that pair is marked `unjudged`
+  with its measured times and loads retained and retried up to a stated finite retry cap, blaming
+  nothing if the machine stays busy. From the measured stage spans and `repeated_work` across the
+  edit, restore, capture and simulation records, `thrum-bench` identifies the largest avoidable wait
+  with its stage, workload, median and tail ms, share of `total_ms`, `repeated_work`, owning module
+  and a bounded change proposal that preserves outcomes, digests, frames and quality.
 
 ### 3. The driver uses the public tool
 
@@ -141,7 +182,13 @@ Cargo builds), while `chrome-webgpu` sessions start through `thrum mcp` `start` 
   each `(loop action, device, scene)` group reports a multi-sample distribution rather than a single
   observation. For `presentation`, the export cache is warmed once on the scratch project before timing
   `--runs` `thrum export` runs (`--mac` on `mac-metal`, `--web` on `chrome-webgpu`), each after a distinct
-  edit, so every sample in the `presentation` group is a comparable warm export.
+  value edit inside an existing prepared file (such as `src/rules.rs` or an existing `.ron` record) while
+  no `reload` is running so `src/art.rs` stays current and the Cargo target directory lock is uncontested,
+  making every sample in the `presentation` group a comparable warm export.
+- **Course staging in WP2:** When WP2 runs takes, markers, restores, captures and alternating
+  workflow trials on `PLAYTEST`'s course (`examples/helm-course`), the driver operates on an isolated
+  scratch copy pinned to this checkout's revision so builds, retained takes and negative equivalence
+  controls leave the repository working tree clean.
 - **Inner stage spans:** Inner promotion timings (`cook`, `compile` and `check`, `publish` / `handoff`) are
   read strictly from the stamps the public tool and engine report (`step_ms`, `observed_ms`). Because
   `reload` runs the isolated rules check (`check_ms`) and compilation (`compile_ms`) concurrently on two
@@ -156,10 +203,50 @@ Cargo builds), while `chrome-webgpu` sessions start through `thrum mcp` `start` 
 
 ### 4. Controlled interference (WP3)
 
-For baking, the same burst of edits runs with baking disabled, queued, active, interrupted and stuck, and
-with a worker made to compete on purpose, which the detection must find and suspend. The run reports
-command response, first playable, save to visible, capture delay, input-to-frame latency, frame tails,
-memory, disk and GPU pressure. Any wait on a bake is a failure.
+Before any automatic local bake scheduling is considered (decision 98) or agent bake commands are
+added in `LIGHT-BAKING` WP6, WP3 runs identical foreground bursts on `mac-metal` (`offscreen`) and
+`chrome-webgpu` across six controlled bake states — `disabled`, `queued`, `active`, `interrupted`,
+`stuck` and `competing` — alternating each active state with `disabled` (`disabled`, `<state>`,
+`disabled`, `<state>`, ...) under recorded machine load:
+
+- **Out-of-process baker isolation:** Foreground project creation, reloads, active play and captures
+  run strictly through public `thrum` and `thrum mcp`. Bake jobs use `LIGHT-BAKING` WP1's
+  out-of-process job service and stand-in worker executable (`crates/thrum-lightbake`, which does no
+  light transport yet; real transport enters in WP7), started and controlled as separate processes
+  with zero `normal` or `build` Cargo dependency from `thrum-bench` or any other workspace package
+  onto `thrum-lightbake` (preserving `LIGHT-BAKING` WP1.3's reverse-dependency guard) and zero edits
+  to `crates/thrum-lightbake`. In `queued`, a pending job sits behind a held running slot; in
+  `active`, the low-priority worker runs bounded scratch chunks and pauses at chunk boundaries on
+  foreground signals (`input`, `save`, `compile`, `cook`, `simulation`, `capture` or pressure); in
+  `interrupted`, active jobs are superseded and cancelled mid-burst while an idle or running bake is
+  interrupted by active play and rapid agent saves; in `stuck`, the running worker process is frozen
+  by `SIGSTOP` before and throughout the burst so it holds forever whatever it holds; and in
+  `competing`, `BENCHMARKS`'s harness runs a deliberately non-yielding competing worker applying
+  sustained CPU/disk/memory contention so detection and automatic suspension are tested without
+  modifying `thrum-lightbake`.
+- **Nine measured foreground and pressure metrics:** Each burst records `command_response_ms`
+  (foreground tool/MCP status round-trips), `first_playable_ms` (cold launch in a fresh scratch
+  folder with an empty Cargo target directory and empty cook store to the first verified submitted
+  `picture`), `save_to_visible_ms` (rapid distinct warm file saves to verified changed submitted
+  `picture`s), `capture_delay_ms` (request-to-receipt latency of verified submitted `picture`s),
+  `input_to_frame_ms` (admitting a control `input` and stepping to the first submitted `picture`
+  showing the committed response), `frame_tail_ms` with `missed_frames` (median and tail submission
+  intervals and omitted frames across an active-play burst), `memory_bytes` (foreground and baker
+  resident bytes plus memory-pressure state), `disk_bytes` (foreground cook/target writes and bake
+  scratch usage against its allowance), and `gpu_pressure` (`frame_costs` GPU span or submission
+  delay plus confirmation that the CPU baker opens zero GPU queues), alongside `wait_on_bake_ms` and
+  the Mac's measured load.
+- **Zero-wait failure, automatic suspension and conservative eligibility:** Any positive
+  `wait_on_bake_ms` (a foreground join, shared lock wait, pipe read or bounded poll on a bake job) or
+  any incomplete foreground action while a job is `queued`, `active`, `interrupted` or `stuck` fails
+  immediately. When the contention monitor observes sustained competing pressure or a reproducible
+  foreground latency or frame-tail regression beyond baseline variation on judged pairs (as in
+  `competing`), it automatically suspends the competing worker so the foreground burst completes
+  intact, records the suspension reason and marks that path ineligible
+  (`local_auto_bake_eligible: false`). Load-spoiled pairs are marked `unjudged` and boundedly
+  retried; where judged pairs cannot establish isolation (or show a reproducible regression), the
+  report defaults conservatively to `local_auto_bake_eligible: false` ("prefer no local bake"), and
+  never enables local automatic baking by itself (decision 98).
 
 ### 5. Peers (WP4 and WP5)
 
@@ -170,18 +257,32 @@ and budget, recording attempts, first success, regressions and unfinished runs.
 
 ## Range and proof
 
-The first range is the 2D starter across repeated cold starts (at least three fresh scratch builds per
-target), five distinct warm file saves for each of the five edit types (`parameter`, `material`, `rule`,
-`shader`, `asset`), and five observations for each of the five surrounding-loop rows (`experiment`,
-`comparison`, `diagnosis`, `recovery`, `presentation`), on `mac-metal` (via `thrum mcp` `start`
-`{"target": "offscreen"}`) and `chrome-webgpu`, with a grouped distribution report separated by cold or
-warm, edit type, device and scene (and by loop action, device and scene) showing unjudged-under-load
-observations. The record's partition
-arithmetic, grouping, diagnosis validation and load-limit judgement are proved on synthetic inputs on the
-CPU. A device run is a baseline record with no speed threshold: it fails when a required observation, outer
-`total_ms`, changed-submission or diagnosis proof, grouped distribution, or intermediate-span reason is
-missing. The last work package of each stretch carries a reviewer's question, and no timing figure is a
-gate.
+The first range (WP1) is the 2D starter across repeated cold starts (at least three fresh scratch
+builds per target), five distinct warm file saves for each of the five edit types (`parameter`,
+`material`, `rule`, `shader`, `asset`), and five observations for each of the five surrounding-loop
+rows (`experiment`, `comparison`, `diagnosis`, `recovery`, `presentation`), on `mac-metal` (via
+`thrum mcp` `start` `{"target": "offscreen"}`) and `chrome-webgpu`, with a grouped distribution
+report separated by cold or warm, edit type, device and scene (and by loop action, device and scene)
+showing unjudged-under-load observations. WP2 widens the range to `PLAYTEST`'s course game
+(`examples/helm-course` in scratch copies) across repeated in-session rewinds and cross-session
+`PLAY-REVIEW` take/marker restores at tick 12, class-separated `comparison_pair`, `fixed_playback`
+and `realtime_capture` captures, single-worker versus multi-worker headless simulation throughput
+batches, alternating baseline-versus-candidate comparisons (with negative controls proving rejection
+of changed digests, omitted frames, unpaired camera views and lowered quality), and naming the
+largest avoidable engine or tool wait with its owning module and bounded change proposal. WP3 tests
+controlled bake interference across `disabled`, `queued`, `active`, `interrupted`, `stuck` (`SIGSTOP`)
+and `competing` worker states in alternating pairs on `mac-metal` (`offscreen`) and `chrome-webgpu`,
+covering empty-cache cold launches, rapid warm saves, active-play input-to-frame and frame-tail
+bursts, capture delay and resource pressure, proving zero foreground wait on a stuck worker and
+automatic detection and suspension of a competing worker.
+
+The record's partition arithmetic, grouping, diagnosis validation, measurement-class separation,
+alternating equivalence guards, bake-interference zero-wait and suspension rules, and load-limit
+judgement are proved on synthetic inputs on the CPU. A device run is a baseline or interference
+record with no speed threshold: it fails when a required observation, outer `total_ms`,
+changed-submission or diagnosis proof, equivalence refusal, zero-wait or competing-worker suspension
+proof, grouped distribution, largest-avoidable-wait proposal or intermediate-span reason is missing.
+The last work package of each stretch carries a reviewer's question, and no timing figure is a gate.
 
 ## Interfaces
 
