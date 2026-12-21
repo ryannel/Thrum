@@ -16,12 +16,12 @@ and `build` commands with the project settings below.
 - **Merge:** push  *(loop: owner allows verified checkpoints straight to main)*
 - **Branch:** main  *(loop)*
 - **Remote:** origin  *(loop)*
-- **Builders:** ten Claude builders
+- **Builders:** ten Antigravity builders
 - **Codex model:** gpt-6.3-astra low
 - **Claude model:** claude-opus-5-6
-- **Default host:** claude
+- **Default host:** antigravity
 - **Review host:** claude
-- **Planner host:** claude
+- **Planner host:** antigravity
 - **Claude reviewer:** high  *(loop: owner, 10 Nov 2026; Opus 5.5; used only when a review is sent to Claude by hand)*
 - **Codex sandbox:** danger-full-access  *(owner, 14 Nov 2026: agents get full access; the Mac stays unlocked)*
 - **Writable roots:** ~/.cargo  *(loop)*
@@ -425,9 +425,9 @@ judges the record and reruns what it retains.
 
 ## Agents
 
-| Role            | Codex | Antigravity | Claude               |
-|-----------------|-------|-------------|----------------------|
-| Planner         | -     | -           | claude-opus-5-6 high |
-| Builder         | -     | -           | claude-opus-5-6 low  |
-| Reviewer        | -     | -           | claude-opus-5-6 high |
-| Design reviewer | -     | -           | claude-opus-5-6 high |
+| Role            | Codex | Antigravity          | Claude               |
+|-----------------|-------|----------------------|----------------------|
+| Planner         | -     | gemini-4-carbon high | -                    |
+| Builder         | -     | gemini-4-neon medium | -                    |
+| Reviewer        | -     | -                    | claude-opus-5-6 high |
+| Design reviewer | -     | -                    | claude-opus-5-6 high |
