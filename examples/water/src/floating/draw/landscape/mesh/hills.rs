@@ -2,6 +2,8 @@
 use super::{Mesh, Site, Vec3, direction};
 const WIDTH: u32 = 437;
 const DEPTH: u32 = 18;
+const STEPS: u32 = 3;
+const COLUMNS: u32 = WIDTH * STEPS;
 
 fn ridge(x: f32, z: f32) -> f32 {
     let mut total = 0.0;
@@ -61,6 +63,65 @@ fn peak(site: Site, tier: usize, i: u32, j: u32, trail: bool) -> Vec3 {
     a * size + Vec3::Y * (size * rise - 3.0)
 }
 
+// A monotone cubic along the contour rounds each turn without adding
+// a higher peak between the actual vertices used as weather landmarks.
+fn slope(left: f32, right: f32) -> f32 {
+    if left * right > 0. {
+        2. * left * right / (left + right)
+    } else {
+        0.
+    }
+}
+
+// Fill the narrow gullies beside isolated summits with sloping
+// shoulders. Work in metres on each ring, leaving the sea open.
+fn shoulders(row: &mut [Vec3; WIDTH as usize], step: f32) {
+    let rim = *row;
+    for (i, p) in row.iter_mut().enumerate() {
+        if p.y < 0. {
+            continue;
+        }
+        let tilt = ((p.x * 0.14 + p.z * 0.11) / step).sin();
+        let mut h = p.y;
+        for j in 1..=4 {
+            let d = j as f32;
+            let drop = 0.51 + d * 0.15;
+            h = h.max(rim[(i + j) % rim.len()].y - step * d * (drop - 0.28 * tilt));
+            h = h.max(rim[(i + rim.len() - j) % rim.len()].y - step * d * (drop + 0.28 * tilt));
+        }
+        p.y += (h - p.y) * 0.72 * (p.y / step).min(1.);
+    }
+}
+
+fn contours(site: Site, tier: usize, trail: bool) -> Vec<Vec3> {
+    let mut grid = Vec::with_capacity((COLUMNS * (DEPTH + 1)) as usize);
+    for z in 0..=DEPTH {
+        let mut row: [_; WIDTH as usize] =
+            std::array::from_fn(|i| peak(site, tier, i as u32, z, trail));
+        let spacing = row[0].x * std::f32::consts::TAU / WIDTH as f32;
+        shoulders(&mut row, spacing);
+        let sample = |i| row[(i % WIDTH) as usize];
+        for i in 0..WIDTH {
+            let a = sample(i);
+            let b = sample(i + 1);
+            let dy = b.y - a.y;
+            let m = slope(a.y - sample(i + WIDTH - 1).y, dy);
+            let n = slope(dy, sample(i + 2).y - b.y);
+            grid.push(a);
+            for step in 1..STEPS {
+                let t = step as f32 / STEPS as f32;
+                let mut p = a.lerp(b, t);
+                let offset = dy + (1. - t) * ((1. - t) * (m - dy) + t * (dy - n));
+                let rock = ridge((p.x - 0.32 * p.y) / spacing, (p.z + 0.17 * p.y) / spacing);
+                let relief = (rock - 0.56) * spacing * 0.77;
+                p.y = (a.y + t * offset + relief).clamp(a.y.min(b.y), a.y.max(b.y));
+                grid.push(p);
+            }
+        }
+    }
+    grid
+}
+
 impl Mesh {
     // The highest actual vertices on three spurs in the forward sector.
     // The sea opens farther east. The lake has a saddle there instead.
@@ -83,35 +144,30 @@ impl Mesh {
         let trail = self.weather_trail;
         for tier in 0..3 {
             let s = self.vertices.len() as u32;
-            let grid: Vec<_> = (0..=DEPTH)
-                .flat_map(|z| (0..WIDTH).map(move |x| peak(site, tier, x, z, trail)))
-                .collect();
-            let at = |x, z| grid[(z * WIDTH + x) as usize];
+            let grid = contours(site, tier, trail);
+            let at = |x, z| grid[(z * COLUMNS + x) as usize];
             for j in 0..=DEPTH {
-                for i in 0..WIDTH {
-                    let right = (i + 1) % WIDTH;
+                for i in 0..COLUMNS {
+                    let right = (i + 1) % COLUMNS;
                     let p = at(i, j);
-                    let dx = at(right, j) - at((i + WIDTH - 1) % WIDTH, j);
+                    let dx = at(right, j) - at((i + COLUMNS - 1) % COLUMNS, j);
                     let dz = at(i, (j + 1).min(DEPTH)) - at(i, j.saturating_sub(1));
                     let n = dx.cross(dz).normalize();
-                    // The marine and lake weather surveys run in warm
-                    // air down to the shore. Mark their spurs with both
-                    // signs so the distance shader keeps snow off them.
+                    // Negative red and green mark a mountain. Negative
+                    // blue allows snow above the alpine tree line.
+                    // Weather survey spurs stay in warm air.
                     let c = if trail {
                         let rock = ((0.91 - n.y) * 2.5).clamp(0., 1.);
                         Vec3::new(-0.034, -0.058, 0.029)
                             .lerp(Vec3::new(-0.169, -0.157, 0.136), rock)
                     } else {
                         let rock = (0.74 - n.y + 0.014 * p.y).clamp(0.0, 1.0);
-                        let snow = ((p.y - 76.0) * 0.073).clamp(0.0, 1.0) * n.y.powi(2);
-                        Vec3::new(0.035, 0.055, 0.049)
-                            .lerp(Vec3::new(0.128, 0.14, 0.154), rock)
-                            .lerp(Vec3::new(0.74, 0.79, 0.83), snow)
+                        -Vec3::new(0.035, 0.055, 0.049).lerp(Vec3::new(0.128, 0.14, 0.154), rock)
                     };
                     let q = self.point(p, n, c);
                     if j > 0 {
-                        let a = s + j * WIDTH + right;
-                        self.quad(q - WIDTH, a - WIDTH, a, q);
+                        let a = s + j * COLUMNS + right;
+                        self.quad(q - COLUMNS, a - COLUMNS, a, q);
                     }
                 }
             }
@@ -121,7 +177,7 @@ impl Mesh {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEPTH, Mesh, Site, WIDTH, peak};
+    use super::{COLUMNS, DEPTH, Mesh, STEPS, Site, WIDTH, peak, shoulders};
     use crate::clouds::passage::Passage;
 
     #[test]
@@ -139,17 +195,37 @@ mod tests {
             };
             mesh.horizon(site);
             let mut high = 0.0_f32;
-            for (index, v) in mesh.vertices.iter().enumerate() {
-                let i = u32::try_from(index).unwrap();
-                let layer = i / WIDTH;
-                let x = i % WIDTH;
+            assert_eq!(mesh.vertices.len(), (3 * COLUMNS * (DEPTH + 1)) as usize);
+            let (rings, rest) = mesh.vertices.as_chunks::<{ COLUMNS as usize }>();
+            assert!(rest.is_empty());
+            for (index, ring) in rings.iter().enumerate() {
+                let layer = u32::try_from(index).unwrap();
                 let z = layer % (DEPTH + 1);
                 let tier = layer / (DEPTH + 1);
-                let p = peak(site, tier as usize, x, z, true);
-                assert_eq!(v.position, p.to_array());
-                let [r, g, b] = v.colour;
-                assert!(r < 0. && g < 0. && b > 0.);
-                high = high.max(p.y);
+                let raw: [_; WIDTH as usize] = std::array::from_fn(|i| {
+                    peak(site, tier as usize, u32::try_from(i).unwrap(), z, true)
+                });
+                let mut row = raw;
+                let spacing = raw[0].x * std::f32::consts::TAU / WIDTH as f32;
+                shoulders(&mut row, spacing);
+                let (sections, rest) = ring.as_chunks::<{ STEPS as usize }>();
+                assert!(rest.is_empty());
+                for (i, section) in sections.iter().enumerate() {
+                    let p = row[i];
+                    let q = row[(i + 1) % row.len()];
+                    assert_eq!(section[0].position, p.to_array());
+                    assert!(p.y >= raw[i].y);
+                    if raw[i].y <= 0. {
+                        assert_eq!(p, raw[i]);
+                    }
+                    for v in section {
+                        assert!((p.y.min(q.y)..=p.y.max(q.y)).contains(&v.position[1]));
+                        assert!(v.normal[1] > 0.);
+                        let [r, g, b] = v.colour;
+                        assert!(r < 0. && g < 0. && b > 0.);
+                        high = high.max(v.position[1]);
+                    }
+                }
             }
             assert!(high > 100.);
             for point in Mesh::landmarks(site) {
@@ -172,7 +248,7 @@ mod tests {
                 ordinary
                     .vertices
                     .iter()
-                    .all(|v| v.colour.iter().all(|&channel| channel > 0.))
+                    .all(|v| v.colour.iter().all(|&channel| channel < 0.))
             );
             assert_eq!(ordinary.indices, mesh.indices);
         }

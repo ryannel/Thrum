@@ -7,6 +7,9 @@ use thrum_water_model::{
 };
 
 pub(super) const HALF_COAST: usize = 84;
+// Leave room for both ends of the Point to slope down into the
+// incident sea without cutting into the beach beside the ride.
+const HALF_REEF: usize = 96;
 pub(crate) const POOL: f64 = -0.10;
 pub(crate) const POOL_START: f64 = 23.0;
 pub(crate) const RATES: [f64; 5] = [0.0, 4.0, 9.0, 15.0, 23.0];
@@ -68,20 +71,6 @@ fn height(site: Site, x: f64, z: f64) -> f64 {
         }
         Site::Sea | Site::Reef(_) => {
             let land = sea_edge(z) - x;
-            if let Site::Reef(input) = site
-                && land < 0.0
-            {
-                // The submerged ledge also drops back to the nine-metre
-                // inlet at each open end. Use its measured cross-shore
-                // grade there, limited by the width of the survey.
-                let span = HALF_COAST as f64;
-                let grade = input.slope.max((9.0 - input.depth) / span);
-                let flank = 9.0 - grade * (span - z.abs());
-                let reef = (input.slope * (x - 22.0))
-                    .max(flank)
-                    .clamp(input.depth, 9.0);
-                return -reef.min((-land * 0.21).max(0.0));
-            }
             let promontory = 1.0 + 1.6 * (-0.012 * (z + 34.0).powi(2)).exp();
             let dune = 0.013 * (land - 5.0).max(0.0).powi(2);
             // Carry the bays and spurs of sand below the waterline so
@@ -100,6 +89,27 @@ fn height(site: Site, x: f64, z: f64) -> f64 {
                 + dune * promontory
                 + noise * (0.32 + 0.10 * land.max(0.0))
                 + 0.19 * cusp * apron;
+            if let Site::Reef(input) = site {
+                let span = HALF_REEF as f64;
+                // Keep the measured grade on the submerged shelf. The
+                // sand, including the dry beach, also has to meet the
+                // nine-metre inlet where the depth limiter ends.
+                let grade = input.slope.max((9.0 - input.depth) / span);
+                let flank = 9.0 - grade * (span - z.abs());
+                let reef = (input.slope * (x - 22.0))
+                    .max(flank)
+                    .clamp(input.depth, 9.0);
+                let shore = if land < 0.0 {
+                    -reef.min(-land * 0.21)
+                } else {
+                    dry
+                };
+                // Round each headland into the inlet with a level join.
+                let run = 20. + 5. * (x * 0.08 + z.signum()).sin() + 2. * noise;
+                let margin = ((span - z.abs()) / run).clamp(0., 1.);
+                let shelf = margin * margin * (3. - 2. * margin);
+                return shore * shelf - 9. * (1. - shelf);
+            }
             // A submerged sand bar cut by channels outside the breaking
             // slope. The middle transect keeps its one-in-twelve grade.
             let bar = (std::f64::consts::PI * ((x - 50.) / 30.).clamp(0., 1.))
@@ -147,11 +157,10 @@ pub(crate) fn terrain(site: Site) -> Result<Bed, WaterError> {
         Site::Valley(_) => ([-65., -115.], [261, 461], 0.5),
         Site::River => ([-29.0, -49.0], [117, 165], 0.5),
         Site::Lake => ([-24.0, -66.0], [213, 249], 0.5),
-        Site::Reef(_) | Site::Sea => (
-            [-32.0, -(HALF_COAST as f64)],
-            [193, 2 * HALF_COAST + 1],
-            1.0,
-        ),
+        Site::Reef(_) | Site::Sea => {
+            let half = if site.reef() { HALF_REEF } else { HALF_COAST };
+            ([-32., -(half as f64)], [193, 2 * half + 1], 1.)
+        }
     };
     let samples = (0..size[1])
         .flat_map(|z| {

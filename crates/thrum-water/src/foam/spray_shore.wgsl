@@ -45,13 +45,29 @@ fn emit_shore_spray(level: u32, local: vec2<i32>, point: vec2<f32>,
     let width = u32(FOAM_SIDE) / 4u;
     let key = block & vec2(width - 1u);
     let slot = (level * width + key.y) * width + key.x;
-    let time = foam_settings.hold.y;
+    // Integrate continuous release over accepted ticks. A variable
+    // presentation fraction must not skip or repeat part of a step.
+    let roller = breaking && !through_air;
+    let time = foam_settings.hold.y + select(0., bitcast<f32>(foam_settings.window.w), roller);
     let old = foam_stocks.spray[slot];
     let age = time - old.origin_time.w;
     let relieved = breaking && old.drift_cover_seed.w>=64.0;
     if !relieved && age >= 0.0 && old.drift_cover_seed.z > 0.0 && age < spray_life(old.drift_cover_seed.w) &&
         length(old.origin_time.xz - point) < 22.0 { return; }
-    let seed = noise_hash(vec2<f32>(cell) + floor(31.0 * time) * vec2(0.149, 0.392));
+    var seed: f32;
+    var born = time;
+    if roller {
+        // Stagger the sustained discharge on the world grid. Each
+        // column keeps its own release time as the view moves.
+        seed = noise_hash(vec2<f32>(cell) + vec2(23.7, 0.85));
+        let life = spray_life(4. + seed);
+        let phase = noise_hash(vec2<f32>(cell.yx) - vec2(7.43, 61.2));
+        let lag = fract(time / life + phase) * life;
+        if lag >= foam_settings.time_wind.x { return; }
+        born -= lag;
+    } else {
+        seed = noise_hash(vec2<f32>(cell) + floor(31.0 * time) * vec2(0.149, 0.392));
+    }
     let spray_point = point + select(sample.displacement.xz,vec2(0.0),breaking);
     var outlet=vec2(sample.displacement.y,sample.jet.x);
     if breaking {
@@ -77,5 +93,5 @@ fn emit_shore_spray(level: u32, local: vec2<i32>, point: vec2<f32>,
         outlet.y,breaking);
     let velocity=current + sample.direction * forward;
     let kind=select(64.0,4.0,breaking)+round(4.0*clamp(lift,0.0,14.5));
-    foam_stocks.spray[slot] = SprayParcel(vec4(origin, time), vec4(velocity, density, kind + seed));
+    foam_stocks.spray[slot] = SprayParcel(vec4(origin, born), vec4(velocity, density, kind + seed));
 }

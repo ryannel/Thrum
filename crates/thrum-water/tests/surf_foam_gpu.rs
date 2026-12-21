@@ -288,4 +288,32 @@ fn collapsing_pocket() {
         "gas centroid {} vs {centre}",
         moment / rate
     );
+    roller_releases(&mut fixture);
+}
+
+fn roller_releases(fixture: &mut Fixture) {
+    // At peak discharge the vent opens at once. The longer-lived
+    // roller keeps ejecting water between presented frames.
+    let ticks = [5, 9, 13, 17, 21];
+    for tick in ticks {
+        fixture.draw(tick);
+    }
+    let (witness, rows) = fixture.foam();
+    let cells = (witness.side * witness.side) as usize;
+    // In FoamEndpoints the four stock planes and their two diagnostics
+    // precede two scalar handoff planes, then two words per spray slot.
+    let start = 4 * cells + 2 + cells / 2;
+    let count = 2 * (cells / 16);
+    let mut times: Vec<_> = rows[start..start + 2 * count]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|s| s[1][2] > 0. && (4.0..64.0).contains(&s[1][3]))
+        .map(|s| s[0][3])
+        .collect();
+    let end = 21. * Fixture::STEP.as_secs_f32();
+    assert!(times.iter().all(|&t| t >= 0. && t <= end + 1e-6));
+    times.sort_unstable_by(f32::total_cmp);
+    times.dedup_by_key(|t| t.to_bits());
+    assert!(times.len() > ticks.len() + 1, "synchronous spray {times:?}");
 }
