@@ -829,8 +829,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^bodies2d::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-sim2d -E 'test(/upright/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk -E 'test(/retained/)' --no-tests=fail && cargo nextest run --locked --offline -p bodies-2d -E 'test(/retained/)' --no-tests=fail",
           "ask": "Read the SDK's body code in crates/thrum. 1. Is every body's state, every pair's contact, a contact with the level included, and what sleeps held in the world that the digest, the undo journal, a recording and the world image cover, with no copy the SDK keeps beside it? 2. Does the SDK call thrum-sim2d's step, with no solver, index or contact code of its own? 3. Does a scene whose rules do not name the step do any body work in a tick? The answer must be no. 4. Are the public names the ones GAME-SDK's entry \"Rigid bodies in 2D\" gives, each differing only by a spelling the log records, and can a game use them without naming a solver type, an index or an engine crate? 5. Does anything wake an island on a mutable borrow of a body, with no call made on it? The answer must be no.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.1-check.log (commit 529ee082f: 19 bodies2d tests incl. review regressions, upright, crowd-sdk, bodies-2d)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
@@ -849,8 +849,8 @@
           "statement": "On the Mac, bodies-sdk gives the digests its retained trace holds, on its corrected timeline after rewinds, and the run's record has a row in which each of these witnesses is more than nothing: contacts_begun; contacts_pressed, the contacts above the threshold; shattered, the rocks shattered; push_ticks, the ticks a character pushed a crate; lift_ticks, the ticks the lift carried a crate; slept, the bodies that slept; woken, the bodies that were woken; and changed_rewinds, the rewinds whose replayed digests differ from the ones they replaced. bodies-sdk is a game under examples/ that names only thrum, with its rules in its rules module, made from WP10's two programs on the real calls and stepped for 2,000 ticks: 300 rocks under gravity and two wells that pull by an acceleration, each rock shattered by a rule when a contact's impulse passes a threshold; and a yard with a stack of crates, a crate a player's character pushes, the character being an upright dynamic body, a kinematic lift a rule moves, and a pile that sleeps and is woken. Record: the Mac arm of the three-target conformance run. Guard: a slice of the trace, with its witnesses, as a CPU test in ./dev check.",
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target mac-metal --output tmp/sim2d/bodies-sdk-run-mac-metal.json && python3 -c \"import json; rows = json.load(open('tmp/sim2d/bodies-sdk-run-mac-metal.json'))['rows']; assert any(all(r.get(w, 0) > 0 for w in ('contacts_begun', 'contacts_pressed', 'shattered', 'push_ticks', 'lift_ticks', 'slept', 'woken', 'changed_rewinds')) for r in rows), 'no row with every witness'\" && cargo nextest run --locked --offline -p bodies-sdk -E 'test(/retained/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-mac-metal.json (commit 0fa264b6c, fold 11d64dd78114edd1, shattered=300 across all 3 starting sizes, all witnesses > 0, retained slice + all-sizes tests pass)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
@@ -860,7 +860,7 @@
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target chrome-webgpu --output tmp/sim2d/bodies-sdk-run-chrome-webgpu.json && python3 -c \"import json; rows = json.load(open('tmp/sim2d/bodies-sdk-run-chrome-webgpu.json'))['rows']; assert any(all(r.get(w, 0) > 0 for w in ('contacts_begun', 'contacts_pressed', 'shattered', 'push_ticks', 'lift_ticks', 'slept', 'woken', 'changed_rewinds')) for r in rows), 'no row with every witness'\"",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.4-check.log; .orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-chrome-webgpu.json (fold e7677ff21b30c47f, every witness above zero)",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-chrome-webgpu.json (commit 0fa264b6c, fold 11d64dd78114edd1, shattered=300, every witness above zero)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
@@ -870,7 +870,7 @@
           "check": "python3 scripts/sim2d_conformance.py run --package bodies-sdk --target ios-sim --output tmp/sim2d/bodies-sdk-run-ios-sim.json && python3 -c \"import json; rows = json.load(open('tmp/sim2d/bodies-sdk-run-ios-sim.json'))['rows']; assert any(all(r.get(w, 0) > 0 for w in ('contacts_begun', 'contacts_pressed', 'shattered', 'push_ticks', 'lift_ticks', 'slept', 'woken', 'changed_rewinds')) for r in rows), 'no row with every witness'\"",
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.5-check.log; .orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-ios-sim.json (fold e7677ff21b30c47f, every witness above zero)",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-ios-sim.json (commit 0fa264b6c, fold 11d64dd78114edd1, shattered=300, every witness above zero)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
@@ -879,8 +879,8 @@
           "statement": "In real time on the Mac, the bodies of bodies-sdk read as solid things with weight: a stack stands still, a struck pile tumbles and comes to rest, a pushed crate and a carried crate stay with what moves them, and a rolling rock turns as it travels.",
           "inspect": "Capture bodies-sdk with T2 engine capture in `realtime` mode at 1920\u00d71080, from a scripted run of at least thirty seconds that shows, in turn: the stack of crates standing untouched for five seconds; the character pushing a crate across the yard; the lift carrying a crate up and down; a ball striking the stack; the pile coming to rest; and rocks falling round the well, rolling and shattering. Judge consecutive frames at 1x. 1. Seen whole, do the crates and rocks move as solid things with weight, as the blocks of an Angry Birds tower do when they are struck and when they are left alone? 2. Before it is struck, the stack shows no shimmer, drift or lean. 3. Struck, the pile tumbles, every crate comes to rest within a few seconds, and none creeps or twitches afterwards. 4. No body is seen inside another or inside the floor by more than a line's width. 5. The pushed crate moves with the character, with no gap opening and no overlap, and the crate on the lift rides it without sliding off or bouncing. 6. A rolling rock turns at the rate it travels, with no slip and no stutter between frames. 7. A rock that is struck hard shatters on the frame it is struck, and a rock that is only touched does not.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.6/README.md (commit 529ee082f: 1920x1080 T2 realtime capture realtime-1x.mp4, frames.json, overview.png, roll.png, shatter.png; turn bars continuously visible, all starting rock sizes shatter on hard hits)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
