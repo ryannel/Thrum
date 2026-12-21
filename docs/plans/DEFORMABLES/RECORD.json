@@ -26,7 +26,41 @@
   "work_packages": {
     "WP1": {
       "definitions": "81758fac260626c0fd76795c448845e04a87192971512a72ed691079f6af374b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "206072914a586d2db7df8b79a905b26e0e29d948",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Cloth patch tunnels into triangulated sphere at 1 sub-step while triangle penetration check cannot exceed radius",
+              "item": "WP1.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails on `WP1.1`. At 1 sub-step, 18 particles of the authoritative 16\u00d716 cloth patch tunnel through the two-sided triangles of the sphere obstacle in `resolve_fixed_contacts`, sinking up to `0.466` m inside the sphere polyhedron (`0.497` m sphere penetration against the `0.046875` m `radius + contact_tolerance` bound) and staying trapped inside it through tick 600. `DeformableWorld::measure_metrics` and `run_patch_substeps` missed this collapse because `thrum_sim3d::depth(Shape::Sphere { radius }, Shape::Triangle)` against a zero-thickness triangle is mathematically bounded above by `radius` (`0.03125`) everywhere in 3D space (`0.0` once deeper than `radius` inside the mesh), making `max_penetration <= radius + contact_tolerance` a tautology on triangle meshes and heightfields. The XPBD constraint solver, portable rules-profile enforcement, replay/baseline/order-invariance guarantees, three-target conformance digests at the 8-sub-step default (`WP1.2`\u2013`WP1.4`) and tick-cost baselines (`WP1.5`) all pass.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 10826840,
+            "output": 129282,
+            "turns": 1
+          },
+          "at": "2026-12-21T18:09:44Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of DEFORMABLES at .orchestrate/evidence/DEFORMABLES/design-review.md asked for changes, with its 3 Mus",

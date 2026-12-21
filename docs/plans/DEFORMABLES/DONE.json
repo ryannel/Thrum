@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP3"
       ],
@@ -27,10 +27,10 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/wp1-1-substep-table.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -52,8 +52,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/conformance-mac-metal.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -76,8 +76,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/conformance-chrome-webgpu.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md"
         },
         {
           "id": "WP1.4",
@@ -100,8 +100,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/conformance-ios-sim.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md"
         },
         {
           "id": "WP1.5",
@@ -111,12 +111,19 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/costs-mac-metal.json, .orchestrate/evidence/DEFORMABLES/WP1/costs-chrome-webgpu.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Cloth patch tunnels into triangulated sphere at 1 sub-step while triangle penetration check cannot exceed radius",
+          "item": "WP1.1",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",
