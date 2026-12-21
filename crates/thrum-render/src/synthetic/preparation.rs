@@ -362,7 +362,8 @@ impl PreparedSynthetic {
                     },
                 )
             });
-        let light_layout = if traced_forward || ambient_enabled || bounce {
+        let extended_light_layout = traced_forward || ambient_enabled || bounce;
+        let light_layout = if extended_light_layout {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("synthetic forward light effects"),
                 entries: &light_entries,
@@ -626,9 +627,8 @@ impl PreparedSynthetic {
             bind_group_layouts: &bind_group_layouts,
             immediate_size: 0,
         });
-        let depth_layout = ((traced_forward || ambient_enabled)
-            && camera_mode == CullMode::Occlusion)
-            .then(|| {
+        let depth_layout =
+            (extended_light_layout && camera_mode == CullMode::Occlusion).then(|| {
                 device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("synthetic depth prepass"),
                     bind_group_layouts: &[

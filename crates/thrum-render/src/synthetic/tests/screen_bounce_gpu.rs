@@ -451,6 +451,49 @@ fn screen_bounce_gpu_serves_alone_without_occlusion_and_beside_traced_occlusion(
             .all(|(&a, b)| a.abs_diff(b) <= OPEN_TOLERANCE)
     );
 
+    // Occlusion culling runs a depth prepass that binds the unextended light
+    // group, so its pipeline layout must match even when bounce runs alone.
+    let mut occlusion_alone = scene(RED);
+    occlusion_alone.camera_culling = CullMode::Occlusion;
+    occlusion_alone.ambient_occlusion = AmbientOcclusionRequest::Off;
+    let occ_off = Draw::new(&portable, occlusion_alone.clone()).settled();
+    let mut occ_draw = Draw::new(&portable, with_bounce(occlusion_alone.clone()));
+    assert_eq!(occ_draw.prepared.camera_culling(), CullMode::Occlusion);
+    assert_eq!(occ_draw.prepared.ambient_occlusion_selection().method, None);
+    assert_eq!(
+        occ_draw.prepared.global_illumination_selection().method,
+        Some(GlobalIlluminationMethod::Screen)
+    );
+    let occ_on = occ_draw.settled();
+    let [off, on] = [&occ_off, &occ_on].map(|bytes| rgb(&view, bytes, beside()));
+    println!("occlusion-culled bounce alone beside the wall: off {off:?}, on {on:?}");
+    assert!(redness(on) >= redness(off) + 3);
+    let [off, on] = [&occ_off, &occ_on].map(|bytes| rgb(&view, bytes, open_floor()));
+    assert!(
+        on.iter()
+            .zip(off)
+            .all(|(&a, b)| a.abs_diff(b) <= OPEN_TOLERANCE)
+    );
+    let mut occ_probes = occlusion_alone;
+    occ_probes.global_illumination = GlobalIlluminationRequest::Probes { reach: RADIUS };
+    let mut occ_probes_draw = Draw::new(&portable, occ_probes);
+    assert_eq!(
+        occ_probes_draw.prepared.camera_culling(),
+        CullMode::Occlusion
+    );
+    assert_eq!(
+        occ_probes_draw
+            .prepared
+            .global_illumination_selection()
+            .method,
+        Some(GlobalIlluminationMethod::Screen)
+    );
+    let occ_probes_on = occ_probes_draw.settled();
+    assert_eq!(
+        rgb(&view, &occ_probes_on, beside()),
+        rgb(&view, &occ_on, beside())
+    );
+
     let rays = ray_device(&portable.gpu, 2);
     let mut traced = scene(RED);
     traced.ray_structure = true;

@@ -16,8 +16,8 @@
           "statement": "A scene's global illumination request is off, `Screen` or `Probes`, and resolves through one function before a candidate allocates. `Screen` resolves to `Screen` on both of the Mac's recipes and on the portable recipe without ray queries. `Probes` resolves to `Screen` with the admission's reason while no ray provider is admitted, which is every case until WP2. A reach that is not a positive finite distance is refused when the scene is built. The scene reports what was asked, what it resolved to and the reason. Guard: CPU cases in `thrum-render`, with no device.",
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/global_illumination_selection/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/cpu.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/LIGHTING/WP1-review.md"
         },
@@ -28,8 +28,8 @@
           "ask": "Each needs a yes. 1. Is there one gather pass, `ATMOSPHERE`'s, with the bounce as a second output, and no second search of the depth buffer? 2. Does the light step add the bounce to the far field times the occlusion value, so that an open direction is answered by the far field and a blocked one by the bounce, and nowhere else? 3. Is every bounce resource absent from a scene that did not ask?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/answers.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/LIGHTING/WP1-review.md"
         },
@@ -38,8 +38,8 @@
           "statement": "In the lighting example and the proving ground's valley on the Mac, colour bleeds from a sunlit surface onto the shaded surface beside it, near where the two meet, and stays steady in motion. Record: paired `fixed` stills with the request off and at `Screen`, at noon and at a low Sun, whole and as native-size crops at the red wall's foot, at the grey wall's foot and at a prop's base in the valley; one `realtime` sequence walking past the red wall and turning away from it.",
           "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the scene with the bounce pass as a shipped high-end game's outdoor shade, and better than the pair without it? Say what reads wrong where it would not. 2. Is the shaded ground at the red wall's foot warmer than the shaded ground at the grey wall's foot? 3. Where a sunlit surface meets a shaded one, at the walls' feet and at a prop's base in the valley, does the sunlit surface's colour bleed onto its neighbour as a soft fringe that fades with distance from the join, with no hard edge, band or outline? 4. Is open sunlit ground the same in both stills, with no haze of extra light and nothing looking dirty or outlined? 5. In the sequence, does the tint stay on the surfaces it belongs to, with no grain, shimmer or trail behind the mover? 6. When the camera turns so the red wall leaves the screen, does its tint fade without a pop, and does it read as light and not as a glow that follows the view?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/mac/inspection.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/LIGHTING/WP1-review.md"
         },
@@ -48,8 +48,8 @@
           "statement": "The same in Chrome. Record: the same stills and sequence from hardware Chrome, by T2 engine capture in `fixed` and `realtime`.",
           "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the scene with the bounce pass as a shipped high-end game's outdoor shade, and better than the pair without it? 2. Is the shaded ground at the red wall's foot warmer than the shaded ground at the grey wall's foot? 3. Where a sunlit surface meets a shaded one, does its colour bleed onto its neighbour as a soft fringe that fades with distance from the join, with no hard edge, band or outline? 4. Is open sunlit ground the same in both stills? 5. In the sequence, does the tint stay on the surfaces it belongs to, with no grain, shimmer or trail? 6. Does the tint fade without a pop when its source leaves the screen? 7. Beside the Mac's stills, is it the same picture?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/chrome/inspection.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/LIGHTING/WP1-review.md"
         },
@@ -59,8 +59,8 @@
           "check": "python3 .orchestrate/evidence/LIGHTING/WP1/check.py cost mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/cost-mac-metal.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/LIGHTING/WP1-review.md"
         },
@@ -70,8 +70,8 @@
           "check": "python3 .orchestrate/evidence/LIGHTING/WP1/check.py cost chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP1/cost-chrome-webgpu.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/LIGHTING/WP1-review.md"
         }
