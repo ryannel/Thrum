@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "ec5627cd370c9be9819ff6273b1771278d9c5e78",
-          "review": ".orchestrate/evidence/LIGHTING/WP1-review.md",
+          "review": ".orchestrate/evidence/LIGHTING/WP1-review-1.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "pass",
@@ -59,6 +59,33 @@
             "turns": 1
           },
           "at": "2026-12-21T12:51:30Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "7bd3f9513e5a4a6480fe0c00642dc9396eddcb09",
+          "review": ".orchestrate/evidence/LIGHTING/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass"
+          },
+          "summary": "Work package WP1 passes: the builder's fix in `dcb14e2da520` resolves the earlier `occlusion-culling-prepass-layout-with-bounce-alone` Must Fix by sharing `extended_light_layout` between `light_layout` and `CullMode::Occlusion`'s `depth_layout`, and our independent Metal and hardware Chrome probes confirm clean execution across `Portable`, `AppleTile` + `MetalFX`, and `RayQuery` traced AO. Every item's CPU/GPU checks, code questions, cost records, and independent `1920 \u00d7 1080` visual captures on `mac-metal` and hardware `chrome-webgpu` meet the Red Dead Redemption 2 contact-bounce bar.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 31414819,
+            "output": 129255,
+            "turns": 1
+          },
+          "at": "2026-12-21T14:35:18Z"
         }
       ],
       "authorised": {
@@ -87,6 +114,13 @@
           "output": 30879,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "7bd3f9513e5a4a6480fe0c00642dc9396eddcb09",
+        "review": ".orchestrate/evidence/LIGHTING/WP1-review.md",
+        "checked": "dcb14e2da5208902e059fc9de0708799e1d38247",
+        "at": "2026-12-21T14:35:18Z"
       }
     },
     "WP2": {
