@@ -936,18 +936,55 @@ fn settle_vegetation_capture(driver: &mut Offscreen<HostedGame<WindowGame>>) -> 
     let Some(stats) = driver.game().0.vegetation_content.clone() else {
         return Ok(());
     };
+    let material = driver.host().source().vegetation_material.clone();
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
-        {
+        let drawn = {
             let stats = stats.lock().map_err(|error| error.to_string())?;
-            if stats.drawn.is_some() {
-                return Ok(());
+            stats.drawn.is_some()
+        };
+        let material_ready = match &material {
+            None => true,
+            Some(reload) => {
+                for outcome in reload.take_outcomes() {
+                    match outcome {
+                        thrum_asset_gpu::MaterialOutcome::Promoted { name, timing, .. } => {
+                            if let Ok(dir) = std::env::var("THRUM_CAPTURE_RUNTIME") {
+                                let record = json!({
+                                    "accepted": name,
+                                    "call_ms": timing.call.as_secs_f64() * 1e3,
+                                    "prepare_ms": timing.prepare.as_secs_f64() * 1e3,
+                                    "eligible_ms": timing.eligible.as_secs_f64() * 1e3,
+                                    "drawn_ms": timing.drawn.as_secs_f64() * 1e3,
+                                });
+                                drop(std::fs::write(
+                                    Path::new(&dir).join("material-preload.json"),
+                                    record.to_string(),
+                                ));
+                            }
+                        }
+                        thrum_asset_gpu::MaterialOutcome::Rejected { diagnostics, .. }
+                        | thrum_asset_gpu::MaterialOutcome::Dropped { diagnostics, .. } => {
+                            let msg = diagnostics
+                                .into_iter()
+                                .map(|d| d.to_string())
+                                .collect::<Vec<_>>()
+                                .join("; ");
+                            return Err(format!("vegetation material hook failed: {msg}"));
+                        }
+                        _ => {}
+                    }
+                }
+                reload.accepted().is_some() && !reload.restoring()
             }
+        };
+        if drawn && material_ready {
+            return Ok(());
         }
         if Instant::now() >= deadline {
-            return Err(
-                "the cooked vegetation stand did not become resident before capture".into(),
-            );
+            return Err(format!(
+                "the cooked vegetation stand did not become ready before capture (drawn={drawn}, material_ready={material_ready})"
+            ));
         }
         driver.step().map_err(|error| error.to_string())?;
         while driver.completed()?.is_some() {}
@@ -2397,6 +2434,66 @@ pub(super) fn prepare_route(
                 Err(error) => Err(AwaitDrawnError::Content(vec![error])),
             },
         )?;
+    }
+    if let Some(material) = host.source().vegetation_material.clone() {
+        use thrum_asset_gpu::{AwaitDrawnError, Drawn, MaterialOutcome, Progress};
+        let mut promoted: Option<(String, thrum_asset_gpu::ReloadTiming)> = None;
+        thrum_asset_gpu::await_content(
+            Drawn::Generation(generation),
+            || match &preparation_output {
+                Some(view) => thrum_asset_gpu::draw_surface_endpoint(
+                    host,
+                    &thrum_render::runtime::SurfaceOutput {
+                        view,
+                        extent: gpu.surface.extent,
+                    },
+                ),
+                None => thrum_asset_gpu::draw_endpoint(host),
+            },
+            || {
+                for outcome in material.take_outcomes() {
+                    match outcome {
+                        MaterialOutcome::Promoted { name, timing, .. } => {
+                            promoted = Some((name, timing));
+                        }
+                        MaterialOutcome::Rejected { diagnostics, .. }
+                        | MaterialOutcome::Dropped { diagnostics, .. } => {
+                            let msg = diagnostics
+                                .into_iter()
+                                .map(|d| d.to_string())
+                                .collect::<Vec<_>>()
+                                .join("; ");
+                            return Err(AwaitDrawnError::Content(vec![msg]));
+                        }
+                        _ => {}
+                    }
+                }
+                if promoted.is_some() || material.accepted().is_some() {
+                    Ok(Progress::Drawn(generation))
+                } else {
+                    Ok(Progress::Waiting {
+                        staged: Some(generation),
+                        drawn: None,
+                    })
+                }
+            },
+        )?;
+        if let Some(folder) = report_folder {
+            let record = match promoted {
+                Some((name, timing)) => json!({
+                    "accepted": name,
+                    "call_ms": timing.call.as_secs_f64() * 1e3,
+                    "prepare_ms": timing.prepare.as_secs_f64() * 1e3,
+                    "eligible_ms": timing.eligible.as_secs_f64() * 1e3,
+                    "drawn_ms": timing.drawn.as_secs_f64() * 1e3,
+                }),
+                None => json!({
+                    "accepted": material.accepted(),
+                }),
+            };
+            std::fs::write(folder.join("material-preload.json"), record.to_string())
+                .map_err(|error| error.to_string())?;
+        }
     }
     if let Some(folder) = report_folder
         && let Some(forest) = &host.source().forest

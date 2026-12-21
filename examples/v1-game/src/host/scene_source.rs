@@ -468,6 +468,8 @@ pub struct GameScene {
     pub(crate) vegetation_water: Option<std::sync::Arc<std::sync::Mutex<thrum_water::WaterReport>>>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) vegetation_wind: Option<thrum_asset_gpu::FoliageWind>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) vegetation_material: Option<thrum_asset_gpu::MaterialReload>,
     scene_aerosol: Option<thrum_render::atmosphere::Aerosol>,
     pub(super) rain: Option<std::cell::RefCell<crate::rain::RainSurface>>,
     #[cfg(feature = "proving")]
@@ -864,6 +866,8 @@ impl GameScene {
             vegetation_water: None,
             #[cfg(not(target_arch = "wasm32"))]
             vegetation_wind: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            vegetation_material: None,
             // Select the forest's air when preparing the renderer, before
             // the cooked valley attaches. Sky, sun and ground share it.
             scene_aerosol: setup.forest_air.then(|| aerosol(9_300.0, 1.15)),
@@ -1696,6 +1700,8 @@ mod tests {
             vegetation_water: None,
             #[cfg(not(target_arch = "wasm32"))]
             vegetation_wind: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            vegetation_material: None,
             scene_aerosol: None,
             cloud_input: None,
             weather_edits: None,

@@ -36,12 +36,12 @@ mod tier_fixture;
 use select::{BandedPlants, CasterVolume, StageView};
 pub(super) use select::{PlantHistory, TierFrame};
 
-const WIND: &str = include_str!("foliage/wind.wgsl");
-const FORWARD: &str = include_str!("foliage/forward.wgsl");
+pub(crate) const WIND: &str = include_str!("foliage/wind.wgsl");
+pub(crate) const FORWARD: &str = include_str!("foliage/forward.wgsl");
 const SHADOW: &str = include_str!("foliage/shadow.wgsl");
 /// The tier dissolve, for foliage passes that do not compose the scene's shader.
 pub(super) const DISSOLVE: &str = thrum_render::contribution::PLANT_DISSOLVE_WGSL;
-const ALPHA_CUTOFF: f64 = 0.5;
+pub(crate) const ALPHA_CUTOFF: f64 = 0.5;
 const STRIDE: u64 = size_of::<Instance>() as u64;
 
 #[repr(C)]
@@ -126,12 +126,18 @@ impl History {
     }
 }
 
+/// Forward foliage pipelines for main and secondary views, replaced atomically on material reload.
+#[derive(Clone)]
+pub(crate) struct ForwardPipelines {
+    pub(crate) solid: Option<wgpu::RenderPipeline>,
+    pub(crate) cutout: Option<wgpu::RenderPipeline>,
+    pub(crate) secondary: Vec<[Option<wgpu::RenderPipeline>; 2]>,
+}
+
 pub(super) struct Pipelines {
     coverage: Option<coverage::Probe>,
     pub(super) sun_draws: Cell<usize>,
-    forward: wgpu::RenderPipeline,
-    cutout: wgpu::RenderPipeline,
-    secondary: Vec<[wgpu::RenderPipeline; 2]>,
+    forward: ForwardPipelines,
     shadow: Option<[wgpu::RenderPipeline; 3]>,
     secondary_shadow: Vec<Option<[wgpu::RenderPipeline; 3]>>,
     forward_group: wgpu::BindGroupLayout,
@@ -255,7 +261,15 @@ fn sample_entry(slot: u32) -> wgpu::BindGroupLayoutEntry {
 
 fn material_layout_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
     let mut entries = Vec::from(binding::scene_material_entries());
-    entries.extend([sample_entry(6), mask_entry(7)]);
+    entries.extend([
+        sample_entry(6),
+        mask_entry(7),
+        binding::uniform(
+            crate::material::CLOCK_BINDING,
+            wgpu::ShaderStages::FRAGMENT,
+            crate::material::CLOCK_BYTES,
+        ),
+    ]);
     entries
 }
 
@@ -291,12 +305,70 @@ fn vertices() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
     ]
 }
 
+/// Build one forward foliage pipeline (solid or cutout, main or secondary). Both the unhooked
+/// built-in path and hooked material reloads use this single descriptor.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "matches the render pipeline inputs shared by built-in and hooked foliage"
+)]
+pub(crate) fn forward_pipeline(
+    device: &thrum_render::runtime::DeviceSite,
+    layout: &wgpu::PipelineLayout,
+    module: &wgpu::ShaderModule,
+    label: &'static str,
+    fragment_entry: &'static str,
+    alpha_cutoff: f64,
+    color_formats: &[Option<wgpu::ColorTargetState>],
+    depth: wgpu::DepthStencilState,
+) -> wgpu::RenderPipeline {
+    device.render(&wgpu::RenderPipelineDescriptor {
+        label: Some(label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("plant_vertex"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &vertices(),
+        },
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(depth),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(fragment_entry),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants: &[
+                    ("scene_two_sided_material", 1.0),
+                    ("scene_alpha_cutoff", alpha_cutoff),
+                    ("scene_plant_dissolve", 1.0),
+                ],
+                ..Default::default()
+            },
+            targets: color_formats,
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
 impl Pipelines {
     pub(super) fn new(
         surface: &SceneSurface<'_>,
-        target: &super::Target,
-        observe_coverage: bool,
+        target: &mut super::Target,
+        config: &crate::CookedConfig,
     ) -> Self {
+        let observe_coverage = config.replays_foliage_coverage();
+        let has_solid = config
+            .meshes
+            .iter()
+            .any(|mesh| mesh.foliage.as_ref().is_some_and(|f| !f.cutout));
+        let has_cutout = config
+            .meshes
+            .iter()
+            .any(|mesh| mesh.foliage.as_ref().is_some_and(|f| f.cutout));
         let device = surface.device;
         let forward_group = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("foliage wind"),
@@ -335,42 +407,34 @@ impl Pipelines {
             label: Some("foliage forward"),
             source: wgpu::ShaderSource::Wgsl(source.as_str().into()),
         });
-        let forward_pipeline = |label, alpha_cutoff| {
-            device.render(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("plant_vertex"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    buffers: &vertices(),
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(target.main.depth()),
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    // Foliage never carries a detail normal, so it keeps the scene's own forward entry even when
-                    // another placement turned on the cooked detail entries for the mesh target.
-                    entry_point: Some(surface.fragment_entry),
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &[
-                            ("scene_two_sided_material", 1.0),
-                            ("scene_alpha_cutoff", alpha_cutoff),
-                            ("scene_plant_dissolve", 1.0),
-                        ],
-                        ..Default::default()
-                    },
-                    targets: &target.main.color_formats,
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+        // Foliage never carries a detail normal, so it keeps the scene's own forward entry even when
+        // another placement turned on the cooked detail entries for the mesh target.
+        let solid = has_solid.then(|| {
+            forward_pipeline(
+                device,
+                &layout,
+                &module,
+                "foliage geometry",
+                surface.fragment_entry,
+                0.0,
+                &target.main.color_formats,
+                target.main.depth(),
+            )
+        });
+        let cutout = has_cutout.then(|| {
+            forward_pipeline(
+                device,
+                &layout,
+                &module,
+                "foliage cutouts",
+                surface.fragment_entry,
+                ALPHA_CUTOFF,
+                &target.main.color_formats,
+                target.main.depth(),
+            )
+        });
 
+        let mut secondary_targets = Vec::with_capacity(surface.secondary_surfaces.len());
         let secondary = surface
             .secondary_surfaces
             .iter()
@@ -391,45 +455,53 @@ impl Pipelines {
                     label: Some("foliage secondary"),
                     source: wgpu::ShaderSource::Wgsl(sec_source.into()),
                 });
-                [0.0, ALPHA_CUTOFF].map(|alpha_cutoff| {
-                    device.render(&wgpu::RenderPipelineDescriptor {
-                        label: Some(if alpha_cutoff > 0.0 {
-                            "foliage secondary cutouts"
-                        } else {
-                            "foliage secondary geometry"
-                        }),
-                        layout: Some(&sec_layout),
-                        vertex: wgpu::VertexState {
-                            module: &sec_module,
-                            entry_point: Some("plant_vertex"),
-                            compilation_options: wgpu::PipelineCompilationOptions::default(),
-                            buffers: &vertices(),
-                        },
-                        primitive: wgpu::PrimitiveState {
-                            cull_mode: None,
-                            ..Default::default()
-                        },
-                        depth_stencil: Some(sec_target.depth()),
-                        multisample: wgpu::MultisampleState::default(),
-                        fragment: Some(wgpu::FragmentState {
-                            module: &sec_module,
-                            entry_point: Some(view.fragment_entry),
-                            compilation_options: wgpu::PipelineCompilationOptions {
-                                constants: &[
-                                    ("scene_two_sided_material", 1.0),
-                                    ("scene_alpha_cutoff", alpha_cutoff),
-                                    ("scene_plant_dissolve", 1.0),
-                                ],
-                                ..Default::default()
-                            },
-                            targets: &sec_target.color_formats,
-                        }),
-                        multiview_mask: None,
-                        cache: None,
-                    })
-                })
+                let sec_solid = has_solid.then(|| {
+                    forward_pipeline(
+                        device,
+                        &sec_layout,
+                        &sec_module,
+                        "foliage secondary geometry",
+                        view.fragment_entry,
+                        0.0,
+                        &sec_target.color_formats,
+                        sec_target.depth(),
+                    )
+                });
+                let sec_cutout = has_cutout.then(|| {
+                    forward_pipeline(
+                        device,
+                        &sec_layout,
+                        &sec_module,
+                        "foliage secondary cutouts",
+                        view.fragment_entry,
+                        ALPHA_CUTOFF,
+                        &sec_target.color_formats,
+                        sec_target.depth(),
+                    )
+                });
+                secondary_targets.push(crate::material::FoliageSurface {
+                    layout: sec_layout,
+                    scene_source: view.shader_source.into(),
+                    fragment_entry: view.fragment_entry,
+                    color_formats: sec_target.color_formats.clone(),
+                    depth_format: sec_target.depth_format,
+                });
+                [sec_solid, sec_cutout]
             })
             .collect();
+
+        target.foliage = Some(crate::material::FoliageTarget {
+            solid: has_solid,
+            cutout: has_cutout,
+            main: crate::material::FoliageSurface {
+                layout,
+                scene_source: surface.shader_source.into(),
+                fragment_entry: surface.fragment_entry,
+                color_formats: target.main.color_formats.clone(),
+                depth_format: target.main.depth_format,
+            },
+            secondary: secondary_targets,
+        });
 
         let secondary_shadow = surface
             .secondary_surfaces
@@ -445,9 +517,11 @@ impl Pipelines {
                 .then(|| coverage::Probe::new(surface, &source))
                 .flatten(),
             sun_draws: Cell::new(0),
-            forward: forward_pipeline("foliage geometry", 0.0),
-            cutout: forward_pipeline("foliage cutouts", ALPHA_CUTOFF),
-            secondary,
+            forward: ForwardPipelines {
+                solid,
+                cutout,
+                secondary,
+            },
             shadow: surface
                 .shadow
                 .map(|shadow| Self::caster(device, shadow, &shadow_group)),
@@ -455,6 +529,10 @@ impl Pipelines {
             forward_group: forward_group.into_raw(),
             shadow_group: shadow_group.into_raw(),
         }
+    }
+
+    pub(super) fn install_forward(&mut self, forward: ForwardPipelines) {
+        self.forward = forward;
     }
 
     /// Sun caster pipelines, indexed by [`CasterKind`]: opaque depth alone, alpha-tested
@@ -558,6 +636,7 @@ impl Pipelines {
                 binding: 7,
                 resource: wgpu::BindingResource::TextureView(mask),
             },
+            cooked.clock.entry(),
         ]);
         let forward = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("foliage wind"),
@@ -589,7 +668,7 @@ impl Pipelines {
         let pad = wind_displacement_bound(foliage.wind);
         let initial_bounds = rest_bounds.and_then(|b| b.expanded([pad, 0.0, pad]));
         let total = u32::try_from(instances.len()).expect("validated vegetation instance count");
-        let sec_len = self.secondary.len();
+        let sec_len = self.forward.secondary.len();
         let secondary_instances = (0..sec_len)
             .map(|_| {
                 device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -653,16 +732,25 @@ impl Pipelines {
         }
     }
 
-    pub(super) fn draw(&self, batch: &Batch, pass: &mut wgpu::RenderPass<'_>) {
+    pub(super) fn draw(
+        &self,
+        batch: &Batch,
+        pass: &mut wgpu::RenderPass<'_>,
+        override_forward: Option<&ForwardPipelines>,
+    ) {
         let count = batch.main_active_count.get();
         if !batch.visible.get() || count == 0 {
             return;
         }
-        pass.set_pipeline(if batch.cutout {
-            &self.cutout
+        let forward = override_forward.unwrap_or(&self.forward);
+        let Some(pipeline) = (if batch.cutout {
+            forward.cutout.as_ref()
         } else {
-            &self.forward
-        });
+            forward.solid.as_ref()
+        }) else {
+            return;
+        };
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(2, &batch.forward, &[]);
         batch.draw_main(pass, count);
     }
@@ -672,8 +760,14 @@ impl Pipelines {
         batch: &Batch,
         pass: &mut wgpu::RenderPass<'_>,
         index: usize,
+        override_forward: Option<&ForwardPipelines>,
     ) {
-        let Some(pipelines) = self.secondary.get(index) else {
+        let forward = override_forward.unwrap_or(&self.forward);
+        let Some(pipeline) = forward
+            .secondary
+            .get(index)
+            .and_then(|pipelines| pipelines[usize::from(batch.cutout)].as_ref())
+        else {
             return;
         };
         let count = batch
@@ -683,7 +777,7 @@ impl Pipelines {
         if count == 0 {
             return;
         }
-        pass.set_pipeline(&pipelines[usize::from(batch.cutout)]);
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(2, &batch.forward, &[]);
         batch.draw_secondary(pass, index, count);
     }
@@ -1173,6 +1267,10 @@ impl Batch {
         for (dst, src) in sec_retained.iter_mut().zip(sec_pending.iter()) {
             dst.copy_from_slice(src);
         }
+    }
+
+    pub(super) fn reset_history(&self) {
+        self.retained.set(None);
     }
 
     /// This batch, recorded as the placement at `source` in the config's meshes.

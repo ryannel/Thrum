@@ -291,6 +291,19 @@ fn a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_pa
     non_finite(CookedDrawPath::Direct);
     non_finite(CookedDrawPath::Indirect);
     super::material_occlusion::an_ordinary_greyscale_occlusion_map_dims_ambient_light_alone();
+    if let Some(Opened {
+        device,
+        queue,
+        capabilities,
+        ..
+    }) = open()
+    {
+        super::foliage_material::solid_and_cutout_plants_apply_hooks_in_main_and_mirror(
+            &capabilities,
+            &device,
+            &queue,
+        );
+    }
 }
 
 fn non_finite(path: CookedDrawPath) {

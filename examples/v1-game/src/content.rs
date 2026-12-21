@@ -854,6 +854,7 @@ fn attach_selected(
             let assets = configure(prepared.assets)?;
             let stats = assets.stats();
             host.source_mut().vegetation_wind = Some(prepared.wind);
+            host.source_mut().vegetation_material = prepared.material;
             let contribution: Box<dyn thrum_render::contribution::SceneContribution> =
                 if let Some((water, report)) = prepared.water {
                     host.source_mut().vegetation_water = Some(report);

@@ -157,8 +157,9 @@ impl Pipelines {
             }
         }
         if let Some(foliage) = &self.foliage {
+            let foliage_override = meshes.and_then(|m| m.foliage.as_ref());
             for batch in &bound.foliage {
-                foliage.draw_secondary(batch, pass, index);
+                foliage.draw_secondary(batch, pass, index, foliage_override);
             }
         }
         if let Some(impostor) = &self.impostor {

@@ -11,10 +11,15 @@
 //! ```
 //!
 //! `CookedSurface` holds the surface factors (base colour, roughness, metalness, emission) and
-//! `CookedSurfacePoint` where the fragment is shaded (`uv`, `world`, `normal`). The scene's own
-//! fragment shading reads the factors the hook returns, so lighting keeps one authority; nothing
-//! else of the material record, the bindings or the cull and shadow pipelines changes. Without a
-//! hook the cooked mesh pipeline compiles exactly the source it always has.
+//! `CookedSurfacePoint` where the fragment is shaded (`uv`, `world`, `normal`). The hook applies
+//! to rigid cooked meshes and to solid and cutout [`crate::FoliageBatch`] geometry (with or
+//! without a detail band, including reduced meshes) in main and secondary views, receiving each
+//! fragment's original UV, deformed world position and unit normal. A [`crate::CrownImpostorBatch`]
+//! shades a reconstructed atlas sample directly and has no mesh UV, so it stays outside the mesh
+//! hook contract. The scene's own fragment shading reads the factors the hook returns, so lighting
+//! keeps one authority; nothing else of the material record, the bindings or the cull and shadow
+//! pipelines changes. Without a hook the cooked mesh and foliage pipelines compile exactly the
+//! source they always have.
 //!
 //! A hook reads world time through `fn cooked_simulation_seconds() -> f32`: the submitted
 //! world's committed source tick times its tick duration, rounded once to `f32`. It is zero at
@@ -259,6 +264,38 @@ type Pending<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 #[cfg(target_arch = "wasm32")]
 type Pending<T> = Pin<Box<dyn Future<Output = T>>>;
 
+/// One prepared foliage forward surface (main or secondary).
+#[derive(Clone)]
+pub(crate) struct FoliageSurface {
+    pub(crate) layout: thrum_render::runtime::PipelineInput<wgpu::PipelineLayout>,
+    pub(crate) scene_source: Arc<str>,
+    pub(crate) fragment_entry: &'static str,
+    pub(crate) color_formats: Vec<Option<wgpu::ColorTargetState>>,
+    pub(crate) depth_format: wgpu::TextureFormat,
+}
+
+impl FoliageSurface {
+    fn depth(&self) -> wgpu::DepthStencilState {
+        wgpu::DepthStencilState {
+            format: self.depth_format,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Greater),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }
+    }
+}
+
+/// Active foliage forward modes and view surfaces for material hook compilation.
+/// Absent in rigid-only scenes so no foliage shaders or pipelines are compiled.
+#[derive(Clone)]
+pub(crate) struct FoliageTarget {
+    pub(crate) solid: bool,
+    pub(crate) cutout: bool,
+    pub(crate) main: FoliageSurface,
+    pub(crate) secondary: Vec<FoliageSurface>,
+}
+
 /// What a replacement mesh pipeline compiles against: one prepared scene surface.
 #[derive(Clone)]
 pub(crate) struct Target {
@@ -276,6 +313,8 @@ pub(crate) struct Target {
     /// Scene group 2 extended with the cooked clock: every rigid mesh pipeline, hooked or not,
     /// binds its material through this one layout, so a promoted hook keeps the bound groups.
     pub(crate) rigid_material: thrum_render::runtime::PipelineInput<wgpu::BindGroupLayout>,
+    /// Active foliage forward variants, present only when the scene has foliage batches.
+    pub(crate) foliage: Option<FoliageTarget>,
 }
 
 /// The binding of the cooked clock in the rigid material group, after the scene's six entries,
@@ -446,6 +485,7 @@ impl Target {
                 })
                 .collect(),
             rigid_material,
+            foliage: None,
         }
     }
 
@@ -454,7 +494,7 @@ impl Target {
     }
 }
 
-/// The main mesh pipeline and the matching pipeline for every prepared secondary surface.
+/// The main mesh pipeline and the matching pipelines for secondary surfaces and active foliage.
 #[derive(Clone)]
 pub(crate) struct MeshPipelines {
     pub(crate) main: wgpu::RenderPipeline,
@@ -463,6 +503,7 @@ pub(crate) struct MeshPipelines {
     pub(crate) receiver_stages: Option<wgpu::RenderPipeline>,
     pub(crate) secondary: Vec<wgpu::RenderPipeline>,
     pub(crate) stages: Option<wgpu::RenderPipeline>,
+    pub(crate) foliage: Option<crate::draw::foliage::ForwardPipelines>,
 }
 
 #[derive(Clone)]
@@ -499,6 +540,7 @@ impl Target {
             receiver_stages: None,
             secondary,
             stages: None,
+            foliage: None,
         }
     }
 
@@ -634,59 +676,261 @@ impl<T> Resolving<T> {
     }
 }
 
-/// A replacement pipeline whose compilation messages and validation scope may still be pending.
+/// The scene source with its material hook point wrapped by the glue, followed by the foliage
+/// wind and forward vertex entries, the glue and the hook.
+fn combine_foliage(
+    scene_source: &str,
+    hook: &str,
+) -> Result<Combined, thrum_render::contribution::HookPointError> {
+    let point = material_hook_point(scene_source)?;
+    let mut text = format!(
+        "{}{WRAPPER}({}, input){}",
+        &scene_source[..point.start],
+        &scene_source[point.clone()],
+        &scene_source[point.end..]
+    );
+    text.push('\n');
+    text.push_str(&crate::draw::cooked_vertex_source(scene_source));
+    text.push('\n');
+    text.push_str(crate::draw::foliage::WIND);
+    text.push('\n');
+    text.push_str(crate::draw::foliage::FORWARD);
+    text.push('\n');
+    text.push_str(include_str!("material.wgsl"));
+    let hook_offset = text.len();
+    text.push_str(hook);
+    Ok(Combined { text, hook_offset })
+}
+
+/// Which compiled variant a diagnostic or validation check belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum VariantPath {
+    RigidMain,
+    FoliageMainModule,
+    FoliageMain { cutout: bool },
+    FoliageSecondaryModule { index: usize },
+    FoliageSecondary { index: usize, cutout: bool },
+}
+
+impl fmt::Display for VariantPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::RigidMain => f.write_str("rigid main"),
+            Self::FoliageMainModule => f.write_str("foliage shader (main)"),
+            Self::FoliageMain { cutout: false } => f.write_str("foliage solid (main)"),
+            Self::FoliageMain { cutout: true } => f.write_str("foliage cutout (main)"),
+            Self::FoliageSecondaryModule { index } => {
+                write!(f, "foliage shader (secondary view {index})")
+            }
+            Self::FoliageSecondary {
+                index,
+                cutout: false,
+            } => write!(f, "foliage solid (secondary view {index})"),
+            Self::FoliageSecondary {
+                index,
+                cutout: true,
+            } => write!(f, "foliage cutout (secondary view {index})"),
+        }
+    }
+}
+
+/// Whether `entry` is a supported scene forward fragment entry for foliage hooks.
+fn supported_foliage_entry(entry: &str, secondary: bool) -> bool {
+    if secondary {
+        matches!(entry, "secondary_fragment" | "secondary_shadowed_fragment")
+    } else {
+        matches!(entry, "fragment" | "shadowed_fragment")
+    }
+}
+
+/// Describe the active foliage batch modes for a diagnostic (e.g. `"solid"`, `"cutout"`, `"solid/cutout"`).
+fn foliage_modes_label(solid: bool, cutout: bool) -> &'static str {
+    match (solid, cutout) {
+        (true, true) => "solid and cutout",
+        (true, false) => "solid",
+        (false, true) => "cutout",
+        (false, false) => "none",
+    }
+}
+
+/// Validate a foliage target's modes, fragment entries and hook points before compiling,
+/// refusing unsupported combinations by batch mode and view.
+fn prepare_foliage_sources(
+    foliage: &FoliageTarget,
+    hook_name: &str,
+    hook_source: &str,
+) -> Result<(Combined, Vec<Combined>), Vec<MaterialDiagnostic>> {
+    let mut errors = Vec::new();
+    if !foliage.solid && !foliage.cutout {
+        errors.push(MaterialDiagnostic {
+            file: hook_name.to_owned(),
+            line: 0,
+            column: 0,
+            message: "foliage (main): no active batch mode configured".into(),
+        });
+        return Err(errors);
+    }
+    let modes = foliage_modes_label(foliage.solid, foliage.cutout);
+    if !supported_foliage_entry(foliage.main.fragment_entry, false) {
+        errors.push(MaterialDiagnostic {
+            file: hook_name.to_owned(),
+            line: 0,
+            column: 0,
+            message: format!(
+                "foliage {modes} (main): unsupported fragment entry `{}`",
+                foliage.main.fragment_entry
+            ),
+        });
+    }
+    let main = match combine_foliage(&foliage.main.scene_source, hook_source) {
+        Ok(combined) => Some(combined),
+        Err(message) => {
+            errors.push(MaterialDiagnostic {
+                file: hook_name.to_owned(),
+                line: 0,
+                column: 0,
+                message: format!(
+                    "foliage {modes} (main): {message}; the cooked material hook does not support this scene shader"
+                ),
+            });
+            None
+        }
+    };
+    let mut secondary = Vec::with_capacity(foliage.secondary.len());
+    for (index, view) in foliage.secondary.iter().enumerate() {
+        if !supported_foliage_entry(view.fragment_entry, true) {
+            errors.push(MaterialDiagnostic {
+                file: hook_name.to_owned(),
+                line: 0,
+                column: 0,
+                message: format!(
+                    "foliage {modes} (secondary view {index}): unsupported fragment entry `{}`",
+                    view.fragment_entry
+                ),
+            });
+        }
+        match combine_foliage(&view.scene_source, hook_source) {
+            Ok(combined) => secondary.push(combined),
+            Err(message) => errors.push(MaterialDiagnostic {
+                file: hook_name.to_owned(),
+                line: 0,
+                column: 0,
+                message: format!(
+                    "foliage {modes} (secondary view {index}): {message}; the cooked material hook does not support this scene shader"
+                ),
+            }),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    Ok((main.expect("validated main foliage source"), secondary))
+}
+
+/// Compilation messages and validation scope of one compiled variant.
+struct VariantCheck {
+    path: VariantPath,
+    hook_offset: usize,
+    info: Resolving<wgpu::CompilationInfo>,
+    scope: Resolving<Option<wgpu::Error>>,
+    /// Validation failure supplied without a device error (e.g. unit-test fault injection).
+    failure: Option<String>,
+}
+
+impl VariantCheck {
+    fn poll_now(&mut self) -> bool {
+        let info = self.info.poll_now();
+        let scope = self.scope.poll_now();
+        info && scope
+    }
+
+    fn scope_only(path: VariantPath, scope: Resolving<Option<wgpu::Error>>) -> Self {
+        Self {
+            path,
+            hook_offset: 0,
+            info: Resolving::Ready(wgpu::CompilationInfo {
+                messages: Vec::new(),
+            }),
+            scope,
+            failure: None,
+        }
+    }
+}
+
+/// Compiled pipeline bundle held by a candidate or eligible replacement.
+#[derive(Clone)]
+pub(crate) enum PipelineSet {
+    Compiled(Box<MeshPipelines>),
+    #[cfg(test)]
+    Stub,
+}
+
+impl PipelineSet {
+    pub(crate) fn pipelines(&self) -> &MeshPipelines {
+        match self {
+            Self::Compiled(pipelines) => pipelines,
+            #[cfg(test)]
+            Self::Stub => unreachable!("stub pipelines are only used in CPU state tests"),
+        }
+    }
+}
+
+/// A replacement pipeline whose compilation messages and validation scopes may still be pending.
 struct Candidate {
     serial: u64,
     target: (u64, u64),
     hook: MaterialHook,
-    /// Byte offset of the hook in the combined source.
-    hook_offset: usize,
-    pipeline: Option<MeshPipelines>,
+    pipeline: Option<PipelineSet>,
     requested: Instant,
     prepare: Duration,
-    scope: Resolving<Option<wgpu::Error>>,
-    info: Resolving<wgpu::CompilationInfo>,
-    /// Errors found before compiling, such as an unsupported scene shader.
+    /// Per-variant compilation info and validation scopes; every variant must pass.
+    checks: Vec<VariantCheck>,
+    /// Errors found before compiling, such as an unsupported scene shader or batch mode.
     refused: Vec<MaterialDiagnostic>,
     /// The accepted hook compiled again for a rebuilt surface, rather than a request.
     restore: bool,
 }
 
 impl Candidate {
-    /// Create the module and pipeline for `hook` under a validation scope. The compilation
-    /// messages and the scope resolve later and are polled at frame boundaries.
+    /// Create the modules and pipelines for `hook` under validation scopes. The compilation
+    /// messages and scopes resolve later and are polled at frame boundaries.
     fn prepare(target: &Target, hook: MaterialHook, serial: u64, requested: Instant) -> Self {
         let start = Instant::now();
         let mut candidate = Self {
             serial,
             target: target.identity(),
             hook,
-            hook_offset: 0,
             pipeline: None,
             requested,
             prepare: Duration::ZERO,
-            scope: Resolving::Ready(None),
-            info: Resolving::Ready(wgpu::CompilationInfo {
-                messages: Vec::new(),
-            }),
+            checks: Vec::new(),
             refused: Vec::new(),
             restore: false,
         };
-        let sources = combine(&target.scene_source, &candidate.hook.source).and_then(|main| {
-            let secondary = target
-                .secondary_source
-                .as_ref()
-                .map(|source| combine(source, &candidate.hook.source))
-                .transpose()?;
-            let dry = target
-                .dry_source
-                .as_ref()
-                .map(|source| combine(source, &candidate.hook.source))
-                .transpose()?;
-            Ok((main, secondary, dry))
-        });
-        match sources {
-            Ok((combined, secondary, dry)) => {
+        let rigid_sources =
+            combine(&target.scene_source, &candidate.hook.source).and_then(|main| {
+                let secondary = target
+                    .secondary_source
+                    .as_ref()
+                    .map(|source| combine(source, &candidate.hook.source))
+                    .transpose()?;
+                let dry = target
+                    .dry_source
+                    .as_ref()
+                    .map(|source| combine(source, &candidate.hook.source))
+                    .transpose()?;
+                Ok((main, secondary, dry))
+            });
+        let foliage_sources = target
+            .foliage
+            .as_ref()
+            .map(|foliage| {
+                prepare_foliage_sources(foliage, &candidate.hook.name, &candidate.hook.source)
+            })
+            .transpose();
+
+        match (rigid_sources, foliage_sources) {
+            (Ok((combined, secondary, dry)), Ok(foliage_combined)) => {
                 let scope = target
                     .device
                     .push_error_scope(wgpu::ErrorFilter::Validation);
@@ -712,26 +956,179 @@ impl Candidate {
                         stages.compile(&target.device, receiver, &combined.text, "cooked_mesh")
                     });
                 }
-                candidate.pipeline = Some(pipelines);
-                candidate.info = Resolving::Pending(Box::pin(module.get_compilation_info()));
-                candidate.scope = Resolving::Pending(Box::pin(scope.pop()));
-                candidate.hook_offset = combined.hook_offset;
+                candidate.checks.push(VariantCheck {
+                    path: VariantPath::RigidMain,
+                    hook_offset: combined.hook_offset,
+                    info: Resolving::Pending(Box::pin(module.get_compilation_info())),
+                    scope: Resolving::Pending(Box::pin(scope.pop())),
+                    failure: None,
+                });
+
+                if let (Some(foliage), Some((main_source, sec_sources))) =
+                    (&target.foliage, foliage_combined)
+                {
+                    let main_scope = target
+                        .device
+                        .push_error_scope(wgpu::ErrorFilter::Validation);
+                    let main_module =
+                        target
+                            .device
+                            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                                label: Some("foliage material hook"),
+                                source: wgpu::ShaderSource::Wgsl(main_source.text.as_str().into()),
+                            });
+                    candidate.checks.push(VariantCheck {
+                        path: VariantPath::FoliageMainModule,
+                        hook_offset: main_source.hook_offset,
+                        info: Resolving::Pending(Box::pin(main_module.get_compilation_info())),
+                        scope: Resolving::Pending(Box::pin(main_scope.pop())),
+                        failure: None,
+                    });
+
+                    let solid = foliage.solid.then(|| {
+                        let s = target
+                            .device
+                            .push_error_scope(wgpu::ErrorFilter::Validation);
+                        let p = crate::draw::foliage::forward_pipeline(
+                            &target.device,
+                            &foliage.main.layout,
+                            &main_module,
+                            "foliage hooked geometry",
+                            foliage.main.fragment_entry,
+                            0.0,
+                            &foliage.main.color_formats,
+                            foliage.main.depth(),
+                        );
+                        candidate.checks.push(VariantCheck::scope_only(
+                            VariantPath::FoliageMain { cutout: false },
+                            Resolving::Pending(Box::pin(s.pop())),
+                        ));
+                        p
+                    });
+                    let cutout = foliage.cutout.then(|| {
+                        let s = target
+                            .device
+                            .push_error_scope(wgpu::ErrorFilter::Validation);
+                        let p = crate::draw::foliage::forward_pipeline(
+                            &target.device,
+                            &foliage.main.layout,
+                            &main_module,
+                            "foliage hooked cutouts",
+                            foliage.main.fragment_entry,
+                            crate::draw::foliage::ALPHA_CUTOFF,
+                            &foliage.main.color_formats,
+                            foliage.main.depth(),
+                        );
+                        candidate.checks.push(VariantCheck::scope_only(
+                            VariantPath::FoliageMain { cutout: true },
+                            Resolving::Pending(Box::pin(s.pop())),
+                        ));
+                        p
+                    });
+
+                    let mut sec_pipelines = Vec::with_capacity(foliage.secondary.len());
+                    for (index, (sec_surface, sec_source)) in
+                        foliage.secondary.iter().zip(sec_sources).enumerate()
+                    {
+                        let sec_scope = target
+                            .device
+                            .push_error_scope(wgpu::ErrorFilter::Validation);
+                        let sec_module =
+                            target
+                                .device
+                                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                                    label: Some("foliage secondary material hook"),
+                                    source: wgpu::ShaderSource::Wgsl(
+                                        sec_source.text.as_str().into(),
+                                    ),
+                                });
+                        candidate.checks.push(VariantCheck {
+                            path: VariantPath::FoliageSecondaryModule { index },
+                            hook_offset: sec_source.hook_offset,
+                            info: Resolving::Pending(Box::pin(sec_module.get_compilation_info())),
+                            scope: Resolving::Pending(Box::pin(sec_scope.pop())),
+                            failure: None,
+                        });
+                        let sec_solid = foliage.solid.then(|| {
+                            let s = target
+                                .device
+                                .push_error_scope(wgpu::ErrorFilter::Validation);
+                            let p = crate::draw::foliage::forward_pipeline(
+                                &target.device,
+                                &sec_surface.layout,
+                                &sec_module,
+                                "foliage secondary hooked geometry",
+                                sec_surface.fragment_entry,
+                                0.0,
+                                &sec_surface.color_formats,
+                                sec_surface.depth(),
+                            );
+                            candidate.checks.push(VariantCheck::scope_only(
+                                VariantPath::FoliageSecondary {
+                                    index,
+                                    cutout: false,
+                                },
+                                Resolving::Pending(Box::pin(s.pop())),
+                            ));
+                            p
+                        });
+                        let sec_cutout = foliage.cutout.then(|| {
+                            let s = target
+                                .device
+                                .push_error_scope(wgpu::ErrorFilter::Validation);
+                            let p = crate::draw::foliage::forward_pipeline(
+                                &target.device,
+                                &sec_surface.layout,
+                                &sec_module,
+                                "foliage secondary hooked cutouts",
+                                sec_surface.fragment_entry,
+                                crate::draw::foliage::ALPHA_CUTOFF,
+                                &sec_surface.color_formats,
+                                sec_surface.depth(),
+                            );
+                            candidate.checks.push(VariantCheck::scope_only(
+                                VariantPath::FoliageSecondary {
+                                    index,
+                                    cutout: true,
+                                },
+                                Resolving::Pending(Box::pin(s.pop())),
+                            ));
+                            p
+                        });
+                        sec_pipelines.push([sec_solid, sec_cutout]);
+                    }
+
+                    pipelines.foliage = Some(crate::draw::foliage::ForwardPipelines {
+                        solid,
+                        cutout,
+                        secondary: sec_pipelines,
+                    });
+                }
+
+                candidate.pipeline = Some(PipelineSet::Compiled(Box::new(pipelines)));
             }
-            Err(message) => candidate.refused.push(MaterialDiagnostic {
-                file: candidate.hook.name.clone(),
-                line: 0,
-                column: 0,
-                message: format!(
-                    "{message}; the cooked material hook does not support this scene shader"
-                ),
-            }),
+            (rigid, foliage) => {
+                if let Err(message) = rigid {
+                    candidate.refused.push(MaterialDiagnostic {
+                        file: candidate.hook.name.clone(),
+                        line: 0,
+                        column: 0,
+                        message: format!(
+                            "{message}; the cooked material hook does not support this scene shader"
+                        ),
+                    });
+                }
+                if let Err(diagnostics) = foliage {
+                    candidate.refused.extend(diagnostics);
+                }
+            }
         }
         candidate.prepare = start.elapsed();
         candidate
     }
 
     /// The validated candidate, ready to draw.
-    fn eligible(self, pipeline: MeshPipelines, restore: bool) -> Eligible {
+    fn eligible(self, pipeline: PipelineSet, restore: bool) -> Eligible {
         Eligible {
             serial: self.serial,
             pipeline,
@@ -743,46 +1140,78 @@ impl Candidate {
         }
     }
 
-    /// Whether the compilation messages and the validation scope have both resolved.
+    /// Whether every variant's compilation messages and validation scope have resolved.
     fn resolved(&mut self) -> bool {
-        let info = self.info.poll_now();
-        let scope = self.scope.poll_now();
-        info && scope
+        let mut all_ready = true;
+        for check in &mut self.checks {
+            if !check.poll_now() {
+                all_ready = false;
+            }
+        }
+        all_ready
     }
 
-    /// Every error, translated to the hook; empty when the candidate is valid. Call once
-    /// [`Self::resolved`].
+    /// Every error across all variants, translated to the hook; empty when every variant is valid.
+    /// Call once [`Self::resolved`].
     fn errors(&self) -> Vec<MaterialDiagnostic> {
         let mut errors = self.refused.clone();
-        if let Some(info) = self.info.ready() {
-            errors.extend(
-                info.messages
-                    .iter()
-                    .filter(|message| message.message_type == wgpu::CompilationMessageType::Error)
-                    .map(|message| self.translate(message)),
-            );
-        }
-        if errors.is_empty()
-            && let Some(Some(error)) = self.scope.ready()
-        {
-            // A pipeline error (for example a binding the layout lacks) has no source location.
-            errors.push(MaterialDiagnostic {
-                file: self.hook.name.clone(),
-                line: 0,
-                column: 0,
-                message: summary(&error.to_string()),
-            });
+        for check in &self.checks {
+            let mut variant_errors = Vec::new();
+            if let Some(info) = check.info.ready() {
+                variant_errors.extend(
+                    info.messages
+                        .iter()
+                        .filter(|message| {
+                            message.message_type == wgpu::CompilationMessageType::Error
+                        })
+                        .map(|message| self.translate(check, message)),
+                );
+            }
+            if variant_errors.is_empty()
+                && let Some(Some(error)) = check.scope.ready()
+            {
+                let text = summary(&error.to_string());
+                let message = match check.path {
+                    VariantPath::RigidMain => text,
+                    path => format!("{path}: {text}"),
+                };
+                variant_errors.push(MaterialDiagnostic {
+                    file: self.hook.name.clone(),
+                    line: 0,
+                    column: 0,
+                    message,
+                });
+            }
+            if variant_errors.is_empty()
+                && let Some(failure) = &check.failure
+            {
+                let message = match check.path {
+                    VariantPath::RigidMain => failure.clone(),
+                    path => format!("{path}: {failure}"),
+                };
+                variant_errors.push(MaterialDiagnostic {
+                    file: self.hook.name.clone(),
+                    line: 0,
+                    column: 0,
+                    message,
+                });
+            }
+            errors.extend(variant_errors);
         }
         errors
     }
 
-    fn translate(&self, message: &wgpu::CompilationMessage) -> MaterialDiagnostic {
+    fn translate(
+        &self,
+        check: &VariantCheck,
+        message: &wgpu::CompilationMessage,
+    ) -> MaterialDiagnostic {
         let text = summary(&message.message);
         let located = message.location.and_then(|location| {
             let offset = usize::try_from(location.offset).ok()?;
-            locate(&self.hook.source, offset.checked_sub(self.hook_offset)?)
+            locate(&self.hook.source, offset.checked_sub(check.hook_offset)?)
         });
-        let (line, column, message) = match located {
+        let (line, column, base) = match located {
             Some((line, column)) => (line, column, text),
             None if message.location.is_some() => (
                 0,
@@ -790,6 +1219,10 @@ impl Candidate {
                 format!("{text} (in the engine's code around the hook)"),
             ),
             None => (0, 0, text),
+        };
+        let message = match check.path {
+            VariantPath::RigidMain => base,
+            path => format!("{path}: {base}"),
         };
         MaterialDiagnostic {
             file: self.hook.name.clone(),
@@ -838,7 +1271,7 @@ fn summary(message: &str) -> String {
 /// A validated candidate waiting for the frame boundary that draws it.
 pub(crate) struct Eligible {
     pub(crate) serial: u64,
-    pub(crate) pipeline: MeshPipelines,
+    pub(crate) pipeline: PipelineSet,
     hook: MaterialHook,
     requested: Instant,
     prepare: Duration,
@@ -1333,8 +1766,9 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{
-        Candidate, Job, MaterialDiagnostic, MaterialHook, MaterialOutcome, MaterialReload, Queue,
-        Resolving, State, combine, locate, summary,
+        Candidate, Job, MaterialDiagnostic, MaterialHook, MaterialOutcome, MaterialReload,
+        PipelineSet, Queue, Resolving, State, VariantCheck, VariantPath, combine, combine_foliage,
+        foliage_modes_label, locate, summary, supported_foliage_entry,
     };
 
     /// The scene's material read, as the renderer's hook point matches it.
@@ -1353,18 +1787,22 @@ mod tests {
             serial,
             target,
             hook: hook(),
-            hook_offset: 0,
             pipeline: None,
             requested: Instant::now(),
             prepare: Duration::ZERO,
-            scope: if resolved {
-                Resolving::Ready(None)
-            } else {
-                Resolving::Pending(Box::pin(std::future::pending()))
-            },
-            info: Resolving::Ready(wgpu::CompilationInfo {
-                messages: Vec::new(),
-            }),
+            checks: vec![VariantCheck {
+                path: VariantPath::RigidMain,
+                hook_offset: 0,
+                info: Resolving::Ready(wgpu::CompilationInfo {
+                    messages: Vec::new(),
+                }),
+                scope: if resolved {
+                    Resolving::Ready(None)
+                } else {
+                    Resolving::Pending(Box::pin(std::future::pending()))
+                },
+                failure: None,
+            }],
             refused: vec![MaterialDiagnostic {
                 file: "hooks/moss.wgsl".into(),
                 line: 0,
@@ -1700,6 +2138,234 @@ mod tests {
         assert_eq!(
             summary("unresolved value 'roughnes'"),
             "unresolved value 'roughnes'"
+        );
+    }
+
+    fn valid_candidate(serial: u64, target: (u64, u64), name: &str) -> Candidate {
+        Candidate {
+            serial,
+            target,
+            hook: MaterialHook {
+                name: name.into(),
+                source: String::new(),
+            },
+            pipeline: Some(PipelineSet::Stub),
+            requested: Instant::now(),
+            prepare: Duration::ZERO,
+            checks: vec![
+                VariantCheck::scope_only(VariantPath::RigidMain, Resolving::Ready(None)),
+                VariantCheck::scope_only(
+                    VariantPath::FoliageMain { cutout: false },
+                    Resolving::Ready(None),
+                ),
+                VariantCheck::scope_only(
+                    VariantPath::FoliageMain { cutout: true },
+                    Resolving::Ready(None),
+                ),
+                VariantCheck::scope_only(
+                    VariantPath::FoliageSecondary {
+                        index: 0,
+                        cutout: false,
+                    },
+                    Resolving::Ready(None),
+                ),
+                VariantCheck::scope_only(
+                    VariantPath::FoliageSecondary {
+                        index: 0,
+                        cutout: true,
+                    },
+                    Resolving::Ready(None),
+                ),
+            ],
+            refused: Vec::new(),
+            restore: false,
+        }
+    }
+
+    #[test]
+    fn foliage_material_combine_wraps_hook_point_with_wind_and_forward_entries() {
+        let point = POINT;
+        let scene = format!("fn read() -> MaterialRecord {{ return {point}; }}");
+        let combined =
+            combine_foliage(&scene, "fn cooked_surface() {}").expect("foliage hook point");
+        assert!(
+            combined
+                .text
+                .contains("return cooked_hooked_material(materials[input.material], input);")
+        );
+        assert!(combined.text.contains("fn plant_vertex("));
+        assert!(combined.text.contains("fn cooked_hooked_material("));
+        assert_eq!(
+            &combined.text[combined.hook_offset..],
+            "fn cooked_surface() {}"
+        );
+        assert_eq!(
+            combine_foliage("fn read() {}", "").err(),
+            Some(thrum_render::contribution::HookPointError::Missing)
+        );
+        assert_eq!(
+            combine_foliage(&format!("{point} {point}"), "").err(),
+            Some(thrum_render::contribution::HookPointError::Duplicate(2))
+        );
+        assert!(supported_foliage_entry("fragment", false));
+        assert!(supported_foliage_entry("shadowed_fragment", false));
+        assert!(!supported_foliage_entry("cooked_detail_fragment", false));
+        assert!(supported_foliage_entry("secondary_fragment", true));
+        assert!(supported_foliage_entry("secondary_shadowed_fragment", true));
+        assert!(!supported_foliage_entry("fragment", true));
+        assert_eq!(foliage_modes_label(true, true), "solid and cutout");
+        assert_eq!(foliage_modes_label(true, false), "solid");
+        assert_eq!(foliage_modes_label(false, true), "cutout");
+    }
+
+    #[test]
+    fn foliage_material_failed_cutout_variant_reports_named_diagnostic_and_keeps_previous() {
+        let mut failed = valid_candidate(4, (1, 1), "hooks/cutout-bad.wgsl");
+        failed.checks[2].failure = Some("override scene_alpha_cutoff invalid".into());
+        let material = reload(State {
+            surface: Some((1, 1)),
+            latest: 4,
+            accepted: Some((hook(), 3)),
+            drawing: true,
+            candidate: Some(failed),
+            ..State::default()
+        });
+        let mut held = None;
+        material.frame_boundary(&mut held, (1, 1));
+        assert!(
+            held.is_none(),
+            "a failed cutout variant must not replace the active set"
+        );
+        assert_eq!(
+            material.accepted().as_deref(),
+            Some("hooks/moss.wgsl"),
+            "previous accepted hook stays active"
+        );
+        assert!(!material.restoring());
+        let outcomes = material.take_outcomes();
+        assert!(
+            matches!(
+                &outcomes[..],
+                [MaterialOutcome::Rejected { serial: 4, diagnostics }]
+                if diagnostics.len() == 1
+                    && diagnostics[0].file == "hooks/cutout-bad.wgsl"
+                    && diagnostics[0].message.contains("foliage cutout (main)")
+                    && diagnostics[0].message.contains("override scene_alpha_cutoff invalid")
+            ),
+            "{outcomes:?}"
+        );
+    }
+
+    #[test]
+    fn foliage_material_skipped_submission_holds_ready_until_promoted_or_superseded() {
+        let material = reload(State {
+            surface: Some((1, 1)),
+            latest: 1,
+            candidate: Some(valid_candidate(1, (1, 1), "hooks/first.wgsl")),
+            ..State::default()
+        });
+        let mut held = None;
+        // Frame 1 boundary validates and holds the candidate, then submission is skipped.
+        material.frame_boundary(&mut held, (1, 1));
+        assert!(held.is_some());
+        assert_eq!(material.ready(), Some(1));
+        assert!(material.accepted().is_none());
+        assert_eq!(material.take_outcomes(), []);
+
+        // Frame 2 boundary with no new request keeps the held candidate ready.
+        material.frame_boundary(&mut held, (1, 1));
+        assert!(held.is_some());
+        assert_eq!(material.ready(), Some(1));
+        assert_eq!(material.take_outcomes(), []);
+
+        // A newer request arrives before submission: the held candidate is superseded.
+        let newer = material.request(MaterialHook {
+            name: "hooks/second.wgsl".into(),
+            source: String::new(),
+        });
+        assert_eq!(newer, 2);
+        material.frame_boundary(&mut held, (1, 1));
+        assert!(held.is_none());
+        assert_eq!(material.ready(), None);
+        assert_eq!(
+            material.take_outcomes(),
+            [MaterialOutcome::Superseded { serial: 1 }]
+        );
+
+        // The newer candidate validates, waits across a skipped frame, and promotes on submission.
+        material
+            .state()
+            .post(valid_candidate(2, (1, 1), "hooks/second.wgsl"));
+        material.frame_boundary(&mut held, (1, 1));
+        assert_eq!(material.ready(), Some(2));
+        let eligible = held.take().expect("eligible replacement");
+        material.promote(eligible);
+        assert_eq!(material.ready(), None);
+        assert_eq!(material.accepted().as_deref(), Some("hooks/second.wgsl"));
+        let outcomes = material.take_outcomes();
+        assert!(
+            matches!(
+                &outcomes[..],
+                [MaterialOutcome::Promoted { serial: 2, name, .. }] if name == "hooks/second.wgsl"
+            ),
+            "{outcomes:?}"
+        );
+    }
+
+    #[test]
+    fn foliage_material_rebuild_restores_set_or_drops_on_failed_secondary_cutout() {
+        let material = reload(State {
+            surface: Some((1, 1)),
+            latest: 2,
+            accepted: Some((
+                MaterialHook {
+                    name: "hooks/forest.wgsl".into(),
+                    source: String::new(),
+                },
+                2,
+            )),
+            drawing: true,
+            ..State::default()
+        });
+        // Surface rebuild retargets the accepted hook as a restore.
+        material.state().retargeted((2, 1));
+        assert!(material.restoring());
+        let restore_job = material.state().queue.start().expect("restore job");
+        assert!(restore_job.restore && restore_job.serial == 2);
+
+        // Successful restore brings back the full set together.
+        let mut restored = valid_candidate(2, (2, 1), "hooks/forest.wgsl");
+        restored.restore = true;
+        material.state().post(restored);
+        let mut held = None;
+        material.frame_boundary(&mut held, (2, 1));
+        let eligible = held.take().expect("restored set");
+        material.promote(eligible);
+        assert!(!material.restoring());
+        assert_eq!(material.accepted().as_deref(), Some("hooks/forest.wgsl"));
+        assert_eq!(material.take_outcomes(), []);
+
+        // Second rebuild where secondary cutout fails drops the accepted hook with a named path.
+        material.state().retargeted((3, 1));
+        let mut broken = valid_candidate(2, (3, 1), "hooks/forest.wgsl");
+        broken.restore = true;
+        broken.checks[4].failure = Some("mirror cutout validation failed".into());
+        material.state().post(broken);
+        material.frame_boundary(&mut held, (3, 1));
+        assert!(held.is_none());
+        assert!(!material.restoring());
+        assert_eq!(material.accepted(), None);
+        let outcomes = material.take_outcomes();
+        assert!(
+            matches!(
+                &outcomes[..],
+                [MaterialOutcome::Dropped { name, diagnostics }]
+                if name == "hooks/forest.wgsl"
+                    && diagnostics[0].file == "hooks/forest.wgsl"
+                    && diagnostics[0].message.contains("foliage cutout (secondary view 0)")
+                    && diagnostics[0].message.contains("mirror cutout validation failed")
+            ),
+            "{outcomes:?}"
         );
     }
 }

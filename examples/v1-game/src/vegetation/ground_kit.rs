@@ -195,6 +195,8 @@ pub(crate) fn prepare(
         assets,
         wind: live_wind,
         water: None,
+        #[cfg(not(target_arch = "wasm32"))]
+        material: None,
     })
 }
 

@@ -333,6 +333,10 @@ pub fn select_detail(
 }
 
 /// One spatial cell of far-crown octahedral impostors sharing one species atlas pair.
+///
+/// A crown impostor shades a reconstructed atlas sample directly and has no mesh UV, so it is
+/// distinct from [`crate::MaterialReload`]'s mesh material hook contract (which applies to rigid
+/// meshes and solid/cutout [`crate::FoliageBatch`] geometry).
 #[derive(Clone, Debug)]
 pub struct CrownImpostorBatch {
     /// Species identifier (e.g. `"close-spruce"` or `"shoulder-fir"`).

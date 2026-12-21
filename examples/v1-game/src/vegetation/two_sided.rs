@@ -126,6 +126,7 @@ pub(crate) fn route(name: &str, seconds: f64) -> Option<([f32; 3], f32, f32)> {
             let pitch = (-0.35_f32).atan2(radius);
             Some((eye, pitch, yaw))
         }
+        "batch-material-turn" => Some(super::batch_material::route(seconds)),
         _ => None,
     }
 }

@@ -299,12 +299,14 @@ fn clump_noise(x: f32, z: f32, period: f32, seed: u32) -> f32 {
     total / weight
 }
 
-/// Prepared WP2 vegetation scene, optional basin water contribution and shared wind handle.
+/// Prepared WP2 vegetation scene, optional basin water contribution, shared wind and material reload handle.
 pub(crate) struct PreparedRidge {
     pub(crate) camera: SceneCamera,
     pub(crate) assets: CookedAssets,
     pub(crate) wind: FoliageWind,
     pub(crate) water: Option<(Water, Arc<Mutex<WaterReport>>)>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) material: Option<thrum_asset_gpu::MaterialReload>,
 }
 
 /// True if `mode` selects one of the WP2 bank-to-ridge, basin, overlook or audit modes.
@@ -314,7 +316,10 @@ pub(crate) fn is_wp2_mode(mode: &str) -> bool {
         return true;
     }
     let base = mode.strip_suffix("-coverage").unwrap_or(mode);
-    if super::canopy::pose_of_mode(base).is_some() || super::walk::is_mode(base) {
+    if super::canopy::pose_of_mode(base).is_some()
+        || super::walk::is_mode(base)
+        || super::batch_material::is_mode(base)
+    {
         return true;
     }
     matches!(
@@ -438,6 +443,11 @@ pub(crate) fn prepare(
     let off = base_mode.ends_with("-off");
 
     match base_mode {
+        // VEGETATION WP12: authored materials on rigid, solid and cutout plants beside the basin mirror.
+        mode if super::batch_material::is_mode(mode) => {
+            water = Some(build_basin_water()?);
+            draws = super::batch_material::placements(initial_wind);
+        }
         // VEGETATION WP20: the bank walk beside the pond, with three-tier trees.
         mode if super::walk::is_mode(mode) => {
             water = Some(build_basin_water()?);
@@ -608,11 +618,23 @@ pub(crate) fn prepare(
 
     let camera = camera_for_mode(base_mode)?;
     let assets = CookedAssets::new(config).map_err(|e| e.to_string())?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let material = super::batch_material::hook_for_mode(base_mode).map(|hook| {
+        let reload = assets.material();
+        reload.request(hook);
+        reload
+    });
+    #[cfg(target_arch = "wasm32")]
+    if let Some(hook) = super::batch_material::hook_for_mode(base_mode) {
+        assets.material().request(hook);
+    }
     Ok(PreparedRidge {
         camera,
         assets,
         wind: live_wind,
         water,
+        #[cfg(not(target_arch = "wasm32"))]
+        material,
     })
 }
 
@@ -1020,6 +1042,10 @@ fn camera_for_mode(mode: &str) -> Result<SceneCamera, String> {
     let make = |eye: [f32; 3], target: [f32; 3], fov_deg: f32| {
         SceneCamera::perspective(eye, target, fov_deg.to_radians(), 0.15, 6000.0)
     };
+    if super::batch_material::is_mode(mode) {
+        let (eye, target) = super::batch_material::camera_pose();
+        return make(eye, target, 54.0);
+    }
     if let Some((eye, pitch, yaw)) = super::canopy::pose_of_mode(mode) {
         let forward = super::canopy::forward(pitch, yaw);
         return make(

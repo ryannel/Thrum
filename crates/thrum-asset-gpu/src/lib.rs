@@ -1119,7 +1119,7 @@ impl Live {
         self.tentative
             .filter(|tentative| tentative.material)
             .and(self.material.as_ref())
-            .map(|eligible| &eligible.pipeline)
+            .map(|eligible| eligible.pipeline.pipelines())
     }
 }
 
@@ -2245,8 +2245,12 @@ impl SceneContribution for CookedAssets {
         live.tentative = Some(tentative);
         if let Some(bound) = live.drawn() {
             let reference_px = self.config.foliage_reference_height_px();
+            let foliage_frame = ContributionFrame {
+                history_reset: frame.history_reset || tentative.material,
+                ..*frame
+            };
             live.draw_pipelines()
-                .stage_foliage(bound, frame, encoder, reference_px);
+                .stage_foliage(bound, &foliage_frame, encoder, reference_px);
         }
         if live.secondary_count == 0 {
             live.sample_skins(frame);
@@ -2627,12 +2631,13 @@ impl SceneContribution for CookedAssets {
             && let Some(eligible) = live.material.take()
         {
             if let Some(pipelines) = &mut live.pipelines {
-                pipelines.install_mesh(eligible.pipeline.clone());
+                pipelines.install_mesh(eligible.pipeline.pipelines().clone());
             }
             self.material.promote(eligible);
             // A capture does not become the previous frame: the next frame restarts history.
             if !history_advanced && let Some((_, Some(bound))) = &live.current {
                 bound.continued.set(false);
+                bound.reset_foliage_history();
             }
         }
     }

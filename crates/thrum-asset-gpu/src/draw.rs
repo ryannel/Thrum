@@ -15,7 +15,7 @@ const CULL_BYTES: usize = size_of::<crate::records::Cull>();
 const VOLUME_BYTES: usize = size_of::<crate::records::CookedVolume>();
 pub(crate) const DRAW_ARGS_BYTES: u64 = 20;
 
-mod foliage;
+pub(crate) mod foliage;
 mod main_view;
 mod scene_group;
 mod secondary;
@@ -298,6 +298,12 @@ impl Bound {
         }
         for batch in &self.impostors {
             batch.submitted();
+        }
+    }
+
+    pub(crate) fn reset_foliage_history(&self) {
+        for batch in &self.foliage {
+            batch.reset_history();
         }
     }
 
@@ -689,7 +695,7 @@ impl Pipelines {
         let foliage = foliage_leases
             .iter()
             .any(Option::is_some)
-            .then(|| foliage::Pipelines::new(surface, target, config.replays_foliage_coverage()));
+            .then(|| foliage::Pipelines::new(surface, target, config));
         let impostor_leases = foliage::impostor_lease_indices(config);
         let impostor = (!impostor_leases.is_empty())
             .then(|| foliage::impostor::ImpostorPipelines::new(surface, target));
@@ -792,8 +798,11 @@ impl Pipelines {
         self.probe = probe;
     }
 
-    /// Draw cooked meshes with a promoted replacement from now on.
+    /// Draw cooked meshes (and active foliage forward variants) with a promoted replacement from now on.
     pub(crate) fn install_mesh(&mut self, mesh: MeshPipelines) {
+        if let (Some(foliage), Some(replacement)) = (&mut self.foliage, mesh.foliage.clone()) {
+            foliage.install_forward(replacement);
+        }
         self.mesh = mesh;
     }
 
@@ -1679,8 +1688,9 @@ impl Pipelines {
             pass.draw(0..36, 0..1);
         }
         if let Some(pipeline) = &self.foliage {
+            let foliage_override = mesh.and_then(|m| m.foliage.as_ref());
             for batch in &bound.foliage {
-                pipeline.draw(batch, pass);
+                pipeline.draw(batch, pass, foliage_override);
             }
             for batch in &bound.foliage {
                 pipeline.draw_coverage(batch, pass);
