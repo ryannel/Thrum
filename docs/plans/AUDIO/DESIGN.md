@@ -678,6 +678,8 @@ builder's; the calls and their meaning are fixed here.
 | Set the listener | Position, right, `near` |
 | Update a placed emitter's [room path](#the-door-between-two-rooms-wp8) | The caller supplies committed segment queries, coverage and candidate openings. The handle reports direct, through an opening, occluded or unknown and the chosen length where known |
 | Follow a [moving emitter](#a-pass-in-front-or-behind-wp9) | Supply the selected listener's forward direction, elapsed time, discontinuities and sound speed in game units per second. Request stereo or headphones and read back the active mode and any fallback reason |
+| Prioritise plays and emitters, and keep [virtual loop phase](#a-crowd-wp10) | In the opt-in crowded mix: priority on plays and emitters (with speech ranked above default effects) and virtual phase continuity across eviction, range exit and hold while preserving the two pool caps |
+| Stream a music track in [bounded blocks](#a-crowd-wp10) | Open a cooked single- or multi-layer track from its header with a fixed block-queue capacity, feed validated compressed blocks with non-blocking backpressure and next-offset guidance, and read block-queue occupancy and high water |
 | Say the music | A track or none, a fade time in seconds, and a gain for each of the track's layers in order, all 1 when none is said. The same track said again restarts nothing: a layer whose gain is unchanged keeps the move it is making, and one whose gain changed moves from where it is ([mechanism 13](#13-music-in-layers)) |
 | Set the volumes | Master, music, effects. Each is a linear gain from 0 to 1. How a slider maps to it is the SDK's |
 | Update, once a frame | Settles which emitters hold a voice and sends the frame's commands |
@@ -1027,10 +1029,65 @@ and placement checks on actual output. Automated runs stay silent.
 
 ### A crowd (WP10)
 
-- **S4, WP10** uses WP7 and WP6 recovery. In the opt-in crowded mix rank priority ahead of loudness,
-  retaining stable ties and the pool cap. Advance virtual voices for loops by elapsed mix frames and pitch, respecting
-  hold, then fade back at that phase. Keep WP5 layers together. Feed validated compressed blocks from a
-  bounded queue outside the pull. Start before the final block arrives. On starvation silence the group
-  and resume together. Stall and interrupt a local chunk source during a burst above capacity. Check speech
-  admission, no repeated events, loop phase and queue high water without blocking play. Compare speech
-  clarity on actual output under the same listening policy. No network service or new content format.
+Track 15 S4, after WP6 and WP7. In a crowded encounter, explosions and ambient loops compete for the
+fixed voice pool while dialogue speaks over a long layered track arriving in blocks. Without opt-in
+crowd rules or progressive tracks, existing calls keep mechanism 5's emitter pass, mechanism 6's
+loudness displacement, whole-track music and the kept reference digest.
+
+When crowded mixing is enabled in the mix's configuration, plays and emitters carry an integer
+priority. Ordinary effects and emitters default to a neutral tier, and speech plays default above
+that tier unless given an explicit priority. Keep the one-shot and emitter pool shares separate and
+capped at their configured sizes, and apply range, epoch, validation, command-queue and per-sound
+simultaneous limits before pool selection. When the one-shot share is full, find the active one-shot
+with the lowest priority and, among ties, the lowest current loudness (breaking remaining victim ties
+deterministically). Displace it — ramping it out and counting the displacement — only when the
+incoming play has higher priority, or equal priority and strictly greater loudness; an incoming play
+tied in both priority and loudness leaves the sounding voice in place and ends with `pool`. For
+emitters, rank eligible emitters by priority descending, then loudness descending, then earlier start.
+Free emitter slots go to the highest-ranked eligible emitters without a voice. An eligible challenger
+without a voice displaces the lowest-ranked voiced holder when its priority is higher, or when its
+priority is equal and its loudness exceeds the holder's times `1 + emitter_margin`. A lower-priority
+challenger never displaces a higher-priority holder, and tied priorities and loudnesses never swap.
+
+With crowded mixing enabled, a live emitter without a voice slot — whether outranked in a full
+emitter share or outside its radius — stays a virtual voice and runs no per-frame work in the pull.
+Its loop phase advances by elapsed pulled mix frames times its target pitch (including WP9's Doppler
+target pitch when followed), wrapped to the sound's frame count. Holding an emitter freezes its
+virtual phase just as holding freezes a voiced one, and stopping or suspending the output stops mix
+frames so virtual phase stands still until pulling resumes. Changing volume, place or priority keeps
+the accumulated phase; changing pitch advances subsequent mix frames at the new rate; ending an
+emitter or removing its sound discards it. When a virtual emitter wins a voice slot, its voice starts
+at that accumulated phase at zero gain and glides up; when a voiced emitter loses its slot, its
+outgoing voice ramps out while its virtual phase continues from that handoff frame.
+
+Progressive music playback uses the existing single-layer and WP5 multi-layer cooked QOA product
+format, with no network service and no new content format. A caller opens a progressive track from
+its validated product header (including any layer names) and a bounded block-queue capacity in
+multi-layer QOA stretches of up to 5,120 frames, receiving a `MusicId` usable with `say_music` and
+`say_music_layers`. Outside the pull, the handle accepts compressed chunks or blocks from a local
+source, validates every layer's QOA frame header and tail padding for each stretch before admission,
+and enqueues complete multi-layer stretches into fixed preallocated block storage of that capacity,
+so retained storage depends on the queue bound rather than total track duration. A corrupt incoming
+block is refused with a typed error outside the pull and leaves queued blocks intact. When the block
+queue is full, offering further data reports backpressure immediately without waiting, blocking a
+frame or growing storage; the handle reports queued blocks, the block-queue high-water mark, and the
+next byte range of the product to supply (wrapping after the final stretch to the `loop_point`
+stretch for a looping track, or reporting completion when non-looping). Playback begins once the
+track is said and the first block is queued, before later blocks arrive. Inside the pull, the stream
+decodes all WP5 layers together in step from the front block with zero allocations, frees, locks or
+I/O, freeing the slot as it crosses into the next stretch. If the needed stretch (including after a
+loop wrap) is not queued yet, all layers stop at that exact track frame together, contribute silence,
+increment `music_underrun_frames`, and resume together in step from that frame when the block arrives.
+
+During a simultaneous voice burst and local chunk burst above capacity, calls on the handle return
+without waiting on a pull. Across an output interruption — including Mac device loss and automatic
+`service` recovery on WP6's narrowed Core Audio stand-in — the output epoch advances once, sounding
+speech and effects are cut, pending old-epoch plays expire once as `interrupted` without replaying,
+WP7 ducking and filter histories clear, and voiced or virtual emitters and progressive layered music
+resume from their stopped positions over one ramp when `service` reopens the replacement device.
+Extend Chrome's handle, wire encoding and bounded port so priority, virtual-voice phase handoff and
+progressive blocks reach the worklet's shared mix under bounded port credit without full-track upfront
+allocation on either WebAssembly instance. Add a crowded-encounter sequence to the Mac listening room
+and document it in `docs/SOUND.md` so the owner can compare speech clarity over a crowd, a returning
+distant loop and progressive layered music on actual output under the `GAME-SDK` WP19 listening
+policy. Automated runs stay silent.

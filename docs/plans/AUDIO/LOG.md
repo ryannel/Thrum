@@ -196,3 +196,8 @@
   2,496-frame reflection tail, linear transitions, epoch clearing and no heap work in the pull.
   The silenced Mac listening room replayed the crossing. Audible clicks remain for the owner's
   ear. [WP8 proof](../../../.orchestrate/evidence/AUDIO/WP8/README.md)
+- 2026-12-21 Planned WP10 for track 15 S4 while WP9 builds unchanged. In the opt-in crowded mix,
+  priority ranks ahead of loudness with speech defaulted above effects, unvoiced emitters track
+  virtual loop phase by elapsed mix frames and pitch without pull work, and cooked layered music
+  streams from a fixed-capacity block queue with starvation and WP6 stand-in recovery. Audible
+  speech clarity stays in the Mac listening room under GAME-SDK WP19.

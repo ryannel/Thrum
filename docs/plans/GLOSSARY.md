@@ -162,6 +162,16 @@ held one keeps its voice while it is silent. The game SDK's `Sound` look becomes
 
 Proposed: the planner chose it for AUDIO.
 
+### Virtual voice
+
+An emitter in the crowded mix that holds no voice slot — because it is outside its radius or outranked in a full
+share — and runs no per-frame work in the pull, while its loop phase advances by elapsed mix frames and pitch so it
+returns in phase when it wins a voice. Defined in [AUDIO](AUDIO/DESIGN.md#a-crowd-wp10).
+
+- **Source** — the field's term (FMOD, Wwise, Unreal Audio).
+
+Proposed: the planner chose the field's term for AUDIO WP10.
+
 ### Listener
 
 The position and facing that a mix hears placed sounds from, normally the screen's camera. A mix has one.
