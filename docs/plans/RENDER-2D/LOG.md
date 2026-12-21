@@ -727,3 +727,9 @@
   To hold the device-test ratchet, `sprite_colour`'s SDR/float device cases run as one case.
   Verified: WP16.1 (6/6 CPU), WP16.2 (8 Metal readings), WP16.3 (Chrome WebGPU), WP16.4 (outside game,
   `test_sdk_guides.py` 13/13, 1,610 doc tests). Evidence: `.orchestrate/evidence/RENDER-2D/WP16/`.
+- 2026-12-21 WP16 review repair (`a73ec37d6`). Added analytic per-axis 1-output-pixel box coverage
+  (`SPRITE_BOX` + 1.5-px per-axis vertex padding in `pass.wgsl`) for `FRAME_PIXEL`, shared one
+  `shape_sprite_scene` constructor across `Hosted::new` and `install_program` (live reload), closed
+  interior vertex notches on dashed polylines, and added direct empty-shapes row unit tests. Re-verified
+  WP16.1–WP16.4 on Metal and Chrome WebGPU including clipped dashes, 1.5-px strokes, zoomed-out subpixel
+  shapes, dashed polyline corners, and scene-rebuilding live reload.
