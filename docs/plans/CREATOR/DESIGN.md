@@ -323,7 +323,8 @@ reason to the frame runtime, and one call in `examples/v1-game` that declares th
 its builder wires completed-frame `Game::observe_frame` delivery in `thrum_app::web::WebShell` without forcing GPU
 timing demand on while the profiler is off ([`PLATFORM-RUNTIME-WEB`](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam)),
 applies indirect-only material occlusion and occlusion-only `orm.gb` gating in `thrum-render`, and adds cooked
-material occlusion placements and `CookedSurface.occlusion` in `thrum-asset-gpu`. WP9 adds [pass ownership](#system-costs-wp9). Any other change
+material occlusion placements and `CookedSurface.occlusion` in `thrum-asset-gpu`. WP9 and WP10 add [pass ownership](#system-costs-wp9)
+to the timing feed while keeping structural graph plans free of timing attribution state. Any other change
 to the frame runtime, the shells' policy or the V1 game goes in the log as a proposal for the module list.
 
 ## Declarations replaced whole
@@ -542,6 +543,16 @@ system identities from the actual work, including contributors fused in a forwar
 bounded set with the timing slot through completion and expose it alongside the existing pass order.
 A category such as Forward cannot identify contributors. Preserve names, categories, durations and
 unmodified offsets. Retire on discard or loss with the batch. No extra query or readback.
+
+`CompiledGraph` (`FrameHost::scene_graph`) owns the structural execution plan alone—passes, resource
+accesses, attachments, dependencies, hazards, lifetimes, attachment storage and pipeline keys—and
+stores no per-contribution timing ownership fields (`WP10`). Attaching a `SceneContribution` with no
+declared passes, resources or secondary view slots therefore leaves `CompiledGraph` identical to the
+default scene's graph, while pass ownership resolves from each pass's declaration (`PassKey::owners`,
+or `PassOwners::unknown()` for unkeyed `FrameGraph::pass` entries) and the prepared
+`SceneContribution::pass_owners` set into `GpuTimings` timing-slot reservation
+(`SceneGpuTimings::pass_owners()`) across 3D (including `ForwardIdentity`) and 2D recordings when
+timing is enabled.
 
 For each completed sample sweep half-open intervals clipped to its measured GPU span. Count nested
 work by the same system once. Charge a covered interval with any unknown owner to unassigned time.

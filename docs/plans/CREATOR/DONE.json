@@ -441,6 +441,34 @@
       ],
       "failed_reviews": 2,
       "failed_reviews_with_repeat": 1
+    },
+    {
+      "id": "WP10",
+      "name": "A contribution with no declarations or asks leaves the compiled scene graph unchanged while keeping GPU system attribution",
+      "status": "not_started",
+      "quality_bar": "The scene_view_absent_gpu main-branch device check passes as it did before 11709ef7a, CompiledGraph carries only structural pass, resource and pipeline state, and WP9's per-system GPU attribution and Mac and Chrome profiler rows hold unchanged.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "Attaching a SceneContribution with zero secondary view slots, ContributionPasses::default() and an empty EffectGraph leaves FrameHost::scene_graph() (passes, resources, hazards, lifetimes, attachment storage, pipeline keys and Debug output) and pipeline creation counts identical to the default scene before attachment. Declaring an idle secondary view slot leaves all four air-and-shadow main shader variants and main-frame pixels unchanged, and toggling secondary view requests on and off reports secondary view GPU pass timings only when asked while creating zero GPU objects or pipelines during submitted play. Guard: the existing scene_view_absent_gpu Metal device suite in thrum-render (only a Metal device compiles the four air-and-shadow shader variants, reads live HAL object and pipeline creation counters, and resolves per-pass GPU timestamps across idle and asked secondary views).",
+          "check": "THRUM_REQUIRE_GPU=1 CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile gpu-tests -p thrum-render --features creation-counters --test scene_view_absent_gpu --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "FrameGraph compilation produces identical CompiledGraph output regardless of attached ContributionOwners when passes, resources and pipeline keys are unchanged, while WP9's per-system GPU attribution holds intact: two successive timing batches reusing pass names with different contributors keep distinct TimingFrame submissions, graph pass names, PassOwners and unmodified PassEndpoints; single-system, fused (Opaque with inline sky, ForwardIdentity, Shadow, HorizonHeights, AmbientReceiver, Secondary views and EDR float-overlay Surface), non-participating PassOwners::none() effect contributors, mixed secondary_views_enabled(), live shadow_bounds(), unkeyed FrameGraph::pass declarations, MAX_PASS_OWNERS overflow, discarded or refused batches, retired device generations and disabled timing all behave as WP9 proved; and the 10 ms nested and fused submission examples, lone fused draw, adjacent passes, missing-state reasons and reused scratch in thrum-app's SystemCostScratch and Mac and Chrome ProfileWindow rows pass unchanged. Guard: fast device-free unit tests in thrum-render and thrum-app under ./dev check.",
+          "check": "CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline -p thrum-render -p thrum-app --lib -E 'test(/pass_ownership|system_cost_rows/)' --no-tests=fail",
+          "ask": "Read the thrum-render diff and crates/thrum-render/tests/support.rs. Does CompiledGraph keep its passes, resources and pipeline keys free of per-contribution timing ownership state (rather than hiding a field in Debug or patching tests/support.rs's Observer), and do all 3D and 2D timed pass recordings (fixed renderer passes, contributed compute, effect and after-opaque passes, and fused opaque, forward-identity, shadow, horizon-height, ambient-receiver, secondary-view and EDR-interface passes) still deliver participating systems' PassOwners into SceneGpuTimings::pass_owners() with zero extra GPU commands and zero collection when timing is disabled?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }
