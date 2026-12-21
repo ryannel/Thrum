@@ -432,8 +432,8 @@
           "id": "WP12.2",
           "statement": "Authored materials appear on solid and cutout plants on mac-metal.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP12/inspection.md (mac-metal/{fixed-default,fixed-dark,fixed-height,fixed-default-12.2,fixed-rough}.png, turn-{default,tint}.mp4, turn-tint-{01.5,04.5,07.5,08.5}s.png at 8c2c8e3e8)",
           "inspect": "On mac-metal, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do solid and cutout draws match the rigid colour and highlight changes together in both views? 3. In the height comparison, does each card darken only below the same world height as the rigid card, including in the mirror? 4. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP12-review.md"
@@ -442,8 +442,8 @@
           "id": "WP12.3",
           "statement": "Authored materials appear on solid and cutout plants on chrome-webgpu.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP12/inspection.md (chrome-webgpu/{fixed-default,fixed-dark,fixed-height,fixed-default-12.2,fixed-rough}.png, turn-{default,tint}.mp4, turn-tint-{01.5,04.5,07.5,08.5}s.png at 8c2c8e3e8)",
           "inspect": "On chrome-webgpu, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do solid and cutout draws match the rigid colour and highlight changes together in both views? 3. In the height comparison, does each card darken only below the same world height as the rigid card, including in the mirror? 4. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP12-review.md"
