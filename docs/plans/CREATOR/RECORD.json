@@ -888,7 +888,34 @@
         "task": "The main-branch gpu-tests check fails: thrum-render::scene_view_absent_gpu declarations_and_asks_leave_the_default_shade",
         "at": "2026-12-21T18:24:26Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "44d8fdfcfc6a4dac8c51ff98b76f7da33f3afa72",
+        "checked": "196937363131cb07eeeb9906e2017bbd7b901e3a",
+        "at": "2026-12-21T22:21:38Z",
+        "host": "claude",
+        "model": "claude-opus-5-6",
+        "effort": "low",
+        "observed": {
+          "model": "claude-opus-5-6"
+        },
+        "cli": "2.1.354 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 217905,
+          "cached": 4390471,
+          "output": 29162,
+          "cost_usd": 3.204358,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 217905,
+          "cached": 4390471,
+          "output": 29162,
+          "cost_usd": 3.204358,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
