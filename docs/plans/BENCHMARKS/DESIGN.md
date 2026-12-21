@@ -51,31 +51,80 @@ runs the public tool as a game maker would, and this module's folder in the tool
 
 ### 1. The record (WP1)
 
-One row for each run: what was changed (a parameter, a material, a rule, a shader, an asset, or nothing for
-a cold start), cold or warm, the device, the scene, and a span for each stage. For an edit the stages are
-save, seen by the watcher, compile, cook, publish and first changed submission. The spans partition the
-total, and what no stage covers is a named remainder, never spread across the others. A stage with no
-stamp is `not_measured` with its reason and is never zero. Beside the engine's wait the row has two more
-columns, the model's time and the person's time, which a scripted run leaves empty.
+One row for each completed run: what was changed (`parameter`, `material`, `rule`, `shader`, `asset`, or
+`none` for a cold start), cold or warm, the device, the scene, a required finite outer `total_ms` between
+comparable start and end stamps, evidence of the resulting submitted frame, and a span for each stage. For
+an edit the stages are `save`, `seen by the watcher`, `compile`, `cook`, `publish` and `first changed
+submission`. Every completed row requires a measured `total_ms`; only an intermediate stage that lacks a
+tool or engine stamp on that path may be `not_measured` with a non-empty reason, and an unstamped stage is
+never reported as zero. Non-overlapping stage spans and a named `remainder` partition `total_ms`, with no
+unmeasured time spread across other stages. Failed, unconfirmed or `waiting_for_tab` attempts are retained
+in a separate failed-attempts list with their error or state, never dropped and never folded into completed
+rows. Beside the engine's wait (`total_ms`) the row has two more columns, the model's time and the person's
+time, which a scripted run leaves empty.
 
-The loop round an edit has rows of its own: time to run an experiment, to make a comparison, to diagnose,
-to recover after a refused save and to present a playable result.
+The loop round an edit has separate rows of its own, each with a required measured `total_ms` and machine
+load:
+
+- `experiment`: running a multi-frame turn from a marked tick and rewinding;
+- `comparison`: pairing a candidate turn against a pinned baseline;
+- `diagnosis`: from saving a faulty edit to receiving a structured diagnostic from the tool (`reload` or
+  `check`) that names both the fault's cause and its source location (file and line) while the live session
+  remains intact at its prior tick and digest (a refusal without cause and location does not complete a
+  diagnosis row);
+- `recovery`: starting after diagnosis has reported the cause and location, from saving a valid replacement
+  on disk to receiving the verified changed submitted frame on the kept session; and
+- `presentation`: producing a playable result ready to inspect on the target.
 
 ### 2. Runs that can be compared (WP1 and WP2)
 
-A measurement is a set of runs of baseline and candidate in alternating order, with the load on the Mac
-recorded beside each. A report gives the median and the tail, the worker count, resident bytes and the
-work that was repeated. A candidate is rejected if it changes an outcome or a digest, omits a frame or
-lowers quality. A run the load spoiled is marked unjudged and repeated, and blames nothing.
+From WP1, repeated runs record the Mac's load beside every row and produce a grouped distribution report
+separated by `(cold or warm, edit type, device, scene)` for cold and warm rows and by
+`(loop action, device, scene)` for surrounding-loop rows — never pooling cold with warm, across edit types,
+across targets or across scenes. Each group reports its median, tail, completed count, which individual
+observations (and whether the group) were marked `unjudged` because their recorded load exceeded the
+record's stated load limit, and the separate count of failed attempts. On the shared machine, observations
+above the load limit keep their measured times and load values and appear as unjudged under load in the
+report without failing a baseline run or pausing builders.
+
+From WP2, baseline and candidate runs alternate in order under recorded load, and the report adds worker
+count, resident bytes and repeated work, identifying the largest avoidable wait. A candidate is rejected if
+it changes an outcome or a digest, omits a frame or lowers quality. A run the load spoiled is marked
+unjudged and boundedly retried, and blames nothing.
 
 Three classes of motion are never compared with each other: the built-in panel's presentation, submitted
 frames, and a fixed-rate film.
 
 ### 3. The driver uses the public tool
 
-It makes a game from a template in a scratch folder, starts it with `thrum`, makes each edit as a file
-save, and reads the stages from what the tool reports. A stopwatch round a wrapper would add its own wait
-and hide the engine's, so no stage is timed that way.
+The driver exercises only the public `thrum` and `thrum mcp` interfaces as a creator or agent uses them,
+measuring each row's outer `total_ms` on one monotonic clock between comparable endpoints on `mac-metal`
+(under a background display lease) and `chrome-webgpu` (live headless hardware WebGPU through `thrum mcp`,
+never `waiting_for_tab`):
+
+- **Cold start (`thrum new` to first playable frame):** Each cold run creates a fresh project from the 2D
+  template in an isolated scratch folder with an empty Cargo target directory. The start stamp is taken
+  immediately before `thrum new`; the driver then starts `thrum mcp`, calls `start` for the target, steps
+  at least one tick, and takes the end stamp when `picture` returns the first submitted PNG with a live
+  hardware adapter (`Metal` on `mac-metal`, `BrowserWebGpu` with `fallback` false on `chrome-webgpu`),
+  capture `session` and `submission`, committed `tick`, `digest` and non-zero `extent`. Neither `status`
+  alone nor a server waiting for a browser tab satisfies first playable.
+- **Warm save (completed file save to first changed submission):** Starting from a paused session with a
+  baseline submitted `picture`, each warm observation writes a distinct new edit value to disk (so earlier
+  checked receipts or build artifacts for the same content are not reused), takes its start stamp when the
+  file save closes on disk, promotes through `thrum mcp` (`reload`, rejecting `waiting_for_tab` and
+  `unconfirmed`), steps one input and tick when the edit changes simulation (`rule`, and any
+  world-affecting `parameter`), requests `picture`, and takes its end stamp when the submitted `picture`
+  arrives. Each completed warm row proves that the submitted frame uses that edit: a new `submission` with
+  a PNG hash distinct from the pre-edit frame, plus an advanced drawn `assets` generation and manifest for
+  `asset`, a changed committed world state and digest at the stepped tick for `rule` (and world-affecting
+  `parameter`), and an unchanged world digest for presentation-only `shader` (and visual `material` or
+  `parameter`) edits.
+- **Inner stage spans:** Inner promotion timings (`cook`, `compile` and `check`, `publish` / `handoff`) are
+  read strictly from the stamps the public tool and engine report (`step_ms`, `observed_ms`). No internal
+  sub-step is wrapped in an extra shell stopwatch; pre-promotion save-to-promote time, post-promotion
+  step-and-picture readback time, and any unstamped cold-start sub-spans sit in the outer `total_ms`'s
+  named `remainder`, with unstamped intermediate stages marked `not_measured` and given their reason.
 
 ### 4. Controlled interference (WP3)
 
@@ -93,10 +142,16 @@ and budget, recording attempts, first success, regressions and unfinished runs.
 
 ## Range and proof
 
-The first range is the 2D starter and five edit types, cold and warm, on `mac-metal` and `chrome-webgpu`.
-The record's arithmetic is proved on synthetic spans. A run on a device is a record: it fails only when a
-measurement is missing without a reason. The last work package of each stretch carries a reviewer's
-question, and no other timing does.
+The first range is the 2D starter across repeated cold starts (at least three fresh scratch builds per
+target), five distinct warm file saves for each of the five edit types (`parameter`, `material`, `rule`,
+`shader`, `asset`), and all five surrounding-loop rows (`experiment`, `comparison`, `diagnosis`, `recovery`,
+`presentation`), on `mac-metal` and `chrome-webgpu`, with a grouped distribution report separated by cold
+or warm, edit type, device and scene showing unjudged-under-load observations. The record's partition
+arithmetic, grouping, diagnosis validation and load-limit judgement are proved on synthetic inputs on the
+CPU. A device run is a baseline record with no speed threshold: it fails when a required observation, outer
+`total_ms`, changed-submission or diagnosis proof, grouped distribution, or intermediate-span reason is
+missing. The last work package of each stretch carries a reviewer's question, and no timing figure is a
+gate.
 
 ## Interfaces
 
@@ -113,7 +168,9 @@ are `tools/thrum-cli/src/bench/`. No contract's text changes.
 
 ## Risks
 
-- **A stage the tool does not stamp.** It shows as not measured, and the fix is the owning module's.
+- **An intermediate stage the tool does not stamp.** Outer start-to-playable and save-to-changed-submission
+  totals are always measured; an unstamped intermediate stage shows as not measured with a reason inside
+  the remainder, and adding the internal stamp is the owning module's.
 - **Load hides a regression or invents one.** Alternating runs and the recorded load are the defence, and
   an unjudged run is repeated.
 - **A comparison with a peer is unfair by setup.** Versions, source assets, compromises and manual steps
