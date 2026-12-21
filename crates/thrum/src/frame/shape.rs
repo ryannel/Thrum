@@ -33,23 +33,67 @@ const MIN_RING_SEGMENTS: u32 = 12;
 #[derive(Clone, Debug, PartialEq)]
 pub enum DrawnShapeKind {
     /// A filled rectangle drawn with [`Draw2d::rect`].
+    ///
+    /// ```
+    /// assert_eq!(thrum::DrawnShapeKind::Rect, thrum::DrawnShapeKind::Rect);
+    /// ```
     Rect,
     /// A straight line drawn with [`Draw2d::line`], ending at `to`.
+    ///
+    /// ```
+    /// let kind = thrum::DrawnShapeKind::Line { to: thrum::vec2(2, 0) };
+    /// assert!(matches!(kind, thrum::DrawnShapeKind::Line { .. }));
+    /// ```
     Line {
         /// The line's second endpoint in world units.
+        ///
+        /// ```
+        /// let kind = thrum::DrawnShapeKind::Line { to: thrum::vec2(2, 0) };
+        /// if let thrum::DrawnShapeKind::Line { to } = kind { assert_eq!(to, thrum::vec2(2, 0)); }
+        /// ```
         to: Vec2,
     },
     /// A line through a sequence of points drawn with [`Draw2d::polyline`].
+    ///
+    /// ```
+    /// let kind = thrum::DrawnShapeKind::Polyline { points: vec![thrum::Vec2::ZERO] };
+    /// assert!(matches!(kind, thrum::DrawnShapeKind::Polyline { .. }));
+    /// ```
     Polyline {
         /// The polyline's vertices in world units, in order.
+        ///
+        /// ```
+        /// let kind = thrum::DrawnShapeKind::Polyline { points: vec![thrum::Vec2::ZERO] };
+        /// if let thrum::DrawnShapeKind::Polyline { points } = kind { assert_eq!(points.len(), 1); }
+        /// ```
         points: Vec<Vec2>,
     },
     /// A filled disc drawn with [`Draw2d::circle`].
+    ///
+    /// ```
+    /// assert_eq!(thrum::DrawnShapeKind::Circle, thrum::DrawnShapeKind::Circle);
+    /// ```
     Circle,
     /// A circle's outline drawn with [`Draw2d::ring`].
+    ///
+    /// ```
+    /// assert_eq!(thrum::DrawnShapeKind::Ring, thrum::DrawnShapeKind::Ring);
+    /// ```
     Ring,
     /// A [`Shape2d`] drawn with [`Draw2d::shape`].
-    Shape(Shape2d),
+    ///
+    /// ```
+    /// let kind = thrum::DrawnShapeKind::Shape(thrum::Shape2d::circle(1));
+    /// assert!(matches!(kind, thrum::DrawnShapeKind::Shape(_)));
+    /// ```
+    Shape(
+        /// The [`Shape2d`] specification drawn.
+        ///
+        /// ```
+        /// let thrum::DrawnShapeKind::Shape(_spec) = thrum::DrawnShapeKind::Shape(thrum::Shape2d::circle(1)) else { unreachable!() };
+        /// ```
+        Shape2d,
+    ),
 }
 
 /// A shape drawn in a picture, as the test screen reports it.
