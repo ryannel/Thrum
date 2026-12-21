@@ -488,7 +488,54 @@
     },
     "WP12": {
       "definitions": "a4ec3ddbe676310bc8e5a8dd680eff3c13227e9e606bda2b42958c26ba453a96",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "fd4ebb1e4720d55cce92a6370d71cc2b3cbeff17",
+          "review": ".orchestrate/evidence/VEGETATION/WP12-review.md",
+          "items": {
+            "WP12.1": "fail",
+            "WP12.2": "fail",
+            "WP12.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Fixed-pair checks pass when Chrome foliage ignores hooks and skip roughness and triangle height agreement",
+              "item": "WP12.1",
+              "repeat": false
+            },
+            {
+              "name": "Cost record omits Chrome compile cost, reads Mac wall time and post-hoc load, and leaves foliage timings ungated",
+              "item": "WP12.1",
+              "repeat": false
+            },
+            {
+              "name": "Proving-ground cards face away from the Sun and cast no moving shadow onto the receiver pad on mac-metal",
+              "item": "WP12.2",
+              "repeat": false
+            },
+            {
+              "name": "Proving-ground cards face away from the Sun and cast no moving shadow onto the receiver pad on chrome-webgpu",
+              "item": "WP12.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP12 fails all three items (`WP12.1`, `WP12.2`, `WP12.3`), even though the core `thrum-asset-gpu` material-reload extension, the four CPU reload guards, and the Metal cooked-view device test are sound and pass at this commit. In the proving-ground scene (`examples/v1-game/src/vegetation/batch_material.rs`), all four `+Z` comparison cards face away from the northern (`-Z`) Sun at `-45\u00b0` latitude (`N \u00b7 L < 0` all day), so `fixed-rough` (`12.2 h`) has no unhooked `12.2 h` pair, shows zero highlight or roughness change on any main-view card (`[80, 85, 89]` vs `[80, 84, 88]`), and casts the patterned card's shadow outside the receiver pad during the `16.6 h` windy turn. In `WP12.1`, `fixed-pairs.json` and `verify.py` average one wide rectangle across rigid earth, pad, and all four cards\u2014passing even when all Chrome foliage ignores the hook\u2014skip `fixed-rough` and two-point triangle height agreement, omit Chrome compile cost, and read Mac main-thread `wall_ns` (`2.19 ms`) and post-hoc `os.getloadavg()` instead of GPU frame span (`timed_pass_span_ns`) and recorded host load.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 27455155,
+            "output": 122813,
+            "turns": 1
+          },
+          "at": "2026-12-21T17:18:33Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must ",
