@@ -1,5 +1,5 @@
 //! VEGETATION WP12 proving ground: rigid, solid foliage and cutout foliage cards beside the
-//! quiet proving-ground basin water mirror and a windy generated conifer/fern/grass stand.
+//! quiet proving-ground basin water mirror and a windy generated conifer stand.
 //!
 //! Modes:
 //! - `batch-material-default`: unhooked default materials
@@ -164,7 +164,7 @@ pub(crate) fn route(seconds: f64) -> ([f32; 3], f32, f32) {
 }
 
 /// Build the WP12 proving-ground placements: earth, four north-facing (`-Z`, sunlit) comparison
-/// cards + shadow pad at the pond edge, and a generated conifer/fern/grass stand on the south bank.
+/// cards + shadow pad at the pond edge, shoreline boulders, and a generated conifer stand.
 pub(crate) fn placements(wind: [f32; 2]) -> Vec<MeshPlacement> {
     let neutral = CookedMaterial {
         base_colour: [0.50, 0.50, 0.50, 1.0],
@@ -243,7 +243,8 @@ pub(crate) fn placements(wind: [f32; 2]) -> Vec<MeshPlacement> {
             }),
     ];
 
-    // Seeded generated conifers, ferns and grass framing the south bank behind the cards.
+    // Seeded generated conifers framing the south bank behind the cards plus distant north-ridge
+    // conifers (z <= -28, clear of 12.2 h and 15.0 h Sun rays onto the cards) for the rear view.
     let tree_sites: &[(f32, f32, f32, f32)] = &[
         (28.5, -6.5, 1.05, 18.0),
         (31.8, -4.0, 1.15, 74.0),
@@ -255,6 +256,12 @@ pub(crate) fn placements(wind: [f32; 2]) -> Vec<MeshPlacement> {
         (33.2, 1.5, 1.25, 12.0),
         (38.0, 2.0, 1.22, 118.0),
         (41.5, 0.2, 1.08, 250.0),
+        // Distant north-ridge backdrop seen during the 6.5–9.0 s rear-face turn.
+        (24.0, -29.0, 1.15, 32.0),
+        (30.5, -31.0, 1.20, 110.0),
+        (37.5, -30.5, 1.12, 195.0),
+        (44.5, -28.5, 1.18, 275.0),
+        (48.0, -22.5, 1.05, 60.0),
     ];
     let mut tree_instances = Vec::with_capacity(tree_sites.len());
     for (idx, &(x, z, scale, yaw_degrees)) in tree_sites.iter().enumerate() {
@@ -295,66 +302,28 @@ pub(crate) fn placements(wind: [f32; 2]) -> Vec<MeshPlacement> {
             }),
     );
 
-    let fern_sites: &[(f32, f32, f32, f32)] = &[
-        (30.0, -8.5, 1.1, 20.0),
-        (32.5, -7.2, 1.0, 85.0),
-        (35.0, -6.5, 1.15, 150.0),
-        (37.5, -6.8, 1.05, 220.0),
-        (40.8, -8.2, 1.1, 310.0),
-        (28.0, -13.2, 0.95, 55.0),
-        (43.5, -13.5, 1.0, 195.0),
+    // Grounded shoreline granite boulders (kept clear of the comparison cards, shadow pad, and
+    // camera orbit).
+    let boulder_sites: &[(f32, f32, f32, f32)] = &[
+        (30.4, -8.6, 0.42, 25.0),
+        (42.4, -8.2, 0.48, 140.0),
+        (29.2, -14.8, 0.38, 220.0),
+        (43.8, -14.2, 0.45, 310.0),
     ];
-    let fern_instances: Vec<_> = fern_sites
-        .iter()
-        .enumerate()
-        .map(|(idx, &(x, z, scale, yaw_degrees))| FoliageInstance {
-            id: 0x12_2000 + idx as u64,
-            root: [x, earth_height(x, z).unwrap_or(BASIN_LEVEL_M), z],
-            scale,
-            yaw_degrees,
-        })
-        .collect();
-    draws.push(
-        MeshPlacement::new("meshes/fern", "textures/needles")
-            .material(CookedMaterial {
-                base_colour: [0.92, 0.96, 0.88, 1.0],
-                roughness: 0.88,
-                metalness: 0.0,
-            })
-            .foliage(FoliageBatch {
-                wind_mask: "textures/wind".into(),
-                wind,
-                cutout: false,
-                instances: fern_instances,
-            }),
-    );
-
-    let mut grass_instances = Vec::new();
-    for i in 0..18_usize {
-        let frac = i as f32 / 17.0;
-        let x = 28.5 + 15.0 * frac;
-        let z = -8.8 + 2.4 * (frac * 5.0).sin().abs();
-        grass_instances.push(FoliageInstance {
-            id: 0x12_3000 + i as u64,
-            root: [x, earth_height(x, z).unwrap_or(BASIN_LEVEL_M), z],
-            scale: 1.0 + 0.25 * (i as f32 * 1.7).sin().abs(),
-            yaw_degrees: (i as f32 * 37.0) % 360.0,
-        });
+    for &(x, z, scale, yaw_degrees) in boulder_sites {
+        let y = earth_height(x, z).unwrap_or(BASIN_LEVEL_M) - 0.08;
+        draws.push(
+            MeshPlacement::new("meshes/granite", "textures/granite")
+                .at([x, y, z])
+                .scale(scale)
+                .yaw_degrees(yaw_degrees)
+                .material(CookedMaterial {
+                    base_colour: [0.85, 0.84, 0.81, 1.0],
+                    roughness: 0.92,
+                    metalness: 0.0,
+                }),
+        );
     }
-    draws.push(
-        MeshPlacement::new("meshes/grass", "textures/needles")
-            .material(CookedMaterial {
-                base_colour: [0.90, 0.95, 0.82, 1.0],
-                roughness: 0.90,
-                metalness: 0.0,
-            })
-            .foliage(FoliageBatch {
-                wind_mask: "textures/wind".into(),
-                wind,
-                cutout: false,
-                instances: grass_instances,
-            }),
-    );
 
     draws
 }
