@@ -36,7 +36,10 @@ impl PreparedSynthetic {
         &self.contribution_owners
     }
     /// Tell a timing batch which systems record this scene's passes.
-    pub(super) fn name_timed_systems(&self, timings: &mut crate::timing::GpuTimings) {
+    pub(super) fn name_timed_systems(&self, timings: Option<&mut crate::timing::GpuTimings>) {
+        let Some(timings) = timings else {
+            return;
+        };
         timings.time_scene(
             &self.contribution_owners,
             crate::timing::ScenePassContext {

@@ -2153,9 +2153,7 @@ impl PreparedSynthetic {
     ) -> Result<(), RenderError> {
         self.check_target(target)?;
         let (graph, graph_ids) = target.graph_for(readback, observation_mode)?;
-        if let Some(timings) = timings.as_deref_mut() {
-            self.name_timed_systems(timings);
-        }
+        self.name_timed_systems(timings.as_deref_mut());
         graph.execute_after_acquire(&mut SceneContext {
             native: None,
             segments: None,
@@ -2220,8 +2218,8 @@ impl PreparedSynthetic {
             let count = u32::try_from(graph.plan().pipeline_pass_count_before_acquire())
                 .map_err(|_| RenderError::GraphPassMismatch)?;
             timings.check_passes(generation, count)?;
-            self.name_timed_systems(timings);
         }
+        self.name_timed_systems(timings.as_deref_mut());
         graph.execute_before_acquire(&mut SceneContext {
             native,
             segments,
