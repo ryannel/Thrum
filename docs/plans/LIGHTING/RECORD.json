@@ -124,34 +124,12 @@
       }
     },
     "WP2": {
-      "definitions": "c3f7767fc099c9a649a48a178bdb80f50e40a304d473d7225bbb987214ff8f15",
+      "definitions": "b9847b1d8c13e42fe8c34736f012a911e13ba69b864dbd49100945b36e25a008",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Unblock LIGHTING WP1. The builder found that the design's single search (ATMOSPHERE's occlusion gather, taps of at most ",
-        "at": "2026-12-20T15:24:12Z"
-      },
-      "ready_for_review": {
-        "commit": "4a7a71f9d9f468ba23b05c7c7a2a1cc8263d260a",
-        "checked": "4a7a71f9d9f468ba23b05c7c7a2a1cc8263d260a",
-        "at": "2026-12-21T19:37:59Z",
-        "host": "antigravity",
-        "model": "gemini-4-neon",
-        "effort": "medium",
-        "observed": {},
-        "cli": null,
-        "path": "headless",
-        "usage": {
-          "cached": 236436433,
-          "output": 1697141,
-          "turns": 6
-        },
-        "session_usage": {
-          "input": 0,
-          "cached": 236436433,
-          "output": 1697141,
-          "turns": 6
-        }
+        "task": "Add one item to LIGHTING WP2 so it cannot be marked Done while the engine fails to compile for its other targets.",
+        "at": "2026-12-21T20:53:02Z"
       }
     },
     "WP3": {
@@ -204,11 +182,15 @@
     {
       "task": "Unblock LIGHTING WP1. The builder found that the design's single search (ATMOSPHERE's occlusion gather, taps of at most 96 px within the occlusion radius) limits the screen-space bounce to contact range, so question 3 of WP1.3/WP1.4 (a roof underside lit from the ground below) can't be met; evidence in .orchestrate/evidence/LIGHTING/WP1/reach-finding.md, work on branch build/lighting at 65da41841fd7. Lead's ruling: option (a). Keep WP1's bounce at contact range, matching how Unreal and Unity use short-range screen-space GI alongside probes or Lumen for room-scale bounce; rewrite question 3 of WP1.3/WP1.4 for colour bleeding near where surfaces meet, and move 'roof underside lit from the ground below' to WP2's probe volume. Keep WP1.2's occlusion-unchanged check and the single search. A plan you keep ends with KEEP LIGHTING WP1: builder: <where the plan provides it>. Leave your work uncommitted.",
       "at": "2026-12-20T15:24:12Z"
+    },
+    {
+      "task": "Add one item to LIGHTING WP2 so it cannot be marked Done while the engine fails to compile for its other targets.\n\nWhy: the main-branch check `cross-target` (bash scripts/check_cross_target.sh) passed on edd800f78 and fails since b2d4285fe, WP2's own commit. On aarch64-apple-ios, crates/thrum-render/src/capabilities.rs:309:9 reports \"this lint expectation is unfulfilled\" for `expect(clippy::struct_excessive_bools)`. WP2 is Ready for Review, and none of its items covers this, so a review could pass it with main still broken. The owner asked today that this be fixed before WP2 is Done.\n\nThe new item is met when scripts/check_cross_target.sh passes on WP2's merged work for every target it covers. The lint expectation above is the first failure seen; the script may stop there and hide others, so the item covers the whole script.\n\nLeave WP2's existing items, their wording and the approved design as they are: this adds a check, it does not change what WP2 delivers. WP2 needs no change for the exact-images failure on chrome-day-scene-linear. That failure also occurred before WP2, at a different frame each run, so WP2 must not re-record that reference.",
+      "at": "2026-12-21T20:53:02Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-20T15:24:12Z"
+    "host": "claude",
+    "at": "2026-12-21T20:53:02Z"
   },
   "design_history": [
     {
