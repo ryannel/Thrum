@@ -374,7 +374,8 @@ fn assert_method_passes(draw: &Draw<'_>, screen: bool, traced: bool) {
 }
 
 #[test]
-fn screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes() {
+fn screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes_with_probe_volume_lifecycle_gpu() {
+    probe_volume_gpu::verify_lifecycle();
     let Some(portable) = portable("screen-space admission fallbacks") else {
         return;
     };
@@ -420,7 +421,9 @@ fn screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes() {
 }
 
 #[test]
-fn screen_occlusion_gpu_traced_history_reads_full_and_half_at_the_same_contact() {
+fn screen_occlusion_gpu_traced_history_reads_full_and_half_at_the_same_contact_with_probe_volume_gpu()
+ {
+    probe_volume_gpu::verify_volume();
     let Some(portable) = portable("shared ambient reader at traced history extents") else {
         return;
     };

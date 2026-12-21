@@ -506,8 +506,14 @@ thrum_test_support::macos_gpu_test! {
             assert!(host.take_completed().is_none());
             assert_eq!(host.dropped_reports(), 0);
 
-            replace_device_with_reports_pending(&mut host, &caps, &test_gpu, &resized_view, new_extent)
-                .await;
+            Box::pin(replace_device_with_reports_pending(
+                &mut host,
+                &caps,
+                &test_gpu,
+                &resized_view,
+                new_extent,
+            ))
+            .await;
         });
     }
 }

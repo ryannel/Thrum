@@ -515,6 +515,10 @@ impl AtmosphereVariant {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "shader variant flags mirror independent pipeline features"
+)]
 #[derive(Clone, Copy)]
 pub(crate) struct SceneVariant {
     pub(crate) lighting: crate::atmosphere::overlay::Lighting,
@@ -530,6 +534,8 @@ pub(crate) struct SceneVariant {
     pub(crate) occlusion: Option<crate::capabilities::AmbientOcclusionMethod>,
     /// LIGHTING's screen-space bounce, read by the light step.
     pub(crate) bounce: bool,
+    /// LIGHTING's probe volume, replacing the environment's diffuse product in the light step.
+    pub(crate) probes: bool,
 }
 
 macro_rules! shader_catalog {
@@ -962,6 +968,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     soft_sun: false,
                     occlusion: None,
                     bounce: false,
+                    probes: false,
                 };
                 sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
                 for sun in [SunShadowMethod::Maps, SunShadowMethod::Traced] {
@@ -992,6 +999,17 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                                 })
                                 .source(),
                             ));
+                            if atmosphere.present() {
+                                sources.push((
+                                    "Scene probes",
+                                    Shader::Scene(SceneVariant {
+                                        bounce: true,
+                                        probes: true,
+                                        ..variant
+                                    })
+                                    .source(),
+                                ));
+                            }
                             if sun == SunShadowMethod::Traced {
                                 let soft = SceneVariant {
                                     soft_sun: true,
@@ -1037,6 +1055,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
         soft_sun: false,
         occlusion: None,
         bounce: false,
+        probes: false,
     };
     [
         SceneVariant {

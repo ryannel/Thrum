@@ -436,7 +436,7 @@ fn screen_bounce_gpu_serves_alone_without_occlusion_and_beside_traced_occlusion(
     assert_eq!(
         selection.fallback,
         Some(GlobalIlluminationFallback::RayStructure(
-            RayStructureSelection::NotRequested
+            RayStructureSelection::MissingRayQuery
         ))
     );
     drop(draw);

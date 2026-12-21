@@ -968,6 +968,7 @@ fn bind(plan: CompiledGraph) -> Result<ExecutableGraph<SpriteGraph>, RenderError
                 | PassKey::AmbientReceiver
                 | PassKey::Ambient(_)
                 | PassKey::ScreenOcclusion(_)
+                | PassKey::ProbeVolume(_)
                 | PassKey::ForwardIdentity
                 | PassKey::ForwardObservationCopy
                 | PassKey::NativeProvider(_) => return Err(RenderError::GraphPassMismatch),

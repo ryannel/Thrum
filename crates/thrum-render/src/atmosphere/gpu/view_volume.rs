@@ -1115,6 +1115,7 @@ mod tests {
                         soft_sun: false,
                         occlusion: None,
                         bounce: false,
+                        probes: false,
                     };
                     let source = Shader::Scene(variant).source();
                     let module = wgpu::naga::front::wgsl::parse_str(&source)

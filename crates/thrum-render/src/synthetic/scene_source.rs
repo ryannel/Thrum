@@ -64,7 +64,7 @@ pub(super) fn prepare(
     shadowed: SunShadows,
     selection: ShadowSelection,
     mapped_sun: MappedSunFilter,
-    (soft_sun, occlusion, bounce): (bool, Option<AmbientOcclusionMethod>, bool),
+    (soft_sun, occlusion, bounce, probes): (bool, Option<AmbientOcclusionMethod>, bool, bool),
     fail_pipeline: bool,
     lighting: Option<&crate::atmosphere::AtmospherePrepared>,
 ) -> (
@@ -88,6 +88,7 @@ pub(super) fn prepare(
         soft_sun,
         occlusion,
         bounce,
+        probes,
     });
     let (source, module) =
         shader.compile_with_source(device, "prepared synthetic shader ABI2", fail_pipeline);
@@ -443,6 +444,35 @@ fn terrain_aperture(mut source: String) -> String {
     source
 }
 
+/// LIGHTING's probe volume: replaces the far-field diffuse product in the one
+/// environment evaluation and scales the environment reflection by `open_sky`,
+/// so both `AmbientResponse.indirect` and `AmbientResponse.loss` read the same probes.
+fn compose_probes(mut source: String) -> String {
+    source.push('\n');
+    source.push_str(&super::probe_volume::read_wgsl(
+        1,
+        crate::light_group::PROBE_CONFIG,
+    ));
+    let old_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return ambient_source(n);\n}";
+    let new_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return probe_irradiance(world_position, n, ambient_source(n));\n}";
+    let (head, tail) = source
+        .split_once(old_irradiance)
+        .expect("probe composition requires ambient_irradiance");
+    source = format!("{head}{new_irradiance}{tail}");
+    // Evaluate probe_irradiance once inside the environment evaluation and dim the
+    // sky reflection by open_sky = clamp(lum(far_field) / lum(sky), 0, 1).
+    let env_marker = "    let environment=decode_sky_light(";
+    let surf_marker = "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;";
+    if let Some((before_env, after_env)) = source.split_once(env_marker)
+        && let Some((between, after_surf)) = after_env.split_once(surf_marker)
+    {
+        let env_replacement = "    let far_field_sky=ambient_source(n);\n    let far_field_probe=ambient_irradiance(n,world_position,pixel_position);\n    let far_field_sky_lum=dot(far_field_sky,vec3(0.2126,0.7152,0.0722));\n    let open_sky=select(1.0,clamp(dot(far_field_probe,vec3(0.2126,0.7152,0.0722))/far_field_sky_lum,0.0,1.0),far_field_sky_lum>1e-4);\n    let environment=open_sky*decode_sky_light(";
+        let surf_replacement = "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field_probe/3.14159265359;";
+        source = format!("{before_env}{env_replacement}{between}{surf_replacement}{after_surf}");
+    }
+    source
+}
+
 /// LIGHTING's screen-space bounce: one more read in the light step, added to
 /// the indirect term and never to the occlusion loss. Only a scene that
 /// selects it composes this text.
@@ -544,6 +574,11 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     };
     let source = if variant.bounce {
         compose_bounce(source, ambient, variant.occlusion)
+    } else {
+        source
+    };
+    let source = if variant.probes {
+        compose_probes(source)
     } else {
         source
     };
@@ -804,6 +839,7 @@ mod ambient_occlusion_selection {
                 soft_sun: false,
                 occlusion: None,
                 bounce: false,
+                probes: false,
             };
             let source = |request| {
                 let selection =

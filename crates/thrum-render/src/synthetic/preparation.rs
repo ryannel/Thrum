@@ -91,21 +91,29 @@ impl PreparedSynthetic {
         let shadow_enabled = scene.sun_shadows;
         let view_volume =
             matches!(lighting, FrameLighting::Atmosphere(frame) if frame.view_volume());
+        let atmosphere_lit = matches!(lighting, FrameLighting::Atmosphere(_));
         let shadow_selection = ShadowSelection::resolve(
             scene.sun_shadow_method,
             scene.lamp_shadows,
             ray_structure_selection,
         );
+        let probe_admission =
+            if !atmosphere_lit && ray_structure_selection == RayStructureSelection::Enabled {
+                RayStructureSelection::PreparationFailed
+            } else {
+                ray_structure_selection
+            };
+        let global_illumination = crate::capabilities::GlobalIlluminationSelection::resolve(
+            scene.global_illumination,
+            probe_admission,
+        )?;
+        let probes_enabled = global_illumination.probes();
         let hit_radiance_selection = crate::capabilities::HitRadianceSelection::resolve(
-            scene.ray_hit_radiance || scene.view.traced_reflection(),
+            scene.ray_hit_radiance || scene.view.traced_reflection() || probes_enabled,
             ray_structure_selection,
         );
         let ambient_selection = crate::capabilities::AmbientOcclusionSelection::resolve(
             scene.ambient_occlusion,
-            ray_structure_selection,
-        )?;
-        let global_illumination = crate::capabilities::GlobalIlluminationSelection::resolve(
-            scene.global_illumination,
             ray_structure_selection,
         )?;
         let bounce = global_illumination.screen_bounce();
@@ -131,7 +139,6 @@ impl PreparedSynthetic {
             .sun_optical_depth
             .as_ref()
             .is_some_and(SunOpticalDepth::has_ground_band);
-        let atmosphere_lit = matches!(lighting, FrameLighting::Atmosphere(_));
         let receiver = scene
             .sun_path
             .and_then(crate::sun_path::SunPathProvider::active);
@@ -149,13 +156,16 @@ impl PreparedSynthetic {
                 ambient_selection.method
                     != Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
             ),
+            probes: probes_enabled,
         });
         if light_entries
             .iter()
             .any(|entry| entry.binding >= limits.max_bindings_per_bind_group)
             || atmosphere_lit
                 && limits.max_samplers_per_shader_stage
-                    < 3 + u32::from(shadow_enabled) + u32::from(receiver.is_some())
+                    < 3 + u32::from(shadow_enabled)
+                        + u32::from(receiver.is_some())
+                        + u32::from(probes_enabled)
         {
             return Err(AbiError::DeviceLimits.into());
         }
@@ -165,7 +175,8 @@ impl PreparedSynthetic {
             + u32::from(has_ground_band)
             + u32::from(scene.wetness.is_some())
             + 2 * u32::from(receiver.is_some())
-            + 2 * u32::from(soft_sun_enabled);
+            + 2 * u32::from(soft_sun_enabled)
+            + 2 * u32::from(probes_enabled);
         admit_forward_textures(
             limits,
             forward_textures + u32::from(bounce),
@@ -234,7 +245,8 @@ impl PreparedSynthetic {
         let needs_structure = traced_forward
             || scene.ray_structure
             || scene.view.traced_geometry()
-            || hit_radiance_selection.enabled;
+            || hit_radiance_selection.enabled
+            || probes_enabled;
         let ray_structure_selection = if needs_structure {
             ray_structure_selection
         } else if ray_structure_selection == RayStructureSelection::Enabled {
@@ -362,7 +374,7 @@ impl PreparedSynthetic {
                     },
                 )
             });
-        let extended_light_layout = traced_forward || ambient_enabled || bounce;
+        let extended_light_layout = traced_forward || ambient_enabled || bounce || probes_enabled;
         let light_layout = if extended_light_layout {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("synthetic forward light effects"),
@@ -476,6 +488,7 @@ impl PreparedSynthetic {
             wetness: wetness.as_ref(),
             sun_path: sun_path.as_ref(),
             aerial: None,
+            probes: None,
         }
         .bind(
             device,
@@ -666,7 +679,12 @@ impl PreparedSynthetic {
                     capabilities.adapter().backend,
                     shadow.is_some(),
                 ),
-                (soft_sun.is_some(), ambient_selection.method, bounce),
+                (
+                    soft_sun.is_some(),
+                    ambient_selection.method,
+                    bounce,
+                    probes_enabled,
+                ),
                 fail_traced_pipeline,
                 atmosphere.as_ref(),
             )
@@ -987,12 +1005,42 @@ impl PreparedSynthetic {
         } else {
             None
         };
+        let probe_volume = if probes_enabled
+            && let (Some(hr), Some(atmo)) = (hit_radiance.as_ref(), atmosphere.as_ref())
+        {
+            let env = crate::atmosphere::products::create(
+                atmo,
+                device,
+                &directional,
+                &environment_light,
+                &exposure_resolve.samples,
+                crate::atmosphere::products::ProductSelection {
+                    far_aerial: cloud.is_some(),
+                    cloud: cloud.as_ref(),
+                    reflection: true,
+                    surface_sky: true,
+                    ground_band: crate::atmosphere::products::GroundBand::Bound,
+                },
+            );
+            Some(Box::new(super::probe_volume::ProbeVolume::new(
+                device,
+                queue,
+                env,
+                &hr.products(),
+            )))
+        } else {
+            None
+        };
         let mut pipeline_error = None;
         for scope in [Some(validation_scope), memory_scope, internal_scope]
             .into_iter()
             .flatten()
         {
             pipeline_error = scope.pop().await.or(pipeline_error);
+        }
+        #[cfg(feature = "creation-counters")]
+        if probes_enabled && capabilities.fail_probe_volume_preparation {
+            return Err(RenderError::RayPreparation);
         }
         #[cfg(feature = "creation-counters")]
         if traced_forward && capabilities.fail_traced_pipeline_internal {
@@ -1055,6 +1103,7 @@ impl PreparedSynthetic {
             ambient_selection,
             global_illumination,
             screen_occlusion,
+            probe_volume,
             bucket_route,
             caster_boxes,
             shadow_members,
@@ -1239,6 +1288,8 @@ struct LightFeatures {
     lamp_shadows: bool,
     /// The bounce's bindings; `Some(true)` when its frame is bound apart.
     bounce: Option<bool>,
+    /// LIGHTING's probe volume read bindings (slots 35..=39).
+    probes: bool,
 }
 
 // Secondary views use the mapped prefix. Primary views may append traced effects.
@@ -1254,6 +1305,7 @@ fn light_layout_entries(
         soft_sun,
         lamp_shadows,
         bounce,
+        probes,
     }: LightFeatures,
 ) -> (Vec<wgpu::BindGroupLayoutEntry>, usize) {
     use crate::light_group as slots;
@@ -1375,6 +1427,9 @@ fn light_layout_entries(
     }
     if let Some(frame) = bounce {
         light_entries.extend(super::screen_occlusion::bounce_light_entries(frame));
+    }
+    if probes {
+        light_entries.extend(super::probe_volume::forward_layout_entries());
     }
     (light_entries, mapped)
 }

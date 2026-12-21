@@ -5,6 +5,8 @@ use std::sync::{
     atomic::{AtomicU32, Ordering},
 };
 use thrum_render::binding;
+#[cfg(not(target_arch = "wasm32"))]
+use thrum_render::contribution::{ContributionCandidate, EffectGraph};
 use thrum_render::contribution::{
     ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
 };
@@ -24,6 +26,49 @@ pub(super) struct Mover {
 }
 
 impl SceneContribution for Mover {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn supports_candidate_preparation(&self) -> bool {
+        true
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn prepare_candidate(
+        &self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<ContributionCandidate, thrum_render::runtime::FrameError> {
+        let device = surface.device;
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("lighting mover"),
+            entries: &[binding::uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT, 0)],
+        });
+        let placement = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("lighting mover"),
+            size: 32,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("lighting mover"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: placement.as_entire_binding(),
+            }],
+        });
+        let main = pipeline(surface, &layout);
+        let queue = surface.queue.clone();
+        Ok(ContributionCandidate::new(
+            self.passes(),
+            EffectGraph::default(),
+            move |mover: &mut Self| {
+                mover.main = Some(main);
+                mover.group = Some((group, placement));
+                mover.queue = Some(queue);
+                mover.previous = None;
+            },
+        ))
+    }
+
     fn rebuild(
         &mut self,
         surface: &SceneSurface<'_>,

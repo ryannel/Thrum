@@ -65,6 +65,20 @@ impl HitRadianceProducts {
     }
 
     pub(crate) fn shader_source_for(group: u32, sun_optical_depth: bool) -> String {
+        Self::shader_source_with_indirect(
+            group,
+            sun_optical_depth,
+            "fn ray_hit_indirect_irradiance(_world_point: vec3<f32>, world_normal: vec3<f32>) -> vec3<f32> { return environment_diffuse(world_normal); }\n",
+        )
+    }
+
+    /// Compose `hit_radiance.wgsl` with a custom `ray_hit_indirect_irradiance(world_point, world_normal)`
+    /// helper (e.g. reading the probe volume under seam ruling 2).
+    pub(crate) fn shader_source_with_indirect(
+        group: u32,
+        sun_optical_depth: bool,
+        indirect_helper: &str,
+    ) -> String {
         let cloud_helper = if sun_optical_depth {
             "fn ray_hit_cloud_factor(world_point: vec3<f32>) -> f32 { return cloud_factor(world_point); }\n"
         } else {
@@ -77,7 +91,11 @@ impl HitRadianceProducts {
              @group({group}) @binding(3) var<uniform> ray_hit_config: RayHitConfig;\n"
         );
         let body = wgsl!("synthetic/raytrace/hit_radiance.wgsl");
-        format!("{cloud_helper}{bindings}{body}")
+        format!("{cloud_helper}{indirect_helper}{bindings}{body}")
+    }
+
+    pub(crate) fn sun_optical_depth(&self) -> bool {
+        self.sun_optical_depth
     }
 }
 
@@ -427,6 +445,7 @@ mod layout_tests {
              fn sun_irradiance(_p: vec3<f32>) -> vec3<f32> {{ return vec3(1.0); }}\n\
              fn ray_hit_cloud_factor(_p: vec3<f32>) -> f32 {{ return 1.0; }}\n\
              fn environment_diffuse(_n: vec3<f32>) -> vec3<f32> {{ return vec3(0.1); }}\n\
+             fn ray_hit_indirect_irradiance(_p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {{ return environment_diffuse(n); }}\n\
              struct AerialSample {{ scatter: vec4<f32>, transmission: vec3<f32>, night: f32 }}\n\
              fn aerial_sample(_d: f32, _uv: vec2<f32>) -> AerialSample {{ return AerialSample(vec4(0.0), vec3(1.0), 0.0); }}\n\
              fn aerial_radiance(_s: vec3<f32>) -> vec3<f32> {{ return vec3(0.0); }}\n\
@@ -482,6 +501,7 @@ mod layout_tests {
         let env_lib = crate::atmosphere::products::library(false);
         let reflection_src = format!(
             "{}\n{}\n{}\nfn ray_hit_cloud_factor(_p: vec3<f32>) -> f32 {{ return 1.0; }}\n\
+             fn ray_hit_indirect_irradiance(_p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {{ return environment_diffuse(n); }}\n\
              @group(1) @binding(0) var ray_hit_structure: acceleration_structure;\n\
              @group(1) @binding(1) var<storage, read> ray_hit_records: array<RayHitRecord>;\n\
              @group(1) @binding(2) var<storage, read> ray_hit_normals: array<u32>;\n\

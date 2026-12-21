@@ -1,5 +1,9 @@
-//! Mac inspection through the normal presenter and the T2 submitted-image tap: paired
-//! fixed stills with the bounce off and at `Screen`, and one realtime walk with it on.
+//! Mac inspection through the normal presenter and the T2 submitted-image tap:
+//! WP2.4 paired fixed stills at `Screen` and `Probes` (noon, low Sun, dusk; outside
+//! the door, inside looking out, inside looking at the back wall, and courtyard
+//! looking up at the porch roof's underside), plus two realtime sequences at `Probes`
+//! (walking from the courtyard through the door to the back wall and out again, and
+//! moving the Sun from noon to dusk at 60x speed from inside the room).
 use std::{
     fs::{self, File},
     io::{BufWriter, Write},
@@ -12,7 +16,7 @@ use thrum_app::{
         Offscreen,
         clock::{OpportunityClock, Timebase},
     },
-    sky::{SkyGame, headless_device},
+    sky::SkyGame,
 };
 use thrum_render::runtime::{CaptureLimits, SubmittedImage};
 
@@ -20,23 +24,32 @@ use lighting_scene::Indirect;
 
 const EXTENT: [u32; 2] = [1920, 1080];
 const WAIT: Duration = Duration::from_secs(15);
-/// Frames each fixed shot runs after its cut, so occlusion and bounce history settle.
-const SETTLE: usize = 40;
+/// Frames each fixed shot runs after its cut so probes, occlusion and bounce settle.
+const SETTLE: usize = 48;
 type Scene = Offscreen<SkyGame>;
 
-/// The named views: eye, yaw right of north, pitch down.
+/// Named WP2.4 views: eye, yaw right of north, pitch down.
+/// Room: x in [-4, 4], z in [-15, -9], roof at y = 3.0 extending over porch to z = -6.8.
+/// Doorway: x in [-1.0, 1.0], y in [0.0, 2.2] in the 0.2 m front wall at z = -9.1.
 pub(crate) const VIEWS: [(&str, [f32; 3], f32, f32); 4] = [
-    ("courtyard", [0.0, 1.7, 15.0], 0.0, 6.0),
-    ("red", [-1.0, 1.7, -4.5], 90.0, 24.0),
-    ("grey", [-1.0, 1.7, 4.5], 90.0, 24.0),
-    ("porch", [0.0, 1.4, -2.5], 0.0, -12.0),
+    ("outside-door", [0.0, 1.6, -2.5], 0.0, 4.0),
+    ("inside-out", [0.0, 1.6, -13.5], 180.0, 4.0),
+    ("inside-back", [0.5, 1.6, -10.2], 0.0, 4.0),
+    ("porch-roof", [0.0, 1.3, -2.5], 0.0, -16.0),
 ];
-/// The two hours: Sun elevation and azimuth.
-pub(crate) const HOURS: [(&str, f32, f32); 2] = [("noon", 60.0, 200.0), ("low", 22.0, 250.0)];
+/// The three hours: Sun elevation and azimuth.
+pub(crate) const HOURS: [(&str, f32, f32); 3] = [
+    ("noon", 60.0, 200.0),
+    ("low", 22.0, 235.0),
+    ("dusk", 4.0, 255.0),
+];
 
 pub(super) fn run(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    fs::create_dir(output)?;
-    let (device, queue, caps) = pollster::block_on(headless_device())?;
+    fs::create_dir_all(output)?;
+    // Open the ray-capable AppleTile headless device once using a Probes game so
+    // both `Screen` and `Probes` arms run on the exact same device and recipe.
+    let probe_template = lighting_scene::build_with(Indirect::Probes)?;
+    let (device, queue, caps) = pollster::block_on(probe_template.headless_device())?;
     fs::write(
         output.join("adapter.txt"),
         format!(
@@ -46,7 +59,7 @@ pub(super) fn run(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 .map_err(|error| format!("inspection recipe: {error:?}"))?
         ),
     )?;
-    for (name, indirect) in [("off", Indirect::Off), ("screen", Indirect::Screen)] {
+    for (name, indirect) in [("screen", Indirect::Screen), ("probes", Indirect::Probes)] {
         let mut game = lighting_scene::build_with(indirect)?;
         let selection = game.observe_global_illumination();
         game.reload();
@@ -70,8 +83,9 @@ pub(super) fn run(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
             },
         )?;
         fixed(&mut scene, &device, &output.join(name))?;
-        if indirect == Indirect::Screen {
-            realtime(&mut scene, &device, &output.join("walk"))?;
+        if indirect == Indirect::Probes {
+            realtime_walk(&mut scene, &device, &output.join("walk-door"))?;
+            realtime_sun(&mut scene, &device, &output.join("sun-dusk"))?;
         }
         if scene.omissions() != 0 {
             return Err(format!("{} submitted capture omissions", scene.omissions()).into());
@@ -134,7 +148,7 @@ fn fixed(
     device: &wgpu::Device,
     output: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    fs::create_dir(output)?;
+    fs::create_dir_all(output)?;
     let mut timestamps = ledger(output)?;
     let mut time = Duration::from_secs(3);
     let mut index = 0;
@@ -162,24 +176,85 @@ fn fixed(
     Ok(())
 }
 
-fn realtime(
+/// Realtime sequence 1: walk from the courtyard through the doorway to the back wall and out again.
+fn realtime_walk(
     scene: &mut Scene,
     device: &wgpu::Device,
     output: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    fs::create_dir(output)?;
+    fs::create_dir_all(output)?;
     let mut timestamps = ledger(output)?;
     let (_, elevation, azimuth) = HOURS[1];
-    // Hold the start so occlusion and bounce settle, then walk north past the red wall
-    // looking at it, and turn west until it leaves the screen.
+    let smooth = |s: f32| s * s * (3.0 - 2.0 * s);
     let at = |t: f32| {
-        let walk = ((t - 0.5) / 4.0).clamp(0.0, 1.0);
-        let turn = ((t - 3.5) / 2.0).clamp(0.0, 1.0);
-        let smooth = |s: f32| s * s * (3.0 - 2.0 * s);
-        let z = 7.0 - 11.0 * smooth(walk);
-        let yaw = 35.0 - 125.0 * smooth(turn);
+        // 0..3.5s: walk in from z = -2.0 to z = -13.5; 3.5..4.5s: turn around; 4.5..7.5s: walk back out to z = -2.0.
+        let (z, yaw) = if t < 3.5 {
+            let s = smooth((t / 3.5).clamp(0.0, 1.0));
+            (-2.0 - 11.5 * s, 0.0)
+        } else if t < 4.5 {
+            let s = smooth(((t - 3.5) / 1.0).clamp(0.0, 1.0));
+            (-13.5, 180.0 * s)
+        } else {
+            let s = smooth(((t - 4.5) / 3.0).clamp(0.0, 1.0));
+            (-13.5 + 11.5 * s, 180.0)
+        };
         format!(
-            r#"{{"block.distance":4.5,"camera.x":-2.0,"camera.y":1.7,"camera.z":{z},"camera.yaw":{yaw},"camera.pitch":12,"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
+            r#"{{"block.distance":0,"camera.x":0.0,"camera.y":1.6,"camera.z":{z},"camera.yaw":{yaw},"camera.pitch":5,"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
+        )
+    };
+    scene.parameters(&at(0.0))?;
+    for _ in 0..SETTLE {
+        scene.step()?;
+        let image = frame(scene, device)?;
+        scene.recycle(image);
+    }
+    let mut clock = OpportunityClock::new(Instant::now(), 30, Timebase::Elapsed)?;
+    let mut count = 0;
+    loop {
+        let next = clock.next_opportunity();
+        let seconds = next.scenario_time.as_secs_f64();
+        #[expect(clippy::cast_possible_truncation, reason = "seconds of a short take")]
+        scene.parameters(&at(seconds as f32))?;
+        if scene.step_for(&next)?.submitted {
+            let image = frame(scene, device)?;
+            save(
+                &image,
+                output,
+                &format!("{count:04}"),
+                &mut timestamps,
+                next.index,
+                next.scenario_time.as_nanos(),
+                next.skipped_before,
+            )?;
+            scene.recycle(image);
+            count += 1;
+        }
+        if seconds >= 7.5 {
+            break;
+        }
+    }
+    if count < 60 {
+        return Err(format!("walk-door submitted only {count} frames").into());
+    }
+    Ok(())
+}
+
+/// Realtime sequence 2: Sun moving from noon (60 deg) to dusk (2 deg) at 60x speed from inside the room.
+fn realtime_sun(
+    scene: &mut Scene,
+    device: &wgpu::Device,
+    output: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    fs::create_dir_all(output)?;
+    let mut timestamps = ledger(output)?;
+    // 6 hours (noon to dusk) at 60x = 6 minutes? In a 6-second capture, sweep noon (60 deg) -> dusk (2 deg)
+    // and azimuth 200 -> 260 deg continuously, holding 0.5 s at start so rest stability is visible.
+    let at = |t: f32| {
+        let u = ((t - 0.5) / 5.5).clamp(0.0, 1.0);
+        let elevation = 60.0 - 58.0 * u;
+        let azimuth = 200.0 + 60.0 * u;
+        format!(
+            r#"{{"block.distance":0,"camera.x":-2.2,"camera.y":1.6,"camera.z":-12.8,"camera.yaw":125,"camera.pitch":6,"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
         )
     };
     scene.parameters(&at(0.0))?;
@@ -214,7 +289,7 @@ fn realtime(
         }
     }
     if count < 60 {
-        return Err(format!("walk submitted only {count} frames").into());
+        return Err(format!("sun-dusk submitted only {count} frames").into());
     }
     Ok(())
 }

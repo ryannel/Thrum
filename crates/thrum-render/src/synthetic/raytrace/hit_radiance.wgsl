@@ -21,6 +21,13 @@ struct RayHitRadiance {
     radiance: vec3<f32>,
 }
 
+struct RayHitRaw {
+    hit: bool,
+    front_face: bool,
+    distance: f32,
+    radiance: vec3<f32>,
+}
+
 const RAY_HIT_CAST_SHADOW_MASK: u32 = 1u;
 const RAY_HIT_REFLECTED_MASK: u32 = 4u;
 const RAY_HIT_NO_NORMALS: u32 = 0xffffffffu;
@@ -49,8 +56,14 @@ fn ray_hit_unpack_normal(packed: u32) -> vec3<f32> {
     return normalize(n);
 }
 
-fn ray_hit_world_normal(hit: RayIntersection, normal_offset: u32, ray_dir: vec3<f32>) -> vec3<f32> {
+struct RayHitSurface {
+    normal: vec3<f32>,
+    front_face: bool,
+}
+
+fn ray_hit_surface(hit: RayIntersection, normal_offset: u32, ray_dir: vec3<f32>) -> RayHitSurface {
     var world_n = vec3<f32>(0.0, 1.0, 0.0);
+    var front_face = hit.front_face;
     if normal_offset != RAY_HIT_NO_NORMALS {
         let local_n = ray_hit_unpack_normal(ray_hit_normals[normal_offset + hit.primitive_index]);
         // world_to_object holds M^{-1} in columns 0..3; vec * mat3x3 computes (M^{-1})^T * local_n.
@@ -63,12 +76,13 @@ fn ray_hit_world_normal(hit: RayIntersection, normal_offset: u32, ray_dir: vec3<
         let len_sq = dot(transformed, transformed);
         if len_sq > 1e-20 {
             world_n = transformed * inverseSqrt(len_sq);
+            front_face = dot(world_n, ray_dir) <= 0.0;
         }
     }
     if dot(world_n, ray_dir) > 0.0 {
         world_n = -world_n;
     }
-    return world_n;
+    return RayHitSurface(world_n, front_face);
 }
 
 fn ray_hit_sun_visibility(hit_point: vec3<f32>, world_normal: vec3<f32>, ray_distance: f32, sun_dir: vec3<f32>) -> f32 {
@@ -97,8 +111,9 @@ fn ray_hit_sun_visibility(hit_point: vec3<f32>, world_normal: vec3<f32>, ray_dis
 }
 
 // Trace one closest-hit ray against reflected instances and return the lit
-// radiance in the scene target's storage encoding, hazed by the air along the ray.
-fn ray_hit_radiance(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayHitRadiance {
+// physical radiance (unscaled by environment_storage_scale) plus front-face flag,
+// hazed by the air along the ray.
+fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayHitRaw {
     var query: ray_query;
     rayQueryInitialize(
         &query,
@@ -108,11 +123,12 @@ fn ray_hit_radiance(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayH
     while rayQueryProceed(&query) {}
     let hit = rayQueryGetCommittedIntersection(&query);
     if hit.kind == RAY_QUERY_INTERSECTION_NONE {
-        return RayHitRadiance(false, reach, vec3<f32>(0.0));
+        return RayHitRaw(false, true, reach, vec3<f32>(0.0));
     }
     let record = ray_hit_records[hit.instance_index];
     let hit_point = origin + direction * hit.t;
-    let world_normal = ray_hit_world_normal(hit, record.normal_offset, direction);
+    let surface_hit = ray_hit_surface(hit, record.normal_offset, direction);
+    let world_normal = surface_hit.normal;
     let sun_dir = environment_sun_direction();
     let ndotl = max(dot(world_normal, sun_dir), 0.0);
     var direct = vec3<f32>(0.0);
@@ -122,8 +138,11 @@ fn ray_hit_radiance(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayH
             direct = sun_irradiance(hit_point) * ray_hit_cloud_factor(hit_point) * (ndotl * sun_vis);
         }
     }
-    let sky = environment_diffuse(world_normal);
-    let surface = record.color * RAY_HIT_INV_PI * (direct + sky);
+    // LIGHTING WP2 (ruling 2): indirect light at a hit comes from the scene's
+    // composed indirect-light query by position (probe volume when active,
+    // environment_diffuse otherwise).
+    let indirect = ray_hit_indirect_irradiance(hit_point, world_normal);
+    let surface = record.color * RAY_HIT_INV_PI * (direct + indirect);
     let clip = ray_hit_config.view_proj * vec4<f32>(hit_point, 1.0);
     let aerial_uv = select(
         vec2<f32>(0.5, 0.5),
@@ -138,5 +157,12 @@ fn ray_hit_radiance(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayH
     let hazed = aerial.transmission * surface
         + aerial_radiance(aerial.scatter.rgb)
         + vec3<f32>(aerial.night);
-    return RayHitRadiance(true, hit.t, hazed * environment_storage_scale());
+    return RayHitRaw(true, surface_hit.front_face, hit.t, hazed);
+}
+
+// Trace one closest-hit ray against reflected instances and return the lit
+// radiance in the scene target's storage encoding, hazed by the air along the ray.
+fn ray_hit_radiance(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayHitRadiance {
+    let raw = ray_hit_radiance_raw(origin, direction, reach);
+    return RayHitRadiance(raw.hit, raw.distance, raw.radiance * environment_storage_scale());
 }

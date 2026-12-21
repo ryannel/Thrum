@@ -29,9 +29,10 @@ fn main() {
             let mode = match value.as_deref() {
                 Some("off") => lighting_scene::Indirect::Off,
                 Some("screen") | None => lighting_scene::Indirect::Screen,
+                Some("probes") => lighting_scene::Indirect::Probes,
                 _ => {
                     return Err(thrum_app::sky::SkyBuildError::Scene(
-                        "expected off or screen".into(),
+                        "expected off, screen or probes".into(),
                     ));
                 }
             };

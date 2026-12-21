@@ -31,6 +31,8 @@ pub enum Indirect {
     Off,
     /// Screen-space occlusion and the screen-space bounce.
     Screen,
+    /// Screen-space occlusion, screen-space bounce and the cascaded probe volume.
+    Probes,
 }
 
 /// Build the scene with `indirect`.
@@ -98,6 +100,7 @@ pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
     .with_global_illumination(match indirect {
         Indirect::Off => GlobalIlluminationRequest::Off,
         Indirect::Screen => GlobalIlluminationRequest::Screen { reach: REACH },
+        Indirect::Probes => GlobalIlluminationRequest::Probes { reach: REACH },
     })?;
     Ok(game
         .with_meshes(placements())?

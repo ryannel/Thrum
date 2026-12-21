@@ -1859,7 +1859,12 @@ impl Game for SkyGame {
     type Readback = ();
 
     fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest] {
-        if ambient::prefers_traced(self.ambient_occlusion) {
+        if ambient::prefers_traced(self.ambient_occlusion)
+            || matches!(
+                self.global_illumination,
+                GlobalIlluminationRequest::Probes { .. }
+            )
+        {
             &ambient::TRACED_HARDWARE
         } else {
             &[]
@@ -1867,7 +1872,12 @@ impl Game for SkyGame {
     }
 
     fn prefer_apple_tile_with(&self) -> &[thrum_render::capabilities::HardwareFeature] {
-        if ambient::prefers_traced(self.ambient_occlusion) {
+        if ambient::prefers_traced(self.ambient_occlusion)
+            || matches!(
+                self.global_illumination,
+                GlobalIlluminationRequest::Probes { .. }
+            )
+        {
             &ambient::TRACED_APPLE_TILE
         } else {
             &[]

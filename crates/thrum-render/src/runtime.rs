@@ -1787,6 +1787,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         )
     }
 
+    /// Rays traced per frame and GPU bytes held by the probe volume, when active.
+    #[must_use]
+    pub fn probe_volume_stats(&self) -> Option<(u32, u64)> {
+        self.prepared
+            .three_d()
+            .and_then(PreparedSynthetic::probe_volume_stats)
+    }
+
     /// Ambient occlusion selected by the live scene generation.
     #[must_use]
     pub fn ambient_occlusion_selection(&self) -> crate::capabilities::AmbientOcclusionSelection {

@@ -64,6 +64,8 @@ pub mod mesh_rows;
 pub(crate) mod native_witness;
 mod preparation;
 use preparation::material_group;
+mod probe_volume;
+pub(crate) use probe_volume::Stage as ProbeVolumeStage;
 mod raytrace;
 pub(crate) use raytrace::RetainedRayMeshes;
 pub(crate) use raytrace::ambient::{
@@ -280,6 +282,10 @@ impl SyntheticScene {
                         preferred: crate::capabilities::AmbientOcclusionMethod::Traced,
                         ..
                     }
+                )
+                || matches!(
+                    self.global_illumination,
+                    crate::capabilities::GlobalIlluminationRequest::Probes { .. }
                 ),
         )
     }
@@ -625,6 +631,7 @@ pub struct PreparedSynthetic {
     ambient_selection: crate::capabilities::AmbientOcclusionSelection,
     global_illumination: crate::capabilities::GlobalIlluminationSelection,
     screen_occlusion: Option<screen_occlusion::ScreenOcclusion>,
+    probe_volume: Option<Box<probe_volume::ProbeVolume>>,
     row_updates: Option<mesh_rows::LiveRows>,
     /// Scenes that select meshes draw per bucket; others keep the legacy
     /// single-pipeline route.
@@ -1736,48 +1743,7 @@ impl PreparedSynthetic {
         });
         self.history
             .prepare_sample(queue, presentation_alpha, view.history_reset());
-        if let Some(taau) = &target.taau {
-            taau.update(
-                queue,
-                &view,
-                &self.view_sample,
-                self.history.candidate_identity(view.history_reset())[1] != 0,
-                drawn,
-                output,
-            );
-        }
-        if let Some((soft, target)) = self.soft_sun.as_mut().zip(target.soft_sun.as_ref()) {
-            soft.update(
-                queue,
-                target,
-                (&view, &self.view_sample),
-                drawn,
-                self.history.candidate_identity(view.history_reset())[1] != 0,
-                packed_light_direction(&light_data),
-            );
-        }
-        if let Some((ambient, target)) = self.ambient.as_mut().zip(target.ambient.as_ref()) {
-            ambient.update(
-                queue,
-                target,
-                (&view, &self.view_sample),
-                drawn,
-                self.history.candidate_identity(view.history_reset())[1] != 0,
-            );
-        }
-        if let Some((screen, target)) = self
-            .screen_occlusion
-            .as_mut()
-            .zip(target.screen_occlusion.as_ref())
-        {
-            screen.update(
-                queue,
-                target,
-                (&view, &self.view_sample),
-                drawn,
-                self.history.candidate_identity(view.history_reset())[1] != 0,
-            );
-        }
+        self.update_auxiliary_history(queue, target, &view, drawn, output, &light_data);
         let next_revision = self.frame_revision.wrapping_add(1);
         let view_offset = self.view_stride * u32::from(next_revision & 1 != 0);
         let mut record = view.view_record(&self.view_sample, f32::from_bits(self.exposure_bits));
@@ -1859,6 +1825,56 @@ impl PreparedSynthetic {
         Ok(())
     }
 
+    fn update_auxiliary_history(
+        &mut self,
+        queue: &wgpu::Queue,
+        target: &OffscreenTarget,
+        view: &SyntheticView,
+        drawn: [u32; 2],
+        output: [u32; 2],
+        light_data: &DirectionalLight,
+    ) {
+        let history_valid = self.history.candidate_identity(view.history_reset())[1] != 0;
+        if let Some(taau) = &target.taau {
+            taau.update(queue, view, &self.view_sample, history_valid, drawn, output);
+        }
+        if let Some((soft, target)) = self.soft_sun.as_mut().zip(target.soft_sun.as_ref()) {
+            soft.update(
+                queue,
+                target,
+                (view, &self.view_sample),
+                drawn,
+                history_valid,
+                packed_light_direction(light_data),
+            );
+        }
+        if let Some((ambient, target)) = self.ambient.as_mut().zip(target.ambient.as_ref()) {
+            ambient.update(
+                queue,
+                target,
+                (view, &self.view_sample),
+                drawn,
+                history_valid,
+            );
+        }
+        if let Some((screen, target)) = self
+            .screen_occlusion
+            .as_mut()
+            .zip(target.screen_occlusion.as_ref())
+        {
+            screen.update(
+                queue,
+                target,
+                (view, &self.view_sample),
+                drawn,
+                history_valid,
+            );
+        }
+        if let Some(probes) = self.probe_volume.as_mut() {
+            probes.update(queue, Vec3::from(view.camera_position()), !history_valid);
+        }
+    }
+
     /// Carry submitted CPU view metadata across GPU-resource replacement. The
     /// new GPU history stays invalid, but a prepared view never becomes the prior
     /// submitted camera. Publication copies the live cursor, not a worker snapshot.
@@ -1910,6 +1926,9 @@ impl PreparedSynthetic {
             if let Some(screen) = &mut self.screen_occlusion {
                 screen.submitted();
             }
+            if let Some(probes) = &mut self.probe_volume {
+                probes.submitted();
+            }
         }
     }
     /// Reset temporal correspondence when the authoritative world or replay
@@ -1918,8 +1937,19 @@ impl PreparedSynthetic {
         let source = (epoch, timeline);
         if self.history_source != Some(source) {
             self.history.reset(queue);
+            if let Some(probes) = &mut self.probe_volume {
+                probes.invalidate();
+            }
             self.history_source = Some(source);
         }
+    }
+
+    /// Rays traced per frame and GPU bytes held by the probe volume, when active.
+    #[must_use]
+    pub fn probe_volume_stats(&self) -> Option<(u32, u64)> {
+        self.probe_volume
+            .as_ref()
+            .map(|p| (p.rays_per_frame(), p.memory_bytes()))
     }
     /// Update sorted, distinct changed slots before the next queue submission.
     /// The caller submits each frame before preparing another one; queue writes
@@ -2886,6 +2916,8 @@ mod tests {
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod forward_observation_gpu;
     mod motion;
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    mod probe_volume_gpu;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod screen_bounce_gpu;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]

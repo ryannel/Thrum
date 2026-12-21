@@ -664,6 +664,17 @@ impl super::SyntheticTargetInputs {
                 )
             })
             .transpose()?;
+        if self.probe_volume
+            && let Some(structure) = &ray_structure
+        {
+            super::probe_volume::ProbeVolume::append_graph(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                structure,
+                &mut accesses,
+            )?;
+        }
         let identity_reads = if observation.has_identity() {
             accesses
                 .iter()
@@ -1909,6 +1920,9 @@ impl super::SyntheticTargetInputs {
             }),
             PassKey::ScreenOcclusion(stage) => B::new(id, PassKind::Compute, move |frame, pass| {
                 frame.screen_occlusion(stage, pass)
+            }),
+            PassKey::ProbeVolume(stage) => B::new(id, PassKind::Compute, move |frame, pass| {
+                frame.probe_volume(stage, pass)
             }),
             PassKey::Ambient(stage) => B::new(id, PassKind::Compute, move |frame, pass| {
                 frame.ambient_visibility(stage, pass)

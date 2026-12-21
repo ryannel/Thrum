@@ -15,10 +15,12 @@ use crate::graph::{
 use crate::graph_record::RecordBinding;
 
 pub(super) mod ambient;
+pub(super) mod batch;
 pub(super) mod hit_radiance;
 pub(super) mod normals;
 pub(super) mod soft;
 mod view;
+pub(super) use batch::{HardwareRayBatch, RayBatchConfig, RayBatchRequest, RayBatchResult};
 pub use hit_radiance::HitRadianceProducts;
 pub(super) use hit_radiance::{HitRadianceState, TracedReflectionView};
 pub use normals::RayNormals;
@@ -556,6 +558,7 @@ impl PreparedSynthetic {
             wetness: self.wetness.as_ref(),
             sun_path: self.sun_path.as_ref(),
             aerial: None,
+            probes: self.probe_volume.as_deref(),
         }
         .bind(
             self.capabilities.device(),

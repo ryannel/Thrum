@@ -415,6 +415,7 @@ impl SecondaryPrepared {
             soft_sun: false,
             occlusion: None,
             bounce: false,
+            probes: false,
         };
         let (source, shader) = crate::shaders::Shader::SecondaryScene(variant)
             .compile_with_source(device, PASS, false);

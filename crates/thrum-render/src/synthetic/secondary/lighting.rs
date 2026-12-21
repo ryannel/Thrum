@@ -80,6 +80,7 @@ impl Lighting {
             wetness: prepared.wetness.as_ref(),
             sun_path: prepared.sun_path.as_ref(),
             aerial,
+            probes: None,
         }
         .bind(
             device,

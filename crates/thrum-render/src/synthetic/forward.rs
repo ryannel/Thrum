@@ -347,7 +347,11 @@ impl PreparedSynthetic {
         target: &OffscreenTarget,
         exposure_side: usize,
     ) -> Result<(), RenderError> {
-        if self.uses_shadow_rays() || self.ambient.is_some() || self.screen_occlusion.is_some() {
+        if self.uses_shadow_rays()
+            || self.ambient.is_some()
+            || self.screen_occlusion.is_some()
+            || self.probe_volume.is_some()
+        {
             pass.set_bind_group(1, &self.ray_light_group(exposure_side, target)?, &[]);
         } else {
             pass.set_bind_group(1, &self.light[exposure_side], &[]);
