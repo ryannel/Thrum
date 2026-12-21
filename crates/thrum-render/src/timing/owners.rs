@@ -127,6 +127,30 @@ pub enum ContributedPass {
     AfterOpaque(usize),
 }
 
+/// Renderer pass whose draws can be shared with inline sky or a scene contribution.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum FusedPassRole {
+    /// Main forward opaque pass (synthetic geometry, optional inline sky, opaque contribution).
+    Opaque,
+    /// Main Sun shadow cascades and horizon heights (synthetic casters, shadow contribution).
+    Shadow,
+    /// Ambient receiver raster pass (synthetic geometry, opaque contribution).
+    AmbientReceiver,
+    /// Secondary view opaque pass (synthetic geometry, secondary-enabled opaque contribution).
+    SecondaryOpaque,
+    /// Secondary view Sun shadow pass (synthetic casters, secondary-enabled shadow contribution).
+    SecondaryShadow,
+}
+
+/// Scene-level non-contribution participants present in a prepared graph.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ScenePassContext {
+    /// Whether the renderer's own synthetic instances or bucket route draw in this scene.
+    pub(crate) has_synthetic_geometry: bool,
+    /// Whether the atmosphere draws inline inside `PassKey::Opaque`.
+    pub(crate) has_inline_sky: bool,
+}
+
 /// The owners of every pass a contribution adds to, or fuses into, a scene's graph, taken once
 /// when its effect graph is prepared. Stored behind an optional `Arc` so cloning is `O(1)` and
 /// empty scenes keep `ContributionOwners` at pointer size.
@@ -137,6 +161,8 @@ pub(crate) struct ContributionOwners(Option<Arc<ContributionOwnersInner>>);
 struct ContributionOwnersInner {
     opaque: Option<PassOwners>,
     shadow: Option<PassOwners>,
+    secondary_opaque: Option<PassOwners>,
+    secondary_shadow: Option<PassOwners>,
     upload: Option<PassOwners>,
     compute: Option<PassOwners>,
     effects: Vec<PassOwners>,
@@ -150,12 +176,18 @@ impl ContributionOwners {
         graph: &crate::contribution::EffectGraph,
     ) -> Self {
         let stages = contribution.draw_stages();
-        let draws = |stage| stages.contains(&stage);
+        let draws_opaque = stages.contains(&crate::contribution::SceneDrawStage::Opaque);
+        // `SceneContext::shadow` calls `draw_main_shadow` on every attached 3D drawing
+        // contribution without checking `draw_stages()` (which defaults to `[Opaque]`).
+        let draws_shadow = !stages.is_empty() || contribution.shadow_bounds().is_some();
+        let secondary = contribution.secondary_views_enabled();
+        let opaque = draws_opaque.then(|| contribution.pass_owners(ContributedPass::Opaque));
+        let shadow = draws_shadow.then(|| contribution.pass_owners(ContributedPass::Shadow));
         Self(Some(Arc::new(ContributionOwnersInner {
-            opaque: draws(crate::contribution::SceneDrawStage::Opaque)
-                .then(|| contribution.pass_owners(ContributedPass::Opaque)),
-            shadow: draws(crate::contribution::SceneDrawStage::Shadow)
-                .then(|| contribution.pass_owners(ContributedPass::Shadow)),
+            secondary_opaque: secondary.then(|| opaque.clone()).flatten(),
+            secondary_shadow: secondary.then(|| shadow.clone()).flatten(),
+            opaque,
+            shadow,
             upload: Some(contribution.pass_owners(ContributedPass::Upload)),
             compute: Some(contribution.pass_owners(ContributedPass::Compute)),
             effects: (0..graph.passes.len())
@@ -167,25 +199,63 @@ impl ContributionOwners {
         })))
     }
 
-    /// The owners of a declared pass: its contribution's for a contributed pass, the renderer's
-    /// and its contributors' for a fused draw, and `declared` otherwise.
+    /// The owners of a declared pass: its contribution's for a contributed pass, the actual
+    /// participating systems for a fused draw, and `declared` otherwise.
     pub(crate) fn resolve(
         &self,
         key: crate::pass_key::PassKey,
         declared: &PassOwners,
+        scene: ScenePassContext,
     ) -> PassOwners {
-        let Some(inner) = self.0.as_deref() else {
-            return declared.clone();
-        };
-        if let Some(owners) = inner.contributed(key) {
+        if let Some(inner) = self.0.as_deref()
+            && let Some(owners) = inner.contributed(key)
+        {
             return owners;
         }
-        let fused = match key.fused_stage() {
-            Some(crate::contribution::SceneDrawStage::Opaque) => inner.opaque.as_ref(),
-            Some(crate::contribution::SceneDrawStage::Shadow) => inner.shadow.as_ref(),
-            None => None,
+        if let Some(role) = key.fused_role() {
+            return self.resolve_fused(
+                role,
+                scene.has_synthetic_geometry,
+                scene.has_inline_sky,
+                true,
+            );
+        }
+        declared.clone()
+    }
+
+    /// Resolve a fused pass from its actual active participants in one frame or declaration.
+    pub(crate) fn resolve_fused(
+        &self,
+        role: FusedPassRole,
+        has_synthetic: bool,
+        has_inline_sky: bool,
+        has_contribution: bool,
+    ) -> PassOwners {
+        let mut participants: Option<PassOwners> = None;
+        let mut add = |owners: PassOwners| {
+            participants = Some(match participants.take() {
+                None => owners,
+                Some(existing) => existing.union(&owners),
+            });
         };
-        fused.map_or_else(|| declared.clone(), |fused| declared.union(fused))
+        if has_synthetic {
+            add(PassOwners::system(RENDERER_SYSTEM));
+        }
+        if role == FusedPassRole::Opaque && has_inline_sky {
+            add(PassOwners::system(SKY_SYSTEM));
+        }
+        if has_contribution && let Some(inner) = self.0.as_deref() {
+            let contrib = match role {
+                FusedPassRole::Opaque | FusedPassRole::AmbientReceiver => inner.opaque.as_ref(),
+                FusedPassRole::Shadow => inner.shadow.as_ref(),
+                FusedPassRole::SecondaryOpaque => inner.secondary_opaque.as_ref(),
+                FusedPassRole::SecondaryShadow => inner.secondary_shadow.as_ref(),
+            };
+            if let Some(contrib) = contrib {
+                add(contrib.clone());
+            }
+        }
+        participants.unwrap_or_else(|| PassOwners::system(RENDERER_SYSTEM))
     }
 }
 

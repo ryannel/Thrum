@@ -4285,6 +4285,7 @@ thrum-render	timing::tests::shadow_timing_feedback_refuses_a_pair_another_batch_
 thrum-render	timing::tests::shadow_timing_feedback_lists_a_voided_pass_as_cleared_not_timed	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 thrum-render	timing::tests::pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owners_and_endpoints	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 thrum-render	timing::tests::pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot_falsify_owners	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
+thrum-render	timing::tests::pass_ownership_fused_shadow_horizon_ambient_secondary_and_inline_sky_match_actual_participants	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 xtask::bin/xtask	check_schedule::tests::windows_type_check_is_scheduled_with_the_cargo_metadata_writers	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_environment_names_only_the_stable_folder_and_sdk	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_are_identical_across_preparations	cpu	workspace	tools/xtask/src/cross_target/tests.rs

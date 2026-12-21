@@ -649,8 +649,16 @@ impl SceneContext<'_> {
             .as_ref()
             .zip(target.ambient_receiver_view.as_ref())
             .ok_or(RenderError::GraphPassMismatch)?;
+        let owners = self.timings.as_ref().map(|_| {
+            self.prepared.contribution_owners().resolve_fused(
+                crate::timing::FusedPassRole::AmbientReceiver,
+                self.prepared.has_synthetic_geometry(),
+                false,
+                self.contribution.is_some(),
+            )
+        });
         let mut pass = compiled
-            .begin_render(
+            .begin_render_with_owners(
                 self.encoder,
                 [Some(GraphColorAttachment {
                     resource,
@@ -666,6 +674,7 @@ impl SceneContext<'_> {
                 }),
                 self.generation,
                 self.timings.as_deref_mut(),
+                owners.as_ref(),
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
         target.set_drawn_viewport(&mut pass);

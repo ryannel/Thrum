@@ -560,13 +560,23 @@ impl PassKey {
         }
     }
 
-    /// Whether a contribution's draws are recorded inside this pass, beside the renderer's own.
-    pub(crate) const fn fused_stage(self) -> Option<crate::contribution::SceneDrawStage> {
+    /// Whether a renderer pass can fuse inline sky or contribution draws beside synthetic geometry.
+    pub(crate) const fn fused_role(self) -> Option<crate::timing::FusedPassRole> {
+        use crate::timing::FusedPassRole;
         match self {
-            Self::Opaque => Some(crate::contribution::SceneDrawStage::Opaque),
-            Self::ShadowNear | Self::ShadowFar | Self::SunCascade(_) => {
-                Some(crate::contribution::SceneDrawStage::Shadow)
+            Self::Opaque => Some(FusedPassRole::Opaque),
+            Self::ShadowNear | Self::ShadowFar | Self::SunCascade(_) | Self::HorizonHeights => {
+                Some(FusedPassRole::Shadow)
             }
+            Self::AmbientReceiver => Some(FusedPassRole::AmbientReceiver),
+            Self::Secondary {
+                stage: SecondaryStage::Opaque,
+                ..
+            } => Some(FusedPassRole::SecondaryOpaque),
+            Self::Secondary {
+                stage: SecondaryStage::Sun(_),
+                ..
+            } => Some(FusedPassRole::SecondaryShadow),
             _ => None,
         }
     }

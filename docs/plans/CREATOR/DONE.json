@@ -421,8 +421,8 @@
           "statement": "Two successive timing batches reuse a pass name with different contributors. Each completed sample keeps its own submission, graph pass names, owners and endpoints. A fused ground and plant draw keeps both owners. A discarded batch or a late result after device replacement cannot supply either sample. Guard: device-free renderer tests at the timing feed.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/pass_ownership/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CREATOR/WP9/README.md; .orchestrate/evidence/CREATOR/WP9/wp9-1-pass-ownership.log",
           "ask": "Trace one single-system and one fused draw from their actual declarations to the completed timing record. Do the owners come from the participating systems, with no inference from labels or broad categories, extra GPU commands or collection when disabled?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CREATOR/WP9-review.md"

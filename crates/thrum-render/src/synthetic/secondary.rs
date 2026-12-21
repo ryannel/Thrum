@@ -960,8 +960,20 @@ impl SceneContext<'_> {
             )?;
         }
         let ids = &self.target.ids.secondary[index];
+        let secondary_contrib = self
+            .contribution
+            .as_deref()
+            .is_some_and(crate::contribution::SceneContribution::secondary_views_enabled);
+        let owners = self.timings.as_ref().map(|_| {
+            prepared.contribution_owners().resolve_fused(
+                crate::timing::FusedPassRole::SecondaryOpaque,
+                prepared.has_synthetic_geometry(),
+                false,
+                secondary_contrib,
+            )
+        });
         let mut pass = compiled
-            .begin_render(
+            .begin_render_with_owners(
                 self.encoder,
                 [Some(GraphColorAttachment {
                     resource: &ids.colour,
@@ -977,6 +989,7 @@ impl SceneContext<'_> {
                 }),
                 self.generation,
                 self.timings.as_deref_mut(),
+                owners.as_ref(),
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
         pass.set_viewport(

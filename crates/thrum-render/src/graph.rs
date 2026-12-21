@@ -830,6 +830,18 @@ impl CompiledPass {
         generation: u64,
         timings: Option<&mut GpuTimings>,
     ) -> Result<Option<wgpu::RenderPass<'a>>, TimingError> {
+        self.begin_render_with_owners(encoder, color, depth, generation, timings, None)
+    }
+
+    pub(crate) fn begin_render_with_owners<'a, const N: usize>(
+        &self,
+        encoder: &'a mut wgpu::CommandEncoder,
+        color: [Option<GraphColorAttachment<'_>>; N],
+        depth: Option<GraphDepthAttachment<'_>>,
+        generation: u64,
+        timings: Option<&mut GpuTimings>,
+        owners: Option<&PassOwners>,
+    ) -> Result<Option<wgpu::RenderPass<'a>>, TimingError> {
         let color_count = color
             .iter()
             .filter(|attachment| attachment.is_some())
@@ -887,10 +899,11 @@ impl CompiledPass {
             None => None,
         };
         let color_attachments = &colors[..];
+        let pass_owners = owners.unwrap_or(&self.owners);
         let timestamp_writes = timings
             .map(|timings| {
                 timings
-                    .reserve_compiled_pass(generation, &self.name, self.timing, &self.owners)
+                    .reserve_compiled_pass(generation, &self.name, self.timing, pass_owners)
                     .map(|writes| {
                         writes.map(|(query_set, index)| wgpu::RenderPassTimestampWrites {
                             query_set,
@@ -1472,12 +1485,16 @@ impl FrameGraph {
         index
     }
 
-    /// Resolve every declared pass's owners against `owners`, attaching contributed passes'
-    /// system identities and fusing opaque/shadow contributors into the renderer's draws.
-    pub(crate) fn apply_contribution_owners(&mut self, owners: &crate::timing::ContributionOwners) {
+    /// Resolve every declared pass's owners against `owners` and `scene`, attaching contributed
+    /// passes' system identities and resolving fused passes from their actual participants.
+    pub(crate) fn apply_contribution_owners(
+        &mut self,
+        owners: &crate::timing::ContributionOwners,
+        scene: crate::timing::ScenePassContext,
+    ) {
         for (key, slot) in self.keys.iter().zip(&mut self.owners) {
             if let Some(key) = *key {
-                *slot = owners.resolve(key, slot);
+                *slot = owners.resolve(key, slot, scene);
             }
         }
     }

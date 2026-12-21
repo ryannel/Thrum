@@ -547,7 +547,7 @@ fn system_cost_rows_lone_fused_draw_adjacent_passes_and_missing_states() {
     assert_eq!(breakdown.uncovered_ns, 1.0e6);
 
     let mut frame_mixed = sample(3);
-    frame_mixed.gpu_pass_ns = Some(mixed_states);
+    frame_mixed.gpu_pass_ns = Some(mixed_states.clone());
     let mut window = ProfileWindow::new();
     window.configure(true, 1, 1);
     window.push(&frame_mixed, Duration::ZERO);
@@ -620,11 +620,32 @@ fn system_cost_rows_lone_fused_draw_adjacent_passes_and_missing_states() {
         Err(SystemCostUnavailable::InvalidEndpoints)
     );
 
-    // Absent, faulted and not-requested batches report distinct unavailable reasons.
+    // Absent, faulted and not-requested batches report distinct unavailable reasons and implement Error.
     let absent = sample(5);
-    assert_eq!(
-        attribute_frame_sample(&absent),
-        Err(SystemCostUnavailable::Unsupported)
+    let err = attribute_frame_sample(&absent).expect_err("absent timing");
+    assert_eq!(err, SystemCostUnavailable::Unsupported);
+    let dyn_err: &dyn std::error::Error = &err;
+    assert_eq!(dyn_err.to_string(), err.reason());
+
+    // An optional bucket (uncovered) present in only 1 of 3 frames has median 0 and is omitted
+    // rather than rendered as "below timer resolution".
+    let mut majority_window = ProfileWindow::new();
+    majority_window.configure(true, 1, 1);
+    let mut gap_frame = sample(1);
+    gap_frame.gpu_pass_ns = Some(mixed_states);
+    let mut full_frame_2 = sample(2);
+    full_frame_2.gpu_pass_ns = Some(adjacent.clone());
+    let mut full_frame_3 = sample(3);
+    full_frame_3.gpu_pass_ns = Some(adjacent);
+    majority_window.push(&gap_frame, Duration::ZERO);
+    majority_window.push(&full_frame_2, Duration::ZERO);
+    majority_window.push(&full_frame_3, Duration::ZERO);
+    let majority_rows = majority_window.rows(Duration::ZERO, 3, 3, false);
+    assert!(
+        !majority_rows
+            .iter()
+            .any(|(name, _)| name == "GPU uncovered" || name == "GPU unassigned"),
+        "zero-median optional buckets are omitted rather than shown as below timer resolution"
     );
     let mut faulted = sample(6);
     faulted.timing_fault = true;

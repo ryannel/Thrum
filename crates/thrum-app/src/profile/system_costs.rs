@@ -5,7 +5,7 @@
 //! any covered interval with an unknown pass owner is charged to unassigned time; uncovered
 //! intervals stay distinct. Host CPU times stay on their own clock and never enter this result.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{fmt, sync::Arc};
 
 use thrum_render::{
     runtime::FrameSample,
@@ -61,6 +61,14 @@ impl SystemCostUnavailable {
         }
     }
 }
+
+impl fmt::Display for SystemCostUnavailable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.reason())
+    }
+}
+
+impl std::error::Error for SystemCostUnavailable {}
 
 /// Per-submission GPU time separated into exclusive, shared, unassigned and uncovered parts.
 ///
@@ -141,7 +149,8 @@ pub struct SystemCostScratch {
     active_counts: Vec<u32>,
     exclusive_ns: Vec<f64>,
     active_set: Vec<u32>,
-    shared_map: BTreeMap<Vec<u32>, f64>,
+    shared_keys: Vec<u32>,
+    shared_entries: Vec<(usize, usize, f64)>,
 }
 
 impl SystemCostScratch {
@@ -161,6 +170,8 @@ impl SystemCostScratch {
             + self.active_counts.capacity() * size_of::<u32>()
             + self.exclusive_ns.capacity() * size_of::<f64>()
             + self.active_set.capacity() * size_of::<u32>()
+            + self.shared_keys.capacity() * size_of::<u32>()
+            + self.shared_entries.capacity() * size_of::<(usize, usize, f64)>()
     }
 
     /// Attribute one completed [`FrameSample`], preserving missing, faulted, not-requested and
@@ -269,7 +280,8 @@ impl SystemCostScratch {
         self.exclusive_ns.clear();
         self.exclusive_ns.resize(system_count, 0.0);
         self.active_set.clear();
-        self.shared_map.clear();
+        self.shared_keys.clear();
+        self.shared_entries.clear();
 
         let mut active_passes: u32 = 0;
         let mut active_unknown: u32 = 0;
@@ -290,10 +302,18 @@ impl SystemCostScratch {
                     unassigned_ns += dt;
                 } else if active_systems_count == 1 {
                     self.exclusive_ns[active_xor] += dt;
-                } else if let Some(entry) = self.shared_map.get_mut(self.active_set.as_slice()) {
-                    *entry += dt;
+                } else if let Some((_, _, total)) =
+                    self.shared_entries
+                        .iter_mut()
+                        .find(|&&mut (start, len, _)| {
+                            &self.shared_keys[start..start + len] == self.active_set.as_slice()
+                        })
+                {
+                    *total += dt;
                 } else {
-                    self.shared_map.insert(self.active_set.clone(), dt);
+                    let start = self.shared_keys.len();
+                    self.shared_keys.extend_from_slice(&self.active_set);
+                    self.shared_entries.push((start, self.active_set.len(), dt));
                 }
                 cursor = time;
             }
@@ -356,12 +376,16 @@ impl SystemCostScratch {
                 nanoseconds,
             })
             .collect();
+        let shared_keys = &self.shared_keys;
+        self.shared_entries.sort_unstable_by(|lhs, rhs| {
+            shared_keys[lhs.0..lhs.0 + lhs.1].cmp(&shared_keys[rhs.0..rhs.0 + rhs.1])
+        });
         let shared = self
-            .shared_map
+            .shared_entries
             .iter()
-            .filter(|&(_, &ns)| ns > 0.0)
-            .map(|(ids, &nanoseconds)| SharedSystemCost {
-                systems: ids
+            .filter(|&&(_, _, ns)| ns > 0.0)
+            .map(|&(start, len, nanoseconds)| SharedSystemCost {
+                systems: self.shared_keys[start..start + len]
                     .iter()
                     .map(|&id| Arc::clone(&self.system_names[id as usize]))
                     .collect(),

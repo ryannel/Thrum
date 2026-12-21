@@ -768,7 +768,9 @@ impl SceneContribution for SceneContributions {
             ContributedPass::Shadow => union_of(Box::new(
                 self.entries
                     .iter()
-                    .filter(|entry| entry.draw_stages().contains(&super::SceneDrawStage::Shadow))
+                    .filter(|entry| {
+                        !entry.draw_stages().is_empty() || entry.shadow_bounds().is_some()
+                    })
                     .map(|entry| entry.pass_owners(ContributedPass::Shadow)),
             )),
             ContributedPass::Upload => union_of(Box::new(

@@ -97,7 +97,15 @@ impl PreparedSynthetic {
         if let Some(lamps) = &self.lamp_shadows {
             encoder.clear_buffer(lamps.unshadowed(), 0, None);
         }
-        let mut pass = self.begin_forward(encoder, target, compiled, timings)?;
+        let owners = timings.as_ref().map(|_| {
+            self.contribution_owners.resolve_fused(
+                crate::timing::FusedPassRole::Opaque,
+                self.has_synthetic_geometry(),
+                self.atmosphere.is_some(),
+                contribution.is_some(),
+            )
+        });
+        let mut pass = self.begin_forward(encoder, target, compiled, timings, owners.as_ref())?;
         target.set_drawn_viewport(&mut pass);
         if let Some(atmosphere) = self.atmosphere.as_ref() {
             atmosphere.draw(&mut pass, exposure_side);
@@ -123,6 +131,7 @@ impl PreparedSynthetic {
         target: &OffscreenTarget,
         compiled: &CompiledPass,
         timings: Option<&mut GpuTimings>,
+        owners: Option<&crate::timing::PassOwners>,
     ) -> Result<wgpu::RenderPass<'e>, RenderError> {
         let colour = [
             Some(GraphColorAttachment {
@@ -150,8 +159,14 @@ impl PreparedSynthetic {
             view: target.forward_depth(),
             clear: 0.0,
         });
-        let pass =
-            compiled.begin_render(encoder, colour, depth, self.key.device_generation, timings)?;
+        let pass = compiled.begin_render_with_owners(
+            encoder,
+            colour,
+            depth,
+            self.key.device_generation,
+            timings,
+            owners,
+        )?;
         pass.ok_or(RenderError::GraphPassMismatch)
     }
 

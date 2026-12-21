@@ -854,6 +854,14 @@ impl SceneContext<'_> {
             }
             timings => timings,
         };
+        let shadow_owners = timings.as_ref().map(|_| {
+            prepared.contribution_owners.resolve_fused(
+                crate::timing::FusedPassRole::Shadow,
+                synthetic,
+                false,
+                contribution.is_some() && contributes,
+            )
+        });
         shadow.encode_cascade(
             self.encoder,
             shadow_target,
@@ -867,7 +875,7 @@ impl SceneContext<'_> {
                 .shadow
                 .as_ref()
                 .ok_or(RenderError::GraphPassMismatch)?,
-            timings,
+            timings.map(|timings| (timings, shadow_owners.as_ref())),
             contribution,
         )?;
         // A contribution may cull a layer it overlaps; the pass then received no
@@ -1544,6 +1552,10 @@ impl PreparedSynthetic {
     /// Number of active instance rows submitted by each opaque and shadow draw.
     pub fn active_instance_count(&self) -> u32 {
         self.instance_upload.active_count()
+    }
+    /// Whether the renderer's own synthetic instances or bucket route draw in this scene.
+    pub(crate) fn has_synthetic_geometry(&self) -> bool {
+        self.active_instance_count() > 0 || self.bucket_route.is_some()
     }
     /// Active rows that require the prepared two-sided fallback for mixed winding.
     pub fn two_sided_instance_count(&self) -> usize {

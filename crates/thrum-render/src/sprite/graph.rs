@@ -507,7 +507,10 @@ impl SpriteTarget {
         } else {
             tone_pass
         };
-        graph.apply_contribution_owners(&prepared.contribution_owners);
+        graph.apply_contribution_owners(
+            &prepared.contribution_owners,
+            crate::timing::ScenePassContext::default(),
+        );
         graph.validate_capabilities(capabilities)?;
         let checkpoint = if !float && source == CaptureSource::SceneLinear {
             &scene

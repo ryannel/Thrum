@@ -338,6 +338,27 @@ impl SceneContext<'_> {
                 .as_ref()
                 .map_or(&cube, super::super::BucketRoute::caster_draws),
         };
+        let culled = casters.culled.is_some();
+        let synthetic = casters
+            .draws
+            .iter()
+            .any(|draw| shadow::caster_command(draw, culled).is_some());
+        let secondary_contrib = self
+            .contribution
+            .as_deref()
+            .filter(|entry| entry.secondary_views_enabled())
+            .map(|entry| {
+                let cascade = shadow::layer_volume(Some(index), layer, matrices[layer]);
+                shadow::CasterContribution::Secondary(entry, index, cascade)
+            });
+        let shadow_owners = self.timings.as_ref().map(|_| {
+            prepared.contribution_owners().resolve_fused(
+                crate::timing::FusedPassRole::SecondaryShadow,
+                synthetic,
+                false,
+                secondary_contrib.is_some(),
+            )
+        });
         sun.prepared.encode_cascade(
             self.encoder,
             &sun.target,
@@ -350,14 +371,10 @@ impl SceneContext<'_> {
                 .sun
                 .as_ref()
                 .ok_or(RenderError::GraphPassMismatch)?,
-            self.timings.as_deref_mut(),
-            self.contribution
-                .as_deref()
-                .filter(|entry| entry.secondary_views_enabled())
-                .map(|entry| {
-                    let cascade = shadow::layer_volume(Some(index), layer, matrices[layer]);
-                    shadow::CasterContribution::Secondary(entry, index, cascade)
-                }),
+            self.timings
+                .as_deref_mut()
+                .map(|timings| (timings, shadow_owners.as_ref())),
+            secondary_contrib,
         )
     }
 }

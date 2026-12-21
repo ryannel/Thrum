@@ -553,7 +553,10 @@ impl ShadowPrepared {
         index: usize,
         compiled: &CompiledPass,
         resource: &ResourceId,
-        timings: Option<&mut crate::timing::GpuTimings>,
+        timings: Option<(
+            &mut crate::timing::GpuTimings,
+            Option<&crate::timing::PassOwners>,
+        )>,
         contribution: Option<CasterContribution<'_>>,
     ) -> Result<(), RenderError> {
         let (cascade, view) = self
@@ -561,8 +564,12 @@ impl ShadowPrepared {
             .get(index)
             .zip(target.views.get(index))
             .ok_or(RenderError::StaleTarget)?;
+        let (timings, owners) = match timings {
+            Some((timings, owners)) => (Some(timings), owners),
+            None => (None, None),
+        };
         let mut pass = compiled
-            .begin_render(
+            .begin_render_with_owners(
                 encoder,
                 [],
                 Some(GraphDepthAttachment {
@@ -574,6 +581,7 @@ impl ShadowPrepared {
                 }),
                 generation,
                 timings,
+                owners,
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
         let pipeline = match (casters.members, &self.members) {

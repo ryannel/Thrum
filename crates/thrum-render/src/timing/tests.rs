@@ -365,6 +365,7 @@ fn shadow_timing_feedback_lists_a_voided_pass_as_cleared_not_timed() {
 struct StubContributor {
     system: Option<&'static str>,
     stages: Vec<crate::contribution::SceneDrawStage>,
+    secondary: bool,
 }
 
 impl crate::contribution::SceneContribution for StubContributor {
@@ -374,6 +375,10 @@ impl crate::contribution::SceneContribution for StubContributor {
 
     fn draw_stages(&self) -> Vec<crate::contribution::SceneDrawStage> {
         self.stages.clone()
+    }
+
+    fn secondary_views_enabled(&self) -> bool {
+        self.secondary
     }
 
     fn rebuild(
@@ -399,6 +404,7 @@ impl crate::contribution::SceneContribution for StubContributor {
 fn compile_declared_graph(
     contribution: &dyn crate::contribution::SceneContribution,
     generation: u64,
+    scene: super::ScenePassContext,
 ) -> crate::graph::CompiledGraph {
     use crate::graph::{
         Access, AccessKind, FrameGraph, PassBody, PassScope, ResourceDescriptor, ResourceScope,
@@ -474,7 +480,7 @@ fn compile_declared_graph(
         .dependency(opaque, surface)
         .expect("opaque before surface");
     let owners = super::ContributionOwners::of(contribution, &contribution.effect_graph());
-    graph.apply_contribution_owners(&owners);
+    graph.apply_contribution_owners(&owners, scene);
     graph
         .compile(
             generation,
@@ -487,27 +493,36 @@ fn compile_declared_graph(
 fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owners_and_endpoints() {
     use super::{
         Collected, FrameCounters, PassEndpoints, PassOwners, RENDERER_SYSTEM, SKY_SYSTEM,
-        TimingFrame, TimingRecords,
+        ScenePassContext, TimingFrame, TimingRecords,
     };
     use crate::contribution::{SceneContributions, SceneDrawStage};
 
     let ground_only = SceneContributions::new(vec![Box::new(StubContributor {
         system: Some("ground"),
         stages: vec![SceneDrawStage::Opaque],
+        secondary: false,
     })]);
     let fused_ground_and_plants = SceneContributions::new(vec![
         Box::new(StubContributor {
             system: Some("ground"),
             stages: vec![SceneDrawStage::Opaque],
+            secondary: false,
         }),
         Box::new(StubContributor {
             system: Some("plants"),
             stages: vec![SceneDrawStage::Opaque],
+            secondary: false,
         }),
     ]);
 
-    let graph1 = compile_declared_graph(&ground_only, 1);
-    let graph2 = compile_declared_graph(&fused_ground_and_plants, 1);
+    // With zero active synthetic instances and no inline sky, forward opaque carries ONLY the
+    // contributing systems (single-system ground, then fused ground + plants).
+    let no_synthetic = ScenePassContext {
+        has_synthetic_geometry: false,
+        has_inline_sky: false,
+    };
+    let graph1 = compile_declared_graph(&ground_only, 1, no_synthetic);
+    let graph2 = compile_declared_graph(&fused_ground_and_plants, 1, no_synthetic);
 
     // Real declaration path names and owners match what the timing feed records.
     let declared1: Vec<_> = graph1.pass_owners().collect();
@@ -517,12 +532,9 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
     assert_eq!(declared1[1].0, declared2[1].0);
     assert_eq!(declared1[2].0, declared2[2].0);
     assert_eq!(declared1[0].1, &PassOwners::system(SKY_SYSTEM));
-    assert_eq!(declared1[1].1, &PassOwners::of(["ground", RENDERER_SYSTEM]));
+    assert_eq!(declared1[1].1, &PassOwners::system("ground"));
     assert_eq!(declared1[2].1, &PassOwners::system(RENDERER_SYSTEM));
-    assert_eq!(
-        declared2[1].1,
-        &PassOwners::of(["ground", "plants", RENDERER_SYSTEM])
-    );
+    assert_eq!(declared2[1].1, &PassOwners::of(["ground", "plants"]));
 
     let mut names = PassNames::with_capacity(4);
     let mut collected = Collected::with_capacity(4);
@@ -608,7 +620,7 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
         sample1.pass_owners(),
         &[
             PassOwners::system(SKY_SYSTEM),
-            PassOwners::of(["ground", RENDERER_SYSTEM]),
+            PassOwners::system("ground"),
             PassOwners::system(RENDERER_SYSTEM),
         ]
     );
@@ -643,7 +655,7 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
         sample2.pass_owners(),
         &[
             PassOwners::system(SKY_SYSTEM),
-            PassOwners::of(["ground", "plants", RENDERER_SYSTEM]),
+            PassOwners::of(["ground", "plants"]),
             PassOwners::system(RENDERER_SYSTEM),
         ]
     );
@@ -696,13 +708,22 @@ fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot
         Box::new(StubContributor {
             system: Some("ground"),
             stages: vec![SceneDrawStage::Opaque],
+            secondary: false,
         }),
         Box::new(StubContributor {
             system: None,
             stages: vec![SceneDrawStage::Opaque],
+            secondary: false,
         }),
     ]);
-    let compiled = compile_declared_graph(&mixed, 1);
+    let compiled = compile_declared_graph(
+        &mixed,
+        1,
+        super::ScenePassContext {
+            has_synthetic_geometry: true,
+            has_inline_sky: true,
+        },
+    );
     let opaque_owners = compiled.pass_owners().nth(1).expect("opaque pass").1;
     assert!(
         opaque_owners.has_unknown(),
@@ -763,4 +784,172 @@ fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot
     assert_eq!(timings.try_collect(6), Err(TimingError::StaleGeneration));
     assert_eq!(timings.try_collect(7), Ok(None));
     assert!(timings.collected().is_none());
+}
+
+#[test]
+fn pass_ownership_fused_shadow_horizon_ambient_secondary_and_inline_sky_match_actual_participants()
+{
+    use super::{
+        ContributionOwners, FusedPassRole, PassOwners, RENDERER_SYSTEM, SKY_SYSTEM,
+        ScenePassContext,
+    };
+    use crate::contribution::{EffectGraph, SceneContributions, SceneDrawStage};
+    use crate::pass_key::{PassKey, SecondaryStage};
+
+    // Standard 3D contributors with default draw_stages() = [Opaque] still draw into shadow,
+    // horizon heights, ambient receiver and (when opted in) secondary views.
+    let fused = SceneContributions::new(vec![
+        Box::new(StubContributor {
+            system: Some("ground"),
+            stages: vec![SceneDrawStage::Opaque],
+            secondary: true,
+        }),
+        Box::new(StubContributor {
+            system: Some("plants"),
+            stages: vec![SceneDrawStage::Opaque],
+            secondary: true,
+        }),
+    ]);
+    let owners = ContributionOwners::of(&fused, &EffectGraph::default());
+    let no_synthetic_no_sky = ScenePassContext {
+        has_synthetic_geometry: false,
+        has_inline_sky: false,
+    };
+    let no_synthetic_with_sky = ScenePassContext {
+        has_synthetic_geometry: false,
+        has_inline_sky: true,
+    };
+    let with_synthetic_and_sky = ScenePassContext {
+        has_synthetic_geometry: true,
+        has_inline_sky: true,
+    };
+    let gp = PassOwners::of(["ground", "plants"]);
+    let gp_sky = PassOwners::of(["ground", "plants", SKY_SYSTEM]);
+    let gp_renderer = PassOwners::of(["ground", "plants", RENDERER_SYSTEM]);
+    let gp_renderer_sky = PassOwners::of(["ground", "plants", RENDERER_SYSTEM, SKY_SYSTEM]);
+
+    let default_declared = PassOwners::system(RENDERER_SYSTEM);
+
+    // Zero synthetic instances + no inline sky: every fused pass carries ONLY ground + plants.
+    for key in [
+        PassKey::Opaque,
+        PassKey::ShadowNear,
+        PassKey::ShadowFar,
+        PassKey::SunCascade(2),
+        PassKey::HorizonHeights,
+        PassKey::AmbientReceiver,
+        PassKey::Secondary {
+            view: 0,
+            stage: SecondaryStage::Opaque,
+        },
+        PassKey::Secondary {
+            view: 0,
+            stage: SecondaryStage::Sun(0),
+        },
+    ] {
+        assert_eq!(
+            owners.resolve(key, &default_declared, no_synthetic_no_sky),
+            gp,
+            "{key:?} must carry fused ground + plants without renderer"
+        );
+    }
+
+    // Inline atmosphere sky adds SKY_SYSTEM to Opaque alone, not shadow/ambient/secondary.
+    assert_eq!(
+        owners.resolve(PassKey::Opaque, &default_declared, no_synthetic_with_sky),
+        gp_sky
+    );
+    assert_eq!(
+        owners.resolve(
+            PassKey::ShadowNear,
+            &default_declared,
+            no_synthetic_with_sky
+        ),
+        gp
+    );
+    assert_eq!(
+        owners.resolve(
+            PassKey::HorizonHeights,
+            &default_declared,
+            no_synthetic_with_sky
+        ),
+        gp
+    );
+    assert_eq!(
+        owners.resolve(
+            PassKey::AmbientReceiver,
+            &default_declared,
+            no_synthetic_with_sky
+        ),
+        gp
+    );
+
+    // Active synthetic geometry + inline sky includes renderer on all fused passes and sky on Opaque.
+    assert_eq!(
+        owners.resolve(PassKey::Opaque, &default_declared, with_synthetic_and_sky),
+        gp_renderer_sky
+    );
+    assert_eq!(
+        owners.resolve(
+            PassKey::HorizonHeights,
+            &default_declared,
+            with_synthetic_and_sky
+        ),
+        gp_renderer
+    );
+    assert_eq!(
+        owners.resolve(
+            PassKey::AmbientReceiver,
+            &default_declared,
+            with_synthetic_and_sky
+        ),
+        gp_renderer
+    );
+
+    // Dynamic per-frame shadow resolution drops contributor when shadow_bounds() is None, and
+    // drops renderer when synthetic casters did not draw.
+    assert_eq!(
+        owners.resolve_fused(FusedPassRole::Shadow, true, false, false),
+        PassOwners::system(RENDERER_SYSTEM)
+    );
+    assert_eq!(
+        owners.resolve_fused(FusedPassRole::Shadow, false, false, true),
+        gp
+    );
+    assert_eq!(
+        owners.resolve_fused(FusedPassRole::Shadow, true, false, true),
+        gp_renderer
+    );
+
+    // A default-pass_owners contribution (like CookedAssets) marks ALL fused passes unknown so
+    // shadow, horizon-height and ambient-receiver draws never falsely report exclusive renderer.
+    let unknown_contrib = StubContributor {
+        system: None,
+        stages: vec![SceneDrawStage::Opaque],
+        secondary: true,
+    };
+    let unknown_owners = ContributionOwners::of(&unknown_contrib, &EffectGraph::default());
+    for key in [
+        PassKey::Opaque,
+        PassKey::ShadowNear,
+        PassKey::ShadowFar,
+        PassKey::SunCascade(2),
+        PassKey::HorizonHeights,
+        PassKey::AmbientReceiver,
+        PassKey::Secondary {
+            view: 0,
+            stage: SecondaryStage::Opaque,
+        },
+        PassKey::Secondary {
+            view: 0,
+            stage: SecondaryStage::Sun(0),
+        },
+    ] {
+        assert!(
+            unknown_owners
+                .resolve(key, &default_declared, with_synthetic_and_sky)
+                .has_unknown(),
+            "{key:?} with unknown contributor must be marked unknown"
+        );
+    }
 }

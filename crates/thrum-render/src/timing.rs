@@ -13,11 +13,11 @@ use std::{
 use crate::capabilities::DeviceCapabilities;
 
 mod owners;
-pub(crate) use owners::ContributionOwners;
 pub use owners::{
     ContributedPass, INTERFACE_SYSTEM, MAX_PASS_OWNERS, PassOwners, RENDERER_SYSTEM, SKY_SYSTEM,
     SPRITES_SYSTEM,
 };
+pub(crate) use owners::{ContributionOwners, FusedPassRole, ScenePassContext};
 mod query_sets;
 pub use query_sets::create_timestamp_query_set;
 #[cfg(all(
