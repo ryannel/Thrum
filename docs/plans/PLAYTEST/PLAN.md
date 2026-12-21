@@ -14,9 +14,8 @@ Before any work package, read [Mechanisms](DESIGN.md#mechanisms) and [the course
 - Assumption: a run that never reaches its goal is a result. Only a killed or timed-out worker is a failure of the run itself.
 - Assumption: the designer judges fun. A report gives numbers, their uncertainty and playable links.
 
-## WP1 A course with wind is flown many times with no window, in any order and on any number of workers, and each seed gives the same result
-
-Brief label P1. [The stock ship](../../../tools/thrum-cli/templates/2d/rules.rs.in) moves directly with input and stays as it is. The course is a new SDK game in the proving ground, `examples/helm-course`, with inertia, drag and the seeded gust, built with the SDK's play feature off for its workers. [Game tests](../../sdk/testing.md) show how a game is stepped with no window. `scripts/playtest_tree.py` is tracked because its check is a guard.
+## WP1 A course with wind is flown many times with no window, in any order and on any number of workers, and each seed gives the same result: done
+[review](../../../.orchestrate/evidence/PLAYTEST/WP1-review.md)
 
 ## WP2 Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed
 
@@ -26,11 +25,11 @@ that truncates at 1,000 trials. The smaller tests cover the calculations and the
 
 ## WP3 The failing seed opens in the playable game, the designer takes over before the failure, and the failure becomes a test
 
-Brief label P3. After `PLAYTEST` WP2, `PLAY-REVIEW` WP2.
+Brief label P3. `examples/helm-course` currently declares only `helm-course-worker` with `default = []`; give it a `play`-gated `src/main.rs` (`default-run = "helm-course"`) and a 2D screen view outside `src/rules.rs` (as `examples/skylark/src/screen.rs` does) so `thrum` and `thrum mcp` (`offscreen`) render the course without changing `rules_module!(crate::rules)`'s digest or bringing renderer, GPU, audio-device or network-host packages into its `--no-default-features` worker build. Add CLI and MCP entries only under `tools/thrum-cli/src/playtest/` through `GAME-SDK` WP119's command table without editing `tools/thrum-cli`'s shared parser or dispatch files, teach or list any new command, flag or MCP tool for `scripts/test_sdk_guides.py`, and run the playable take, marker, takeover, rule-mismatch and regression-export driver on an isolated scratch copy of `examples/helm-course` so the repository tree stays clean.
 
 ## WP4 Scripted, random and hesitant players find a missed jump and cut it to the shortest input that still fails
 
-Brief label P4. After `PLAYTEST` WP1.
+Brief label P4. Leave `examples/skylark` untouched because `GAME-SDK` owns it; build the headless 2D platformer fixture in `examples/ledge-course` with its `--no-default-features` worker binary and register it in `.config/architecture.toml`. Keep `crates/thrum-playtest` free of genre rules and world queries so scripted, random and hesitant players emit ordinary control inputs alone.
 
 ## WP5 A goal-directed walker maps what can be reached, what was tried and what is blocked
 

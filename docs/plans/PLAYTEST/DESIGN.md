@@ -30,8 +30,9 @@ which measures throughput. `DYNAMICS-3D`, whose workshop it stresses (WP9 here).
 its controls and read its world. A shared [setting](../GLOSSARY.md#setting) is world state a rule reads.
 Recordings replay. `SESSION` runs several seats.
 
-**Commissioned.** A new crate, `thrum-playtest`, with no GPU, audio-device or network-host dependency, a
-small course game in the proving ground, and this module's folder in the tool.
+**Commissioned.** A new crate, `thrum-playtest`, with no GPU, audio-device or network-host dependency,
+small proving-ground games (`examples/helm-course` and `examples/ledge-course`), and this module's
+folder in the tool.
 
 **Not built:**
 
@@ -112,13 +113,25 @@ for overshoot, giving +0.1 with a zero-width interval. D still counts in both ba
 ### 3. Opening a run (WP3)
 
 The report identifies each choice by the shared setting's name and value in the scenario. Opening a
-trial carries that value into the [take](../GLOSSARY.md#take) under the original build. Three values
-under one source revision require no separate [source variants](../GLOSSARY.md#variant).
+completed trial carries that name and value into the [take](../GLOSSARY.md#take) under the original
+build. Three values under one source revision require no separate [source variants](../GLOSSARY.md#variant).
 
-Any completed trial can be opened in the playable build through [a marker](../PLAY-REVIEW/DESIGN.md#2-a-marker-wp2):
-the digest is checked just before the failure, the designer takes control on a new branch of the run, and
-the original becomes a regression test in the game's own test folder. Rules that no longer match the trial
-are named, and nothing is replayed under them.
+Any completed trial from a sweep — whether one of the retained full traces (the median run, the worst
+failure in play, the farthest outlier) or a compact trial result reconstructed from its scenario — can
+be opened in the playable build through [a marker](../PLAY-REVIEW/DESIGN.md#2-a-marker-wp2). An
+infrastructure failure produced no outcome and is refused by name. Before replaying or stepping, the
+tool checks the trial's `rule_set` identity against the game's current rule-set identity; rules that no
+longer match the trial are refused with both rule-set identities named, and nothing is replayed under
+them.
+
+Opening a failing trial at a tick just before the failure verifies that the playable build's committed
+world digest matches the headless trial's digest at that tick. From that paused state the designer or
+agent applies ordinary controls on a new branch of play without altering the original trial result, its
+retained take or its marker. Turning the original failure into a regression case writes the reproducible
+scenario or SDK [recording](../../sdk/saves.md#record-a-run-and-replay-it) and a `#[test]` into the
+game's own `tests/` folder, with no second recording format: under the unfixed rules that test
+reproduces the failing run and fails the game's goal assertion, and once a fix makes that scenario meet
+the goal, the unmodified test passes `cargo test`.
 
 ### 4. Players (WP4 to WP8)
 
@@ -130,13 +143,66 @@ are named, and nothing is replayed under them.
 | Seats in a match | `SESSION`'s host | Spawn advantage, corrections and confirmed outcomes under delay, loss and reconnect |
 | Visual | Submitted images only | Whether a prompt or objective can be found by looking |
 
+#### Ordinary-control players, input reduction and checkpoint coverage (WP4)
+
+Scripted, random and hesitant players drive the game through ordinary controls alone and read no world
+state, collision or internal game data, keeping player-input exploration apart from privileged probes
+(WP5):
+
+- A **scripted player** delivers an authored sequence of timed control actions.
+- A **random player** draws control actions and durations over the game's declared control alphabet
+  from a deterministic stream keyed solely by the scenario and player seeds.
+- A **hesitant player** perturbs a base action plan or generates control inputs under explicit,
+  parameterized hesitation rules — such as reaction delay in ticks, shortened hold duration (early
+  release), and brief movement pauses before an action — keyed deterministically by seed. Because
+  random and hesitant runs are synthetic control models rather than human playtesters, every cohort and
+  coverage report labels their configured parameters explicitly as synthetic assumptions about
+  inexperienced play.
+
+When a trial satisfies a caller-supplied **failure predicate** that identifies a specific failure (such
+as missing a particular jump after clearing an earlier checkpoint, rather than any non-win), the
+**input reducer** first shortens `max_ticks` to the earliest tick at which that predicate holds, then
+runs delta debugging (`ddmin`) over the action events within a caller-supplied trial budget. Each
+candidate is run deterministically through the game's rules and kept only if the same failure predicate
+still holds. Reduction yields a sequence that reproduces that exact failure at its earliest failing tick
+(one tick earlier has not yet triggered it) and is 1-minimal on action events (deleting any single
+remaining event no longer triggers that failure, unless the trial budget ran out first, in which case
+the report marks budget exhaustion and retains the shortest verified failure found), alongside the
+reduction trials and ticks spent.
+
+For **checkpoint coverage**, the game declares its ordered or named checkpoints and reports in each
+completed trial's outcome which checkpoints were reached. The coverage report lists every declared
+checkpoint — including checkpoints reached by zero trials — with reached count, share of completed
+outcomes and drop-off before the next checkpoint, per player cohort and overall, keeping infrastructure
+failures separate from outcomes and recording requested trials, completed ticks and each synthetic
+cohort's labelled assumptions.
+
+#### The platformer course
+
+The second fixture is a 2D platformer in the proving ground, `examples/ledge-course`, built on the
+portable rules profile with horizontal run, gravity, variable jump height (early release cuts upward
+velocity), coyote time, ordered checkpoints across gaps, gap hazards that identify which jump was
+missed, and an upper checkpoint unreached by the baseline cohorts. A scripted run clears the main route
+to the finish; seeded random and hesitant runs reproduce a missed jump after the first checkpoint.
+All platformer rules, controls, checkpoints and failure predicates stay in `examples/ledge-course`,
+and its headless worker build links no renderer, GPU, audio-device or network-host package.
+
 ## Range and proof
 
 The course gives known answers: a no-wind run that settles, a gust that never does, and one deliberately
 impossible course. Determinism is proved by running the same scenarios in reverse order and on 1, 2 and 8
 workers. Direct game steps check a changed start and a changed plan independently. Synthetic outcomes
-check the paired statistics. A 2,100-trial sweep checks coverage and tick totals. Throughput is a
-record `BENCHMARKS` takes, with hardware, work per tick and worker count named, and no target.
+check the paired statistics. A 2,100-trial sweep checks coverage and tick totals. WP3 opens a
+non-default steering setting's median run, worst missed-goal failure and a compact-only completed trial
+in the playable build (`mac-metal` offscreen) on an isolated scratch copy of `examples/helm-course`,
+checks refusal of an infrastructure failure and of mismatched rule sets, verifies the pre-failure
+digest and branched takeover without mutating the original take or marker, and checks that the exported
+regression test in `tests/` fails before a fix and passes after one while `helm-course`'s headless
+worker tree stays clean. WP4 proves synthetic reducer and zero-visit checkpoint-coverage edge cases in
+`thrum-playtest`, 48-seed determinism across orders and 1, 2 and 8 workers on `examples/ledge-course`,
+earliest-tick and 1-minimal reduction of a noisy missed-jump trace, labelled inexperienced-play
+assumptions, and `ledge-course`'s headless worker dependency tree. Throughput is a record `BENCHMARKS`
+takes, with hardware, work per tick and worker count named, and no target.
 
 ## Interfaces
 
@@ -146,7 +212,9 @@ record `BENCHMARKS` takes, with hardware, work per tick and worker count named, 
 |---|---|---|
 | **Scenarios and trials** | A game's tests, agents through the tool, `BENCHMARKS` | Mechanism 1 |
 | **Sweep reports** | Agents, `PLAY-REVIEW` | Mechanism 2 |
-| **The course** | `PLAY-REVIEW`, `BENCHMARKS` | The fixture, with its tick 12 and its metrics |
+| **Playable trial opening and regression export** | Designers, agents, `PLAY-REVIEW` | Mechanism 3, through the crate and `tools/thrum-cli/src/playtest/` |
+| **Control players, input reduction and checkpoint coverage** | A game's tests, agents, WP5 | Mechanism 4 (WP4) |
+| **The course and the platformer course** | `PLAY-REVIEW`, `BENCHMARKS`, `PLAYTEST` | `examples/helm-course` (tick 12 and its metrics) and `examples/ledge-course` (checkpoints and missed jumps) |
 
 **Used.** `GAME-SDK`'s headless build, tests, settings, recordings and command table. `SIM-2D`'s seeded
 draws. `PLAY-REVIEW`'s takes and markers from WP3. `SESSION`, `NAVIGATION` and `DYNAMICS-3D` for later
