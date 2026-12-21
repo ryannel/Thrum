@@ -10,6 +10,10 @@ use thrum::{DrawnShape, DrawnShapeKind, TestGame, prelude::*};
 struct Walker;
 
 #[derive(Default, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "test switches for each draw_shapes case"
+)]
 struct Plan {
     all_shapes: bool,
     dashed_line: bool,
@@ -251,7 +255,7 @@ fn test_screen_reports_every_shape_kind_and_row_counts() -> Result {
     // Next picture with nothing drawn reports no shapes.
     set_plan(Plan::default());
     game.screen().picture(true)?;
-    assert!(game.screen().drawn_shapes().is_empty());
+    assert_eq!(game.screen().drawn_shapes(), []);
     Ok(())
 }
 
@@ -364,7 +368,7 @@ fn capacity_100_drops_101st_shape_whole_and_counts_it() -> Result {
     // the polyline whole (0 of its 5 rows drawn).
     set_plan(Plan::default());
     game.screen().picture(true)?;
-    assert!(game.screen().drawn_shapes().is_empty());
+    assert_eq!(game.screen().drawn_shapes(), []);
 
     set_plan(Plan {
         count_rects: 98,
