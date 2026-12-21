@@ -22,7 +22,6 @@ and `build` commands with the project settings below.
 - **Default host:** claude
 - **Review host:** claude
 - **Planner host:** claude
-- **Claude planner:** claude-fable-5-2 high  *(loop: owner, 10 Nov 2026)*
 - **Claude reviewer:** high  *(loop: owner, 10 Nov 2026; Opus 5.5; used only when a review is sent to Claude by hand)*
 - **Codex sandbox:** danger-full-access  *(owner, 14 Nov 2026: agents get full access; the Mac stays unlocked)*
 - **Writable roots:** ~/.cargo  *(loop)*
