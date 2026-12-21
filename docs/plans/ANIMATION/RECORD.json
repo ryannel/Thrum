@@ -3,30 +3,22 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/ANIMATION/design-review.md",
-    "commit": "2234fcd2052e5a8d4e410fa4016070f70cb8440c",
-    "hash": "74bbac0900e848a589f831cf4a2fd90d5516157cee7821ccf7efe56bc7faf449",
+    "commit": "a3be578cb6a614453536976d660d66d45cef1800",
+    "hash": "61f25908b6a8a0ca149f32d13317d70ad4c147a7c6562bd88641ce86997b362b",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.177.4",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 40759,
-      "cached": 272000,
-      "output": 1621,
+      "input": 0,
+      "cached": 9087970,
+      "output": 55926,
       "turns": 1
     },
-    "at": "2026-12-13T23:42:29Z",
-    "items_owed": [
-      "WP12",
-      "WP13",
-      "WP14"
-    ]
+    "at": "2026-12-21T11:48:11Z"
   },
   "work_packages": {
     "WP1": {
@@ -1022,6 +1014,34 @@
         "turns": 1
       },
       "at": "2026-12-13T13:19:48Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/ANIMATION/design-review-11.md",
+      "commit": "2234fcd2052e5a8d4e410fa4016070f70cb8440c",
+      "hash": "74bbac0900e848a589f831cf4a2fd90d5516157cee7821ccf7efe56bc7faf449",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 40759,
+        "cached": 272000,
+        "output": 1621,
+        "turns": 1
+      },
+      "at": "2026-12-13T23:42:29Z",
+      "items_owed": [
+        "WP12",
+        "WP13",
+        "WP14"
+      ]
     }
   ],
   "decisions": [
