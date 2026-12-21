@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/HOST/design-review.md",
-    "commit": "5065dabe286494553ec88fc33b8d6ac6f7992e7c",
-    "hash": "bf118f9b0051a31fda96e5562160cc9656cec73f29aa0c92b50dedf363eedc6e",
+    "commit": "e802eec2fbd7e3a62182d355d3a5a769030d9599",
+    "hash": "529f614ffdb14e5aa5d9ca6ffc97a3535bd0ea4397984e9102143d68457a4c05",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
-    "effort": "medium",
+    "host": "claude",
+    "model": "claude-opus-5-6",
+    "effort": "high",
     "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
+      "model": "claude-opus-5-6"
     },
-    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 41334,
-      "cached": 353669,
-      "output": 2348,
+      "input": 136591,
+      "cached": 924609,
+      "output": 12716,
+      "cost_usd": 1.53189,
       "turns": 1
     },
-    "at": "2026-12-20T18:17:21Z",
-    "items_owed": [
-      "WP7"
-    ]
+    "at": "2026-12-21T21:29:27Z"
   },
   "work_packages": {
     "WP1": {
@@ -867,7 +864,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/HOST/design-review.md",
+      "review": ".orchestrate/evidence/HOST/design-review-1.md",
       "commit": "e5377f7e75424fbf6bc672180c7f272344af52da",
       "hash": "71533c57abbca396e26b5cd5e56dfc6316a4210ed241379262193d347484b2b1",
       "by": "review",
@@ -889,6 +886,32 @@
       "at": "2026-11-14T23:30:01Z",
       "items_owed": [
         "WP6"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/HOST/design-review-1.md",
+      "commit": "5065dabe286494553ec88fc33b8d6ac6f7992e7c",
+      "hash": "bf118f9b0051a31fda96e5562160cc9656cec73f29aa0c92b50dedf363eedc6e",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 41334,
+        "cached": 353669,
+        "output": 2348,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:17:21Z",
+      "items_owed": [
+        "WP7"
       ]
     }
   ]
