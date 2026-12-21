@@ -1302,7 +1302,7 @@
     {
       "id": "WP16",
       "name": "A frame function draws a rectangle, a line, a dotted path, a disc and a ring with one call each, with clean edges, on the Mac and in Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Godot's draw_rect, draw_line, draw_polyline and draw_circle: one call for a shape, in the colour and width given, among the sprites of its layer. Each call does in submitted pixels what the design's mechanism 12 says, on both targets. The story game's ENGINE-FEEDBACK entry 15 and the systems game's entry 7 say what two makers drew by hand.",
       "items": [
         {
