@@ -1,4 +1,4 @@
-use serde_json::{Value, json};
+use serde_json::json;
 
 // Keep the argument shapes close to the actions that interpret them.
 type Field = (&'static str, &'static str, bool);
@@ -192,40 +192,52 @@ const TOOLS: &[Tool] = &[
     ),
 ];
 
-pub(super) fn contains(name: &str) -> bool {
-    TOOLS.iter().any(|(tool, _, _)| *tool == name)
-}
-
-pub(super) fn list() -> Vec<Value> {
-    TOOLS.iter().map(|(name, description, fields)| {
-        let properties: serde_json::Map<_, _> = fields.iter().map(|&(field, kind, _)| {
-            let property = match kind {
-                "" => json!({}),
-                "offsets" => json!({"type":"array","minItems":1,"maxItems":12,"uniqueItems":true,
-                    "items":{"type":"integer","minimum":0,"maximum":120}}),
-                "actions" => json!({"type":"array","maxItems":32,"items":{"type":"object",
-                    "required":["map","field","edit"],"additionalProperties":false,
-                    "properties":{
-                        "at":{"type":"integer","minimum":0,"maximum":119,"default":0},
-                        "seat":{"type":"integer","minimum":0,"default":0},
-                        "map":{"type":"string"},"field":{"type":"string"},
-                        "ticks":{"type":"integer","minimum":1,"maximum":120},
-                        "edit":{"type":"object","required":["kind"],"additionalProperties":false,
-                            "properties":{"kind":{"enum":["press","steer","hold","release"]},
-                                "x":{"type":"number"},"y":{"type":"number"}}}
-                    }}}),
-                "read" => json!({"type":"object","additionalProperties":false,
-                    "properties":{"resource":{"type":"string"},"entity":{"type":"string"},
-                        "components":{"type":"array","items":{"type":"string"}},
-                        "field":{"type":"array","items":{"type":"string"}}}}),
-                "array" => json!({"type":"array","items":{"type":"string"}}),
-                _ => json!({"type":kind}),
-            };
-            (field.to_owned(), property)
-        }).collect();
-        let required: Vec<_> = fields.iter().filter_map(|&(field, _, required)| required.then_some(field)).collect();
-        json!({"name": name, "description": description, "inputSchema": {
-            "type": "object", "properties": properties, "required": required, "additionalProperties": false
-        }})
-    }).collect()
+pub(crate) fn builtin_tools() -> Vec<(&'static str, crate::command_table::McpEntry)> {
+    TOOLS
+        .iter()
+        .map(|&(name, description, fields)| {
+            let properties: serde_json::Map<_, _> = fields
+                .iter()
+                .map(|&(field, kind, _)| {
+                    let property = match kind {
+                        "" => json!({}),
+                        "offsets" => json!({"type":"array","minItems":1,"maxItems":12,"uniqueItems":true,
+                            "items":{"type":"integer","minimum":0,"maximum":120}}),
+                        "actions" => json!({"type":"array","maxItems":32,"items":{"type":"object",
+                            "required":["map","field","edit"],"additionalProperties":false,
+                            "properties":{
+                                "at":{"type":"integer","minimum":0,"maximum":119,"default":0},
+                                "seat":{"type":"integer","minimum":0,"default":0},
+                                "map":{"type":"string"},"field":{"type":"string"},
+                                "ticks":{"type":"integer","minimum":1,"maximum":120},
+                                "edit":{"type":"object","required":["kind"],"additionalProperties":false,
+                                    "properties":{"kind":{"enum":["press","steer","hold","release"]},
+                                        "x":{"type":"number"},"y":{"type":"number"}}}
+                            }}}),
+                        "read" => json!({"type":"object","additionalProperties":false,
+                            "properties":{"resource":{"type":"string"},"entity":{"type":"string"},
+                                "components":{"type":"array","items":{"type":"string"}},
+                                "field":{"type":"array","items":{"type":"string"}}}}),
+                        "array" => json!({"type":"array","items":{"type":"string"}}),
+                        _ => json!({"type":kind}),
+                    };
+                    (field.to_owned(), property)
+                })
+                .collect();
+            let required: Vec<_> = fields
+                .iter()
+                .filter_map(|&(field, _, required)| required.then_some(field))
+                .collect();
+            let input_schema = json!({
+                "type": "object",
+                "properties": properties,
+                "required": required,
+                "additionalProperties": false
+            });
+            (
+                name,
+                crate::command_table::McpEntry::builtin(description, input_schema),
+            )
+        })
+        .collect()
 }

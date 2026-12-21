@@ -1953,3 +1953,8 @@
 
 - 2026-12-20 WP115.1. In an offscreen solo session each game tick gives the screen one tick of time. The SDK draws intervening ticks before their events can be lost and leaves the final tick to the host. A repeated picture has zero elapsed screen time. The agent chapter explains the difference from a window.
   - Verified at `58fbf0563` through the installed tool on offscreen Metal. Both ships and bursts covered ticks 286–300, then 287–301 with picture step 1, then 594–609 after resume and pause, within the one-tick tolerance. The repeated picture matched every pixel. The book guard and `./dev check` passed. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP115/README.md).
+
+- 2026-12-21 WP119.1. Unified `thrum` CLI subcommands and `thrum mcp` tools under one command table (`tools/thrum-cli/src/command_table.rs`).
+  - Added the four empty module folders (`src/review/commands.rs`, `src/playtest/commands.rs`, `src/bench/commands.rs`, `src/bake/commands.rs`, wired through `src/{review,playtest,bench,bake}.rs`) so `PLAY-REVIEW`, `PLAYTEST`, `BENCHMARKS` and `LIGHT-BAKING` add CLI commands and MCP tools by editing only files in their own folder.
+  - `thrum help`, `tools/list`, `surface()`, CLI flag validation, CLI dispatch, and MCP `tools/call` all read from the single table; duplicate names are refused at tool startup naming both owners.
+  - Verified: `command_table` (4 CPU tests) and `named_commands` (2 CPU tests) pass, `cargo clippy --locked --offline -p thrum-cli --all-targets -- -D warnings` passes, and `thrum help` (746 bytes) and `tools/list` (9,092 bytes) match pre-WP119 output byte for byte. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP119/README.md).

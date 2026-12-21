@@ -4,6 +4,7 @@ mod book;
 mod change_and_see;
 mod code_reload_recordings;
 mod code_reload_world;
+mod command_table;
 mod dev_changes;
 mod dev_cost;
 mod dev_fixture;

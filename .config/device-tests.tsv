@@ -4231,6 +4231,10 @@ thrum-cli::it	code_reload_world::missing_record_missing_map_and_changed_prefab_r
 thrum-cli::it	code_reload_world::non_first_scene_data_enum_and_scene_rename_fallback	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
 thrum-cli::it	code_reload_world::queued_choices_with_offers_and_all_players_bot_offer_reload	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
 thrum-cli::it	code_reload_world::three_phase_clock_continuation_phase_insertion_and_resume_scene	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	command_table::duplicate_entry_is_refused_at_startup_naming_both	cpu	workspace	tools/thrum-cli/tests/command_table.rs
+thrum-cli::it	command_table::four_module_folders_exist_and_give_empty_lists	cpu	workspace	tools/thrum-cli/tests/command_table.rs
+thrum-cli::it	command_table::help_and_tools_list_match_pre_wp119_byte_for_byte	cpu	workspace	tools/thrum-cli/tests/command_table.rs
+thrum-cli::it	command_table::module_in_its_own_folder_adds_cli_command_and_mcp_tool	cpu	workspace	tools/thrum-cli/tests/command_table.rs
 thrum-cli::it	export_guards::dev_feature_refused	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
 thrum-cli::it	export_guards::exported_game	cpu	workspace	tools/thrum-cli/tests/export_guards.rs
 thrum-cli::it	export_guards::failing_rules_check_refused	cpu	workspace	tools/thrum-cli/tests/export_guards.rs

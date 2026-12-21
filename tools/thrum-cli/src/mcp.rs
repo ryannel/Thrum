@@ -13,18 +13,15 @@ use serde_json::{Value, json};
 use crate::{
     ProcessEnvironment, Result,
     args::{GameCommand, Mode},
+    command_table::{CommandTable, McpContext, McpRun},
     launch::{self, AgentGame},
     prepared_game, source,
     tools_page::Bridge,
 };
 
 mod experiment;
+pub(crate) mod schemas;
 pub(super) mod trace;
-
-/// Each tool `tools/list` offers, with its input schema.
-pub(crate) fn tool_schemas() -> Vec<Value> {
-    schemas::list()
-}
 
 const PROTOCOL: &str = "2025-11-25";
 const POLL: Duration = Duration::from_millis(12);
@@ -69,10 +66,28 @@ fn attachment(game: &Path, input: &Value) -> Result<(String, Duration)> {
     }
 }
 
-pub(super) fn serve(game: &Path, environment: &ProcessEnvironment) -> Result<()> {
-    let mut session = Session::new(game, environment);
-    let mut input = io::stdin().lock();
-    let mut output = io::stdout().lock();
+pub(super) fn serve(
+    table: &CommandTable,
+    game: &Path,
+    environment: &ProcessEnvironment,
+) -> Result<()> {
+    serve_io(
+        table,
+        game,
+        environment,
+        io::stdin().lock(),
+        io::stdout().lock(),
+    )
+}
+
+pub(crate) fn serve_io(
+    table: &CommandTable,
+    game: &Path,
+    environment: &ProcessEnvironment,
+    mut input: impl BufRead,
+    mut output: impl Write,
+) -> Result<()> {
+    let mut session = Session::new(table, game, environment);
     loop {
         use io::Read as _;
         let mut data = Vec::new();
@@ -158,6 +173,7 @@ enum Connection {
 }
 
 struct Session<'a> {
+    table: &'a CommandTable,
     game: &'a Path,
     environment: &'a ProcessEnvironment,
     running: Option<Connection>,
@@ -172,8 +188,9 @@ struct Session<'a> {
 }
 
 impl<'a> Session<'a> {
-    fn new(game: &'a Path, environment: &'a ProcessEnvironment) -> Self {
+    fn new(table: &'a CommandTable, game: &'a Path, environment: &'a ProcessEnvironment) -> Self {
         Self {
+            table,
             game,
             environment,
             running: None,
@@ -206,19 +223,31 @@ impl<'a> Session<'a> {
                        "capabilities": {"tools": {}}})
             }
             "ping" => json!({}),
-            "tools/list" => json!({"tools": schemas::list()}),
+            "tools/list" => json!({"tools": self.table.mcp_tool_schemas()}),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
-                if !schemas::contains(name) {
+                let Some(tool) = self.table.find_mcp(name) else {
                     return Some(rpc_error(id, -32602, "Unknown Thrum tool"));
-                }
-                match self.call(
-                    name,
-                    params
-                        .get("arguments")
-                        .cloned()
-                        .unwrap_or_else(|| json!({})),
-                ) {
+                };
+                let arguments = params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
+                let outcome = match tool.run {
+                    McpRun::Builtin => self.call(name, arguments),
+                    McpRun::Module(handler) => {
+                        if arguments.is_object() {
+                            let context = McpContext {
+                                directory: self.game,
+                                environment: self.environment,
+                            };
+                            handler(&context, &arguments).map_err(Into::into)
+                        } else {
+                            Err("expected tool arguments as an object".into())
+                        }
+                    }
+                };
+                match outcome {
                     Ok(result) => tool_result(name, result),
                     Err(error) => json!({"isError": true,
                         "content": [{"type": "text", "text": error.to_string()}]}),
@@ -808,8 +837,6 @@ fn poll_attached(
     // Older owners do not park the request. Keep their client-side backoff.
     Ok((events, parsed["waited"] == true))
 }
-
-mod schemas;
 
 #[cfg(test)]
 mod tests {

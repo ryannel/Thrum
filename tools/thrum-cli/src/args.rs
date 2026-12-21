@@ -1,92 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum run --ios --join <invite link|code|ticket>\n       thrum check [--message-format text|json]\n       thrum export --mac|--web|--ios|--server [--out <folder>]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--costs] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp\n       thrum docs [<chapter>|--full]";
-
-/// Flags the proof and capture harnesses pass to `run`, `serve` and `shot`.
-const PROOF_FLAGS: [&str; 10] = [
-    "--proof-window",
-    "--capture-fixed",
-    "--capture-realtime",
-    "--capture-plan",
-    "--window-interface-proof",
-    "--window-witness",
-    "--window-pointer-proof",
-    "--shot-size",
-    "--shot-witness",
-    "--shot-density",
-];
-
-/// Every command of the installed tool and each flag it takes. The parser refuses a flag that is not
-/// listed for its command, so this table is the tool's whole command line, and the book's guard
-/// reads it.
-pub(crate) const COMMANDS: &[(&str, &[&str])] = &[
-    ("new", &["--template"]),
-    (
-        "run",
-        &[
-            "--mac",
-            "--web",
-            "--ios",
-            "--offscreen",
-            "--scene",
-            "--record",
-            "--replay",
-            "--replay-start",
-            "--host",
-            "--bind",
-            "--join",
-            "--slot-directory",
-            "--pad-script",
-            "--pad-trace",
-        ],
-    ),
-    (
-        "serve",
-        &["--port", "--bind", "--slot-directory", "--match-trace"],
-    ),
-    ("check", &["--message-format"]),
-    ("shot", &["--scene", "--record", "--replay"]),
-    ("export", &["--mac", "--web", "--ios", "--server", "--out"]),
-    (
-        "trace",
-        &[
-            "--live",
-            "--tick",
-            "--input",
-            "--pictures",
-            "--costs",
-            "--web",
-            "--width",
-            "--height",
-            "--message-format",
-        ],
-    ),
-    ("tools", &[]),
-    ("mcp", &[]),
-    ("docs", &["--full"]),
-    ("help", &[]),
-];
-
-/// The flags `command` accepts, `--help` included.
-pub(crate) fn flags(command: &str) -> Vec<&'static str> {
-    let proof = matches!(command, "run" | "serve" | "shot").then_some(PROOF_FLAGS.as_slice());
-    COMMANDS
-        .iter()
-        .filter(|(name, _)| *name == command)
-        .flat_map(|(_, flags)| flags.iter())
-        .chain(proof.into_iter().flatten())
-        .copied()
-        .chain(["--help"])
-        .collect()
-}
-
-fn listed(command: &str, option: &str) -> Result<(), String> {
-    let flag = option.split_once('=').map_or(option, |(flag, _)| flag);
-    if !flag.starts_with("--") || flag == "--help" || flags(command).contains(&flag) {
-        return Ok(());
-    }
-    Err(format!("unexpected argument {option}"))
-}
+use crate::command_table::{BuiltinCli, CliRun, CommandTable};
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -99,6 +13,7 @@ pub(crate) enum Action {
     New { folder: PathBuf, template: String },
     Game(GameCommand),
     Export(ExportCommand),
+    Module { name: String, args: Vec<String> },
 }
 
 /// What `thrum export` makes, and where.
@@ -163,10 +78,10 @@ fn docs(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
     }
 }
 
-fn export(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
+fn export(table: &CommandTable, mut input: impl Iterator<Item = String>) -> Result<Action, String> {
     let (mut target, mut out) = (None, None);
     while let Some(option) = input.next() {
-        listed("export", &option)?;
+        table.check_cli_flag("export", &option)?;
         let chosen = match option.as_str() {
             "--help" | "-h" => return Ok(Action::Help),
             "--mac" => ExportTarget::Mac,
@@ -227,7 +142,30 @@ fn shot_path(input: &mut impl Iterator<Item = String>, option: &str) -> Result<S
     Ok(std::path::absolute(&path).map_or(path, |path| path.to_string_lossy().into_owned()))
 }
 
+fn parse_module(
+    table: &CommandTable,
+    name: &str,
+    validate: Option<crate::command_table::ArgValidator>,
+    input: impl Iterator<Item = String>,
+) -> Result<Action, String> {
+    let args: Vec<String> = input.collect();
+    for option in &args {
+        if matches!(option.as_str(), "--help" | "-h") {
+            return Ok(Action::Help);
+        }
+        table.check_cli_flag(name, option)?;
+    }
+    if let Some(validate) = validate {
+        validate(&args)?;
+    }
+    Ok(Action::Module {
+        name: name.to_owned(),
+        args,
+    })
+}
+
 pub(crate) fn parse(
+    table: &CommandTable,
     input: impl IntoIterator<Item = String>,
     legacy: bool,
 ) -> Result<Action, String> {
@@ -237,57 +175,65 @@ pub(crate) fn parse(
     let mut command = "run";
     // The checkout's entry point exports too, so its tests link this worktree offline.
     if legacy && input.next_if(|first| first == "export").is_some() {
-        return export(input);
+        return export(table, input);
     }
     if !legacy {
         match input.next().as_deref() {
-            None | Some("--help" | "-h" | "help") => return Ok(Action::Help),
+            None | Some("--help" | "-h") => return Ok(Action::Help),
             Some("--version" | "-V") => return Ok(Action::Version),
-            Some("new") => return new(input),
-            Some("trace") => {
-                let args: Vec<String> = input.collect();
-                for option in &args {
-                    listed("trace", option)?;
+            Some(name) => {
+                let Some(cli) = table.find_cli(name) else {
+                    return Err(format!("unknown command {name}"));
+                };
+                match cli.run {
+                    CliRun::Builtin(BuiltinCli::Help) => return Ok(Action::Help),
+                    CliRun::Builtin(BuiltinCli::New) => return new(input),
+                    CliRun::Builtin(BuiltinCli::Trace) => {
+                        let args: Vec<String> = input.collect();
+                        for option in &args {
+                            table.check_cli_flag("trace", option)?;
+                        }
+                        return Ok(Action::Trace(args));
+                    }
+                    CliRun::Builtin(BuiltinCli::Docs) => return docs(input),
+                    CliRun::Builtin(BuiltinCli::Mcp) => {
+                        return match input.next().as_deref() {
+                            None => Ok(Action::Mcp),
+                            Some("--help" | "-h") => Ok(Action::Help),
+                            Some(other) => Err(format!("unexpected argument {other}")),
+                        };
+                    }
+                    CliRun::Builtin(BuiltinCli::Tools) => {
+                        return match input.next().as_deref() {
+                            None => Ok(Action::Tools),
+                            Some("--help" | "-h") => Ok(Action::Help),
+                            Some(other) => Err(format!("unexpected argument {other}")),
+                        };
+                    }
+                    CliRun::Builtin(BuiltinCli::Export) => return export(table, input),
+                    CliRun::Builtin(BuiltinCli::Run) => (),
+                    CliRun::Builtin(BuiltinCli::Serve) => {
+                        game.mode = Mode::Serve;
+                        command = "serve";
+                    }
+                    CliRun::Builtin(BuiltinCli::Check) => {
+                        game.mode = Mode::Check;
+                        command = "check";
+                    }
+                    CliRun::Builtin(BuiltinCli::Shot) => {
+                        game.mode = Mode::Shot;
+                        command = "shot";
+                        game.game_args
+                            .extend(["--thrum-shot".to_owned(), shot_path(&mut input, "shot")?]);
+                    }
+                    CliRun::Module(_) => return parse_module(table, name, cli.validate, input),
                 }
-                return Ok(Action::Trace(args));
             }
-            Some("docs") => return docs(input),
-            Some("mcp") => {
-                return match input.next().as_deref() {
-                    None => Ok(Action::Mcp),
-                    Some("--help" | "-h") => Ok(Action::Help),
-                    Some(other) => Err(format!("unexpected argument {other}")),
-                };
-            }
-            Some("tools") => {
-                return match input.next().as_deref() {
-                    None => Ok(Action::Tools),
-                    Some("--help" | "-h") => Ok(Action::Help),
-                    Some(other) => Err(format!("unexpected argument {other}")),
-                };
-            }
-            Some("export") => return export(input),
-            Some("run") => (),
-            Some("serve") => {
-                game.mode = Mode::Serve;
-                command = "serve";
-            }
-            Some("check") => {
-                game.mode = Mode::Check;
-                command = "check";
-            }
-            Some("shot") => {
-                game.mode = Mode::Shot;
-                command = "shot";
-                game.game_args
-                    .extend(["--thrum-shot".to_owned(), shot_path(&mut input, "shot")?]);
-            }
-            Some(other) => return Err(format!("unknown command {other}")),
         }
     }
     while let Some(option) = input.next() {
         if !legacy {
-            listed(command, &option)?;
+            table.check_cli_flag(command, &option)?;
         }
         let (flag, attached) = option
             .split_once('=')

@@ -197,7 +197,7 @@ impl Session<'_> {
             }
             _ => None,
         };
-        let mut replay = Session::new(self.game, self.environment);
+        let mut replay = Session::new(self.table, self.game, self.environment);
         let started = replay.start_game(
             &json!({"target":target,"width":width,"height":height}),
             Some(&path),
@@ -330,13 +330,14 @@ pub(crate) fn option_refusal(args: &[String]) -> Option<String> {
 }
 
 pub(crate) fn cli(
+    table: &crate::command_table::CommandTable,
     game: &Path,
     env: &ProcessEnvironment,
     args: &[String],
     as_json: bool,
 ) -> Result<()> {
     let (result, pictures) = match options(args) {
-        Ok((query, pictures)) => (Session::new(game, env).query_trace(&query), pictures),
+        Ok((query, pictures)) => (Session::new(table, game, env).query_trace(&query), pictures),
         Err(error) => (error, None),
     };
     if result.get("error").is_some() {
