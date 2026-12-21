@@ -2502,7 +2502,7 @@
     {
       "id": "WP115",
       "name": "A picture taken through thrum mcp after paused steps shows what a player would see at that tick, with every lasting sprite and burst played out",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Unity's Time.captureFramerate and Godot's --fixed-fps: a run with no display gives each frame the time of its step, so a capture shows what a player would see. The swarm game's ENGINE-FEEDBACK E15 says what was met: a picture of a siege covered in bursts no player ever sees together.",
       "items": [
         {
