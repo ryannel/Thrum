@@ -659,7 +659,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator (DEFORMABLES WP1): In Progress · [plan](DEFORMABLES/PLAN.md) · [latest review](../../.orchestrate/evidence/DEFORMABLES/WP1-review.md)
 - A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits (LIGHT-BAKING WP1): Not Started · [plan](LIGHT-BAKING/PLAN.md)
 - Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed (PLAYTEST WP2): Not Started · [plan](PLAYTEST/PLAN.md)
-- The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset (BENCHMARKS WP1): Ready for Review · [plan](BENCHMARKS/PLAN.md)
+- The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset (BENCHMARKS WP1): In Progress · [plan](BENCHMARKS/PLAN.md) · [latest review](../../.orchestrate/evidence/BENCHMARKS/WP1-review.md)
 
 ### Recently done
 
@@ -833,4 +833,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 57 | LIGHT-BAKING | An agent bakes the lighting that does not change, apart from the game, and nothing a person does waits for it | CONTENT-LOOP WP12 to start; CONTENT-LOOP WP26 and RAY-TRACING WP11 for lightmaps; GAME-SDK WP119 for its commands | WP1 of 6 · Not Started |
 | 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course | Waiting: On Dependency, GAME-SDK:WP119 |
 | 59 | PLAYTEST | A game is played thousands of times with no window, variants are compared on the same seeds, and any result opens in the playable game | Nothing to start; PLAY-REVIEW WP2 to open a run | WP2 of 9 · Not Started |
-| 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared | Nothing to start; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, PLAYTEST WP9 and SESSION WP11 for WP8 | WP1 of 8 · Ready for Review |
+| 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared | Nothing to start; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, PLAYTEST WP9 and SESSION WP11 for WP8 | WP1 of 8 · In Progress |
