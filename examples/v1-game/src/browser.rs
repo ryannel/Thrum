@@ -60,9 +60,11 @@ use std::{
 use thrum_app::web::SAMPLES;
 use thrum_app::web::{ControlTiming, PageGame, PageRuntime};
 use thrum_asset::{BrowserFetch, DevClient};
-use thrum_asset_gpu::{CookedSource, CookedStats, RemoteFeed};
+use thrum_asset_gpu::{CookedSource, CookedStats, MaterialReload, RemoteFeed};
+#[cfg(any(feature = "proving", feature = "dev-material"))]
+use thrum_asset_gpu::MaterialOutcome;
 #[cfg(feature = "dev-material")]
-use thrum_asset_gpu::{MaterialHook, MaterialOutcome, MaterialReload};
+use thrum_asset_gpu::MaterialHook;
 #[cfg(feature = "proving")]
 use thrum_render::capabilities::{DeviceProfile, DeviceRecipe, DeviceRestriction, OpenedDevice};
 use wasm_bindgen::prelude::*;
@@ -158,7 +160,7 @@ pub struct BrowserGame {
     wildlife: Option<u32>,
     vegetation_water: Option<Arc<Mutex<thrum_water::WaterReport>>>,
     vegetation_wind: Option<thrum_asset_gpu::FoliageWind>,
-    vegetation_material: Option<thrum_asset_gpu::MaterialReload>,
+    vegetation_material: Option<MaterialReload>,
     vegetation_material_preload: RefCell<Option<serde_json::Value>>,
     #[cfg(feature = "proving")]
     content_preview: Option<crate::content_preview::PreviewRecord>,
@@ -1348,7 +1350,7 @@ impl BrowserGame {
         let mut wp2_water: Option<(thrum_water::Water, Arc<Mutex<thrum_water::WaterReport>>)> =
             None;
         let mut wp2_wind: Option<thrum_asset_gpu::FoliageWind> = None;
-        let mut wp2_material: Option<thrum_asset_gpu::MaterialReload> = None;
+        let mut wp2_material: Option<MaterialReload> = None;
         #[cfg(feature = "proving")]
         let (camera, assets) = if let Some(path) = &vegetation_path {
             if crate::vegetation::ridge::is_wp2_mode(path) {
@@ -1775,7 +1777,7 @@ impl BrowserGame {
         if let Some(reload) = &self.vegetation_material {
             for outcome in reload.take_outcomes() {
                 match outcome {
-                    thrum_asset_gpu::MaterialOutcome::Promoted { name, timing, .. } => {
+                    MaterialOutcome::Promoted { name, timing, .. } => {
                         *self.vegetation_material_preload.borrow_mut() = Some(serde_json::json!({
                             "accepted": name,
                             "call_ms": timing.call.as_secs_f64() * 1e3,
@@ -1784,8 +1786,8 @@ impl BrowserGame {
                             "drawn_ms": timing.drawn.as_secs_f64() * 1e3,
                         }));
                     }
-                    thrum_asset_gpu::MaterialOutcome::Rejected { diagnostics, .. }
-                    | thrum_asset_gpu::MaterialOutcome::Dropped { diagnostics, .. } => {
+                    MaterialOutcome::Rejected { diagnostics, .. }
+                    | MaterialOutcome::Dropped { diagnostics, .. } => {
                         let msg = diagnostics
                             .into_iter()
                             .map(|d| d.to_string())
