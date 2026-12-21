@@ -258,6 +258,32 @@ impl CommandEntry {
             mcp: Some(mcp),
         }
     }
+
+    /// The entry's registered command or MCP tool name.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// Usage lines contributed to `thrum help` by this entry, if it defines a CLI command.
+    #[must_use]
+    pub fn cli_help_lines(&self) -> Vec<&'static str> {
+        self.cli
+            .as_ref()
+            .map(|cli| cli.help.iter().map(|line| line.text).collect())
+            .unwrap_or_default()
+    }
+
+    /// The `tools/list` schema entry contributed by this entry, if it defines an MCP tool.
+    #[must_use]
+    pub fn mcp_tool_schema(&self) -> Option<Value> {
+        let mcp = self.mcp.as_ref()?;
+        Some(json!({
+            "name": self.name,
+            "description": mcp.description,
+            "inputSchema": mcp.input_schema,
+        }))
+    }
 }
 
 type ModuleEntriesFn = fn() -> Vec<CommandEntry>;
@@ -277,6 +303,15 @@ pub struct CommandTable {
 }
 
 impl CommandTable {
+    /// Build the command table containing only the built-in (`core`) entries.
+    ///
+    /// # Errors
+    /// Returns [`CommandTableError`] if any two built-in entries share a name or an entry defines
+    /// neither a CLI command nor an MCP tool.
+    pub fn builtin_table() -> Result<Self, CommandTableError> {
+        Self::from_sources([("core", builtin_entries())])
+    }
+
     /// Build the default command table from built-in entries and the four module folders.
     ///
     /// # Errors
@@ -418,6 +453,15 @@ impl CommandTable {
         }
         Err(format!("unexpected argument {option}"))
     }
+}
+
+/// Report the four module folders wired into the default table and their contributed entries.
+#[doc(hidden)]
+pub fn module_folder_entries() -> Vec<(&'static str, Vec<CommandEntry>)> {
+    MODULE_FOLDERS
+        .iter()
+        .map(|&(name, load)| (name, load()))
+        .collect()
 }
 
 /// Report the four module folders wired into the default table and how many entries each gives.

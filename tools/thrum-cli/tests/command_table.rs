@@ -1,4 +1,4 @@
-//! CPU guards for the unified command table (`GAME-SDK` WP119).
+//! CPU guards for the unified command table.
 
 mod sample_module;
 
@@ -14,8 +14,8 @@ use thrum_cli::{
     command_table::{CliEntry, CommandEntry, CommandTable, CommandTableError, McpEntry},
 };
 
-/// Exact `thrum help` output before WP119 (from `args::USAGE` + trailing newline).
-const PRE_WP119_HELP: &str = "\
+/// Exact built-in `thrum help` output (`core` entries + trailing newline).
+const BUILTIN_HELP: &str = "\
 usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]
        thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]
        thrum run --offscreen [--scene <name>]
@@ -31,8 +31,8 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]
        thrum docs [<chapter>|--full]
 ";
 
-/// Exact `tools/list` JSON-RPC response line produced by `thrum mcp` before WP119.
-const PRE_WP119_TOOLS_LIST: &str = include_str!("command_table/pre_wp119_tools_list.json");
+/// Exact built-in `tools/list` JSON-RPC response line (`core` MCP tools).
+const BUILTIN_TOOLS_LIST: &str = include_str!("command_table/builtin_tools_list.json");
 
 fn run_mcp_session(
     table: Result<CommandTable, CommandTableError>,
@@ -52,10 +52,81 @@ fn run_mcp_session(
     Ok(text.lines().map(ToOwned::to_owned).collect())
 }
 
+fn expected_default_help(module_entries: &[(&str, Vec<CommandEntry>)]) -> String {
+    let mut expected = BUILTIN_HELP.trim_end_matches('\n').to_owned();
+    for (_, entries) in module_entries {
+        for entry in entries {
+            for line in entry.cli_help_lines() {
+                expected.push_str("\n       ");
+                expected.push_str(line);
+            }
+        }
+    }
+    expected.push('\n');
+    expected
+}
+
+fn expected_default_tools_list(module_entries: &[(&str, Vec<CommandEntry>)]) -> String {
+    let extra_tools: Vec<Value> = module_entries
+        .iter()
+        .flat_map(|(_, entries)| entries.iter().filter_map(CommandEntry::mcp_tool_schema))
+        .collect();
+    if extra_tools.is_empty() {
+        return BUILTIN_TOOLS_LIST.to_owned();
+    }
+    let mut response: Value =
+        serde_json::from_str(BUILTIN_TOOLS_LIST).expect("valid built-in tools/list json");
+    response["result"]["tools"]
+        .as_array_mut()
+        .expect("tools array")
+        .extend(extra_tools);
+    format!("{response}\n")
+}
+
 #[test]
-fn help_and_tools_list_match_pre_wp119_byte_for_byte() {
-    // 1. In-process `thrum help` from the default command table.
+fn help_and_tools_list_come_from_the_command_table() {
     let env = ProcessEnvironment::default();
+
+    // 1. The built-in (`core`-only) command table reproduces the built-in `help` and `tools/list`
+    //    outputs byte for byte.
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let code = thrum_cli::entry_with_table(
+        CommandTable::builtin_table(),
+        ["help".to_owned()],
+        None,
+        &env,
+        &mut stdout,
+        &mut stderr,
+    );
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(stderr.as_slice(), b"");
+    assert_eq!(
+        stdout.as_slice(),
+        BUILTIN_HELP.as_bytes(),
+        "built-in thrum help differed from baseline"
+    );
+
+    let builtin_lines = run_mcp_session(
+        CommandTable::builtin_table(),
+        &[json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})],
+    )
+    .expect("serve built-in tools/list");
+    assert_eq!(builtin_lines.len(), 1);
+    assert_eq!(
+        builtin_lines[0].as_bytes(),
+        BUILTIN_TOOLS_LIST.trim_end_matches('\n').as_bytes(),
+        "built-in tools/list differed from baseline"
+    );
+
+    // 2. The default table and compiled `thrum` binary equal the built-in baseline plus any
+    //    entries contributed by the four module folders (so they equal the baseline byte for byte
+    //    while the four folders are empty, and keep passing without touching this test once any
+    //    module adds commands or MCP tools in its own folder).
+    let module_entries = thrum_cli::command_table::module_folder_entries();
+    let expected_help = expected_default_help(&module_entries);
+    let expected_tools = expected_default_tools_list(&module_entries);
+
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
     let code = thrum_cli::entry_with_table(
@@ -67,41 +138,34 @@ fn help_and_tools_list_match_pre_wp119_byte_for_byte() {
         &mut stderr,
     );
     assert_eq!(code, ExitCode::SUCCESS);
-    assert!(
-        stderr.is_empty(),
-        "unexpected stderr: {:?}",
-        String::from_utf8_lossy(&stderr)
-    );
+    assert_eq!(stderr.as_slice(), b"");
     assert_eq!(
         stdout.as_slice(),
-        PRE_WP119_HELP.as_bytes(),
-        "thrum help differed from pre-WP119 output"
+        expected_help.as_bytes(),
+        "default command table help did not equal built-in + module entries"
     );
 
-    // 2. Real `thrum help` binary output matches byte for byte.
     let bin = env!("CARGO_BIN_EXE_thrum");
     let output = Command::new(bin)
         .arg("help")
         .output()
         .expect("run thrum help");
     assert!(output.status.success(), "thrum help failed: {output:?}");
-    assert_eq!(output.stdout.as_slice(), PRE_WP119_HELP.as_bytes());
+    assert_eq!(output.stdout.as_slice(), expected_help.as_bytes());
     assert_eq!(output.stderr.as_slice(), b"");
 
-    // 3. In-process `tools/list` from the default command table matches byte for byte.
-    let lines = run_mcp_session(
+    let default_lines = run_mcp_session(
         CommandTable::default_table(),
         &[json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})],
     )
-    .expect("serve tools/list");
-    assert_eq!(lines.len(), 1);
+    .expect("serve default tools/list");
+    assert_eq!(default_lines.len(), 1);
     assert_eq!(
-        lines[0].as_bytes(),
-        PRE_WP119_TOOLS_LIST.trim_end_matches('\n').as_bytes(),
-        "tools/list differed from pre-WP119 output"
+        default_lines[0].as_bytes(),
+        expected_tools.trim_end_matches('\n').as_bytes(),
+        "default tools/list did not equal built-in + module entries"
     );
 
-    // 4. Real `thrum mcp` binary `tools/list` matches byte for byte.
     let mut child = Command::new(bin)
         .arg("mcp")
         .stdin(Stdio::piped())
@@ -122,17 +186,17 @@ fn help_and_tools_list_match_pre_wp119_byte_for_byte() {
     let output = child.wait_with_output().expect("wait thrum mcp");
     assert!(output.status.success(), "thrum mcp failed: {output:?}");
     assert_eq!(output.stderr.as_slice(), b"");
-    assert_eq!(output.stdout.as_slice(), PRE_WP119_TOOLS_LIST.as_bytes());
+    assert_eq!(output.stdout.as_slice(), expected_tools.as_bytes());
 }
 
 #[test]
-fn four_module_folders_exist_and_give_empty_lists() {
-    assert_eq!(
-        thrum_cli::command_table::module_folder_counts(),
-        vec![("review", 0), ("playtest", 0), ("bench", 0), ("bake", 0)]
-    );
+fn four_module_folders_are_wired_into_the_table() {
+    let folders = thrum_cli::command_table::module_folder_entries();
+    let names: Vec<&str> = folders.iter().map(|&(name, _)| name).collect();
+    assert_eq!(names, vec!["review", "playtest", "bench", "bake"]);
+
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for folder in ["review", "playtest", "bench", "bake"] {
+    for folder in names {
         let dir = src.join(folder);
         assert!(dir.is_dir(), "missing module folder {}", dir.display());
         let entry_file = dir.join("commands.rs");
@@ -141,6 +205,33 @@ fn four_module_folders_exist_and_give_empty_lists() {
             "missing module entry file {}",
             entry_file.display()
         );
+    }
+
+    // The default table assembles cleanly with whatever entries those four folders return, and
+    // exposes every CLI and MCP entry they contribute.
+    let table = CommandTable::default_table().expect("default command table validates");
+    let help = table.help();
+    let mcp_schemas = table.mcp_tool_schemas();
+    let mcp_names: Vec<&str> = mcp_schemas
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    for (folder, entries) in &folders {
+        for entry in entries {
+            for line in entry.cli_help_lines() {
+                assert!(
+                    help.contains(line),
+                    "module `{folder}` CLI help line missing from default table: {line}"
+                );
+            }
+            if entry.mcp_tool_schema().is_some() {
+                assert!(
+                    mcp_names.contains(&entry.name()),
+                    "module `{folder}` MCP tool `{}` missing from default table",
+                    entry.name()
+                );
+            }
+        }
     }
 }
 
@@ -164,7 +255,7 @@ fn module_in_its_own_folder_adds_cli_command_and_mcp_tool() {
     assert_eq!(code, ExitCode::SUCCESS);
     assert_eq!(stderr.as_slice(), b"");
     let help = String::from_utf8(stdout).expect("utf-8 help");
-    assert!(help.starts_with(PRE_WP119_HELP.trim_end_matches('\n')));
+    assert!(help.starts_with(BUILTIN_HELP.trim_end_matches('\n')));
     assert!(
         help.contains("       thrum sample-echo [--tag <label>] [--exit <code>] <words...>"),
         "help missing sample-echo:\n{help}"

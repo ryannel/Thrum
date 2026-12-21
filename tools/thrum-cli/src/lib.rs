@@ -11,6 +11,7 @@ mod bake;
 mod bench;
 mod book;
 mod catalog;
+#[doc(hidden)]
 pub mod command_table;
 pub mod dev_link;
 mod export;

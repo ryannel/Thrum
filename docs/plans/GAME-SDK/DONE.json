@@ -2532,8 +2532,8 @@
           "check": "rg -q 'mod command_table;' tools/thrum-cli/tests/it.rs && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^(command_table|named_commands)::/)' --no-tests=fail",
           "ask": "Could PLAY-REVIEW, PLAYTEST, BENCHMARKS and LIGHT-BAKING each add a command and an MCP tool by editing only files in their own folder? Does any existing command or MCP tool behave differently?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP119/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP119-review.md"
         }
