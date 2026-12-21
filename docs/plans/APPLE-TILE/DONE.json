@@ -679,7 +679,7 @@
     {
       "id": "WP20",
       "name": "A capture can keep the depth and code of the surface that won the forward draw",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "APPLE-PRESENTATION:WP2",
         "CULLING:WP3"
@@ -691,10 +691,10 @@
           "statement": "For Apple Tile and Portable the compiled graph keeps forward depth through the requested copy and existing readers. A discardable day switches to stored depth for the read. A sampled night keeps its readers. Depth alone adds no colour output. Identity loads the original three colours and depth and clears only the code. No request and colour alone preserve the original passes, usages and transient eligibility. Guard: CPU graph cases for both recipes.",
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/forward_observation_graph/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/APPLE-TILE/WP20/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md"
         },
         {
           "id": "WP20.2",
@@ -703,8 +703,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP20/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md"
         },
         {
           "id": "WP20.3",
@@ -713,14 +713,31 @@
           "lock": "gpu",
           "ask": "Trace an admitted draw and a refused one through graph compilation and recording. Does each contributor draw once in its original order, with the original bindings, coverage and depth test? Do the copies and later readers use the same stored depth under one coordinator submission, with transient day depth still available to the ordinary path?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/APPLE-TILE/WP20/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Identity graph compilation rejects post-opaque writers and the CPU guard skips scene_graph",
+          "item": "WP20.1",
+          "repeat": false
+        },
+        {
+          "name": "Observed recording fails with GraphPassMismatch under occlusion culling and Apple Tile MetalFX",
+          "item": "WP20.3",
+          "repeat": false
+        },
+        {
+          "name": "Metal guard omits WP3 coverage, forward bindings, disabled attachment count and unselected day draw",
+          "item": "WP20.3",
+          "repeat": false
+        }
+      ]
     }
   ]
 }

@@ -1238,7 +1238,49 @@
     },
     "WP20": {
       "definitions": "1f1068f288f1663198a2f2116b7fa171550c8cc0692e8c804038967acf3c2a15",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "c77ae98cb708d415f4d03a105d30c6be8c7ea458",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP20-review.md",
+          "items": {
+            "WP20.1": "fail",
+            "WP20.2": "pass",
+            "WP20.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Identity graph compilation rejects post-opaque writers and the CPU guard skips scene_graph",
+              "item": "WP20.1",
+              "repeat": false
+            },
+            {
+              "name": "Observed recording fails with GraphPassMismatch under occlusion culling and Apple Tile MetalFX",
+              "item": "WP20.3",
+              "repeat": false
+            },
+            {
+              "name": "Metal guard omits WP3 coverage, forward bindings, disabled attachment count and unselected day draw",
+              "item": "WP20.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails (`WP20.1` and `WP20.3` fail; `WP20.2` passes). Although admission, nested contribution list forwarding, and the basic `Direct`-culling Metal fixture work (`WP20.2`), the production scene graph compiler rejects `DepthAndIdentity` with `GraphError::AmbiguousProducer` whenever any post-opaque render contributor (`after_opaque`) or `early_stars` pass is present\u2014escaped because `WP20.1`'s CPU guard builds a hand-written toy graph instead of exercising `scene_graph.rs`. During recording (`WP20.3`), observed frames also fail with `RenderError::GraphPassMismatch` under `CullMode::Occlusion` (`encode_depth_prepass` still checks `target.ids.prepass_depth` instead of `graph_ids.prepass_depth`) and under Apple Tile MetalFX reconstruction or any native provider/interface (`encode_with_forward_observation` hardcodes `native: None`, `segments: None`, `interface: None`, while `encode_contributed` and `encode_surface` hardcode `observation: None`), and the Metal guard omits `CULLING` WP3 `@builtin(sample_mask)` coverage, forward bind-group validation, a real disabled texture-creation count, and an unselected day draw on the armed target.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 27369227,
+            "output": 156398,
+            "turns": 1
+          },
+          "at": "2026-12-21T15:03:38Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module T2-CAPTURE, up to WP6: write their items in its done-when file. Its plan names the",
