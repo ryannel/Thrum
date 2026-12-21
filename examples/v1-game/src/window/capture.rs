@@ -949,7 +949,7 @@ fn settle_vegetation_capture(driver: &mut Offscreen<HostedGame<WindowGame>>) -> 
                 for outcome in reload.take_outcomes() {
                     match outcome {
                         thrum_asset_gpu::MaterialOutcome::Promoted { name, timing, .. } => {
-                            if let Ok(dir) = std::env::var("THRUM_CAPTURE_RUNTIME") {
+                            if let Ok(dir) = crate::content::launch_value("THRUM_CAPTURE_RUNTIME") {
                                 let record = json!({
                                     "accepted": name,
                                     "call_ms": timing.call.as_secs_f64() * 1e3,
