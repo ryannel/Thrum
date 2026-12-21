@@ -32,7 +32,29 @@
         "task": "The design review of DEFORMABLES at .orchestrate/evidence/DEFORMABLES/design-review.md asked for changes, with its 3 Mus",
         "at": "2026-12-20T19:06:12Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "9653fd3025d17523b88b365f5c58b282e4a32ea3",
+        "checked": "9653fd3025d17523b88b365f5c58b282e4a32ea3",
+        "at": "2026-12-21T17:52:58Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 12051768,
+          "output": 119328,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 12051768,
+          "output": 119328,
+          "turns": 4
+        }
+      }
     },
     "WP2": {
       "definitions": "c95fb87d5fe6bc72d19f95903a3568f888706a076854e09dc90e4e7bdddd048e",

@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "SIM-3D:WP3"
       ],
