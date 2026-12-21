@@ -1764,7 +1764,7 @@
         {
           "verdict": "fail",
           "commit": "0b7723ff80593fd7016dc8d117fd042eafeb03f6",
-          "review": ".orchestrate/evidence/RENDER-2D/WP15-review.md",
+          "review": ".orchestrate/evidence/RENDER-2D/WP15-review-1.md",
           "items": {
             "WP15.1": "fail",
             "WP15.2": "fail",
@@ -1803,6 +1803,30 @@
             "turns": 1
           },
           "at": "2026-12-20T16:59:56Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "6293882b5d9b0b8d3d0b993d394f5009ebd4d707",
+          "review": ".orchestrate/evidence/RENDER-2D/WP15-review.md",
+          "items": {
+            "WP15.1": "pass",
+            "WP15.2": "pass",
+            "WP15.3": "pass"
+          },
+          "summary": "WP15 passes. All three Must Fix findings from the first review are resolved: `ShaderInput::new` is removed so games consume typed `ShaderInput<T>` constants from the generated `art` catalog and fail compilation on misspelt or mistyped fields, hooks that own `thrum` compose byte-for-byte as before, and each prepared shader allocates and uploads only the uniform bindings it requests. Independent compiler, doctest, guide, offscreen Metal and hardware Chrome WebGPU runs built from this checkout (`6293882b5d9b`, builder work `717a28f96ae6`) verified every item, `ask` and zero-unit live reload.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 25648546,
+            "output": 116847,
+            "turns": 1
+          },
+          "at": "2026-12-21T12:25:11Z"
         }
       ],
       "authorised": {
@@ -1836,6 +1860,13 @@
           "output": 33927,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "6293882b5d9b0b8d3d0b993d394f5009ebd4d707",
+        "review": ".orchestrate/evidence/RENDER-2D/WP15-review.md",
+        "checked": "717a28f96ae6a1c64111a7c7d39d96a2003e1e52",
+        "at": "2026-12-21T12:25:11Z"
       }
     },
     "WP16": {
