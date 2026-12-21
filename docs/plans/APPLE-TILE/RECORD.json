@@ -1175,7 +1175,31 @@
     },
     "WP19": {
       "definitions": "a8e071f5f4f1bd2ef04e808eef4fd9f710988895a0201e25b83853678924aa36",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "c701a9fa962a72635d5b1f4757e2d30425c9d538",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP19-review.md",
+          "items": {
+            "WP19.1": "pass",
+            "WP19.2": "pass"
+          },
+          "summary": "WP19 passes both items. Independent tree verification of the two scratch builds on `78180c886` confirms that reversing `2a54df887` and `33d0b7320`'s `crates/thrum-render/src` changes reproduced all five pre-WP19 exact baseline sets under `verify --full`, while reversing `2a54df887` alone matched `78180c886` byte for byte across all 42 native comparisons and all 1,924 Chrome frames. Only the 15 moved native fixtures and four moved Chrome manifests were replaced\u2014preserving every sample identity and all eight exposure words\u2014and `verify --full`, the registry pins, and both module logs pass against the shared-receiver-light ruling.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 7875229,
+            "output": 60542,
+            "turns": 1
+          },
+          "at": "2026-12-21T12:48:41Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Unblock APPLE-TILE WP19. The builder wrote: WP19.1 can't be met as written: a planner must decide whether the reversed b",
@@ -1203,6 +1227,13 @@
           "output": 24735,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "c701a9fa962a72635d5b1f4757e2d30425c9d538",
+        "review": ".orchestrate/evidence/APPLE-TILE/WP19-review.md",
+        "checked": "3d6459f90e7fa70536aded1861bff3d8198becb2",
+        "at": "2026-12-21T12:48:41Z"
       }
     },
     "WP20": {
