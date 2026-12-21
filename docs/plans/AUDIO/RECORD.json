@@ -1196,7 +1196,32 @@
     },
     "WP8": {
       "definitions": "07789be27a0abab17114b432879d0f4ce8f26300b04c604dc6236f055b00e7e9",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "cd98f6d1005aead9cfa8474ec136f6fb6af11193",
+          "review": ".orchestrate/evidence/AUDIO/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass"
+          },
+          "summary": "WP8 passes all three items. Committed `SIM-3D` ray queries over the two-room crossing selected direct, shortest-detour, occluded and unknown paths with bounded ray counts, and offline 48 kHz pulls matched independent closed-form arrival frames, low-pass responses, linear transitions and reflection tails without heap work. An independent off-axis run with bus processing matched the WebAssembly page-to-worklet wire path byte for byte, and the silenced Mac listening room reproduced the documented doorway walk on the default output unit tap.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 11552287,
+            "output": 117467,
+            "turns": 1
+          },
+          "at": "2026-12-21T12:29:19Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module AUDIO, up to WP9: write their items in its done-when file. Its plan names them alr",
@@ -1228,6 +1253,13 @@
           "output": 16748,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "cd98f6d1005aead9cfa8474ec136f6fb6af11193",
+        "review": ".orchestrate/evidence/AUDIO/WP8-review.md",
+        "checked": "f876a73657346575a6f016de6da1ae1972fbf8ed",
+        "at": "2026-12-21T12:29:19Z"
       }
     },
     "WP9": {

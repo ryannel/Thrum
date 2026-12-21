@@ -743,7 +743,7 @@
     {
       "id": "WP8",
       "name": "A closing door muffles a source and an opening carries sound round the corner",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-3D:WP3"
       ],
@@ -757,8 +757,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP8/README.md",
           "ask": "Does the public room calculation use the caller's coverage and segment answers from one committed scene, with the test passing real FixedLevel ray hits through the same interface a game uses?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP8-review.md"
         },
         {
           "id": "WP8.2",
@@ -766,7 +766,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^rooms::response/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP8/README.md"
+          "evidence": ".orchestrate/evidence/AUDIO/WP8/README.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP8-review.md"
         },
         {
           "id": "WP8.3",
@@ -776,8 +778,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP8/README.md",
           "ask": "Trace a door change from the Mac listening room through the handle to the shared pull, including Chrome's command encoding and decoding. Do only bounded acoustic parameters cross into the mix, with fixed delay and reflection storage, no scene access or waiting there, and no rays or room processing when disabled? Can the owner replay this crossing from the sound guide?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP8-review.md"
         }
       ],
       "failed_reviews": 0,
