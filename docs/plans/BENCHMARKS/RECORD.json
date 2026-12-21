@@ -3,25 +3,22 @@
   "design": {
     "verdict": "changes",
     "review": ".orchestrate/evidence/BENCHMARKS/design-review.md",
-    "commit": "1f249c9b7295f407876bba879ec467e08a457e7a",
-    "hash": "94f07943f7c93b86ce1e9485814e70bd947c6a6c0e3af06eb53aea6d81b57ad4",
+    "commit": "a7949c1ccd27988db30713d67ac1a8d590f15acc",
+    "hash": "0f5cd95dcba733e48fddbabda66a44094d1b1e315d369bb0a69856495f4f4a08",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 30216,
-      "cached": 234381,
-      "output": 1980,
+      "input": 0,
+      "cached": 7791664,
+      "output": 73101,
       "turns": 1
     },
-    "at": "2026-12-20T20:28:07Z"
+    "at": "2026-12-21T12:03:30Z"
   },
   "work_packages": {
     "WP1": {
@@ -48,5 +45,30 @@
   "planner": {
     "host": "antigravity",
     "at": "2026-12-21T11:49:39Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/BENCHMARKS/design-review-1.md",
+      "commit": "1f249c9b7295f407876bba879ec467e08a457e7a",
+      "hash": "94f07943f7c93b86ce1e9485814e70bd947c6a6c0e3af06eb53aea6d81b57ad4",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 30216,
+        "cached": 234381,
+        "output": 1980,
+        "turns": 1
+      },
+      "at": "2026-12-20T20:28:07Z"
+    }
+  ]
 }
