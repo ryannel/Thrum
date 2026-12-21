@@ -178,6 +178,10 @@ fn water_optical_paths(
         }
     }
     var transmission = exp(-optics.extinction_sight.xyz * thickness);
+    let c = optics.extinction_sight.xyz;
+    let k = optics.downwelling_mirror.xyz;
+    let slope = min(1.0, descent / max(thickness, 1e-6));
+    var scatter = column_scatter(c, k, slope, transmission, exp(-k * descent));
     if PLUNGING_SURF && !body_hit {
         // The shallow gather represents the bed along the incident view.
         // On a steep face the transmitted ray can run horizontally through
@@ -187,12 +191,15 @@ fn water_optical_paths(
         // The incident sample is at this raster pixel, including the
         // first and last rows. Only the displaced lookup can leave the
         // image. Its border weight has already returned to this sample.
-        let valid = select(0.0,1.0,through.distance>0.0);
-        let footprint = smoothstep(0.12,0.82,n.y) * downward;
-        transmission *= footprint * valid;
+        // A distant opaque hit disappears at the incident horizon.
+        // Give that part of the footprint the same deep column along
+        // the refracted ray on both sides of the horizon.
+        let sight = optics.extinction_sight.w;
+        let near = 1.0 - smoothstep(0.5 * sight, sight, thickness);
+        let footprint = smoothstep(0.12,0.82,n.y) * downward * near * f32(through.distance>0.0);
+        let deep = column_scatter(c, k, max(0.08,-refracted_ray.y), vec3(0.), vec3(0.));
+        transmission *= footprint;
+        scatter = mix(deep, scatter, footprint);
     }
-    let downward = min(1.0, descent / max(thickness, 1e-6));
-    let scatter = column_scatter(optics.extinction_sight.xyz, optics.downwelling_mirror.xyz,
-        downward, transmission, exp(-optics.downwelling_mirror.xyz * descent));
     return OpticalPaths(outgoing, behind, transmission, scatter, edge_depth, mirror_coverage, mirror);
 }

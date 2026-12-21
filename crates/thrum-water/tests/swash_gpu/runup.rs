@@ -16,13 +16,22 @@ use thrum_water_model::{
     Bed, Body, BodyKind, BreakerSection, Field, Map, RunupProfile, Sheet, Stage, SurfProfile,
 };
 
-fn beach(start: f64) -> (Map, Spectrum, Field) {
+fn beach(start: f64, shoal: bool) -> (Map, Spectrum, Field) {
     let bed = Bed::new(
         [-24., -24.],
         1.,
         [129, 49],
-        (0..49)
-            .flat_map(|_| (-24..=104).map(|x| -f64::from(x) / 12.))
+        (-24..=24)
+            .flat_map(|z| {
+                (-24..=104).map(move |x| {
+                    let bar = if shoal && (54..=76).contains(&x) {
+                        f64::from(z) * 0.067
+                    } else {
+                        0.
+                    };
+                    bar - f64::from(x) / 12.
+                })
+            })
             .collect(),
     )
     .expect("survey of the beach");
@@ -126,7 +135,22 @@ fn compare(
         view: &target,
         extent: QUERY_EXTENT,
     };
-    let (map, spectrum, field) = beach(start);
+    // Keep the plane beach for the returning face. The other visit
+    // exercises the cross-shore section and wash over an oblique bar.
+    let (map, spectrum, field) = beach(start, !turning);
+    let run = map
+        .surf_profile()
+        .expect("surf")
+        .section
+        .breaker()
+        .expect("breaker");
+    let strike = run.transect().0[0] - run.strike().expect("impact")[1];
+    let delays = run.runup().expect("beach strip").arrival_delays();
+    if turning {
+        assert!(delays.iter().all(|d| d.abs() < 1e-12));
+    } else {
+        assert!(delays[0] > 0.02 && delays[delays.len() - 1] < -0.02);
+    }
     let mut profile = Profile {
         query: Some(QueryLimits {
             points: 128,
@@ -225,17 +249,19 @@ fn compare(
     let samples = thrum_test_support::readback::buffer(device, queue, &witness.samples, ..);
     let [ox, oz] = witness.anchor.map(f32::floor);
     let mut checked = 0;
+    let mut crest = 0;
     let mut folded = 0;
     let interval = if turning { 2.0..=7.4 } else { -7.0..=4.0 };
     let vertices: &[[f32; 4]] = bytemuck::cast_slice(&positions);
     let motion: &[[f32; 12]] = bytemuck::cast_slice(&samples);
     for (&[x, z, pitch, slot], q) in vertices.iter().zip(motion) {
         let at = [f64::from(ox + x), f64::from(oz + z)];
+        let at_crest =
+            !turning && (at[0] - strike).abs() <= 2. && (3.0..=10.).contains(&at[1].abs());
         if slot == 0.
             && pitch <= 0.5
             && q[3] != 0.
-            && interval.contains(&at[0])
-            && at[1].abs() <= 3.
+            && (at_crest || (interval.contains(&at[0]) && at[1].abs() <= 3.))
         {
             let wet = sheet.forward(at);
             assert!(
@@ -252,10 +278,14 @@ fn compare(
                 let left = sheet.forward([at[0] - 0.05, at[1]]);
                 folded += usize::from(left.world[0] > wet.world[0]);
             }
-            checked += 1;
+            crest += usize::from(at_crest);
+            checked += usize::from(!at_crest);
         }
     }
     assert!(checked >= 100, "{checked} measured");
+    if !turning {
+        assert!(crest >= 20, "{crest} measured around the break");
+    }
     if turning {
         assert!(
             folded > 0,

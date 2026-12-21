@@ -112,6 +112,10 @@ fn append_breaker(
     table.extend_from_slice(b.samples());
     let period = std::f64::consts::TAU / run.incident().0.frequency();
     sheet::labels::append_shore(table, b, period);
+    // Both endpoints of an alongshore interval in a single fetch.
+    for pair in b.arrival_delays().windows(2) {
+        table.push([pair[0] as f32, pair[1] as f32, 0., 0.]);
+    }
     table.resize(table.len().next_multiple_of(width), [0.; 4]);
     (
         b.grid().map(|v| v as f32),
@@ -191,7 +195,7 @@ impl SurfGpu {
                 let n = b.samples().len();
                 // Two labels per texel. Keep a maximal strip within
                 // the portable 2D extent even with the extra offsets.
-                let cells = n + n.div_ceil(2);
+                let cells = n + n.div_ceil(2) + b.arrival_delays().len() - 1;
                 width_used =
                     width_used.max(cells.div_ceil(8192_usize.saturating_sub(begin).max(1)));
                 cells.div_ceil(width_used)

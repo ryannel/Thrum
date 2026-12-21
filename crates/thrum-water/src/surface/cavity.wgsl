@@ -54,6 +54,9 @@ fn hollow_at(world:vec3<f32>,normal:vec3<f32>)->Hollow {
     h.shear=phase.y*centre.w;
     h.cell=centre.w;
     var p=section_point(h,delta/h.cell);
+    let delay=cavity_delay(dot(delta.xz,vec2(-h.axis.y,h.axis.x)));
+    p.z-=phase.z*delay.x;
+    h.shear-=phase.z*delay.y*h.cell;
     p.z=fract((p.z+phase.x)/phase.z+0.5)*phase.z-0.5*phase.z;
     p+=vec3(48.,16.,32.);
     if !inside_chart(p) {return h;}

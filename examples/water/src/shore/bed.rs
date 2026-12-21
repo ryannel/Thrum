@@ -84,12 +84,29 @@ fn height(site: Site, x: f64, z: f64) -> f64 {
             }
             let promontory = 1.0 + 1.6 * (-0.012 * (z + 34.0).powi(2)).exp();
             let dune = 0.013 * (land - 5.0).max(0.0).powi(2);
-            // The incident train sees a plane sandy beach (1 in 12)
-            // across the surveyed transect. Near the upper swash, let
-            // the water meet the measured dune toes and irregular sand.
-            let strand = (3.0 - x).clamp(0.0, 1.0);
-            let dry = land * 0.105 + dune * promontory + noise * (0.32 + 0.10 * land.max(0.0));
-            let wet = -x / 12.0;
+            // Carry the bays and spurs of sand below the waterline so
+            // the shallow flow can bend and separate over the shoals.
+            // Return to the 1 in 12 plane before the run-up inlet.
+            let t = ((9.0 - x) / 7.0).clamp(0.0, 1.0);
+            let strand = t * t * (3.0 - 2.0 * t);
+            // Low beach cusps divide the returning flow into channels.
+            let cusp = (0.61 * z + 0.86 * (0.22 * z).sin()).sin();
+            let apron = if site == Site::Sea {
+                (-0.083 * (land + 1.3).powi(2)).exp()
+            } else {
+                0.
+            };
+            let dry = land * 0.105
+                + dune * promontory
+                + noise * (0.32 + 0.10 * land.max(0.0))
+                + 0.19 * cusp * apron;
+            // A submerged sand bar cut by channels outside the breaking
+            // slope. The middle transect keeps its one-in-twelve grade.
+            let bar = (std::f64::consts::PI * ((x - 50.) / 30.).clamp(0., 1.))
+                .sin()
+                .powi(2);
+            let shoals = 1.65 * (0.16 * z).sin() + 0.85 * (0.31 * z).sin();
+            let wet = -x / 12.0 + bar * shoals;
             wet + (dry - wet) * strand
         }
     }
@@ -103,9 +120,9 @@ fn rock(x: f64, z: f64) -> f64 {
         [-1.4, 8.5, 1.4, 1.5, 0.32, 0.47],
         [0.4, 7.8, 0.8, 1.4, 0.1, 0.26],
         [2.5, 5.3, 1.4, 1.8, 0.57, -0.1],
-        [-2.2, 1.7, 1.1, 1.4, 0.47, 0.45],
-        [0.7, 2.4, 1.15, 1.4, 0.26, 0.25],
-        [-0.3, 3.2, 0.9, 1.1, -0.15, 0.15],
+        [-2.2, 1.7, 1.33, 1.62, 0.27, 0.45],
+        [0.7, 2.4, 1.39, 2.05, 0.05, 0.16],
+        [-0.3, 3.2, 1.31, 1.18, -0.14, 0.15],
         [1.4, -4.7, 1.75, 2.5, 0.56, -0.32],
         [2.7, -3.1, 1.3, 1.6, 0.23, -0.27],
         [-2.3, -8.1, 1.4, 1.85, 0.35, -0.43],
@@ -115,11 +132,14 @@ fn rock(x: f64, z: f64) -> f64 {
         let v = z - along;
         let u = (x - centre(along) - across - skew * v) / width;
         let v = v / length;
-        let face = u.abs().max(v.abs()).max(0.7 * (u.abs() + v.abs()));
-        let crown = cap - (0.32 * face + 0.84 * face * face) - 0.1 * v;
+        // A broad worn shoulder, drawn out downstream. The shallow
+        // crown lets gravel settle on top of the exposed rib.
+        let r2 = u * u + v * v;
+        let fall = r2 * (0.29 + 0.84 * r2 / (0.66 + r2));
+        let crown = cap - fall * (1.0 - 0.43 * v / (1.0 + r2)) - 0.1 * v;
         top = top.max(datum(along) + crown);
     }
-    top + 0.065 * (4.17 * x + 3.19 * z).sin()
+    top + 0.053 * (4.17 * x + 3.19 * z).sin() + 0.42 * rough(x, z)
 }
 
 pub(crate) fn terrain(site: Site) -> Result<Bed, WaterError> {

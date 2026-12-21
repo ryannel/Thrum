@@ -87,6 +87,26 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     return height > 0.0;
 }
 
+fn film_bed(at:vec2<i32>)->f32 {
+    let last=vec2<i32>(map.size_count_sea.xy)-vec2(1);
+    return textureLoad(bed_map,clamp(at,vec2(0),last),0,0).x;
+}
+
+// Follow the surveyed slope under the draining film. The depth
+// derivative is constant on each terrain triangle and mirrors the Sun
+// as a bright polygon even on a continuous stretch of wet sand.
+fn beach_normal(cell:Cell)->vec3<f32>{
+    let p=cell.corners;
+    let x=vec2(1,0);
+    let z=vec2(0,1);
+    let h=cell.heights;
+    let dx=vec4(h.y-film_bed(p[0]-x),film_bed(p[1]+x)-h.x,
+                h.w-film_bed(p[2]-x),film_bed(p[3]+x)-h.z);
+    let dz=vec4(h.z-film_bed(p[0]-z),h.w-film_bed(p[1]-z),
+                film_bed(p[2]+z)-h.x,film_bed(p[3]+z)-h.y);
+    return normalize(vec3(-dot(dx,cell.weights),2.0*map.origin_spacing_margin.z,-dot(dz,cell.weights)));
+}
+
 @vertex fn film_vertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     let p = vec2(f32((index << 1u) & 2u), f32(index & 2u));
     return vec4(p * 2.0 - 1.0, 0.0, 1.0);
@@ -100,15 +120,15 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     let ground = homogeneous.xyz / max(homogeneous.w, 1e-9);
     let plane = cross(dpdx(ground), dpdy(ground));
     let plane_length = length(plane);
-    let bed_normal = select(vec3(0.0, 1.0, 0.0),
+    var bed_normal = select(vec3(0.0, 1.0, 0.0),
         plane * select(-1.0, 1.0, plane.y >= 0.0) / max(plane_length, 1e-15),
         plane_length > 1e-15);
-    let bank_grade = length(bed_normal.xz) / max(bed_normal.y, 1e-5);
     if depth < 1e-7 { discard; }
     let footprint = length(ground - view.camera_xyz_time.xyz) * view_aux.viewport_inv_viewport.w;
     let answer = map_sample(ground.xz);
     if answer.body == NO_BODY || !answer.has_bed { discard; }
-    let row = surface_row(ground.xz, map_cell(ground.xz), answer.row, answer.body, true);
+    let cell = map_cell(ground.xz);
+    let row = surface_row(ground.xz, cell, answer.row, answer.body, true);
     let reach = 0.175 * row.swash;
     let above = row.bed - row.level;
     let fade_start = 0.0;
@@ -121,6 +141,8 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     let bed_error = abs(ground.y - row.bed);
     if bed_error >= 0.06 { discard; }
     let grounded = 1.0 - smoothstep(0.02, 0.06, bed_error);
+    if residual && cell.inside { bed_normal = beach_normal(cell); }
+    let bank_grade = length(bed_normal.xz) / max(bed_normal.y, 1e-5);
     // Surf draws its displaced sheet over the beach film in the next pass.
     // Only the plain surface uses the iteration to mask the film in advance.
     if !SURF_CACHE_ENABLED && shore_is_wet(ground.xz, row.gains, -above) { discard; }

@@ -1,6 +1,7 @@
 //! After impact a depth-integrated bore runs onto the mapped shore.
 //! Solve in world positions along and across the wave transect. The
 //! incoming component supplies the clock for storage and retrieval.
+mod arrival;
 mod face;
 mod flow;
 
@@ -17,7 +18,8 @@ const WARMUP: usize = 6;
 pub struct RunupProfile {
     /// Metres beyond the end of the wet transect. Finish on dry land.
     pub inland: f64,
-    /// Metres to either side. The incoming bed should agree across this span.
+    /// Metres to either side. The breaking slope and the inlet to the
+    /// shallow strip should agree across this span.
     pub half_width: f64,
     /// Quadratic bed stress divided by density and speed squared.
     pub drag: f64,
@@ -30,6 +32,7 @@ pub struct Runup {
     join: f64,
     spacing: [f64; 2],
     size: [usize; 2],
+    delays: Vec<f64>,
     values: Vec<[f32; 4]>,
     turns: Vec<f32>,
 }
@@ -45,6 +48,8 @@ impl BreakerSection {
     /// Carry the broken water up and down the measured beach. The wet
     /// transect is the same one accepted by [Self::from_swell]. The
     /// shallow strip starts after impact, before the end of that transect.
+    /// When the offshore approach is surveyed across the full width,
+    /// depth differences there change the arrival time along the crest.
     ///
     /// # Errors
     /// Rejects missing or late impact, an incomplete or oversized survey,
@@ -210,6 +215,7 @@ impl Runup {
             join,
             spacing,
             size,
+            delays: arrival::delays(run, bed, ny, spacing[1]),
             values: Vec::with_capacity(PHASES * nx * ny),
             turns: Vec::with_capacity(PHASES * nx * ny),
         };
@@ -235,7 +241,7 @@ impl Runup {
             let phase = (i % PHASES) as f64 / PHASES as f64;
             for (j, w) in source.iter_mut().enumerate() {
                 let z = (j as f64 - 0.5 * (ny - 1) as f64) * self.spacing[1];
-                let f = (phase - kt * z / TAU).rem_euclid(1.) * STEPS as f64;
+                let f = (phase - kt * z / TAU - self.delays[j]).rem_euclid(1.) * STEPS as f64;
                 let t = index(f) % STEPS;
                 let (a, b) = (input[t], input[(t + 1) % STEPS]);
                 let mix = |a: f64, b: f64| a + f.fract() * (b - a);
@@ -277,6 +283,19 @@ impl Runup {
     /// in metres, with the same phase order as [Self::samples].
     pub fn surface_offsets(&self) -> &[f32] {
         &self.turns
+    }
+
+    /// Additional arrival time in incident periods at each alongshore
+    /// row. The shallow solution already includes these delays.
+    pub fn arrival_delays(&self) -> &[f64] {
+        &self.delays
+    }
+
+    pub(super) fn delay(&self, side: f64) -> f64 {
+        let last = self.delays.len() - 1;
+        let row = (side / self.spacing[1] + 0.5 * last as f64).clamp(0., last as f64);
+        let i = index(row).min(last - 1);
+        self.delays[i] + (row - i as f64) * (self.delays[i + 1] - self.delays[i])
     }
 
     pub(crate) fn coordinates(&self, run: &BreakerRun, p: [f64; 2]) -> ([f64; 2], f64) {
