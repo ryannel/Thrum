@@ -527,6 +527,255 @@ fn check_lit(device: &OpenedDevice, output: &std::path::Path, log: &mut String) 
     Ok(())
 }
 
+/// Must Fix 1: clipped short dash, 1.5-px subpixel stroke, and dashed polyline corner.
+#[cfg(target_os = "macos")]
+fn check_subpixel_edges(
+    device: &OpenedDevice,
+    output: &std::path::Path,
+    log: &mut String,
+) -> Outcome {
+    let img = render_scene("SubpixelEdges", EXTENT, device, output, "subpixel_edges")?;
+    let black = [0, 0, 0];
+
+    // 1. Clipped short dash on 8-px dashed line from (-6, 4) to (-1.995, 4):
+    // true outline is x in [128.0, 256.16], y in [108.0, 116.0].
+    for y in 0..230 {
+        for x in 0..320 {
+            let cx = x as f32 + 0.5;
+            let cy = y as f32 + 0.5;
+            let dx = if cx < 128.0 {
+                128.0 - cx
+            } else if cx > 256.16 {
+                cx - 256.16
+            } else {
+                0.0
+            };
+            let dy = if cy < 108.0 {
+                108.0 - cy
+            } else if cy > 116.0 {
+                cy - 116.0
+            } else {
+                0.0
+            };
+            if dx.hypot(dy) > 1.05 && img.px(x, y) != black {
+                return Err(format!(
+                    "(MF1) clipped dash leaked at ({x},{y}) dist={:.2}: {:?}",
+                    dx.hypot(dy),
+                    img.px(x, y)
+                )
+                .into());
+            }
+        }
+    }
+
+    // 2. 1.5-px stroke at y = -4.0 + 0.4/32.0 (screen y_center = 367.6, outline [366.85, 368.35]),
+    // x in [224.0, 416.0].
+    for y in 350..385 {
+        for x in 200..440 {
+            let cx = x as f32 + 0.5;
+            let cy = y as f32 + 0.5;
+            let dx = if cx < 224.0 {
+                224.0 - cx
+            } else if cx > 416.0 {
+                cx - 416.0
+            } else {
+                0.0
+            };
+            let dy = if cy < 366.85 {
+                366.85 - cy
+            } else if cy > 368.35 {
+                cy - 368.35
+            } else {
+                0.0
+            };
+            if dx.hypot(dy) > 1.05 && img.px(x, y) != black {
+                return Err(format!(
+                    "(MF1) 1.5px stroke leaked at ({x},{y}) dist={:.2}: {:?}",
+                    dx.hypot(dy),
+                    img.px(x, y)
+                )
+                .into());
+            }
+        }
+    }
+
+    // 3. Suggestion 3: dashed polyline corner at (4.0, 3.5) -> pixel (448, 128) has no notch.
+    for dy in -2i32..=2 {
+        for dx in -2i32..=2 {
+            if dx * dx + dy * dy <= 4 {
+                let p = img.px(
+                    448_u32.saturating_add_signed(dx),
+                    128_u32.saturating_add_signed(dy),
+                );
+                if p == black {
+                    return Err(format!(
+                        "(S3) dashed polyline corner (448,128) has background pixel at ({dx},{dy})"
+                    )
+                    .into());
+                }
+            }
+        }
+    }
+    writeln!(
+        log,
+        "(MF1/S3) subpixel edges: clipped dash, 1.5px stroke, dashed polyline corner OK"
+    )?;
+    Ok(())
+}
+
+/// Must Fix 1: zoomed-out sub-pixel ring, polyline and thin rectangle (8 px/unit, 0.08 u = 0.64 px).
+#[cfg(target_os = "macos")]
+fn check_distance_zoom_out(
+    device: &OpenedDevice,
+    output: &std::path::Path,
+    log: &mut String,
+) -> Outcome {
+    let img = render_scene(
+        "DistanceZoomOut",
+        EXTENT,
+        device,
+        output,
+        "distance_zoom_out",
+    )?;
+    let black = [0, 0, 0];
+    let ppu = 8.0_f32;
+    let half_w = 0.08 * 0.5 * ppu; // 0.32 px
+
+    // 1. Thin rectangle centred at (0, 14), 24x0.08 u -> x in [224, 416], y in [127.68, 128.32].
+    for y in 80..180 {
+        for x in 0..EXTENT[0] {
+            let cx = x as f32 + 0.5;
+            let cy = y as f32 + 0.5;
+            let dx = if cx < 224.0 {
+                224.0 - cx
+            } else if cx > 416.0 {
+                cx - 416.0
+            } else {
+                0.0
+            };
+            let dy = if cy < 127.68 {
+                127.68 - cy
+            } else if cy > 128.32 {
+                cy - 128.32
+            } else {
+                0.0
+            };
+            if dx.hypot(dy) > 1.05 && img.px(x, y) != black {
+                return Err(format!(
+                    "(MF1) zoomed-out rect leaked at ({x},{y}) dist={:.2}: {:?}",
+                    dx.hypot(dy),
+                    img.px(x, y)
+                )
+                .into());
+            }
+        }
+    }
+
+    // 2. Sub-pixel ring at (-12, 0) r=6 u (48 px) -> centre (224, 240).
+    for y in 185..300 {
+        for x in 0..310 {
+            let cx = x as f32 + 0.5;
+            let cy = y as f32 + 0.5;
+            let d = (cx - 224.0).hypot(cy - 240.0);
+            if (d - 48.0).abs() > half_w + 1.05 && img.px(x, y) != black {
+                return Err(format!(
+                    "(MF1) zoomed-out ring leaked at ({x},{y}) d={d:.2}: {:?}",
+                    img.px(x, y)
+                )
+                .into());
+            }
+        }
+    }
+
+    // 3. Sub-pixel polyline [(0, -4), (10, 4), (20, -4)] -> [(320, 272), (400, 208), (480, 272)].
+    let dist_seg = |px: f32, py: f32, a: [f32; 2], b: [f32; 2]| -> f32 {
+        let vx = b[0] - a[0];
+        let vy = b[1] - a[1];
+        let t = (((px - a[0]) * vx + (py - a[1]) * vy) / (vx * vx + vy * vy)).clamp(0.0, 1.0);
+        (px - (a[0] + t * vx)).hypot(py - (a[1] + t * vy))
+    };
+    for y in 185..340 {
+        for x in 312..EXTENT[0] {
+            let cx = x as f32 + 0.5;
+            let cy = y as f32 + 0.5;
+            let d1 = dist_seg(cx, cy, [320.0, 272.0], [400.0, 208.0]);
+            let d2 = dist_seg(cx, cy, [400.0, 208.0], [480.0, 272.0]);
+            if d1.min(d2) > half_w + 1.05 && img.px(x, y) != black {
+                return Err(format!(
+                    "(MF1) zoomed-out polyline leaked at ({x},{y}) d={:.2}: {:?}",
+                    d1.min(d2),
+                    img.px(x, y)
+                )
+                .into());
+            }
+        }
+    }
+    writeln!(
+        log,
+        "(MF1) distance zoom-out: sub-pixel rect, ring, and polyline bounded within 1px OK"
+    )?;
+    Ok(())
+}
+
+/// Must Fix 2: scene-rebuilding live reload preserves centred pivots, analytic boxes and discs.
+#[cfg(all(target_os = "macos", feature = "dev"))]
+fn check_live_reload(device: &OpenedDevice, output: &std::path::Path, log: &mut String) -> Outcome {
+    for scene in ["Discs", "Geometry"] {
+        let fresh = render_scene(
+            scene,
+            EXTENT,
+            device,
+            output,
+            &format!("reload_fresh_{}", scene.to_lowercase()),
+        )?;
+        let assets = super::sprite_looks_tests::cooked()?;
+        let game = proof::game_with_capacity(None, scene, 256).test()?;
+        assets.verify(&game)?;
+        let cooked = assets.store.clone().map(Into::into);
+        let mut host = Offscreen::new(
+            Hosted::new(game, assets, cooked)?,
+            &device.device,
+            &device.capabilities,
+            &device.queue,
+            EXTENT,
+        )?;
+        for frame in 0..2 {
+            host.step_at(Duration::from_millis(100 * frame))?;
+            super::super::mac::wait_frames(&mut host)?;
+        }
+        // Trigger scene-rebuilding live reload by changing max_entities from 256 to 512.
+        let reloaded_assets = super::sprite_looks_tests::cooked()?;
+        let reloaded_game = proof::game_with_capacity(None, scene, 512).test()?;
+        reloaded_assets.verify(&reloaded_game)?;
+        super::install_program(host.host_mut(), reloaded_game, reloaded_assets, false)?;
+        for frame in 2..6 {
+            host.step_at(Duration::from_millis(100 * frame))?;
+            super::super::mac::wait_frames(&mut host)?;
+        }
+        host.enable_capture(1)?;
+        assert!(host.step_at(Duration::from_millis(650))?.submitted);
+        let submitted = super::sprite_looks_tests::readback(&mut host)?;
+        let path = output.join(format!("reload_after_{}.png", scene.to_lowercase()));
+        image::save_buffer(
+            &path,
+            &submitted.rgba,
+            EXTENT[0],
+            EXTENT[1],
+            image::ColorType::Rgba8,
+        )?;
+        if submitted.rgba != fresh.rgba {
+            return Err(
+                format!("(MF2) {scene} pixels differ after scene-rebuilding live reload").into(),
+            );
+        }
+    }
+    writeln!(
+        log,
+        "(MF2) live reload: Discs and Geometry match fresh launch pixel-for-pixel OK"
+    )?;
+    Ok(())
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 #[ignore = "device: cooks a sheet and reads submitted Metal pixels for drawn shapes"]
@@ -546,6 +795,10 @@ fn draw_shapes_on_metal() -> Outcome {
     check_geometry(&device, &output, &mut log)?;
     check_discs(&device, &output, &mut log)?;
     check_lit(&device, &output, &mut log)?;
+    check_subpixel_edges(&device, &output, &mut log)?;
+    check_distance_zoom_out(&device, &output, &mut log)?;
+    #[cfg(feature = "dev")]
+    check_live_reload(&device, &output, &mut log)?;
     print!("{log}");
     std::fs::write(output.join("readings.txt"), &log)?;
     Ok(())

@@ -258,7 +258,7 @@ impl PendingShape {
                 {
                     let width = self.width.unwrap_or(1.0 / view.pixels_per_unit);
                     let mut count = 0u32;
-                    for_each_dash(a, b, 0.0, on, off, view, width * 0.5, |_, _| {
+                    for_each_dash(a, b, 0.0, on, off, view, width * 0.5, |_, _, _, _| {
                         count = count.saturating_add(1);
                     });
                     count
@@ -280,7 +280,7 @@ impl PendingShape {
                         let a = [pair[0].x.float(), pair[0].y.float()];
                         let b = [pair[1].x.float(), pair[1].y.float()];
                         let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-                        for_each_dash(a, b, arc, on, off, view, width * 0.5, |_, _| {
+                        for_each_dash(a, b, arc, on, off, view, width * 0.5, |_, _, _, _| {
                             count = count.saturating_add(1);
                         });
                         arc += length;
@@ -441,6 +441,7 @@ fn clip_segment(a: [f32; 2], b: [f32; 2], min: [f32; 2], max: [f32; 2]) -> Optio
 }
 
 /// Visit each visible dash along segment `a -> b` starting at arc-length `arc_start`.
+/// The two booleans report whether the dash reaches the segment's start or end vertex.
 pub(crate) fn for_each_dash(
     a: [f32; 2],
     b: [f32; 2],
@@ -449,7 +450,7 @@ pub(crate) fn for_each_dash(
     off: f32,
     view: ShapeView,
     pad: f32,
-    mut visit: impl FnMut([f32; 2], [f32; 2]),
+    mut visit: impl FnMut([f32; 2], [f32; 2], bool, bool),
 ) {
     let dx = b[0] - a[0];
     let dy = b[1] - a[1];
@@ -479,9 +480,13 @@ pub(crate) fn for_each_dash(
         if d1 > d0 && d1 > s_start && d0 < s_end {
             let u0 = (d0 - arc_start) / length;
             let u1 = (d1 - arc_start) / length;
+            let at_start = (d0 - arc_start).abs() <= 1e-6;
+            let at_end = (seg_end - d1).abs() <= 1e-6;
             visit(
                 [a[0] + dx * u0, a[1] + dy * u0],
                 [a[0] + dx * u1, a[1] + dy * u1],
+                at_start,
+                at_end,
             );
         }
         k += 1.0;

@@ -20,7 +20,7 @@ use thrum_render::{
     },
     sprite::{
         SpriteAppearanceChange, SpriteFrame, SpriteLight, SpritePicture, SpritePose, SpriteRow,
-        SpriteScene, SpriteSink, SpriteView,
+        SpriteSink, SpriteView,
     },
     synthetic::FrameLighting,
 };
@@ -35,7 +35,7 @@ use crate::{
 };
 
 mod shapes;
-use shapes::{push_drawn_shapes, shape_row, shape_sheet};
+use shapes::{push_drawn_shapes, shape_row, shape_sprite_scene};
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::time::Instant;
@@ -487,7 +487,7 @@ impl Hosted {
         } else {
             0
         };
-        let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+        let mut scene = shape_sprite_scene(frame_capacity);
         scene.set_lighting(scene_lighting(&game.borrow_mut().views));
         if !self.assets.shaders.is_empty() {
             let game = game.borrow_mut();
@@ -497,8 +497,6 @@ impl Hosted {
                     .any(|view| view.shader.is_some_and(|asset| asset.0 == name))
             });
         }
-        scene.sheets[0].centred_frames = vec![1, 2, 3, 4, 5];
-        scene.sheets[0].disc_frames = vec![5];
         scene.world_capacity = capacity
             .checked_add(sprite_capacity)
             .and_then(|total| total.checked_add(tile_capacity))
@@ -2576,9 +2574,8 @@ fn install_program(
     } else {
         0
     };
-    let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+    let mut scene = shape_sprite_scene(frame_capacity);
     scene.set_lighting(scene_lighting(&new_test_game.views));
-    scene.sheets[0].centred_frames = vec![1, 2, 3];
     scene.world_capacity = new_capacity
         .checked_add(sprite_capacity)
         .and_then(|total| total.checked_add(tile_capacity))

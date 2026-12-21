@@ -68,8 +68,11 @@ fn picture_signed_scale(row: SpriteRow) -> vec2<f32> {
     let footprint = 1.0 / max(vec2(0.000001), abs(scale * view.pixels_per_unit));
     // A standalone sprite can reach across its outline. Tiles must retain
     // their original vertices so the rasterizer assigns their shared edge once.
+    // Analytic box and disc shapes pad by 1.5 output pixels per axis in texels.
     let filter_margin = select(1.0, SPRITE_PIXEL_FILTER_RADIUS, frame.kind == SPRITE_PIXEL);
-    let margin = select(clamp(max(footprint.x, footprint.y), filter_margin, SPRITE_GUTTER), 0.0, frame.tile != 0u);
+    let texel_margin = select(clamp(max(footprint.x, footprint.y), filter_margin, SPRITE_GUTTER), 0.0, frame.tile != 0u);
+    let analytic = frame.kind == SPRITE_BOX || frame.kind == SPRITE_DISC;
+    let margin = select(vec2(texel_margin), footprint * 1.5, analytic);
     let texel = corner * (size + 2.0 * margin) - margin;
     let local = (texel + row.trim_from_pivot) * scale * vec2(1.0, -1.0);
     let sin_angle = sin(angle);
@@ -261,6 +264,13 @@ fn source(row: SpriteRow, frame: SpriteFrameRecord, input: Vertex) -> vec4<f32> 
     let page = i32(frame.page);
     let origin = vec2<f32>(frame.origin);
     let size = vec2<f32>(frame.size);
+    if frame.kind == SPRITE_BOX {
+        let p = texel / footprint;
+        let s = size / footprint;
+        let overlap = max(vec2(0.0), min(s, p + 0.5) - max(vec2(0.0), p - 0.5));
+        let alpha = overlap.x * overlap.y;
+        return vec4(alpha);
+    }
     if frame.kind == SPRITE_DISC {
         let centre = 0.5 * size;
         let radius = 0.5 * min(size.x, size.y);

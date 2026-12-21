@@ -31,6 +31,12 @@ pub struct Discs;
 /// Reading (8): lit, unlit and glowing rectangles in a dark lit scene.
 #[derive(Scene, Default)]
 pub struct LitShapes;
+/// Sub-pixel edge regression: clipped short dash, 1.5px subpixel stroke, and dashed polyline corner.
+#[derive(Scene, Default)]
+pub struct SubpixelEdges;
+/// Zoomed-out distance regression: sub-pixel world-width ring, polyline and rectangle.
+#[derive(Scene, Default)]
+pub struct DistanceZoomOut;
 
 /// Default proof extent (density 2 / standard).
 pub const EXTENT: [u32; 2] = [640, 480];
@@ -145,6 +151,37 @@ fn draw_lit_shapes(mut draw: Draw2d<'_>) {
         .unlit();
 }
 
+fn draw_subpixel_edges(mut draw: Draw2d<'_>) {
+    // 1. Clipped short trailing dash (0.16 px long x 8 px wide) on an 8-px dashed line.
+    let _ = draw
+        .line(vec2(-6.0, 4.0), vec2(-1.995, 4.0))
+        .width(0.25)
+        .dashed(1.0, 1.0)
+        .color(Color::WHITE);
+    // 2. 1.5-output-pixel stroke at a subpixel y offset.
+    let _ = draw
+        .line(vec2(-3.0, -4.0 + 0.4 / 32.0), vec2(3.0, -4.0 + 0.4 / 32.0))
+        .width(1.5 / 32.0)
+        .color(Color::WHITE);
+    // 3. Dashed polyline whose third dash crosses the interior vertex (4.0, 3.5).
+    let path = [vec2(2.0, 3.0), vec2(4.0, 3.5), vec2(6.0, 3.0)];
+    let _ = draw
+        .polyline(&path)
+        .width(0.25)
+        .dashed(0.5, 0.35)
+        .color(Color::WHITE);
+}
+
+fn draw_distance_zoom_out(mut draw: Draw2d<'_>) {
+    // Under Camera2d::exactly(80.0, 60.0) at 640x480 (8 px/unit), 0.08 units = 0.64 px.
+    let _ = draw.ring(vec2(-12.0, 0.0), 6.0).width(0.08).color(INK);
+    let path = [vec2(0, -4), vec2(10, 4), vec2(20, -4)];
+    let _ = draw.polyline(&path).width(0.08).color(INK);
+    let _ = draw
+        .rect(Rect::centered(vec2(0, 14), 24.0, 0.08))
+        .color(INK);
+}
+
 pub fn rects(scene: &mut Scene<Rects>) {
     scene.background(Color::rgb(0.0, 0.0, 0.0));
     scene.camera(Camera2d::exactly(20.0, 15.0));
@@ -196,13 +233,31 @@ pub fn lit_shapes(scene: &mut Scene<LitShapes>) {
     scene.each_frame(draw_lit_shapes);
 }
 
+pub fn subpixel_edges(scene: &mut Scene<SubpixelEdges>) {
+    scene.background(Color::rgb(0.0, 0.0, 0.0));
+    scene.camera(Camera2d::exactly(20.0, 15.0));
+    scene.each_frame(draw_subpixel_edges);
+}
+
+pub fn distance_zoom_out(scene: &mut Scene<DistanceZoomOut>) {
+    scene.background(Color::rgb(0.0, 0.0, 0.0));
+    scene.camera(Camera2d::exactly(80.0, 60.0));
+    scene.each_frame(draw_distance_zoom_out);
+}
+
 /// Build the proof game with `first` as the starting scene.
 pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
+    game_with_capacity(rules, first, 256)
+}
+
+/// Build the proof game with an explicit `max_entities` capacity (used to trigger a
+/// scene-rebuilding live reload).
+pub fn game_with_capacity(rules: Option<thrum::RulesModule>, first: &str, capacity: u32) -> Game {
     let mut game = Game::new("DrawShapes");
     if let Some(rules) = rules {
         game = game.add(rules);
     }
-    let game = game.max_entities(256).tick_rate(10);
+    let game = game.max_entities(capacity).tick_rate(10);
     match first {
         "RectFull" => game
             .scene(rect_full)
@@ -212,7 +267,9 @@ pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
             .scene(lines_zoom2)
             .scene(geometry)
             .scene(discs)
-            .scene(lit_shapes),
+            .scene(lit_shapes)
+            .scene(subpixel_edges)
+            .scene(distance_zoom_out),
         "LinesZoom1" => game
             .scene(lines_zoom1)
             .scene(rects)
@@ -221,7 +278,9 @@ pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
             .scene(lines_zoom2)
             .scene(geometry)
             .scene(discs)
-            .scene(lit_shapes),
+            .scene(lit_shapes)
+            .scene(subpixel_edges)
+            .scene(distance_zoom_out),
         "LinesZoomHalf" => game
             .scene(lines_zoom_half)
             .scene(rects)
@@ -230,7 +289,9 @@ pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
             .scene(lines_zoom2)
             .scene(geometry)
             .scene(discs)
-            .scene(lit_shapes),
+            .scene(lit_shapes)
+            .scene(subpixel_edges)
+            .scene(distance_zoom_out),
         "LinesZoom2" => game
             .scene(lines_zoom2)
             .scene(rects)
@@ -239,7 +300,9 @@ pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
             .scene(lines_zoom_half)
             .scene(geometry)
             .scene(discs)
-            .scene(lit_shapes),
+            .scene(lit_shapes)
+            .scene(subpixel_edges)
+            .scene(distance_zoom_out),
         "Geometry" => game
             .scene(geometry)
             .scene(rects)
@@ -248,7 +311,9 @@ pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
             .scene(lines_zoom_half)
             .scene(lines_zoom2)
             .scene(discs)
-            .scene(lit_shapes),
+            .scene(lit_shapes)
+            .scene(subpixel_edges)
+            .scene(distance_zoom_out),
         "Discs" => game
             .scene(discs)
             .scene(rects)
@@ -257,7 +322,9 @@ pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
             .scene(lines_zoom_half)
             .scene(lines_zoom2)
             .scene(geometry)
-            .scene(lit_shapes),
+            .scene(lit_shapes)
+            .scene(subpixel_edges)
+            .scene(distance_zoom_out),
         "LitShapes" => game
             .scene(lit_shapes)
             .scene(rects)
@@ -266,7 +333,31 @@ pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
             .scene(lines_zoom_half)
             .scene(lines_zoom2)
             .scene(geometry)
-            .scene(discs),
+            .scene(discs)
+            .scene(subpixel_edges)
+            .scene(distance_zoom_out),
+        "SubpixelEdges" => game
+            .scene(subpixel_edges)
+            .scene(rects)
+            .scene(rect_full)
+            .scene(lines_zoom1)
+            .scene(lines_zoom_half)
+            .scene(lines_zoom2)
+            .scene(geometry)
+            .scene(discs)
+            .scene(lit_shapes)
+            .scene(distance_zoom_out),
+        "DistanceZoomOut" => game
+            .scene(distance_zoom_out)
+            .scene(rects)
+            .scene(rect_full)
+            .scene(lines_zoom1)
+            .scene(lines_zoom_half)
+            .scene(lines_zoom2)
+            .scene(geometry)
+            .scene(discs)
+            .scene(lit_shapes)
+            .scene(subpixel_edges),
         _ => game
             .scene(rects)
             .scene(rect_full)
@@ -275,6 +366,8 @@ pub fn game(rules: Option<thrum::RulesModule>, first: &str) -> Game {
             .scene(lines_zoom2)
             .scene(geometry)
             .scene(discs)
-            .scene(lit_shapes),
+            .scene(lit_shapes)
+            .scene(subpixel_edges)
+            .scene(distance_zoom_out),
     }
 }

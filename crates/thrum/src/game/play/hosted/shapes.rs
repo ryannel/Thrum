@@ -1,6 +1,6 @@
 //! Embedded shape sheet and drawn-shape expansion into frame rows of the scene's one sprite draw.
 
-use thrum_render::sprite::{EmbeddedSheet, SpriteRect, SpriteRow};
+use thrum_render::sprite::{EmbeddedSheet, SpriteRect, SpriteRow, SpriteScene};
 
 use crate::{Camera2d, Shape2d, Transform2d, frame::look::Shape};
 
@@ -24,7 +24,18 @@ pub(super) fn shape_row(shape: Shape2d, at: Transform2d) -> SpriteRow {
     }
 }
 
-pub(super) fn shape_sheet() -> EmbeddedSheet {
+/// Build the hosted 2D sprite scene with the SDK's embedded shape sheet and its centred,
+/// analytic-box and analytic-disc frame flags. Shared by `Hosted::new` and live reload's
+/// `install_program` so a scene rebuild preserves every shape pivot and sampler kind.
+pub(super) fn shape_sprite_scene(frame_capacity: u32) -> SpriteScene {
+    let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+    scene.sheets[0].centred_frames = vec![1, 2, 3, 4, 5];
+    scene.sheets[0].box_frames = vec![4];
+    scene.sheets[0].disc_frames = vec![5];
+    scene
+}
+
+fn shape_sheet() -> EmbeddedSheet {
     const SIDE: i32 = 16;
     let pixels: Vec<_> = (0..SIDE)
         .flat_map(|y| {
@@ -224,7 +235,7 @@ fn push_drawn_shape(
                     off,
                     view,
                     width * 0.5,
-                    |p0, p1| {
+                    |p0, p1, _, _| {
                         emit_segment(p0, p1, width, hairline, 0.0, 0.0);
                     },
                 );
@@ -241,8 +252,9 @@ fn push_drawn_shape(
             if let Some([on, off]) = shape.dashed
                 && off > 0.0
             {
+                let last = points.len() - 2;
                 let mut arc = 0.0f32;
-                for pair in points.windows(2) {
+                for (index, pair) in points.windows(2).enumerate() {
                     let a = [pair[0].x.float(), pair[0].y.float()];
                     let b = [pair[1].x.float(), pair[1].y.float()];
                     let length = (b[0] - a[0]).hypot(b[1] - a[1]);
@@ -254,8 +266,18 @@ fn push_drawn_shape(
                         off,
                         view,
                         width * 0.5,
-                        |p0, p1| {
-                            emit_segment(p0, p1, width, hairline, 0.0, 0.0);
+                        |p0, p1, at_start, at_end| {
+                            let ext_start = if index > 0 && at_start {
+                                width * 0.5
+                            } else {
+                                0.0
+                            };
+                            let ext_end = if index < last && at_end {
+                                width * 0.5
+                            } else {
+                                0.0
+                            };
+                            emit_segment(p0, p1, width, hairline, ext_start, ext_end);
                         },
                     );
                     arc += length;
@@ -296,5 +318,36 @@ fn push_drawn_shape(
                 ));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_shapes_leave_frame_rows_unchanged() {
+        let before = vec![SpriteRow::new(0, [1.0, 2.0])];
+        let mut rows = before.clone();
+        push_drawn_shapes(
+            &mut rows,
+            &[],
+            Camera2d::exactly(20.0, 15.0),
+            [640.0, 480.0],
+            32.0,
+        );
+        assert_eq!(rows.len(), before.len());
+        assert_eq!(rows[0].frame, before[0].frame);
+        assert_eq!(rows[0].position, before[0].position);
+        assert_eq!(rows[0].scale, before[0].scale);
+        assert_eq!(rows[0].tint, before[0].tint);
+    }
+
+    #[test]
+    fn shape_sprite_scene_configures_centred_box_and_disc_frames() {
+        let scene = shape_sprite_scene(64);
+        assert_eq!(scene.sheets[0].centred_frames, vec![1, 2, 3, 4, 5]);
+        assert_eq!(scene.sheets[0].box_frames, vec![4]);
+        assert_eq!(scene.sheets[0].disc_frames, vec![5]);
     }
 }
