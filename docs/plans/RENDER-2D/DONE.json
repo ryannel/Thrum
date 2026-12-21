@@ -1302,7 +1302,7 @@
     {
       "id": "WP16",
       "name": "A frame function draws a rectangle, a line, a dotted path, a disc and a ring with one call each, with clean edges, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's draw_rect, draw_line, draw_polyline and draw_circle: one call for a shape, in the colour and width given, among the sprites of its layer. Each call does in submitted pixels what the design's mechanism 12 says, on both targets. The story game's ENGINE-FEEDBACK entry 15 and the systems game's entry 7 say what two makers drew by hand.",
       "items": [
         {
@@ -1310,10 +1310,10 @@
           "statement": "With no window, in a game written against thrum's public API, the test screen reports each shape a frame function draws with its kind, its place and size, its colour, its width, its layer and sort value, for: a rectangle, a line, a polyline of six points, a disc, a ring and a Shape2d. A rectangle, a line and a disc are one frame row each, whatever their size; the polyline is five; a ring of radius 0.5 units and one of radius 50 are each at most 128; and a line 10 units long with .dashed(1.0, 1.0) is five rows where the view holds all of it and two where the view holds only its first 3 units. A shape is reported in the picture that drew it and not in the next, and one drawn with .lasting(seconds(0.4)) for that long on the screen's clock and no longer. A width, a radius or a point that is not finite drops the shape and counts it. In a scene whose frame-row capacity is 100, the 101st shape of a picture is dropped whole and counted, and the first hundred are reported. A picture in which nothing draws a shape gives the renderer the rows it gave before this work package. After 120 ticks the world's digest equals that of the same game with no shapes. Guard: tests of the SDK's own test target that need no device.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^draw_shapes::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP16/wp16.1-cpu.log (6/6 draw_shapes:: tests pass at 90d2b7d36)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP16-review.md"
         },
         {
           "id": "WP16.2",
@@ -1321,10 +1321,10 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-engine --lib --run-ignored all -E 'test(/draw_shapes_on_metal/)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP16/metal/readings.txt and PNGs (all 8 Metal readings pass at 90d2b7d36)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP16-review.md"
         },
         {
           "id": "WP16.3",
@@ -1332,10 +1332,10 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP16/check.py shapes chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP16/chrome-webgpu/readings.txt and PNGs (readings (1), (2), (4), (7), (8) pass in Chrome WebGPU at 508b4b9ce; code unchanged at 90d2b7d36)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP16-review.md"
         },
         {
           "id": "WP16.4",
@@ -1344,14 +1344,24 @@
           "ask": "Trace each new call from crates/thrum to the sprite pass. 1. Is every shape frame rows of the scene's one draw, with no new pass, pipeline, buffer kind or sheet slot? 2. Is what a shape draws kept as this screen's state in the SDK, for one picture or its lasting time, and does any call write a component, a resource or the tick page? The second answer must be no. 3. Does any thrum-render type appear in what a game writes? 4. Does a rectangle over the whole view cost one row?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP16/outside/readings.json, shapes.png and .orchestrate/evidence/RENDER-2D/WP16/WP16.4-answer.md (outside game + test_sdk_guides.py + 1610 doc tests pass at 90d2b7d36)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP16-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "FRAME_PIXEL leaks ink outside sub-pixel strokes, clipped dashes and 1.5px edges",
+          "repeat": false
+        },
+        {
+          "name": "Scene-rebuilding live reload drops shape pivot centring and analytic disc sampling",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP17",

@@ -1871,7 +1871,43 @@
     },
     "WP16": {
       "definitions": "cb273736e0e79bd950844dc10db5f54c8917028042d88b552b49e1482e86818e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d84a8def1244c8f37b9a7e855d522ec60dcc26c0",
+          "review": ".orchestrate/evidence/RENDER-2D/WP16-review.md",
+          "items": {
+            "WP16.1": "pass",
+            "WP16.2": "pass",
+            "WP16.3": "pass",
+            "WP16.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "FRAME_PIXEL leaks ink outside sub-pixel strokes, clipped dashes and 1.5px edges",
+              "repeat": false
+            },
+            {
+              "name": "Scene-rebuilding live reload drops shape pivot centring and analytic disc sampling",
+              "repeat": false
+            }
+          ],
+          "summary": "WP16 fails review. All four listed items (`WP16.1`\u2013`WP16.4`) and `WP16.4`'s ownership trace pass on their specified readings, but two verified Must Fix defects outside the items break Mechanism 12's edge guarantee, WP16's quality bar, and live code reload: (1) `FRAME_PIXEL` (`rect`, `line`, `polyline`, `ring`) reuses `SPRITE_PIXEL` on a `1\u00d71` texel, leaking ink up to hundreds of output pixels outside true outlines on clipped short dashes, zoomed-out sub-pixel world widths, and `1.5`-pixel strokes on both Metal and Chrome WebGPU; and (2) `install_program` omits frames `4` and `5` from `centred_frames` and omits `disc_frames = vec![5]`, so any scene-rebuilding live reload on macOS turns `draw.circle` into an offset solid square and shifts every `draw.rect`, `draw.line`, `draw.polyline`, and `draw.ring` off its pivot.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24937752,
+            "output": 161003,
+            "turns": 1
+          },
+          "at": "2026-12-21T17:16:37Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
