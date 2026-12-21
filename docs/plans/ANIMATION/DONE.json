@@ -662,7 +662,7 @@
     {
       "id": "WP12",
       "name": "A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Unreal's physics asset for a mannequin and Jolt's ragdoll sample: one simple solid for each major bone, about twelve to twenty for a person, swing-and-twist limits at shoulders and hips, hinges at elbows and knees, and neighbours that do not collide. Judged in words against the inspection list, with the skinned body in the same picture.",
       "items": [
         {
@@ -683,7 +683,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP12/WP12.1.log"
+          "evidence": ".orchestrate/evidence/ANIMATION/WP12/WP12.1.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP12-review.md"
         },
         {
           "id": "WP12.2",
@@ -703,7 +705,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP12/WP12.2.log"
+          "evidence": ".orchestrate/evidence/ANIMATION/WP12/WP12.2.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP12-review.md"
         },
         {
           "id": "WP12.3",
@@ -712,8 +716,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP12/WP12.3.md; .orchestrate/evidence/ANIMATION/WP12/mac-metal/; .orchestrate/evidence/ANIMATION/WP12/bad-axis-refusal.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP12-review.md"
         }
       ],
       "failed_reviews": 0,

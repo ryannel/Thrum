@@ -703,7 +703,32 @@
     },
     "WP12": {
       "definitions": "7a5d1fe6c237b26c24413c55265b2434c6d81810dcabd6207c9d0929d81a78a2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "d36ab63f2964b4bd032eefe814831859a3975f60",
+          "review": ".orchestrate/evidence/ANIMATION/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "pass"
+          },
+          "summary": "WP12 passes: the `.thragdoll` cooker and zero-copy `RagdollRig` product (`THRAG001`) deterministically cook the clearing walker's 17 bone solids, normalized masses (`72.0` kg within `0.01%`), 16 limited joints (`DYNAMICS-3D`'s names with bind-pose anchors meeting within `0.0001` m), and 18 non-colliding pairs while refusing every required malformed source by name. `RagdollMap` maps bind and mid-stride poses to world shapes and back within `0.0001` m and `0.01\u00b0` and reports per-bone angular limit excess with zero bind-pose violations (without adding any physics or GPU dependency to `thrum-animation`). Independent Mac Metal T2 `still` captures across all six views and full-resolution `1:1` crops confirm that the shapes and hinge axes fit and follow the skinned body cleanly in both poses, and `thrum-cook cook` refuses zero-length joint axes by bone name.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 12247787,
+            "output": 88967,
+            "turns": 1
+          },
+          "at": "2026-12-21T18:00:53Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
@@ -730,6 +755,13 @@
           "output": 577601,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d36ab63f2964b4bd032eefe814831859a3975f60",
+        "review": ".orchestrate/evidence/ANIMATION/WP12-review.md",
+        "checked": "a094fbfdee1e083f41112e83a740ded80a14aee1",
+        "at": "2026-12-21T18:00:53Z"
       }
     },
     "WP13": {
