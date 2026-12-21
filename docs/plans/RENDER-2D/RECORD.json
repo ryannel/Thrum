@@ -1876,6 +1876,28 @@
         "by": "plan",
         "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
         "at": "2026-12-19T23:46:14Z"
+      },
+      "ready_for_review": {
+        "commit": "3e259feae56848040dc0a94373e13d7ab5c75ae6",
+        "checked": "3e259feae56848040dc0a94373e13d7ab5c75ae6",
+        "at": "2026-12-21T14:31:00Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 46593038,
+          "output": 195645,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 46593038,
+          "output": 195645,
+          "turns": 1
+        }
       }
     },
     "WP17": {
