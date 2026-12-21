@@ -1570,19 +1570,22 @@ impl FrameGraph {
         self.resource_producers.insert(key, before);
         Ok(())
     }
-    /// Select `producer` as the default producer for `resources` on every pass
-    /// from `after_start` onward that reads them and has no explicit producer yet.
-    pub(crate) fn select_default_producers(
+    /// Resolve the latest writer of each resource in `resources` for every pass
+    /// from `after_start` onward that reads it and has no explicit producer yet.
+    /// Intermediate writers (such as `early_stars` or post-opaque render passes)
+    /// advance the active producer so downstream consumers bind to the last writer.
+    pub(crate) fn resolve_latest_producers(
         &mut self,
-        producer: usize,
+        first_writer: usize,
         after_start: usize,
         resources: &[&ResourceId],
     ) -> Result<(), GraphError> {
-        for consumer in after_start..self.passes.len() {
-            if consumer == producer {
-                continue;
-            }
-            for &resource in resources {
+        for &resource in resources {
+            let mut latest_writer = first_writer;
+            for consumer in after_start..self.passes.len() {
+                if consumer == first_writer {
+                    continue;
+                }
                 let reads = self.passes[consumer]
                     .accesses
                     .iter()
@@ -1592,7 +1595,14 @@ impl FrameGraph {
                         .resource_producers
                         .contains_key(&(consumer, resource.index))
                 {
-                    self.select_producer(producer, consumer, resource)?;
+                    self.select_producer(latest_writer, consumer, resource)?;
+                }
+                let writes = self.passes[consumer]
+                    .accesses
+                    .iter()
+                    .any(|access| access.resource == *resource && access.kind.writes());
+                if writes {
+                    latest_writer = consumer;
                 }
             }
         }

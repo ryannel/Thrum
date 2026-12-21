@@ -42,10 +42,9 @@ pub const IDENTITY_COLOR_FORMATS: [wgpu::TextureFormat; 4] = [
 /// to 4 for the next target -> 16) + 4 (`R32Uint`) = 20 bytes.
 pub const IDENTITY_COLOR_BYTES_PER_SAMPLE: u32 = color_bytes_per_sample(&IDENTITY_COLOR_FORMATS);
 
-/// Compute the WebGPU/wgpu per-sample colour attachment byte cost for a slice of
-/// formats, aligning each format's offset to its required alignment.
-#[must_use]
-pub const fn color_bytes_per_sample(formats: &[wgpu::TextureFormat]) -> u32 {
+/// Compute the WebGPU/wgpu per-sample colour attachment byte cost for
+/// [`IDENTITY_COLOR_FORMATS`], aligning each format's offset to its required alignment.
+const fn color_bytes_per_sample(formats: &[wgpu::TextureFormat]) -> u32 {
     let mut total = 0u32;
     let mut i = 0;
     while i < formats.len() {
@@ -847,7 +846,44 @@ impl PreparedSynthetic {
         target: &OffscreenTarget,
         timings: Option<&mut GpuTimings>,
         readback: Option<&mut PixelReadback>,
+        contribution: Option<&mut (dyn SceneContribution + 'static)>,
+        observation: Option<ForwardObservationFrame<'_>>,
+    ) -> Result<ForwardObservationResult, RenderError> {
+        self.encode_contributed_with_observation(
+            encoder,
+            generation,
+            target,
+            timings,
+            readback,
+            contribution,
+            None,
+            None,
+            None,
+            observation,
+        )
+    }
+
+    /// Coordinator recording seam combining contributions, native providers (such as
+    /// MetalFX), interface overlays and an optional caller-lent forward observation
+    /// destination in one submission.
+    ///
+    /// # Errors
+    /// Refuses a stale target/device generation, invalid readback or timing capacity.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "coordinator recording seam uniting contributed, native, interface and observation paths"
+    )]
+    pub(crate) fn encode_contributed_with_observation(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        generation: u64,
+        target: &OffscreenTarget,
+        timings: Option<&mut GpuTimings>,
+        readback: Option<&mut PixelReadback>,
         mut contribution: Option<&mut (dyn SceneContribution + 'static)>,
+        native: Option<&super::NativeFrame>,
+        segments: Option<&mut Vec<wgpu::CommandBuffer>>,
+        interface: Option<&crate::sprite::interface::PreparedInterface>,
         observation: Option<ForwardObservationFrame<'_>>,
     ) -> Result<ForwardObservationResult, RenderError> {
         if let Some(readback) = readback.as_deref() {
@@ -920,6 +956,15 @@ impl PreparedSynthetic {
                         )
                         .and_then(|layout| {
                             layout.validate_destination(buffer, offset)?;
+                            if let Some((depth_buf, depth_off, depth_layout)) = depth_copy
+                                && *depth_buf == *buffer
+                            {
+                                let depth_end = depth_off + depth_layout.byte_size;
+                                let id_end = offset + layout.byte_size;
+                                if depth_off < id_end && offset < depth_end {
+                                    return Err(ForwardObservationRefusal::InvalidDestination);
+                                }
+                            }
                             ForwardIdentityGrant::validate_disjoint(frame.grants)?;
                             Ok(layout)
                         });
@@ -985,9 +1030,9 @@ impl PreparedSynthetic {
             timings,
             readback,
             contribution,
-            None,
-            None,
-            None,
+            native,
+            segments,
+            interface,
             active_observation,
         )?;
         Ok(ForwardObservationResult {

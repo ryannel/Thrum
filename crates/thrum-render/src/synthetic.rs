@@ -53,8 +53,8 @@ pub use forward_observation::{
     ForwardIdentitySurface, ForwardObservationDestination, ForwardObservationFrame,
     ForwardObservationPlaneLayout, ForwardObservationRefusal, ForwardObservationRequest,
     ForwardObservationResult, ForwardObservationSelection, IDENTITY_COLOR_BYTES_PER_SAMPLE,
-    IDENTITY_COLOR_FORMATS, IDENTITY_COLOR_TARGETS, IDENTITY_FORMAT, color_bytes_per_sample,
-    select_forward_observation, select_forward_observation_for_capabilities,
+    IDENTITY_COLOR_FORMATS, IDENTITY_COLOR_TARGETS, IDENTITY_FORMAT, select_forward_observation,
+    select_forward_observation_for_capabilities,
 };
 pub(crate) mod frame_stats;
 mod history_gpu;
@@ -2005,10 +2005,6 @@ impl PreparedSynthetic {
     /// polling. Skipping or failing this method cannot advance view histories.
     /// # Errors
     /// Refuses a stale target/device generation or unavailable timestamp batch capacity.
-    /// Encode an already prepared draw. The caller owns submission and device
-    /// polling. Skipping or failing this method cannot advance view histories.
-    /// # Errors
-    /// Refuses a stale target/device generation or unavailable timestamp batch capacity.
     pub fn encode(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -2100,29 +2096,53 @@ impl PreparedSynthetic {
         readback: bool,
         interface: Option<&crate::sprite::interface::PreparedInterface>,
     ) -> Result<(), RenderError> {
+        self.encode_surface_for(
+            target,
+            encoder,
+            surface,
+            timings,
+            readback,
+            interface,
+            ForwardObservationMode::None,
+        )
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "matches encode_surface with the active observation graph mode"
+    )]
+    pub(crate) fn encode_surface_for(
+        &self,
+        target: &OffscreenTarget,
+        encoder: &mut wgpu::CommandEncoder,
+        surface: LateSurface<'_>,
+        timings: Option<&mut GpuTimings>,
+        readback: bool,
+        interface: Option<&crate::sprite::interface::PreparedInterface>,
+        observation_mode: ForwardObservationMode,
+    ) -> Result<(), RenderError> {
         self.check_target(target)?;
-        target
-            .graph(readback)
-            .execute_after_acquire(&mut SceneContext {
-                native: None,
-                segments: None,
-                interface,
-                surface: Some(surface),
-                prepared: self,
-                target,
-                graph_ids: &target.ids,
-                observation: None,
-                encoder,
-                timings,
-                generation: self.key.device_generation,
-                readback: None,
-                contribution: None,
-                contribution_frame: self.contribution_frame(target.drawn),
-                cooked_shadow_fit: None,
-                shadow_written: false,
-                overlay_written: false,
-                exposure_side: self.history.write_side(),
-            })
+        let (graph, graph_ids) = target.graph_for(readback, observation_mode)?;
+        graph.execute_after_acquire(&mut SceneContext {
+            native: None,
+            segments: None,
+            interface,
+            surface: Some(surface),
+            prepared: self,
+            target,
+            graph_ids,
+            observation: None,
+            encoder,
+            timings,
+            generation: self.key.device_generation,
+            readback: None,
+            contribution: None,
+            contribution_frame: self.contribution_frame(target.drawn),
+            cooked_shadow_fit: None,
+            shadow_written: false,
+            overlay_written: false,
+            exposure_side: self.history.write_side(),
+        })
     }
 
     #[expect(

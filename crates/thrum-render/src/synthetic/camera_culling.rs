@@ -431,6 +431,7 @@ impl PreparedSynthetic {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &OffscreenTarget,
+        graph_ids: &super::TargetResources,
         compiled: &CompiledPass,
         timings: Option<&mut crate::timing::GpuTimings>,
         exposure_side: usize,
@@ -445,8 +446,7 @@ impl PreparedSynthetic {
                 encoder,
                 no_color,
                 Some(GraphDepthAttachment {
-                    resource: target
-                        .ids
+                    resource: graph_ids
                         .prepass_depth
                         .as_ref()
                         .ok_or(RenderError::GraphPassMismatch)?,
@@ -574,6 +574,7 @@ impl SceneContext<'_> {
         self.prepared.encode_depth_prepass(
             self.encoder,
             self.target,
+            self.graph_ids,
             pass,
             self.timings.as_deref_mut(),
             self.exposure_side,

@@ -245,10 +245,6 @@ impl PreparedPreToneInput {
         )
     }
 
-    pub(super) fn check_pass(&self, pass: &CompiledPass) -> Result<(), RenderError> {
-        Self::check_pass_for(pass, &self.input)
-    }
-
     pub(super) fn check_pass_for(
         pass: &CompiledPass,
         input: &PreToneInput,

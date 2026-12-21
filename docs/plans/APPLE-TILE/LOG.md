@@ -1,5 +1,13 @@
 # APPLE-TILE log
 
+- 2026-12-21 WP20 fix round 1 resolved all three review findings and suggestions on `build/apple-tile`.
+  Replaced `select_default_producers` with `resolve_latest_producers` in `graph.rs`, fixed `simulate`
+  ordering against `Opaque`, and wired WP20.1 CPU tests directly through `scene_graph` and `after_opaque`.
+  Fixed occlusion-culling `prepass_depth`, added `encode_contributed_with_observation` and `encode_surface_for`
+  for MetalFX/native/interface coordination, and upgraded the Metal guard to check WP3 coverage, forward
+  groups 0–1, exact disabled HAL counters, unselected Apple Tile day draws, overlap refusal and occlusion+MetalFX.
+  [WP20 evidence](../../../.orchestrate/evidence/APPLE-TILE/WP20/README.md).
+
 - 2026-11-17 M12's first implementation checkpoint merged as `47989904d` through the full repository gate.
   Added optional actual light-list readback, omission controls and a cooked simulator lifecycle movie.
   The final cost bench includes the engine present consumer and the existing generation creation ledger.

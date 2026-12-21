@@ -1,6 +1,8 @@
-//! Metal GPU proof for WP20.3: winning depth and identity, cutout/depth-loss
-//! preservation, loaded scene/motion/reactive survival, legacy refusal, and
-//! zero extra attachment/pipeline/copy when observation is disabled.
+//! Metal GPU proof for WP20.3: winning depth and identity, WP3 sample_mask
+//! coverage, SceneSurface forward bindings, cutout/depth-loss preservation,
+//! loaded scene/motion/reactive survival, occlusion culling + MetalFX/TAAU
+//! coordinator submission, unselected ordinary day draw on armed Apple Tile,
+//! legacy refusal, and zero extra attachment/pipeline/copy when disabled.
 
 use super::*;
 use crate::capabilities::{DeviceCapabilities, DeviceProfile, Recipe};
@@ -18,6 +20,12 @@ const ROW_BYTES: u32 = 256; // 64 * 4 = 256, aligned to COPY_BYTES_PER_ROW_ALIGN
 const PLANE_BYTES: u64 = (ROW_BYTES as u64) * (EXTENT as u64);
 
 const CONTRIBUTOR_WGSL: &str = r"
+struct ViewUniformHead {
+    col0: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> scene_view: ViewUniformHead;
+
 struct CodeUniform {
     base_code: u32,
     _pad0: u32,
@@ -25,7 +33,7 @@ struct CodeUniform {
     _pad2: u32,
 };
 
-@group(0) @binding(0) var<uniform> code_u: CodeUniform;
+@group(2) @binding(0) var<uniform> code_u: CodeUniform;
 
 struct VsOut {
     @builtin(position) pos: vec4<f32>,
@@ -35,6 +43,10 @@ struct VsOut {
 
 @vertex
 fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
+    // Reference group 0 binding 0 so Metal validates SceneSurface's view bind group
+    // bound by bind_forward_groups across the Opaque -> ForwardIdentity split.
+    let view_touch = select(0.0, 0.0, scene_view.col0.x == 0.0);
+
     // Quad 0 (front, ndc.z = 0.8): x in [-0.5, -0.05], y in [-0.5, 0.5], local_id = 0
     // Quad 1 (behind, ndc.z = 0.05): x in [0.05, 0.5], y in [-0.5, 0.5], local_id = 1
     let quad = vid / 6u;
@@ -52,7 +64,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
     let y = mix(-0.5, 0.5, uv.y);
 
     var out: VsOut;
-    out.pos = vec4<f32>(x, y, z, 1.0);
+    out.pos = vec4<f32>(x + view_touch, y, z, 1.0);
     out.ndc = vec2<f32>(x, y);
     out.local_id = quad;
     return out;
@@ -63,6 +75,7 @@ struct FsIdentityOut {
     @location(1) motion: vec2<f32>,
     @location(2) reactive: f32,
     @location(3) code: u32,
+    @builtin(sample_mask) coverage: u32,
 };
 
 fn is_cutout(ndc: vec2<f32>, local_id: u32) -> bool {
@@ -81,6 +94,7 @@ fn fs_identity(in: VsOut) -> FsIdentityOut {
     out.motion = vec2<f32>(0.0, 0.0);
     out.reactive = 1.0;
     out.code = code_u.base_code + in.local_id;
+    out.coverage = 0xffffffffu;
     return out;
 }
 
@@ -88,6 +102,7 @@ struct FsLegacyOut {
     @location(0) colour: vec4<f32>,
     @location(1) motion: vec2<f32>,
     @location(2) reactive: f32,
+    @builtin(sample_mask) coverage: u32,
 };
 
 @fragment
@@ -99,6 +114,7 @@ fn fs_legacy(in: VsOut) -> FsLegacyOut {
     out.colour = vec4<f32>(0.8, 0.2, 0.1, 1.0);
     out.motion = vec2<f32>(0.0, 0.0);
     out.reactive = 1.0;
+    out.coverage = 0xffffffffu;
     return out;
 }
 ";
@@ -147,7 +163,7 @@ impl SceneContribution for GeneratedContributor {
             label: Some("forward observation test contributor"),
             source: wgpu::ShaderSource::Wgsl(CONTRIBUTOR_WGSL.into()),
         });
-        let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let code_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("forward observation code layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
@@ -167,15 +183,21 @@ impl SceneContribution for GeneratedContributor {
         });
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward observation code group"),
-            layout: &bgl,
+            layout: &code_bgl,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: buffer.as_entire_binding(),
             }],
         });
+        // Preserve SceneSurface's view (group 0) and light (group 1) layouts so
+        // bind_forward / bind_forward_groups are validated by Metal on draw.
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("forward observation contributor layout"),
-            bind_group_layouts: &[Some(&bgl)],
+            bind_group_layouts: &[
+                Some(surface.view_layout),
+                Some(surface.light_layout),
+                Some(&code_bgl),
+            ],
             immediate_size: 0,
         });
         let depth_stencil = Some(wgpu::DepthStencilState {
@@ -263,7 +285,6 @@ impl SceneContribution for GeneratedContributor {
     fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, _frame: &ContributionFrame) {
         let base = self.base_code.lock().unwrap().unwrap_or(0);
         if let Some(buffer) = &self.code_buffer {
-            // Upload is driven via queue before encode, or zeroed if unset.
             let _ = (encoder, buffer, base);
         }
     }
@@ -307,7 +328,7 @@ impl SceneContribution for GeneratedContributor {
         self.ordinary_draws.fetch_add(1, Ordering::Relaxed);
         if let (Some(pipeline), Some(group)) = (&self.ordinary_pipeline, &self.code_group) {
             pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, group, &[]);
+            pass.set_bind_group(2, group, &[]);
             pass.draw(0..12, 0..1);
         }
     }
@@ -316,7 +337,7 @@ impl SceneContribution for GeneratedContributor {
         self.identity_draws.fetch_add(1, Ordering::Relaxed);
         if let (Some(pipeline), Some(group)) = (&self.identity_pipeline, &self.code_group) {
             pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, group, &[]);
+            pass.set_bind_group(2, group, &[]);
             pass.draw(0..12, 0..1);
         }
     }
@@ -333,9 +354,9 @@ fn cube(slot: u32, center: Vec3, half: Vec3) -> InstanceRecord {
     record
 }
 
-fn test_scene(temporal_inputs: bool) -> SyntheticScene {
+fn test_scene(temporal_inputs: bool, occlusion: bool, metalfx: bool) -> SyntheticScene {
     let mut scene = SyntheticScene::grid(1).unwrap();
-    scene.view = SyntheticView::perspective(
+    let mut view = SyntheticView::perspective(
         [0.0, 0.0, -3.0],
         [0.0, 0.0, 0.0],
         [0.0, 1.0, 0.0],
@@ -346,6 +367,13 @@ fn test_scene(temporal_inputs: bool) -> SyntheticScene {
     )
     .unwrap()
     .with_temporal_inputs(temporal_inputs);
+    if metalfx {
+        view = view.with_metalfx();
+    }
+    scene.view = view;
+    if occlusion {
+        scene.camera_culling = CullMode::Occlusion;
+    }
     // Built-in cube centered at origin, front face at z = -0.1 (distance 2.9, reverse-Z ~ 0.172)
     scene.instances = vec![cube(0, Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.8, 0.8, 0.1))];
     scene
@@ -378,7 +406,7 @@ fn destination_buffer(device: &wgpu::Device, label: &str) -> wgpu::Buffer {
 #[test]
 #[expect(
     clippy::too_many_lines,
-    reason = "exercises disabled, admitted identity, survival and legacy refusal on both Metal recipes in one device test"
+    reason = "exercises disabled, admitted identity, unselected day, survival, occlusion+MetalFX and legacy refusal on both Metal recipes in one device test"
 )]
 fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disabled() {
     pollster::block_on(async {
@@ -401,9 +429,9 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
         ];
 
         // Pixel coordinates in 64x64 (ndc.x = (x + 0.5)/32 - 1, ndc.y = 1 - (y + 0.5)/32):
-        // - Front covered by contributor Quad 0 (outside hole): x=18 (ndc.x=-0.42), y=32 (ndc.y=-0.015)
-        // - Cutout hole in Quad 0 (over built-in cube): x=23 (ndc.x=-0.265), y=32 (ndc.y=-0.015)
-        // - Behind built-in cube (Quad 1 loses depth test): x=40 (ndc.x=+0.265), y=32 (ndc.y=-0.015)
+        // - Front covered by contributor Quad 0 (outside hole): x=18, y=32
+        // - Cutout hole in Quad 0 (over built-in cube): x=23, y=32
+        // - Behind built-in cube (Quad 1 loses depth test): x=40, y=32
         // - Sky (outside cube and quads): x=2, y=2
         let p_front = (18u32, 32u32);
         let p_hole = (23u32, 32u32);
@@ -416,9 +444,10 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
                 .unwrap();
             assert_eq!(capabilities.recipe().unwrap(), expected_recipe);
 
-            // 1. Observation disabled: no identity texture, no identity pipeline, no copy pass,
+            // 1. Observation disabled: exact same texture and pipeline counts as the
+            //    ordinary path, no day_depth twin, no identity texture, no copy pass,
             //    and Apple Tile keeps Memoryless day depth.
-            let scene_day = test_scene(false);
+            let scene_day = test_scene(false, false, false);
             let prepared_disabled = PreparedSynthetic::prepare_with_capabilities(
                 &capabilities,
                 &queue,
@@ -428,8 +457,16 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
             )
             .await
             .unwrap();
+            let mut ordinary_contrib = GeneratedContributor::new(true);
+            let ord_pipe_before = device.get_internal_counters().hal.render_pipelines.read();
+            ordinary_contrib
+                .rebuild(&prepared_disabled.scene_surface(&queue))
+                .unwrap();
+            let ord_pipe_delta =
+                device.get_internal_counters().hal.render_pipelines.read() - ord_pipe_before;
+
             let mut disabled_contrib = GeneratedContributor::new(true);
-            let pipelines_before = device.get_internal_counters().hal.render_pipelines.read();
+            let dis_pipe_before = device.get_internal_counters().hal.render_pipelines.read();
             let (disabled_surface, disabled_sel) = prepared_disabled
                 .scene_surface_with_observation(
                     &queue,
@@ -439,16 +476,16 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
             assert!(disabled_surface.forward_identity.is_none());
             assert_eq!(disabled_sel, ForwardObservationSelection::default());
             disabled_contrib.rebuild(&disabled_surface).unwrap();
-            let pipelines_after = device.get_internal_counters().hal.render_pipelines.read();
+            let dis_pipe_delta =
+                device.get_internal_counters().hal.render_pipelines.read() - dis_pipe_before;
             assert_eq!(
-                pipelines_after - pipelines_before,
-                1,
-                "disabled observation creates only the ordinary contributor pipeline"
+                dis_pipe_delta, ord_pipe_delta,
+                "{recipe_name}: disabled observation creates no extra pipeline"
             );
             assert!(disabled_contrib.identity_pipeline.is_none());
 
-            let textures_before = device.get_internal_counters().hal.textures.read();
-            let target_disabled = OffscreenTarget::with_capture_source(
+            let ord_tex_before = device.get_internal_counters().hal.textures.read();
+            let target_ordinary = OffscreenTarget::with_capture_source(
                 &device,
                 &prepared_disabled,
                 EXTENT,
@@ -456,10 +493,31 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
                 CaptureSource::SceneLinear,
             )
             .unwrap();
+            let ord_tex_delta = device.get_internal_counters().hal.textures.read() - ord_tex_before;
+
+            let dis_tex_before = device.get_internal_counters().hal.textures.read();
+            let (target_disabled, target_dis_sel) = OffscreenTarget::with_forward_observation(
+                &device,
+                &prepared_disabled,
+                EXTENT,
+                EXTENT,
+                CaptureSource::SceneLinear,
+                ForwardObservationRequest::NONE,
+                true,
+            )
+            .unwrap();
+            let dis_tex_delta = device.get_internal_counters().hal.textures.read() - dis_tex_before;
+            assert_eq!(
+                dis_tex_delta, ord_tex_delta,
+                "{recipe_name}: disabled observation allocates no extra attachment"
+            );
+            assert_eq!(target_dis_sel, ForwardObservationSelection::default());
+            assert!(target_disabled.day_depth.is_none());
             assert!(target_disabled.identity_texture().is_none());
             assert_eq!(
-                target_disabled.forward_observation_selection(),
-                ForwardObservationSelection::default()
+                target_disabled.texture_allocation(),
+                target_ordinary.texture_allocation(),
+                "{recipe_name}: disabled observation keeps identical texture footprint"
             );
             let disabled_depth = target_disabled
                 .textures
@@ -481,12 +539,12 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
                     .pass_names()
                     .any(|n| n == "synthetic forward identity" || n == "forward observation copy")
             );
-            let textures_disabled =
-                device.get_internal_counters().hal.textures.read() - textures_before;
-            assert!(textures_disabled > 0);
+            drop(target_ordinary);
 
             // 2. Armed DepthAndIdentity on day: stored depth + transient day_depth on Apple Tile,
-            //    winning depth & code, cutout hole and depth-loss revert to built-in depth & 0 code.
+            //    unselected ordinary day draw works cleanly, overlapping same-buffer destinations
+            //    refuse identity while keeping depth, and admitted identity writes winning depth
+            //    and code with WP3 coverage and SceneSurface forward bindings.
             let mut participant = GeneratedContributor::new(true);
             let mut prepared_obs = PreparedSynthetic::prepare_with_capabilities(
                 &capabilities,
@@ -537,9 +595,74 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
                 );
             }
 
+            // 2a. Unselected ordinary day frame on the armed target runs the ordinary graph
+            //     (using Memoryless day_depth on Apple Tile) with zero validation errors.
             prepared_obs
                 .update_frame(&queue, &mut target_obs, &scene_day, lighting, 1.0)
                 .unwrap();
+            let mut unselected_enc =
+                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            let unselected_res = prepared_obs
+                .encode_with_forward_observation(
+                    &mut unselected_enc,
+                    generation,
+                    &target_obs,
+                    None,
+                    None,
+                    Some(&mut participant),
+                    None,
+                )
+                .unwrap();
+            assert_eq!(
+                unselected_res.selection,
+                ForwardObservationSelection::default()
+            );
+            assert_eq!(participant.ordinary_draws.load(Ordering::Relaxed), 1);
+            assert_eq!(participant.identity_draws.load(Ordering::Relaxed), 0);
+            queue.submit([unselected_enc.finish()]);
+            device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+
+            // 2b. Overlapping ranges in one shared destination buffer refuse identity before
+            //     encoding while leaving depth valid.
+            let shared_buf = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("wp20 shared overlap check"),
+                size: PLANE_BYTES + 256,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+                mapped_at_creation: false,
+            });
+            let mut overlap_enc =
+                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            let overlap_res = prepared_obs
+                .encode_with_forward_observation(
+                    &mut overlap_enc,
+                    generation,
+                    &target_obs,
+                    None,
+                    None,
+                    Some(&mut participant),
+                    Some(ForwardObservationFrame {
+                        destination: ForwardObservationDestination {
+                            request: ForwardObservationRequest::DEPTH_AND_IDENTITY,
+                            depth: Some((&shared_buf, 0)),
+                            identity: Some((&shared_buf, 256)),
+                        },
+                        grants: &[ForwardIdentityGrant {
+                            base_code: 42,
+                            count: 2,
+                        }],
+                    }),
+                )
+                .unwrap();
+            assert!(overlap_res.selection.depth && !overlap_res.selection.identity);
+            assert_eq!(
+                overlap_res.selection.identity_refusal,
+                Some(ForwardObservationRefusal::InvalidDestination)
+            );
+            drop(overlap_enc);
+
+            // 2c. Admitted DepthAndIdentity draw.
+            participant.ordinary_draws.store(0, Ordering::Relaxed);
+            participant.identity_draws.store(0, Ordering::Relaxed);
             let demands = prepared_obs.collect_forward_identity_demands(&target_obs, &participant);
             assert_eq!(demands.len(), 1);
             assert_eq!(demands[0].count, 2);
@@ -621,7 +744,7 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
 
             // 3. Loaded scene colour, motion and reactive values survive in the uncovered region
             //    across the Opaque -> ForwardIdentity pass boundary.
-            let scene_temporal = test_scene(true);
+            let scene_temporal = test_scene(true, false, false);
             let mut prepared_base = PreparedSynthetic::prepare_with_capabilities(
                 &capabilities,
                 &queue,
@@ -793,7 +916,108 @@ fn forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disa
                 );
             }
 
-            // 4. Legacy opaque contributor still draws on a refused identity request,
+            // 4. Occlusion culling + MetalFX/TAAU reconstruction sharing stored target.depth
+            //    under one coordinator submission on both Portable and Apple Tile.
+            let scene_occ_mfx = test_scene(true, true, true);
+            let mut occ_contrib = GeneratedContributor::new(true);
+            let mut prepared_occ = PreparedSynthetic::prepare_with_capabilities(
+                &capabilities,
+                &queue,
+                &scene_occ_mfx,
+                lighting,
+                1.0,
+            )
+            .await
+            .unwrap();
+            prepared_occ.set_contribution_passes(occ_contrib.passes());
+            let (occ_surface, occ_sel) = prepared_occ.scene_surface_with_observation(
+                &queue,
+                ForwardObservationRequest::DEPTH_AND_IDENTITY,
+                &occ_contrib,
+            );
+            assert!(occ_sel.depth && occ_sel.identity);
+            occ_contrib.rebuild(&occ_surface).unwrap();
+            let occ_code = 77u32;
+            queue.write_buffer(
+                occ_contrib.code_buffer.as_ref().unwrap(),
+                0,
+                bytemuck::bytes_of(&[occ_code, 0, 0, 0]),
+            );
+            let (mut target_occ, _) = OffscreenTarget::with_forward_observation(
+                &device,
+                &prepared_occ,
+                EXTENT,
+                EXTENT,
+                CaptureSource::Sdr,
+                ForwardObservationRequest::DEPTH_AND_IDENTITY,
+                occ_contrib.supports_forward_identity(),
+            )
+            .unwrap();
+            prepared_occ
+                .update_frame(&queue, &mut target_occ, &scene_occ_mfx, lighting, 1.0)
+                .unwrap();
+            let native_frame = target_occ
+                .reserve_native(prepared_occ.pending_view().unwrap_or(&scene_occ_mfx.view))
+                .unwrap();
+            let mut segments = Vec::new();
+            let occ_depth_buf = destination_buffer(&device, "wp20 occ+mfx depth");
+            let occ_id_buf = destination_buffer(&device, "wp20 occ+mfx identity");
+            let mut occ_enc =
+                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            let occ_res = prepared_occ
+                .encode_contributed_with_observation(
+                    &mut occ_enc,
+                    generation,
+                    &target_occ,
+                    None,
+                    None,
+                    Some(&mut occ_contrib),
+                    native_frame.as_ref(),
+                    Some(&mut segments),
+                    None,
+                    Some(ForwardObservationFrame {
+                        destination: ForwardObservationDestination {
+                            request: ForwardObservationRequest::DEPTH_AND_IDENTITY,
+                            depth: Some((&occ_depth_buf, 0)),
+                            identity: Some((&occ_id_buf, 0)),
+                        },
+                        grants: &[ForwardIdentityGrant {
+                            base_code: occ_code,
+                            count: 2,
+                        }],
+                    }),
+                )
+                .unwrap();
+            assert!(occ_res.selection.depth && occ_res.selection.identity);
+            segments.push(occ_enc.finish());
+            queue.submit(segments);
+            drop(native_frame);
+            let occ_depth_bytes =
+                thrum_test_support::readback::buffer(&device, &queue, &occ_depth_buf, ..);
+            let occ_id_bytes =
+                thrum_test_support::readback::buffer(&device, &queue, &occ_id_buf, ..);
+            assert!(
+                (read_f32_pixel(&occ_depth_bytes, ROW_BYTES, p_front.0, p_front.1) - 0.8).abs()
+                    < 1e-4,
+                "{recipe_name}: occlusion+MetalFX front depth"
+            );
+            assert_eq!(
+                read_u32_pixel(&occ_id_bytes, ROW_BYTES, p_front.0, p_front.1),
+                occ_code,
+                "{recipe_name}: occlusion+MetalFX front code"
+            );
+            assert_eq!(
+                read_u32_pixel(&occ_id_bytes, ROW_BYTES, p_hole.0, p_hole.1),
+                0,
+                "{recipe_name}: occlusion+MetalFX cutout hole code"
+            );
+            assert!(
+                (read_f32_pixel(&occ_depth_bytes, ROW_BYTES, p_hole.0, p_hole.1) - d_hole).abs()
+                    < 1e-4,
+                "{recipe_name}: occlusion+MetalFX cutout hole depth"
+            );
+
+            // 5. Legacy opaque contributor still draws on a refused identity request,
             //    while depth observation remains available.
             let mut legacy = GeneratedContributor::new(false);
             let mut prepared_legacy = PreparedSynthetic::prepare_with_capabilities(

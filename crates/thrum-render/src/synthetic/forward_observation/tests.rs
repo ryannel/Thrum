@@ -1,11 +1,13 @@
 use super::*;
 use crate::contribution::{
-    ContributionFrame, ContributionPasses, SceneContribution, SceneContributions, SceneDrawStage,
-    SceneSurface,
+    AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, ContributionFrame, ContributionPasses,
+    EffectAccess, EffectCadence, EffectGraph, EffectPass, SceneContribution, SceneContributions,
+    SceneDrawStage, SceneSurface,
 };
 use crate::graph::{Access, AccessKind, CompiledGraph, FrameGraph, PassBody, PassScope};
 use crate::pass_key::{PassKey, PipelineRole};
 use crate::runtime::FrameError;
+use crate::synthetic::{CaptureSource, after_opaque, scene_graph};
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -18,10 +20,20 @@ fn primary_depth_uses_memoryless(
     !armed_observation_depth && recipe == Recipe::AppleTile && graph.memoryless_eligible(depth)
 }
 
+#[derive(Clone, Default)]
+struct CpuSceneGraphOptions {
+    mode: ForwardObservationMode,
+    capture_source: CaptureSource,
+    sampled_night: bool,
+    temporal_inputs: bool,
+    reconstruction_reader: bool,
+    effect_graph: EffectGraph,
+}
+
 struct SyntheticGraphFixture {
     day: CompiledGraph,
     day_readback: CompiledGraph,
-    night: CompiledGraph,
+    night: Option<CompiledGraph>,
     depth: ResourceId,
     scene: ResourceId,
     motion: ResourceId,
@@ -31,12 +43,9 @@ struct SyntheticGraphFixture {
 
 #[expect(
     clippy::too_many_lines,
-    reason = "CPU graph fixture declares the full forward, observation, stars and readback topology"
+    reason = "exercises production scene_graph and after_opaque wiring across day, night, simulate, after_opaque and reconstruction"
 )]
-fn compile_cpu_scene_graph(
-    mode: ForwardObservationMode,
-    sampled_night: bool,
-) -> SyntheticGraphFixture {
+fn compile_cpu_scene_graph(options: &CpuSceneGraphOptions) -> SyntheticGraphFixture {
     let mut graph = FrameGraph::default();
     let base_key = PipelineKey {
         device_generation: 1,
@@ -45,81 +54,177 @@ fn compile_cpu_scene_graph(
     };
     let display_key = PipelineRole::Display.key(base_key);
     let stars_key = PipelineRole::Stars.key(base_key);
-    let mut keys = BTreeSet::from([base_key, display_key, stars_key]);
+    let taau_key = PipelineRole::Taau.key(base_key);
+    let history_key = PipelineRole::History.key(base_key);
+    let mut keys = BTreeSet::from([base_key, display_key, stars_key, taau_key, history_key]);
     let extent = [64, 32];
     let [width, height] = extent;
 
-    let mut depth_usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-    if sampled_night {
-        depth_usage |= wgpu::TextureUsages::TEXTURE_BINDING;
-    }
-    if mode.copies_depth() {
-        depth_usage |= wgpu::TextureUsages::COPY_SRC;
-    }
+    let mut accesses = Vec::new();
+    let effect_resources = options
+        .effect_graph
+        .append(&mut graph, base_key, &mut keys, &[])
+        .unwrap();
+    accesses.extend_from_slice(&effect_resources.opaque_reads);
 
-    let depth = graph
+    let [depth, scene, motion, reactive] = scene_graph::forward_attachments_for(
+        &options.effect_graph,
+        options.sampled_night || options.temporal_inputs || options.reconstruction_reader,
+        options.temporal_inputs || options.reconstruction_reader,
+        false,
+        &mut graph,
+        &mut accesses,
+        extent,
+        options.capture_source,
+        options.mode,
+    )
+    .unwrap();
+
+    let identity_reads = if options.mode.has_identity() {
+        accesses
+            .iter()
+            .filter(|access| {
+                !matches!(
+                    access.kind,
+                    AccessKind::AttachmentClear
+                        | AccessKind::AttachmentLoad
+                        | AccessKind::DepthAttachmentRead
+                )
+            })
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let forward = graph.declare(
+        PassKey::Opaque,
+        PassBody {
+            scope: PassScope::View(1),
+            pipeline: Some(base_key),
+            accesses,
+            external_side_effect: true,
+        },
+    );
+
+    let (identity, last_opaque, obs_copy) = scene_graph::wire_forward_observation(
+        &mut graph,
+        &mut keys,
+        base_key,
+        extent,
+        &wgpu::Limits::default(),
+        forward,
+        [&depth, &scene, &motion, &reactive],
+        identity_reads,
+        options.mode,
+    )
+    .unwrap();
+
+    // Production epilogue ordering: simulate -> forward (Opaque), last_opaque -> History.
+    for &pass in &effect_resources.simulate {
+        graph.dependency(pass, forward).unwrap();
+    }
+    let history_buf = graph
         .resource(
-            ResourceDescriptor::Texture {
-                dimension: TextureKind::D2,
-                width,
-                height,
-                layers: 1,
-                mips: 1,
-                samples: 1,
-                format: DEPTH_FORMAT,
-                usage: depth_usage,
+            ResourceDescriptor::Buffer {
+                bytes: 64,
+                usage: wgpu::BufferUsages::STORAGE,
             },
-            ResourceScope::Transient,
+            ResourceScope::History {
+                owner: 1,
+                epoch: 1,
+                initialized: true,
+            },
         )
         .unwrap();
-    let scene = graph
-        .resource(
-            ResourceDescriptor::Texture {
-                dimension: TextureKind::D2,
-                width,
-                height,
-                layers: 1,
-                mips: 1,
-                samples: 1,
-                format: SCENE_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::COPY_SRC,
+    let history = graph.declare(
+        PassKey::History,
+        PassBody {
+            scope: PassScope::View(1),
+            pipeline: Some(history_key),
+            accesses: vec![Access::new(history_buf, 0..64, AccessKind::StorageWrite)],
+            external_side_effect: false,
+        },
+    );
+    graph.dependency(last_opaque, history).unwrap();
+
+    let early_stars = if options.sampled_night && !options.effect_graph.after_opaque.is_empty() {
+        let pass = graph.declare(
+            PassKey::Stars,
+            PassBody {
+                scope: PassScope::View(1),
+                pipeline: Some(stars_key),
+                accesses: vec![
+                    Access::new(depth.clone(), 0..1, AccessKind::SampledRead),
+                    Access::new(scene.clone(), 0..1, AccessKind::AttachmentLoad),
+                    Access::new(motion.clone(), 0..1, AccessKind::AttachmentLoad),
+                    Access::new(reactive.clone(), 0..1, AccessKind::AttachmentLoad),
+                ],
+                external_side_effect: false,
             },
-            ResourceScope::Transient,
-        )
-        .unwrap();
-    let motion = graph
-        .resource(
-            ResourceDescriptor::Texture {
-                dimension: TextureKind::D2,
-                width,
-                height,
-                layers: 1,
-                mips: 1,
-                samples: 1,
-                format: MOTION_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
+        );
+        graph.dependency(last_opaque, pass).unwrap();
+        Some(pass)
+    } else {
+        None
+    };
+
+    let late = after_opaque::append_after_opaque_passes(
+        &options.effect_graph,
+        base_key,
+        &mut graph,
+        &mut keys,
+        [&depth, &scene, &motion, &reactive],
+        extent,
+        &effect_resources,
+        &[],
+        (last_opaque, early_stars.unwrap_or(last_opaque)),
+    )
+    .unwrap();
+
+    let taau = if options.reconstruction_reader {
+        let taau_out = graph
+            .resource(
+                ResourceDescriptor::Texture {
+                    dimension: TextureKind::D2,
+                    width,
+                    height,
+                    layers: 1,
+                    mips: 1,
+                    samples: 1,
+                    format: SCENE_FORMAT,
+                    usage: wgpu::TextureUsages::STORAGE_BINDING
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                },
+                ResourceScope::Transient,
+            )
+            .unwrap();
+        let pass = graph.declare(
+            PassKey::Taau,
+            PassBody {
+                scope: PassScope::View(1),
+                pipeline: Some(taau_key),
+                accesses: vec![
+                    Access::new(scene.clone(), 0..1, AccessKind::SampledRead),
+                    Access::new(depth.clone(), 0..1, AccessKind::SampledRead),
+                    Access::new(motion.clone(), 0..1, AccessKind::SampledRead),
+                    Access::new(reactive.clone(), 0..1, AccessKind::SampledRead),
+                    Access::new(taau_out.clone(), 0..1, AccessKind::StorageWrite),
+                ],
+                external_side_effect: false,
             },
-            ResourceScope::Transient,
-        )
+        );
+        Some((taau_out, pass))
+    } else {
+        None
+    };
+
+    late.order_consumers(&mut graph, [taau.as_ref().map(|(_, pass)| *pass)])
         .unwrap();
-    let reactive = graph
-        .resource(
-            ResourceDescriptor::Texture {
-                dimension: TextureKind::D2,
-                width,
-                height,
-                layers: 1,
-                mips: 1,
-                samples: 1,
-                format: REACTIVE_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            },
-            ResourceScope::Transient,
-        )
-        .unwrap();
+
+    let display_colour = taau
+        .as_ref()
+        .map_or_else(|| scene.clone(), |(out, _)| out.clone());
     let output = graph
         .resource(
             ResourceDescriptor::Texture {
@@ -135,95 +240,38 @@ fn compile_cpu_scene_graph(
             ResourceScope::Transient,
         )
         .unwrap();
-
-    let forward = graph.declare(
-        PassKey::Opaque,
-        PassBody {
-            scope: PassScope::View(1),
-            pipeline: Some(base_key),
-            accesses: vec![
-                Access {
-                    view: None,
-                    resource: depth.clone(),
-                    range: 0..1,
-                    kind: AccessKind::AttachmentClear,
-                    store: false,
-                },
-                Access {
-                    view: None,
-                    resource: scene.clone(),
-                    range: 0..1,
-                    kind: AccessKind::AttachmentClear,
-                    store: true,
-                },
-                Access {
-                    view: None,
-                    resource: motion.clone(),
-                    range: 0..1,
-                    kind: AccessKind::AttachmentClear,
-                    store: true,
-                },
-                Access {
-                    view: None,
-                    resource: reactive.clone(),
-                    range: 0..1,
-                    kind: AccessKind::AttachmentClear,
-                    store: false,
-                },
-            ],
-            external_side_effect: true,
-        },
-    );
-
-    let (identity, last_opaque) = if mode.has_identity() {
-        let (id, pass) = append_forward_identity_pass(
-            &mut graph,
-            &mut keys,
-            base_key,
-            extent,
-            forward,
-            [&depth, &scene, &motion, &reactive],
-            Vec::new(),
-        )
-        .unwrap();
-        (Some(id), pass)
-    } else {
-        (None, forward)
-    };
-
-    let obs_copy = if mode.copies_depth() {
-        Some(
-            append_forward_observation_copy_pass(
-                &mut graph,
-                extent,
-                &wgpu::Limits::default(),
-                last_opaque,
-                &depth,
-                identity.as_ref(),
-            )
-            .unwrap(),
-        )
-    } else {
-        None
-    };
-
     let display = graph.declare(
         PassKey::Display,
         PassBody {
             scope: PassScope::View(1),
             pipeline: Some(display_key),
             accesses: vec![
-                Access::new(scene.clone(), 0..1, AccessKind::SampledRead),
+                Access::new(display_colour, 0..1, AccessKind::SampledRead),
                 Access::new(motion.clone(), 0..1, AccessKind::SampledRead),
                 Access::new(output.clone(), 0..1, AccessKind::AttachmentClear),
             ],
             external_side_effect: true,
         },
     );
+    late.order_consumers(&mut graph, [Some(display)]).unwrap();
     if let Some(copy) = obs_copy {
-        graph.dependency(copy, display).unwrap();
+        for consumer in [
+            early_stars,
+            late.first,
+            Some(display),
+            taau.as_ref().map(|(_, pass)| *pass),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            graph.dependency(copy, consumer).unwrap();
+        }
     }
 
+    let readback_src = match options.capture_source {
+        CaptureSource::SceneLinear => &scene,
+        _ => &output,
+    };
     let readback_dst = graph
         .resource(
             ResourceDescriptor::Buffer {
@@ -237,37 +285,39 @@ fn compile_cpu_scene_graph(
         scope: PassScope::View(1),
         pipeline: None,
         accesses: vec![
-            Access::new(output, 0..1, AccessKind::CopyRead),
+            Access::new(readback_src.clone(), 0..1, AccessKind::CopyRead),
             Access::new(readback_dst, 0..256 * 32, AccessKind::CopyWrite),
         ],
         external_side_effect: true,
     };
 
-    if mode.has_identity() {
-        graph
-            .select_default_producers(
-                last_opaque,
-                last_opaque + 1,
-                &[&depth, &scene, &motion, &reactive],
-            )
-            .unwrap();
-    }
+    scene_graph::finalize_observation_day_producers(
+        &mut graph,
+        options.mode,
+        last_opaque,
+        [&depth, &scene, &motion, &reactive],
+    )
+    .unwrap();
 
+    let day_producer = match options.capture_source {
+        CaptureSource::SceneLinear => Some(late.colour),
+        _ => None,
+    };
     let day = graph
-        .compile_surface_variant(None, 1, &keys, None, None)
+        .compile_surface_variant(None, 1, &keys, day_producer, None)
         .unwrap();
     let day_readback = graph
         .compile_surface_variant(
             Some((PassKey::Readback, readback_body)),
             1,
             &keys,
-            None,
+            day_producer,
             None,
         )
         .unwrap();
 
-    if sampled_night {
-        let stars = graph.declare(
+    let late_stars = if options.sampled_night && early_stars.is_none() {
+        let pass = graph.declare(
             PassKey::Stars,
             PassBody {
                 scope: PassScope::View(1),
@@ -276,28 +326,39 @@ fn compile_cpu_scene_graph(
                     Access::new(depth.clone(), 0..1, AccessKind::SampledRead),
                     Access::new(scene.clone(), 0..1, AccessKind::AttachmentLoad),
                     Access::new(motion.clone(), 0..1, AccessKind::AttachmentLoad),
+                    Access::new(reactive.clone(), 0..1, AccessKind::AttachmentLoad),
                 ],
                 external_side_effect: false,
             },
         );
-        graph.dependency(last_opaque, stars).unwrap();
-        if let Some(copy) = obs_copy {
-            graph.dependency(copy, stars).unwrap();
-        }
-        graph.dependency(stars, display).unwrap();
-        if mode.has_identity() {
-            graph
-                .select_default_producers(last_opaque, stars, &[&depth, &scene, &motion, &reactive])
-                .unwrap();
-            graph
-                .replace_producers_if_read(stars, display, &[&scene, &motion])
-                .unwrap();
-        }
-    }
+        graph.dependency(last_opaque, pass).unwrap();
+        Some(pass)
+    } else {
+        None
+    };
 
-    let night = graph
-        .compile_surface_variant(None, 1, &keys, None, None)
-        .unwrap();
+    scene_graph::finalize_observation_night_producers(
+        &mut graph,
+        options.mode,
+        last_opaque,
+        obs_copy,
+        late_stars,
+        [&depth, &scene, &motion, &reactive],
+        [Some(display), taau.as_ref().map(|(_, pass)| *pass)],
+    )
+    .unwrap();
+
+    let night = late_stars.map(|stars| {
+        for consumer in [Some(display), taau.as_ref().map(|(_, pass)| *pass)]
+            .into_iter()
+            .flatten()
+        {
+            graph.dependency(stars, consumer).unwrap();
+        }
+        graph
+            .compile_surface_variant(None, 1, &keys, None, None)
+            .unwrap()
+    });
 
     SyntheticGraphFixture {
         day,
@@ -314,7 +375,10 @@ fn compile_cpu_scene_graph(
 #[test]
 fn forward_observation_graph_depth_keeps_stored_depth_and_night_readers() {
     for recipe in [Recipe::AppleTile, Recipe::Portable] {
-        let ordinary_day = compile_cpu_scene_graph(ForwardObservationMode::None, false);
+        let ordinary_day = compile_cpu_scene_graph(&CpuSceneGraphOptions {
+            mode: ForwardObservationMode::None,
+            ..Default::default()
+        });
         assert!(ordinary_day.day.memoryless_eligible(&ordinary_day.depth));
         assert_eq!(
             primary_depth_uses_memoryless(recipe, &ordinary_day.day, &ordinary_day.depth, false),
@@ -323,7 +387,10 @@ fn forward_observation_graph_depth_keeps_stored_depth_and_night_readers() {
 
         // Depth-only observation on a discardable day switches to stored depth for the read
         // and adds no identity colour output.
-        let depth_day = compile_cpu_scene_graph(ForwardObservationMode::Depth, false);
+        let depth_day = compile_cpu_scene_graph(&CpuSceneGraphOptions {
+            mode: ForwardObservationMode::Depth,
+            ..Default::default()
+        });
         assert!(depth_day.identity.is_none());
         assert!(!depth_day.day.memoryless_eligible(&depth_day.depth));
         assert!(!primary_depth_uses_memoryless(
@@ -386,8 +453,13 @@ fn forward_observation_graph_depth_keeps_stored_depth_and_night_readers() {
         assert_eq!(opaque_depth.store, wgpu::StoreOp::Store);
 
         // Sampled night keeps its stars reader alongside the depth copy.
-        let depth_night = compile_cpu_scene_graph(ForwardObservationMode::Depth, true);
-        let night_names: Vec<_> = depth_night.night.pass_names().collect();
+        let depth_night = compile_cpu_scene_graph(&CpuSceneGraphOptions {
+            mode: ForwardObservationMode::Depth,
+            sampled_night: true,
+            ..Default::default()
+        });
+        let night = depth_night.night.as_ref().expect("night graph");
+        let night_names: Vec<_> = night.pass_names().collect();
         let night_opaque = night_names
             .iter()
             .position(|&name| name == PassKey::Opaque.constant_name())
@@ -401,9 +473,8 @@ fn forward_observation_graph_depth_keeps_stored_depth_and_night_readers() {
             .position(|&name| name == PassKey::Stars.constant_name())
             .unwrap();
         assert!(night_opaque < night_copy && night_copy < night_stars);
-        assert!(!depth_night.night.memoryless_eligible(&depth_night.depth));
-        let stars_pass = depth_night
-            .night
+        assert!(!night.memoryless_eligible(&depth_night.depth));
+        let stars_pass = night
             .pass_bindings()
             .map(|(_, pass)| pass)
             .find(|p| p.key == Some(PassKey::Stars))
@@ -415,8 +486,7 @@ fn forward_observation_graph_depth_keeps_stored_depth_and_night_readers() {
                 .any(|read| read.resource == depth_night.depth
                     && read.kind == AccessKind::SampledRead)
         );
-        let depth_life = depth_night
-            .night
+        let depth_life = night
             .lifetimes
             .iter()
             .find(|life| life.resource == depth_night.depth)
@@ -428,9 +498,14 @@ fn forward_observation_graph_depth_keeps_stored_depth_and_night_readers() {
 #[test]
 fn forward_observation_graph_identity_loads_colours_and_depth_clears_code() {
     for recipe in [Recipe::AppleTile, Recipe::Portable] {
-        let fixture = compile_cpu_scene_graph(ForwardObservationMode::DepthAndIdentity, true);
+        let fixture = compile_cpu_scene_graph(&CpuSceneGraphOptions {
+            mode: ForwardObservationMode::DepthAndIdentity,
+            sampled_night: true,
+            ..Default::default()
+        });
         let identity = fixture.identity.as_ref().expect("identity resource");
-        let names: Vec<_> = fixture.night.pass_names().collect();
+        let night = fixture.night.as_ref().expect("night graph");
+        let names: Vec<_> = night.pass_names().collect();
         let opaque_pos = names
             .iter()
             .position(|&name| name == PassKey::Opaque.constant_name())
@@ -456,11 +531,7 @@ fn forward_observation_graph_identity_loads_colours_and_depth_clears_code() {
         assert!(copy_pos < stars_pos && stars_pos < display_pos);
 
         // Opaque clears and stores all 3 colours + depth for the continuation.
-        let passes: Vec<_> = fixture
-            .night
-            .pass_bindings()
-            .map(|(_, pass)| pass)
-            .collect();
+        let passes: Vec<_> = night.pass_bindings().map(|(_, pass)| pass).collect();
         let opaque_pass = passes[opaque_pos];
         for resource in [
             &fixture.depth,
@@ -505,11 +576,126 @@ fn forward_observation_graph_identity_loads_colours_and_depth_clears_code() {
             "identity pass stores code for copy"
         );
 
-        assert!(!fixture.night.memoryless_eligible(&fixture.depth));
-        assert!(!fixture.night.memoryless_eligible(identity));
+        assert!(!night.memoryless_eligible(&fixture.depth));
+        assert!(!night.memoryless_eligible(identity));
         assert!(!primary_depth_uses_memoryless(
             recipe,
-            &fixture.night,
+            night,
+            &fixture.depth,
+            true
+        ));
+    }
+}
+
+#[test]
+fn forward_observation_graph_identity_with_after_opaque_early_stars_simulate_and_taau() {
+    for recipe in [Recipe::AppleTile, Recipe::Portable] {
+        let mut effect_graph = EffectGraph::default();
+        effect_graph.resources.push((
+            ResourceDescriptor::Buffer {
+                bytes: 64,
+                usage: wgpu::BufferUsages::STORAGE,
+            },
+            ResourceScope::Transient,
+        ));
+        effect_graph.passes.push(EffectPass {
+            name: "water simulate".into(),
+            cadence: EffectCadence::EveryFrame,
+            async_eligible: false,
+            accesses: vec![EffectAccess {
+                resource: 0,
+                range: 0..64,
+                kind: AccessKind::StorageWrite,
+                history: None,
+                view: None,
+            }],
+        });
+        effect_graph.after_opaque.push(AfterOpaquePass {
+            name: "water surface".into(),
+            kind: AfterOpaqueKind::LitRender,
+            cadence: EffectCadence::EveryFrame,
+            depth: false,
+            write_depth: true,
+            refraction: false,
+            images: AfterOpaqueImages::None,
+            accesses: vec![EffectAccess {
+                resource: 0,
+                range: 0..64,
+                kind: AccessKind::StorageRead,
+                history: None,
+                view: None,
+            }],
+        });
+        effect_graph.after_opaque.push(AfterOpaquePass {
+            name: "water foam".into(),
+            kind: AfterOpaqueKind::Render,
+            cadence: EffectCadence::EveryFrame,
+            depth: true,
+            write_depth: false,
+            refraction: false,
+            images: AfterOpaqueImages::None,
+            accesses: Vec::new(),
+        });
+
+        let fixture = compile_cpu_scene_graph(&CpuSceneGraphOptions {
+            mode: ForwardObservationMode::DepthAndIdentity,
+            capture_source: CaptureSource::SceneLinear,
+            sampled_night: true,
+            temporal_inputs: true,
+            reconstruction_reader: true,
+            effect_graph,
+        });
+
+        // With after_opaque + stars, early_stars runs inside the compiled day graph,
+        // followed by after_opaque, then Taau and Display — no AmbiguousProducer!
+        let names: Vec<_> = fixture.day.pass_names().collect();
+        let sim_pos = names
+            .iter()
+            .position(|&n| n.contains("water simulate"))
+            .unwrap();
+        let opaque_pos = names
+            .iter()
+            .position(|&n| n == PassKey::Opaque.constant_name())
+            .unwrap();
+        let id_pos = names
+            .iter()
+            .position(|&n| n == PassKey::ForwardIdentity.constant_name())
+            .unwrap();
+        let copy_pos = names
+            .iter()
+            .position(|&n| n == PassKey::ForwardObservationCopy.constant_name())
+            .unwrap();
+        let stars_pos = names
+            .iter()
+            .position(|&n| n == PassKey::Stars.constant_name())
+            .unwrap();
+        let after_pos = names
+            .iter()
+            .position(|&n| n.contains("water surface"))
+            .unwrap();
+        let taau_pos = names
+            .iter()
+            .position(|&n| n == PassKey::Taau.constant_name())
+            .unwrap();
+        let display_pos = names
+            .iter()
+            .position(|&n| n == PassKey::Display.constant_name())
+            .unwrap();
+
+        assert!(
+            sim_pos < opaque_pos,
+            "simulate must run before Opaque, not only ForwardIdentity"
+        );
+        assert!(opaque_pos < id_pos);
+        assert!(id_pos < copy_pos);
+        assert!(copy_pos < stars_pos);
+        assert!(stars_pos < after_pos);
+        assert!(after_pos < taau_pos);
+        assert!(taau_pos < display_pos);
+        assert!(!fixture.day.memoryless_eligible(&fixture.depth));
+        assert!(!primary_depth_uses_memoryless(
+            recipe,
+            &fixture.day,
             &fixture.depth,
             true
         ));
@@ -519,45 +705,52 @@ fn forward_observation_graph_identity_loads_colours_and_depth_clears_code() {
 #[test]
 fn forward_observation_graph_none_and_colour_only_preserve_original_passes_and_usages() {
     for recipe in [Recipe::AppleTile, Recipe::Portable] {
-        let none = compile_cpu_scene_graph(ForwardObservationMode::None, false);
-        assert!(none.identity.is_none());
-        let day_names: Vec<_> = none.day.pass_names().collect();
-        let rb_names: Vec<_> = none.day_readback.pass_names().collect();
-        assert_eq!(
-            day_names,
-            vec![
-                PassKey::Opaque.constant_name(),
-                PassKey::Display.constant_name()
-            ]
-        );
-        assert_eq!(
-            rb_names,
-            vec![
-                PassKey::Opaque.constant_name(),
-                PassKey::Display.constant_name(),
-                PassKey::Readback.constant_name()
-            ]
-        );
-        assert!(none.day.memoryless_eligible(&none.depth));
-        assert!(none.day_readback.memoryless_eligible(&none.depth));
-        assert_eq!(
-            primary_depth_uses_memoryless(recipe, &none.day_readback, &none.depth, false),
-            recipe == Recipe::AppleTile
-        );
-        assert!(!allocates_separate_day_depth(
-            recipe,
-            false,
-            false,
-            &none.day,
-            &none.day_readback,
-            &none.depth
-        ));
-        let depth_desc = none.day.resource_descriptor(&none.depth).unwrap();
-        match depth_desc {
-            ResourceDescriptor::Texture { usage, .. } => {
-                assert_eq!(*usage, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        for source in [CaptureSource::Sdr, CaptureSource::SceneLinear] {
+            let none = compile_cpu_scene_graph(&CpuSceneGraphOptions {
+                mode: ForwardObservationMode::None,
+                capture_source: source,
+                ..Default::default()
+            });
+            assert!(none.identity.is_none());
+            let day_names: Vec<_> = none.day.pass_names().collect();
+            let rb_names: Vec<_> = none.day_readback.pass_names().collect();
+            assert!(!day_names.contains(&PassKey::ForwardIdentity.constant_name()));
+            assert!(!day_names.contains(&PassKey::ForwardObservationCopy.constant_name()));
+            assert!(!rb_names.contains(&PassKey::ForwardIdentity.constant_name()));
+            assert!(!rb_names.contains(&PassKey::ForwardObservationCopy.constant_name()));
+            assert!(rb_names.contains(&PassKey::Readback.constant_name()));
+            assert!(none.day.memoryless_eligible(&none.depth));
+            assert!(none.day_readback.memoryless_eligible(&none.depth));
+            assert_eq!(
+                primary_depth_uses_memoryless(recipe, &none.day_readback, &none.depth, false),
+                recipe == Recipe::AppleTile
+            );
+            assert!(!allocates_separate_day_depth(
+                recipe,
+                false,
+                false,
+                &none.day,
+                &none.day_readback,
+                &none.depth
+            ));
+            let depth_desc = none.day.resource_descriptor(&none.depth).unwrap();
+            match depth_desc {
+                ResourceDescriptor::Texture { usage, .. } => {
+                    assert_eq!(*usage, wgpu::TextureUsages::RENDER_ATTACHMENT);
+                }
+                _ => panic!("expected depth texture"),
             }
-            _ => panic!("expected depth texture"),
+            let scene_desc = none.day.resource_descriptor(&none.scene).unwrap();
+            match scene_desc {
+                ResourceDescriptor::Texture { usage, .. } => {
+                    assert_eq!(
+                        usage.contains(wgpu::TextureUsages::COPY_SRC),
+                        source == CaptureSource::SceneLinear,
+                        "colour-only SDR adds no COPY_SRC to scene; SceneLinear does"
+                    );
+                }
+                _ => panic!("expected scene texture"),
+            }
         }
     }
 }
