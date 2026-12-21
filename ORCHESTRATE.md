@@ -18,7 +18,7 @@ and `build` commands with the project settings below.
 - **Remote:** origin  *(loop)*
 - **Builders:** ten Claude builders
 - **Codex model:** gpt-6.3-astra low
-- **Claude model:** claude-opus-5-5  *(loop)*
+- **Claude model:** claude-opus-5-6
 - **Default host:** claude
 - **Review host:** claude
 - **Planner host:** claude
