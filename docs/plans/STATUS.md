@@ -648,7 +648,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A creator can separate exclusive, shared and missing GPU time by system (CREATOR WP9): Not Started · [plan](CREATOR/PLAN.md)
 - A model gains lightmap coordinates, texel densities and padded atlases in a step outside the ordinary cook, and a game with none cooks exactly what it did (CONTENT-LOOP WP26): Ready for Review · [plan](CONTENT-LOOP/PLAN.md)
 - A game gives a thing a body, pushes it and reads how hard two things met (SIM-2D WP13): In Progress · [plan](SIM-2D/PLAN.md) · [latest review](../../.orchestrate/evidence/SIM-2D/WP13-review.md)
-- A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome (RENDER-2D WP15): Ready for Review · [plan](RENDER-2D/PLAN.md) · [latest review](../../.orchestrate/evidence/RENDER-2D/WP15-review.md)
+- A frame function draws a rectangle, a line, a dotted path, a disc and a ring with one call each, with clean edges, on the Mac and in Chrome (RENDER-2D WP16): Not Started · [plan](RENDER-2D/PLAN.md)
 - A picture taken through thrum mcp after paused steps shows what a player would see at that tick, with every lasting sprite and burst played out (GAME-SDK WP115): In Progress · [plan](GAME-SDK/PLAN.md)
 - A test car's wheels read the road on a small course: a bump, a split-grip strip, a banked corner and a jump (SIM-3D WP7): Not Started · [plan](SIM-3D/PLAN.md)
 - A closing door muffles a source and an opening carries sound round the corner (AUDIO WP8): Ready for Review · [plan](AUDIO/PLAN.md)
@@ -664,6 +664,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome (RENDER-2D WP15), 21 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP15-review.md)
 - A breakable wall and a bridge are cooked into pieces with stable identities, shapes, mass and bonds, and their mass adds up to the whole (CONTENT-LOOP WP25), 20 Dec
 - A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main (GATE-TIME WP51), 20 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP51-review.md)
 - Speech lowers music without silencing effects or losing the beat (AUDIO WP7), 20 Dec · [review](../../.orchestrate/evidence/AUDIO/WP7-review.md)
@@ -790,7 +791,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; 2D rigid bodies fall, collide, stack and rest | NPC WP13 for WP8’s bank replay | WP13 of 13 · In Progress |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
-| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP15 of 18 · Ready for Review |
+| 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP16 of 18 · Not Started |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7; DYNAMICS-3D WP5 and WP8 for WP11 | Waiting: On Dependency, DYNAMICS-3D:WP5, DYNAMICS-3D:WP8 |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, text in a game's own style and font, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6; GAME-SDK WP100 for WP8 and WP9, and RENDER-2D WP13 for WP9 | Waiting: On Dependency, GAME-SDK:WP100 |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, names and layout are put right once, and Thrum's folders outside the checkout sit in one folder | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
