@@ -57,8 +57,9 @@ comparable start and end stamps, evidence of the resulting submitted frame, and 
 an edit the stages are `save`, `seen by the watcher`, `compile`, `cook`, `publish` and `first changed
 submission`. Every completed row requires a measured `total_ms`; only an intermediate stage that lacks a
 tool or engine stamp on that path may be `not_measured` with a non-empty reason, and an unstamped stage is
-never reported as zero. Non-overlapping stage spans and a named `remainder` partition `total_ms`, with no
-unmeasured time spread across other stages. Failed, unconfirmed or `waiting_for_tab` attempts are retained
+never reported as zero. Measured stage spans (with any concurrent overlap merged or split so shared wall
+time is counted once) and a named `remainder` partition `total_ms` without double-counting overlap, and no
+unmeasured time is spread across other stages. Failed, unconfirmed or `waiting_for_tab` attempts are retained
 in a separate failed-attempts list with their error or state, never dropped and never folded into completed
 rows. Beside the engine's wait (`total_ms`) the row has two more columns, the model's time and the person's
 time, which a scripted run leaves empty.
@@ -74,7 +75,9 @@ load:
   diagnosis row);
 - `recovery`: starting after diagnosis has reported the cause and location, from saving a valid replacement
   on disk to receiving the verified changed submitted frame on the kept session; and
-- `presentation`: producing a playable result ready to inspect on the target.
+- `presentation`: producing a playable result ready to inspect on the target (before `PLAY-REVIEW` WP3 and
+  WP5 land, a standalone playable [export](../GLOSSARY.md#export) via `thrum export --mac` on `mac-metal`
+  and `thrum export --web` on `chrome-webgpu`, verified by its `.thrum-export.json` and bundle).
 
 ### 2. Runs that can be compared (WP1 and WP2)
 
@@ -99,32 +102,57 @@ frames, and a fixed-rate film.
 
 The driver exercises only the public `thrum` and `thrum mcp` interfaces as a creator or agent uses them,
 measuring each row's outer `total_ms` on one monotonic clock between comparable endpoints on `mac-metal`
-(under a background display lease) and `chrome-webgpu` (live headless hardware WebGPU through `thrum mcp`,
-never `waiting_for_tab`):
+and `chrome-webgpu`. Because WP1 measures submitted `picture`s on the Mac's Metal GPU rather than AppKit
+window presentation (which Mechanism 2 keeps separate from submitted frames), `mac-metal` sessions start
+through `thrum mcp` `start` with `{"target": "offscreen"}` (live `Metal` adapter with `fallback` false, no
+AppKit window, no background display lease, no `lease_build` shims and no display-sleeper wait during cold
+Cargo builds), while `chrome-webgpu` sessions start through `thrum mcp` `start` with
+`{"target": "chrome-webgpu"}` (live headless `BrowserWebGpu` adapter with `fallback` false, never
+`waiting_for_tab`):
 
-- **Cold start (`thrum new` to first playable frame):** Each cold run creates a fresh project from the 2D
-  template in an isolated scratch folder with an empty Cargo target directory. The start stamp is taken
-  immediately before `thrum new`; the driver then starts `thrum mcp`, calls `start` for the target, steps
-  at least one tick, and takes the end stamp when `picture` returns the first submitted PNG with a live
-  hardware adapter (`Metal` on `mac-metal`, `BrowserWebGpu` with `fallback` false on `chrome-webgpu`),
-  capture `session` and `submission`, committed `tick`, `digest` and non-zero `extent`. Neither `status`
-  alone nor a server waiting for a browser tab satisfies first playable.
-- **Warm save (completed file save to first changed submission):** Starting from a paused session with a
-  baseline submitted `picture`, each warm observation writes a distinct new edit value to disk (so earlier
-  checked receipts or build artifacts for the same content are not reused), takes its start stamp when the
-  file save closes on disk, promotes through `thrum mcp` (`reload`, rejecting `waiting_for_tab` and
-  `unconfirmed`), steps one input and tick when the edit changes simulation (`rule`, and any
-  world-affecting `parameter`), requests `picture`, and takes its end stamp when the submitted `picture`
-  arrives. Each completed warm row proves that the submitted frame uses that edit: a new `submission` with
-  a PNG hash distinct from the pre-edit frame, plus an advanced drawn `assets` generation and manifest for
-  `asset`, a changed committed world state and digest at the stepped tick for `rule` (and world-affecting
-  `parameter`), and an unchanged world digest for presentation-only `shader` (and visual `material` or
-  `parameter`) edits.
+- **Cold start (`thrum new` to first playable frame):** Each cold run creates a fresh unmodified project
+  from the 2D template (`thrum new --template 2d`) in an isolated scratch folder with an empty Cargo target
+  directory. The start stamp is taken immediately before `thrum new`; the driver then starts `thrum mcp`,
+  calls `start` (`{"target": "offscreen"}` for `mac-metal`, `{"target": "chrome-webgpu"}` for
+  `chrome-webgpu`), steps at least one tick, and takes the end stamp when `picture` returns the first
+  submitted PNG with a live hardware adapter (`Metal` with `fallback` false on `mac-metal`,
+  `BrowserWebGpu` with `fallback` false on `chrome-webgpu`), capture `session` and `submission`, committed
+  `tick`, `digest` and non-zero `extent`. Neither `status` alone nor a server waiting for a browser tab
+  satisfies first playable.
+- **Warm save (completed file save to first changed submission):** On a warm 2D starter scratch project
+  prepared once before the baseline submitted `picture` with the five edit surfaces — `parameter` as a
+  [content](../GLOSSARY.md#content) `.ron` gameplay-tuning record under `assets/content/` read by a
+  [rule](../GLOSSARY.md#rule) (the file-saved counterpart to a live [setting](../GLOSSARY.md#setting)),
+  `material` as a data-backed surface-look [content](../GLOSSARY.md#content) `.ron` record under
+  `assets/content/` read by a [frame function](../GLOSSARY.md#frame-function) to set sprite tint or
+  `ShaderInputs` (before 3D materials enter in WP4), `rule` in `src/rules.rs`, `shader` as a `.wgsl`
+  `shade_sprite` hook under `assets/`, and `asset` as a sprite-sheet `.png` under `assets/` — each warm
+  observation writes a distinct new edit value to disk (so earlier checked receipts or build artifacts for
+  the same content are not reused), takes its start stamp when the file save closes on disk, promotes
+  through `thrum mcp` (`reload`, rejecting `waiting_for_tab` and `unconfirmed`), steps one input and tick
+  when the edit changes simulation (`rule` and `parameter`), requests `picture`, and takes its end stamp
+  when the submitted `picture` arrives. Each completed warm row proves that the submitted frame uses that
+  edit: a new `submission` with a PNG hash distinct from the pre-edit frame, plus an advanced drawn
+  `assets` generation and manifest for `asset`, a changed committed world state and digest at the stepped
+  tick for `rule` and `parameter`, and an unchanged world digest for presentation-only `shader` and
+  `material` edits (with zero compiled Rust units on data, shader and asset reloads).
+- **Surrounding-loop actions:** On the warm project, each of the five surrounding-loop actions
+  (`experiment`, `comparison`, `diagnosis`, `recovery` and `presentation`) is repeated `--runs` times so
+  each `(loop action, device, scene)` group reports a multi-sample distribution rather than a single
+  observation. For `presentation`, the export cache is warmed once on the scratch project before timing
+  `--runs` `thrum export` runs (`--mac` on `mac-metal`, `--web` on `chrome-webgpu`), each after a distinct
+  edit, so every sample in the `presentation` group is a comparable warm export.
 - **Inner stage spans:** Inner promotion timings (`cook`, `compile` and `check`, `publish` / `handoff`) are
-  read strictly from the stamps the public tool and engine report (`step_ms`, `observed_ms`). No internal
-  sub-step is wrapped in an extra shell stopwatch; pre-promotion save-to-promote time, post-promotion
-  step-and-picture readback time, and any unstamped cold-start sub-spans sit in the outer `total_ms`'s
-  named `remainder`, with unstamped intermediate stages marked `not_measured` and given their reason.
+  read strictly from the stamps the public tool and engine report (`step_ms`, `observed_ms`). Because
+  `reload` runs the isolated rules check (`check_ms`) and compilation (`compile_ms`) concurrently on two
+  threads inside `warm::build`, their raw sum can exceed `step_ms.total_ms`; the record maps `cook_ms` to
+  `cook`, maps the concurrent check-and-compile step to `compile` by its single wall-clock envelope
+  (`max(check_ms, compile_ms)` bounded by `step_ms.total_ms - cook_ms - handoff_ms`, while retaining both
+  raw `check_ms` and `compile_ms` stamps on the row), and maps `handoff_ms` to `publish`. No internal
+  sub-step is wrapped in an extra shell stopwatch; promotion metadata/verify overhead, pre-promotion
+  save-to-promote time, post-promotion step-and-picture readback time, and any unstamped cold-start
+  sub-spans sit in the outer `total_ms`'s named `remainder`, with unstamped intermediate stages marked
+  `not_measured` and given their reason.
 
 ### 4. Controlled interference (WP3)
 
@@ -144,9 +172,11 @@ and budget, recording attempts, first success, regressions and unfinished runs.
 
 The first range is the 2D starter across repeated cold starts (at least three fresh scratch builds per
 target), five distinct warm file saves for each of the five edit types (`parameter`, `material`, `rule`,
-`shader`, `asset`), and all five surrounding-loop rows (`experiment`, `comparison`, `diagnosis`, `recovery`,
-`presentation`), on `mac-metal` and `chrome-webgpu`, with a grouped distribution report separated by cold
-or warm, edit type, device and scene showing unjudged-under-load observations. The record's partition
+`shader`, `asset`), and five observations for each of the five surrounding-loop rows (`experiment`,
+`comparison`, `diagnosis`, `recovery`, `presentation`), on `mac-metal` (via `thrum mcp` `start`
+`{"target": "offscreen"}`) and `chrome-webgpu`, with a grouped distribution report separated by cold or
+warm, edit type, device and scene (and by loop action, device and scene) showing unjudged-under-load
+observations. The record's partition
 arithmetic, grouping, diagnosis validation and load-limit judgement are proved on synthetic inputs on the
 CPU. A device run is a baseline record with no speed threshold: it fails when a required observation, outer
 `total_ms`, changed-submission or diagnosis proof, grouped distribution, or intermediate-span reason is
