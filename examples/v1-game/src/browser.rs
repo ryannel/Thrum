@@ -60,11 +60,11 @@ use std::{
 use thrum_app::web::SAMPLES;
 use thrum_app::web::{ControlTiming, PageGame, PageRuntime};
 use thrum_asset::{BrowserFetch, DevClient};
-use thrum_asset_gpu::{CookedSource, CookedStats, MaterialReload, RemoteFeed};
-#[cfg(any(feature = "proving", feature = "dev-material"))]
-use thrum_asset_gpu::MaterialOutcome;
 #[cfg(feature = "dev-material")]
 use thrum_asset_gpu::MaterialHook;
+#[cfg(any(feature = "proving", feature = "dev-material"))]
+use thrum_asset_gpu::MaterialOutcome;
+use thrum_asset_gpu::{CookedSource, CookedStats, MaterialReload, RemoteFeed};
 #[cfg(feature = "proving")]
 use thrum_render::capabilities::{DeviceProfile, DeviceRecipe, DeviceRestriction, OpenedDevice};
 use wasm_bindgen::prelude::*;
