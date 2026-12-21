@@ -75,19 +75,18 @@ pub(super) fn rebuild_3d_contribution(
                 contribution.effect_draw_target(index)
             })
             .map_err(FrameError::EffectGraph)?;
-        let owners = crate::timing::ContributionOwners::of(contribution, &graph);
+        prepared
+            .set_contribution_owners(crate::timing::ContributionOwners::of(contribution, &graph));
         let mut passes = contribution.passes();
         passes.upload |= prepared.secondary_view_count() != 0;
         if !attaching
             && graph == previous_graph
             && passes == previous_passes
-            && owners == previous_owners
             && !had_views
             && prepared.secondary_view_count() == 0
         {
             return Ok(None);
         }
-        prepared.set_contribution_owners(owners);
         prepared.set_effect_graph(graph);
         prepared.set_contribution_passes(passes);
         let mut slots = prepare_slots(

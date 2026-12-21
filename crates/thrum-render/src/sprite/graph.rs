@@ -25,7 +25,7 @@ use crate::{
         CaptureSource, PixelReadback,
         display::{DISPLAY_REFERRED_PASS, DisplayReferredStage},
     },
-    timing::{GpuTimings, PassTiming, TimingCategory, TimingRecord},
+    timing::{GpuTimings, PassTiming, ScenePassContext, TimingCategory, TimingRecord},
 };
 use crate::{
     error::RenderError,
@@ -280,6 +280,7 @@ impl PreparedSprites {
             let count = u32::try_from(graph.plan().pipeline_pass_count_before_acquire())
                 .map_err(|_| RenderError::GraphPassMismatch)?;
             timings.check_passes(target.generation, count)?;
+            timings.time_scene(&self.contribution_owners, ScenePassContext::default());
         }
         graph.execute_before_acquire(&mut RecordContext {
             scene: self,
@@ -299,7 +300,7 @@ impl PreparedSprites {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &SpriteTarget,
-        timings: Option<&mut GpuTimings>,
+        mut timings: Option<&mut GpuTimings>,
         readback: bool,
         surface: (
             &SurfacePresenter,
@@ -309,6 +310,9 @@ impl PreparedSprites {
         ),
         interface: Option<&PreparedInterface>,
     ) -> Result<(), RenderError> {
+        if let Some(timings) = timings.as_deref_mut() {
+            timings.time_scene(&self.contribution_owners, ScenePassContext::default());
+        }
         target
             .graph(readback)
             .execute_after_acquire(&mut RecordContext {
@@ -477,10 +481,6 @@ impl SpriteTarget {
                 Ok::<_, RenderError>((output, pass))
             })
             .transpose()?;
-        graph.apply_contribution_owners(
-            &prepared.contribution_owners,
-            crate::timing::ScenePassContext::default(),
-        );
         let float_output = if float {
             let checkpoint = (source == CaptureSource::SceneLinear).then_some((&scene, sprites));
             Some(output_graphs(

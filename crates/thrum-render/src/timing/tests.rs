@@ -202,6 +202,7 @@ fn shadow_timing_feedback_refuses_a_cleared_pass_from_a_stale_generation() {
         query: None,
         enabled: None,
         last_counter: 0,
+        owners: super::TimedOwners::default(),
     };
     let name: Arc<str> = Arc::from("synthetic Sun shadow near");
     assert_eq!(
@@ -401,11 +402,37 @@ impl crate::contribution::SceneContribution for StubContributor {
     }
 }
 
-fn compile_declared_graph(
+/// The resolver a timing batch reserves its slots with, for a scene drawing `contribution`.
+fn timed_owners(
     contribution: &dyn crate::contribution::SceneContribution,
-    generation: u64,
     scene: super::ScenePassContext,
-) -> crate::graph::CompiledGraph {
+) -> super::TimedOwners {
+    let mut timed = super::TimedOwners::default();
+    timed.time_scene(
+        &super::ContributionOwners::of(contribution, &contribution.effect_graph()),
+        scene,
+    );
+    timed
+}
+
+/// Each compiled pass and the systems its timing slot takes, in recorded order.
+fn recorded_systems(
+    graph: &crate::graph::CompiledGraph,
+    timed: &mut super::TimedOwners,
+) -> Vec<(Arc<str>, TimingCategory, super::PassOwners)> {
+    graph
+        .pass_bindings()
+        .map(|(_, pass)| {
+            (
+                Arc::clone(&pass.name),
+                pass.timing,
+                timed.of(pass.key).clone(),
+            )
+        })
+        .collect()
+}
+
+fn compile_declared_graph(generation: u64) -> crate::graph::CompiledGraph {
     use crate::graph::{
         Access, AccessKind, FrameGraph, PassBody, PassScope, ResourceDescriptor, ResourceScope,
         TextureKind,
@@ -479,8 +506,6 @@ fn compile_declared_graph(
     graph
         .dependency(opaque, surface)
         .expect("opaque before surface");
-    let owners = super::ContributionOwners::of(contribution, &contribution.effect_graph());
-    graph.apply_contribution_owners(&owners, scene);
     graph
         .compile(
             generation,
@@ -521,20 +546,22 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
         has_synthetic_geometry: false,
         has_inline_sky: false,
     };
-    let graph1 = compile_declared_graph(&ground_only, 1, no_synthetic);
-    let graph2 = compile_declared_graph(&fused_ground_and_plants, 1, no_synthetic);
+    let graph = compile_declared_graph(1);
 
-    // Real declaration path names and owners match what the timing feed records.
-    let declared1: Vec<_> = graph1.pass_owners().collect();
-    let declared2: Vec<_> = graph2.pass_owners().collect();
+    // One compiled graph serves both contributions; only the slots' owners differ.
+    let declared1 = recorded_systems(&graph, &mut timed_owners(&ground_only, no_synthetic));
+    let declared2 = recorded_systems(
+        &graph,
+        &mut timed_owners(&fused_ground_and_plants, no_synthetic),
+    );
     assert_eq!(declared1.len(), 3);
     assert_eq!(declared1[0].0, declared2[0].0);
     assert_eq!(declared1[1].0, declared2[1].0);
     assert_eq!(declared1[2].0, declared2[2].0);
-    assert_eq!(declared1[0].1, &PassOwners::system(SKY_SYSTEM));
-    assert_eq!(declared1[1].1, &PassOwners::system("ground"));
-    assert_eq!(declared1[2].1, &PassOwners::system(RENDERER_SYSTEM));
-    assert_eq!(declared2[1].1, &PassOwners::of(["ground", "plants"]));
+    assert_eq!(declared1[0].2, PassOwners::system(SKY_SYSTEM));
+    assert_eq!(declared1[1].2, PassOwners::system("ground"));
+    assert_eq!(declared1[2].2, PassOwners::system(RENDERER_SYSTEM));
+    assert_eq!(declared2[1].2, PassOwners::of(["ground", "plants"]));
 
     let mut names = PassNames::with_capacity(4);
     let mut collected = Collected::with_capacity(4);
@@ -542,7 +569,7 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
     let mut counters = FrameCounters::default();
     let mut resolved = [[0u64; 2]; 4];
 
-    let run_batch = |graph: &crate::graph::CompiledGraph,
+    let run_batch = |declared: &[(Arc<str>, TimingCategory, PassOwners)],
                      names: &mut PassNames,
                      collected: &mut Collected,
                      pool: &mut TimingRecords,
@@ -552,8 +579,8 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
                      pairs: &[[u64; 2]]|
      -> SceneGpuTimings {
         names.clear();
-        for ((name, category), (_, owners)) in graph.pass_timings().zip(graph.pass_owners()) {
-            names.push(name, category, owners, || Arc::from(name));
+        for (name, category, owners) in declared {
+            names.push(name, *category, owners, || Arc::clone(name));
         }
         let bytes: Vec<u8> = pairs
             .iter()
@@ -574,7 +601,7 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
     };
 
     let sample1 = run_batch(
-        &graph1,
+        &declared1,
         &mut names,
         &mut collected,
         &mut pool,
@@ -587,7 +614,7 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
         &[[1_000, 3_000], [3_000, 7_000], [7_000, 8_000]],
     );
     let sample2 = run_batch(
-        &graph2,
+        &declared2,
         &mut names,
         &mut collected,
         &mut pool,
@@ -614,7 +641,10 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
             .iter()
             .map(|pass| pass.name.as_ref())
             .collect::<Vec<_>>(),
-        declared1.iter().map(|(name, _)| *name).collect::<Vec<_>>()
+        declared1
+            .iter()
+            .map(|(name, ..)| name.as_ref())
+            .collect::<Vec<_>>()
     );
     assert_eq!(
         sample1.pass_owners(),
@@ -680,6 +710,70 @@ fn pass_ownership_two_batches_reusing_a_pass_name_keep_distinct_submissions_owne
 }
 
 #[test]
+fn pass_ownership_leaves_the_compiled_graph_unchanged_and_follows_the_recorded_scene() {
+    use super::{ContributionOwners, PassOwners, RENDERER_SYSTEM, SKY_SYSTEM, ScenePassContext};
+    use crate::contribution::{SceneContribution as _, SceneDrawStage};
+    use crate::pass_key::PassKey;
+
+    // A contributor that names no system, as an attached observer with nothing to draw.
+    let unnamed = StubContributor {
+        system: None,
+        stages: vec![SceneDrawStage::Opaque],
+        secondary: false,
+    };
+    let ground = StubContributor {
+        system: Some("ground"),
+        stages: vec![SceneDrawStage::Opaque],
+        secondary: false,
+    };
+    let scene = ScenePassContext {
+        has_synthetic_geometry: true,
+        has_inline_sky: true,
+    };
+    let default = ContributionOwners::default();
+    let mut timed = super::TimedOwners::default();
+    timed.time_scene(&default, scene);
+    let base = compile_declared_graph(1);
+    let base_systems = recorded_systems(&base, &mut timed);
+    assert_eq!(
+        base_systems[1].2,
+        PassOwners::of([RENDERER_SYSTEM, SKY_SYSTEM])
+    );
+
+    // Attaching either one changes the slot's owners and nothing in the graph.
+    for (contribution, expected) in [
+        (
+            &unnamed,
+            PassOwners::of([RENDERER_SYSTEM, SKY_SYSTEM]).union(&PassOwners::unknown()),
+        ),
+        (
+            &ground,
+            PassOwners::of(["ground", RENDERER_SYSTEM, SKY_SYSTEM]),
+        ),
+    ] {
+        let attached = ContributionOwners::of(contribution, &contribution.effect_graph());
+        timed.time_scene(&attached, scene);
+        let graph = compile_declared_graph(1);
+        let systems = recorded_systems(&graph, &mut timed);
+        assert_eq!(systems[1].2, expected);
+        assert_eq!(systems[0], base_systems[0]);
+        assert_eq!(systems[2], base_systems[2]);
+        assert_eq!(format!("{base:?}"), format!("{graph:?}"));
+    }
+
+    // One scene resolves each pass once; another scene's owners never outlive it.
+    timed.time_scene(&default, scene);
+    let first = timed.of(Some(PassKey::Opaque)).clone();
+    timed.time_scene(&default, scene);
+    assert!(timed.of(Some(PassKey::Opaque)).same_storage(&first));
+    timed.time_scene(&default, ScenePassContext::default());
+    assert_eq!(
+        *timed.of(Some(PassKey::Opaque)),
+        PassOwners::system(RENDERER_SYSTEM)
+    );
+}
+
+#[test]
 fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot_falsify_owners() {
     use super::{Collected, FrameCounters, MAX_PASS_OWNERS, PassOwners};
     use crate::contribution::{SceneContributions, SceneDrawStage};
@@ -687,7 +781,7 @@ fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot
 
     // A Forward category alone never infers an owner; an undeclared pass stays unknown.
     let mut raw_graph = FrameGraph::default();
-    let pass_id = raw_graph.pass(crate::graph::Pass {
+    raw_graph.pass(crate::graph::Pass {
         name: "custom forward".into(),
         timing: TimingCategory::Forward,
         scope: PassScope::View(1),
@@ -699,9 +793,19 @@ fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot
         accesses: Vec::new(),
         external_side_effect: true,
     });
-    let raw_owners = raw_graph.pass_owners(pass_id).expect("declared pass");
-    assert!(raw_owners.has_unknown());
-    assert_eq!(raw_owners.systems().len(), 0);
+    let raw_graph = raw_graph
+        .compile(
+            1,
+            &std::collections::BTreeSet::from([PipelineKey {
+                device_generation: 1,
+                revision: 1,
+                role: 1,
+            }]),
+        )
+        .expect("compiled unkeyed pass");
+    let raw = recorded_systems(&raw_graph, &mut super::TimedOwners::default());
+    assert_eq!(raw.len(), 1);
+    assert_eq!(raw[0].2, PassOwners::unknown());
 
     // A fused draw where one contributor leaves pass_owners at its unknown default stays unknown.
     let mixed = SceneContributions::new(vec![
@@ -716,17 +820,17 @@ fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot
             secondary: false,
         }),
     ]);
-    let compiled = compile_declared_graph(
+    let mut timed = timed_owners(
         &mixed,
-        1,
         super::ScenePassContext {
             has_synthetic_geometry: true,
             has_inline_sky: true,
         },
     );
-    let opaque_owners = compiled.pass_owners().nth(1).expect("opaque pass").1;
     assert!(
-        opaque_owners.has_unknown(),
+        timed
+            .of(Some(crate::pass_key::PassKey::Opaque))
+            .has_unknown(),
         "unknown contributor in fused draw marks the pass unknown"
     );
 
@@ -776,6 +880,7 @@ fn pass_ownership_discarded_batch_retired_device_and_unknown_contributors_cannot
         query: None,
         enabled: None,
         last_counter: 0,
+        owners: super::TimedOwners::default(),
     };
     assert_eq!(
         timings.discard_unsubmitted(6),
@@ -934,6 +1039,16 @@ fn pass_ownership_fused_shadow_horizon_ambient_secondary_and_inline_sky_match_ac
             "{key:?} must carry fused ground + plants without renderer"
         );
     }
+
+    // The identity continuation draws the contribution alone, whatever Opaque also draws.
+    assert_eq!(
+        owners.resolve(
+            PassKey::ForwardIdentity,
+            &default_declared,
+            with_synthetic_and_sky
+        ),
+        gp
+    );
 
     // Inline atmosphere sky adds SKY_SYSTEM to Opaque alone, not shadow/ambient/secondary.
     assert_eq!(

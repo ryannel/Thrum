@@ -35,6 +35,16 @@ impl PreparedSynthetic {
     pub(crate) fn contribution_owners(&self) -> &crate::timing::ContributionOwners {
         &self.contribution_owners
     }
+    /// Tell a timing batch which systems record this scene's passes.
+    pub(super) fn name_timed_systems(&self, timings: &mut crate::timing::GpuTimings) {
+        timings.time_scene(
+            &self.contribution_owners,
+            crate::timing::ScenePassContext {
+                has_synthetic_geometry: self.has_synthetic_geometry(),
+                has_inline_sky: self.atmosphere.is_some(),
+            },
+        );
+    }
     pub(crate) fn set_effect_time(&mut self, time: crate::contribution::EffectTime) {
         self.effect_time = time;
     }

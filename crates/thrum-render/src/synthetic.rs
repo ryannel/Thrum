@@ -2146,13 +2146,16 @@ impl PreparedSynthetic {
         target: &OffscreenTarget,
         encoder: &mut wgpu::CommandEncoder,
         surface: LateSurface<'_>,
-        timings: Option<&mut GpuTimings>,
+        mut timings: Option<&mut GpuTimings>,
         readback: bool,
         interface: Option<&crate::sprite::interface::PreparedInterface>,
         observation_mode: ForwardObservationMode,
     ) -> Result<(), RenderError> {
         self.check_target(target)?;
         let (graph, graph_ids) = target.graph_for(readback, observation_mode)?;
+        if let Some(timings) = timings.as_deref_mut() {
+            self.name_timed_systems(timings);
+        }
         graph.execute_after_acquire(&mut SceneContext {
             native: None,
             segments: None,
@@ -2217,6 +2220,7 @@ impl PreparedSynthetic {
             let count = u32::try_from(graph.plan().pipeline_pass_count_before_acquire())
                 .map_err(|_| RenderError::GraphPassMismatch)?;
             timings.check_passes(generation, count)?;
+            self.name_timed_systems(timings);
         }
         graph.execute_before_acquire(&mut SceneContext {
             native,

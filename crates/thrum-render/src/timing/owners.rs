@@ -185,10 +185,10 @@ pub(crate) struct ScenePassContext {
 /// The owners of every pass a contribution adds to, or fuses into, a scene's graph, taken once
 /// when its effect graph is prepared. Stored behind an optional `Arc` so cloning is `O(1)` and
 /// empty scenes keep `ContributionOwners` at pointer size.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct ContributionOwners(Option<Arc<ContributionOwnersInner>>);
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 struct ContributionOwnersInner {
     opaque: Option<PassOwners>,
     shadow: Option<PassOwners>,
@@ -243,6 +243,12 @@ impl ContributionOwners {
         {
             return owners;
         }
+        // The identity continuation records contributed draws alone.
+        let scene = if key == crate::pass_key::PassKey::ForwardIdentity {
+            ScenePassContext::default()
+        } else {
+            scene
+        };
         if let Some(role) = key.fused_role() {
             return self.resolve_fused(
                 role,
@@ -252,6 +258,15 @@ impl ContributionOwners {
             );
         }
         declared.clone()
+    }
+
+    /// Whether both are the same prepared set, compared without reading the names.
+    fn same_storage(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Some(left), Some(right)) => Arc::ptr_eq(left, right),
+            (None, None) => true,
+            _ => false,
+        }
     }
 
     /// Resolve a fused pass from its actual active participants in one frame or declaration.
@@ -309,6 +324,49 @@ impl ContributionOwners {
         } else {
             participants
         }
+    }
+}
+
+/// The systems of each pass a timing batch reserves, resolved from the pass's key and the scene
+/// being recorded. The compiled graph holds none of this. Each key resolves once for a scene, so
+/// a static scene reserves its slots without allocating.
+#[derive(Debug, Default)]
+pub(crate) struct TimedOwners {
+    contribution: ContributionOwners,
+    scene: ScenePassContext,
+    /// Resolved passes in ascending key order.
+    resolved: Vec<(crate::pass_key::PassKey, PassOwners)>,
+    unknown: PassOwners,
+}
+
+impl TimedOwners {
+    /// Take the scene whose passes are reserved next, dropping another scene's owners.
+    pub(crate) fn time_scene(
+        &mut self,
+        contribution: &ContributionOwners,
+        scene: ScenePassContext,
+    ) {
+        if self.scene != scene || !self.contribution.same_storage(contribution) {
+            self.contribution = contribution.clone();
+            self.scene = scene;
+            self.resolved.clear();
+        }
+    }
+
+    /// The systems that record the pass declared with `key`; unknown for a pass without one.
+    pub(crate) fn of(&mut self, key: Option<crate::pass_key::PassKey>) -> &PassOwners {
+        let Some(key) = key else {
+            return &self.unknown;
+        };
+        let index = match self.resolved.binary_search_by_key(&key, |entry| entry.0) {
+            Ok(index) => index,
+            Err(index) => {
+                let owners = self.contribution.resolve(key, &key.owners(), self.scene);
+                self.resolved.insert(index, (key, owners));
+                index
+            }
+        };
+        &self.resolved[index].1
     }
 }
 

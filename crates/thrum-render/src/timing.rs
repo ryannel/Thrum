@@ -10,14 +10,14 @@ use std::{
     },
 };
 
-use crate::capabilities::DeviceCapabilities;
+use crate::{capabilities::DeviceCapabilities, pass_key::PassKey};
 
 mod owners;
 pub use owners::{
     ContributedPass, INTERFACE_SYSTEM, MAX_PASS_OWNERS, PassOwners, RENDERER_SYSTEM, SKY_SYSTEM,
     SPRITES_SYSTEM,
 };
-pub(crate) use owners::{ContributionOwners, FusedPassRole, ScenePassContext};
+pub(crate) use owners::{ContributionOwners, FusedPassRole, ScenePassContext, TimedOwners};
 mod query_sets;
 pub use query_sets::create_timestamp_query_set;
 #[cfg(all(
@@ -647,8 +647,6 @@ struct Enabled {
     cleared: PassNames,
     /// The cleared passes of the last collected batch.
     collected_cleared: PassNames,
-    /// The owners of a pass reserved without a declaration, shared so reserving allocates nothing.
-    unknown: PassOwners,
 }
 
 impl Enabled {
@@ -679,7 +677,6 @@ impl Enabled {
             refused_pass: None,
             cleared: PassNames::with_capacity(capacity as usize),
             collected_cleared: PassNames::with_capacity(capacity as usize),
-            unknown: PassOwners::unknown(),
         }
     }
 
@@ -851,6 +848,8 @@ pub struct GpuTimings {
     query: Option<wgpu::QuerySet>,
     enabled: Option<Enabled>,
     last_counter: u64,
+    /// The systems of the scene being recorded, by pass.
+    owners: TimedOwners,
 }
 impl GpuTimings {
     /// The passes one batch can time; zero for a disabled batch.
@@ -919,6 +918,7 @@ impl GpuTimings {
                 query: None,
                 enabled: None,
                 last_counter: 0,
+                owners: TimedOwners::default(),
             }));
         }
         let period = f64::from(queue.get_timestamp_period());
@@ -938,6 +938,7 @@ impl GpuTimings {
                 period,
             )),
             last_counter: 0,
+            owners: TimedOwners::default(),
         }))
     }
 
@@ -951,6 +952,7 @@ impl GpuTimings {
                 .as_ref()
                 .map(|batch| Enabled::new(device, batch.capacity, batch.period)),
             last_counter: 0,
+            owners: TimedOwners::default(),
         }
     }
 
@@ -1010,7 +1012,7 @@ impl GpuTimings {
         category: TimingCategory,
     ) -> Result<Option<wgpu::RenderPassTimestampWrites<'_>>, TimingError> {
         Ok(self
-            .reserve_pass(generation, name.as_ref(), category, None, || {
+            .reserve_pass(generation, name.as_ref(), category, None, None, || {
                 Arc::from(name.as_ref())
             })?
             .map(|(query_set, index)| wgpu::RenderPassTimestampWrites {
@@ -1030,7 +1032,7 @@ impl GpuTimings {
         category: TimingCategory,
     ) -> Result<Option<wgpu::ComputePassTimestampWrites<'_>>, TimingError> {
         Ok(self
-            .reserve_pass(generation, name.as_ref(), category, None, || {
+            .reserve_pass(generation, name.as_ref(), category, None, None, || {
                 Arc::from(name.as_ref())
             })?
             .map(|(query_set, index)| wgpu::ComputePassTimestampWrites {
@@ -1040,26 +1042,42 @@ impl GpuTimings {
             }))
     }
 
+    /// Resolve the passes reserved from here on against the systems of the scene being recorded.
+    /// A disabled batch keeps nothing.
+    pub(crate) fn time_scene(
+        &mut self,
+        contribution: &ContributionOwners,
+        scene: ScenePassContext,
+    ) {
+        if self.enabled.is_some() {
+            self.owners.time_scene(contribution, scene);
+        }
+    }
+
+    /// Reserve the next pair for a compiled pass. `recorded` names the systems that record it this
+    /// frame, where the recorder knows them; otherwise its key and the scene do.
     pub(crate) fn reserve_compiled_pass(
         &mut self,
         generation: u64,
         name: &Arc<str>,
         category: TimingCategory,
-        owners: &PassOwners,
+        key: Option<PassKey>,
+        recorded: Option<&PassOwners>,
     ) -> Result<Option<(&wgpu::QuerySet, u32)>, TimingError> {
-        self.reserve_pass(generation, name, category, Some(owners), || {
+        self.reserve_pass(generation, name, category, key, recorded, || {
             Arc::clone(name)
         })
     }
 
-    /// Reserve the next pair for `name`. `owners` is `None` for a pass reserved without a
-    /// declaration, whose systems are unknown.
+    /// Reserve the next pair for `name`. A pass with neither `key` nor `recorded` owners has
+    /// unknown systems.
     fn reserve_pass(
         &mut self,
         generation: u64,
         name: &str,
         category: TimingCategory,
-        owners: Option<&PassOwners>,
+        key: Option<PassKey>,
+        recorded: Option<&PassOwners>,
         own: impl FnOnce() -> Arc<str>,
     ) -> Result<Option<(&wgpu::QuerySet, u32)>, TimingError> {
         self.check_generation(generation)?;
@@ -1074,7 +1092,10 @@ impl GpuTimings {
             return Err(TimingError::Capacity);
         }
         let query = self.query.as_ref().ok_or(TimingError::Busy)?;
-        let owners = owners.unwrap_or(&enabled.unknown);
+        let owners = match recorded {
+            Some(owners) => owners,
+            None => self.owners.of(key),
+        };
         enabled.names.push(name, category, owners, own);
         Ok(Some((query, index)))
     }
@@ -1104,7 +1125,7 @@ impl GpuTimings {
         }
         enabled
             .cleared
-            .push(name, category, &enabled.unknown, || Arc::clone(name));
+            .push(name, category, self.owners.of(None), || Arc::clone(name));
         Ok(())
     }
 
@@ -1128,7 +1149,7 @@ impl GpuTimings {
         let category = enabled.names.categories[enabled.names.len() - 1];
         enabled
             .cleared
-            .push(name, category, &enabled.unknown, || Arc::clone(name));
+            .push(name, category, self.owners.of(None), || Arc::clone(name));
         Ok(())
     }
 

@@ -980,13 +980,6 @@ impl super::SyntheticTargetInputs {
             profile,
             interface_reads.as_deref().unwrap_or_default(),
         )?;
-        graph.apply_contribution_owners(
-            &self.contribution_owners,
-            crate::timing::ScenePassContext {
-                has_synthetic_geometry: self.has_synthetic_geometry,
-                has_inline_sky: self.atmosphere.is_some(),
-            },
-        );
         finalize_observation_day_producers(
             &mut graph,
             observation,

@@ -445,7 +445,7 @@
     {
       "id": "WP10",
       "name": "A contribution with no declarations or asks leaves the compiled scene graph unchanged while keeping GPU system attribution",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The scene_view_absent_gpu main-branch device check passes as it did before 11709ef7a, CompiledGraph carries only structural pass, resource and pipeline state, and WP9's per-system GPU attribution and Mac and Chrome profiler rows hold unchanged.",
       "items": [
         {
