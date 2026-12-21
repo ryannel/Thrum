@@ -5,6 +5,7 @@ crowd-2d-run::it	input_route::every_wire_value_and_both_sides_of_every_rounding_
 crowd-2d-run::it	input_route::local_and_codec_frames_commit_the_retained_slice	cpu	workspace	examples/crowd-2d-run/tests/input_route.rs
 bodies-2d::it	retained::the_bodies_match_the_retained_corrected_timeline	cpu	workspace	examples/bodies-2d/tests/retained.rs
 bodies-2d::it	retained::the_piles_match_the_retained_corrected_timeline	cpu	workspace	examples/bodies-2d/tests/retained.rs
+bodies-sdk::it	retained::retained_shatters_all_starting_rock_sizes	cpu	workspace	examples/bodies-sdk/tests/retained.rs
 bodies-sdk::it	retained::retained_slice_and_witnesses	cpu	workspace	examples/bodies-sdk/tests/retained.rs
 crowd-2d::it	swept_hit::crossing_whole_enemy_hits_while_endpoint_misses	cpu	workspace	examples/crowd-2d/tests/swept_hit.rs
 crowd-2d::retained_slice	the_crowd_matches_the_retained_corrected_timeline	cpu	workspace	examples/crowd-2d/tests/retained_slice.rs
@@ -1223,10 +1224,15 @@ thrum-engine::it	bodies2d::a_recorded_run_of_bodies_replays_tick_for_tick	cpu	fe
 thrum-engine::it	bodies2d::a_rolling_ball_turns_the_way_it_rolls_on_screen	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::a_rule_before_the_step_moves_the_body_in_that_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::a_rule_changes_gravity_and_a_body_without_a_share_floats	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::adding_level_solid_wakes_only_the_touched_sleeping_pile	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::an_upright_character_keeps_its_turn	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::component_edits_and_copied_body_spawns_keep_shape_and_mass_invariant	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::contacts_begin_press_and_end_and_name_their_entities	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::each_shape_rests_on_the_level_a_ledge_and_a_fixed_body	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::kinematic_bodies_push_and_a_written_one_ends_where_it_was_put	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::removing_level_floor_with_distant_solid_wakes_and_ends_contact_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::teleporting_support_far_away_wakes_upper_crate_and_ended_keeps_geometry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
+thrum-engine::it	bodies2d::whole_resource_replacement_preserves_scene_substeps	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d::writing_a_dynamic_body_transform_teleports_it_with_its_velocity	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/bodies2d.rs
 thrum-engine::it	bodies2d_match::bodies2d_match_a_dynamic_character_is_confirmed_state	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs
 thrum-engine::it	bodies2d_match::bodies2d_match_a_late_joiner_holds_a_settling_pile	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/bodies2d_match.rs

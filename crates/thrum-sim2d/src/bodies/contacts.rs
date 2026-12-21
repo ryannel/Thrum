@@ -56,12 +56,17 @@ impl Contacts {
     /// Track support additions and preserve the last geometry of ended pairs
     /// across saves. Use this format for worlds with editable fixed collision.
     pub fn editable() -> Self {
-        Self { pairs: Vec::new(), supports: Some(Vec::new()) }
+        Self {
+            pairs: Vec::new(),
+            supports: Some(Vec::new()),
+        }
     }
 
     /// Treat a relocated fixed support as newly placed on the next step.
     pub fn moved_support(&mut self, id: StableId) {
-        if let Some(ids) = &mut self.supports && let Ok(i) = ids.binary_search(&id) {
+        if let Some(ids) = &mut self.supports
+            && let Ok(i) = ids.binary_search(&id)
+        {
             ids.remove(i);
         }
     }
@@ -92,7 +97,9 @@ impl StateEncode for Contacts {
         if let Some(ids) = &self.supports {
             u64::MAX.encode(digest);
             (ids.len() as u64).encode(digest);
-            for id in ids { id.0.encode(digest); }
+            for id in ids {
+                id.0.encode(digest);
+            }
         }
         u64::try_from(self.pairs.len())
             .expect("pair count fits")
@@ -119,17 +126,26 @@ impl StateDecode for Contacts {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
         let mut length = u64::decode(reader)?;
         let supports = if length == u64::MAX {
-            let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
-            reader.charge_allocation(count.checked_mul(size_of::<StableId>()).ok_or(StateDecodeError::Limit)?)?;
+            let count =
+                usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
+            reader.charge_allocation(
+                count
+                    .checked_mul(size_of::<StableId>())
+                    .ok_or(StateDecodeError::Limit)?,
+            )?;
             let mut ids = Vec::with_capacity(count);
             for _ in 0..count {
                 let id = StableId(u128::decode(reader)?);
-                if ids.last().is_some_and(|last| *last >= id) { return Err(StateDecodeError::Invalid); }
+                if ids.last().is_some_and(|last| *last >= id) {
+                    return Err(StateDecodeError::Invalid);
+                }
                 ids.push(id);
             }
             length = u64::decode(reader)?;
             Some(ids)
-        } else { None };
+        } else {
+            None
+        };
         let count = usize::try_from(length).map_err(|_| StateDecodeError::Invalid)?;
         reader.charge_allocation(
             count
@@ -145,12 +161,16 @@ impl StateDecode for Contacts {
             if !(1..=2).contains(&kept) || a >= b {
                 return Err(StateDecodeError::Invalid);
             }
-            let (centre,normal) = if supports.is_some() {
+            let (centre, normal) = if supports.is_some() {
                 let centre = Vector::decode(reader)?;
                 let normal = Vector::decode(reader)?;
-                if !centre.is_finite() || !normal.is_finite() { return Err(StateDecodeError::Invalid); }
+                if !centre.is_finite() || !normal.is_finite() {
+                    return Err(StateDecodeError::Invalid);
+                }
                 (centre, normal)
-            } else { (Vector::default(),Vector::default()) };
+            } else {
+                (Vector::default(), Vector::default())
+            };
             let mut points = [KeptPoint::default(); 2];
             for point in &mut points[..usize::from(kept)] {
                 *point = KeptPoint {
@@ -175,7 +195,9 @@ impl StateDecode for Contacts {
                 a,
                 b,
                 touching,
-                centre, normal, count: kept,
+                centre,
+                normal,
+                count: kept,
                 points,
             });
         }

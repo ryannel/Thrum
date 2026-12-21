@@ -343,7 +343,13 @@ impl BodyStep {
         self.sleep(settings, bodies, contacts);
         if let Some(ids) = &mut contacts.supports {
             ids.clear();
-            ids.extend(self.order.iter().map(|&i| &bodies[i]).filter(|entry| entry.body.kind != BodyKind::Dynamic).map(|entry| entry.id));
+            ids.extend(
+                self.order
+                    .iter()
+                    .map(|&i| &bodies[i])
+                    .filter(|entry| entry.body.kind != BodyKind::Dynamic)
+                    .map(|entry| entry.id),
+            );
         }
         Ok(())
     }
@@ -373,7 +379,11 @@ impl BodyStep {
                 BodyKind::Dynamic => !body.asleep,
             };
             sleepers |= body.asleep;
-            let added = body.kind != BodyKind::Dynamic && contacts.supports.as_ref().is_some_and(|ids| ids.binary_search(&bodies[index].id).is_err());
+            let added = body.kind != BodyKind::Dynamic
+                && contacts
+                    .supports
+                    .as_ref()
+                    .is_some_and(|ids| ids.binary_search(&bodies[index].id).is_err());
             self.active.push(moving || added);
         }
         if !sleepers {
@@ -930,8 +940,16 @@ impl BodyStep {
                 a,
                 b,
                 touching,
-                centre: if contacts.supports.is_some() { c.centre } else { Vector::default() },
-                normal: if contacts.supports.is_some() { c.normal } else { Vector::default() },
+                centre: if contacts.supports.is_some() {
+                    c.centre
+                } else {
+                    Vector::default()
+                },
+                normal: if contacts.supports.is_some() {
+                    c.normal
+                } else {
+                    Vector::default()
+                },
                 count: u8::try_from(c.count).expect("two points"),
                 points: kept,
             });

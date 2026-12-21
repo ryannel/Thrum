@@ -1434,8 +1434,12 @@ impl TestGame {
             if state.tree.is_disabled(entity) {
                 continue;
             }
-            let has_sprite = page.component::<crate::data::Stored<crate::Sprite>>(handle).is_some();
-            let has_shape = page.component::<crate::data::Stored<crate::Shape2d>>(handle).is_some();
+            let has_sprite = page
+                .component::<crate::data::Stored<crate::Sprite>>(handle)
+                .is_some();
+            let has_shape = page
+                .component::<crate::data::Stored<crate::Shape2d>>(handle)
+                .is_some();
             if !has_sprite && !has_shape {
                 continue;
             }

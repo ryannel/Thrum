@@ -125,13 +125,7 @@ fn rock(at: Vec2, velocity: Vec2, radius: Num, fragment: bool) -> impl Spawn {
 
 /// Spawn a rock with a diameter bar across it that turns with it. Placed 0.001 units below
 /// the rock's centre so y-sorting always keeps the bar in front of its disc at every angle.
-fn spawn_rock(
-    entities: &mut Entities<'_>,
-    at: Vec2,
-    velocity: Vec2,
-    radius: Num,
-    fragment: bool,
-) {
+fn spawn_rock(entities: &mut Entities<'_>, at: Vec2, velocity: Vec2, radius: Num, fragment: bool) {
     let rock = entities.spawn(rock(at, velocity, radius, fragment));
     entities.spawn((
         Transform2d::at(at.x, at.y - num(0.001)),

@@ -355,7 +355,10 @@ impl Built {
             }
             // A map can contribute multiple spans. Only the local ordinal
             // belongs in its identity, never the offset in the whole level.
-            out.solid_ids.extend((0..out.solids.len()-first).map(|span| (u128::from(piece.id.0) << 63) | span as u128));
+            out.solid_ids.extend(
+                (0..out.solids.len() - first)
+                    .map(|span| (u128::from(piece.id.0) << 63) | span as u128),
+            );
         }
         out.bounds = bounds.unwrap_or_default();
         let invalid_collision = |error: thrum_sim2d::QueryError| {
@@ -472,7 +475,8 @@ impl<'t> Level2d<'t> {
         self.built
             .solids
             .iter()
-            .zip(&self.built.solid_ids).map(|(fixed,&id)| (id,fixed.shape, fixed.one_way))
+            .zip(&self.built.solid_ids)
+            .map(|(fixed, &id)| (id, fixed.shape, fixed.one_way))
     }
 
     pub(crate) const fn view(

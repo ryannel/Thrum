@@ -698,20 +698,19 @@ impl Program {
                         .map(|column| (column, AccessMode::Write)),
                 );
             } else {
-                let add_access = |accesses: &mut Vec<(Column, AccessMode)>,
-                                      column: Column,
-                                      mode: AccessMode| {
-                    if let Some((_, current)) = accesses
-                        .iter_mut()
-                        .find(|(known, _)| known.key == column.key)
-                    {
-                        if mode == AccessMode::Write {
-                            *current = mode;
+                let add_access =
+                    |accesses: &mut Vec<(Column, AccessMode)>, column: Column, mode: AccessMode| {
+                        if let Some((_, current)) = accesses
+                            .iter_mut()
+                            .find(|(known, _)| known.key == column.key)
+                        {
+                            if mode == AccessMode::Write {
+                                *current = mode;
+                            }
+                        } else {
+                            accesses.push((column, mode));
                         }
-                    } else {
-                        accesses.push((column, mode));
-                    }
-                };
+                    };
                 for (_, signature) in step.signatures() {
                     for (column, mode) in signature.columns() {
                         add_access(&mut accesses, column, mode);

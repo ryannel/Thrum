@@ -436,9 +436,7 @@ impl Body2d {
 
     /// Whether the body's solver shape matches `collider`.
     pub(crate) fn matches_collider(&self, collider: Collider2d) -> bool {
-        body_shape(collider.geometry())
-            .ok()
-            .is_some_and(|shape| self.body.shape() == shape)
+        body_shape(collider.geometry()).is_ok_and(|shape| self.body.shape() == shape)
     }
 }
 
@@ -682,7 +680,9 @@ impl Physics2d {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PhysicsContacts(Contacts);
 impl Default for PhysicsContacts {
-    fn default() -> Self { Self(Contacts::editable()) }
+    fn default() -> Self {
+        Self(Contacts::editable())
+    }
 }
 
 impl Data for PhysicsContacts {

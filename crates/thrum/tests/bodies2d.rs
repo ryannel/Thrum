@@ -1050,7 +1050,10 @@ fn teleporting_support_far_away_wakes_upper_crate_and_ended_keeps_geometry() {
     })
     .expect("teleport support");
     game.step().expect("step after teleport");
-    assert!(!body(&game, upper).asleep(), "upper crate must wake on the same tick");
+    assert!(
+        !body(&game, upper).asleep(),
+        "upper crate must wake on the same tick"
+    );
     let log: PairLog = game.resource().expect("log");
     let ended = log.entries[..log.len as usize]
         .iter()
@@ -1114,9 +1117,11 @@ fn removing_level_floor_with_distant_solid_wakes_and_ends_contact_once() {
     assert!(body(&game, support).asleep() && body(&game, upper).asleep());
     game.run(|mut log: ResMut<'_, PairLog>| *log = PairLog::default())
         .expect("clear");
-    game.run(|mut level: LevelMut2d<'_>, floor_handle: Res<'_, FloorHandle>| {
-        level.remove(floor_handle.0.expect("floor piece"));
-    })
+    game.run(
+        |mut level: LevelMut2d<'_>, floor_handle: Res<'_, FloorHandle>| {
+            level.remove(floor_handle.0.expect("floor piece"));
+        },
+    )
     .expect("remove floor");
     game.step().expect("step after floor removal");
     assert!(
@@ -1129,7 +1134,11 @@ fn removing_level_floor_with_distant_solid_wakes_and_ends_contact_once() {
         .flatten()
         .filter(|c| c.kind == ContactKind::Ended && c.a == support && c.b.is_none())
         .collect();
-    assert_eq!(level_ends.len(), 1, "exactly one level Ended: {level_ends:?}");
+    assert_eq!(
+        level_ends.len(),
+        1,
+        "exactly one level Ended: {level_ends:?}"
+    );
     assert!(
         level_ends[0].normal != Vec2::ZERO,
         "level Ended keeps normal: {:?}",
@@ -1177,7 +1186,9 @@ fn adding_level_solid_wakes_only_the_touched_sleeping_pile() {
     let other = game
         .run(|q: Query<'_, Entity, With<SecondPile>>| q.iter().next().expect("other"))
         .expect("other");
-    assert!(body(&game, support).asleep() && body(&game, upper).asleep() && body(&game, other).asleep());
+    assert!(
+        body(&game, support).asleep() && body(&game, upper).asleep() && body(&game, other).asleep()
+    );
     game.run(|mut level: LevelMut2d<'_>| {
         level.add_rect(Rect::new(vec2(-1, 0), vec2(1, 0.3)), Layer::new("ground"));
     })
@@ -1187,7 +1198,10 @@ fn adding_level_solid_wakes_only_the_touched_sleeping_pile() {
         !body(&game, support).asleep() && !body(&game, upper).asleep(),
         "touched pile must wake"
     );
-    assert!(body(&game, other).asleep(), "untouched pile must stay asleep");
+    assert!(
+        body(&game, other).asleep(),
+        "untouched pile must stay asleep"
+    );
     steps(&mut game, 30);
     assert!(
         at(&game, support).position.y > num(0.75),
@@ -1218,7 +1232,9 @@ fn component_edits_and_copied_body_spawns_keep_shape_and_mass_invariant() {
         });
         scene.rules((remove_collider_rule, physics::step));
     });
-    let err = bad.step().expect_err("removing Collider2d from Body2d must be refused");
+    let err = bad
+        .step()
+        .expect_err("removing Collider2d from Body2d must be refused");
     assert!(
         err.to_string().contains("remove_collider_rule"),
         "refusal names the rule: {err}"
