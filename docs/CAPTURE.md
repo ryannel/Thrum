@@ -430,11 +430,14 @@ python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py
 python3 scripts/visual_battery.py build "$out"
 ```
 
-Open `watch.html` locally. Watch all six at 1× against shipped high-end games.
-Reviewers should work independently before reading previous notes. Follow anything
-that breaks the illusion through adjacent frames. Switch device with B, step with
-the arrows, or loop two seconds. Use N to mark the displayed moment. Confirm each
-watched view and export one JSON file per reviewer. Keep files under the round.
+Watch all six videos at 1× before reading other reviews. Judge image quality and
+how natural and correct the movement feels against shipped high-end games. A scene
+can look convincing in stills and fall apart in motion. Use the local player
+(`watch.html`) or Video Understanding when available to inspect the MP4s.
+
+In the player, switch device with B, step with the arrows, or loop two seconds.
+Use N to mark the displayed moment. Confirm each watched view and export one JSON file
+per reviewer. Keep files under the round.
 For direct MP4 review use `blank.json` and the routes in `round.json`.
 Record the reviewer, the views actually watched such as `crossing/metal`, and
 an entry like this in `issues` for each sighting. Tick is elapsed playback time

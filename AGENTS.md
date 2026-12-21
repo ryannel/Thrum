@@ -59,7 +59,8 @@ one in `.orchestrate/evidence/CLOUDS/visual-rounds/` ([round 01 player](.orchest
 In a worktree without the evidence link, use `$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/`.
 Report the recorded revision. If the requested build has no matching round, capture both backends in a fresh directory.
 
-1. Open `watch.html` before reading findings. Watch all six scenes independently at 1×. Check suspected defects
+1. Open `watch.html` before reading findings. Watch all six videos independently at 1× and judge how natural
+   and correct the movement looks to a player. Check suspected defects
    at the same tick on Metal and Chrome WebGPU. Save a unique `review-<agent>.json` in the round directory
    with the scene, backend, tick, impact (1–5), visible symptom and expected result.
 2. With `out` set to that directory, run `python3 scripts/visual_battery.py rank "$out" --shared` to contribute
