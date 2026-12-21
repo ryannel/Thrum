@@ -1152,7 +1152,7 @@
         {
           "verdict": "fail",
           "commit": "7c77a77f9e027ffbe77eb75cd8a7e2c3156f463b",
-          "review": ".orchestrate/evidence/SIM-2D/WP13-review.md",
+          "review": ".orchestrate/evidence/SIM-2D/WP13-review-1.md",
           "items": {
             "WP13.1": "fail",
             "WP13.2": "pass",
@@ -1233,6 +1233,45 @@
             "turns": 1
           },
           "at": "2026-12-20T19:34:42Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "21a4b90d6ca329d55ef7c296f323dfd407f636fb",
+          "review": ".orchestrate/evidence/SIM-2D/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "fail",
+            "WP13.3": "pass",
+            "WP13.4": "pass",
+            "WP13.5": "pass",
+            "WP13.6": "pass",
+            "WP13.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "Replacing a level piece desynchronizes a late-joining peer",
+              "item": "WP13.2",
+              "repeat": false
+            },
+            {
+              "name": "Component edits bypass the body and collider invariant",
+              "repeat": true
+            }
+          ],
+          "summary": "WP13 fails on two Must Fixes: replacing or reloading a level piece leaves stale level-contact identities in the host's geometry-keyed `LevelCache`, so a late-joining guest diverges in sleep state and world digest on its very first tick; and four component-edit paths (character control function `&mut Body2d` and `&mut Collider2d` writes, `Collider2d` edits on `Body2d::fixed()` supports, combined `Transform2d` and `Collider2d` edits, and query assignment of a copied shaped `Body2d`) still bypass the body-and-collider invariant. Ten of the eleven Must Fixes from the first review\u2014including separation wakes, single-player level removal, scene sub-step protection, `TestScreen::sprite_pose`, `Ended` contact geometry, shattering across all three original rock sizes, and continuous rolling turn markers\u2014are verified fixed, and WP13.1 and WP13.3 through WP13.7 now pass.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 21203011,
+            "output": 144081,
+            "turns": 1
+          },
+          "at": "2026-12-21T13:38:25Z"
         }
       ],
       "authorised": {

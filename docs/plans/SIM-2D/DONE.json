@@ -820,7 +820,7 @@
     {
       "id": "WP13",
       "name": "A game gives a thing a body, pushes it and reads how hard two things met",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's RigidBody2D and Unity's Rigidbody2D for what a game maker writes: a body is one component on a prefab, a push is one call in a rule, a contact is one event and the step is one name in the scene's rules. Angry Birds' block towers for what a player sees: a stack that stands still, a struck pile that tumbles with weight and comes to rest, and nothing that sinks, creeps or shimmers. One world on every device and every peer, as the reference crowd gives. The systems game's ENGINE-FEEDBACK entry 1 says what one maker wrote by hand.",
       "items": [
         {
@@ -831,7 +831,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.1-check.log (commit 529ee082f: 19 bodies2d tests incl. review regressions, upright, crowd-sdk, bodies-2d)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
         {
@@ -839,9 +839,9 @@
           "statement": "With no window, in matches of two peers on the SDK's multiplayer test harness, a game of bodies that are poured, pushed by each player's character and struck holds one world. (1) The guest's world digest equals the host's at every tick. (2) A guest that joins while a pile is settling, with pairs in contact and some bodies asleep, holds the host's digest from its first tick on. (3) Where each character is a kinematic body its control function moves with the level's kinematic move, taking no Body2d, the game starts with multiplayer on and no unpredicted line; a walking guest's own screen shows its character ahead of the place the host has confirmed; the character pushes a crate on both machines; and each dynamic body is shown on the guest's screen at its confirmed place. (4) Where a character is a dynamic body its control function steers through its Body2d, the game refuses to start with multiplayer on, with an error that names that parameter and unpredicted; with the control line marked unpredicted it starts, the guest's screen shows its character at the confirmed place, and (1) holds; and alone the same game starts with no such mark. Guard: CPU tests of the SDK's multiplayer harness.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/bodies2d_match/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.2-check.log (3 bodies2d_match tests: kinematic characters, late joiner, unpredicted dynamic character)",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
         {
@@ -851,7 +851,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP13/bodies-sdk-run-mac-metal.json (commit 0fa264b6c, fold 11d64dd78114edd1, shattered=300 across all 3 starting sizes, all witnesses > 0, retained slice + all-sizes tests pass)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
         {
@@ -881,7 +881,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP13/wp13.6/README.md (commit 529ee082f: 1920x1080 T2 realtime capture realtime-1x.mp4, frames.json, overview.png, roll.png, shatter.png; turn bars continuously visible, all starting rock sizes shatter on hard hits)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         },
         {
@@ -895,60 +895,17 @@
           "review": ".orchestrate/evidence/SIM-2D/WP13-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Teleporting a support leaves its island suspended",
-          "item": "WP13.1",
-          "repeat": false
-        },
-        {
-          "name": "Removing a level support can keep its contact alive",
-          "item": "WP13.1",
-          "repeat": false
-        },
-        {
-          "name": "Adding a solid misses a sleeping island",
+          "name": "Replacing a level piece desynchronizes a late-joining peer",
+          "item": "WP13.2",
           "repeat": false
         },
         {
           "name": "Component edits bypass the body and collider invariant",
-          "repeat": false
-        },
-        {
-          "name": "A rule can change scene sub-steps",
-          "repeat": false
-        },
-        {
-          "name": "The test screen does not report the rolling sprite's pose",
-          "item": "WP13.1",
-          "repeat": false
-        },
-        {
-          "name": "Hard hits leave original rocks intact",
-          "item": "WP13.3",
-          "repeat": false
-        },
-        {
-          "name": "A copied body keeps the source collider's mass at spawn",
-          "item": "WP13.1",
-          "repeat": false
-        },
-        {
-          "name": "Ended can lose the contact point and normal",
-          "item": "WP13.1",
-          "repeat": false
-        },
-        {
-          "name": "The rolling rock's turn marker blinks out",
-          "item": "WP13.6",
-          "repeat": false
-        },
-        {
-          "name": "Hard-struck medium rocks remain whole on screen",
-          "item": "WP13.6",
-          "repeat": false
+          "repeat": true
         }
       ]
     }
