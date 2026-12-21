@@ -1391,6 +1391,28 @@
         "by": "plan",
         "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 2 M",
         "at": "2026-12-20T17:44:36Z"
+      },
+      "ready_for_review": {
+        "commit": "e0d6c282a38b3c5f3a3a57e913e411bbe9ed00cd",
+        "checked": "e0d6c282a38b3c5f3a3a57e913e411bbe9ed00cd",
+        "at": "2026-12-21T12:24:45Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 9122416,
+          "output": 69739,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 9122416,
+          "output": 69739,
+          "turns": 1
+        }
       }
     }
   },
