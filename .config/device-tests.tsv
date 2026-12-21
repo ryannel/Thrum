@@ -4414,3 +4414,13 @@ xtask::bin/xtask	touched_builds::tests::touched_package_builds_leave_a_dependant
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_follow_a_declared_edge_to_its_reader	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_run_neither_for_a_change_outside_every_package	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_take_the_whole_workspace_when_unsure_and_in_check_all	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
+thrum-playtest	tests::runner_rejects_zero_workers_and_empty_program	cpu	workspace	crates/thrum-playtest/src/lib.rs
+thrum-playtest	tests::scenario_keys_are_order_independent_for_parameters	cpu	workspace	crates/thrum-playtest/src/lib.rs
+thrum-playtest	tests::trial_status_keeps_outcomes_and_infrastructure_failures_apart	cpu	workspace	crates/thrum-playtest/src/lib.rs
+helm-course::it	trials::changed_start_and_changed_plan_match_direct_game_steps	cpu	workspace	examples/helm-course/tests/trials.rs
+helm-course::it	trials::changing_steering_without_rebuilding_changes_outcome_and_reproduces_digest	cpu	workspace	examples/helm-course/tests/trials.rs
+helm-course::it	trials::earlier_of_game_stop_and_tick_limit_ends_play_in_both_orders	cpu	workspace	examples/helm-course/tests/trials.rs
+helm-course::it	trials::killing_worker_mid_run_reports_infrastructure_failure_and_preserves_others	cpu	workspace	examples/helm-course/tests/trials.rs
+helm-course::it	trials::reference_no_wind_matches_hand_calculation_and_direct_steps	cpu	workspace	examples/helm-course/tests/trials.rs
+helm-course::it	trials::sixty_four_seeds_agree_across_orders_and_worker_counts	cpu	workspace	examples/helm-course/tests/trials.rs
+helm-course::it	trials::strong_gust_is_a_never_settled_outcome_not_an_infrastructure_failure	cpu	workspace	examples/helm-course/tests/trials.rs

@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A course with wind is flown many times with no window, in any order and on any number of workers, and each seed gives the same result",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A trial is as repeatable as a unit test and as cheap as one: the game's rules, a seed and nothing else. Unity's and Unreal's automated playtest farms run whole clients; this runs the rules profile, so every result is exact and can be opened later tick for tick.",
       "items": [
         {
@@ -26,8 +26,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAYTEST/WP1/wp1-1-trials.txt",
           "verdict": "",
           "review": ""
         },
@@ -50,8 +50,8 @@
             "rust-toolchain.toml",
             "scripts/playtest_tree.py"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAYTEST/WP1/wp1-2-tree.txt",
           "verdict": "",
           "review": ""
         }

@@ -1,0 +1,28 @@
+[package]
+name = "helm-course"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A wind-swept steering course for headless playtest trials"
+autotests = false
+
+[features]
+default = []
+play = ["thrum/play", "thrum/ui"]
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
+thrum-playtest = { path = "../../crates/thrum-playtest" }
+
+[[bin]]
+name = "helm-course-worker"
+path = "src/bin/worker.rs"
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

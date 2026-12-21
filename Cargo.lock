@@ -1258,6 +1258,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "helm-course"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thrum-engine",
+ "thrum-playtest",
+]
+
+[[package]]
 name = "herd-3d"
 version = "0.1.0"
 dependencies = [
@@ -3848,6 +3857,14 @@ dependencies = [
  "thrum-core",
  "thrum-sim2d",
  "thrum-sim3d",
+]
+
+[[package]]
+name = "thrum-playtest"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
