@@ -1325,7 +1325,38 @@
     },
     "WP10": {
       "definitions": "1d3bed4ad3ec4517a4ce8cf8b52f62e94e545f64a51d1e1c28a1db17628b85f0",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "7dc0c0853585fcf22f13f8e32ade08534c6450cd",
+          "review": ".orchestrate/evidence/AUDIO/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Chrome reopen panics on progressive music",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 passes items WP10.1, WP10.2 and WP10.3, including offline priority displacement, virtual-voice phase continuity, bounded-block progressive four-layer QOA streaming, WP6 Mac stand-in recovery and a 17,000-frame combined WP1\u2013WP10 trajectory that matched byte for byte across native and two-instance WebAssembly pulls. However, WP10 fails overall due to one Must Fix outside the items: closing and reopening a Chrome sound output while a progressive track is playing panics inside `audio_web_worklet_restore` (`RuntimeError: unreachable`), crashing the reopened worklet and leaving the handle without a device.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 13858575,
+            "output": 159215,
+            "turns": 1
+          },
+          "at": "2026-12-21T14:54:56Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module AUDIO, up to WP10: write their items in its done-when file. Its plan names them al",
