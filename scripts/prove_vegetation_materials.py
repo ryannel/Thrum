@@ -473,7 +473,7 @@ def retain(args):
                         to_png(image.read(), png)
             if target == 'mac-metal':
                 shutil.copyfile(d / 'preview-1x.mp4', dst / f'{take}.mp4')
-            else:
+            elif not (dst / f'{take}.mp4').exists():
                 web_movie(dst, take, d, records)
             write(dst / f'{take}-receipt.json', {
                 'take': take,
@@ -488,36 +488,78 @@ def retain(args):
         target_cost = {}
         for arm, take in (('default', 'cost-default'), ('hooked', 'cost-dark')):
             d = t_src / take
-            report_path = d / ('report.json' if (d / 'report.json').exists() else 'manifest.json')
-            if not report_path.exists():
+            rt_path = d / 'runtime.json'
+            if not rt_path.exists():
                 continue
-            rep = read(report_path)
+            rep = read(rt_path)
             preload = d / 'material-preload.json'
             frame_ms = None
-            foliage_ms = None
+            forward_ms = None
+            mirror_ms = None
             frames = 0
             if target == 'mac-metal':
-                frames = rep.get('frames', len(rep.get('records', [])))
-                ft = rep.get('frame_time_ms') or rep.get('frame_ms') or {}
-                frame_ms = ft.get('p50') if isinstance(ft, dict) else ft
-                passes = rep.get('pass_timings_ms') or {}
-                foliage_ms = passes.get('scene_forward', {}).get('p50') if isinstance(passes, dict) else None
+                gpu_rows = rep.get('gpu') or []
+                frames = len(gpu_rows)
+                walls = [r['wall_ns'] / 1e6 for r in gpu_rows if isinstance(r.get('wall_ns'), (int, float))]
+                if walls:
+                    frame_ms = round(statistics.median(walls), 3)
+                fwds = [
+                    r['gpu_pass_ns']['synthetic forward opaque'] / 1e6
+                    for r in gpu_rows
+                    if isinstance(r.get('gpu_pass_ns'), dict)
+                    and isinstance(r['gpu_pass_ns'].get('synthetic forward opaque'), (int, float))
+                ]
+                if fwds:
+                    forward_ms = round(statistics.median(fwds), 3)
+                mirs = [
+                    r['gpu_pass_ns']['secondary view opaque 0'] / 1e6
+                    for r in gpu_rows
+                    if isinstance(r.get('gpu_pass_ns'), dict)
+                    and isinstance(r['gpu_pass_ns'].get('secondary view opaque 0'), (int, float))
+                ]
+                if mirs:
+                    mirror_ms = round(statistics.median(mirs), 3)
             else:
-                frames = rep.get('frames', len(rep.get('records', [])))
-                ft = rep.get('frame_ms') or rep.get('frame_time_ms') or {}
-                frame_ms = ft.get('p50') if isinstance(ft, dict) else ft
+                cost_frames = (rep.get('cost') or {}).get('frames') or []
+                frames = len(cost_frames)
+                gpus = [
+                    f['frame_gpu_ns'] / 1e6
+                    for f in cost_frames
+                    if isinstance(f.get('frame_gpu_ns'), (int, float))
+                ]
+                if gpus:
+                    frame_ms = round(statistics.median(gpus), 3)
+                fwds = [
+                    f['pass_gpu_ns']['synthetic forward opaque'] / 1e6
+                    for f in cost_frames
+                    if isinstance(f.get('pass_gpu_ns'), dict)
+                    and isinstance(f['pass_gpu_ns'].get('synthetic forward opaque'), (int, float))
+                ]
+                if fwds:
+                    forward_ms = round(statistics.median(fwds), 3)
+                mirs = [
+                    f['pass_gpu_ns']['secondary view opaque 0'] / 1e6
+                    for f in cost_frames
+                    if isinstance(f.get('pass_gpu_ns'), dict)
+                    and isinstance(f['pass_gpu_ns'].get('secondary view opaque 0'), (int, float))
+                ]
+                if mirs:
+                    mirror_ms = round(statistics.median(mirs), 3)
             target_cost[arm] = {
                 'frames': frames,
                 'frame_p50_ms': frame_ms,
-                'forward_p50_ms': foliage_ms,
-                'load_avg': list(os.getloadavg()),
+                'forward_p50_ms': forward_ms,
+                'mirror_p50_ms': mirror_ms,
+                'load_avg': [round(x, 2) for x in os.getloadavg()],
                 'material_preload': read(preload) if preload.exists() else None,
             }
         cost_summary['targets'][target] = target_cost
         if 'default' in target_cost and 'hooked' in target_cost:
             d_ms = target_cost['default'].get('frame_p50_ms')
             h_ms = target_cost['hooked'].get('frame_p50_ms')
-            if d_ms and h_ms and h_ms > max(d_ms * 2.5, d_ms + 8.0):
+            if d_ms is None or h_ms is None:
+                cost_summary['failures'].append(f'{target}: missing frame_p50_ms ({d_ms} vs {h_ms})')
+            elif h_ms > max(d_ms * 2.5, d_ms + 8.0):
                 cost_summary['failures'].append(f'{target}: hooked frame p50 {h_ms} ms collapsed vs default {d_ms} ms')
 
     write(evidence / 'fixed-pairs.json', fixed_summary)
