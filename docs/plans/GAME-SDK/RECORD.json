@@ -6701,7 +6701,37 @@
     },
     "WP119": {
       "definitions": "d240a19890f164b6e21ebb09f2adc692d5dbd34fe6cb81b8ba53840bf90eee80",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "1eda738311c34c0cc9e6dac86c12937c154271b0",
+          "review": ".orchestrate/evidence/GAME-SDK/WP119-review.md",
+          "items": {
+            "WP119.1": "fail"
+          },
+          "findings": [
+            {
+              "name": "Guard tests in command_table.rs fail when module folders add entries",
+              "item": "WP119.1",
+              "repeat": false
+            }
+          ],
+          "summary": "`WP119` fails review on `WP119.1`'s interface question (`ask`). The unified command table in `tools/thrum-cli/src/` preserves existing CLI and MCP behaviour byte for byte and wires `review`, `playtest`, `bench` and `bake` in from their own folders, but two merge-tier guard tests in the shared file `tools/thrum-cli/tests/command_table.rs` hardcode zero entries in all four folders and exact pre-WP119 output on `CommandTable::default_table()` and the compiled `thrum` binary, so none of the four modules can add a command or an MCP tool by editing only files in its own folder without failing `./dev check`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 10470890,
+            "output": 149517,
+            "turns": 1
+          },
+          "at": "2026-12-21T17:00:37Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",

@@ -2523,7 +2523,7 @@
     {
       "id": "WP119",
       "name": "A module adds its commands to `thrum` and `thrum mcp` from a folder of its own, without editing the tool's shared files",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Cargo's and Git's subcommands: a command is found from one table, listed by help and refused when its name is taken. Nothing an existing command does changes.",
       "items": [
         {
@@ -2532,14 +2532,21 @@
           "check": "rg -q 'mod command_table;' tools/thrum-cli/tests/it.rs && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^(command_table|named_commands)::/)' --no-tests=fail",
           "ask": "Could PLAY-REVIEW, PLAYTEST, BENCHMARKS and LIGHT-BAKING each add a command and an MCP tool by editing only files in their own folder? Does any existing command or MCP tool behave differently?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP119/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP119-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Guard tests in command_table.rs fail when module folders add entries",
+          "item": "WP119.1",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP120",
