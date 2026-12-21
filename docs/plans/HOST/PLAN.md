@@ -56,6 +56,26 @@ the reference pins on the candidate. The shared `exact-images` run on main compa
 with the retained references after merge. Wait for [REPO-RULES WP5](../REPO-RULES/PLAN.md#wp5-the-repository-gate-passes-with-migrated-plans)
 to land before merging HOST WP5, so `./dev check` can read the current work-package plans.
 
+## WP7 A fixed Chrome capture records the same tick and alpha for the same frame on every run
+
+Read [A fixed capture commits every due tick (WP7)](DESIGN.md#a-fixed-capture-commits-every-due-tick-wp7),
+[the amended ruling](../ARCHITECTURE.md#a-fixed-capture-that-stalls) and
+[the diagnosis and replay](../../../.orchestrate/evidence/BASELINE-GUARD/fixed-capture-stall/handoff.md).
+`WorldDriver::with_simulation` in `examples/v1-game/src/host/world.rs` sets the 2 ms `tick_work_slice` only on
+`wasm32` and `ios`, while `cargo nextest` runs `host::world::tests` on the Mac: make the fixed-capture switch
+clear or override an active `tick_work_slice` in platform-neutral code so WP7.1 exercises the real switch against
+a `Duration::ZERO` slice without sleeping, and register the new CPU test in `.config/device-tests.tsv`.
+
+In `examples/v1-game/web/capture.mjs` and `examples/v1-game/src/browser.rs`, select fixed-capture stepping only
+when `mode === 'fixed'`, before stepping capture frames; leave `route.html`, `index.html`, `mode === 'realtime'`
+and `examples/v1-game-ios` on the 2 ms slice. For WP7.3, on a clean committed candidate under `lock chrome`,
+build `thrum-cook` and the proving Wasm bundle (`examples/v1-game/web/build.sh --proving`), run
+`scripts/capture_v1_browser.mjs --mode fixed --scene day --source scene-linear --wasm-receipt on`, run
+`scripts/apple_tile_m1_compare_browser.py --reference-digest --linear` into
+`.orchestrate/evidence/HOST/WP7/comparison.json`, gzip the capture's `manifest.json` to
+`.orchestrate/evidence/HOST/WP7/manifest.json.gz`, and remove raw frame scratch under `tmp/`. Touch no retained
+reference, comparator or `.config/exact-baselines.json`.
+
 ## WP6 Recover the last committed tick and submitted frame after a crash or device loss
 
 `DriveReport::tick` can be ahead of the view. `FrameHost::last_submitted_clock()` gives the submission

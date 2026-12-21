@@ -1644,8 +1644,12 @@ for `APPLE-TILE` to resolve it.
 - **Whose it is.** Nothing is owed by `APPLE-TILE` or `BASELINE-GUARD`: the references, the comparisons, the
   registry and the verifier are right and stay as they are, no reference is refreshed, and neither module gains
   a work package. The defect is that real time reaches a fixed capture through the world's overload policy, which is
-  `HOST`'s ([its design](HOST/DESIGN.md)). Its correction is not planned:
-  [`REPO-RULES`' plan](REPO-RULES/PLAN.md#open-for-the-human) holds that as an assumption for the human. No
+  `HOST`'s ([its design](HOST/DESIGN.md#a-fixed-capture-commits-every-due-tick-wp7)). On 21 December 2026 its
+  correction is planned as `HOST` WP7, placed ahead of `HOST` WP6 so it does not wait on `PLAY-REVIEW` WP1, and
+  `REPO-RULES`' earlier deferral assumption is withdrawn now that proofs run once on main. In the shared
+  proving-ground files `examples/v1-game/web/capture.mjs` and `examples/v1-game/src/browser.rs` (shared with
+  `T2-CAPTURE` and `APPLE-TILE`), `HOST` WP7 selects full due-tick stepping for `mode=fixed` and changes nothing
+  else there; ordinary browser play, `mode=realtime` capture and the iPhone app keep the 2 ms slice. No other
   work package waits for it.
 - **The rule, until that correction lands.** A failed verifier run stays failed: it writes no proof, and nothing
   from it counts towards one. The builder may set it aside as a **stalled tick** and run the verifier again, in
@@ -1673,9 +1677,9 @@ for `APPLE-TILE` to resolve it.
   disputed result, the reviewer reads each record. A run set aside without one is a Must Fix.
 - **`REPO-RULES` WP1.** The failed half of its record is on its branch. Its builder rebases, runs the verifier
   unchanged and lands as for any covered change. None of its items changes.
-- **When it ends.** With the landing that makes a fixed capture commit every due tick whatever real time its
-  tick work takes. On content that holds it, a failure of this kind is evidence that the correction does not
-  hold: the builder ends `BLOCKED` with the record, and a planner settles it here.
+- **When it ends.** With `HOST` WP7's landing, which makes a fixed capture commit every due tick whatever real
+  time its tick work takes. On content that holds it, a failure of this kind is evidence that the correction does
+  not hold: the builder ends `BLOCKED` with the record, and a planner settles it here.
 
 <a id="ruling-on-a-capture-that-drops-frames"></a>
 
@@ -6549,3 +6553,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-20 Added [track 15](#track-15-creative-development-and-first-class-3d-physics) from the owner's words as the lead gave them: "Ok fold this all into the orchestrator plan". It applies decisions 10 to 13 of the vision and scope document (`82cb0fc78`) and brings in the reviewed brief, `docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md`. Six new modules, rows 55 to 60: `DYNAMICS-3D`, `DEFORMABLES`, `LIGHT-BAKING`, `PLAY-REVIEW`, `PLAYTEST` and `BENCHMARKS`. All 132 of the brief's engine candidates have a module in [the coverage table](#where-each-candidate-goes-track-15): 16 work packages have items, 65 are headings with fixed IDs, 27 are named with fixed IDs in `GAME-SDK`'s design because its plan file is at its size limit, and 24 are left with fifteen modules whose folders were not written in. `SIM-3D` gains WP7 ahead of WP6, `ANIMATION` WP12 to WP14 ahead of WP5, `CONTENT-LOOP` WP25 and WP26 ahead of WP23, and `GAME-SDK` WP119 and WP120 after WP115. Owner decisions 38, 44, 87 and 89 are amended in the owner's words and 92 to 99 added. C03, C05 and C08 gained lines. The ten creation-tools trials are roadmap only and `CREATION-TOOLS` is not a module. No item, proof or `depends_on` of an existing work package changed, no hold was lifted, and nothing was written in the folders track 14's ruling 7 holds.
 
 - 2026-12-20 Continued [track 15](#where-each-candidate-goes-track-15) for “Ok fold this all into the orchestrator plan”. Of 24 labels left, 17 gained IDs in twelve modules. AUDIO WP7 and CREATOR WP9 have items. Fifteen gained headings. Seven await clearance under ruling 6. No earlier work package, hold or creation trial changed.
+- 2026-12-21 [Exact baselines](#a-fixed-capture-that-stalls) amended on the lead's task after `exact-images` failed on `df8b17c77` with `chrome-day-scene-linear` ordinal 443 recording tick 562, alpha 1 in place of tick 563, alpha 0 on identical pixels. `HOST` gains WP7 ahead of WP6 ([its design](HOST/DESIGN.md#a-fixed-capture-commits-every-due-tick-wp7)) so a `mode=fixed` Chrome capture commits every due tick in the call without the 2 ms real-time slice, editing the shared capture page and browser bindings only for that selection, and `REPO-RULES`' deferral assumption is removed. No reference, pin, comparison or running work package changed.

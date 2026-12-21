@@ -140,6 +140,31 @@ without the fix. Each target then runs its own lifecycle: a real window, a real 
 through the checks the platform modules left, unedited. The simulator proves function only. The verifier holds the
 image in every work package.
 
+## A fixed capture commits every due tick (WP7)
+
+On inline-stepped platforms (`wasm32` and `ios`), `WorldDriver::with_simulation` in
+`examples/v1-game/src/host/world.rs` configures `ClockedWorld::with_tick_work_slice(Duration::from_millis(2))`
+so a slow tick in interactive play yields the rest of the display callback and leaves any remaining due ticks
+queued for later callbacks. In Chrome `mode=fixed` (`examples/v1-game/web/capture.mjs`), the capture page steps
+synthetic 60 Hz timestamps (`base + (ordinal + 1) * 1000 / 60`) and waits explicitly for GPU and export slots
+between frames. Converted to integer nanoseconds by `PageClock`, two ticks fall due with zero sub-tick remainder
+at 140 of the 481 route ordinals ([replay and diagnosis](../../../.orchestrate/evidence/BASELINE-GUARD/fixed-capture-stall/handoff.md)).
+Because `ClockedWorld::advance` times `game.step()` against the 2 ms slice on the real clock (`Instant`), any
+two-tick ordinal whose first tick takes at least 2 ms of wall time leaves the second tick queued
+(`queued_ticks = 1`), which disables interpolation on `TickClock` and records `(tick - 1, alpha = 1)` in place
+of `(tick, alpha = 0)` on identical pixels.
+
+A world configured for fixed capture runs with no elapsed `tick_work_slice`: every due tick admitted in that
+call commits in the same drive regardless of wall time, bounded only by `ClockConfig`'s deterministic per-call
+cap (`4`) and queue cap (`8`), where a 60 Hz fixed step never admits more than `2`. Clearing or overriding an
+active `tick_work_slice` is platform-neutral on `ClockedWorld` / `WorldDriver` so a CPU test on the Mac can prove
+it against a `Duration::ZERO` slice with no wall-clock sleep. Under
+[the amended ruling](../ARCHITECTURE.md#a-fixed-capture-that-stalls), `examples/v1-game/web/capture.mjs` and
+`examples/v1-game/src/browser.rs` enable fixed-capture stepping when and only when `mode=fixed`, before stepping
+capture frames. Interactive browser play, `mode=realtime` capture and `examples/v1-game-ios` keep the 2 ms slice.
+All four retained Chrome references already match the no-queued-tick replay at every record, so no reference,
+comparator, registry definition or pin changes.
+
 ## Local failure report (WP6)
 
 Track 15 U5 follows PLAY-REVIEW WP1. The shell can retain a small local report keyed by that build

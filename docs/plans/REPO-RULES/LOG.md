@@ -130,3 +130,7 @@
   WP7.2's checks, the audit row at the new place, and a new gate test that a folder at the old place exits 3.
   Not verified: other open checkouts see the old places until they take `main`.
   [Proof](../../../.orchestrate/evidence/REPO-RULES/WP7/).
+- 2026-12-21 Removed the assumption deferring a fix for a stalled browser tick in a fixed Chrome capture, on the
+  lead's task ("Plan one small work package that makes the main-branch check `exact-images` give the same verdict
+  every run for the Chrome sets, so main stops going red on a capture that is correct"). Proofs now run once on
+  main, and `HOST` WP7 plans the fix under [the amended ruling](../ARCHITECTURE.md#a-fixed-capture-that-stalls).

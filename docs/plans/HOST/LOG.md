@@ -108,3 +108,8 @@
 - 2026-12-20 Planned WP6 after PLAY-REVIEW WP1. The report distinguishes the last durable world commit
   from the tick shown by the submitted frame. Checks cover an interrupted write, loss during recovery,
   private data and the cost of the writer.
+- 2026-12-21 Planned WP7 ahead of WP6, on the lead's task ("Plan one small work package that makes the
+  main-branch check `exact-images` give the same verdict every run for the Chrome sets, so main stops going red
+  on a capture that is correct"). A `mode=fixed` Chrome capture commits every due tick without the 2 ms real-time
+  slice, while browser play, realtime capture and iPhone keep it and exact references stay unchanged.
+  [Diagnosis and replay](../../../.orchestrate/evidence/BASELINE-GUARD/fixed-capture-stall/handoff.md).

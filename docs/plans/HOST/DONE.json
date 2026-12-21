@@ -341,6 +341,57 @@
       ]
     },
     {
+      "id": "WP7",
+      "name": "A fixed Chrome capture records the same tick and alpha for the same frame on every run",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Synthetic fixed-step capture depends only on its supplied timestamps and never on real callback wall time: every due tick within the clock's per-call cap commits in that call, while interactive browser play, realtime capture and iPhone keep their 2 ms callback work slice and exact baseline comparisons keep refusing any changed picture or instant.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "A world configured for fixed capture commits every due tick in the call up to the clock's 4-tick per-call cap, independent of elapsed tick-work time. Starting from an inline world with a zero tick-work slice (standing for a first tick that exhausted the real-time limit, with no wall-clock sleep) and advancing across a 60 Hz boundary where two ticks fall due with zero remainder, the fixed-capture world commits both ticks in that drive, leaves zero ticks queued and reports the second tick with presentation alpha 0.0, whereas the ordinary sliced world commits one tick, leaves one queued and reports the first tick with presentation alpha 1.0. Guard: CPU unit test of fixed-capture vs sliced world stepping in v1-game.",
+          "check": "cargo nextest run --locked --offline -p v1-game --lib -E 'test(/host::world::tests::.*fixed_capture/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "The proving ground's browser capture page selects fixed-capture full-tick stepping when and only when mode=fixed, before stepping capture frames. Interactive browser play, mode=realtime capture and the iPhone app keep the 2 ms tick-work slice, and the clock's 4-tick call cap and 8-tick queue cap remain unchanged.",
+          "ask": "Read examples/v1-game/web/capture.mjs, examples/v1-game/src/browser.rs and the world setup. Is fixed-capture stepping enabled when and only when mode=fixed, before the page steps capture frames, while ordinary browser play, mode=realtime capture and examples/v1-game-ios keep the 2 ms tick-work slice and ClockConfig's per-call and queue limits remain intact?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "One fixed chrome-day-scene-linear capture from a clean committed build of this work package's candidate, instantiating that build's proving Wasm bundle, passes the unchanged digest comparison against the registered chrome-day-scene-linear reference across all 481 records. Record: .orchestrate/evidence/HOST/WP7/comparison.json and .orchestrate/evidence/HOST/WP7/manifest.json.gz.",
+          "check": "python3 -c 'import gzip, hashlib, json, pathlib; sha=lambda b: hashlib.sha256(b).hexdigest(); c=json.loads(pathlib.Path(\".orchestrate/evidence/HOST/WP7/comparison.json\").read_text()); raw=gzip.decompress(pathlib.Path(\".orchestrate/evidence/HOST/WP7/manifest.json.gz\").read_bytes()); m=json.loads(raw); ref=sha(pathlib.Path(\"examples/v1-game/tests/fixtures/exact-images/chrome/chrome-prechange-linear-3/manifest.json.gz\").read_bytes()); cap=sha(pathlib.Path(\"examples/v1-game/web/capture.mjs\").read_bytes()); world=sha(pathlib.Path(\"examples/v1-game/src/host/world.rs\").read_bytes()); w=m.get(\"instantiated_wasm_sha256\",\"\"); assert c[\"passed\"] is True and c[\"frames\"]==481 and c[\"reference_manifest_sha256\"]==ref and c[\"candidate_manifest_sha256\"]==sha(raw) and m[\"complete\"] is True and (m[\"mode\"],m[\"scene\"],m[\"source\"])==(\"fixed\",\"day\",\"scene-linear\") and m[\"dirty_diff_sha256\"]==sha(b\"\") and len(w)==64 and w==m[\"artifacts\"][\"/v1_game_bg.wasm\"] and m[\"artifacts\"][\"/capture.mjs\"]==cap and m[\"source_files\"][\"examples/v1-game/src/host/world.rs\"]==world'",
+          "ask": "Read .orchestrate/evidence/HOST/WP7/comparison.json and manifest.json.gz. Was the capture taken on a clean commit containing this work package's browser and world changes, with Chrome hardware WebGPU, the proving bundle's instantiated Wasm receipt matching its artifact hash, and all 481 records passing the unchanged linear digest comparator?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.4",
+          "statement": "The exact-baseline registry, pins, retained references and Chrome comparator are unchanged, and the comparator still refuses both a changed frame image and a changed tick identity. Guard: the exact-baseline reference guard and Chrome comparator refusal tests in ./dev check.",
+          "check": "python3 scripts/exact_baselines.py guard && python3 scripts/test_exact_baselines.py ChromeTests.test_digest_and_byte_modes_and_failures",
+          "ask": "Check this work package's diff against main: are .config/exact-baselines.json, scripts/apple_tile_m1_compare_browser.py and every file under examples/v1-game/tests/fixtures/exact-images/ untouched, with no baseline refreshed or repinned?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP6",
       "name": "Recover the last committed tick and submitted frame after a crash or device loss",
       "status": "not_started",
