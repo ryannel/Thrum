@@ -861,16 +861,14 @@ impl VariantCheck {
 #[derive(Clone)]
 pub(crate) enum PipelineSet {
     Compiled(Box<MeshPipelines>),
-    #[cfg(test)]
-    Stub,
+    Placeholder,
 }
 
 impl PipelineSet {
     pub(crate) fn pipelines(&self) -> &MeshPipelines {
         match self {
             Self::Compiled(pipelines) => pipelines,
-            #[cfg(test)]
-            Self::Stub => unreachable!("stub pipelines are only used in CPU state tests"),
+            Self::Placeholder => unreachable!("placeholder pipelines are never drawn"),
         }
     }
 }
@@ -2149,7 +2147,7 @@ mod tests {
                 name: name.into(),
                 source: String::new(),
             },
-            pipeline: Some(PipelineSet::Stub),
+            pipeline: Some(PipelineSet::Placeholder),
             requested: Instant::now(),
             prepare: Duration::ZERO,
             checks: vec![

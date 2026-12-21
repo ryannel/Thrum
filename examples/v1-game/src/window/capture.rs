@@ -2435,66 +2435,6 @@ pub(super) fn prepare_route(
             },
         )?;
     }
-    if let Some(material) = host.source().vegetation_material.clone() {
-        use thrum_asset_gpu::{AwaitDrawnError, Drawn, MaterialOutcome, Progress};
-        let mut promoted: Option<(String, thrum_asset_gpu::ReloadTiming)> = None;
-        thrum_asset_gpu::await_content(
-            Drawn::Generation(generation),
-            || match &preparation_output {
-                Some(view) => thrum_asset_gpu::draw_surface_endpoint(
-                    host,
-                    &thrum_render::runtime::SurfaceOutput {
-                        view,
-                        extent: gpu.surface.extent,
-                    },
-                ),
-                None => thrum_asset_gpu::draw_endpoint(host),
-            },
-            || {
-                for outcome in material.take_outcomes() {
-                    match outcome {
-                        MaterialOutcome::Promoted { name, timing, .. } => {
-                            promoted = Some((name, timing));
-                        }
-                        MaterialOutcome::Rejected { diagnostics, .. }
-                        | MaterialOutcome::Dropped { diagnostics, .. } => {
-                            let msg = diagnostics
-                                .into_iter()
-                                .map(|d| d.to_string())
-                                .collect::<Vec<_>>()
-                                .join("; ");
-                            return Err(AwaitDrawnError::Content(vec![msg]));
-                        }
-                        _ => {}
-                    }
-                }
-                if promoted.is_some() || material.accepted().is_some() {
-                    Ok(Progress::Drawn(generation))
-                } else {
-                    Ok(Progress::Waiting {
-                        staged: Some(generation),
-                        drawn: None,
-                    })
-                }
-            },
-        )?;
-        if let Some(folder) = report_folder {
-            let record = match promoted {
-                Some((name, timing)) => json!({
-                    "accepted": name,
-                    "call_ms": timing.call.as_secs_f64() * 1e3,
-                    "prepare_ms": timing.prepare.as_secs_f64() * 1e3,
-                    "eligible_ms": timing.eligible.as_secs_f64() * 1e3,
-                    "drawn_ms": timing.drawn.as_secs_f64() * 1e3,
-                }),
-                None => json!({
-                    "accepted": material.accepted(),
-                }),
-            };
-            std::fs::write(folder.join("material-preload.json"), record.to_string())
-                .map_err(|error| error.to_string())?;
-        }
-    }
     if let Some(folder) = report_folder
         && let Some(forest) = &host.source().forest
     {
