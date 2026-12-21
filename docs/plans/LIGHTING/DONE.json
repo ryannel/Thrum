@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "ATMOSPHERE:WP14",
         "ATMOSPHERE:WP23"
