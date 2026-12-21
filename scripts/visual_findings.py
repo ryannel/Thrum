@@ -58,17 +58,21 @@ def plain(text):
     return re.sub(r'([\\\\`*_[\]()#|])', r'\\\1', html.escape(' '.join(text.split())))
 
 
+def count(n, noun):
+    return f"{n} {noun}" + ("" if n == 1 else "s")
+
+
 def report(root, reviews, aliases):
     data = json.loads((root / 'round.json').read_text())
     result = rank(data, reviews, aliases)
-    lines = ['# Visual review', '', f"Engine `{data['commit'][:9]}` · {len(reviews)} reviewers",
+    lines = ['# Visual review', '', f"Engine `{data['commit'][:9]}` · {count(len(reviews), 'reviewer')}",
              '', 'Median impact first, then independent reviewers, then distinct scenes.',
              '', '## Next three', '']
     for index, item in enumerate(result['findings']):
         if index == 3:
             lines += ['## Remaining findings', '']
         lines += [f"### {index+1}. {item['key'].replace('-', ' ').capitalize()}",
-                  f"Impact {item['impact']}/5 · {item['reviewers']} reviewers · {item['scenes']} scenes", '']
+                  f"Impact {item['impact']}/5 · {count(item['reviewers'], 'reviewer')} · {count(item['scenes'], 'scene')}", '']
         for row in item['evidence']:
             view, tick = row['view'], row['tick']
             lines += [f"- [{view} · {tick/60:.2f} s](watch.html#{view}/{tick}) "
@@ -78,4 +82,11 @@ def report(root, reviews, aliases):
         lines.append('No defects reported.')
     (root / 'findings.md').write_text('\n'.join(lines) + '\n')
     (root / 'ranked.json').write_text(json.dumps(result, indent=2) + '\n')
-    print(root / 'findings.md')
+    # A separate copy of the interface leaves the blind player uncontaminated.
+    page = (root / 'watch.html').read_text()
+    marker = 'const ranking=/*FINDINGS*/null;'
+    encoded = json.dumps(result).replace('<', r'\u003c')
+    if marker not in page:
+        raise ValueError('rebuild the review player before ranking this round')
+    (root / 'ranked.html').write_text(page.replace(marker, 'const ranking=' + encoded + ';', 1))
+    print(root / 'ranked.html')

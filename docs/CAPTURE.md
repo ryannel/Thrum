@@ -423,9 +423,10 @@ exposure and movie digest. Build checks both sets and decodes each film.
 The diagnostic strips and the largest luma changes in `round.json` help navigation.
 
 ```sh
-out=.orchestrate/evidence/CLOUDS/visual-rounds/01
-python3 scripts/visual_battery.py capture "$out" --target metal
-python3 scripts/visual_battery.py capture "$out" --target chrome
+out="$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/CLOUDS/visual-rounds/01"
+export THRUM_SCENE_OUTPUT="$PWD/tmp/visual-rounds/web"
+python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py}" lock --worktree . gpu -- python3 scripts/visual_battery.py capture "$out" --target metal
+python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py}" lock --worktree . chrome -- python3 scripts/visual_battery.py capture "$out" --target chrome
 python3 scripts/visual_battery.py build "$out"
 ```
 
@@ -455,7 +456,9 @@ an optional JSON dictionary such as `{"second-name":"first-name"}` passed as
 python3 scripts/visual_battery.py rank "$out" "$out"/review-*.json
 ```
 
-Read `findings.md` and `ranked.json`. Each reviewer contributes one peak impact
+Open `ranked.html` to jump from each finding to its evidence. Give fresh reviewers
+only `watch.html` until they export. Use `findings.md` for direct links and
+`ranked.json` for scripts. Each reviewer contributes one peak impact
 per issue. Sort by median impact, then number of independent reviewers, then
 distinct scenes. Repeated frames and backend switches cannot add votes.
 The first three are the proposed fixes. Replay the linked evidence before acting.

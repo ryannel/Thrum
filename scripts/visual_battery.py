@@ -126,6 +126,8 @@ def comparison(data, previous, root):
             (s['id'], s['passage'], s['rate'], s['seconds']) for s in run['shots']]
     if key(data) != key(old) or old['round'] == data['round']:
         raise ValueError('select a different round with matching passages, quality, clock and resolution')
+    if old['round'] != digest({k: v for k, v in old.items() if k != 'round'}):
+        raise ValueError('changed comparison manifest')
     for shot in old['shots']:
         for view in shot['views'].values():
             path = previous / view['movie']

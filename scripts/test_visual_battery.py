@@ -66,6 +66,7 @@ class Review(unittest.TestCase):
                                      enumerate(['a', 'b', 'c', 'd'], 1)))
             report(path, [who], {})
             self.assertNotIn('A visible defect.', (path / 'watch.html').read_text())
+            self.assertIn('A visible defect.', (path / 'ranked.html').read_text())
             self.assertIn('watch.html#crossing/metal/60', (path / 'findings.md').read_text())
             self.assertIn('## Remaining findings', (path / 'findings.md').read_text())
             rows = json.loads((path / 'ranked.json').read_text())['findings']
@@ -75,7 +76,9 @@ class Review(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             previous = Path(temp)
             old = copy.deepcopy(self.run_data)
-            old['round'] = 'another'
+            del old['round']
+            old['commit'] = '789xyz'
+            old['round'] = digest(old)
             for shot in old['shots']:
                 for view in shot['views'].values():
                     film = previous / view['movie']
@@ -90,6 +93,10 @@ class Review(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'matching'):
                 compare()
             old['shots'][0]['seconds'] -= 1
+            old['commit'] = 'other'
+            with self.assertRaisesRegex(ValueError, 'manifest'):
+                compare()
+            old['commit'] = '789xyz'
             film.write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'changed'):
                 compare()

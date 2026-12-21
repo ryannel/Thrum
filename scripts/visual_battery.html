@@ -33,6 +33,13 @@ aside{padding-left:22px;border-left:1px solid var(--line)}
 label{display:block;color:var(--dim);font-size:14px;margin:12px 0 5px}
 input:not([type=checkbox]),textarea,form select{width:100%;color:var(--ink)}
 textarea{resize:vertical;min-height:65px}::placeholder{color:#81908e}
+#ranked{max-height:85vh;overflow:auto;scrollbar-width:thin}
+#ranked details{border-top:1px solid var(--line);padding:14px 0}
+#ranked summary{cursor:pointer;line-height:1.35;font-size:17px}
+#ranked p{margin:8px 0;font-size:14px;color:var(--ink)}
+#ranked button{font-size:13px;margin:6px 0}
+#ranked h2{margin-bottom:14px;color:var(--hi)}
+#ranked small{display:block;margin-bottom:8px}
 hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 #notes{max-height:270px;overflow:auto}#notes div{display:flex;gap:6px;margin:8px 0}
 #notes button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}
@@ -55,10 +62,11 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 </div>
 <p id="cue"></p>
 <div class="row"><code id="route"></code><button class="end" id="copy">Copy moment</button></div>
+<div id="message" role="status"></div>
 <nav id="menu" aria-label="Scenes"></nav>
-<p><small>Space plays or pauses · ← → step · B swaps backend · N starts a note · 1–9 select a scene<br>Fixed clock · Judging motion here cannot establish live frame delivery.</small></p>
+<p><small>Space plays or pauses · ← → step · B swaps backend<span id="hint"> · N starts a note</span> · 1–6 select a scene<br>Fixed clock · Judging motion here cannot establish live frame delivery.</small></p>
 </section>
-<aside>
+<aside><section id="ranked" hidden></section><section id="ballot">
 <div class="row"><h2>Review</h2><code class="end" id="count"></code></div>
 <label>Reviewer<input required id="name" placeholder="Name or agent ID"></label>
 <label><input id="seen" type="checkbox"> Watched this view at 1×</label>
@@ -73,11 +81,12 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <button class="primary" id="save">Add at this frame</button>
 </form>
 <hr><div class="row"><h2>Findings</h2><button class="end" id="export">Export JSON</button></div>
-<div id="message" role="status"></div><div id="notes"></div>
+<div id="notes"></div>
 <small>Notes stay in this tab until exported. Export before closing.</small>
-</aside></main>
+</section></aside></main>
 <script>
 const [run,old]=/*ROUNDS*/;
+const ranking=/*FINDINGS*/null;
 const $=id=>document.getElementById(id), v=$('film'), shots=run.shots, fps=run.fps, step=60/fps;
 const notes=[], watched=new Set();
 let index=0, device='metal', previous=false, loop=null, continuous=false, pending=null;
@@ -113,7 +122,7 @@ function select(i,target,n=0,resume=false){
   $('seek').max=shot.seconds*fps;
   $('raw').href=file;
   $('seen').checked=watched.has(view());$('seen').disabled=previous;
-  $('save').disabled=previous;
+  $('save').disabled=previous;$('copy').disabled=previous;
   press('metal',device==='metal');press('chrome',device==='chrome');press('prior',previous);
   [...$('menu').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
   pending=Math.min(n,+$('seek').max);
@@ -188,7 +197,33 @@ onkeydown=e=>{
   if(action){e.preventDefault();action()}else if(/^[1-9]$/.test(e.key)&&shots[e.key-1])select(e.key-1,device)
 };
 onhashchange=()=>jump(location.hash.slice(1));
-if(!jump(location.hash.slice(1)))select(0,'metal');
+function results(){
+  const list=$('ranked');
+  $('ballot').hidden=true;$('hint').hidden=true;list.hidden=false;
+  function node(parent,tag,text){
+    const e=document.createElement(tag);e.textContent=text;parent.append(e);return e
+  }
+  const count=(n,label)=>n+' '+label+(n===1?'':'s');
+  node(list,'h2','Next three');
+  node(list,'small',count(Object.keys(ranking.coverage).length,'review')+' · Choose a moment to inspect the evidence.');
+  if(!ranking.findings.length)node(list,'p','No defects reported.');
+  ranking.findings.forEach((finding,i)=>{
+    if(i===3)node(list,'h2','Remaining findings');
+    const card=node(list,'details','');
+    node(card,'summary',(i+1)+' · '+finding.key.replaceAll('-',' '));
+    node(card,'small','Impact '+finding.impact+'/5 · '+count(finding.reviewers,'reviewer')+' · '+count(finding.scenes,'scene'));
+    for(const r of finding.evidence){
+      const b=node(card,'button',r.view+' · '+(r.tick/60).toFixed(2)+' s ↗');
+      b.onclick=()=>{jump(r.view+'/'+r.tick);v.scrollIntoView({block:'nearest'})};
+      node(card,'p',r.seen);node(card,'small','Recheck — '+r.expect+' ('+r.reviewer+')')
+    }
+    card.open=i===0;
+  });
+  const first=ranking.findings[0]?.evidence[0];
+  return first && first.view+'/'+first.tick;
+}
+const initial=ranking?results():'';
+if(!jump(location.hash.slice(1)||initial||''))select(0,'metal');
 refresh();draw();
 </script>
 </html>
