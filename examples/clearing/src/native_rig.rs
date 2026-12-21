@@ -25,35 +25,40 @@ use super::{Built, ControlState, TICK_RATE};
 /// 0.0 and lines up with `human-samples.json`'s walk times.
 const HUMAN_ENTITY: u64 = 558;
 const HUMAN_LOCOMOTION: &str = "human/locomotion";
-const WALK_STRIDE: f32 = 0.80;
-const WALK_DURATION: f32 = 2.00;
+const WALK_STRIDE: f32 = 0.60;
+const WALK_DURATION: f32 = 1.60;
 const WALK_SPEED: f32 = WALK_STRIDE / WALK_DURATION;
 
-/// Fixed timestamps captured in T2 `fixed` mode: chair rise (0.0..=1.6), two planted steps
-/// (2.05..=4.00, sampled at walk phases 0.25, 0.50, 0.75, 0.975), and gaze activity at the
-/// 30-degree marker (5.00..=6.20, sampled at gaze times 0.30, 0.60, 0.90, 1.20).
-pub(super) const FIXED_FRAMES: [(f32, &str); 12] = [
+/// Fixed timestamps captured in T2 `fixed` mode (16 frames, 4x4 contact sheet):
+/// chair rise (0.0..=1.6), Step 1 lift/peak/land (2.25, 2.40, 2.55), Step 2 start/lift/peak/land
+/// (2.85, 3.05, 3.20, 3.35), stop with both feet planted (3.65), and gaze (4.80, 5.10, 5.40).
+pub(super) const FIXED_FRAMES: [(f32, &str); 16] = [
     (0.0, "rise-00"),
     (0.4, "rise-04"),
     (0.8, "rise-08"),
     (1.2, "rise-12"),
     (1.6, "rise-16"),
-    (2.55, "step-25"),
-    (3.05, "step-50"),
-    (3.55, "step-75"),
-    (5.30, "gaze-03"),
-    (5.60, "gaze-06"),
-    (5.90, "gaze-09"),
-    (6.20, "gaze-12"),
+    (2.25, "step1-lift"),
+    (2.40, "step1-peak"),
+    (2.55, "step1-land"),
+    (2.85, "step2-start"),
+    (3.05, "step2-lift"),
+    (3.20, "step2-peak"),
+    (3.35, "step2-land"),
+    (3.65, "step-stop"),
+    (4.80, "gaze-06"),
+    (5.10, "gaze-09"),
+    (5.40, "gaze-12"),
 ];
 
-/// Time offset after `t = 2.0` s where the walk gait engages after `PACE_HALF_LIFE` start-up
-/// (3 ticks = 0.05 s at 60 Hz).
+/// Time where the walk gait engages after `PACE_HALF_LIFE` start-up (3 ticks = 0.05 s at 60 Hz).
 const WALK_START_T: f32 = 2.05;
 /// World X where the walk gait engages (3 ticks at `WALK_SPEED`).
 const WALK_START_X: f32 = 0.05 * WALK_SPEED;
-/// Final world X after two planted steps: exact 0.80 m stride from the origin.
-const WALK_END_X: f32 = WALK_STRIDE;
+/// Final world X after two planted steps (one full 0.60 m stride from `WALK_START_X`).
+const WALK_END_X: f32 = WALK_START_X + WALK_STRIDE;
+/// Time when the `"gaze"` activity starts after the stop settles into `idle`.
+const GAZE_START_T: f32 = 4.20;
 
 pub(super) fn enabled() -> bool {
     std::env::var_os("THRUM_NATIVE_RIG").is_some()
@@ -112,7 +117,7 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
     }
     for (t, pts) in &gaze {
         sample_sets.push((
-            5.0 + *t,
+            GAZE_START_T + *t,
             pts.iter()
                 .map(|p| *p + Vec3::new(WALK_END_X, 0.0, 0.0))
                 .collect(),
@@ -140,9 +145,16 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
     );
     let mut pose = Pose::default();
     let mut frame_idx = 0;
-    let max_tick = 380_u64;
+    let max_tick = 335_u64;
+    let mut prev_l: Option<Vec3> = None;
+    let mut prev_r: Option<Vec3> = None;
+    let mut max_floor_slide_l = 0.0_f32;
+    let mut max_floor_slide_r = 0.0_f32;
+    let mut max_lift_r_step1 = 0.0_f32;
+    let mut max_lift_l_step2 = 0.0_f32;
+    let mut both_air_ticks = 0_usize;
 
-    println!("=== Native Rig Joint Error Probe ===");
+    println!("=== Native Rig Joint Error & Foot Slide Probe ===");
     for tick in 0..=max_tick {
         if tick > 0 {
             body.advance(&locomotion, to_anim(tick));
@@ -152,22 +164,44 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
         pose.globals(locomotion.parents());
         let world = body.presented(1.0).world(glam::Mat4::IDENTITY);
 
-        if (118..=305).contains(&tick) {
-            let lf = world.transform_point3(pose.model_position(16));
-            let rf = world.transform_point3(pose.model_position(19));
-            let both_air = lf.y > 0.055 && rf.y > 0.055;
-            if tick % 5 == 0 || both_air {
-                println!(
-                    "tick {tick:3} (t={t:4.2}s, x={:5.3}): loop={:10} phase={:5.3} both_air={both_air} | L=({:6.3},{:5.3}) R=({:6.3},{:5.3})",
-                    body.presented(1.0).position.x,
-                    set.loops()[body.playing()].name(),
-                    body.phase(),
-                    lf.x,
-                    lf.y,
-                    rf.x,
-                    rf.y,
-                );
-            }
+        let lf = world.transform_point3(pose.model_position(16));
+        let rf = world.transform_point3(pose.model_position(19));
+        let both_air = lf.y > 0.055 && rf.y > 0.055;
+        if both_air {
+            both_air_ticks += 1;
+        }
+        if let Some(pl) = prev_l
+            && lf.y < 0.055
+            && pl.y < 0.055
+        {
+            max_floor_slide_l = max_floor_slide_l.max((lf.x - pl.x).abs());
+        }
+        if let Some(pr) = prev_r
+            && rf.y < 0.055
+            && pr.y < 0.055
+        {
+            max_floor_slide_r = max_floor_slide_r.max((rf.x - pr.x).abs());
+        }
+        if (120..=165).contains(&tick) {
+            max_lift_r_step1 = max_lift_r_step1.max(rf.y - 0.05);
+        }
+        if (165..=225).contains(&tick) {
+            max_lift_l_step2 = max_lift_l_step2.max(lf.y - 0.05);
+        }
+        prev_l = Some(lf);
+        prev_r = Some(rf);
+
+        if (118..=260).contains(&tick) && (tick % 3 == 0 || both_air) {
+            println!(
+                "tick {tick:3} (t={t:4.2}s, x={:5.3}): loop={:10} phase={:5.3} both_air={both_air} | L=({:6.3},{:5.3}) R=({:6.3},{:5.3})",
+                body.presented(1.0).position.x,
+                set.loops()[body.playing()].name(),
+                body.phase(),
+                lf.x,
+                lf.y,
+                rf.x,
+                rf.y,
+            );
         }
 
         while frame_idx < FIXED_FRAMES.len() && (FIXED_FRAMES[frame_idx].0 - t).abs() <= dt * 0.51 {
@@ -187,7 +221,7 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
                 }
             }
             println!(
-                "FRAME {label:8} (t={ft:4.2}s, tick={tick:3}): max_err={:6.2} mm (joint {max_j:2}) loop={} phase={:.3}",
+                "FRAME {label:11} (t={ft:4.2}s, tick={tick:3}): max_err={:6.2} mm (joint {max_j:2}) loop={} phase={:.3}",
                 max_err * 1000.0,
                 set.loops()[body.playing()].name(),
                 body.phase(),
@@ -195,6 +229,13 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
             frame_idx += 1;
         }
     }
+    println!(
+        "SUMMARY: both_air_ticks={both_air_ticks}, max_floor_slide_per_tick=(L:{:.2}mm, R:{:.2}mm), step1_R_lift={:.1}mm, step2_L_lift={:.1}mm",
+        max_floor_slide_l * 1000.0,
+        max_floor_slide_r * 1000.0,
+        max_lift_r_step1 * 1000.0,
+        max_lift_l_step2 * 1000.0,
+    );
     Ok(())
 }
 
@@ -213,10 +254,10 @@ fn published_at(tick: u64) -> GpuPublished {
         GpuPublished::at([0.0, 0.0, 0.0], 0.0).doing(Some(Label::new("chair-rise")))
     } else if t <= 2.0 {
         GpuPublished::at([0.0, 0.0, 0.0], 0.0)
-    } else if t <= 2.0 + WALK_DURATION {
+    } else if t <= WALK_START_T + WALK_DURATION {
         let x = ((t - 2.0) * WALK_SPEED).min(WALK_END_X);
         GpuPublished::at([x, 0.0, 0.0], 0.0)
-    } else if t < 5.0 {
+    } else if t < GAZE_START_T {
         GpuPublished::at([WALK_END_X, 0.0, 0.0], 0.0)
     } else {
         GpuPublished::at([WALK_END_X, 0.0, 0.0], 0.0).doing(Some(Label::new("gaze")))
@@ -366,9 +407,9 @@ fn build_props() -> Vec<OverlayVertex> {
             );
         }
     }
-    // Floor distance ticks at x = 0.0, 0.44, 0.84 m so single-applied travel is clear.
+    // Floor distance ticks at x = WALK_START_X, +0.30 m, +0.60 m (one full 0.60 m stride).
     let tick_col = [950.0, 950.0, 950.0];
-    for x in [0.0_f32, WALK_START_X + 0.40, WALK_END_X] {
+    for x in [WALK_START_X, WALK_START_X + WALK_STRIDE * 0.5, WALK_END_X] {
         add_box(
             &mut v,
             Vec3::new(x, 0.004, 0.0),
@@ -497,13 +538,13 @@ fn build_sample_points() -> Result<(Vec<OverlayVertex>, Vec<SamplePointSet>), Bo
     for (t, pts) in &walk {
         push_frame(WALK_START_T + *t, pts, WALK_START_X);
     }
-    // End of second step (t = 3.55): walk frame 0 shifted by one full stride from WALK_START_X.
+    // End of second step (t = 3.65): walk frame 0 shifted by one full stride to WALK_END_X.
     if let Some((_, pts)) = walk.first() {
         push_frame(WALK_START_T + WALK_DURATION, pts, WALK_END_X);
     }
-    // Gaze samples mapped onto scene times 5.0 + t (standing at WALK_END_X).
+    // Gaze samples mapped onto scene times GAZE_START_T + t (standing at WALK_END_X).
     for (t, pts) in &gaze {
-        push_frame(5.0 + *t, pts, WALK_END_X);
+        push_frame(GAZE_START_T + *t, pts, WALK_END_X);
     }
     Ok((verts, sets))
 }

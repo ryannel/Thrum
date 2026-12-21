@@ -17,10 +17,11 @@ THANIM = ROOT / "assets" / "human.thanim"
 THLOCO = ROOT / "assets" / "human.thloco"
 OUT = ROOT / "human-samples.json"
 
-# Named sample times for each clip (at least four per clip).
+# Named sample times for each clip: chair-rise (5), walk covering Step 1 lift/peak/land and
+# Step 2 lift/peak/land (8), and gaze (5).
 SAMPLE_TIMES = {
     "chair-rise": [0.0, 0.4, 0.8, 1.2, 1.6],
-    "walk": [0.0, 0.5, 1.0, 1.5],
+    "walk": [0.0, 0.2, 0.35, 0.5, 0.8, 1.0, 1.15, 1.3],
     "gaze": [0.0, 0.3, 0.6, 0.9, 1.2],
 }
 

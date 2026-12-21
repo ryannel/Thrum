@@ -14,23 +14,28 @@ HIP_Z = 0.10
 SIDES = (("left", -1), ("right", 1))
 FOOT_NAMES = ("left", "right")
 
-# Two steps = one full walk cycle: stance 0.60, step 0.48 m -> exact 0.80 m stride over 2.0 s
-# (120 frames at 60 Hz, 0.40 m/s), so quarter-cycle sample times (0.5, 1.0, 1.5, 2.0 s) are exact
-# ticks and the first footfall (phase 0.175 = 0.35 s) lands after idle->walk settles.
+# Two steps = one full walk cycle: stance 0.60, step 0.36 m -> exact 0.60 m stride over 1.6 s
+# (96 frames at 60 Hz, 0.375 m/s).
 WALK = dict(
-    cycle=2.0,
-    frames=120,
+    cycle=1.6,
+    frames=96,
     stance=0.60,
-    step=0.48,
+    step=0.36,
     lift=0.09,
     lean=-0.05,
     pelvis=0.915,
     arm=0.28,
     elbow=0.22,
 )
-# Phase 0.325 puts left foot at x = -0.020 m (matching world x = 0.000 m when walk engages at
-# x = 0.020 m after 3 start-up ticks) and right foot (0.825) unlocked in mid-swing.
-PHASES = (0.325, 0.825)
+# Phase (0.10, 0.60) begins in double support with both feet on the floor: left planted at
+# x = +0.12 m and right at x = -0.18 m at the exact onset of its full swing arc, matching
+# `standing_pose` so starting from idle lifts the right foot cleanly with no floor slide and
+# stopping at cycle end leaves both feet planted.
+PHASES = (0.10, 0.60)
+STAND_FEET_X = (
+    WALK["step"] * (0.5 - PHASES[0] / WALK["stance"]),
+    WALK["step"] * (0.5 - PHASES[1] / WALK["stance"]),
+)
 
 IDLE_CYCLE = 2.0
 IDLE_FRAMES = 60
@@ -215,7 +220,7 @@ def body_pose(r, feet, pelvis_xyz, lean, arms, look_pitch=(0.0, 0.0), look_yaw=(
 
 
 def standing_pose(r, breath=0.0, sway=0.0, look_yaw=(0.0, 0.0)):
-    feet = [(0.0, ANKLE, s * HIP_Z, 0.0) for _, s in SIDES]
+    feet = [(x, ANKLE, s * HIP_Z, 0.0) for x, (_, s) in zip(STAND_FEET_X, SIDES, strict=True)]
     return body_pose(
         r,
         feet,
@@ -239,7 +244,7 @@ def idle_clip(r):
 def chair_rise_clip(r):
     """Rise from a seated pose on a chair to the exact first frame of `idle`."""
     frames = []
-    feet = [(0.0, ANKLE, s * HIP_Z, 0.0) for _, s in SIDES]
+    feet = [(x, ANKLE, s * HIP_Z, 0.0) for x, (_, s) in zip(STAND_FEET_X, SIDES, strict=True)]
     for k in range(CHAIR_RISE_FRAMES):
         u = k / (CHAIR_RISE_FRAMES - 1)
         s = smooth(u)

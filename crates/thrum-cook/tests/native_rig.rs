@@ -496,6 +496,54 @@ fn z_up_source_converts_and_reports_while_bad_axes_are_refused_by_name() {
         walk_y.cover
     );
 
+    // A `.thloco` that omits `up_axis` inherits its sibling Z-up `.thanim`'s conversion.
+    let mut thloco_z_inherited = thloco_z.clone();
+    thloco_z_inherited
+        .as_object_mut()
+        .expect("thloco obj")
+        .remove("up_axis");
+    thloco_z_inherited
+        .as_object_mut()
+        .expect("thloco obj")
+        .remove("handedness");
+    let (kitchen_z_inh, report_z_inh) = Kitchen::from_values(&thanim_z, Some(&thloco_z_inherited));
+    assert!(
+        report_z_inh.failed.is_empty(),
+        "Z-up inherited cook failed: {:?}",
+        report_z_inh.failed
+    );
+    let (_, _, loco_z_inh) = kitchen_z_inh.open_products();
+    let walk_z_inh = loco_z_inh
+        .expect("inherited loco")
+        .loops()
+        .iter()
+        .find(|l| l.name() == "walk")
+        .expect("inherited walk")
+        .cover;
+    assert!((walk_z_inh - walk_y.cover).abs() < ONE_MM);
+
+    // Explicit axis mismatch between `.thanim` and `.thloco` is refused in both directions.
+    let (_k_mismatch_1, report_m1) = Kitchen::from_values(&thanim_y, Some(&thloco_z));
+    assert!(
+        report_m1
+            .failed
+            .iter()
+            .any(|(_, reason)| reason.contains("does not match sibling skeleton")),
+        "expected Y-up thanim / Z-up thloco mismatch refusal, got {:?}",
+        report_m1.failed
+    );
+    let mut thloco_y_explicit = thloco_y;
+    thloco_y_explicit["up_axis"] = json!("y");
+    let (_k_mismatch_2, report_m2) = Kitchen::from_values(&thanim_z, Some(&thloco_y_explicit));
+    assert!(
+        report_m2
+            .failed
+            .iter()
+            .any(|(_, reason)| reason.contains("does not match sibling skeleton")),
+        "expected Z-up thanim / Y-up thloco mismatch refusal, got {:?}",
+        report_m2.failed
+    );
+
     // Unsupported handedness and up-axis are refused by name.
     let mut left_handed = thanim_y.clone();
     left_handed["handedness"] = json!("left");

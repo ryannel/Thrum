@@ -142,6 +142,43 @@ fn planted_feet_hold_world_position_through_two_steps() {
         held_ticks[0] >= 30 && held_ticks[1] >= 30,
         "expected both feet to hold planted across two steps, got {held_ticks:?} (max_drift={max_drift:.6} m)"
     );
+
+    // Starting from standing idle with the clearing's entity (558), the first step lifts the
+    // right foot cleanly off the floor (>= 60 mm) while the left foot holds planted.
+    let mut start_body = Body::new(
+        &locomotion,
+        558,
+        Mat4::IDENTITY,
+        DT,
+        0,
+        Published::new(Vec3::ZERO, 0.0),
+    );
+    let mut max_right_lift = 0.0_f32;
+    let mut left_anchor: Option<Vec3> = None;
+    for tick in 1..=50 {
+        let pos = Vec3::new(speed * (tick as f32) * DT, 0.0, 0.0);
+        start_body.advance(&locomotion, Published::new(pos, 0.0));
+        start_body.pose(&locomotion, 1.0, &mut pose);
+        pose.globals(locomotion.parents());
+        let world = start_body.presented(1.0).world(Mat4::IDENTITY);
+        let lf = world.transform_point3(pose.model_position(legs[0].foot() as usize));
+        let rf = world.transform_point3(pose.model_position(legs[1].foot() as usize));
+        max_right_lift = max_right_lift.max(rf.y - 0.05);
+        if let Some(anchor) = left_anchor {
+            assert!(
+                lf.distance(anchor) < 0.005,
+                "tick {tick} left foot drifted {:.6} m during first step",
+                lf.distance(anchor)
+            );
+        } else {
+            left_anchor = Some(lf);
+        }
+    }
+    assert!(
+        max_right_lift >= 0.06,
+        "first step right foot only lifted {:.1} mm (< 60 mm)",
+        max_right_lift * 1000.0
+    );
 }
 
 #[test]
