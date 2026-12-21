@@ -788,7 +788,7 @@
     {
       "id": "WP9",
       "name": "Follow a moving source past the listener in stereo or on headphones",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Track 15 S3 on one selected listener. Matched front and rear passes preserve ordinary stereo placement and add direction-dependent ear responses on headphones. Offline frames prove distance, timing, filtering and pitch. Only a listener on actual output can judge perceived placement.",
       "items": [
         {
