@@ -334,8 +334,8 @@ fn check_geometry(device: &OpenedDevice, output: &std::path::Path, log: &mut Str
             }
         }
     }
-    for deg in 0..360 {
-        let a = (f32::from(deg as u16)).to_radians();
+    for deg in 0_u16..360 {
+        let a = f32::from(deg).to_radians();
         let wx = RING_AT[0] + RING_RADIUS * a.cos();
         let wy = RING_AT[1] + RING_RADIUS * a.sin();
         let p = img.at_world([wx, wy], DENSITY);
@@ -367,7 +367,7 @@ fn check_geometry(device: &OpenedDevice, output: &std::path::Path, log: &mut Str
         for dy in -2i32..=2 {
             for dx in -2i32..=2 {
                 if dx * dx + dy * dy <= 4 {
-                    let p = img.px((cx as i32 + dx) as u32, (cy as i32 + dy) as u32);
+                    let p = img.px(cx.saturating_add_signed(dx), cy.saturating_add_signed(dy));
                     if p == black {
                         return Err(format!(
                             "(6) polyline corner {corner:?} has background pixel at offset ({dx},{dy})"
@@ -423,7 +423,6 @@ fn check_discs(device: &OpenedDevice, output: &std::path::Path, log: &mut String
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
-            clippy::cast_precision_loss,
             reason = "clamped to image bounds"
         )]
         let x0 = (center_x - margin).max(0.0) as u32;
@@ -437,7 +436,6 @@ fn check_discs(device: &OpenedDevice, output: &std::path::Path, log: &mut String
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
-            clippy::cast_precision_loss,
             reason = "clamped to image bounds"
         )]
         let y0 = (center_y - margin).max(0.0) as u32;
@@ -466,7 +464,7 @@ fn check_discs(device: &OpenedDevice, output: &std::path::Path, log: &mut String
                 } else if d_px > r_px + 1.05 {
                     // Don't collide with other discs' regions.
                     let near_other = DISCS.iter().any(|&([ox, oy], _, od)| {
-                        (ox != cx || oy != cy)
+                        (ox.to_bits() != cx.to_bits() || oy.to_bits() != cy.to_bits())
                             && ((w[0] - ox) * DENSITY).hypot((w[1] - oy) * DENSITY)
                                 <= od * 0.5 + 2.0
                     });
