@@ -103,6 +103,15 @@ mod tests {
         let survey = bed::terrain(from_url).unwrap();
         assert_eq!(survey.height([34.0, 0.0]), Some(-5.0));
         assert_eq!(survey.height([62.0, 0.0]), Some(-6.4));
+        let (_, _, [width, height]) = survey.lattice();
+        let rows = survey.heights().chunks_exact(width);
+        for (outer, inner) in [(0, 1), (height - 1, height - 2)] {
+            let edge = rows.clone().nth(outer).unwrap();
+            let next = rows.clone().nth(inner).unwrap();
+            assert!(edge.iter().all(|&h| (h + 9.).abs() < 1e-10));
+            assert!(next.iter().all(|&h| (h + 9.).abs() < 0.3));
+        }
+        assert!(survey.height([-10., 50.]).unwrap() > 0.);
         for query in [
             "?walk=reef&swell-angle=90",
             "?walk=reef&shelf-depth=NaN",

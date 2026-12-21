@@ -123,11 +123,12 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     let spur=flag.r<0.0 && flag.g<0.0;
     let ground=flag.g<0.0 && !spur;
     let stone=flag.r<0.0 && !spur;
-    let leaf=flag.b<0.0;
-    // At a ridge the interpolated bed normal can already face away
-    // while the triangle is still visible. Keep it pointing out of the
-    // bed and let the view-facing correction below handle grazing rays.
-    var n=select(-n0,n0,ground || dot(n0,v)>=0.0);
+    let leaf=flag.b<0.0 && !spur;
+    let alpine=flag.b<0.0 && spur;
+    // At the skyline a smooth normal can already face away on a visible
+    // triangle. Keep terrain normals pointing out of the slope. The
+    // view-facing correction below handles grazing rays.
+    var n=select(-n0,n0,ground || spur || dot(n0,v)>=0.0);
     var base=abs(flag);
     var roughness=0.76;
     var occlusion=0.91;
@@ -138,7 +139,8 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     // Reuse the bank frequencies at the scale of outcrops and talus on
     // the survey spurs. Dip the bedding across the face in world space.
     let bedrock=vec2(0.91*p.x-0.44*p.z,p.y-0.19*p.x+0.12*p.z);
-    let st=select(coord,bedrock*vec2(0.013,0.023),spur);
+    let rock_scale=select(1.,4.,alpine);
+    let st=select(coord,bedrock*vec2(0.013,0.023)*rock_scale,spur);
     let stratum=shore_noise(st*0.46);
     let low=shore_noise(st*2.7+stratum*1.72);
     let weights=select(vec3(0.0,1.0,0.0),bank_weights(n),ground || stone);
@@ -157,12 +159,12 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     if spur {
         let ridges=1.-abs(2.*stratum-1.);
         let blocks=1.-abs(2.*low-1.);
-        let grit=1.-smoothstep(0.65,2.4,footprint);
-        let facets=1.-smoothstep(4.,15.,footprint);
+        let grit=1.-smoothstep(0.65,2.4,footprint*rock_scale);
+        let facets=1.-smoothstep(4.,15.,footprint*rock_scale);
         let fissure=1.-smoothstep(0.,0.19,blocks);
         let joint=facets*(blocks-0.5-0.4*fissure);
-        base*=0.64+0.67*ridges+0.51*joint+0.61*grit*(pebble-0.5);
-        height=6.7*(ridges-0.5)+1.62*joint+0.31*grit*(pebble-0.5);
+        base*=0.47+0.83*ridges+0.72*joint+0.61*grit*(pebble-0.5);
+        height=(7.1*(ridges-0.5)+1.72*joint+0.38*grit*(pebble-0.5))/rock_scale;
         occlusion*=1.-0.42*facets*fissure;
     }
     if ground || stone{
@@ -232,11 +234,10 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
         base*=0.46+1.04*growth;
         occlusion=0.64+0.29*growth;
     }
-    if !spur && !leaf && !stone && !ground && dot(p.xz,p.xz)>3500.0 {
-        let fissures=shore_noise(coord*vec2(0.28,0.034)+0.91*stratum);
-        let shelves=0.37*stratum+0.52*fissures+0.11*low;
-        let snow=smoothstep(69.0,87.0,p.y+22.0*(shelves-0.5))*smoothstep(0.45,0.63,n.y+shelves*0.26);
-        base=mix(base*(0.31+1.36*shelves),vec3(0.73,0.79,0.84),snow);
+    if alpine {
+        let shelves=0.55*stratum+0.45*low;
+        let snow=smoothstep(74.0,95.0,p.y+32.0*(shelves-0.5))*smoothstep(0.54,0.82,n.y+(shelves-0.5)*0.46);
+        base=mix(base,vec3(0.73,0.79,0.84),snow);
     }
     // A height perturbation cannot turn the visible face inside out.
     n=normalize(n+v*max(0.055-dot(n,v),0.0));

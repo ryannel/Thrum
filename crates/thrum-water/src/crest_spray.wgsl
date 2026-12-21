@@ -19,6 +19,7 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let rim=code>=256.0 && !strike;
     let contact=code>=128.0 && code<192.0;
     let crown=code>=64.0;
+    let shore=code>=4.0 && !crown;
     // Six diameter classes (0.10, 0.20, 0.40, 0.80, 1.4 and 2.4 mm).
     // Representative terminal speeds in air at 20 C from table 3-1,
     // NASA 19790017494. A constant effective drag matches the fall speed
@@ -68,7 +69,8 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let travel=tau*(1.0-drag);
     // A contact fan starts at the sampled waterline. Its angular spread
     // opens over the flight instead of appearing a radius off the hull.
-    let width=select(select(0.13,0.04,rim || strike),min(0.10,0.66*seconds),contact);
+    let wide=select(0.13,min(0.13,0.25*kick*seconds),shore);
+    let width=select(select(wide,0.04,rim || strike),min(0.10,0.66*seconds),contact);
     let drift=velocity*linked+wind*free+(velocity-wind)*travel+width*radial;
     let departure=lift-9.81*linked;
     let rise=linked*(lift-4.905*linked)+(departure+9.81*tau)*travel-9.81*tau*free;
@@ -87,7 +89,10 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let dy=(departure+terminal)*sensitivity+9.81*(travel-free);
     let spread=0.36*tau*vec3(dx.x,dy,dx.y);
     let exposure=0.25*water.crest_now.group.w;
-    let extent=select(spread,velocity3*exposure,drops);
+    // A continuous column has a range of release ages. Stretch
+    // the fine plume along its flight as it leaves the outlet.
+    let trail=select(vec3(0.),velocity3*min(0.065,seconds*0.5),shore);
+    let extent=select(spread+trail,velocity3*exposure,drops);
     let tip=view.view_proj*vec4(world+extent,1.0);
     let projected=tip.xy/max(0.1,tip.w)-clip.xy/clip.w;
     let m=view.view_proj;
@@ -99,7 +104,8 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let expansion=0.19*kick*travel;
     let half_wave=3.14159265*sqrt(0.0728/(1000.0*9.81));
     let spreading=length(vec2(half_wave,spread_speed*travel));
-    let plume=select(select(select(0.28,0.19,crown),0.105,contact)+expansion,spreading,rim);
+    let jet=select(0.28,min(0.24,0.08+0.33*kick*seconds),shore);
+    let plume=select(select(select(jet,0.19,crown),0.105,contact)+expansion,spreading,rim);
     let bundle=0.0045+0.006*h.x;
     let radius=select(plume,bundle,drops)*lens/clip.w;
     let major=min(0.32,radius+length(screen_extent)/aspect);
@@ -108,7 +114,7 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     clip=vec4(clip.xy+ndc*clip.w,clip.zw);
     let kind=select(2.0,4.0,drops);
     // A long streak has the same optical cross section as the bundle.
-    let density=select(1.0,minor/max(major,1e-6),drops);
+    let density=select(1.0,minor/max(major,1e-6),drops || shore);
     return SprayVertex(clip, corner, density * alpha * smoothstep(0.19, 1.30, clip.w), world, kind + h.z);
 }
 
