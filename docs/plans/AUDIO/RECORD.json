@@ -1329,7 +1329,7 @@
         {
           "verdict": "fail",
           "commit": "7dc0c0853585fcf22f13f8e32ade08534c6450cd",
-          "review": ".orchestrate/evidence/AUDIO/WP10-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP10-review-1.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "pass",
@@ -1355,6 +1355,30 @@
             "turns": 1
           },
           "at": "2026-12-21T14:54:56Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "236676f7115e2bd2c320910a0eaea95a049e39e7",
+          "review": ".orchestrate/evidence/AUDIO/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass"
+          },
+          "summary": "WP10 passes all three items and resolves the earlier Must Fix (`Chrome reopen panics on progressive music`). Closing and reopening Chrome's `AudioHandle` / `ChromeOutput` while a progressive four-layer QOA track is playing now restores decoder cursors inside the retained front stretch block without panicking, degrades cleanly to silent underrun when a block has not arrived yet, lazily recomputes `loop_cursors` on wrap, and matches uninterrupted whole-track playback bit for bit across mid-stretch, stretch-boundary, stalled zero-block and post-wrap cycles while keeping retained block storage bounded to `blockCapacity`. Priority displacement, virtual-voice loop phase continuity, WP6 Mac stand-in recovery, native `rebuild_mix`, the 17,000-frame combined WP1\u2013WP10 trajectory and silenced Mac default-output listening-room taps all passed.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 12560173,
+            "output": 123412,
+            "turns": 1
+          },
+          "at": "2026-12-21T16:55:59Z"
         }
       ],
       "authorised": {
@@ -1389,6 +1413,13 @@
           "output": 314754,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "236676f7115e2bd2c320910a0eaea95a049e39e7",
+        "review": ".orchestrate/evidence/AUDIO/WP10-review.md",
+        "checked": "e8a51d596fe16eeb2c03224c3e20a0cfbd74b057",
+        "at": "2026-12-21T16:55:59Z"
       }
     }
   },

@@ -830,7 +830,7 @@
     {
       "id": "WP10",
       "name": "Speech survives a crowd and a distant loop returns in phase while music streams",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Track 15 S4, after WP6 and WP7. Under voice and block pressure as in FMOD's and Wwise's priority and virtual-voice mixers, speech outranks louder default effects without breaking the pool caps, outranked and out-of-range loops return at their elapsed phase, and cooked layered music starts from bounded blocks before full arrival. Silent 48 kHz pulls and WP6's Mac stand-in prove admission, phase, backpressure, starvation and recovery; audible speech clarity stays for the owner's ear in the Mac listening room under GAME-SDK WP19.",
       "items": [
         {
@@ -867,13 +867,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Chrome reopen panics on progressive music",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
