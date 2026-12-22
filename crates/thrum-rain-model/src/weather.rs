@@ -297,6 +297,10 @@ impl DropHistory {
     pub fn sample(&self, t: f64, point: [f64; 2]) -> Option<Precipitation> {
         self.knot(t)?.field.at(point)
     }
+    pub(crate) fn page_index(&self, t: f64) -> Option<usize> {
+        let tick = self.knot(t)?.field.tick;
+        usize::try_from(tick - self.knots.front()?.field.tick).ok()
+    }
 
     /// Horizontal displacement integrated to a world time. For a visible
     /// streak still in flight, extend only its last known velocity when

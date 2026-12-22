@@ -2,12 +2,13 @@
 //! integrated drift when the first two seconds have rolled out of memory.
 //! Terrain and source products are supplied by the owning game's save.
 use super::{
-    DropHistory, RainError, RainField, RainRegion, RainState, RainTiles, SpatialReceipt, Store,
-    StreamCursor,
+    ContactPage, DropHistory, RainError, RainField, RainRegion, RainState, RainTiles,
+    SpatialReceipt, Store, StreamCursor,
 };
 use crate::{Precipitation, state::Reader};
+use std::sync::Arc;
 
-const MAGIC: &[u8; 8] = b"THRWIND1";
+const MAGIC: &[u8; 8] = b"THRWIND2";
 
 fn integer(out: &mut Vec<u8>, n: u64) {
     out.extend(n.to_le_bytes());
@@ -40,6 +41,29 @@ fn unit(r: &mut Reader<'_>) -> Result<f64, RainError> {
         return Err(RainError::State("spatial fraction exceeds one"));
     }
     Ok(value)
+}
+
+fn write_slice(out: &mut Vec<u8>, values: &Arc<[f64]>, last: Option<&Arc<[f64]>>) {
+    let repeat = last.is_some_and(|p| Arc::ptr_eq(p, values));
+    out.push(u8::from(repeat));
+    if !repeat {
+        put(out, values.iter().copied());
+    }
+}
+
+fn read_slice(
+    r: &mut Reader<'_>,
+    count: usize,
+    last: Option<&Arc<[f64]>>,
+    read: fn(&mut Reader<'_>) -> Result<f64, RainError>,
+) -> Result<Arc<[f64]>, RainError> {
+    match r.take(1)?[0] {
+        0 => (0..count).map(|_| read(r)).collect(),
+        1 => last
+            .cloned()
+            .ok_or(RainError::State("missing previous contact page")),
+        _ => Err(RainError::State("invalid contact page")),
+    }
 }
 
 impl RainTiles {
@@ -97,8 +121,12 @@ impl RainTiles {
         if let Some(origin) = self.history.first_drift() {
             put(&mut out, origin);
         }
-        for page in pages {
+        let mut last: Option<&ContactPage> = None;
+        for (page, contact) in pages.zip(&self.contacts) {
             integer(&mut out, page.tick());
+            write_slice(&mut out, &contact.levels, last.map(|p| &p.levels));
+            write_slice(&mut out, &contact.film, last.map(|p| &p.film));
+            last = Some(contact);
             let region = page.region();
             put(
                 &mut out,
@@ -188,6 +216,7 @@ impl RainTiles {
             return Err(RainError::State("rain clock changed"));
         }
         next.history = DropHistory::new(dt)?;
+        next.contacts.clear();
         let pages = size(&mut r)?;
         if pages as u64 != cursor.applied_tick.min(next.history.capacity() as u64) {
             return Err(RainError::State("wrong history length"));
@@ -199,6 +228,11 @@ impl RainTiles {
                 if tick != cursor.applied_tick - (pages - index) as u64 {
                     return Err(RainError::State("history cursor mismatch"));
                 }
+                let last = next.contacts.back();
+                let levels =
+                    read_slice(&mut r, next.levels.len(), last.map(|p| &p.levels), scalar)?;
+                let film = read_slice(&mut r, next.stores.len(), last.map(|p| &p.film), amount)?;
+                next.contacts.push_back(ContactPage { levels, film });
                 let region = RainRegion {
                     origin: [scalar(&mut r)?, scalar(&mut r)?],
                     spacing: scalar(&mut r)?,

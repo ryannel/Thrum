@@ -746,3 +746,65 @@ fn calm_ground_and_partial_crown_receipts_use_the_exact_vertical_footprint() {
     assert_eq!(account.walls, 0.0);
     assert!(account.first_hit_error().abs() < 1e-9 && account.balance_error().abs() < 1e-9);
 }
+
+#[test]
+fn a_rising_pool_and_a_spreading_film_cannot_retime_old_impacts() {
+    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow, RingProfile};
+    use thrum_water_model::{RainBands, RainBandsProfile, RateHistory};
+    let mut scene = terrain();
+    let mut history = RateHistory::dry(1.0 / 60.0, -1, 62);
+    let advance = |tiles: &mut RainTiles, tick| {
+        let (mut interval, _) = weather_page(tick);
+        let rain = Precipitation {
+            velocity: [0.0, -7.0, 0.0],
+            flux: 0.025,
+        };
+        let page =
+            RainField::sample(DOMAIN, RainSource::Authored(rain), tick, 0.0).expect("downpour");
+        interval.flux = rain.flux;
+        tiles.apply(interval, page).expect("fill");
+    };
+    let bare = scene.surface([-0.5, 0.0]);
+    for tick in 0..65 {
+        advance(&mut scene, tick);
+        history.commit(0.025);
+    }
+    let bands = RainBands::new(
+        RainBandsProfile::default(),
+        Arc::new(RingProfile::default().table()),
+        history,
+        Arc::new(scene.terrain().shelters.canopy().clone()),
+    )
+    .expect("reference bands");
+    let mut schedule = ImpactSchedule::default();
+    let view = RainWindow::new([0.0, 1.7, 0.0], [0.0, 0.0, 1.0], 3.25, -0.05);
+    let before = schedule
+        .evaluate(&scene, &bands, RainImpacts::High, view, 1.07, 0.01)
+        .to_vec();
+    let level = scene.levels()[0];
+    for tick in 65..86 {
+        advance(&mut scene, tick);
+    }
+    assert!(scene.levels()[0] > level);
+    assert_ne!(bare, scene.surface([-0.5, 0.0]));
+    assert_eq!(bare, scene.surface_at([-0.5, 0.0], 0.0));
+    let now = 1.42;
+    let later = schedule.evaluate(&scene, &bands, RainImpacts::High, view, now, 0.01);
+    let mut persistent = 0;
+    for event in &before {
+        if event.phases.ring.is_some()
+            && now - event.impact.time < 1.0
+            && matches!(event.impact.receiver,Receiver::Water(depth) if depth>0.001)
+        {
+            let aged = later
+                .iter()
+                .find(|p| p.impact.drop == event.impact.drop)
+                .expect("same ring");
+            assert_eq!(aged.impact, event.impact);
+            assert_eq!(aged.phases.ring, Some(now - event.impact.time));
+            persistent += 1;
+        }
+    }
+    assert!(persistent > 10, "{persistent} advancing rings");
+    eprintln!("{persistent} water contacts aged in place across a rising puddle");
+}

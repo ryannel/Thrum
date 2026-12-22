@@ -9,7 +9,7 @@ use crate::{
     interval::{FNV_OFFSET, fnv_update},
     relief_share,
 };
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
 mod save;
 mod step;
@@ -110,12 +110,22 @@ impl SpatialReceipt {
     }
 }
 
+// A drop touches the level and film at the start of its receiving interval.
+// Retain only those two quantities. Dry and saturated intervals can share
+// the same pages even while pores, weather or the water account change.
+#[derive(Clone, Debug)]
+struct ContactPage {
+    levels: Arc<[f64]>,
+    film: Arc<[f64]>,
+}
+
 /// Physical state at one committed step. A clone is a self-contained
 /// snapshot with shared immutable products and independent mutable stores.
 #[derive(Clone, Debug)]
 pub struct RainTiles {
     terrain: Arc<RainTerrain>,
     history: DropHistory,
+    contacts: VecDeque<ContactPage>,
     cursor: StreamCursor,
     products: [u64; 2],
     receipt: SpatialReceipt,
@@ -188,6 +198,7 @@ impl RainTiles {
             sides: vec![Store::default(); terrain.shelters.sides()],
             terrain: Arc::new(terrain),
             history: DropHistory::new(dt)?,
+            contacts: VecDeque::new(),
             cursor: StreamCursor::default(),
             products: [0; 2],
             receipt: SpatialReceipt::default(),
@@ -231,9 +242,13 @@ impl RainTiles {
     }
 
     fn level(&self, patch: RainPatch) -> f64 {
+        Self::water_level(patch, &self.levels)
+    }
+
+    fn water_level(patch: RainPatch, levels: &[f64]) -> f64 {
         match patch.drain {
             Drain::Reservoir(y) => y,
-            Drain::Hollow(h) => self.levels[h as usize],
+            Drain::Hollow(h) => levels[h as usize],
             Drain::Edge => f64::NEG_INFINITY,
         }
     }
@@ -241,12 +256,27 @@ impl RainTiles {
     /// Resolve water, exposed bed or standing film at the caller's world x/z.
     pub fn surface(&self, point: [f64; 2]) -> Option<DropSurface> {
         let i = self.terrain.region.index(point)?;
+        Some(self.contact(i, point, &self.levels, self.stores[i].surface))
+    }
+
+    /// Resolve a falling drop against the receiver at its crossing, so
+    /// an advancing puddle cannot move or create a past impact. Only an
+    /// in-flight preview may use the latest, still uncommitted interval.
+    pub fn surface_at(&self, point: [f64; 2], time: f64) -> Option<DropSurface> {
+        if time >= self.history.end()? {
+            return self.surface(point);
+        }
+        let i = self.terrain.region.index(point)?;
+        let page = self.contacts.get(self.history.page_index(time)?)?;
+        Some(self.contact(i, point, &page.levels, page.film[i]))
+    }
+
+    fn contact(&self, i: usize, point: [f64; 2], levels: &[f64], film: f64) -> DropSurface {
         let patch = self.terrain.ground[i];
         let centre = self.terrain.region.centre(i);
         let [nx, ny, nz] = patch.normal;
         let bed = patch.bed - ((point[0] - centre[0]) * nx + (point[1] - centre[1]) * nz) / ny;
-        let level = self.level(patch);
-        let film = self.stores[i].surface;
+        let level = Self::water_level(patch, levels);
         let (height, normal, receiver) = if level > bed {
             (level, [0.0, 1.0, 0.0], Receiver::Water(level - bed))
         } else if film > 0.0 {
@@ -254,11 +284,36 @@ impl RainTiles {
         } else {
             (bed, patch.normal, Receiver::Ground)
         };
-        Some(DropSurface {
+        DropSurface {
             height,
             normal,
             receiver,
-        })
+        }
+    }
+
+    fn retain_surface(&mut self) {
+        let last = self.contacts.back();
+        let levels = last
+            .filter(|p| self.levels == p.levels.as_ref())
+            .map_or_else(
+                || Arc::from(self.levels.as_slice()),
+                |p| Arc::clone(&p.levels),
+            );
+        let film = last
+            .filter(|p| {
+                self.stores
+                    .iter()
+                    .map(|s| s.surface)
+                    .eq(p.film.iter().copied())
+            })
+            .map_or_else(
+                || self.stores.iter().map(|s| s.surface).collect(),
+                |p| Arc::clone(&p.film),
+            );
+        if self.contacts.len() == self.history.capacity() {
+            self.contacts.pop_front();
+        }
+        self.contacts.push_back(ContactPage { levels, film });
     }
 
     /// Pores, film and cover on a physical tile. Slope retention is already
@@ -329,6 +384,7 @@ impl RainTiles {
         }
         next.products = interval.product_revisions;
         next.history.commit(field)?;
+        next.retain_surface();
         next.advance(interval)?;
         let receipt = next.receipt;
         let tolerance = 1e-9 * (1.0 + receipt.before + receipt.incident);

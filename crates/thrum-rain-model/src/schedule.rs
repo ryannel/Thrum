@@ -316,8 +316,8 @@ impl View<'_> {
             birth: u,
             shelter: uniform(h, 6),
         };
-        let base = |p, _| {
-            self.tiles.surface(p).or(Some(DropSurface {
+        let base = |p, time| {
+            self.tiles.surface_at(p, time).or(Some(DropSurface {
                 height: self.window.bottom,
                 normal: [0.0, 1.0, 0.0],
                 receiver: Receiver::Ground,
