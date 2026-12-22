@@ -45,6 +45,8 @@ pub const HAND: [f32; 2] = [0.36, -0.1];
 pub const LENGTH: f32 = 54.0;
 /// The street's camera height: the view's centre above the map's bottom.
 pub const VIEW_MIDDLE: f32 = rules::VIEW[1] / 2.0;
+/// The height of the cobbles' top, where rain splashes.
+const STREET_TOP: f32 = 2.0;
 
 /// Describe the game with every scene.
 ///
@@ -108,6 +110,10 @@ fn effects(scene: &mut Scene<Effects>) {
     scene.each_frame(weather_and_impacts);
 }
 
+/// Whether this screen's rain has begun.
+#[derive(Default)]
+struct Opened(bool);
+
 #[expect(
     clippy::needless_pass_by_value,
     reason = "SDK frame hooks receive Screen and Events by value"
@@ -116,26 +122,45 @@ fn weather_and_impacts(
     frame: Frame,
     camera: Screen<'_, Camera2d>,
     lit_events: Events<'_, LampLit>,
+    mut opened: Screen<'_, Opened>,
     mut draw: Draw2d<'_>,
 ) {
     let t = frame.seconds();
     let [cx, cy] = camera.centre();
-    // Smooth gust that shifts the rain's slant twice over 20 seconds:
-    // steady slight slant (-1.62 rad), first gust eastward (-1.22 rad around t=5..9s),
-    // return to near-vertical (-1.58 rad around t=10..13s), second gust westward (-1.94 rad around t=14..18s).
+    let half = [rules::VIEW[0] / 2.0, VIEW_MIDDLE];
+    // The scene opens in full rain: one burst fills the view, and the stream follows it down.
+    if !opened.0 {
+        opened.0 = true;
+        draw.burst(art::effects::RAIN_FULL, vec2(cx, cy + 1.0));
+    }
+    // The wind swings the fall ten degrees east, then ten degrees west, easing in and out.
     let smooth = |x: f32| {
         let c = x.clamp(0.0, 1.0);
         c * c * (3.0 - 2.0 * c)
     };
-    let gust1 = smooth((t - 4.0) / 1.5) * (1.0 - smooth((t - 8.5) / 1.5));
-    let gust2 = smooth((t - 12.5) / 1.5) * (1.0 - smooth((t - 17.0) / 1.5));
-    let slant = -1.62 + 0.40 * gust1 - 0.34 * gust2;
-    // Shift emitter slightly upwind so the 36-unit-wide emitter always fills the 18-unit view.
-    let upwind = -(slant + std::f32::consts::FRAC_PI_2).tan() * 6.0;
+    let east = smooth((t - 4.0) / 1.5) * (1.0 - smooth((t - 8.5) / 1.5));
+    let west = smooth((t - 12.5) / 1.5) * (1.0 - smooth((t - 17.0) / 1.5));
+    let slant = 10.0 * (east - west);
+    // A streak is drawn turned, so new drops take the art nearest the wind's slant.
+    let rain = if slant < -7.5 {
+        art::effects::RAIN_W10
+    } else if slant < -2.5 {
+        art::effects::RAIN_W5
+    } else if slant <= 2.5 {
+        art::effects::RAIN_0
+    } else if slant <= 7.5 {
+        art::effects::RAIN_E5
+    } else {
+        art::effects::RAIN_E10
+    };
+    // Drops are born above the view's top edge, upwind by half of what they drift in falling.
+    let slant = slant.to_radians();
+    let above = half[1] + 2.7;
     let _ = draw
-        .emit(art::effects::RAIN, vec2(cx + upwind, cy + 6.5))
-        .direction(slant)
+        .emit(rain, vec2(cx - slant.tan() * above, cy + above))
+        .direction(slant - std::f32::consts::FRAC_PI_2)
         .key(1);
+    let _ = draw.emit(art::effects::SPLASH, vec2(cx, STREET_TOP)).key(3);
 
     // Burst of glowing sparks on each of the three lamp hits.
     for event in lit_events.read() {
@@ -145,8 +170,9 @@ fn weather_and_impacts(
     // Fast mover crossing the view at 60 units a second with a continuous glowing tail.
     let cycle = 4.5_f32;
     let phase = t % cycle;
-    if phase < 0.5 {
-        let x = (cx - 12.0) + 60.0 * phase;
+    let start = half[0] + 1.0;
+    if phase < 2.0 * start / 60.0 {
+        let x = cx - start + 60.0 * phase;
         let y = cy + 1.8;
         let _ = draw.emit(art::effects::TAIL, vec2(x, y)).key(2);
         let _ = draw

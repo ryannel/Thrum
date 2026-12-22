@@ -8,16 +8,30 @@ pub const GLOW: ::thrum::TilesAsset = ::thrum::TilesAsset::new("glow");
 pub const HALO: ::thrum::TilesAsset = ::thrum::TilesAsset::new("halo");
 /// lamp.
 pub const LAMP: ::thrum::TilesAsset = ::thrum::TilesAsset::new("lamp");
+/// rain.
+pub const RAIN: ::thrum::TilesAsset = ::thrum::TilesAsset::new("rain");
 /// street.
 pub const STREET: ::thrum::TilesAsset = ::thrum::TilesAsset::new("street");
 /// tower.
 pub const TOWER: ::thrum::TilesAsset = ::thrum::TilesAsset::new("tower");
 /// Assets in effects.
 pub mod r#effects {
-    /// effects/rain.
-    pub const RAIN: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/rain");
+    /// effects/rain_0.
+    pub const RAIN_0: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/rain_0");
+    /// effects/rain_e10.
+    pub const RAIN_E10: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/rain_e10");
+    /// effects/rain_e5.
+    pub const RAIN_E5: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/rain_e5");
+    /// effects/rain_full.
+    pub const RAIN_FULL: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/rain_full");
+    /// effects/rain_w10.
+    pub const RAIN_W10: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/rain_w10");
+    /// effects/rain_w5.
+    pub const RAIN_W5: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/rain_w5");
     /// effects/sparks.
     pub const SPARKS: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/sparks");
+    /// effects/splash.
+    pub const SPLASH: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/splash");
     /// effects/tail.
     pub const TAIL: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/tail");
 }
@@ -58,6 +72,29 @@ pub mod r#halo {
 pub mod r#lamp {
     /// lamp/post.
     pub const POST: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("lamp/post");
+}
+/// Assets in rain.
+pub mod r#rain {
+    /// rain/far_0.
+    pub const FAR_0: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/far_0");
+    /// rain/far_e10.
+    pub const FAR_E10: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/far_e10");
+    /// rain/far_e5.
+    pub const FAR_E5: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/far_e5");
+    /// rain/far_w10.
+    pub const FAR_W10: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/far_w10");
+    /// rain/far_w5.
+    pub const FAR_W5: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/far_w5");
+    /// rain/near_0.
+    pub const NEAR_0: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/near_0");
+    /// rain/near_e10.
+    pub const NEAR_E10: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/near_e10");
+    /// rain/near_e5.
+    pub const NEAR_E5: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/near_e5");
+    /// rain/near_w10.
+    pub const NEAR_W10: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/near_w10");
+    /// rain/near_w5.
+    pub const NEAR_W5: ::thrum::SpriteAsset = ::thrum::SpriteAsset::new("rain/near_w5");
 }
 /// Assets in street.
 pub mod r#street {

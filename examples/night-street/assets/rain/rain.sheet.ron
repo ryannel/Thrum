@@ -1,0 +1,7 @@
+Sheet(
+    grid: (32, 80),
+    unit: 64.0,
+    kind: Smooth,
+    origin: Center,
+    frames: ["near_w10", "far_w10", "near_w5", "far_w5", "near_0", "far_0", "near_e5", "far_e5", "near_e10", "far_e10"],
+)

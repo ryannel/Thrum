@@ -25,6 +25,7 @@ mirror-scene::it	view_knobs_gpu::quality_controls_change_only_the_reflection_on_
 mirror-scene::pool_gpu	draw::the_pool_prepares_and_draws	device	workspace	examples/mirror/tests/pool_gpu/main.rs
 night-street::it	a_lamps_halo_is_an_unlit_glow	cpu	workspace	examples/night-street/tests/it.rs
 night-street::it	the_cost_arms_light_the_street_with_their_count_of_lights_or_not_at_all	cpu	workspace	examples/night-street/tests/it.rs
+night-street::it	the_rain_fills_the_view_evenly_through_both_gusts	cpu	workspace	examples/night-street/tests/it.rs
 night-street::it	the_street_is_night_its_lamps_come_on_in_turn_and_lightning_strikes_once	cpu	workspace	examples/night-street/tests/it.rs
 npc-run::it	crowd::parallel_crowd_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/crowd.rs
 npc-run::it	crowd::recorded_crowd_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/npc-run/tests/crowd.rs

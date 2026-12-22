@@ -1,0 +1,14 @@
+Effect(
+    sprite: Frames(["rain/near_0", "rain/far_0", "rain/far_0"]),
+    count: 1080,
+    from: Rect(44.0, 20.2),
+    life: 0.96,
+    speed: (25.0, 31.0),
+    direction: -1.5707964,
+    spread: (-0.02, 0.02),
+    size: [(0.0, 1.0)],
+    color: [(0.0, (0.80, 0.88, 1.0, 0.62))],
+    glow: 0.3,
+    unlit: true,
+    layer: 4,
+)

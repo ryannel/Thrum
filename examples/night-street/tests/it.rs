@@ -1,6 +1,6 @@
 //! The night street's light, read through the test screen with no window.
 
-use night_street::rules::{Beam, Figure, Flame, LAMPS, Lit, Street, Unlit};
+use night_street::rules::{Beam, Effects, Figure, Flame, LAMPS, Lit, Street, Unlit, VIEW};
 use night_street::{EMBER, FLAME, HALO, NIGHT};
 use thrum::prelude::*;
 
@@ -148,5 +148,59 @@ fn the_cost_arms_light_the_street_with_their_count_of_lights_or_not_at_all() -> 
     step(&mut game)?;
     assert_eq!(game.screen().ambient(), None, "the arm that is not lit");
     assert_eq!(game.screen().lights().len(), 0);
+    Ok(())
+}
+
+/// Rain falls over every part of the view from the first picture on, through both gusts, and
+/// no drop is born or dies inside the view.
+#[test]
+fn the_rain_fills_the_view_evenly_through_both_gusts() -> Result {
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let mut game = night_street::game()
+        .test_setup()
+        .__effects_dir(&assets)
+        .start()?;
+    game.go_to(Effects::default())?;
+    step(&mut game)?;
+    game.screen().picture(true)?;
+    let half = [VIEW[0] / 2.0, VIEW[1] / 2.0];
+    for second in 0..20 {
+        let [cx, cy] = game.screen().camera2d().centre();
+        let mut cells = [[0_u32; 3]; 6];
+        for drop in game.screen().particles() {
+            let [x, y] = [drop.at[0] - cx + half[0], drop.at[1] - cy + half[1]];
+            let inside = x > 0.0 && x < 2.0 * half[0] && y > 0.0 && y < 2.0 * half[1];
+            // The drops are the only particles that live 0.96 seconds.
+            if inside && (drop.life - 0.96).abs() < 1e-3 {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "a cell's index inside the view"
+                )]
+                let (column, row) = ((x / 5.0) as usize, (y / 5.625) as usize);
+                cells[column.min(5)][row.min(2)] += 1;
+                if second > 0 {
+                    let left = drop.life - drop.age;
+                    assert!(
+                        drop.age > 0.05 || y > 2.0 * half[1] - 1.0,
+                        "born in view: {drop:?}"
+                    );
+                    assert!(left > 0.02 || y < 1.0, "dies in view: {drop:?}");
+                }
+            }
+        }
+        for (column, rows) in cells.iter().enumerate() {
+            for (row, &count) in rows.iter().enumerate() {
+                assert!(
+                    (12..=60).contains(&count),
+                    "{second} s, cell {column},{row}: {count}"
+                );
+            }
+        }
+        for _ in 0..30 {
+            step(&mut game)?;
+        }
+    }
+    assert_eq!(game.screen().skipped_particles(), 0);
     Ok(())
 }

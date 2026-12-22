@@ -240,12 +240,46 @@ def tower(root):
 """)
 
 
+# The rain's slants in degrees from straight down, east positive: a streak is drawn turned for each.
+SLANTS = {"w10": -10, "w5": -5, "0": 0, "e5": 5, "e10": 10}
+
+
+def rain(root):
+    # Falling streaks, bright and near or faint and far, one pair for each slant: a soft line
+    # that thins and fades toward its tail, the end it leaves behind.
+    s = Sheet(32, 80, 10)
+    for i, degrees in enumerate(SLANTS.values()):
+        sin, cos = math.sin(math.radians(degrees)), math.cos(math.radians(degrees))
+        for far, (length, half, strength) in enumerate([(70.0, 1.15, 1.0), (44.0, 0.85, 0.55)]):
+            for y in range(80):
+                for x in range(32):
+                    # `along` runs down the fall from the streak's middle; `off` is across it.
+                    dx, dy = x - 15.5, y - 39.5
+                    along, off = dx * sin + dy * cos, dx * cos - dy * sin
+                    t = along / length + 0.5
+                    if 0.0 < t < 1.0:
+                        a = t ** 1.3 * min(1.0, (1.0 - t) * 12.0) * math.exp(-(off / half) ** 2)
+                        if a * strength > 0.004:
+                            s.put(2 * i + far, x, y, (205, 224, 255, round(255 * a * strength)))
+    s.save(root / "rain/rain.png")
+    names = ", ".join(f'"near_{n}", "far_{n}"' for n in SLANTS)
+    (root / "rain/rain.sheet.ron").write_text(f"""Sheet(
+    grid: (32, 80),
+    unit: 64.0,
+    kind: Smooth,
+    origin: Center,
+    frames: [{names}],
+)
+""")
+
+
 def main(root):
     root = Path(root)
     street(root)
     lamp(root)
     glow(root)
     halo(root)
+    rain(root)
     figure(root)
     tower(root)
 
