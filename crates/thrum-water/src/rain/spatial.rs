@@ -152,7 +152,6 @@ fn residual_bins(peak: f32) -> (u32, f32) {
     (3 * bins as u32, step)
 }
 
-#[cfg(test)]
 #[test]
 fn air_bins_cover_the_peak_once_from_onset_to_saturation() {
     for peak in [0.0, 0.0001, 0.9, 8.0, 64.0, 145.8, 256.0, 512.0] {
