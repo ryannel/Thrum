@@ -6,10 +6,10 @@ use std::process::ExitCode;
 
 use thrum_lightbake::{
     BakeConfig, BakeRequest, BakeService, JobRef, SceneInput, WorkerMode, run_job_dir,
-    supervise_job_dir,
+    run_wp3_preview_suite, supervise_job_dir,
 };
 
-const USAGE: &str = "usage: thrum-lightbake-worker --version | supervise <job-dir> | run <job-dir> | request-controlled --store <dir> --scene <id> --mode <stall|stall-ignore-term|crash|exceed-scratch|complete> [--allowance <bytes>] [--chunk <bytes>] [--chunks <n>] [--exit-code <code>] | status --store <dir> --job <id> --scene <id> --revision <hex> [--pid <pid>] | cancel --store <dir> --job <id> --scene <id> --revision <hex> [--pid <pid>]";
+const USAGE: &str = "usage: thrum-lightbake-worker --version | supervise <job-dir> | run <job-dir> | render-wp3-preview --out <dir> [--spp <n>] [--diag-spp <n>] [--unbaked-spp <n>] | request-controlled --store <dir> --scene <id> --mode <stall|stall-ignore-term|crash|exceed-scratch|complete> [--allowance <bytes>] [--chunk <bytes>] [--chunks <n>] [--exit-code <code>] | status --store <dir> --job <id> --scene <id> --revision <hex> [--pid <pid>] | cancel --store <dir> --job <id> --scene <id> --revision <hex> [--pid <pid>]";
 
 fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -25,6 +25,27 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
         Some("run") if args.len() == 2 => {
             run_job_dir(&PathBuf::from(&args[1]))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Some("render-wp3-preview") => {
+            let out_dir = PathBuf::from(require_flag(&args, "--out")?);
+            let spp = optional_flag(&args, "--spp")
+                .map(str::parse::<u32>)
+                .transpose()?
+                .unwrap_or(64);
+            let diag_spp = optional_flag(&args, "--diag-spp")
+                .map(str::parse::<u32>)
+                .transpose()?
+                .unwrap_or(256);
+            let unbaked_spp = optional_flag(&args, "--unbaked-spp")
+                .map(str::parse::<u32>)
+                .transpose()?
+                .unwrap_or(48);
+            let exe = std::env::current_exe()?;
+            let report = run_wp3_preview_suite(&exe, &out_dir, spp, diag_spp, unbaked_spp)?;
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "{}", serde_json::to_string_pretty(&report)?)?;
+            out.flush()?;
             Ok(ExitCode::SUCCESS)
         }
         Some("request-controlled") => {

@@ -19,6 +19,9 @@ path = "tests/it.rs"
 [dependencies]
 thrum-asset = { path = "../thrum-asset" }
 blake3 = "=1.8.7"
+bytemuck = { version = "=1.25.2", features = ["derive"] }
+glam = { version = "=0.33.12", default-features = false, features = ["std", "f64"] }
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.154"
 
@@ -26,6 +29,7 @@ serde_json = "=1.0.154"
 libc = "=0.2.191"
 
 [dev-dependencies]
+thrum-cook = { path = "../thrum-cook" }
 thrum-test-support = { path = "../thrum-test-support" }
 
 [lints]

@@ -347,7 +347,8 @@ allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-audio
 [packages.thrum-lightbake]
 manifest = "crates/thrum-lightbake/Cargo.toml"
 # Out-of-process optional lighting baker; no workspace package may depend on it.
-allowed_workspace_dependencies = ["thrum-asset", "thrum-test-support"]
+# thrum-cook is a dev-dependency only so WP3.3 tests prove the baker against CONTENT-LOOP's layout.
+allowed_workspace_dependencies = ["thrum-asset", "thrum-cook", "thrum-test-support"]
 
 [packages.thrum-render]
 manifest = "crates/thrum-render/Cargo.toml"

@@ -4576,3 +4576,14 @@ thrum-review::it	take::corrupt_part_and_edited_manifest_are_refused	cpu	workspac
 thrum-review::it	take::pinned_takes_outlive_budget_and_overbudget_pin_is_refused	cpu	workspace	crates/thrum-review/tests/take.rs
 thrum-review::it	take::removing_picture_leaves_take_readable_with_unavailable_reference	cpu	workspace	crates/thrum-review/tests/take.rs
 thrum-review::it	take::opening_foreign_take_refuses_with_both_project_identities	cpu	workspace	crates/thrum-review/tests/take.rs
+thrum-lightbake::it	snapshot_geometry::two_transformed_instances_resolve_hit_attributes_and_faces	cpu	workspace	crates/thrum-lightbake/tests/snapshot_geometry.rs
+thrum-lightbake::it	snapshot_geometry::off_view_uncharted_blocker_cuts_and_restores_visibility	cpu	workspace	crates/thrum-lightbake/tests/snapshot_geometry.rs
+thrum-lightbake::it	snapshot_geometry::missing_blocker_geometry_fails_job_without_publishing_product	cpu	workspace	crates/thrum-lightbake/tests/snapshot_geometry.rs
+thrum-lightbake::it	snapshot_geometry::many_instances_deep_tlas_resolves_every_instance_and_visibility	cpu	workspace	crates/thrum-lightbake/tests/snapshot_geometry.rs
+thrum-lightbake::it	transport::panel_lights_coloured_wall_and_tints_sheltered_receiver_with_controls	cpu	workspace	crates/thrum-lightbake/tests/transport.rs
+thrum-lightbake::it	transport::multi_bounce_path_reaches_around_successive_corners	cpu	workspace	crates/thrum-lightbake/tests/transport.rs
+thrum-lightbake::it	transport::fixed_lamp_is_credited_separately_and_carried_lamp_is_excluded	cpu	workspace	crates/thrum-lightbake/tests/transport.rs
+thrum-lightbake::it	lightmap::directional_sh_per_instance_regions_baked_vs_hybrid_and_invalidation	cpu	workspace	crates/thrum-lightbake/tests/lightmap.rs
+thrum-lightbake::it	lightmap::denoising_reduces_variance_and_adjacent_chart_edits_never_bleed_through_denoise_or_mips	cpu	workspace	crates/thrum-lightbake/tests/lightmap.rs
+thrum-lightbake::it	lightmap_job::real_worker_yields_on_all_seven_foreground_signals_without_exposing_partial_lightmap	cpu	workspace	crates/thrum-lightbake/tests/lightmap_job.rs
+thrum-lightbake::it	lightmap_job::superseded_paused_job_cannot_become_current_when_released	cpu	workspace	crates/thrum-lightbake/tests/lightmap_job.rs

@@ -11,6 +11,7 @@ use thrum_asset::ContentHash;
 
 use crate::BakeError;
 use crate::atomic::{now_ms, read_json, read_json_optional, write_atomic, write_json_atomic};
+use crate::lightmap::LightmapProduct;
 use crate::process::{ExitOutcome, ProcessProbe, probe_process, send_continue, send_terminate};
 use crate::snapshot::{SceneInput, capture_snapshot, validate_identifier};
 
@@ -56,7 +57,54 @@ impl BakeConfig {
     }
 }
 
-/// Controlled worker behaviour for WP1 isolation and failure proofs.
+/// Foreground activity signal that pauses the out-of-process baker at the next chunk boundary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ForegroundSignalKind {
+    /// Interactive user input.
+    Input,
+    /// Asset or scene save.
+    Save,
+    /// Code or shader compilation.
+    Compile,
+    /// Asset cook.
+    Cook,
+    /// Active simulation or playtest.
+    Simulation,
+    /// Visual or diagnostic capture.
+    Capture,
+    /// Measured CPU/memory/thermal resource pressure.
+    ResourcePressure,
+}
+
+impl ForegroundSignalKind {
+    /// All foreground signal kinds in canonical order.
+    pub const ALL: [Self; 7] = [
+        Self::Input,
+        Self::Save,
+        Self::Compile,
+        Self::Cook,
+        Self::Simulation,
+        Self::Capture,
+        Self::ResourcePressure,
+    ];
+
+    /// Stable filename stem for this signal marker.
+    #[must_use]
+    pub const fn file_stem(self) -> &'static str {
+        match self {
+            Self::Input => "input",
+            Self::Save => "save",
+            Self::Compile => "compile",
+            Self::Cook => "cook",
+            Self::Simulation => "simulation",
+            Self::Capture => "capture",
+            Self::ResourcePressure => "resource_pressure",
+        }
+    }
+}
+
+/// Worker execution mode: controlled WP1 fault-injection modes or the real directional lightmap baker.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerMode {
     /// Read the snapshot, write `chunks` bounded scratch chunks, and publish a product.
@@ -92,6 +140,15 @@ pub enum WorkerMode {
         gate_file: PathBuf,
         /// Bytes written to scratch once released.
         chunk_bytes: usize,
+    },
+    /// Trace the snapshot's directional L1 SH lightmaps in bounded chunks, yielding on foreground
+    /// signals and publishing the complete product atomically.
+    BakeLightmap {
+        /// Maximum covered texels traced per bounded chunk.
+        chunk_texels: u32,
+        /// Optional inter-chunk pause in milliseconds (used by yielding/supersession tests).
+        #[serde(default)]
+        chunk_delay_ms: u64,
     },
 }
 
@@ -191,6 +248,9 @@ pub struct JobStatus {
     pub chunks_completed: u32,
     /// Peak bytes observed in the job's scratch folder.
     pub scratch_bytes_peak: u64,
+    /// True while the worker is paused at a chunk boundary for an active foreground signal.
+    #[serde(default)]
+    pub paused_for_foreground: bool,
     /// Structured failure reason when `state == JobState::Failed`.
     pub failure_reason: Option<FailureReason>,
     /// Hex-encoded hash of the published product bytes, if published.
@@ -236,6 +296,9 @@ pub struct BakeProductRecord {
     pub chunks_completed: u32,
     /// Publication timestamp in milliseconds since Unix epoch.
     pub published_at_ms: u64,
+    /// Optional filename in `products/by-revision/` holding the binary directional lightmap (`THRLMP01`).
+    #[serde(default)]
+    pub lightmap_product_file: Option<String>,
 }
 
 /// On-disk immutable job specification written by the requester before spawning the supervisor.
@@ -261,6 +324,8 @@ pub(crate) struct StatusFile {
     pub(crate) last_heartbeat_ms: u64,
     pub(crate) chunks_completed: u32,
     pub(crate) scratch_bytes_peak: u64,
+    #[serde(default)]
+    pub(crate) paused_for_foreground: bool,
     pub(crate) failure_reason: Option<FailureReason>,
     pub(crate) published_product_hash: Option<String>,
 }
@@ -360,6 +425,7 @@ impl BakeService {
                 last_heartbeat_ms: now_ms(),
                 chunks_completed: 0,
                 scratch_bytes_peak: 0,
+                paused_for_foreground: false,
                 failure_reason: None,
                 published_product_hash: None,
             };
@@ -396,6 +462,7 @@ impl BakeService {
             last_heartbeat_ms: now_ms(),
             chunks_completed: 0,
             scratch_bytes_peak: 0,
+            paused_for_foreground: false,
             failure_reason: None,
             published_product_hash: None,
         };
@@ -497,6 +564,7 @@ impl BakeService {
             last_heartbeat_age_ms: now.saturating_sub(record.last_heartbeat_ms),
             chunks_completed: record.chunks_completed,
             scratch_bytes_peak: record.scratch_bytes_peak,
+            paused_for_foreground: record.paused_for_foreground,
             failure_reason: record.failure_reason,
             published_product_hash: record.published_product_hash,
         })
@@ -586,6 +654,73 @@ impl BakeService {
     ) -> Result<Option<BakeProductRecord>, BakeError> {
         let path = self.product_path(&revision.to_hex());
         read_json_optional(&path)
+    }
+
+    /// Decode a published directional lightmap binary (`THRLMP01`) by its exact lighting revision.
+    ///
+    /// # Errors
+    /// Returns an error if reading or decoding the lightmap product fails.
+    pub fn load_lightmap_product(
+        &self,
+        revision: ContentHash,
+    ) -> Result<Option<LightmapProduct>, BakeError> {
+        let Some(record) = self.product_for_revision(revision)? else {
+            return Ok(None);
+        };
+        let Some(filename) = record.lightmap_product_file else {
+            return Ok(None);
+        };
+        let path = self
+            .config
+            .store_root
+            .join("products")
+            .join("by-revision")
+            .join(filename);
+        let bytes = match fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(source) => return Err(BakeError::io(&path, source)),
+        };
+        LightmapProduct::from_bytes(&bytes).map(Some)
+    }
+
+    /// Raise a non-blocking foreground activity signal so any running lightmap worker yields at
+    /// its next chunk boundary without waiting.
+    ///
+    /// # Errors
+    /// Returns an I/O error if writing the signal marker fails.
+    pub fn set_foreground_signal(&self, kind: ForegroundSignalKind) -> Result<(), BakeError> {
+        let path = self.foreground_signal_path(kind);
+        write_atomic(&path, kind.file_stem().as_bytes(), false)
+    }
+
+    /// Clear a previously raised foreground activity signal so paused workers can resume.
+    ///
+    /// # Errors
+    /// Returns an I/O error if removing the signal marker fails for a reason other than absence.
+    pub fn clear_foreground_signal(&self, kind: ForegroundSignalKind) -> Result<(), BakeError> {
+        let path = self.foreground_signal_path(kind);
+        match fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(source) => Err(BakeError::io(&path, source)),
+        }
+    }
+
+    /// List all currently active foreground activity signals in canonical order.
+    #[must_use]
+    pub fn active_foreground_signals(&self) -> Vec<ForegroundSignalKind> {
+        ForegroundSignalKind::ALL
+            .into_iter()
+            .filter(|&kind| self.foreground_signal_path(kind).is_file())
+            .collect()
+    }
+
+    fn foreground_signal_path(&self, kind: ForegroundSignalKind) -> PathBuf {
+        self.config
+            .store_root
+            .join("foreground-signals")
+            .join(format!("{}.active", kind.file_stem()))
     }
 
     /// Activate a bake product for `scene_id`, refusing any revision that does not match both

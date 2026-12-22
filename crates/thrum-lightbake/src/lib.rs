@@ -8,10 +8,14 @@ mod atomic;
 mod coverage;
 mod eligibility;
 mod error;
+mod geometry;
 mod job;
+mod lightmap;
+mod preview;
 mod process;
 mod room;
 mod snapshot;
+mod transport;
 mod worker;
 
 pub use coverage::{
@@ -23,10 +27,21 @@ pub use eligibility::{
     SceneLightingDecl, SourceKind, TermSeparation, TransportPathDecl, evaluate_eligibility,
 };
 pub use error::BakeError;
-pub use job::{
-    BakeConfig, BakeProductRecord, BakeRequest, BakeService, FailureReason, JobRef, JobState,
-    JobStatus, JobSummary, SceneQueueState, WorkerMode,
+pub use geometry::{
+    BAKE_SCENE_SCHEMA_VERSION, BakeInstanceSpec, BakeLampKind, BakeLampSpec, BakeMaterial,
+    BakeMeshSource, BakeMeshSpec, BakeSceneSpec, HitFace, LightmapBakeSettings, MeshBlas, Ray,
+    SnapshotGeometry, SnapshotHit, SnapshotInstance, TraceScratch,
 };
+pub use job::{
+    BakeConfig, BakeProductRecord, BakeRequest, BakeService, FailureReason, ForegroundSignalKind,
+    JobRef, JobState, JobStatus, JobSummary, SceneQueueState, WorkerMode,
+};
+pub use lightmap::{
+    BakedAtlas, BakedAtlasDesc, BakedMipLevel, LIGHTMAP_PRODUCT_MAGIC,
+    LIGHTMAP_PRODUCT_SCHEMA_VERSION, LightmapBakeSession, LightmapProduct, LightmapProductMeta,
+    build_chart_isolated_mip_chain, denoise_atlas_chart_isolated,
+};
+pub use preview::{PreviewBakeRunMetrics, Wp3PreviewReport, run_wp3_preview_suite};
 pub use process::ExitOutcome;
 pub use room::{
     LampContribution, REFERENCE_ROOM_SCHEMA_VERSION, REFERENCE_ROOM_SOLVER_VERSION,
@@ -35,4 +50,8 @@ pub use room::{
     generate_reference_dataset,
 };
 pub use snapshot::{CapturedSnapshot, SceneInput, SnapshotManifest};
+pub use transport::{
+    PointSampleResult, SH_A0, SH_A1, SH_Y0, SH_Y1, SampleRng, ShL1, SnapshotLightSources,
+    SourceContribution, trace_surface_point,
+};
 pub use worker::{directory_bytes, run_job_dir, supervise_job_dir};

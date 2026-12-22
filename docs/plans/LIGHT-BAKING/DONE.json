@@ -103,7 +103,7 @@
     {
       "id": "WP3",
       "name": "A coloured corner and a glowing panel are baked into directional lightmaps without seams or leaks",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "CONTENT-LOOP:WP26"
       ],
@@ -114,8 +114,8 @@
           "statement": "The worker traces the snapshot even where the camera sees nothing. For two transformed instances of one mesh with different materials, a known hit on each resolves the correct instance, triangle, face, world position, normal, material and original material UV. A fixed blocker outside the view and without a chart cuts the segment from a receiver to the panel. Moving it beyond the panel restores visibility. Missing blocker geometry fails the job without publishing a product. Guard: CPU intersection and visibility cases.",
           "check": "cargo nextest run --locked --offline -p thrum-lightbake --test it -E 'test(/^snapshot_geometry::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP3/wp3-1-snapshot-geometry-tests.txt",
           "verdict": "",
           "review": ""
         },
@@ -125,8 +125,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-lightbake --test it -E 'test(/^transport::/)' --no-tests=fail",
           "ask": "Trace one sample from the sheltered receiver through the coloured wall to the panel. Does the worker use snapshot visibility and the wall's diffuse response, count emission once even when a continuation ray hits the panel, and leave the receiver's material response to LIGHTING? Check that no live shaded hit or indirect gather enters this path.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP3/wp3-2-transport-trace.md",
           "verdict": "",
           "review": ""
         },
@@ -135,8 +135,8 @@
           "statement": "An explicit bake stores directional irradiance as low-order spherical harmonics in the requested lightmap layout. Decode the published product for two instances of the same mesh facing different illumination. Each reads its own region. At a side-lit texel, tilting the shading normal toward the light gives more light than tilting it away. Denoising reduces variation on a noisy, uniformly lit patch. Changing only the input values of an adjacent chart leaves the patch unchanged through denoising and the usable mip levels. For a fixed lamp with safe direct light, the baked product and its coverage record contain direct and bounced diffuse light. The hybrid pair contains only the bounce. Changing the sample count changes the work done and the lighting revision. A different layout also invalidates the old product. Guard: CPU tests of the worker's product with CONTENT-LOOP's layout.",
           "check": "cargo nextest run --locked --offline -p thrum-lightbake --test it -E 'test(/^lightmap::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP3/wp3-3-lightmap-tests.txt",
           "verdict": "",
           "review": ""
         },
@@ -146,8 +146,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-lightbake --test it -E 'test(/^lightmap_job::/)' --no-tests=fail",
           "ask": "Across tracing chunks, does the worker reuse the snapshot's per-mesh and instance hierarchies and scratch, and can it yield or cancel without a foreground caller waiting for the solve?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP3/wp3-4-worker-reuse-trace.md",
           "verdict": "",
           "review": ""
         },
@@ -156,8 +156,8 @@
           "statement": "The panel lights the corner without visible seams, leaks or lost contact detail on repeated builds. Record: offline CPU previews sampled from independent fresh products at the chosen sample count, alongside the same scene lit directly from the snapshot without a lightmap and a higher-sample diagnostic. Match views, scene time and exposure. Include sample counts, elapsed bake time under the observed load, peak scratch use and product bytes for the runs.",
           "inspect": "With the Sun down, view the room at player height, then follow a short sequence past the corner. Compare the builds side by side and inspect native-size crops across a chart join on a continuous surface, the foot of a prop and both sides of a sealed partition. 1. Does the whole room read as a convincingly panel-lit game interior at the shipped-game bar? 2. Does colour from the wall fall off smoothly across the sheltered floor, with the contact shadow still distinct? 3. Is the chart join invisible, with no streak of light on the dark side of the partition? 4. Does normal detail stay legible as the panel leaves the view, with the tint anchored to the room? 5. Do both builds keep that appearance without visible changes in grain, blotches or brightness?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP3/wp3-5-preview-report.md",
           "verdict": "",
           "review": ""
         }

@@ -143,12 +143,19 @@ pub(crate) fn capture_snapshot(
     })
 }
 
+/// Verified immutable snapshot contents loaded by the worker.
+pub(crate) struct VerifiedSnapshot {
+    pub(crate) read_digest: ContentHash,
+    pub(crate) metadata_bytes: Vec<u8>,
+    pub(crate) files: BTreeMap<String, Vec<u8>>,
+}
+
 /// Read every blob named by `manifest` from `store_root/snapshots/blobs/`, verify its content
-/// hash, and return a deterministic digest of the bytes read.
+/// hash, and return a deterministic digest of the bytes read along with the verified payloads.
 pub(crate) fn read_and_verify_snapshot(
     store_root: &Path,
     manifest: &SnapshotManifest,
-) -> Result<(ContentHash, BTreeMap<String, Vec<u8>>), BakeError> {
+) -> Result<VerifiedSnapshot, BakeError> {
     let blobs_dir = store_root.join("snapshots").join("blobs");
     let mut read_hasher = blake3::Hasher::new();
     read_hasher.update(b"thrum-lightbake-read-v1\0");
@@ -178,10 +185,11 @@ pub(crate) fn read_and_verify_snapshot(
         contents.insert(logical_path.clone(), bytes);
     }
 
-    Ok((
-        ContentHash::from_bytes(*read_hasher.finalize().as_bytes()),
-        contents,
-    ))
+    Ok(VerifiedSnapshot {
+        read_digest: ContentHash::from_bytes(*read_hasher.finalize().as_bytes()),
+        metadata_bytes: meta_bytes,
+        files: contents,
+    })
 }
 
 /// Validate that a scene or job identifier is safe as a single directory name.

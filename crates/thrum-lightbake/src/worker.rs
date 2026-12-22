@@ -10,10 +10,12 @@ use thrum_asset::ContentHash;
 
 use crate::BakeError;
 use crate::atomic::{now_ms, read_json, read_json_optional, write_atomic, write_json_atomic};
+use crate::geometry::BakeSceneSpec;
 use crate::job::{
-    BakeProductRecord, FailureReason, JobSpec, JobState, JobSummary, PublishedPointer,
-    SceneQueueState, StatusFile, WorkerMode,
+    BakeProductRecord, FailureReason, ForegroundSignalKind, JobSpec, JobState, JobSummary,
+    PublishedPointer, SceneQueueState, StatusFile, WorkerMode,
 };
+use crate::lightmap::LightmapBakeSession;
 use crate::process::{
     exit_outcome_from_std, ignore_sigterm_in_current_process, lower_current_process_priority,
     send_kill, send_terminate,
@@ -119,6 +121,7 @@ fn run_supervised_child(
         last_heartbeat_ms: now_ms(),
         chunks_completed: 0,
         scratch_bytes_peak: 0,
+        paused_for_foreground: false,
         failure_reason: None,
         published_product_hash: None,
     });
@@ -151,6 +154,7 @@ fn mark_terminal_cancelled(spec: &JobSpec, status_path: &Path) {
             last_heartbeat_ms: now_ms(),
             chunks_completed: 0,
             scratch_bytes_peak: 0,
+            paused_for_foreground: false,
             failure_reason: None,
             published_product_hash: None,
         });
@@ -233,6 +237,7 @@ pub fn run_job_dir(job_dir: &Path) -> Result<(), BakeError> {
         last_heartbeat_ms: now_ms(),
         chunks_completed: 0,
         scratch_bytes_peak: 0,
+        paused_for_foreground: false,
         failure_reason: None,
         published_product_hash: None,
     };
@@ -324,7 +329,7 @@ fn execute_mode(
                 status.last_heartbeat_ms = now_ms();
                 write_json_atomic(status_path, status)?;
             }
-            finish_and_publish(job_dir, spec, status, status_path)
+            finish_and_publish(job_dir, spec, status, status_path, None)
         }
         WorkerMode::WaitForGate {
             gate_file,
@@ -349,7 +354,7 @@ fn execute_mode(
                 status.last_heartbeat_ms = now_ms();
                 write_json_atomic(status_path, status)?;
             }
-            finish_and_publish(job_dir, spec, status, status_path)
+            finish_and_publish(job_dir, spec, status, status_path, None)
         }
         WorkerMode::Complete {
             delay_ms,
@@ -376,9 +381,154 @@ fn execute_mode(
                 status.last_heartbeat_ms = now_ms();
                 write_json_atomic(status_path, status)?;
             }
-            finish_and_publish(job_dir, spec, status, status_path)
+            finish_and_publish(job_dir, spec, status, status_path, None)
+        }
+        WorkerMode::BakeLightmap {
+            chunk_texels,
+            chunk_delay_ms,
+        } => execute_bake_lightmap(
+            job_dir,
+            spec,
+            status,
+            status_path,
+            *chunk_texels,
+            *chunk_delay_ms,
+        ),
+    }
+}
+
+fn execute_bake_lightmap(
+    job_dir: &Path,
+    spec: &JobSpec,
+    status: &mut StatusFile,
+    status_path: &Path,
+    chunk_texels: u32,
+    chunk_delay_ms: u64,
+) -> Result<(), BakeError> {
+    let manifest: SnapshotManifest = read_json(&spec.snapshot_manifest)?;
+    let verified = read_and_verify_snapshot(&spec.store_root, &manifest)?;
+    let scene_spec = BakeSceneSpec::from_metadata_bytes(&verified.metadata_bytes)?;
+    let rev_hash = ContentHash::from_hex(&spec.lighting_revision)
+        .ok_or(BakeError::InvalidInput("malformed job lighting revision"))?;
+
+    // Build per-mesh BLASes, instance TLAS, light sources, coverage record, and reusable
+    // traversal scratch ONCE per snapshot and reuse them across every chunk.
+    let mut session = LightmapBakeSession::prepare(&scene_spec, &verified.files, rev_hash)?;
+    let mut scratch = ScratchBudget::new(&spec.scratch_dir, spec.scratch_allowance_bytes)?;
+    let step = chunk_texels.max(1) as usize;
+
+    while !session.is_complete() {
+        if is_cancelled(job_dir) {
+            status.state = JobState::Cancelled;
+            status.paused_for_foreground = false;
+            status.last_heartbeat_ms = now_ms();
+            write_json_atomic(status_path, status)?;
+            return Ok(());
+        }
+        if is_superseded(spec)? {
+            status.state = JobState::Superseded;
+            status.paused_for_foreground = false;
+            status.last_heartbeat_ms = now_ms();
+            write_json_atomic(status_path, status)?;
+            return Ok(());
+        }
+
+        // Yield at chunk boundaries whenever any foreground signal is active.
+        while any_foreground_signal_active(&spec.store_root) {
+            if is_cancelled(job_dir) {
+                status.state = JobState::Cancelled;
+                status.paused_for_foreground = false;
+                status.last_heartbeat_ms = now_ms();
+                write_json_atomic(status_path, status)?;
+                return Ok(());
+            }
+            if !status.paused_for_foreground {
+                status.paused_for_foreground = true;
+                status.last_heartbeat_ms = now_ms();
+                write_json_atomic(status_path, status)?;
+            }
+            thread::sleep(Duration::from_millis(15));
+        }
+
+        if status.paused_for_foreground {
+            status.paused_for_foreground = false;
+        }
+
+        // Re-check supersession after resuming from a foreground pause before tracing more work.
+        if is_superseded(spec)? {
+            status.state = JobState::Superseded;
+            status.paused_for_foreground = false;
+            status.last_heartbeat_ms = now_ms();
+            write_json_atomic(status_path, status)?;
+            return Ok(());
+        }
+
+        let traced = session.trace_chunk(step);
+        if traced == 0 {
+            break;
+        }
+
+        let progress_payload = format!(
+            "{{\"completed_texels\":{},\"total_texels\":{},\"rays_traced\":{}}}\n",
+            session.completed_texels(),
+            session.total_texels(),
+            session.rays_traced(),
+        );
+        scratch.overwrite_file("chunk-progress.json", progress_payload.as_bytes())?;
+
+        status.chunks_completed += 1;
+        status.scratch_bytes_peak = status.scratch_bytes_peak.max(scratch.used_bytes());
+        status.last_heartbeat_ms = now_ms();
+        write_json_atomic(status_path, status)?;
+
+        if chunk_delay_ms > 0 {
+            thread::sleep(Duration::from_millis(chunk_delay_ms));
         }
     }
+
+    // Final yield/cancel/supersede check before denoising and atomic publication.
+    while any_foreground_signal_active(&spec.store_root) {
+        if is_cancelled(job_dir) {
+            status.state = JobState::Cancelled;
+            status.paused_for_foreground = false;
+            status.last_heartbeat_ms = now_ms();
+            write_json_atomic(status_path, status)?;
+            return Ok(());
+        }
+        if !status.paused_for_foreground {
+            status.paused_for_foreground = true;
+            status.last_heartbeat_ms = now_ms();
+            write_json_atomic(status_path, status)?;
+        }
+        thread::sleep(Duration::from_millis(15));
+    }
+    status.paused_for_foreground = false;
+
+    if is_cancelled(job_dir) {
+        status.state = JobState::Cancelled;
+        status.last_heartbeat_ms = now_ms();
+        write_json_atomic(status_path, status)?;
+        return Ok(());
+    }
+    if is_superseded(spec)? {
+        status.state = JobState::Superseded;
+        status.last_heartbeat_ms = now_ms();
+        write_json_atomic(status_path, status)?;
+        return Ok(());
+    }
+
+    let product = session.finish();
+    let product_bytes = product.to_bytes()?;
+    scratch.overwrite_file("staged-lightmap.bin", &product_bytes)?;
+    status.scratch_bytes_peak = status.scratch_bytes_peak.max(scratch.used_bytes());
+    finish_and_publish(job_dir, spec, status, status_path, Some(&product_bytes))
+}
+
+fn any_foreground_signal_active(store_root: &Path) -> bool {
+    let dir = store_root.join("foreground-signals");
+    ForegroundSignalKind::ALL
+        .iter()
+        .any(|kind| dir.join(format!("{}.active", kind.file_stem())).is_file())
 }
 
 fn finish_and_publish(
@@ -386,6 +536,7 @@ fn finish_and_publish(
     spec: &JobSpec,
     status: &mut StatusFile,
     status_path: &Path,
+    lightmap_bytes: Option<&[u8]>,
 ) -> Result<(), BakeError> {
     if is_cancelled(job_dir) {
         status.state = JobState::Cancelled;
@@ -395,7 +546,7 @@ fn finish_and_publish(
     }
 
     let manifest: SnapshotManifest = read_json(&spec.snapshot_manifest)?;
-    let (read_digest, _) = read_and_verify_snapshot(&spec.store_root, &manifest)?;
+    let verified = read_and_verify_snapshot(&spec.store_root, &manifest)?;
 
     if is_superseded(spec)? {
         status.state = JobState::Superseded;
@@ -404,24 +555,37 @@ fn finish_and_publish(
         return Ok(());
     }
 
+    let tmp_dir = spec.store_root.join("products").join("tmp");
+    fs::create_dir_all(&tmp_dir).map_err(|source| BakeError::io(&tmp_dir, source))?;
+    let by_rev_dir = spec.store_root.join("products").join("by-revision");
+    fs::create_dir_all(&by_rev_dir).map_err(|source| BakeError::io(&by_rev_dir, source))?;
+
+    let lightmap_filename = lightmap_bytes.map(|_| format!("{}.lightmap", spec.lighting_revision));
+    let mut staged_lightmap_tmp: Option<PathBuf> = None;
+    if let (Some(bytes), Some(filename)) = (lightmap_bytes, lightmap_filename.as_ref()) {
+        let lm_tmp = tmp_dir.join(format!(
+            "{}-{}.lightmap.tmp",
+            spec.job_id,
+            std::process::id()
+        ));
+        fs::write(&lm_tmp, bytes).map_err(|source| BakeError::io(&lm_tmp, source))?;
+        let _ = filename;
+        staged_lightmap_tmp = Some(lm_tmp);
+    }
+
     let published_at_ms = now_ms();
     let product = BakeProductRecord {
         scene_id: spec.scene_id.clone(),
         job_id: spec.job_id.clone(),
         lighting_revision: spec.lighting_revision.clone(),
-        snapshot_read_digest: read_digest.to_hex(),
+        snapshot_read_digest: verified.read_digest.to_hex(),
         snapshot_file_hashes: manifest.files,
         chunks_completed: status.chunks_completed,
         published_at_ms,
+        lightmap_product_file: lightmap_filename.clone(),
     };
     let product_bytes = serde_json::to_vec_pretty(&product)?;
     let product_hash = ContentHash::of(&product_bytes).to_hex();
-
-    // Stage into products/tmp and atomically rename into products/by-revision/<rev>.bake.
-    let tmp_dir = spec.store_root.join("products").join("tmp");
-    fs::create_dir_all(&tmp_dir).map_err(|source| BakeError::io(&tmp_dir, source))?;
-    let by_rev_dir = spec.store_root.join("products").join("by-revision");
-    fs::create_dir_all(&by_rev_dir).map_err(|source| BakeError::io(&by_rev_dir, source))?;
 
     let tmp_path = tmp_dir.join(format!("{}-{}.bake.tmp", spec.job_id, std::process::id()));
     let final_path = by_rev_dir.join(format!("{}.bake", spec.lighting_revision));
@@ -430,6 +594,9 @@ fn finish_and_publish(
     // Re-check supersession and cancellation right before atomic publication.
     if is_cancelled(job_dir) {
         drop(fs::remove_file(&tmp_path));
+        if let Some(lm_tmp) = staged_lightmap_tmp {
+            drop(fs::remove_file(&lm_tmp));
+        }
         status.state = JobState::Cancelled;
         status.last_heartbeat_ms = now_ms();
         write_json_atomic(status_path, status)?;
@@ -437,12 +604,20 @@ fn finish_and_publish(
     }
     if is_superseded(spec)? {
         drop(fs::remove_file(&tmp_path));
+        if let Some(lm_tmp) = staged_lightmap_tmp {
+            drop(fs::remove_file(&lm_tmp));
+        }
         status.state = JobState::Superseded;
         status.last_heartbeat_ms = now_ms();
         write_json_atomic(status_path, status)?;
         return Ok(());
     }
 
+    // Rename the binary lightmap payload into place BEFORE exposing `<rev>.bake` and `published.json`.
+    if let (Some(lm_tmp), Some(filename)) = (staged_lightmap_tmp, lightmap_filename) {
+        let lm_final = by_rev_dir.join(filename);
+        fs::rename(&lm_tmp, &lm_final).map_err(|source| BakeError::io(&lm_final, source))?;
+    }
     fs::rename(&tmp_path, &final_path).map_err(|source| BakeError::io(&final_path, source))?;
 
     let pointer = PublishedPointer {
@@ -514,6 +689,25 @@ impl ScratchBudget {
             });
         }
         let path = self.dir.join(name);
+        fs::write(&path, bytes).map_err(|source| BakeError::io(&path, source))?;
+        self.used_bytes = attempted;
+        Ok(())
+    }
+
+    fn overwrite_file(&mut self, name: &str, bytes: &[u8]) -> Result<(), BakeError> {
+        let path = self.dir.join(name);
+        let prev_len = fs::metadata(&path).map_or(0, |m| m.len());
+        let new_len = bytes.len() as u64;
+        let attempted = self
+            .used_bytes
+            .saturating_sub(prev_len)
+            .saturating_add(new_len);
+        if attempted > self.allowance_bytes {
+            return Err(BakeError::ScratchAllowanceExceeded {
+                allowance_bytes: self.allowance_bytes,
+                attempted_bytes: attempted,
+            });
+        }
         fs::write(&path, bytes).map_err(|source| BakeError::io(&path, source))?;
         self.used_bytes = attempted;
         Ok(())
