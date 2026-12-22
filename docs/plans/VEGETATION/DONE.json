@@ -489,7 +489,7 @@
     {
       "id": "WP5",
       "name": "A forest view that has not changed costs no work for each plant",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "A held view does no per-plant staging once history settles. A walk visits local candidates and required casters while retaining off-trail detail. Ordered submissions match exhaustive selection.",
       "items": [

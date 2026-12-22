@@ -335,6 +335,32 @@
         "by": "plan",
         "task": "Two additions from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round on",
         "at": "2026-12-14T05:34:28Z"
+      },
+      "ready_for_review": {
+        "commit": "a8e62b3e6767e13bd55832e36fc28c2a020d8ae1",
+        "checked": "b18f3ad008aad371608f3e3f5c94d2c9bc7f3c9f",
+        "at": "2026-12-22T06:36:01Z",
+        "reused": [
+          "WP5.1",
+          "WP5.3"
+        ],
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 110946298,
+          "output": 521173,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 110946298,
+          "output": 521173,
+          "turns": 2
+        }
       }
     },
     "WP6": {
