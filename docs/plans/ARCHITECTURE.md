@@ -862,27 +862,32 @@ gives the reasons.
     `portable::fit_receiver` and `portable::draw_shader` across `rain`, `standing_film` (including the
     non-gather `ShaderOptics::Film` path) and `lens_buffers.is_none()` (alongside `EnvironmentProducts` lending
     `ChartBindings::Storage` under uniform pressure), folds `RainSurface` into `Rain::canopy` rows or an
-    existing water buffer so `rain` adds zero separate fragment buffers (keeping worst-case connected
+    existing water buffer so `rain` adds zero separate fragment buffers (with near-field coupled water rings
+    using two extra array layers of `cascades` and window rows in `Rain::canopy`, keeping worst-case connected
     `CLOUDS` + `hollows` + `rain` + `interaction` + `foam` + `lens_history` + `scene_mirror` within `<= 20`
     total fragment buffers: `<= 12` uniforms and `<= 8` storage), and keeps `standing film` on its dedicated
     `standing film field` bind group even when `foam` whitewater is active so `WET_GROUND_BINDING` stays out of
-    `water field`. `RainBands` accepts spatial and slanted-shelter gain (recording prescribed-lake and sea
-    receipts in C09's `external-reservoir` account), and a stateless `after_opaque` pass draws world- or
-    receiver-anchored surface drop splashes and falling drips lit by `ATMOSPHERE` and thinned by a quality knob
-    (`Off` to `Ultra`) without `PARTICLES` WP1.
+    `water field`. Near the viewer, one stateless impact-anchored drop schedule couples trackable falling
+    streaks, `after_opaque` surface splashes and near-field `cascades` water rings drop by drop (including
+    first and last drops at a wind-moving shelter edge), handing over smoothly across distance and above a
+    trackable rate ceiling to rate-matched streaks and spatial/slanted periodic `RainBands` (recording
+    prescribed-lake and sea receipts in C09's `external-reservoir` account), lit by `ATMOSPHERE` and thinned by
+    a quality knob (`Off` to `Ultra`) without `PARTICLES` WP1.
 11. **Moving rigid receivers and boat decks** (`PUDDLES` WP11; `thrum-rain-model`, `thrum-water`,
     `thrum-render` and `examples/water`). A moving rigid craft steps a body-local 2.5D shelter grid and
     deck wetness slice on the world tick using relative drop velocity `v_rel = v_drop - v_body_at(q)`, shades
-    both custom craft draws (`examples/water`'s launches) and cooked entity draws from `wetness_field`, anchors
-    deck splashes in body-local space, and projects a wind-slanted rain shadow onto the water body's
-    `RainBands` and splashes beneath it. All open `WATERS` and `RIVERS` work packages and items stay untouched.
+    both custom craft draws (`examples/water`'s launches) and cooked entity draws from `wetness_field`, carries
+    `WP10`'s coupled near-field drop events into body-local coordinates for deck/cabin streaks and plank-locked
+    splashes (including first and last drops along the turning cabin lee), and projects a wind-slanted rain
+    shadow (with moving-hull interception on near-field lake drops) onto the water body's `RainBands` and
+    splashes beneath it. All open `WATERS` and `RIVERS` work packages and items stay untouched.
 12. **Kinematic overland slope runoff and canopy/eave post-shower drips** (`PUDDLES` WP12 and WP13;
     `thrum-rain-model` and `thrum-water`). `Tree` and `RainState` gain optional topological downslope routing
     with finite Manning travel speed (`h_runoff >= 0`) driving advected drainage-concentrated `wet_film`
     threads into receiving hollows on arrival (`WP12`), and optional conserving crown/eave interception
-    reservoirs `C(x, z)` that continue delivering sub-canopy `q_drip`, falling drip glints, splashes and pool
-    rings after open-air rain ends (`WP13`). Static cooked crown and roof triangles are read without touching
-    `VEGETATION` WP5 or `COOKED-DRAW` WP6.
+    reservoirs `C(x, z)` whose post-shower `q_drip` drives coupled gravity-accelerating drips ending where and
+    when their ground splashes and pool rings begin after open-air rain ends (`WP13`). Static cooked crown and
+    roof triangles are read without touching `VEGETATION` WP5 or `COOKED-DRAW` WP6.
 13. **Walker sole moisture and evolving wet footfalls** (`PUDDLES` WP14; `thrum-rain-model`, `thrum-water`,
     `thrum-render`, `thrum-asset-gpu` and `examples/water`). `thrum-rain-model` steps left/right walker sole
     moisture and a bounded world- or moving-receiver-anchored ring of `FootfallRecord`s under the receiving
