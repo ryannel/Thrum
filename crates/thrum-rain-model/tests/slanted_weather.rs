@@ -40,7 +40,7 @@ fn grid(shelters: &[Shelter], edge: f64) -> ShelterGrid {
     .expect("valid shelter geometry")
 }
 
-fn frame() -> FrontFrame {
+fn frame() -> (FrontFrame, State) {
     let air = Sounding {
         temperature: 25.0,
         dew_point: 19.0,
@@ -67,15 +67,22 @@ fn frame() -> FrontFrame {
     .expect("weather controls")
     .with_initial_time(1450.0)
     .expect("weather age");
-    Front::new(31, air, pool)
+    let frame = Front::new(31, air, pool)
         .expect("convective front")
-        .frame(&weather)
+        .frame(&weather);
+    (frame, weather)
 }
 
 #[test]
 fn the_front_supplies_world_rate_and_shear_or_typed_absence() {
-    let weather = frame();
-    let source = RainSource::Front(Some(&weather));
+    let (weather, state) = frame();
+    let source = RainSource::Front(Some((&weather, &state)));
+    let mut next = state.clone();
+    next.step(1, 1.0 / 60.0).expect("advance the weather");
+    assert_eq!(
+        RainSource::Front(Some((&weather, &next))).sample([0.0; 3], 1),
+        PrecipitationSample::Stale
+    );
     let [ox, oy, oz] = weather.origin();
     let mut wet = 0;
     for p in weather

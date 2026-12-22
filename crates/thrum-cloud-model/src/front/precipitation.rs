@@ -40,8 +40,16 @@ impl FrontFrame {
     /// The convective front supports all finite points. Outside a shaft the
     /// valid flux is zero. The terminal speed runs on the world clock even
     /// when a game accelerates cloud evolution.
-    pub fn precipitation(&self, world: [f64; 3], tick: u64) -> PrecipitationSample {
-        if tick != self.tick {
+    pub fn precipitation(
+        &self,
+        world: [f64; 3],
+        state: &crate::State,
+        tick: u64,
+    ) -> PrecipitationSample {
+        if tick != state.tick()
+            || self.weather_time.to_bits() != state.time().to_bits()
+            || self.wind.map(f64::to_bits) != state.parameters().wind.map(f64::to_bits)
+        {
             return PrecipitationSample::Stale;
         }
         let Ok([_, _, rain]) = self.concentrations(world) else {

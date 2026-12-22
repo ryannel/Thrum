@@ -1,5 +1,5 @@
 use crate::{Precipitation, PrecipitationSample};
-use thrum_cloud_model::FrontFrame;
+use thrum_cloud_model::{FrontFrame, State};
 
 /// Incident liquid precipitation over one world tick. Both sources use
 /// identical physical units. Sampling never advances the provider.
@@ -8,7 +8,7 @@ pub enum RainSource<'a> {
     /// Constant over the supplied region.
     Authored(Precipitation),
     /// Committed front for the interval. A missed publication stays missing.
-    Front(Option<&'a FrontFrame>),
+    Front(Option<(&'a FrontFrame, &'a State)>),
 }
 
 impl RainSource<'_> {
@@ -19,7 +19,7 @@ impl RainSource<'_> {
         }
         match self {
             Self::Front(None) => PrecipitationSample::Unavailable,
-            Self::Front(Some(frame)) => frame.precipitation(point, tick),
+            Self::Front(Some((frame, state))) => frame.precipitation(point, state, tick),
             Self::Authored(value)
                 if value.flux.is_finite()
                     && value.flux >= 0.0

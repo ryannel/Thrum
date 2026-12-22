@@ -177,7 +177,9 @@ pub struct Parcel {
 /// storage when sampling repeatedly. No reference is kept to a mutable world.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrontFrame {
-    tick: u64,
+    // A seek and a continuous run can reach the same field on different
+    // simulation ticks. The publication cursor belongs to State.
+    weather_time: f64,
     wind: [f64; 2],
     advance: f64,
     freezing: [f64; 3],
@@ -485,7 +487,7 @@ impl Front {
     /// The geometry and concentrations implied by the committed weather.
     pub fn frame(&self, state: &State) -> FrontFrame {
         let mut frame = FrontFrame {
-            tick: state.tick(),
+            weather_time: state.time(),
             wind: state.parameters().wind,
             advance: self.speed,
             freezing: [0.; 3],
@@ -512,7 +514,7 @@ impl Front {
             z + dz + nz * self.speed * time,
         ];
         frame.normal = self.normal;
-        frame.tick = state.tick();
+        frame.weather_time = time;
         frame.wind = state.parameters().wind;
         frame.advance = self.speed;
         frame.freezing = if self.has_cold_pool() {
