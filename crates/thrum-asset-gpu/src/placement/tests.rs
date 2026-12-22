@@ -293,3 +293,259 @@ fn single_level_lod_surfaces_validate_on_every_indexed_path_and_bad_levels_still
         Some(PlacementFault::InvalidLevels)
     );
 }
+
+struct InMemoryFetch {
+    head: thrum_asset::ProductBytes,
+    manifest_url: String,
+    manifest: thrum_asset::ProductBytes,
+}
+
+impl thrum_asset::Fetch for InMemoryFetch {
+    fn get(
+        &self,
+        url: &str,
+    ) -> impl Future<Output = Result<thrum_asset::FetchReply, thrum_asset::AssetError>> + use<>
+    {
+        let body = if url.ends_with("/head") {
+            Some(self.head.clone())
+        } else if url == self.manifest_url {
+            Some(self.manifest.clone())
+        } else {
+            None
+        };
+        std::future::ready(Ok(match body {
+            Some(body) => thrum_asset::FetchReply { status: 200, body },
+            None => thrum_asset::FetchReply {
+                status: 404,
+                body: thrum_asset::ProductBytes::copy_from(&[]),
+            },
+        }))
+    }
+}
+
+fn in_memory_remote_feed() -> crate::RemoteFeed {
+    use thrum_asset::layout::{
+        CONTAINER_FORMAT, ContainerHeader, MANIFEST_MAGIC, ManifestMeta, ManifestRecord,
+        SECTION_ALIGN, Section, manifest_tag,
+    };
+    use thrum_asset::{ContentHash, DevClient, Head, ProductBytes};
+
+    let meta = ManifestMeta {
+        generation: 1,
+        entry_count: 0,
+        reserved: [0; 13],
+    };
+    let sections: [([u8; 4], usize, &[u8]); 3] = [
+        (
+            manifest_tag::META,
+            size_of::<ManifestMeta>(),
+            bytemuck::bytes_of(&meta),
+        ),
+        (manifest_tag::ENTRIES, size_of::<ManifestRecord>(), &[]),
+        (manifest_tag::STRINGS, 1, &[]),
+    ];
+    let table_end = size_of::<ContainerHeader>() + sections.len() * size_of::<Section>();
+    let mut manifest_bytes = vec![0; table_end];
+    let mut table = Vec::with_capacity(sections.len());
+    for (tag, element_size, payload) in sections {
+        manifest_bytes.resize(manifest_bytes.len().next_multiple_of(SECTION_ALIGN), 0);
+        table.push(Section {
+            tag,
+            element_size: u32::try_from(element_size).expect("section element size"),
+            offset: manifest_bytes.len() as u64,
+            count: (payload.len() / element_size) as u64,
+            reserved: 0,
+        });
+        manifest_bytes.extend_from_slice(payload);
+    }
+    let header = ContainerHeader {
+        magic: MANIFEST_MAGIC,
+        format: CONTAINER_FORMAT,
+        section_count: 3,
+        total_len: manifest_bytes.len() as u64,
+        reserved: [0; 5],
+    };
+    manifest_bytes[..size_of::<ContainerHeader>()].copy_from_slice(bytemuck::bytes_of(&header));
+    manifest_bytes[size_of::<ContainerHeader>()..table_end]
+        .copy_from_slice(bytemuck::cast_slice(&table));
+
+    let manifest_hash = ContentHash::of(&manifest_bytes);
+    let head = Head {
+        epoch: 1,
+        generation: 1,
+        manifest: manifest_hash,
+    };
+
+    let base = "https://in-memory.test";
+    let fetch = InMemoryFetch {
+        head: ProductBytes::copy_from(&head.encode()),
+        manifest_url: format!("{base}/cas/{}", manifest_hash.to_hex()),
+        manifest: ProductBytes::copy_from(&manifest_bytes),
+    };
+    let mut client = DevClient::new(fetch, base).expect("in-memory client");
+    let generation = pollster::block_on(client.poll())
+        .expect("in-memory poll")
+        .expect("in-memory generation");
+    crate::RemoteFeed::new(generation)
+}
+
+fn sample_batch(cutout: bool, id: u64) -> crate::FoliageBatch {
+    crate::FoliageBatch {
+        wind_mask: "textures/wind_mask".into(),
+        wind: [1.5, 0.0],
+        cutout,
+        instances: vec![crate::FoliageInstance {
+            id,
+            root: [2.0, 0.0, -1.0],
+            scale: 1.0,
+            yaw_degrees: 15.0,
+        }],
+    }
+}
+
+fn sample_stump_band() -> crate::FoliageDetailBand {
+    crate::FoliageDetailBand {
+        min_proj_px: 12.0,
+        max_proj_px: 64.0,
+        hysteresis_px: 4.0,
+        crown_height_m: 1.5,
+        crown_pivot_y_m: 0.75,
+    }
+}
+
+fn both_sources() -> [(&'static str, crate::CookedSource); 2] {
+    [
+        (
+            "mapped",
+            crate::CookedSource::Store(std::path::PathBuf::from("nonexistent-store")),
+        ),
+        (
+            "fetched",
+            crate::CookedSource::Remote(in_memory_remote_feed()),
+        ),
+    ]
+}
+
+#[test]
+fn foliage_detail_binding_refuses_batch_modes_strengths_and_setter_orders() {
+    let shared_detail = "textures/shared_strata";
+    let batch_only_detail = "textures/batch_only_normal";
+    let rigid = || {
+        MeshPlacement::new("meshes/cliff", "textures/cliff_albedo")
+            .detail_normal(shared_detail)
+            .detail_relief(1.5, 0.8)
+    };
+
+    let cases = [
+        ("meshes/stone", false, false, 10_u64),
+        ("meshes/stump_reduced", false, true, 11_u64),
+        ("meshes/fern", true, false, 12_u64),
+    ];
+
+    for (source_label, source) in both_sources() {
+        for (mesh, cutout, banded, id) in cases {
+            let expected_mode = if cutout { "cutout" } else { "solid" };
+            for detail_name in [shared_detail, batch_only_detail] {
+                for strength in [0.75_f32, 0.0_f32] {
+                    for detail_first in [true, false] {
+                        let base = MeshPlacement::new(mesh, "textures/albedo");
+                        let batch = sample_batch(cutout, id);
+                        let offending = if detail_first {
+                            let placed = base
+                                .detail_normal(detail_name)
+                                .detail_relief(1.0, strength)
+                                .foliage(batch);
+                            if banded {
+                                placed.foliage_detail(sample_stump_band())
+                            } else {
+                                placed
+                            }
+                        } else {
+                            let placed = base.foliage(batch);
+                            let placed = if banded {
+                                placed.foliage_detail(sample_stump_band())
+                            } else {
+                                placed
+                            };
+                            placed
+                                .detail_normal(detail_name)
+                                .detail_relief(1.0, strength)
+                        };
+
+                        let config =
+                            crate::CookedConfig::new(source.clone(), vec![rigid(), offending]);
+                        let error = crate::CookedAssets::new(config).err().unwrap_or_else(|| {
+                            panic!(
+                                "expected refusal for {source_label} {mesh} cutout={cutout} \
+                                 banded={banded} detail={detail_name} strength={strength} \
+                                 detail_first={detail_first}"
+                            )
+                        });
+                        assert_eq!(error.index, 1);
+                        assert_eq!(error.mesh, mesh);
+                        assert_eq!(
+                            error.fault,
+                            PlacementFault::FoliageDetailNormal {
+                                cutout,
+                                texture: detail_name.into(),
+                            }
+                        );
+                        let message = error.to_string();
+                        assert!(message.contains("mesh placement 1"), "{message}");
+                        assert!(message.contains(mesh), "{message}");
+                        assert!(message.contains(expected_mode), "{message}");
+                        assert!(message.contains("FoliageBatch"), "{message}");
+                        assert!(message.contains("detail_normal"), "{message}");
+                        assert!(message.contains(detail_name), "{message}");
+                        assert!(
+                            message.contains("remove the detail_normal binding"),
+                            "{message}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn foliage_detail_binding_removed_succeeds_and_retains_rigid_detail() {
+    let shared_detail = "textures/shared_strata";
+    for (source_label, source) in both_sources() {
+        let meshes = vec![
+            MeshPlacement::new("meshes/cliff", "textures/cliff_albedo")
+                .detail_normal(shared_detail)
+                .detail_relief(1.5, 0.8),
+            MeshPlacement::new("meshes/stone", "textures/stone_albedo")
+                .foliage(sample_batch(false, 20)),
+            MeshPlacement::new("meshes/stump_reduced", "textures/bark_albedo")
+                .foliage(sample_batch(false, 21))
+                .foliage_detail(sample_stump_band()),
+            MeshPlacement::new("meshes/fern", "textures/fern_albedo")
+                .foliage(sample_batch(true, 22)),
+        ];
+        let assets = crate::CookedAssets::new(crate::CookedConfig::new(source, meshes))
+            .unwrap_or_else(|error| {
+                panic!(
+                    "mixed set without batch detail_normal must succeed on {source_label}: {error}"
+                )
+            });
+        assert_eq!(
+            assets.config.meshes[0].detail_normal.as_deref(),
+            Some(shared_detail)
+        );
+        assert!(assets.config.meshes[0].shades_detail());
+        for batch_placement in &assets.config.meshes[1..] {
+            assert_eq!(batch_placement.detail_normal, None);
+            assert!(batch_placement.foliage.is_some());
+        }
+        assert!(
+            assets
+                .config
+                .leased
+                .iter()
+                .all(|lease| lease.name != shared_detail),
+            "detail_normal is never leased for a batch"
+        );
+    }
+}

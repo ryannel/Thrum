@@ -455,7 +455,7 @@
     {
       "id": "WP14",
       "name": "Batch setup names and refuses unsupported detail normals",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -477,8 +477,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --no-tests=fail -E 'test(/foliage_detail_binding/)'",
           "ask": "Trace both configurations from setup to detail staging. Does refusal precede product resolution, lease creation for the binding, allocation and upload, including when a rigid draw enables detail? Does the public placement documentation give the same remedy?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP14/proof.md",
           "verdict": "",
           "review": ""
         }

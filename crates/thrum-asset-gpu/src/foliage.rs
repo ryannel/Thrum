@@ -39,6 +39,10 @@ pub struct FoliageInstance {
 
 /// One material and representation shared by the plants in a cooked mesh placement.
 /// Callers group these by spatial cell when a stand spans a large area.
+///
+/// Foliage batches do not support [`crate::MeshPlacement::detail_normal`] (even at zero relief
+/// strength); remove the `detail_normal` binding from batch placements, while keeping it on
+/// rigid placements in the same [`crate::CookedConfig`].
 #[derive(Clone, Debug)]
 pub struct FoliageBatch {
     /// Manifest name of the paired linear texture. At UV0, R is stem motion and G is tip motion.

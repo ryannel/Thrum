@@ -49,6 +49,9 @@ pub struct MeshPlacement {
     /// `assets/textures/white.png`.
     pub texture: String,
     /// Optional manifest name for the linear RGB detail normal in this mesh's publication.
+    /// Supported on rigid placements only; [`crate::CookedAssets::new`] refuses a `detail_normal`
+    /// binding on a [`crate::FoliageBatch`] (even at zero relief strength), so remove the
+    /// `detail_normal` binding from batch placements.
     pub detail_normal: Option<String>,
     /// World metres covered by one repeat of the detail normal. Ignored without a detail normal.
     pub detail_metres_per_repeat: f32,
@@ -107,6 +110,11 @@ impl MeshPlacement {
     /// Bind a named linear 2D RGB detail normal with a full mip chain to the normal slot.
     /// If this product cannot be resolved and prepared, the entire publication is refused.
     /// Source RGB encodes tangent-space direction, with +Y along +V and +Z out of the surface.
+    ///
+    /// Supported on rigid placements only. [`crate::CookedAssets::new`] refuses any
+    /// `detail_normal` binding on a [`crate::FoliageBatch`] (even when `detail_relief_strength`
+    /// is zero); remove the `detail_normal` binding from the batch placement while keeping it on
+    /// rigid placements.
     #[must_use]
     pub fn detail_normal(mut self, name: impl Into<String>) -> Self {
         self.detail_normal = Some(name.into());
@@ -226,6 +234,10 @@ impl MeshPlacement {
 
     /// Draw the mesh as a foliage batch. The roots supply the transforms instead of this
     /// placement's transform. The paired mask is leased automatically by cooked residency.
+    ///
+    /// Foliage batches do not support [`Self::detail_normal`] (even at zero relief strength);
+    /// [`crate::CookedAssets::new`] refuses a batch placement with a `detail_normal` binding, so
+    /// remove the `detail_normal` binding from the batch placement.
     #[must_use]
     pub fn foliage(mut self, batch: crate::FoliageBatch) -> Self {
         self.foliage = Some(batch);
@@ -272,7 +284,13 @@ impl MeshPlacement {
                 fault,
             })
         };
-        if self.detail_normal.is_some() {
+        if let Some(texture) = &self.detail_normal {
+            if let Some(batch) = &self.foliage {
+                return refuse(PlacementFault::FoliageDetailNormal {
+                    cutout: batch.cutout,
+                    texture: texture.clone(),
+                });
+            }
             let repeat = self.detail_metres_per_repeat;
             let strength = self.detail_relief_strength;
             if !repeat.is_finite() || !(1.0 / repeat).is_finite() || repeat <= 0.0 {
@@ -358,10 +376,18 @@ pub struct PlacementError {
 }
 
 /// Correction required before a cooked mesh can be placed.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum PlacementFault {
     /// Supply disjoint, ordered levels and select the direct indexed path.
     InvalidLevels,
+    /// Remove the `detail_normal` binding from this `FoliageBatch` placement (detail normals are
+    /// supported on rigid placements only).
+    FoliageDetailNormal {
+        /// Whether the foliage batch draws as cutout (`true`) or solid (`false`).
+        cutout: bool,
+        /// Manifest name of the unsupported detail normal texture.
+        texture: String,
+    },
     /// Supply positive, finite metres per repeat with a finite reciprocal.
     DetailRepeat(f32),
     /// Supply finite, nonnegative relief strength.
@@ -455,6 +481,15 @@ impl fmt::Display for PlacementError {
         match fault {
             PlacementFault::InvalidLevels => {
                 f.write_str("has invalid or overlapping direct mesh levels")
+            }
+            PlacementFault::FoliageDetailNormal { cutout, texture } => {
+                let mode = if *cutout { "cutout" } else { "solid" };
+                return write!(
+                    f,
+                    "binds detail_normal {texture:?} on a {mode} FoliageBatch, which does not \
+                     support detail normals; remove the detail_normal binding from this batch \
+                     placement"
+                );
             }
             PlacementFault::DetailRepeat(value) => {
                 return write!(
