@@ -1,30 +1,24 @@
 {
   "module": "TEST-SUPPORT",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/TEST-SUPPORT/design-review.md",
-    "commit": "ef21686e148c65ba30e171e176e973d3c973834d",
-    "hash": "a9d3b7f6f77c92484a48b849bbbaada02d3ffeed422b5cf3e49c5f9f11c51049",
+    "commit": "bcdc6fe6c06d51c249b45f22a41c17e381b47469",
+    "hash": "edf6dffb1445460853f1ec44acd88351c557fa43848aca14202f53df9000759a",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
-    "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.177.4",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
+    "effort": "high",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 27530,
-      "cached": 164608,
-      "output": 1576,
+      "input": 0,
+      "cached": 18603303,
+      "output": 104320,
       "turns": 1
     },
-    "at": "2026-12-13T13:37:00Z",
-    "items_owed": [
-      "WP10"
-    ]
+    "at": "2026-12-22T09:19:15Z"
   },
   "work_packages": {
     "WP1": {
@@ -1321,6 +1315,32 @@
         "turns": 1
       },
       "at": "2026-12-13T10:30:06Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/TEST-SUPPORT/design-review.md",
+      "commit": "ef21686e148c65ba30e171e176e973d3c973834d",
+      "hash": "a9d3b7f6f77c92484a48b849bbbaada02d3ffeed422b5cf3e49c5f9f11c51049",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 27530,
+        "cached": 164608,
+        "output": 1576,
+        "turns": 1
+      },
+      "at": "2026-12-13T13:37:00Z",
+      "items_owed": [
+        "WP10"
+      ]
     }
   ]
 }
