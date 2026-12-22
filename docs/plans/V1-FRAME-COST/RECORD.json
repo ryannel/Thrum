@@ -1,10 +1,10 @@
 {
   "module": "V1-FRAME-COST",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/V1-FRAME-COST/design-review.md",
-    "commit": "82e60fe4adcc7861371d63c8f4f6aea11b6320c2",
-    "hash": "ce058cccf556390987b71f6659c7f3f69322000e1d5d78abf99cd124a4095621",
+    "commit": "d4228774edf2923b6a8d1c596efb9cce7eb8eeda",
+    "hash": "e56309d7e33c925b9438bd583851c82228ac00c8cee0e2fe3d60b6d8857e48d2",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-6",
@@ -15,13 +15,13 @@
     "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 205414,
-      "cached": 2164948,
-      "output": 21513,
-      "cost_usd": 2.506434,
+      "input": 144698,
+      "cached": 807677,
+      "output": 14435,
+      "cost_usd": 1.607747,
       "turns": 1
     },
-    "at": "2026-12-22T20:35:42Z"
+    "at": "2026-12-22T21:35:36Z"
   },
   "work_packages": {
     "WP1": {
@@ -1445,6 +1445,29 @@
       "items_owed": [
         "WP11"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/V1-FRAME-COST/design-review-13.md",
+      "commit": "82e60fe4adcc7861371d63c8f4f6aea11b6320c2",
+      "hash": "ce058cccf556390987b71f6659c7f3f69322000e1d5d78abf99cd124a4095621",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "observed": {
+        "model": "claude-opus-5-6"
+      },
+      "cli": "2.1.354 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 205414,
+        "cached": 2164948,
+        "output": 21513,
+        "cost_usd": 2.506434,
+        "turns": 1
+      },
+      "at": "2026-12-22T20:35:42Z"
     }
   ]
 }
