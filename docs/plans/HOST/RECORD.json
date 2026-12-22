@@ -792,7 +792,36 @@
     },
     "WP7": {
       "definitions": "cb7d3073f0d7a02efd83f25e3391ce17988e6cba3bceacecdb900c627dddb919",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "10a8d85540efc38bcf7f86834046781c1270d85b",
+          "review": ".orchestrate/evidence/HOST/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass"
+          },
+          "summary": "WP7 passes. A fixed Chrome capture taken from the reviewed commit matches the retained reference at all 481 records, and still matches when every tick is forced past the old 2 ms limit. The same build with the limit left on goes wrong at exactly the 140 records the diagnosis predicted, so the change fixes the real cause and the default still slices.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 150659,
+            "cached": 2270606,
+            "output": 18721,
+            "cost_usd": 2.033653,
+            "turns": 1
+          },
+          "at": "2026-12-22T00:49:55Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan one small work package that makes the main-branch check `exact-images` give the same verdict every run for the Chro",
@@ -819,6 +848,13 @@
           "output": 41553,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "10a8d85540efc38bcf7f86834046781c1270d85b",
+        "review": ".orchestrate/evidence/HOST/WP7-review.md",
+        "checked": "c72d12f1634896696e550e76bcc215a5aa9cabb8",
+        "at": "2026-12-22T00:49:55Z"
       }
     }
   },

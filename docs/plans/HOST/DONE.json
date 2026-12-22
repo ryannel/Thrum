@@ -343,7 +343,7 @@
     {
       "id": "WP7",
       "name": "A fixed Chrome capture records the same tick and alpha for the same frame on every run",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Synthetic fixed-step capture depends only on its supplied timestamps and never on real callback wall time: every due tick within the clock's per-call cap commits in that call, while interactive browser play, realtime capture and iPhone keep their 2 ms callback work slice and exact baseline comparisons keep refusing any changed picture or instant.",
       "items": [
@@ -353,7 +353,9 @@
           "check": "cargo nextest run --locked --offline -p v1-game --lib -E 'test(/host::world::tests::.*fixed_capture/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/HOST/WP7/README.md"
+          "evidence": ".orchestrate/evidence/HOST/WP7/README.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/HOST/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -362,8 +364,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/HOST/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/HOST/WP7-review.md"
         },
         {
           "id": "WP7.3",
@@ -373,8 +375,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/HOST/WP7/comparison.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/HOST/WP7-review.md"
         },
         {
           "id": "WP7.4",
@@ -384,8 +386,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/HOST/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/HOST/WP7-review.md"
         }
       ],
       "failed_reviews": 0,
