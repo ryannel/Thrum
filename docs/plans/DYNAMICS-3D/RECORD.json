@@ -369,18 +369,9 @@
       },
       "ends_stretch": true,
       "ready_for_review": {
-        "commit": "0a35233f5531abf49ecaa0d294d2a38117dfd634",
-        "checked": "a7cf1458904522bceea18a12914c24205d0ebadd",
-        "at": "2026-12-22T19:14:09Z",
-        "reused": [
-          "WP4.1",
-          "WP4.2",
-          "WP4.3",
-          "WP4.4",
-          "WP4.5",
-          "WP4.6",
-          "WP4.7"
-        ],
+        "commit": "89f62359f7602aad01247289af33672f8eaa2916",
+        "checked": "89f62359f7602aad01247289af33672f8eaa2916",
+        "at": "2026-12-22T23:20:40Z",
         "host": "claude",
         "model": "claude-opus-5-6",
         "effort": "low",
@@ -390,18 +381,20 @@
         "cli": "2.1.354 (Claude Code)",
         "path": "headless",
         "usage": {
-          "input": 132780,
-          "cached": 2038126,
-          "output": 10562,
-          "cost_usd": 1.680953,
-          "turns": 1
+          "input": 258301,
+          "cached": 15117896,
+          "output": 13397,
+          "cost_usd": 8.606996,
+          "turns": 2,
+          "incomplete_turns": 1
         },
         "session_usage": {
-          "input": 132780,
-          "cached": 2038126,
-          "output": 10562,
-          "cost_usd": 1.680953,
-          "turns": 1
+          "input": 391081,
+          "cached": 17156022,
+          "output": 23959,
+          "cost_usd": 10.287949,
+          "turns": 3,
+          "incomplete_turns": 1
         }
       }
     },
