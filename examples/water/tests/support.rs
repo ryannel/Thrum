@@ -224,7 +224,10 @@ impl Fixture {
     /// thread in clock time, so no count of frames ends the wait. Frame `n` is driven at scene time
     /// `n / 120` s, held at 1 s once the 120 frames of the old wait have passed.
     pub(crate) fn warm_cooked(&mut self) {
-        let scene_time = |index: u32| f64::from(index.min(120)) / 120.0;
+        self.warm_cooked_with_clock(|index| f64::from(index.min(120)) / 120.0);
+    }
+
+    pub(crate) fn warm_cooked_with_clock(&mut self, scene_time: impl Fn(u32) -> f64) {
         let mut index = 0;
         let drawn_after =
             thrum_test_support::wait::until("cooked island did not draw", COOKED_DEADLINE, || {

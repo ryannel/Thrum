@@ -18,8 +18,8 @@ use thrum_render::runtime::{CaptureLimits, FrameSample, FrameWorld, SceneSource}
 const MAX_SUBMISSIONS: usize = 120;
 const CHANNEL_SUBMISSIONS: usize = 180;
 // Long shoreline walks stream into the same bounded writer as the long
-// weather takes. Keep every observed clock, including stalls. At most
-// eighteen seconds plus the final half second of the walk can be admitted.
+// weather takes. Keep every observed clock, including stalls. Longer
+// walks admit fewer opportunities per second within the same byte limit.
 const WALK_EXTENT: [u32; 2] = [960, 540];
 const WALK_HZ: f64 = 60.;
 const SKY_WALK: &str = include_str!("../front-walk.params.json");
@@ -133,6 +133,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         super::Settings::Dock { boat } => {
             Some((if boat { "boat" } else { "barrel" }.to_owned(), 16.))
         }
+        super::Settings::SlantedShelter => Some(("slanted-shelter".to_owned(), 32.0)),
         _ => None,
     };
     let shore = take.is_some();
@@ -308,7 +309,12 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let temporal_walk = temporal && channel && (route == "shore-walk" || connected_island);
     let temporal_beach = temporal && surf && route == "beach-stability";
     let (extent, interval, opportunities, max_submissions) = if let Some((_, seconds)) = &take {
-        (WALK_EXTENT, *seconds, WALK_HZ, WALK_MAX)
+        let rate = if matches!(super::settings(), super::Settings::SlantedShelter) {
+            30.0
+        } else {
+            WALK_HZ
+        };
+        (WALK_EXTENT, *seconds, rate, WALK_MAX)
     } else if wind_sweep {
         ([2560, 1440], 33.0, 24.0, 800)
     } else if gale_crest {

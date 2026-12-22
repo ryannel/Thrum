@@ -16,6 +16,8 @@ mod rain_cost;
 #[cfg(target_os = "macos")]
 mod rain_inspection;
 #[cfg(target_os = "macos")]
+mod rain_storm;
+#[cfg(target_os = "macos")]
 mod realtime;
 #[cfg(target_os = "macos")]
 mod river_inspection;
@@ -387,6 +389,15 @@ fn driver(gpu: &thrum_test_support::Gpu) {
             directory.join("fixed.json"),
             serde_json::to_vec_pretty(&ground_inspection::fixed(gpu, &directory, wet_shore))
                 .expect("checkpoints JSON"),
+        )
+        .expect("fixed record");
+        return;
+    }
+    if mode == "fixed" && matches!(settings(), Settings::SlantedShelter) {
+        std::fs::write(
+            directory.join("fixed.json"),
+            serde_json::to_vec_pretty(&rain_storm::fixed(gpu, &directory))
+                .expect("storm checkpoints"),
         )
         .expect("fixed record");
         return;

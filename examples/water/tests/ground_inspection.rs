@@ -30,7 +30,7 @@ fn checkpoint(f: &mut Fixture, time: &mut f64, name: &str, directory: &Path) -> 
     checkpoint_at(f, *time, name, directory)
 }
 
-fn checkpoint_at(f: &mut Fixture, time: f64, name: &str, directory: &Path) -> Value {
+pub(super) fn checkpoint_at(f: &mut Fixture, time: f64, name: &str, directory: &Path) -> Value {
     f.host
         .enable_submitted_capture_with_limits(2, limits())
         .expect("T2 fixed checkpoint");
@@ -471,7 +471,7 @@ pub(super) fn cost(gpu: &thrum_test_support::Gpu, mirrors: bool) -> Value {
     json!({"target":"mac-metal","extent":extent,"capture":false,"rain_rate_mm_h":RATE,"arms":arms})
 }
 
-fn fragment_textures(source: &str, entry: &str) -> usize {
+pub(super) fn fragment_textures(source: &str, entry: &str) -> usize {
     use wgpu::naga;
     let module = naga::front::wgsl::parse_str(source).expect("forward WGSL");
     let info = naga::valid::Validator::new(
