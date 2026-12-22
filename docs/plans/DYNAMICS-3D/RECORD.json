@@ -21,7 +21,11 @@
       "output": 1904,
       "turns": 1
     },
-    "at": "2026-12-20T18:48:31Z"
+    "at": "2026-12-20T18:48:31Z",
+    "items_owed": [
+      "WP3",
+      "WP4"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -176,6 +180,25 @@
           "turns": 1
         }
       }
+    },
+    "WP3": {
+      "definitions": "f30636ac50fae01e0875474b06e202933d9c637a12646863274fc26712cf9c3d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module DYNAMICS-3D, up to WP4: write their items in its done-when file. Its plan names th",
+        "at": "2026-12-22T03:12:17Z"
+      }
+    },
+    "WP4": {
+      "definitions": "453f784b7d4b17672108e6a873852a9ca389ca2e7bbfdd1c33d44c0a42755c14",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module DYNAMICS-3D, up to WP4: write their items in its done-when file. Its plan names th",
+        "at": "2026-12-22T03:12:17Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -186,11 +209,15 @@
     {
       "task": "The design review of DYNAMICS-3D at .orchestrate/evidence/DYNAMICS-3D/design-review.md asked for changes, with its 5 Must Fix findings.",
       "at": "2026-12-20T18:44:24Z"
+    },
+    {
+      "task": "Plan the next work packages of module DYNAMICS-3D, up to WP4: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-22T03:12:17Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-20T18:44:24Z"
+    "host": "antigravity",
+    "at": "2026-12-22T03:12:17Z"
   },
   "design_history": [
     {
