@@ -247,13 +247,14 @@ fn readback_rgba16f(
 }
 
 fn off_creates_nothing_and_matches_bytes_on_taau_and_metalfx_sdr_and_edr() {
+    use thrum_test_support::creation_trace::{Creations, with_default};
+
     let Some(gpu) = open_metal(
         "camera_bloom_gpu_absent_and_identity",
         DeviceProfile::Native,
     ) else {
         return;
     };
-    use thrum_test_support::creation_trace::{Creations, with_default};
 
     for reconstruction in [Reconstruction::Taau, Reconstruction::MetalFx] {
         let off_scene = bright_scene(reconstruction, false, 0.0);
@@ -500,7 +501,9 @@ fn run_bloom_standalone(gpu: &Opened, input_pixels: &[[f32; 4]], intensity: f32)
     let raw = readback_rgba16f(&gpu.device, &gpu.queue, Vec::new(), encoder, out_tex);
     let words: &[u16] = bytemuck::cast_slice(&raw);
     words
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| [0, 1, 2, 3].map(|i| half::f16::from_bits(c[i]).to_f32()))
         .collect()
 }

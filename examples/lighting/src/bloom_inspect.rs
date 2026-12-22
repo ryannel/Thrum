@@ -7,6 +7,7 @@
 
 use std::{
     collections::BTreeMap,
+    fmt::Write as _,
     fs::{self, File},
     io::{BufWriter, Write},
     path::Path,
@@ -35,17 +36,32 @@ const BLOOM_INTENSITY: f32 = 0.05;
 
 type Scene = Offscreen<SkyGame>;
 
-/// (name, eye, yaw_deg, pitch_deg, sun_elevation, sun_azimuth)
-const SHOTS: [(&str, [f32; 3], f32, f32, f32, f32); 2] = [
-    ("lamp-dusk", [1.5, 1.8, 3.8], -35.0, -5.0, -1.5, 255.0),
-    (
-        "sphere-highlight",
-        [-0.2, 1.35, 5.2],
-        0.0,
-        18.0,
-        32.0,
-        175.0,
-    ),
+struct Shot {
+    name: &'static str,
+    eye: [f32; 3],
+    yaw: f32,
+    pitch: f32,
+    elevation: f32,
+    azimuth: f32,
+}
+
+const SHOTS: [Shot; 2] = [
+    Shot {
+        name: "lamp-dusk",
+        eye: [1.5, 1.8, 3.8],
+        yaw: -35.0,
+        pitch: -5.0,
+        elevation: -1.5,
+        azimuth: 255.0,
+    },
+    Shot {
+        name: "sphere-highlight",
+        eye: [-0.2, 1.35, 5.2],
+        yaw: 0.0,
+        pitch: 18.0,
+        elevation: 32.0,
+        azimuth: 175.0,
+    },
 ];
 
 pub(super) fn run_inspect(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -143,8 +159,15 @@ pub(super) fn run_cost(output: &Path) -> Result<(), Box<dyn std::error::Error>> 
                 game.reload();
                 let mut scene = Offscreen::new(game, &device, &caps, &queue, extent)?;
                 warm(&mut scene, &device)?;
-                let (_, eye, yaw, pitch, elev, azim) = SHOTS[0];
-                scene.parameters(&pose(eye, yaw, pitch, elev, azim, bloom))?;
+                let shot = &SHOTS[0];
+                scene.parameters(&pose(
+                    shot.eye,
+                    shot.yaw,
+                    shot.pitch,
+                    shot.elevation,
+                    shot.azimuth,
+                    bloom,
+                ))?;
                 let mut time = Duration::from_secs(1);
                 // Settle 24 frames, then record 64 timed frames.
                 let mut frames = Vec::new();
@@ -183,12 +206,12 @@ pub(super) fn run_cost(output: &Path) -> Result<(), Box<dyn std::error::Error>> 
                     if idx > 0 {
                         json_frames.push(',');
                     }
-                    json_frames.push_str(&format!("{{\"frame_gpu_ns\":{span},\"pass_gpu_ns\":{{"));
+                    let _ = write!(json_frames, "{{\"frame_gpu_ns\":{span},\"pass_gpu_ns\":{{");
                     for (pidx, (name, ns)) in passes.iter().enumerate() {
                         if pidx > 0 {
                             json_frames.push(',');
                         }
-                        json_frames.push_str(&format!("\"{name}\":{ns}"));
+                        let _ = write!(json_frames, "\"{name}\":{ns}");
                     }
                     json_frames.push_str("}}");
                 }
@@ -273,8 +296,15 @@ fn capture_sdr_stills(
 ) -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(dir)?;
     let mut time = Duration::ZERO;
-    for &(name, eye, yaw, pitch, elev, azim) in &SHOTS {
-        scene.parameters(&pose(eye, yaw, pitch, elev, azim, bloom))?;
+    for shot in &SHOTS {
+        scene.parameters(&pose(
+            shot.eye,
+            shot.yaw,
+            shot.pitch,
+            shot.elevation,
+            shot.azimuth,
+            bloom,
+        ))?;
         let mut last = None;
         for _ in 0..SETTLE {
             if let Some(prev) = last.take() {
@@ -283,7 +313,7 @@ fn capture_sdr_stills(
             last = Some(step_submitted(&mut time, scene, device)?);
         }
         let image = last.ok_or("no settled SDR still")?;
-        fs::write(dir.join(format!("{name}.rgba")), &image.rgba)?;
+        fs::write(dir.join(format!("{}.rgba", shot.name)), &image.rgba)?;
         scene.recycle(image);
     }
     Ok(())
@@ -298,8 +328,15 @@ fn capture_edr_stills(
 ) -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(dir)?;
     let mut time = Duration::ZERO;
-    for &(name, eye, yaw, pitch, elev, azim) in &SHOTS {
-        scene.parameters(&pose(eye, yaw, pitch, elev, azim, bloom))?;
+    for shot in &SHOTS {
+        scene.parameters(&pose(
+            shot.eye,
+            shot.yaw,
+            shot.pitch,
+            shot.elevation,
+            shot.azimuth,
+            bloom,
+        ))?;
         for _ in 0..SETTLE {
             let deadline = Instant::now() + WAIT;
             while !scene.step_at(time)?.submitted {
@@ -313,7 +350,7 @@ fn capture_edr_stills(
             while scene.completed()?.is_some() {}
         }
         let raw = readback_rgba16f(device, queue, scene.surface_texture(), EXTENT)?;
-        fs::write(dir.join(format!("{name}.rgba16f")), &raw)?;
+        fs::write(dir.join(format!("{}.rgba16f", shot.name)), &raw)?;
     }
     Ok(())
 }
@@ -340,6 +377,10 @@ fn capture_realtime_pan(
     loop {
         let next = clock.next_opportunity();
         let seconds = next.scenario_time.as_secs_f64();
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "normalized 4 s pan parameter"
+        )]
         let t = (seconds / 4.0).clamp(0.0, 1.0) as f32;
         let yaw = -40.0 + 48.0 * t;
         let pitch = 2.0 + 8.0 * t;

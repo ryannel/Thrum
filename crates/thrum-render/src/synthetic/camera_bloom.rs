@@ -961,19 +961,19 @@ mod camera_chain_selection {
             vec![
                 (
                     "intensity",
-                    std::mem::offset_of!(BloomCompositeParams, intensity) as u32
+                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, intensity)).unwrap()
                 ),
                 (
                     "inv_levels",
-                    std::mem::offset_of!(BloomCompositeParams, inv_levels) as u32
+                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, inv_levels)).unwrap()
                 ),
                 (
                     "_pad0",
-                    std::mem::offset_of!(BloomCompositeParams, _pad) as u32
+                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, _pad)).unwrap()
                 ),
                 (
                     "_pad1",
-                    (std::mem::offset_of!(BloomCompositeParams, _pad) + 4) as u32
+                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, _pad) + 4).unwrap()
                 ),
             ]
         );
