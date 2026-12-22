@@ -62,3 +62,13 @@
   pines, and ruling 8 for the first release and row 6 of the north star open those files. Reading every other scene against the code closed four more gaps:
   distant trees, rain and Sun in WP19.3, how wet a point is, and the launch choice that turns the factor off. Both suggestions taken.
   WP19.2 to WP19.4 changed, and nothing outside WP19. [Detail](../../../.orchestrate/evidence/LIGHTING/wp19-scene-check.md)
+
+- 2026-12-23 WP4 review 1 fixes, on `fa0d0265c`. The march now runs in the last frame's image, clipped to it, one pixel at a time after skipping 8×8 depth tiles it cannot meet.
+  - `distant-wet-ground-reflects-itself`: a hit must stand above the surface's own plane. A CPU guard and a Metal guard show that open ground reports no hit at any distance.
+  - `metal-sphere-reflection-torn`: no step is skipped at the image's edge any more. A CPU guard compares a mirror sphere with what it should show.
+  - `no-fade-on-motion`: a ray starts where its surface was in the last frame, and the reflection fades as the surface or the hit moves from 1% to 3% of the image's height in a frame. CPU and Metal guards cover a mirror and a post at up to 20 m/s.
+  - Verified: guards, new Mac and Chrome captures (`.orchestrate/evidence/LIGHTING/WP4/mac/inspection.md`, `.orchestrate/evidence/LIGHTING/WP4/chrome/inspection.md`), and costs. The wet strip's forward pass rises 1.43× on Metal and 1.53× in Chrome; the dry valley's 1.42× and 1.28×, up from 0.94× and 1.00×.
+  - On Metal the valley's rise is the mirror sphere's own rays: with none marching, the same shader cost 1.15 ms against 1.11 ms. The same cause in Chrome is probable, not measured.
+  - Left: a thin strip of sky reflection beside a post where the wall behind it is hidden. WP9's rays could fill it.
+  - Proposed for the planner, now guarded in `thrum-render`: "A smooth object crossing the view at 20 m/s shows no reflection of its own last frame, and a reflection of a hit that moved further than a stated distance fades to the environment."
+  - Seen, not changed: the bounce of WP1 leaves a soft smudge behind the moving block's foot, with reflections off too.
