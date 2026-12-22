@@ -75,6 +75,10 @@ pub struct ShelterGrid {
     step: f64,
     edge: f64,
     ceiling: f64,
+    floor: f64,
+    low: [f64; 2],
+    high: [f64; 2],
+    partial: bool,
     columns: Vec<[Interval; 2]>,
     faces: Vec<Face>,
     links: Vec<Link>,
@@ -192,6 +196,10 @@ impl ShelterGrid {
             step: profile.canopy_cell,
             edge: profile.edge_width,
             ceiling: f64::NEG_INFINITY,
+            floor: f64::INFINITY,
+            low: [f64::INFINITY; 2],
+            high: [f64::NEG_INFINITY; 2],
+            partial: shelters.iter().any(|s| s.share > 0.0 && s.share < 1.0),
             columns: vec![[EMPTY; 2]; count],
             faces: Vec::new(),
             links: Vec::new(),
@@ -262,6 +270,11 @@ impl ShelterGrid {
                     layer.high = layer.high.max(p[1]);
                 }
                 self.ceiling = self.ceiling.max(layer.high);
+                self.floor = self.floor.min(layer.low);
+                for (i, start) in corner.into_iter().enumerate() {
+                    self.low[i] = self.low[i].min(start);
+                    self.high[i] = self.high[i].max(start + self.step);
+                }
                 self.links.push(Link {
                     face,
                     next: layer.first,
@@ -299,7 +312,11 @@ impl ShelterGrid {
     /// even when the path spans multiple columns or the roof has thickness.
     pub fn crossings(&self, start: Point, end: Point, hits: &mut Vec<ShelterHit>) {
         hits.clear();
-        if end[1] > self.ceiling || start[1] < end[1] {
+        if end[1] > self.ceiling
+            || start[1] < self.floor
+            || start[1] < end[1]
+            || self.misses(start, end, 0.0)
+        {
             return;
         }
         let delta = diff(end, start);
@@ -373,6 +390,27 @@ impl ShelterGrid {
 
     pub(crate) fn edge_width(&self) -> f64 {
         self.edge
+    }
+
+    pub(crate) fn has_partial(&self) -> bool {
+        self.partial
+    }
+
+    // A lake can occupy most of the domain. Reject an entire bundle of
+    // edge rays outside the occupied columns before walking individual cells.
+    fn misses(&self, a: Point, b: Point, pad: f64) -> bool {
+        (0..2).any(|k| {
+            let i = k * 2;
+            a[i].max(b[i]) + pad < self.low[k] || a[i].min(b[i]) - pad > self.high[k]
+        })
+    }
+
+    pub(crate) fn open(&self, p: Point, v: Point, pad: f64) -> bool {
+        if p[1] >= self.ceiling {
+            return true;
+        }
+        let t = (self.ceiling - p[1]) / v[1];
+        self.misses(p, [p[0] + t * v[0], self.ceiling, p[2] + t * v[2]], pad)
     }
 
     /// Number of individual front and back faces with a water store.

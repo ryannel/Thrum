@@ -203,6 +203,15 @@ impl ImpactSchedule {
         }
         let count = bands.profile().count;
         let slots = (count / HZ).ceil().clamp(1.0, 256.0) as u32;
+        // Only a partially transmitting crown can turn a rate above the
+        // view ceiling into sparse throughfall. With solid geometry we
+        // can reject those candidates before tracing their trajectories.
+        let rate = count * bands.table().scheduled_share(peak);
+        let peak = if tiles.terrain().shelters.has_partial() {
+            rate
+        } else {
+            rate.min(quality.ceiling())
+        };
         let view = View {
             tiles,
             bands,
@@ -212,7 +221,7 @@ impl ImpactSchedule {
             shutter,
             speeds: &self.speeds,
             slots,
-            peak: count * bands.table().scheduled_share(peak),
+            peak,
         };
         let from = ((now - LIFE - flight).max(first) * HZ).floor() as i64;
         let to = (now * HZ).floor() as i64;

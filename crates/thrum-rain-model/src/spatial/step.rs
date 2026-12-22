@@ -67,7 +67,7 @@ impl Partition {
             });
         }
         let d = 0.25 * grid.edge_width();
-        if point[1] >= grid.ceiling() {
+        if grid.open(point, rain.velocity, d) {
             return 1.0;
         }
         if d <= 0.0 {
