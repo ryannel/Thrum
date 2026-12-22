@@ -1199,15 +1199,11 @@ impl Batch {
         self.fading.set(0);
         self.whole_drops.set(0);
         let (active_count, caster_count) = if self.detail.is_some() {
-            let toward_sun = frame
-                .environment
-                .map_or([0.0, 1.0, 0.0], |env| env.surface_sun.toward_sun);
             let mut stage = self.stage.borrow_mut();
             let out = stage.stage_main(
                 view,
                 cell_visible,
                 previous.is_some(),
-                toward_sun,
                 frame.sun_casters.as_ref(),
                 stats,
             );

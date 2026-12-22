@@ -88,7 +88,7 @@ fn request(
     if y < height {
         return None;
     }
-    let rows = Mat4::from_cols_array_2d(&frame.view_proj).transpose();
+    let rows = Mat4::from_cols_array_2d(&frame.unjittered_view_proj).transpose();
     let forward = rows.w_axis.truncate().normalize();
     let up_scaled = rows.y_axis.truncate();
     let up = up_scaled - forward * up_scaled.dot(forward);

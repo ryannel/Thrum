@@ -229,8 +229,19 @@ impl Take {
             Ok::<_, String>(Some(value))
         };
         match self {
-            Self::Day | Self::Hold | Self::Lifecycle | Self::Frozen | Self::VegetationHold => {
-                Ok(None)
+            Self::Day | Self::Hold | Self::Lifecycle | Self::Frozen => Ok(None),
+            Self::VegetationHold => {
+                let staging = driver
+                    .game()
+                    .0
+                    .vegetation_content
+                    .as_ref()
+                    .and_then(|stats| {
+                        Some(crate::vegetation::staging_forest::summary(
+                            stats.lock().ok()?.foliage_draws.as_ref()?,
+                        ))
+                    });
+                Ok(Some(json!({"staging": staging})))
             }
             Self::Sweep {
                 key,
@@ -327,8 +338,13 @@ impl Take {
                 ))
             }
             Self::VegetationStagingForest => {
-                let (eye, pitch, yaw) = crate::vegetation::staging_forest::route(elapsed);
-                let phase = crate::vegetation::staging_forest::phase_name(elapsed);
+                let step = *discrete_stage;
+                let pinned_seconds = f64::from(step.min(240)) * 0.05;
+                if step < 240 {
+                    *discrete_stage = step.saturating_add(1);
+                }
+                let (eye, pitch, yaw) = crate::vegetation::staging_forest::route(pinned_seconds);
+                let phase = crate::vegetation::staging_forest::phase_name(pinned_seconds);
                 crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
                 driver.host_mut().set_camera_pitch(pitch)?;
                 driver.host_mut().set_camera_yaw(yaw)?;
@@ -342,9 +358,14 @@ impl Take {
                             stats.lock().ok()?.foliage_draws.as_ref()?,
                         ))
                     });
-                Ok(Some(
-                    json!({"eye":eye, "pitch":pitch, "yaw":yaw, "phase":phase, "staging":staging}),
-                ))
+                Ok(Some(json!({
+                    "eye": eye,
+                    "pitch": pitch,
+                    "yaw": yaw,
+                    "phase": phase,
+                    "pinned_step": (step < 240).then_some(step),
+                    "staging": staging,
+                })))
             }
             Self::VegetationOverlookEdit => {
                 // Reverse committed wind at t = 2.5 s, then shift sunset (17.9) to morning (7.36) at t = 5.0 s.

@@ -867,14 +867,21 @@ async function captureCloudView(view, extent) {
       const stagingSamples = [];
       let last = measureFrom;
       const start = performance.now();
-      while (performance.now() - start < timedMs) {
+      let pinnedStep = 0;
+      const pinnedTotal = 240;
+      while (stagingForest ? pinnedStep < pinnedTotal : (performance.now() - start < timedMs)) {
         await new Promise(requestAnimationFrame);
         if (hidden) fail('vegetation timing view became hidden');
-        const seconds = (performance.now() - start) / 1000;
+        const seconds = stagingForest ? pinnedStep * 0.05 : (performance.now() - start) / 1000;
         let phase = null;
+        let stepRecorded = null;
         if (game.route_slot_ready()) {
           if (ridgeWalk) game.vegetation_ridge_walk(seconds);
-          else phase = game.vegetation_staging_forest(seconds);
+          else {
+            phase = game.vegetation_staging_forest(seconds);
+            stepRecorded = pinnedStep;
+            pinnedStep += 1;
+          }
           game.frame(heldTime);
         }
         const drained = JSON.parse(game.drain_cost_frames());
@@ -887,6 +894,7 @@ async function captureCloudView(view, extent) {
             submission: last,
             route_s: seconds,
             phase,
+            pinned_step: stepRecorded,
             instances: d?.instances ?? 0,
             impostor_instances: d?.impostor_instances ?? 0,
             sun_casters: d?.sun_casters ?? 0,
@@ -953,18 +961,44 @@ async function captureCloudView(view, extent) {
       record.complete = true;
       return;
     }
-    const measureFrom = JSON.parse(game.haze_cost()).frames
-      .reduce((last, frame) => Math.max(last, frame.submission), -1);
+    const measureFrom = JSON.parse(game.drain_cost_frames()).submission ?? -1;
     record.measure_from_submission = measureFrom;
+    const frames = [];
+    const stagingSamples = [];
+    let last = measureFrom;
     const start = performance.now();
     while (performance.now() - start < timedMs) {
       await new Promise(requestAnimationFrame);
       if (hidden) fail('vegetation timing view became hidden');
       if (canopy) game.vegetation_canopy(canopy, (performance.now() - start) / 1000);
       if (game.route_slot_ready()) game.frame(heldTime);
+      const drained = JSON.parse(game.drain_cost_frames());
+      frames.push(...drained.frames);
+      if (drained.submission !== null && drained.submission > last) {
+        last = drained.submission;
+        const veg = JSON.parse(game.vegetation_report());
+        const d = veg?.draws;
+        if (d?.staging) {
+          stagingSamples.push({
+            submission: last,
+            instances: d.instances ?? 0,
+            impostor_instances: d.impostor_instances ?? 0,
+            sun_casters: d.sun_casters ?? 0,
+            secondary_instances: (d.secondary_views ?? []).reduce((a, b) => a + (b.instances ?? 0), 0),
+            staging: d.staging,
+          });
+        }
+      }
+    }
+    const tail = performance.now() + 2000;
+    while (performance.now() < tail && !frames.some(frame => frame.submission >= last)) {
+      await new Promise(requestAnimationFrame);
+      game.route_slot_ready();
+      frames.push(...JSON.parse(game.drain_cost_frames()).frames);
     }
     record.cost = JSON.parse(game.haze_cost());
-    record.cost.frames = record.cost.frames.filter(frame => frame.submission > measureFrom);
+    record.cost.frames = frames.filter(frame => frame.submission > measureFrom && frame.submission <= last);
+    if (stagingSamples.length) record.cost.staging_samples = stagingSamples;
     record.vegetation = JSON.parse(game.vegetation_report());
     record.final_report = JSON.parse(game.route_report(0));
     if (record.cost.frames.length < 20) fail('missing vegetation timing samples');

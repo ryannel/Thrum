@@ -462,11 +462,29 @@ def validate_staging(record):
                         f'after/{target}/ridge/{take} wrote more bytes than before '
                         f'({a_st["instance_bytes_written"]} > {b_st["instance_bytes_written"]})'
                     )
-                if a_st['instance_bytes_written'] != 0 or a_st['plants_tested'] != 0:
+                if a_st['instance_bytes_written'] != 0 or a_st['plants_tested'] != 0 or a_st['distinct_entries_visited'] != 0:
                     raise ValueError(
                         f'after/{target}/ridge/{take} settled held view must do 0 writes and 0 visits '
-                        f'(writes={a_st["instance_buffer_writes"]}, visits={a_st["plants_tested"]})'
+                        f'(writes={a_st["instance_buffer_writes"]}, visits={a_st["plants_tested"]}, '
+                        f'distinct={a_st["distinct_entries_visited"]})'
                     )
+                hs = a_arm.get('held_settled')
+                if not isinstance(hs, dict) or hs.get('frames', 0) < 20:
+                    raise ValueError(
+                        f'after/{target}/ridge/{take}: missing per-frame held_settled window (>= 20 frames)'
+                    )
+                for zero_key in (
+                    'plants_tested', 'distinct_entries_visited', 'main_entry_visits',
+                    'secondary_entry_visits', 'sun_entry_visits',
+                    'instance_buffer_writes', 'instance_bytes_written', 'placements_derived',
+                ):
+                    if hs.get(zero_key, {}).get('max', 1) != 0:
+                        raise ValueError(
+                            f'after/{target}/ridge/{take}/held_settled: {zero_key} max='
+                            f'{hs.get(zero_key, {}).get("max")} != 0 across {hs["frames"]} settled frames'
+                        )
+                if a_arm.get('cpu_render_ms') is None:
+                    raise ValueError(f'after/{target}/ridge/{take}: missing cpu_render_ms')
                 for field in ('instances', 'impostor_instances', 'sun_casters'):
                     if a_arm['draws'].get(field) != b_arm['draws'].get(field):
                         raise ValueError(
@@ -517,13 +535,20 @@ def validate_staging(record):
                 raise ValueError(f'after/{target}/forest/{arm_name}: extra uploads over baseline')
             for settled_key in ('held_settled', 'return_settled'):
                 st_phase = a_ph.get(settled_key)
-                if not isinstance(st_phase, dict):
-                    raise ValueError(f'after/{target}/forest/{arm_name}: missing {settled_key}')
-                if st_phase['plants_tested']['min'] != 0 or st_phase['distinct_entries_visited']['min'] != 0:
+                if not isinstance(st_phase, dict) or st_phase.get('frames', 0) < 20:
                     raise ValueError(
-                        f'after/{target}/forest/{arm_name}/{settled_key}: settled repeated frame visited entries '
-                        f'(min plants_tested={st_phase["plants_tested"]["min"]})'
+                        f'after/{target}/forest/{arm_name}: missing {settled_key} (>= 20 frames)'
                     )
+                for zero_key in (
+                    'plants_tested', 'distinct_entries_visited', 'main_entry_visits',
+                    'secondary_entry_visits', 'sun_entry_visits',
+                    'instance_buffer_writes', 'instance_bytes_written', 'placements_derived',
+                ):
+                    if st_phase.get(zero_key, {}).get('max', 1) != 0:
+                        raise ValueError(
+                            f'after/{target}/forest/{arm_name}/{settled_key}: settled frame '
+                            f'had {zero_key} max={st_phase.get(zero_key, {}).get("max")} != 0'
+                        )
             if a_ph['off-trail']['instances']['max'] <= 0:
                 raise ValueError(f'after/{target}/forest/{arm_name}: off-trail phase drew no near detail')
             if a_arm['whole_ms'] > max(1000 / 30, b_arm['whole_ms'] * 3.0):
@@ -537,20 +562,47 @@ def validate_staging(record):
                 'off_whole_ms': round(off_forest_ms, 2),
                 'before_travelling_visits': round(b_ph['travelling']['distinct_entries_visited']['median'], 1),
                 'after_travelling_visits': round(a_ph['travelling']['distinct_entries_visited']['median'], 1),
-                'after_held_settled_min_visits': a_ph['held_settled']['plants_tested']['min'],
+                'after_held_settled_max_visits': a_ph['held_settled']['plants_tested']['max'],
+                'after_return_settled_max_visits': a_ph['return_settled']['plants_tested']['max'],
             }
 
-        # Full case must visit strictly fewer distinct entries than the stand contains, and
-        # remote cells must not inflate visits during local motion.
-        a_red_trav = after_t['forest']['forest-reduced']['phases']['travelling']['distinct_entries_visited']['median']
+        # Pinned-pose parity & exact 0 added visits across all 240 pinned frames (held, travelling,
+        # off-trail, return): adding 126,000 remote sites adds ZERO entry visits and changes zero
+        # draw/impostor/caster/mirror counts.
+        red_pinned = after_t['forest']['forest-reduced'].get('pinned_steps')
+        full_pinned = after_t['forest']['forest-full'].get('pinned_steps')
+        if not isinstance(red_pinned, list) or not isinstance(full_pinned, list) or len(red_pinned) != 240 or len(full_pinned) != 240:
+            raise ValueError(
+                f'after/{target}/forest: expected 240 pinned_steps in both reduced and full '
+                f'(got {len(red_pinned) if isinstance(red_pinned, list) else None} vs '
+                f'{len(full_pinned) if isinstance(full_pinned, list) else None})'
+            )
+        for idx, (rp, fp) in enumerate(zip(red_pinned, full_pinned)):
+            if rp[0] != idx or fp[0] != idx:
+                raise ValueError(f'after/{target}/forest: pinned step index mismatch at {idx}')
+            if fp[1] != rp[1] or fp[2] != rp[2]:
+                raise ValueError(
+                    f'after/{target}/forest step {idx}: remote cells added entry visits '
+                    f'(full distinct={fp[1]} tested={fp[2]} vs reduced distinct={rp[1]} tested={rp[2]})'
+                )
+            if fp[3:] != rp[3:]:
+                raise ValueError(
+                    f'after/{target}/forest step {idx}: full vs reduced draw parity mismatch '
+                    f'(full={fp[3:]} vs reduced={rp[3:]})'
+                )
+
         a_full_trav = after_t['forest']['forest-full']['phases']['travelling']['distinct_entries_visited']['median']
         if a_full_trav >= forest_meta['full_tier_entries']:
             raise ValueError(f'after/{target}/forest-full visited all stand entries ({a_full_trav})')
-        if a_full_trav > a_red_trav * 1.15 + 64:
-            raise ValueError(
-                f'after/{target}/forest-full remote cells inflated travelling visits '
-                f'({a_full_trav:.1f} vs reduced {a_red_trav:.1f})'
-            )
+
+        oracle = data.get('oracle_verification')
+        if (
+            not isinstance(oracle, dict)
+            or oracle.get('passed') is not True
+            or oracle.get('test') != 'foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_oracle'
+            or oracle.get('revision') != after_t['revision']
+        ):
+            raise ValueError(f'after/{target}: missing or mismatched exhaustive-oracle verification')
 
         print(json.dumps({'target': target, 'ridge': ridge_summary, 'forest': forest_summary}))
 

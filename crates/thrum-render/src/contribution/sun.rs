@@ -10,6 +10,16 @@ pub struct SunCasterVolume {
 }
 
 impl SunCasterVolume {
+    /// Construct a receiver volume from a finite-far view-projection matrix and a direction toward
+    /// the Sun.
+    #[must_use]
+    pub fn from_projection(view: [[f32; 4]; 4], toward_sun: [f32; 3]) -> Self {
+        Self::new(
+            glam::Mat4::from_cols_array_2d(&view),
+            glam::Vec3::from_array(toward_sun),
+        )
+    }
+
     pub(crate) fn new(view: glam::Mat4, sun: glam::Vec3) -> Self {
         use glam::{Vec3, Vec4};
         let inverse = view.inverse();

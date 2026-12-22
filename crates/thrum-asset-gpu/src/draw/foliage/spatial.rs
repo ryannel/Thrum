@@ -65,15 +65,14 @@ impl PreparedPlant {
 
 #[derive(Clone, Copy)]
 struct SpatialNode {
-    rest_bounds: Option<ShadowBounds>,
     pivot_min: [f32; 3],
     pivot_max: [f32; 3],
     max_crown_m: f32,
     min_crown_m: f32,
     min_admit_px: f32,
     max_admit_px: f32,
-    /// If true, at least one member lacks a tight box or has non-finite/non-positive bounds;
-    /// never reject this node by radial distance or frustum.
+    /// If true, at least one member has non-finite or non-positive bounds;
+    /// never reject this node by radial distance.
     conservative: bool,
     /// Leaf: start index in `order`; internal: left child index (`right = first + 1`).
     first: u32,
@@ -89,9 +88,6 @@ struct SpatialNode {
 #[derive(Clone, Copy, Debug)]
 pub(in crate::draw) struct QueryParams {
     pub(in crate::draw) view: Option<RadialView>,
-    pub(in crate::draw) cull: [[f32; 4]; 4],
-    pub(in crate::draw) pad: f32,
-    pub(in crate::draw) bypass_culling: bool,
     pub(in crate::draw) casts_shadows: bool,
     pub(in crate::draw) coarse_for_geometry: bool,
     pub(in crate::draw) is_impostor: bool,
@@ -108,7 +104,6 @@ pub(in crate::draw) struct SpatialIndex {
 struct EntryInfo {
     index: u32,
     pivot: [f32; 3],
-    rest_box: Option<ShadowBounds>,
     crown_m: f32,
     min_admit_px: f32,
     max_admit_px: f32,
@@ -132,7 +127,6 @@ impl SpatialIndex {
                 EntryInfo {
                     index: u32::try_from(i).expect("validated batch size"),
                     pivot: index.canonical_pivot(tier),
-                    rest_box: prepared[i].rest_box,
                     crown_m: index.crown_m(tier),
                     min_admit_px,
                     max_admit_px,
@@ -142,7 +136,6 @@ impl SpatialIndex {
 
         let mut nodes = Vec::with_capacity((n / LEAF_SIZE).saturating_mul(2).max(1));
         nodes.push(SpatialNode {
-            rest_bounds: None,
             pivot_min: [0.0; 3],
             pivot_max: [0.0; 3],
             max_crown_m: 0.0,
@@ -219,21 +212,6 @@ impl SpatialIndex {
                         continue;
                     }
                 }
-
-                // Frustum rejection for non-shadow-casting or secondary impostor subtrees that
-                // are also well clear of any upper hysteresis boundary.
-                if !params.bypass_culling && (!params.casts_shadows || params.is_secondary) {
-                    let in_frustum = node
-                        .rest_bounds
-                        .and_then(|b| b.expanded([params.pad, 0.0, params.pad]))
-                        .is_none_or(|b| b.overlaps_clip(params.cull));
-                    if !in_frustum && params.is_impostor && safe_d_min > NEAR_RADIUS_M {
-                        let max_possible_px = node.max_crown_m * focal_px / safe_d_min;
-                        if max_possible_px < node.max_admit_px * 0.5 {
-                            continue;
-                        }
-                    }
-                }
             }
 
             if node.count > 0 {
@@ -271,7 +249,6 @@ fn build_node(
     let slice = &entries[start..end];
     let mut pivot_min = [f32::INFINITY; 3];
     let mut pivot_max = [f32::NEG_INFINITY; 3];
-    let mut rest_bounds: Option<ShadowBounds> = None;
     let mut max_crown_m = 0.0_f32;
     let mut min_crown_m = f32::INFINITY;
     let mut min_admit_px = f32::INFINITY;
@@ -288,11 +265,6 @@ fn build_node(
                 conservative = true;
             }
         }
-        if let Some(b) = e.rest_box {
-            rest_bounds = Some(rest_bounds.map_or(b, |cur| cur.union(b)));
-        } else {
-            conservative = true;
-        }
         if !e.crown_m.is_finite() || e.crown_m <= 0.0 {
             conservative = true;
         } else {
@@ -306,7 +278,6 @@ fn build_node(
     let len = end - start;
     if len <= LEAF_SIZE {
         nodes[node_idx] = SpatialNode {
-            rest_bounds,
             pivot_min,
             pivot_max,
             max_crown_m,
@@ -355,7 +326,6 @@ fn build_node(
 
     let left_idx = nodes.len();
     let placeholder = SpatialNode {
-        rest_bounds: None,
         pivot_min: [0.0; 3],
         pivot_max: [0.0; 3],
         max_crown_m: 0.0,
@@ -369,7 +339,6 @@ fn build_node(
     nodes.push(placeholder);
     nodes.push(placeholder);
     nodes[node_idx] = SpatialNode {
-        rest_bounds,
         pivot_min,
         pivot_max,
         max_crown_m,
@@ -420,10 +389,13 @@ impl SparseBoolSet {
     }
 
     #[inline]
-    pub(in crate::draw) fn insert(&mut self, i: usize) {
+    pub(in crate::draw) fn insert(&mut self, i: usize) -> bool {
         if self.stamp[i] != self.epoch {
             self.stamp[i] = self.epoch;
             self.active.push(u32::try_from(i).expect("validated index"));
+            true
+        } else {
+            false
         }
     }
 
