@@ -1,31 +1,27 @@
 {
   "module": "LIGHTING",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/LIGHTING/design-review.md",
-    "commit": "79fe44b99c3477db972782d57e3e25040bcdc793",
-    "hash": "a4c48a47b2c5337a4d78fdc195794ea69ef555133ccda42c0e3af0cc5871ce0b",
+    "commit": "6cd4fa16a94f7e43df0fe20e48f925ab831ed50a",
+    "hash": "221d1b11f24679ddefee5a118d3fefe720445a1bcdc3d0449078bbace47865ae",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
-    "effort": "medium",
+    "host": "claude",
+    "model": "claude-opus-5-6",
+    "effort": "high",
     "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
+      "model": "claude-opus-5-6"
     },
-    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 30806,
-      "cached": 203200,
-      "output": 1580,
+      "input": 179885,
+      "cached": 1856839,
+      "output": 20678,
+      "cost_usd": 2.22388,
       "turns": 1
     },
-    "at": "2026-12-20T17:15:16Z",
-    "items_owed": [
-      "WP18",
-      "WP19"
-    ]
+    "at": "2026-12-22T23:11:08Z"
   },
   "work_packages": {
     "WP1": {
@@ -570,6 +566,33 @@
         "turns": 1
       },
       "at": "2026-12-20T15:28:32Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/LIGHTING/design-review-4.md",
+      "commit": "79fe44b99c3477db972782d57e3e25040bcdc793",
+      "hash": "a4c48a47b2c5337a4d78fdc195794ea69ef555133ccda42c0e3af0cc5871ce0b",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 30806,
+        "cached": 203200,
+        "output": 1580,
+        "turns": 1
+      },
+      "at": "2026-12-20T17:15:16Z",
+      "items_owed": [
+        "WP18",
+        "WP19"
+      ]
     }
   ]
 }
