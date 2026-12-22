@@ -1,10 +1,10 @@
 {
   "module": "FAUNA",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/FAUNA/design-review.md",
-    "commit": "961e1a3449cb436e0160e0aa0bf3385108e81c2b",
-    "hash": "70a107c749c08f6f4817f1baf41c087d5666e269a9aaa89b725e6b43023636fc",
+    "commit": "e2c824a12894215c8cd551ae828b4a08d4573a58",
+    "hash": "200058d81b06766f7f40199ccf64634aceb92e046c033fc2efdf438ebd4a79dc",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-6",
@@ -15,13 +15,13 @@
     "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 179910,
-      "cached": 1457455,
-      "output": 18304,
-      "cost_usd": 2.096747,
+      "input": 122478,
+      "cached": 1752547,
+      "output": 16217,
+      "cost_usd": 1.654537,
       "turns": 1
     },
-    "at": "2026-12-22T20:47:41Z"
+    "at": "2026-12-22T22:27:30Z"
   },
   "work_packages": {
     "WP1": {
@@ -582,6 +582,29 @@
         "turns": 1
       },
       "at": "2026-12-10T05:59:38Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/FAUNA/design-review-6.md",
+      "commit": "961e1a3449cb436e0160e0aa0bf3385108e81c2b",
+      "hash": "70a107c749c08f6f4817f1baf41c087d5666e269a9aaa89b725e6b43023636fc",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "observed": {
+        "model": "claude-opus-5-6"
+      },
+      "cli": "2.1.354 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 179910,
+        "cached": 1457455,
+        "output": 18304,
+        "cost_usd": 2.096747,
+        "turns": 1
+      },
+      "at": "2026-12-22T20:47:41Z"
     }
   ]
 }
