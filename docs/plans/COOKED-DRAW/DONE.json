@@ -515,8 +515,8 @@
       "items": [
         {
           "id": "WP14.1",
-          "statement": "Each Sun shadow pass draws the rigid casters whose bounds reach its volume and no others. Casters behind the camera, above the view and between the Sun and the volume still reach it. On small scenes the kept set equals an exhaustive test of every caster against every pass, through a camera turn, a moving Sun, a caster crossing a cascade edge and a pass that is refreshed on a later frame. Guard: CPU cases in `thrum-asset-gpu`.",
-          "check": "cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/shadow_volume/)' --no-tests=fail",
+          "statement": "The trial comes first, in a build that stays off `main`. Over the whole forest walk, the record gives for each Sun pass the triangles drawn today, split into rigid casters, plants and skinned models, and the rigid triangles whose placement bounds reach that pass's fitted volume. The answer is no if the bounds would reject less than a tenth of all the triangles the Sun passes draw over the walk. On a no, the work package ends here with `main` unchanged, and WP14.2, WP14.3 and WP14.4 pass on that finding. Record: the counts by pass and the answer, in `trial-stop.md` if it is no.",
+          "ask": "1. Do the counts use the volumes the passes were really fitted with, and count cooked terrain tiles as rigid casters? 2. Does the answer follow from the counts by the rule above, and does `trial-stop.md` exist only if it is no? 3. If the work stopped, is `main` unchanged?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -525,9 +525,19 @@
         },
         {
           "id": "WP14.2",
-          "statement": "On Metal the shadow maps are the same as without the culling. Every layer of a fixed walk, near, middle and far, outline copies included, compares equal by depth, and the lit frames compare equal by byte. A view with no receiver within 16 m of the eye draws none of the near layers, and the first frame in which one appears has them complete. Guard: Metal cases in `thrum-render`. Only a device draws the layers.",
-          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/caster_volume_gpu/)' --no-tests=fail",
-          "ask": "1. When the near layers were skipped and a receiver then arrives, can any frame read a layer from before? 2. Do plants, skinned models and terrain keep the caster lists they had?",
+          "statement": "Each main Sun pass draws exactly the rigid casters whose world bounds overlap its fitted volume. On small scenes the drawn set equals an independent, exhaustive test of every caster against every pass through three sequences: a camera turn, a moving Sun, and a caster crossing a cascade's edge. The scenes hold a caster behind the camera, one above the view and one between the Sun and the volume, and each stays in the passes it can darken. Guard: CPU cases in `thrum-asset-gpu`.",
+          "check": "test -f .orchestrate/evidence/COOKED-DRAW/WP14/trial-stop.md || cargo nextest run --locked --offline -p thrum-asset-gpu --lib -E 'test(/shadow_volume/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.3",
+          "statement": "On Metal the culling changes no shadow. Real cooked placements are drawn with it and without it at fixed poses along a short walk: a rock behind the camera, a rock high toward the Sun whose shadow falls in view, a rock across a cascade's edge, and ground made of several `MeshLod` tiles. Every Sun layer, near, middle and far, with the outline copies and the height map, has equal depth, and the lit frames are equal byte for byte. At least one pass draws fewer rigid casters with the culling, and removing the high rock changes the lit frame. Guard: a Metal case in `thrum-asset-gpu`. Only a device draws the layers.",
+          "check": "test -f .orchestrate/evidence/COOKED-DRAW/WP14/trial-stop.md || THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-asset-gpu --features draw-probe --test it --test-threads 1 -E 'test(/caster_volume_gpu/)' --no-tests=fail",
+          "ask": "1. Do plants and skinned models keep the caster lists they had? 2. Are the cascades still fitted to the bounds of every selected caster, from before the culling?",
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
@@ -536,8 +546,8 @@
           "review": ""
         },
         {
-          "id": "WP14.3",
-          "statement": "The saving is on record. In turns against its parent, by `BENCHMARKS` WP9's command, on the valley route and the forest walk on both Mac recipes, the record gives shadow triangles submitted before and after for each pass, GPU and processor time, and what the culling itself costs. In hardware Chrome the counts fall as they do on the Mac. Record: the four reports and Chrome's counts.",
+          "id": "WP14.4",
+          "statement": "The saving is on record. In turns against its parent, by `BENCHMARKS` WP9's command, on the forest walk and the valley route on both Mac recipes, the record gives shadow triangles submitted before and after for each pass, GPU and processor time, and what the culling itself costs. The forest walk's counts fall as the trial said. The valley's may stay the same, because its ground is one mesh. In hardware Chrome the rigid shadow triangles submitted over the forest walk fall too. Record: the four reports and Chrome's counts.",
           "ask": "Do the reports show no scene that became slower, and if one did, is the cause named with its owner?",
           "target": "mac-metal",
           "builder_result": "open",

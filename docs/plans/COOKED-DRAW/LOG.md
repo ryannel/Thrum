@@ -199,3 +199,10 @@
 
 - 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
   WP14 (the review's item 4) goes ahead of WP10. WP10, WP4 and WP11 keep their items and are marked later.
+
+- 2026-12-22 Revised WP14 after its [design review](../../../.orchestrate/evidence/COOKED-DRAW/design-review.md) asked for four changes.
+  1. Near layers: dropped the skip. Air reads those layers whatever surfaces are near, and nothing reports receivers to the processor. WP14 now only culls, and `crates/thrum-render` keeps drawing every layer.
+  2. Trial: it is now the first item, WP14.1, with a no defined as less than a tenth of the Sun passes' triangles rejected on the forest walk. The others pass on a no, and their checks accept `trial-stop.md`.
+  3. Picture check: WP14.3 now draws real cooked placements in `thrum-asset-gpu`, with and without the culling.
+  4. Terrain: the design says cooked terrain tiles are culled too, the question about unchanged lists names only plants and skinned models, and the valley's 6 to 7% is put down to later meshlet culling.
+  Suggestions taken: the CPU cases use `--lib`, the "refreshed on a later frame" case went with the skip, the design says the fitted volume already reaches the Sun, and the unsourced claim about release scenes went. River Bend's ground is built in 16 m plates (`plates.mjs` in the valley project's installed tools), so the culling applies there.

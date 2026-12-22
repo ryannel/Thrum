@@ -4,6 +4,11 @@ Cooked draw paths and surface materials belong to G5 under
 [the G5 decision](../../design/decisions/G5-CONTENT-ADDRESSED-LOOP.md). [Design](DESIGN.md) · [brief](BRIEF.md) ·
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md)
 
+## Open for the user
+
+- Assumption: WP14 is worth building only if it would remove at least a tenth of the triangles drawn into the Sun's shadow maps on the forest walk. Below that it stops and its place in the release is free.
+- Assumption: WP14 leaves out the second half of the review's item 4, not drawing the near shadow maps when no surface is near. River Bend's mist reads those maps, so skipping them would change its light.
+
 ## WP1 Cooked scene draws on adapters without indirect execution, selected from the capability record: done
 [review](../../../.orchestrate/evidence/COOKED-DRAW/WP1-review.md)
 
@@ -33,8 +38,9 @@ Cooked draw paths and surface materials belong to G5 under
 
 ## WP14 A rock or wall is drawn only into the Sun shadow maps it can darken
 
-Ahead of WP10. `Pipelines::draw_shadow` in `crates/thrum-asset-gpu/src/draw.rs` passes no volume for rigid casters. Count first: if
-the pass volumes would reject few triangles on the forest walk, stop and report. [Design](DESIGN.md#sun-shadow-casters-by-pass-wp14)
+Ahead of WP10. [Design](DESIGN.md#sun-shadow-casters-by-pass-wp14). Count first, in a build that stays off `main` (WP14.1). If the
+answer is no, write `.orchestrate/evidence/COOKED-DRAW/WP14/trial-stop.md` with the counts and change nothing else: the checks of
+WP14.2 and WP14.3 pass when that file exists. If the answer is yes, that file must not exist.
 
 ## WP10 Trace a submitted primitive to one placement and count shared geometry once
 
