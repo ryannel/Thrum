@@ -91,6 +91,17 @@ fn close(scene: &mut Scene<Close>) {
     scene.on_enter(rules::populate_close);
     scene.each_frame(follow);
     play(scene);
+    scene.resource(rules::Hits::default());
+    scene.rules(rules::tally);
+    scene.each_frame(score);
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies frame parameters by value"
+)]
+fn score(mut ui: Ui<'_>, hits: Res<'_, rules::Hits>) {
+    ui.top_left(|ui| ui.text(format!("Hits {}", hits.0)));
 }
 
 fn packed<T: thrum::SceneType>(scene: &mut Scene<T>) {

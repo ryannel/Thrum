@@ -402,24 +402,44 @@ Use the scenes to find defects in Thrum and rank them by how much they hurt the
 player's experience. Better test assets can help expose or verify an engine issue.
 Keep feedback about the assets themselves separate from the engine ranking.
 
-The default round follows nine player journeys, 201 seconds per device plus
-nine endpoint frames. Each journey combines systems a player encounters together.
+The default round follows thirteen player journeys, 262 seconds per device plus
+thirteen endpoint frames. Each journey combines systems a player encounters together.
 `python3 scripts/visual_battery.py list` shows their names, routes and clocks.
-The examples own their simulations. The player supplies timed inputs to the same
-panel on Metal and Chrome WebGPU. The three weather passages follow the in-engine
-clock and camera. Judge throughput separately with [weather in play](#weather-in-play).
+The examples own their simulations. Use the same game inputs, camera paths and
+elapsed time on Metal and hardware Chrome WebGPU. Judge throughput separately
+with [weather in play](#weather-in-play).
 
 | Journey | Seconds | Player experience |
 | --- | ---: | --- |
-| Out of shelter | 23 | Leave cover in a shower, cross soil ruts, wade through two hollows and look back as the rain clears. |
-| Ride out the shower | 16 | Ride on one of two moving launches, watch the other cross and follow its wake into the rain. |
-| Find a crossing | 20 | Look upstream, wade into a flood, dip below the surface, recover and look back from the bank. |
-| Under the lip | 12 | Duck into a breaking wave, ride through it and turn back through the spray. |
-| Down into fog | 20 | Climb through morning mist, look across the hollow and head down to the shore. |
-| Take cover | 23 | Pass a moving block, duck inside a shaded room, turn and walk back into sunlight. |
+| River Bend | 32 | Follow the gravel bar between the channels. Wade over the stones, look into the sun through mist and climb into the trees. |
+| Collect a parcel | 23 | Enter a furnished storeroom, look along the lit shelf and turn toward the high window. |
+| Clear the loading bay | 26 | Push a crate, follow the lift and see a ball scatter the stack before the rocks fall. |
+| Knock a load clear | 8 | Walk to the edge of a raised deck and send a load spinning past the lip. |
+| Fight through the gap | 12 | Follow a fighter through 2,400 bodies. See each swing, burst and change in the hit count. |
+| Carry the ember | 16 | Follow the runner along a scrolling street through lamplight, a watch beam and lightning. |
+| Cross the herd | 10 | Descend through the moving herd, keep pace with one deer, then pull up. |
 | Stay close | 27 | Follow a walker as they crouch, stop, stand and move off. |
 | Approach the herd | 28 | Approach the pool, lower your eye as one deer drinks and watch the pair react and turn away. |
 | Follow the rain to shore | 32 | Watch a gust carry rain beneath an open roof, step past the wall and follow the clearing shower to the lake. |
+| Ride out the shower | 16 | Ride on one of two moving launches, watch the other cross and follow its wake into the rain. |
+| Find a crossing | 20 | Look upstream, wade into a flood, dip below the surface, recover and look back from the bank. |
+| Under the lip | 12 | Duck into a breaking wave, ride through it and turn back through the spray. |
+
+The 3D load ends in free flight. The 2D loading bay exercises contacts and breakage.
+The herd follows seeded lanes. Its approach tests animation and changes in detail.
+Use `--suite transition` on list, capture and build for the first wider round and
+when checking the earlier rain or shadow fixes. This adds the original yard and
+doorway. Use `--suite original` for the first eight journeys, including the foggy hollow.
+
+River Bend uses the actual Valley Showcase world and sunset replay. Prepare it
+from a trusted checkout with the installed Grove runtime. The command stages a
+copy under `tmp/river-bend/` and cooks it with this Thrum build. The pinned
+Grove hosts need an opaque material field and a common opening view, start time
+and endpoint. Only the copy receives those changes. The controller and world
+stay intact. The round records both revisions and compares player contact,
+camera and foam ticks on Metal and Chrome. Use `--suite engine` for the twelve
+in-repository examples when working without the showcase. That leaves release
+coverage open.
 
 The yard compresses ground wetting for the first eight seconds and drying for the
 last four. Motion and impacts run at 1×. Its rain supply is authored independently
@@ -433,20 +453,26 @@ From a clean checkout use a fresh directory per revision and setting. Run the tw
 capture commands separately under Orchestrate's shared `gpu` and `chrome` locks respectively.
 Chrome can reuse a build directory under `tmp/` through `THRUM_SCENE_OUTPUT`.
 The defaults are High for water, the scene defaults elsewhere, 960 × 540 and 30 frames/s. Add `--full` to both commands for
-2560 × 1440. A restart verifies and skips completed shots. The two host taps
-stream directly to FFmpeg. Each capture records the submitted ticks, controls,
-exposure and movie digest. Build checks both sets and decodes each film.
+2560 × 1440. A restart verifies and skips completed shots. Each capture records
+the submitted ticks, controls and movie digest. The sky scenes also record
+exposure. The 2D scenes use `cargo play` and the SDK's submitted frame tap.
+Build checks both sets, compares the SDK clocks, poses, views and HUD text and
+decodes each film.
 The diagnostic strips and the largest luma changes in `round.json` help navigation.
 
 ```sh
-out="$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/CLOUDS/visual-rounds/player-01"
+out="$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/CLOUDS/visual-rounds/player-03"
+export PATH="$PATH:${CARGO_HOME:-$HOME/.cargo}/bin"
 export THRUM_SCENE_OUTPUT="$PWD/tmp/visual-rounds/web"
-python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py}" lock --worktree . gpu -- python3 scripts/visual_battery.py capture "$out" --target metal
-python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py}" lock --worktree . chrome -- python3 scripts/visual_battery.py capture "$out" --target chrome
-python3 scripts/visual_battery.py build "$out"
+python3 scripts/river_bend.py prepare ../valley-showcase
+python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py}" lock --worktree . gpu -- python3 scripts/visual_battery.py capture "$out" --suite transition --target metal
+python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py}" lock --worktree . chrome -- python3 scripts/visual_battery.py capture "$out" --suite transition --target chrome
+python3 scripts/visual_battery.py build "$out" --suite transition --previous "$(dirname "$out")/player-02"
 ```
 
-Watch every journey in motion at 1× before reading other reviews or ranking issues. Judge image quality and
+Open `watch.html` before reading findings. Give the same unlabelled movies to a
+second reviewer for an independent pass. Watch every journey in motion at 1×
+before comparing notes or ranking issues. Judge image quality and
 how natural and correct the movement feels against shipped high-end games. A scene
 can look convincing in stills and fall apart in motion. Use the local player
 (`watch.html`) or Video Understanding when available to inspect the MP4s.
@@ -457,7 +483,8 @@ per reviewer. Keep files under the round.
 For direct MP4 review use `blank.json` and the routes in `round.json`.
 Record the reviewer, the views actually watched such as `launch/metal`, and
 an entry like this in `issues` for each sighting. Tick is elapsed playback time
-times 60, rounded to the nearest submitted tick (even at 30 fps). Each reviewer
+times 60, rounded to the nearest submitted tick (even at 30 fps). The SDK views
+also show the actual game tick. Combat and the street run at 30 Hz. Each reviewer
 must watch every scene on at least one device. An empty list is valid.
 
 ```json
@@ -493,7 +520,9 @@ Open `ranked.html` to jump from each finding to its evidence. Give fresh reviewe
 only `watch.html` until they export. Use `findings.md` for direct links and
 `ranked.json` for scripts. Each reviewer contributes one peak impact
 per issue. Sort by median impact, then number of independent reviewers, then
-distinct scenes. Repeated frames and backend switches cannot add votes.
+distinct scenes. Give release scenes priority on ties. River Bend is the first.
+The bank and launch are controls until the lake and boat demos join the round.
+Repeated frames and backend switches cannot add votes.
 Replay the three highest-ranked engine issues before fixing them.
 If a player experience needs a missing Thrum capability, send the requirement and
 its evidence to the Thrum Delivery Lead session in Claude Code. Let the lead arrange
@@ -501,8 +530,8 @@ planning and review, then take the agreed feature work as its builder. Keep walk
 and fixing independent issues while planning runs.
 After fixes capture both targets in a new directory. Use
 `python3 scripts/visual_battery.py build "$next" --previous "$out"` for a matched
-toggle with the same clock, routes, dimensions and quality. Journeys added
-at the end have no comparison until their second recording. Recheck old issue
+toggle with the same clock, routes, dimensions and quality. Only journeys shared
+by both rounds can toggle. Give changed routes a new ID. Recheck old issue
 ticks by copying the hash from each finding to the new player. Record resolved,
 persistent and new issues separately and rank fresh reviews. Keep both rounds
 through comparison. Retire superseded scratch following the [storage rules](ASSET-LIFECYCLE.md).

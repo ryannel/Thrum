@@ -62,14 +62,15 @@ When asked to “walk the test battery” or rank visual issues, follow the
 In a worktree without the evidence link, use `$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/`.
 Report the recorded revision. If the requested build has no matching round, capture both backends in a fresh directory.
 
-1. Open `watch.html` before reading findings. Watch every journey independently in motion at 1× and judge how natural
+1. Open `watch.html` before reading findings. Give a second reviewer the same unlabelled movies.
+   Watch every journey independently in motion at 1× and judge how natural
    and correct the movement looks to a player. Check suspected defects
    at the same tick on Metal and Chrome WebGPU. Save a unique `review-<agent>.json` in the round directory
    with the scene, backend, tick, impact (1–5), visible symptom and expected result.
 2. With `out` set to that directory, run `python3 scripts/visual_battery.py rank "$out" --shared` to contribute
    to the [shared findings and reproduction steps](.orchestrate/evidence/CLOUDS/visual-rounds/FINDINGS.md).
    Reuse existing issue keys after independent review. Group synonyms and rerank. Priority follows median visual impact, independent
-   reviewer count, then scenes affected.
+   reviewer count, then scenes affected. Give release scenes priority on ties.
 3. Replay the top three engine issues in `ranked.html`. Report each with a timestamped evidence link,
    affected backends and a visible test for success. For a ranking request, stop there. When asked to fix them,
    fix the top three, capture both targets, compare with `--previous`, then walk the whole battery again and rerank.

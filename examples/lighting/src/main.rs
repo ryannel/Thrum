@@ -116,7 +116,11 @@ fn main() {
                 ));
             }
         };
-        lighting_scene::build_with_options_and_bloom(
+        #[cfg(target_arch = "wasm32")]
+        let journey = thrum_app::sky::browser_query_param("journey");
+        #[cfg(not(target_arch = "wasm32"))]
+        let journey = std::env::var("THRUM_LIGHTING_JOURNEY").ok();
+        lighting_scene::build_journey(
             lighting_scene::SceneOptions {
                 indirect: mode,
                 transmission,
@@ -124,6 +128,7 @@ fn main() {
                 reflections,
             },
             bloom,
+            journey.as_deref(),
         )
         .map_err(thrum_app::sky::SkyBuildError::Scene)
     };

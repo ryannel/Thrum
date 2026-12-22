@@ -165,14 +165,65 @@ fn worker(joined: Joined) -> impl Spawn + use<> {
 }
 
 pub(crate) fn field(scene: &mut Scene) {
+    populate(scene);
+    scene.each_frame(view);
+}
+
+/// Start close to the worker before looking along the loading bay.
+#[derive(Scene, Default)]
+pub(crate) struct Bay {
+    pub(crate) follow_ticks: u32,
+}
+
+pub(crate) fn bay(scene: &mut Scene<Bay>) {
+    populate(scene);
+    scene.camera(
+        Camera2d::fit(16.0, 9.0)
+            .following_my_character()
+            .offset(2.5, 1.94)
+            .damping(seconds(0.13)),
+    );
+    scene.each_frame(visit);
+}
+
+fn populate<T: thrum::SceneType>(scene: &mut Scene<T>) {
     scene.physics2d(Physics2d::gravity(vec2(0, -4)).report_above(SHATTER));
     scene.resource(Run::default());
     scene.on_enter(build);
     scene.players().spawn(worker).control(walk);
-    scene.each_frame(view);
     scene.rules(release);
     scene.rules((pull_to_wells, run_lift, wake_pile, physics::step));
     scene.rules((shatter, follow_marks, listen, watch));
+}
+
+/// Follow the same run in close-up. The rules own the strike and release times.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies frame parameters by value"
+)]
+fn visit(bay: Res<'_, Bay>, run: Res<'_, Run>, mut camera: Screen<'_, Camera2d>) {
+    let tick = run.elapsed;
+    if tick >= FIELD_TICK - 90 {
+        camera.ease_to(
+            Camera2d::fit(84.0, 47.25).centered_on(vec2(-36, 22)),
+            seconds(2),
+        );
+    } else if tick >= STRIKE_TICK - 162 {
+        camera.ease_to(
+            Camera2d::fit(23.0, 12.9375).centered_on(vec2(23.6, 4.7)),
+            seconds(2.1),
+        );
+    } else if tick >= 390 {
+        camera.ease_to(
+            Camera2d::fit(17.6, 9.9).centered_on(vec2(37.1, 3.5)),
+            seconds(1.7),
+        );
+    } else if tick >= bay.follow_ticks {
+        camera.ease_to(
+            Camera2d::fit(36., 20.25).centered_on(vec2(25, 8.3)),
+            seconds(2.3),
+        );
+    }
 }
 
 fn build(mut level: LevelMut2d<'_>, mut entities: Entities<'_>) {

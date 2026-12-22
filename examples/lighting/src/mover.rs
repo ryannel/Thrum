@@ -1,5 +1,6 @@
-//! A block that walks the courtyard on the presentation clock, so a capture can show
-//! whether the shade it leaves holds without a trail.
+//! A moving load and a courtyard lamp. The cargo visit gets poses from the committed
+//! body step. The original lighting study travels on the presentation clock.
+use super::cargo::{Motion, Pose};
 use std::sync::{
     Arc,
     atomic::{AtomicU32, Ordering},
@@ -8,21 +9,71 @@ use thrum_render::binding;
 #[cfg(not(target_arch = "wasm32"))]
 use thrum_render::contribution::{ContributionCandidate, EffectGraph};
 use thrum_render::contribution::{
-    ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
+    ContributionFrame, ContributionPasses, SceneContribution, SceneSurface, ShadowBounds,
 };
 
-/// The block's path: along the courtyard's floor at x = 1.6, z = 1.5 +- 4.5.
-fn position(seconds: f32, distance: f32) -> [f32; 3] {
-    [1.6, 0.0, 1.5 + distance * (seconds * 0.45).sin()]
+struct Prepared {
+    main: wgpu::RenderPipeline,
+    sun: Option<wgpu::RenderPipeline>,
+    group: wgpu::BindGroup,
+    placement: wgpu::Buffer,
+    queue: wgpu::Queue,
 }
 
 #[derive(Default)]
 pub(super) struct Mover {
     pub(super) distance: Arc<AtomicU32>,
-    main: Option<wgpu::RenderPipeline>,
-    group: Option<(wgpu::BindGroup, wgpu::Buffer)>,
-    queue: Option<wgpu::Queue>,
-    previous: Option<[f32; 3]>,
+    pub(super) load: Option<Motion>,
+    lamp_base: [f32; 3],
+    gpu: Option<Prepared>,
+    previous: Option<Pose>,
+}
+
+impl Mover {
+    pub(super) fn new([x, y, z]: [f32; 3]) -> Self {
+        Self {
+            lamp_base: [x, y - 0.15, z],
+            ..Self::default()
+        }
+    }
+
+    fn prepare(&self, surface: &SceneSurface<'_>) -> Prepared {
+        let device = surface.device;
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("lighting mover"),
+            entries: &[binding::uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT, 0)],
+        });
+        let placement = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("lighting mover"),
+            size: 80,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("lighting mover"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: placement.as_entire_binding(),
+            }],
+        });
+        let sun = self
+            .load
+            .as_ref()
+            .and_then(|_| sun_pipeline(surface, &layout));
+        Prepared {
+            main: pipeline(surface, &layout),
+            sun,
+            group,
+            placement,
+            queue: surface.queue.clone(),
+        }
+    }
+
+    fn install(&mut self, gpu: Prepared) {
+        self.gpu = Some(gpu);
+        self.previous = None;
+    }
 }
 
 impl SceneContribution for Mover {
@@ -36,36 +87,11 @@ impl SceneContribution for Mover {
         &self,
         surface: &SceneSurface<'_>,
     ) -> Result<ContributionCandidate, thrum_render::runtime::FrameError> {
-        let device = surface.device;
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("lighting mover"),
-            entries: &[binding::uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT, 0)],
-        });
-        let placement = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("lighting mover"),
-            size: 32,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("lighting mover"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: placement.as_entire_binding(),
-            }],
-        });
-        let main = pipeline(surface, &layout);
-        let queue = surface.queue.clone();
+        let gpu = self.prepare(surface);
         Ok(ContributionCandidate::new(
             self.passes(),
             EffectGraph::default(),
-            move |mover: &mut Self| {
-                mover.main = Some(main);
-                mover.group = Some((group, placement));
-                mover.queue = Some(queue);
-                mover.previous = None;
-            },
+            move |mover: &mut Self| mover.install(gpu),
         ))
     }
 
@@ -73,29 +99,7 @@ impl SceneContribution for Mover {
         &mut self,
         surface: &SceneSurface<'_>,
     ) -> Result<(), thrum_render::runtime::FrameError> {
-        let device = surface.device;
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("lighting mover"),
-            entries: &[binding::uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT, 0)],
-        });
-        let placement = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("lighting mover"),
-            size: 32,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("lighting mover"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: placement.as_entire_binding(),
-            }],
-        });
-        self.main = Some(pipeline(surface, &layout));
-        self.group = Some((group, placement));
-        self.queue = Some(surface.queue.clone());
-        self.previous = None;
+        self.install(self.prepare(surface));
         Ok(())
     }
 
@@ -107,45 +111,116 @@ impl SceneContribution for Mover {
     }
 
     fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
-        let (Some(queue), Some((_, placement))) = (&self.queue, &self.group) else {
-            return;
+        let Some(gpu) = &self.gpu else { return };
+        let now = if let Some(load) = &self.load {
+            load.sample(frame.time.display_phase)
+        } else {
+            let seconds = (frame.time.tick as f32 - 1.0 + frame.time.display_phase).max(0.0)
+                * frame.time.tick_duration.as_secs_f32();
+            let distance = f32::from_bits(self.distance.load(Ordering::Relaxed));
+            Pose::upright([1.6, 0.0, 1.5 + distance * (seconds * 0.45).sin()])
         };
-        let seconds = (frame.time.tick as f32 - 1.0 + frame.time.display_phase).max(0.0)
-            * frame.time.tick_duration.as_secs_f32();
-        let now = position(
-            seconds,
-            f32::from_bits(self.distance.load(Ordering::Relaxed)),
-        );
         let previous = self.previous.unwrap_or(now);
         self.previous = Some(now);
-        queue.write_buffer(
-            placement,
+        let [x, y, z] = self.lamp_base;
+        gpu.queue.write_buffer(
+            &gpu.placement,
             0,
             bytemuck::cast_slice(&[
-                now[0],
-                now[1],
-                now[2],
-                0.0,
-                previous[0],
-                previous[1],
-                previous[2],
-                0.0,
+                now.base,
+                previous.base,
+                now.turn,
+                previous.turn,
+                [x, y, z, 0.0],
             ]),
         );
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        if let (Some(pipeline), Some((group, _))) = (&self.main, &self.group) {
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(2, group, &[]);
-            pass.draw(0..72, 0..1);
+        if let Some(gpu) = &self.gpu {
+            pass.set_pipeline(&gpu.main);
+            pass.set_bind_group(2, &gpu.group, &[]);
+            let vertices = if self.load.is_some() { 36 } else { 72 };
+            pass.draw(0..vertices, 0..1);
+        }
+    }
+
+    fn shadow_bounds(&self) -> Option<ShadowBounds> {
+        self.gpu.as_ref()?.sun.as_ref()?;
+        let [x, y, z, side] = self.previous?.base;
+        let r = side * 0.5 * 3_f32.sqrt();
+        ShadowBounds::new([x - r, y - r, z - r], [x + r, y + r, z + r])
+    }
+
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(gpu) = &self.gpu
+            && let Some(sun) = &gpu.sun
+        {
+            pass.set_pipeline(sun);
+            pass.set_bind_group(1, &gpu.group, &[]);
+            pass.draw(0..36, 0..1);
         }
     }
 }
 
+fn sun_pipeline(
+    surface: &SceneSurface<'_>,
+    placement: &wgpu::BindGroupLayout,
+) -> Option<wgpu::RenderPipeline> {
+    let shadow = surface.shadow?;
+    let device = surface.device;
+    let label = Some("cargo sun caster");
+    let source = concat!(
+        include_str!("mover_geometry.wgsl"),
+        r#"
+@group(0) @binding(0) var<uniform> caster_view: mat4x4<f32>;
+@group(1) @binding(0) var<uniform> cargo: MoverPlacement;
+@vertex fn cargo_shadow(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4<f32> {
+    return caster_view * vec4(mover_point(mover_corner(vertex), cargo.now, cargo.turn), 1.0);
+}
+"#
+    );
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label,
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label,
+        bind_group_layouts: &[Some(shadow.view_layout), Some(placement)],
+        immediate_size: 0,
+    });
+    Some(device.render(&wgpu::RenderPipelineDescriptor {
+        label,
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("cargo_shadow"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: shadow.depth_format,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Greater),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: None,
+        multiview_mask: None,
+        cache: None,
+    }))
+}
+
 fn pipeline(surface: &SceneSurface<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
     let device = surface.device;
-    let source = format!("{}\n{}", surface.shader_source, include_str!("mover.wgsl"));
+    let source = format!(
+        "{}\n{}\n{}",
+        surface.shader_source,
+        include_str!("mover_geometry.wgsl"),
+        include_str!("mover.wgsl")
+    );
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("lighting mover"),
         source: wgpu::ShaderSource::Wgsl(source.into()),

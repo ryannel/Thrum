@@ -5,8 +5,10 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
+import { captureJourney } from './player_sdk.mjs';
 
 const [url, output, game, profile, sheet, edited] = process.argv.slice(2);
+const journey = game === 'player-battery' ? JSON.parse(await fs.readFile(path.join(output, 'replay.json'))) : null;
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const log = await fs.open(path.join(output, 'chrome.log'), 'a');
@@ -105,13 +107,17 @@ try {
   await run('Page.enable');
   await run('Page.bringToFront');
   await run('Page.addScriptToEvaluateOnNewDocument', { source: 'window.thrumManual = true;' });
-  await run('Emulation.setDeviceMetricsOverride', { width: 640, height: 360, deviceScaleFactor: 1, mobile: false });
+  const [width, height] = journey?.extent ?? [640, 360];
+  await run('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await run('Page.navigate', { url });
   await waitFor(async () => {
     const state = await evaluate('({ ready: !!window.thrum, error: document.querySelector("#error")?.textContent, exports: window.thrumExports })');
     if (state.error) throw new Error(`game refused: ${state.error}`);
     return state.ready;
   }, `${game} WASM game`, 60000);
+  if (journey) {
+    await captureJourney({ url, output, journey, run, evaluate, waitFor, device: gpu.gpu.devices[0], version });
+  } else {
   await evaluate('window.thrumManual = true; window.thrum.visible(true, performance.now())');
   const frameTime = await evaluate('performance.now()');
   await evaluate('window.thrum.frame(' + frameTime + ')');
@@ -351,6 +357,7 @@ try {
     } finally {
       await call('Target.closeTarget', { targetId: other.targetId });
     }
+  }
   }
   }
 } catch (error) {

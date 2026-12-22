@@ -2,12 +2,37 @@
 
 use std::f32::consts::FRAC_PI_4;
 
-use horde_sweep::rules::{Body, Drawn, Dressed, Figure, Plain, Sweep};
+use horde_sweep::rules::{Body, Close, Drawn, Dressed, Figure, Hits, Plain, Sweep};
 use horde_sweep::{ARC, MARK, MOTE, MOTES, OVER, RING, TOP, UNDER};
 use thrum::prelude::*;
 
 fn figure(game: &thrum::TestGame) -> Entity {
     game.find::<With<Figure>>()[0]
+}
+
+#[test]
+fn close_counts_hits_on_the_same_tick_as_the_burst() -> Result {
+    let mut game = horde_sweep::game().test_in(Close { bodies: 600 })?;
+    let mut previous = 0;
+    for _ in 0..120 {
+        game.step()?;
+        game.screen().advance(seconds(1.0 / 30.0))?;
+        let hits = game.resource::<Hits>()?.0;
+        if hits > previous {
+            let motes = game
+                .screen()
+                .drawn_sprites()
+                .iter()
+                .filter(|sprite| sprite.look.asset == MOTE)
+                .count();
+            assert_eq!(motes % MOTES, 0);
+            assert_eq!(u32::try_from(motes / MOTES), Ok(hits - previous));
+        }
+        assert_eq!(game.screen().texts()[0].text, format!("Hits {hits}"));
+        previous = hits;
+    }
+    assert!(previous > 0);
+    Ok(())
 }
 
 #[test]

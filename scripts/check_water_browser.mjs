@@ -3,8 +3,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn, execFileSync} from 'node:child_process';
-import {createHash, randomUUID} from 'node:crypto';
-import {createServer} from 'node:http';
+import {createHash} from 'node:crypto';
+import {openMotionExport} from './submitted_pixels.mjs';
 import zlib from 'node:zlib';
 import {surfaceEyeObserver,surfaceTop} from './water_surface_eye.mjs';
 import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
@@ -532,42 +532,6 @@ function png(rgba,width,height) {
   const rows=Buffer.concat(Array.from({length:height},(_,y)=>Buffer.concat([Buffer.from([0]),rgba.subarray(y*width*4,(y+1)*width*4)])));
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(rows,{level:1})),chunk('IEND',Buffer.alloc(0))]);
 }
-// Export captured bytes after the last ordinary submission. The browser sends
-// one image at a time to a loopback endpoint instead of base64 through CDP.
-async function openMotionExport(origin, byteLength) {
-  const route=`/${randomUUID()}`;
-  let received=null;
-  const server=createServer(async(req,res)=>{
-    if(req.method!=='POST'||req.url!==route||req.headers.origin!==origin||received!==null){
-      res.writeHead(404).end();return;
-    }
-    res.setHeader('Access-Control-Allow-Origin',origin);
-    const chunks=[];
-    let size=0;
-    try{
-      for await(const chunk of req){
-        size+=chunk.length;
-        if(size>byteLength){res.writeHead(413).end();return;}
-        chunks.push(chunk);
-      }
-    }catch{
-      res.writeHead(400).end();return;
-    }
-    if(size!==byteLength){res.writeHead(400).end();return;}
-    received=Buffer.concat(chunks,byteLength);
-    res.writeHead(204).end();
-  });
-  await new Promise((resolve,reject)=>{
-    server.once('error',reject);
-    server.listen(0,'127.0.0.1',resolve);
-  });
-  return {
-    url:`http://127.0.0.1:${server.address().port}${route}`,
-    take(){const rgba=received;received=null;return rgba;},
-    close(){return new Promise(resolve=>server.close(resolve));},
-  };
-}
-
 // This observer only appends copies to the ordinary frame encoder. No field shader is replaced.
 const pageObserver = `
   globalThis.__devices=[];globalThis.__buffers={};globalThis.__faults=[];

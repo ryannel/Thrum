@@ -9,7 +9,9 @@ import tempfile
 import unittest
 
 from capture_weather import walk_controls
-from player_routes import ROUTES, replay
+from player_routes import ROUTES, replay, store, cargo
+import player_sdk
+import river_bend
 from visual_battery import comparison, digest, inspect, player, schedule
 from visual_findings import rank, report, shared_report
 
@@ -35,8 +37,22 @@ class Review(unittest.TestCase):
         return dict(round=self.run_data['round'], reviewer=name,
                     watched=list(self.watched), issues=list(issues))
 
+    def test_release_scene_breaks_a_tie_without_hiding_more_severe_issues(self):
+        data = self.run_data
+        data['shots'][0]['release'] = True
+        other = self.watched[1]
+        review = self.review('pilot', observation('release'), observation('elsewhere', 4, other),
+                             observation('higher', 5, other))
+        ordered = rank(data, [review], {})['findings']
+        self.assertEqual([item['key'] for item in ordered], ['higher', 'release', 'elsewhere'])
+
     def test_journeys_require_the_full_battery_before_ranking(self):
         shots = schedule()
+        self.assertEqual((len(shots), sum(s['seconds'] for s in shots)), (13, 262))
+        self.assertEqual(shots[0]['passage'], river_bend.PASSAGE)
+        self.assertEqual(shots[1:], schedule('engine'))
+        self.assertEqual([s['id'] for s in schedule('transition')[13:]], ['yard', 'door'])
+        self.assertEqual(len(schedule('original')), 8)
         self.assertEqual(len(shots), len({s['id'] for s in shots}))
         self.assertEqual({s['rate'] for s in shots}, {1})
         for shot in shots:
@@ -48,8 +64,96 @@ class Review(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'every scene'):
             rank(run, [review], {})
 
+    def test_river_bend_checks_clock_contact_and_flow_across_the_handoff(self):
+        job = Namespace(**schedule()[0], target='metal', full=False, fps=30)
+        replay = river_bend.replay(job) | {'commit': 'v1'}
+        frames = []
+        for i in range(replay['frames']):
+            walked = max(0, i - replay['hold'] + 1)
+            distance = walked / 16
+            foot = [0, 0, distance]
+            contact = dict(ticks=2 * walked, foot=foot, travelM=distance, wadedM=distance / 2,
+                           blocked=0, grounded=True, maxDepthM=.23, leg=1)
+            frames.append(dict(tick=2*i, simulationUs=(i + replay['settle'])*1_000_000//30, submission=39+i,
+                               eye=[0, 1.6, distance], at=[0, 1.6, distance+1], foam=[2*i-1, 2*i+1],
+                               player=contact if walked else None, travelM=distance, history=i != replay['hold']))
+        metal = dict(replay=replay, commit='v1', source='a'*64, extent=replay['extent'], frames=frames,
+                     target='metal', device='Metal offscreen', project={'delivery': {'id': 'river-bend'}})
+        river_bend.check(metal, job, 'v1')
+        chrome = copy.deepcopy(metal)
+        chrome.update(target='chrome', device='metal-3')
+        job.target = 'chrome'
+        for i, frame in enumerate(chrome['frames']):
+            frame.update(submission=i+66, simulationUs=round((i+16)*1e6/30), history=True)
+        river_bend.check(chrome, job, 'v1')
+        river_bend.compare(metal, chrome)
+        start = replay['hold']
+        for field in ('simulationUs', 'submission', 'tick'):
+            changed = copy.deepcopy(chrome)
+            changed['frames'][start][field] += 2
+            with self.assertRaisesRegex(ValueError, 'tick 150'):
+                river_bend.check(changed, job, 'v1')
+        for field in ('eye', 'at', 'foot', 'foam'):
+            changed = copy.deepcopy(chrome)
+            sample = changed['frames'][start]
+            (sample['player'] if field == 'foot' else sample)[field][0] += 1
+            with self.assertRaisesRegex(ValueError, 'tick 150'):
+                river_bend.compare(metal, changed)
+
+    def test_room_and_deck_clearance_on_the_full_world_clock(self):
+        # Half widths of the posts and furniture along the aisle. Check the
+        # in-between ticks too, including the red post that hid the first turn.
+        obstacles = [(-1, 1.8, .14), (0, -1.2, .14), (1, -4.2, .14), (-.2, 2.5, .45),
+                     (-2.3, 2.2, .45), (-2, 5.5, .4), (-1.79, -10.22, .4), (-1.79, -11.05, .4),
+                     (1.55, -10.54, .4), (1.55, -11.37, .4), (1.44, -13.91, .45)]
+        for tick in range(23 * 60 + 1):
+            c = store(tick / 60)
+            x, z = c['camera.x'], c['camera.z']
+            if abs(z + 9.1) < .45:
+                self.assertLessEqual(abs(x), .3)
+            for px, pz, radius in obstacles:
+                self.assertGreater(max(abs(x - px), abs(z - pz)) - radius, .3)
+        for tick in range(8 * 60 + 1):
+            self.assertGreater(cargo(tick / 60)['camera.z'], -1.2)
+
+    def test_sdk_ticks_hud_input_and_camera_are_tied_to_the_submissions(self):
+        names = {'sdk.bay': 'bodies_sdk::rules::Bay', 'sdk.gap': 'horde_sweep::rules::Close',
+                 'sdk.ember': 'night_street::rules::Street'}
+        for passage, (_, _, hz) in player_sdk.GAMES.items():
+            job = Namespace(passage=passage, seconds=1, fps=30, target='metal', full=False)
+            plan = player_sdk.replay(job) | {'commit': 'v1'}
+            frames = []
+            for i in range(31):
+                time = (2*i+1) * .016666667
+                tick = int(time*hz)
+                frames.append(dict(tick=2*i, source_tick=tick, game_tick=tick, timeline=0, submission=i,
+                                   observed_seconds=time, alpha=time*hz-tick, pose=None, view=[1, 2, 3, 4],
+                                   scene=names[passage], text=[]))
+            inputs = [dict(frame=6, key='D', down=True)] if passage == 'sdk.bay' else []
+            data = dict(replay=plan, target='metal', extent=plan['extent'], commit='v1', device='test',
+                        inputs=inputs, browser=None, frames=frames)
+            player_sdk.check(data, job, 'v1')
+            player_sdk.compare(data, copy.deepcopy(data))
+            changed = copy.deepcopy(data)
+            changed['frames'][12]['source_tick'] += 1
+            with self.assertRaisesRegex(ValueError, 'clock'):
+                player_sdk.check(changed, job, 'v1')
+            with self.assertRaisesRegex(ValueError, 'input'):
+                player_sdk.check(dict(data, inputs=[{}]), job, 'v1')
+            with self.assertRaisesRegex(ValueError, 'input'):
+                player_sdk.compare(data, dict(data, inputs=[{}]))
+            changed = copy.deepcopy(data)
+            changed['frames'][12]['scene'] = 'default'
+            with self.assertRaisesRegex(ValueError, 'scene'):
+                player_sdk.check(changed, job, 'v1')
+            for delta in [dict(view=[0, 0, 3, 4]), dict(text=['Hits 2']), dict(pose=[0, 0])]:
+                changed = copy.deepcopy(data)
+                changed['frames'][12].update(delta)
+                with self.assertRaisesRegex(ValueError, 'tick 24'):
+                    player_sdk.compare(data, changed)
+
     def test_same_controls_at_each_tick_on_both_hosts(self):
-        for shot in schedule():
+        for shot in schedule('transition'):
             if shot['passage'] not in ROUTES:
                 continue
             job = Namespace(**shot, target='metal', quality='high', full=False, fps=30)
@@ -190,6 +294,13 @@ class Review(unittest.TestCase):
             self.run_data['shots'].append(extra)
             self.assertEqual(len(compare()['shots']), len(old['shots']))
             self.run_data['shots'].pop()
+            shots = self.run_data['shots']
+            self.run_data['shots'] = [extra, shots[3], shots[0]]
+            self.assertEqual([s['id'] for s in compare()['shots']], [shots[0]['id'], shots[3]['id']])
+            self.run_data['shots'] = [extra]
+            with self.assertRaisesRegex(ValueError, 'matching'):
+                compare()
+            self.run_data['shots'] = shots
             old['shots'][0]['seconds'] += 1
             with self.assertRaisesRegex(ValueError, 'matching'):
                 compare()

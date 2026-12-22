@@ -6,10 +6,13 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from urllib.parse import parse_qsl
 
 from player_routes import replay
+import player_sdk
+import river_bend
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,8 +31,12 @@ def walk_controls(route):
 def scene_command(env, directory, plan, target):
     """Run the same example as the interactive scene, with no window or display lease."""
     env.pop('THRUM_WEATHER_PASSAGE')
-    env['THRUM_SCENE_REPLAY'] = str(directory)
     (directory / 'replay.json').write_text(json.dumps(plan))
+    if plan['passage'] == river_bend.PASSAGE:
+        return [sys.executable, '-B', 'scripts/river_bend.py', 'capture', str(directory), target]
+    if plan['passage'] in player_sdk.GAMES:
+        return [sys.executable, '-B', 'scripts/player_sdk.py', str(directory), target]
+    env['THRUM_SCENE_REPLAY'] = str(directory)
     cache = Path(env.get('CARGO_TARGET_DIR', ROOT / 'target')).resolve() / 'player-scenes' / plan['example']
     if target == 'chrome':
         env['THRUM_WEATHER_PASSAGE'] = plan['passage']
@@ -43,7 +50,8 @@ def scene_command(env, directory, plan, target):
     env['THRUM_ASSET_STORE'] = str(store)
     variables = {'rain': 'THRUM_WATER_RAIN', 'walk': 'THRUM_WATER_WALK', 'quality': 'THRUM_WATER_QUALITY',
                  'gi': 'THRUM_LIGHTING_GI', 'transmission': 'THRUM_LIGHTING_TRANSMISSION',
-                 'skinning': 'THRUM_SKINNING'}
+                 'bloom': 'THRUM_LIGHTING_BLOOM', 'reflections': 'THRUM_LIGHTING_REFLECTIONS',
+                 'journey': 'THRUM_LIGHTING_JOURNEY', 'herd': 'THRUM_HERD', 'skinning': 'THRUM_SKINNING'}
     for key, value in parse_qsl(plan['route'][1:], strict_parsing=True):
         env[variables[key]] = value
     return [*cargo, plan['game'], '--bin', plan['game']]
@@ -56,6 +64,10 @@ def record(options):
     step = 60 // options.fps
     walk = options.passage.startswith('walk.')
     plan = replay(options) if options.passage.startswith('player.') else None
+    if options.passage in player_sdk.GAMES:
+        plan = player_sdk.replay(options)
+    if options.passage == river_bend.PASSAGE:
+        plan = river_bend.replay(options)
     edits = walk_controls(options.passage) if walk else {}
     if (walk or plan) and options.off:
         raise ValueError('shore visits have no weather control arm')

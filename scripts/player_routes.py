@@ -3,8 +3,8 @@ from bisect import bisect_right
 from math import pi, sin
 
 # Each journey has a reason to move, a decision and a consequence worth looking back at.
-# The scene clock runs at 60 Hz. Each journey names any accelerated simulation.
-SHOTS = [
+# The review clock runs at 60 Hz. The SDK games keep their own simulation clocks.
+ORIGINAL = [
     ('yard', 'Out of shelter', 'player.yard', 23, 1,
      'Leave the roof, cross the ruts, wade through both puddles and look back. Ground wetting and drying are accelerated.'),
     ('launch', 'Ride out the shower', 'tower.pair.at1450', 16, 1,
@@ -21,9 +21,28 @@ SHOTS = [
      'Follow a two-legged walker, crouch beside them as they stop and follow as they stand and move off.'),
     ('pool', 'Approach the herd', 'player.pool', 28, 1,
      'Approach two deer from the far bank. Lower your eye as one drinks, then follow their reactions and departure.'),
+]
+
+_scenes = {shot[0]: shot for shot in ORIGINAL}
+SHOTS = [
+    ('store', 'Collect a parcel', 'player.store', 23, 1,
+     'Dodge a passing load, find the lamp-lit shelf in the storeroom and look back into the sun.'),
+    ('bay', 'Clear the loading bay', 'sdk.bay', 26, 1,
+     'Push the crate, retreat from the falling stack and follow the camera over to the rocks.'),
+    ('cargo', 'Knock a load clear', 'player.cargo', 8, 1,
+     'Strafe along the ledge, deflect the crate and watch its shadow as the falling load turns.'),
+    ('gap', 'Fight through the gap', 'sdk.gap', 12, 1,
+     'Follow the fighter through the crowd as each swing opens a path. Keep an eye on the hit count.'),
+    ('ember', 'Carry the ember', 'sdk.ember', 16, 1,
+     'Follow the runner hopping down the street past lamps, the watch beam and a lightning flash.'),
+    ('herd', 'Cross the herd', 'player.herd', 10, 1,
+     'Come down alongside one of the moving deer. Keep track of it through the crowd on the way back up.'),
+    _scenes['trail'], _scenes['pool'],
     ('bank', 'Follow the rain to shore', 'player.bank', 32, 1,
      'Duck under the roof, step past the wall and head for the lake as the wind turns. Weather advances at 10×.'),
+    _scenes['launch'], _scenes['ford'], _scenes['break'],
 ]
+TRANSITION = SHOTS + [_scenes['yard'], _scenes['door']]
 
 # The two air passages carry their own in-engine paths and submitted cloud observations.
 GAMES = {'lighting': 'lighting-scene', 'clearing': 'fauna-clearing', 'water': 'water-scene'}
@@ -110,11 +129,42 @@ def door(t):
             'sun.elevation': 23, 'sun.azimuth': 218, 'block.distance': 4.5}
 
 
+def store(t):
+    x, y, z, yaw, pitch = path(t,
+        (0, 0.9, 1.63, 8.6, 6, 5), (1.45, 0.58, 1.58, 6.25, 28, 17),
+        (2.55, -1.07, 1.57, 4.53, 19, 7), (3.53, -1.505, 1.6, 2.45, 4, 3),
+        (4.22, -1.46, 1.65, 1.04, 6, 2),
+        (6.6, -0.49, 1.6, -4.13, 6, 4), (8.3, 0, 1.59, -7.52, 0, -2),
+        (10, 0, 1.6, -10.26, 2, 8), (11.8, 0.54, 1.51, -11.54, 26, 17),
+        (13.5, 0.57, 1.23, -12.33, 47, 1), (14.6, 0.53, 1.22, -12.37, 36, -4),
+        (16.7, -0.62, 1.59, -12.28, -75, -16), (18.2, -0.9, 1.6, -12.18, -103, -13),
+        (20.1, -0.25, 1.24, -11.76, -170, 12), (21.5, 0, 1.54, -10.52, -180, 7),
+        (23, 0, 1.62, -7.76, -163, -4))
+    return {'camera.x': x, 'camera.y': y, 'camera.z': z, 'camera.yaw': yaw, 'camera.pitch': pitch,
+            'sun.elevation': 19, 'sun.azimuth': 255, 'block.distance': 4.5}
+
+
+def cargo(t):
+    x, y, z, yaw, pitch = path(t,
+        (0, 1.78, 21.44, 5.34, -38, 11), (1.45, 1.27, 21.36, 3.78, -38, 9),
+        (3.05, 0.14, 21.4, 2.23, -22, 16), (4.55, -0.35, 21.4, 1.46, 6, 22),
+        (5.5, 0.04, 21.35, 1.19, 15, 22), (5.75, 0.18, 21.4, 0.89, 15, 9),
+        (6.05, 0.34, 21.45, 0.28, 14, 0), (6.43, 0.52, 21.42, -0.48, 16, 11),
+        (6.95, 0.69, 21.34, -1.10, 17, 39), (7.5, 0.78, 21.12, -1.16, 17, 55),
+        (8, 0.87, 21.2, -1.14, 17, 67))
+    return {'camera.x': x, 'camera.y': y, 'camera.z': z, 'camera.yaw': yaw, 'camera.pitch': pitch,
+            'sun.elevation': 58, 'sun.azimuth': 242}
+
+
 ROUTES = {
     'player.yard': ('water', 'rain=trade', yard),
     'player.ford': ('water', 'walk=river', ford),
     'player.break': ('water', 'walk=reef', breaker),
     'player.door': ('lighting', 'gi=screen&transmission=on', door),
+    'player.store': ('lighting', 'journey=store&gi=screen&transmission=on&reflections=screen&bloom=on', store),
+    'player.cargo': ('lighting', 'journey=cargo&gi=screen', cargo),
+    'player.herd': ('clearing', 'herd=1&skinning=auto',
+                    lambda t: {'clearing.shot': 1, 'clearing.sample': 10 if t >= 10 else -1}),
     'player.trail': ('clearing', 'skinning=auto', lambda t: {'clearing.shot': 19}),
     'player.pool': ('clearing', 'skinning=auto', lambda t: {'clearing.shot': 20}),
     # The world endpoint drives the same walk in live play and fixed captures.

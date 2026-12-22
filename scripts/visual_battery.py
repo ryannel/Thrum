@@ -9,6 +9,8 @@ import tempfile
 
 from capture_weather import ROOT, record, walk_controls
 import player_routes
+import player_sdk
+import river_bend
 from weather_battery import checked_take, check_submissions, read
 from weather_review import light_changes
 
@@ -29,7 +31,11 @@ CLASSIC = [
      'Watch direct light leave the hillside at sunset. Follow the reflection, the exposure change and the tree silhouettes.'),
 ]
 TARGETS = ('metal', 'chrome')
-SUITES = {'player': player_routes.SHOTS, 'classic': CLASSIC}
+RELEASE = [('bend', 'River Bend', river_bend.PASSAGE, river_bend.DURATION, 1,
+            'Follow the gravel bar between the channels and climb into the trees as the sun catches the shallows.')]
+SUITES = {'player': RELEASE + player_routes.SHOTS, 'transition': RELEASE + player_routes.TRANSITION,
+          'engine': player_routes.SHOTS,
+          'original': player_routes.ORIGINAL, 'classic': CLASSIC}
 
 
 def digest(value):
@@ -43,8 +49,16 @@ def schedule(suite='player'):
 
 def inspect(directory, job, commit):
     track = job.passage in player_routes.ROUTES
-    front = not track and not job.passage.startswith('walk.')
+    sdk = job.passage in player_sdk.GAMES
+    bend = job.passage == river_bend.PASSAGE
+    front = not (bend or sdk or track or job.passage.startswith('walk.'))
     take, data = checked_take(directory, job, commit, front=front)
+    if bend:
+        river_bend.check(data, job, commit)
+        return take
+    if sdk:
+        player_sdk.check(data, job, commit)
+        return take
     check_submissions(take, data, front=front)
     if track:
         expected = player_routes.replay(job) | {'commit': commit}
@@ -123,6 +137,7 @@ def assemble(root, suite='player'):
     commit = first['commit']
     for shot in shots:
         shot['views'] = {}
+        pair = []
         for target in TARGETS:
             directory = root / shot['id'] / target
             job = argparse.Namespace(target=target, quality=first['quality'], full=first['extent']==[2560,1440],
@@ -130,6 +145,17 @@ def assemble(root, suite='player'):
             take = inspect(directory, job, commit)
             if shot['passage'] in player_routes.ROUTES:
                 shot['controls'] = digest(player_routes.replay(job))
+            if shot['passage'] == river_bend.PASSAGE:
+                data = read(directory / take['submissions'])
+                shot['release'] = True
+                shot['project'] = data['project']
+                shot['controls'] = digest([river_bend.replay(job), data['project']])
+                pair.append(data)
+            if shot['passage'] in player_sdk.GAMES:
+                replay = player_sdk.replay(job)
+                shot['controls'] = digest(replay)
+                shot['source_hz'] = replay['hz']
+                pair.append(read(directory / take['submissions']))
             movie = directory / 'weather.mp4'
             luma, delta = light_changes(movie, take['frames'])
             if min(luma) <= 16 or max(luma) >= 235 or not max(delta):
@@ -137,6 +163,10 @@ def assemble(root, suite='player'):
             sheet(movie, take['frames'])
             shot['views'][target] = dict(movie=movie.relative_to(root).as_posix(), sha256=take['sha256'],
                                          largest_change_tick=delta.index(max(delta))*take['step'])
+        if shot['passage'] == river_bend.PASSAGE:
+            river_bend.compare(*pair)
+        elif pair:
+            player_sdk.compare(*pair)
     data = dict(commit=commit, quality=first['quality'], extent=first['extent'], fps=30, shots=shots)
     if suite != 'classic':
         data['suite'] = suite
@@ -146,16 +176,19 @@ def assemble(root, suite='player'):
 
 def comparison(data, previous, root):
     old = read(previous / 'round.json')
-    def key(run):
-        return run['quality'], run['extent'], run['fps'], [
-            (s['id'], s['passage'], s['rate'], s['seconds'], s.get('controls')) for s in run['shots']]
-    # New journeys can extend the battery. Every prior route must still be
-    # present and matched in order, including its exact input track.
-    prefix = dict(data, shots=data['shots'][:len(old['shots'])])
-    if not old['shots'] or key(prefix) != key(old) or old['round'] == data['round']:
+    def routes(run):
+        return {s['id']: (s['passage'], s['rate'], s['seconds'], s.get('controls')) for s in run['shots']}
+    # A wider round can reorder, retire or add journeys. A reused ID must
+    # identify the same passage and control track, even for an optional control.
+    before, after = routes(old), routes(data)
+    common = before.keys() & after.keys()
+    if (not common or len(before) != len(old['shots']) or len(after) != len(data['shots'])
+            or old['round'] == data['round'] or any(old[k] != data[k] for k in ('quality', 'extent', 'fps'))
+            or any(before[k] != after[k] for k in common)):
         raise ValueError('select a different round with matching passages, quality, clock and resolution')
     if old['round'] != digest({k: v for k, v in old.items() if k != 'round'}):
         raise ValueError('changed comparison manifest')
+    old['shots'] = [shot for shot in old['shots'] if shot['id'] in common]
     for shot in old['shots']:
         for view in shot['views'].values():
             path = previous / view['movie']
@@ -190,7 +223,7 @@ def main():
     build.add_argument('--previous', type=Path)
     for mode in (listing, take, build):
         mode.add_argument('--suite', choices=SUITES, default='player',
-                          help='player journeys (default) or the original six water and sky scenes')
+                          help='13 journeys, transition with two controls, engine examples only, original eight or classic six')
     rank = modes.add_parser('rank')
     rank.add_argument('output', type=Path)
     rank.add_argument('reviews', type=Path, nargs='*')

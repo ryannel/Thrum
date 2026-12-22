@@ -24,4 +24,5 @@ pub fn bodies(rocks: u32) -> Game {
         .max_entities(rocks * 8 + 256)
         .resource(rules::Count(rocks))
         .scene(rules::field)
+        .scene(rules::bay)
 }

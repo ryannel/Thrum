@@ -209,6 +209,21 @@ pub fn swing(
     }
 }
 
+/// The close view's tally follows committed removals, even between presented frames.
+#[derive(Resource, Default)]
+pub struct Hits(pub u32);
+
+/// Count the same events that replace the bodies and send out the motes.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+pub fn tally(fell: Events<'_, Fell>, mut hits: ResMut<'_, Hits>) {
+    for _ in fell.read() {
+        hits.0 = hits.0.saturating_add(1);
+    }
+}
+
 /// The crowd shuffles toward the figure and stops at arm's length.
 #[expect(
     clippy::needless_pass_by_value,

@@ -54,7 +54,11 @@ def rank(data, reviews, aliases):
         support = len(votes)
         rows.sort(key=lambda r: (-r['impact'], r['view'], r['tick'], r['reviewer']))
         findings.append(dict(key=key, impact=impact, scenes=scenes, reviewers=support, evidence=rows))
-    findings.sort(key=lambda r: (-r['impact'], -r['reviewers'], -r['scenes'], r['key']))
+    def priority(item):
+        release = any(visits[e['view']].get('release') for e in item['evidence'])
+        return -item['impact'], -item['reviewers'], -item['scenes'], not release, item['key']
+
+    findings.sort(key=priority)
     return dict(round=data['round'], coverage=names, findings=findings)
 
 
@@ -91,7 +95,7 @@ def report(root, reviews, aliases, *, shared=False):
     data = json.loads((root / 'round.json').read_text())
     result = rank(data, reviews, aliases)
     lines = ['# Visual review', '', f"Engine `{data['commit'][:9]}` · {count(len(reviews), 'reviewer')}",
-             '', 'Median impact first, then independent reviewers, then distinct scenes.',
+             '', 'Median impact first, then independent reviewers, then distinct scenes. Release scenes break ties.',
              '']
     lines += evidence_lines(data, result)
     # A separate copy of the interface leaves the blind player uncontaminated.

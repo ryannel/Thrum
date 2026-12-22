@@ -8,7 +8,9 @@
 //! the sunlit floor lights from below. A crate stands in the courtyard and a
 //! block moves along it.
 
+mod cargo;
 mod mover;
+mod storeroom;
 
 use std::{error::Error, time::Duration};
 use thrum_app::sky::{
@@ -95,6 +97,23 @@ pub fn build_with_options_and_bloom(
     options: SceneOptions,
     bloom: bool,
 ) -> Result<SkyGame, Box<dyn Error>> {
+    build_journey(options, bloom, None)
+}
+
+/// Use the same lighting options and controls for a furnished visit or the original courtyard.
+///
+/// # Errors
+/// Returns invalid journey, control, scene or cooked placement data.
+pub fn build_journey(
+    options: SceneOptions,
+    bloom: bool,
+    journey: Option<&str>,
+) -> Result<SkyGame, Box<dyn Error>> {
+    let mut meshes = match journey {
+        Some("cargo") => cargo::deck(),
+        Some("store") | None => placements(options.transmission, options.stand),
+        Some(name) => return Err(format!("unknown lighting journey {name}").into()),
+    };
     let indirect = options.indirect;
     let mut controls = Controls::new();
     let x = controls
@@ -133,7 +152,16 @@ pub fn build_with_options_and_bloom(
         .slider("bloom.intensity", "Bloom intensity", 0.0..=1.0)
         .default(if bloom { 0.05 } else { 0.0 })
         .add()?;
-    let mover = mover::Mover::default();
+    let lamp = if journey == Some("store") {
+        storeroom::furnish(&mut meshes, options.transmission)
+    } else {
+        SyntheticPointLight {
+            position: [-2.8, 2.57, -3.2],
+            radius: 14.0,
+            candela: [2200.0, 1150.0, 380.0],
+        }
+    };
+    let mut mover = mover::Mover::new(lamp.position);
     let travel = std::sync::Arc::clone(&mover.distance);
     let game = SkyGame::new(
         controls,
@@ -173,15 +201,17 @@ pub fn build_with_options_and_bloom(
     .with_camera_effects_driver(move |c| CameraEffects {
         bloom_intensity: if bloom { c.get(bloom_intensity) } else { 0.0 },
     })
-    .with_local_lights(vec![SyntheticPointLight {
-        position: [-2.8, 2.57, -3.2],
-        radius: 14.0,
-        candela: [2200.0, 1150.0, 380.0],
-    }])
-    .with_reflections(options.reflections)
-    .with_wetness(wet_strip_provider());
+    .with_reflections(options.reflections);
+    let game = if journey == Some("cargo") {
+        let (game, motion) = cargo::Motion::attach(game);
+        mover.load = Some(motion);
+        game
+    } else {
+        game.with_local_lights(vec![lamp])
+            .with_wetness(wet_strip_provider())
+    };
     Ok(game
-        .with_meshes(placements(options.transmission, options.stand))?
+        .with_meshes(meshes)?
         .with_contribution(Box::new(mover), || ContentStatus::Drawn(1)))
 }
 

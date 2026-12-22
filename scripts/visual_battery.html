@@ -64,7 +64,7 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <div class="row"><code id="route"></code><button class="end" id="copy">Copy moment</button></div>
 <div id="message" role="status"></div>
 <nav id="menu" aria-label="Scenes"></nav>
-<p><small>Space plays or pauses · ← → step · B swaps backend<span id="hint"> · N starts a note</span> · 1–<span id="last"></span> select a scene<br>Fixed clock · Judging motion here cannot establish live frame delivery.</small></p>
+<p><small>Space plays or pauses · ← → step · B swaps backend<span id="hint"> · N starts a note</span> · [ ] change scene · 1–<span id="last"></span> jump<br>Fixed clock · Judging motion here cannot establish live frame delivery.</small></p>
 </section>
 <aside><section id="ranked" hidden></section><section id="ballot">
 <div class="row"><h2>Review</h2><code class="end" id="count"></code></div>
@@ -89,7 +89,8 @@ const [run,old]=/*ROUNDS*/;
 const ranking=/*FINDINGS*/null;
 const $=id=>document.getElementById(id), v=$('film'), shots=run.shots, fps=run.fps, step=60/fps;
 const notes=[], watched=new Set();
-$('last').textContent=shots.length;
+$('last').textContent=Math.min(9,shots.length);
+const priorShots=new Map(old?.shots.map(s=>[s.id,s]));
 let index=0, device='metal', previous=false, loop=null, continuous=false, pending=null;
 const view=()=>shots[index].id+'/'+device;
 const frame=()=>pending??Math.min(+$('seek').max,Math.floor(v.currentTime*fps+0.001));
@@ -99,7 +100,9 @@ const say=text=>$('message').textContent=text;
 function paint(){
   const n=frame();
   $('seek').value=n;
-  $('clock').textContent=(n/fps).toFixed(2)+' / '+shots[index].seconds+' s · tick '+n*step;
+  const hz=shots[index].source_hz;
+  $('clock').textContent=(n/fps).toFixed(2)+' / '+shots[index].seconds+' s · tick '+n*step+
+    (hz?' · game '+Math.floor((n*step+1)*hz/60)+' @ '+hz+' Hz':'');
   $('stamp').textContent=view()+' · '+n*step;
   $('play').textContent=v.paused?'Play':'Pause';
 }
@@ -115,9 +118,10 @@ function stepTo(n){stopLoop();v.pause();move(n)}
 function sequence(on){continuous=on;press('all',on)}
 function select(i,target,n=0,resume=false){
   v.pause();stopLoop();index=i;device=target;
-  $('prior').disabled=!old?.shots[i];
+  const prior=priorShots.get(shots[i].id);
+  $('prior').disabled=!prior;
   if($('prior').disabled)previous=false;
-  const source=previous?old:run, shot=source.shots[i], file=shot.views[device].movie;
+  const source=previous?old:run, shot=previous?prior:shots[i], file=shot.views[device].movie;
   $('identity').textContent=source.commit.slice(0,9)+' · '+source.quality+' · '+source.extent.join(' × ')+' · '+fps+' fps';
   $('cue').textContent=shot.look;
   $('title').textContent=shot.title;
@@ -198,7 +202,8 @@ $('export').onclick=()=>{
 };
 onkeydown=e=>{
   if(e.target.matches('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
-  const action={' ':toggle,ArrowLeft:$('back').onclick,ArrowRight:$('forward').onclick,b:()=>$(device==='metal'?'chrome':'metal').click(),n:()=>$('key').focus()}[e.key];
+  const action={' ':toggle,ArrowLeft:$('back').onclick,ArrowRight:$('forward').onclick,b:()=>$(device==='metal'?'chrome':'metal').click(),
+    '[':()=>select(Math.max(0,index-1),device),']':()=>select(Math.min(shots.length-1,index+1),device),n:()=>$('key').focus()}[e.key];
   if(action){e.preventDefault();action()}else if(/^[1-9]$/.test(e.key)&&shots[e.key-1])select(e.key-1,device)
 };
 onhashchange=()=>jump(location.hash.slice(1));
