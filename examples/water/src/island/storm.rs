@@ -14,7 +14,7 @@ use thrum_water::{SpatialRain, wet_ground::WetGround};
 
 // The clearing wind blows off the bank. At the end of the walk there
 // are only 2.5 m of water upwind of the patch the player is looking at.
-const CLEARING_WIND: [f64; 2] = [1.5, -1.7];
+const CLEARING_WIND: [f64; 2] = [0.6, -0.68];
 
 fn lake_forcing() -> thrum_sea_model::Forcing {
     let mut forcing = Wind::Breeze.forcing();

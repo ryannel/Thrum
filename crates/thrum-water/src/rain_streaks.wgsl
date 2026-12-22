@@ -245,5 +245,8 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let uv = input.clip.xy * view_aux.viewport_inv_viewport.zw;
     let air = environment_aerial(input.world, uv);
     let lit = (drop_colour * air.transmission + air.scatter) * environment_storage_scale();
-    return Output(vec4(lit, cover), vec2(0.0), min(1.0, 2.0 * cover));
+    // The motion buffer follows the surface behind the drop. As with
+    // crest spray, reject that history even for thin, translucent edges.
+    // Otherwise temporal reconstruction squares the apparent coverage.
+    return Output(vec4(lit, cover), vec2(0.0), min(1.0, 3.0 * sqrt(cover)));
 }
