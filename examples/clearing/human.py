@@ -39,9 +39,31 @@ STAND_FEET_X = (
 
 IDLE_CYCLE = 2.0
 IDLE_FRAMES = 60
-IDLE_PELVIS = 0.915
-IDLE_LEAN = -0.02
-IDLE_ARMS = ((0.04, 0.18), (0.04, 0.18))
+IDLE_PELVIS = WALK["pelvis"]
+IDLE_LEAN = WALK["lean"]
+# The walk gait engages after 3 ticks (0.05 s at 60 Hz) of start-up acceleration, when the
+# body has moved `WALK_START_X` along +X. Shifting the standing feet of `chair-rise` and `idle`
+# forward by that distance puts the planted feet on `walk` frame 0's exact world positions at
+# the moment `walk` engages.
+WALK_START_X = 0.05 * WALK["step"] / (WALK["stance"] * WALK["cycle"])
+
+
+def walk_arms(p):
+    return tuple(
+        (
+            -WALK["arm"] * math.cos(math.tau * (p + phase)) * 0.9,
+            WALK["elbow"] + 0.12 * (1.0 - math.cos(math.tau * (p + phase))),
+        )
+        for phase in PHASES
+    )
+
+
+def walk_sway(p):
+    return -0.020 * math.sin(math.tau * (p + 0.12))
+
+
+WALK_ARMS_0 = walk_arms(0.0)
+WALK_SWAY_0 = walk_sway(0.0)
 
 CHAIR_RISE_DURATION = 1.6
 CHAIR_RISE_FRAMES = 49  # 0..=48 (30 Hz): 0.0, 0.4, 0.8, 1.2, 1.6 are exact keyframes.
@@ -219,17 +241,20 @@ def body_pose(r, feet, pelvis_xyz, lean, arms, look_pitch=(0.0, 0.0), look_yaw=(
     return pose
 
 
-def standing_pose(r, breath=0.0, sway=0.0, look_yaw=(0.0, 0.0)):
-    feet = [(x, ANKLE, s * HIP_Z, 0.0) for x, (_, s) in zip(STAND_FEET_X, SIDES, strict=True)]
+def standing_pose(r, breath=0.0, sway=0.0, look_yaw=(0.0, 0.0), foot_shift=0.0):
+    feet = [
+        (x + foot_shift, ANKLE, s * HIP_Z, 0.0)
+        for x, (_, s) in zip(STAND_FEET_X, SIDES, strict=True)
+    ]
     return body_pose(
         r,
         feet,
-        (0.0, IDLE_PELVIS + 0.004 * breath, sway),
+        (0.0, IDLE_PELVIS + 0.003 * breath, WALK_SWAY_0 + sway),
         IDLE_LEAN,
-        IDLE_ARMS,
+        WALK_ARMS_0,
         look_pitch=(0.0, 0.0),
         look_yaw=look_yaw,
-        breath=0.015 * breath,
+        breath=0.010 * breath,
     )
 
 
@@ -237,31 +262,36 @@ def idle_clip(r):
     frames = []
     for k in range(IDLE_FRAMES):
         t = math.tau * k / IDLE_FRAMES
-        frames.append(standing_pose(r, breath=math.sin(t), sway=0.008 * math.sin(t)))
+        frames.append(
+            standing_pose(
+                r,
+                breath=math.sin(t),
+                sway=0.003 * math.sin(t),
+                foot_shift=WALK_START_X,
+            )
+        )
     return frames
 
 
 def chair_rise_clip(r):
     """Rise from a seated pose on a chair to the exact first frame of `idle`."""
     frames = []
-    feet = [(x, ANKLE, s * HIP_Z, 0.0) for x, (_, s) in zip(STAND_FEET_X, SIDES, strict=True)]
+    feet = [
+        (x + WALK_START_X, ANKLE, s * HIP_Z, 0.0)
+        for x, (_, s) in zip(STAND_FEET_X, SIDES, strict=True)
+    ]
     for k in range(CHAIR_RISE_FRAMES):
         u = k / (CHAIR_RISE_FRAMES - 1)
         s = smooth(u)
         px = SEATED_PELVIS_X * (1.0 - s)
         py = SEATED_PELVIS_Y + (IDLE_PELVIS - SEATED_PELVIS_Y) * s
+        pz = WALK_SWAY_0 * s
         lean = IDLE_LEAN - 0.34 * math.sin(math.pi * s)
-        arm_swing = 0.48 * (1.0 - s) + IDLE_ARMS[0][0] * s
-        arm_elbow = 0.85 * (1.0 - s) + IDLE_ARMS[0][1] * s
-        frames.append(
-            body_pose(
-                r,
-                feet,
-                (px, py, 0.0),
-                lean,
-                ((arm_swing, arm_elbow), (arm_swing, arm_elbow)),
-            )
+        arms = tuple(
+            (0.48 * (1.0 - s) + w * s, 0.85 * (1.0 - s) + e * s)
+            for w, e in WALK_ARMS_0
         )
+        frames.append(body_pose(r, feet, (px, py, pz), lean, arms))
     return frames
 
 
@@ -280,24 +310,17 @@ def walk_clip(r, g):
     count = g["frames"]
     for k in range(count):
         p = k / count
-        feet, arms = [], []
-        for (side, s), phase in zip(SIDES, PHASES, strict=True):
+        feet = []
+        for (_, s), phase in zip(SIDES, PHASES, strict=True):
             ahead, lift, toe = walk_foot((p + phase) % 1.0, g)
             feet.append((ahead, ANKLE + lift, s * HIP_Z, toe))
-            arms.append(
-                (
-                    -g["arm"] * math.cos(math.tau * (p + phase)) * 0.9,
-                    g["elbow"] + 0.12 * (1.0 - math.cos(math.tau * (p + phase))),
-                )
-            )
-        sway = -0.020 * math.sin(math.tau * (p + 0.12))
         frames.append(
             body_pose(
                 r,
                 feet,
-                (0.0, g["pelvis"], sway),
+                (0.0, g["pelvis"], walk_sway(p)),
                 g["lean"],
-                arms,
+                walk_arms(p),
                 look_pitch=(0.0, 0.02 * math.sin(2.0 * math.tau * p)),
             )
         )

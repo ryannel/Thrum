@@ -29,15 +29,17 @@ const WALK_STRIDE: f32 = 0.60;
 const WALK_DURATION: f32 = 1.60;
 const WALK_SPEED: f32 = WALK_STRIDE / WALK_DURATION;
 
-/// Fixed timestamps captured in T2 `fixed` mode (16 frames, 4x4 contact sheet):
-/// chair rise (0.0..=1.6), Step 1 lift/peak/land (2.25, 2.40, 2.55), Step 2 start/lift/peak/land
-/// (2.85, 3.05, 3.20, 3.35), stop with both feet planted (3.65), and gaze (4.80, 5.10, 5.40).
-pub(super) const FIXED_FRAMES: [(f32, &str); 16] = [
+/// Fixed timestamps captured in T2 `fixed` mode (20 frames, 4x5 contact sheet):
+/// chair rise (0.0..=1.6), Step 1 start/early/lift/peak/land (2.05..=2.55), Step 2
+/// start/lift/peak/land (2.85..=3.35), stop with both feet planted (3.65), and gaze (4.20..=5.40).
+pub(super) const FIXED_FRAMES: [(f32, &str); 20] = [
     (0.0, "rise-00"),
     (0.4, "rise-04"),
     (0.8, "rise-08"),
     (1.2, "rise-12"),
     (1.6, "rise-16"),
+    (2.05, "step1-start"),
+    (2.15, "step1-early"),
     (2.25, "step1-lift"),
     (2.40, "step1-peak"),
     (2.55, "step1-land"),
@@ -46,6 +48,8 @@ pub(super) const FIXED_FRAMES: [(f32, &str); 16] = [
     (3.20, "step2-peak"),
     (3.35, "step2-land"),
     (3.65, "step-stop"),
+    (4.20, "gaze-00"),
+    (4.50, "gaze-03"),
     (4.80, "gaze-06"),
     (5.10, "gaze-09"),
     (5.40, "gaze-12"),
@@ -148,8 +152,8 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
     let max_tick = 335_u64;
     let mut prev_l: Option<Vec3> = None;
     let mut prev_r: Option<Vec3> = None;
-    let mut max_floor_slide_l = 0.0_f32;
-    let mut max_floor_slide_r = 0.0_f32;
+    let mut floor_travel_l = 0.0_f32;
+    let mut floor_travel_r = 0.0_f32;
     let mut max_lift_r_step1 = 0.0_f32;
     let mut max_lift_l_step2 = 0.0_f32;
     let mut both_air_ticks = 0_usize;
@@ -171,16 +175,16 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
             both_air_ticks += 1;
         }
         if let Some(pl) = prev_l
-            && lf.y < 0.055
-            && pl.y < 0.055
+            && lf.y < 0.051
+            && pl.y < 0.051
         {
-            max_floor_slide_l = max_floor_slide_l.max((lf.x - pl.x).abs());
+            floor_travel_l += (lf.x - pl.x).abs();
         }
         if let Some(pr) = prev_r
-            && rf.y < 0.055
-            && pr.y < 0.055
+            && rf.y < 0.051
+            && pr.y < 0.051
         {
-            max_floor_slide_r = max_floor_slide_r.max((rf.x - pr.x).abs());
+            floor_travel_r += (rf.x - pr.x).abs();
         }
         if (120..=165).contains(&tick) {
             max_lift_r_step1 = max_lift_r_step1.max(rf.y - 0.05);
@@ -212,17 +216,23 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
                 .expect("sample set");
             let mut max_err = 0.0_f32;
             let mut max_j = 0_usize;
+            let mut errs = [0.0_f32; 20];
             for (j, &wp) in want.iter().enumerate() {
                 let got = world.transform_point3(pose.model_position(j));
                 let err = got.distance(wp);
+                errs[j] = err * 1000.0;
                 if err > max_err {
                     max_err = err;
                     max_j = j;
                 }
             }
             println!(
-                "FRAME {label:11} (t={ft:4.2}s, tick={tick:3}): max_err={:6.2} mm (joint {max_j:2}) loop={} phase={:.3}",
+                "FRAME {label:11} (t={ft:4.2}s, tick={tick:3}): max_err={:6.2} mm (joint {max_j:2}) LH={:5.2} RH={:5.2} LF={:5.2} RF={:5.2} loop={} phase={:.3}",
                 max_err * 1000.0,
+                errs[9],
+                errs[13],
+                errs[16],
+                errs[19],
                 set.loops()[body.playing()].name(),
                 body.phase(),
             );
@@ -230,9 +240,9 @@ pub(super) fn probe() -> Result<(), Box<dyn Error>> {
         }
     }
     println!(
-        "SUMMARY: both_air_ticks={both_air_ticks}, max_floor_slide_per_tick=(L:{:.2}mm, R:{:.2}mm), step1_R_lift={:.1}mm, step2_L_lift={:.1}mm",
-        max_floor_slide_l * 1000.0,
-        max_floor_slide_r * 1000.0,
+        "SUMMARY: both_air_ticks={both_air_ticks}, total_floor_travel_below_1mm=(L:{:.2}mm, R:{:.2}mm), step1_R_lift={:.1}mm, step2_L_lift={:.1}mm",
+        floor_travel_l * 1000.0,
+        floor_travel_r * 1000.0,
         max_lift_r_step1 * 1000.0,
         max_lift_l_step2 * 1000.0,
     );
@@ -378,7 +388,8 @@ fn add_box(verts: &mut Vec<OverlayVertex>, centre: Vec3, half: Vec3, colour: [f3
 }
 
 /// Static scene props: a simple wooden chair behind the origin, floor stride markers at
-/// x = 0.0, 0.40, 0.80 m, and the 30-degree gaze marker beacon.
+/// `WALK_START_X`, `+0.30 m` and `WALK_END_X` (0.019, 0.319, 0.619 m), and the 30-degree gaze
+/// marker beacon.
 fn build_props() -> Vec<OverlayVertex> {
     let mut v = Vec::new();
     let wood = [260.0, 165.0, 95.0];
@@ -417,7 +428,7 @@ fn build_props() -> Vec<OverlayVertex> {
             tick_col,
         );
     }
-    // Gaze marker at 30 degrees left of x = 0.80: stand + bright orange-gold diamond beacon.
+    // Gaze marker at 30 degrees left of WALK_END_X (0.619 m): stand + orange-gold beacon.
     let m = Vec3::from(gaze_marker());
     add_box(
         &mut v,
