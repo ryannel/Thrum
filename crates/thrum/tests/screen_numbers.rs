@@ -6,7 +6,7 @@ use std::cell::RefCell;
 
 use thrum::prelude::*;
 
-const CREAM_HEX: Color = Color::hex(0xefe6d2);
+const CREAM_HEX: Color = Color::hex(0xef_e6_d2);
 const CREAM_SRGB: Color = Color::srgb(0.937, 0.902, 0.824);
 const MID_LINEAR: Color = Color::rgb(0.5, 0.5, 0.5);
 const MARK: SpriteAsset = SpriteAsset::new("marks/ring");
@@ -238,14 +238,12 @@ fn const_hex_srgb_and_rgb_colours() {
         );
     }
 
-    let grey_hex = linear_channels(Color::hex(0x808080));
-    for channel in 0..3 {
-        assert_eq!(linear_to_srgb_code(grey_hex[channel]), 128);
+    let grey_hex = linear_channels(Color::hex(0x80_80_80));
+    for value in &grey_hex[..3] {
+        assert_eq!(linear_to_srgb_code(*value), 128);
     }
-    for channel in 0..3 {
-        assert_eq!(
-            linear_to_srgb_code(linear_channels(MID_LINEAR)[channel]),
-            188
-        );
+    let mid_linear = linear_channels(MID_LINEAR);
+    for value in &mid_linear[..3] {
+        assert_eq!(linear_to_srgb_code(*value), 188);
     }
 }
