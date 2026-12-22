@@ -472,7 +472,7 @@
     {
       "id": "WP6",
       "name": "Solid and cutout plants share the rigid material clock",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "VEGETATION:WP12"
       ],
@@ -483,8 +483,8 @@
           "statement": "Solid and patterned cutout batches at full and reduced detail alongside the rigid control in main and reflected views show the expected quarter-to-half UV scroll at ticks 100 and 200 in locked T2 fixed submissions. Check fresh paused draws at 100, resume and different-cadence replay for identical seconds bits and covered band masks at matched ticks, with stationary control and coverage unchanged. Require zero asset publications, hook requests, shader and pipeline creations during the warmed sequence and a passing capture-off timing tripwire.",
           "check": "python3 scripts/cooked_material_time.py foliage mac",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "mac-metal (Apple M3 Max, T2), on 5203b6676: `python3 scripts/cooked_material_time.py foliage mac` passed on Indirect and Direct across solid/cutout full/reduced batches and rigid control in main and reflected views (120 band probes, cutout holes verified, distinct_images=1 across paused holds and replay, zero creations/swaps, tripwire GPU 4.190 vs 4.006 ms, CPU 1.371 vs 1.381 ms). Records: .orchestrate/evidence/COOKED-DRAW/WP6/mac/summary.json, .orchestrate/evidence/COOKED-DRAW/WP6/summary.md",
           "verdict": "",
           "review": "",
           "lock": "gpu"
@@ -494,8 +494,8 @@
           "statement": "Solid and patterned cutout batches at full and reduced detail alongside the rigid control in main and reflected views show the expected quarter-to-half UV scroll at ticks 100 and 200 in locked T2 fixed submissions. Check fresh paused draws at 100, resume and different-cadence replay for identical seconds bits and covered band masks at matched ticks, with stationary control and coverage unchanged. Require zero asset publications, hook requests, shader and pipeline creations during the warmed sequence and a passing capture-off timing tripwire.",
           "check": "python3 scripts/cooked_material_time.py foliage web",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "chrome-webgpu (hardware Chrome, ANGLE Metal Apple M3 Max), on 5203b6676: `python3 scripts/cooked_material_time.py foliage web` passed on Indirect and Direct across solid/cutout full/reduced batches and rigid control in main and reflected views (120 band probes, cutout holes verified, distinct_images=1 across paused holds and replay, zero creations/errors, tripwire queue 4.900 vs 4.500 ms, CPU 0.400 vs 0.400 ms). Records: .orchestrate/evidence/COOKED-DRAW/WP6/web/summary.json, .orchestrate/evidence/COOKED-DRAW/WP6/summary.md",
           "verdict": "",
           "review": "",
           "lock": "chrome"

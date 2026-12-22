@@ -1,7 +1,7 @@
 // Drive the cooked scroll page on hardware Chrome: the fixed world-clock sequences of
 // scripts/cooked_material_time.py (runs a and b on each forced draw path, every submission
 // captured) and the capture-off cost repeats of the hooked scene against the unhooked one.
-// Usage: node chrome.mjs URL OUTPUT REPEATS
+// Usage: node chrome.mjs URL OUTPUT REPEATS [SUITE]
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,9 +12,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const [url, folder, repeatText] = process.argv.slice(2);
+const [url, folder, repeatText, suite = 'rigid'] = process.argv.slice(2);
 const repeats = Number(repeatText);
-assert(url && folder && Number.isInteger(repeats) && repeats > 0, 'chrome.mjs URL OUTPUT REPEATS');
+assert(url && folder && Number.isInteger(repeats) && repeats > 0 && ['rigid', 'foliage'].includes(suite),
+  'chrome.mjs URL OUTPUT REPEATS [rigid|foliage]');
 const [width, height] = [1280, 720];
 const bytes = width * height * 4;
 // The same schedules as examples/cooked-scroll/src/proof.rs, in world milliseconds.
@@ -79,7 +80,8 @@ const observe = `(() => {
   const scroll = globalThis.scroll = {raf: requestAnimationFrame.bind(globalThis), errors: [],
     clock: 0, clockWrites: 0, pending: 0,
     counts: {shader_modules: 0, render_pipelines: 0, compute_pipelines: 0, bind_group_layouts: 0,
-      pipeline_layouts: 0, cooked_material_bind_groups: 0, staging_copies: 0, texture_uploads: 0}};
+      pipeline_layouts: 0, cooked_material_bind_groups: 0, foliage_bind_groups: 0,
+      staging_copies: 0, texture_uploads: 0}};
   requestAnimationFrame = () => -1;
   document.addEventListener('DOMContentLoaded', () => {
     const canvas = document.querySelector('canvas');
@@ -127,6 +129,7 @@ const observe = `(() => {
   count(GPUDevice.prototype, 'createBindGroupLayout', 'bind_group_layouts');
   count(GPUDevice.prototype, 'createPipelineLayout', 'pipeline_layouts');
   count(GPUDevice.prototype, 'createBindGroup', 'cooked_material_bind_groups', d => d?.label === 'cooked material');
+  count(GPUDevice.prototype, 'createBindGroup', 'foliage_bind_groups', d => d?.label === 'foliage wind');
   count(GPUCommandEncoder.prototype, 'copyBufferToBuffer', 'staging_copies',
     src => src?.label === 'thrum-asset-gpu staging chunk');
   count(GPUCommandEncoder.prototype, 'copyBufferToTexture', 'texture_uploads',
@@ -151,7 +154,9 @@ function submission() {
 
 function row() {
   const info = game.frame_info();
-  const cooked = JSON.parse(game.timing_info()).cooked ?? {};
+  const timing = JSON.parse(game.timing_info());
+  const cooked = timing.cooked ?? {};
+  const foliage = timing.foliage ?? {};
   return {
     submission: String(submission()),
     tick: /tick=(\d+)/.exec(info)[1],
@@ -161,6 +166,11 @@ function row() {
     direct_draws: String(cooked.indexed_direct_draws ?? 0),
     secondary_views: String(cooked.secondary_views ?? 0),
     submitted_rigid_meshes: String(cooked.submitted_rigid_meshes ?? 0),
+    foliage_forward: String(foliage.forward ?? 0),
+    foliage_cutout: String(foliage.cutout ?? 0),
+    foliage_instances: String(foliage.instances ?? 0),
+    foliage_secondary_draws: String(foliage.secondary_draws ?? 0),
+    foliage_secondary_instances: String(foliage.secondary_instances ?? 0),
   };
 }
 
@@ -184,12 +194,16 @@ async function step(stamp) {
 // asynchronous pipeline has been seen for sixty frames.
 async function warm() {
   if (scroll.origin === undefined) game.set_visible(true, performance.now());
+  const foliageMode = new URLSearchParams(location.search).get('suite') === 'foliage';
   let quiet = 0, last = '', frames = 0;
   while (quiet < 60) {
     if (++frames > 6000) throw Error('the cooked scene never settled');
     await step(scroll.origin);
     const counts = JSON.stringify(scroll.counts);
-    const drawn = /generation .* drawn/i.test(game.report()) && Number(row().submitted_rigid_meshes) > 0;
+    const r = row();
+    const foliageReady = !foliageMode || (Number(r.foliage_forward) >= 4 && Number(r.foliage_cutout) >= 2);
+    const drawn = /generation .* drawn/i.test(game.report())
+      && Number(r.submitted_rigid_meshes) > 0 && foliageReady;
     quiet = drawn && counts === last && scroll.pending === 0 ? quiet + 1 : 0;
     last = counts;
   }
@@ -363,11 +377,11 @@ try {
     target = path.join(folder, drawPath);
     await fs.rm(target, {recursive: true, force: true});
     await fs.mkdir(target, {recursive: true});
-    const receipt = {query: `path=${drawPath}&hook=on`, commit, browser, gpu, wasm, adapter,
+    const receipt = {query: `suite=${suite}&path=${drawPath}&hook=on`, suite, commit, browser, gpu, wasm, adapter,
       extent: [width, height], frames: [], runs: {}, observed: {errors: [], sequence: {}}};
     for (const [run, steps] of Object.entries(schedules)) {
       // A fresh page per run: run b replays from tick zero on another schedule.
-      await open(`path=${drawPath}&hook=on`);
+      await open(`suite=${suite}&path=${drawPath}&hook=on`);
       const result = await evaluate(`(${sequence.toString()})(${JSON.stringify(run)},
         ${JSON.stringify(steps)}, put)`);
       if (failed) throw failed;
@@ -389,7 +403,7 @@ try {
       const out = path.join(folder, 'cost', `r${repeat}`);
       await fs.mkdir(out, {recursive: true});
       const load = {loadavg: os.loadavg(), free_bytes: os.freemem()};
-      await open(`path=auto&hook=${hook}`);
+      await open(`suite=${suite}&path=auto&hook=${hook}`);
       await evaluate('warm()');
       const result = await evaluate(`(${cost.toString()})(${costSeconds})`);
       const seen = await evaluate('({adapter: scroll.adapter, errors: scroll.errors, draw_path: JSON.parse(game.timing_info()).cooked?.draw_path})');

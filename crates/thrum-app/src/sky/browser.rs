@@ -433,6 +433,17 @@ impl BrowserScene {
                 guard.secondary_draw_paths.len(),
                 guard.last_frame_history.unwrap_or(false),
             );
+            if let Some(f) = &guard.foliage_draws {
+                let (sec_draws, sec_instances) = f
+                    .secondary_views
+                    .first()
+                    .map_or((0, 0), |v| (v.geometry_draws, v.instances));
+                let _ = write!(
+                    out,
+                    ",\"foliage\":{{\"forward\":{},\"cutout\":{},\"instances\":{},\"secondary_draws\":{},\"secondary_instances\":{}}}",
+                    f.forward, f.cutout, f.instances, sec_draws, sec_instances,
+                );
+            }
             let a = guard.animation;
             let path = a.skinning_path.map_or("none", |p| p.as_str());
             let _ = write!(

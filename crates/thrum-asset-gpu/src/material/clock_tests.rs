@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use thrum_render::contribution::{HookPointError, material_hook_point};
 use wgpu::naga;
 
-use super::{combine, cooked_scene};
+use super::{combine, combine_foliage, cooked_scene};
 
 /// The `wgsl` example of this module's documentation that reads the clock, as published.
 fn documented_scroll() -> String {
@@ -38,10 +38,22 @@ const LEGACY: &str =
 /// Declarations introduced by `cooked.wgsl`, `detail_*.wgsl` and `material.wgsl` that must not
 /// collide with any unhooked composed scene source.
 const COOKED_DECLARATIONS: &[&str] = &[
+    "@group(2) @binding(6)",
+    "@group(2) @binding(7)",
     "@group(2) @binding(8)",
     "@group(2) @binding(9)",
     "@group(2) @binding(10)",
     "@group(2) @binding(12)",
+    "PlantSample",
+    "PlantVertex",
+    "plant_sample",
+    "plant_mask",
+    "plant_weight",
+    "plant_position",
+    "plant_sunk",
+    "plant_alpha_cutoff",
+    "plant_rejected",
+    "plant_vertex",
     "CookedVertex",
     "cooked_octahedral",
     "cooked_vertex",
@@ -243,8 +255,11 @@ fn scene_seam_key(secondary: bool, source: &str) -> SceneSeamKey {
 fn assert_no_cooked_collisions(name: &str, source: &str) {
     // Fast pre-filter: every cooked/detail/hook identifier carries one of these prefixes,
     // and @group(2) bindings 8..=10 and 12 are checked via the `@group(2) @binding(` check.
-    let maybe_ident =
-        source.contains("cooked_") || source.contains("Cooked") || source.contains("COOKED_GLUE_");
+    let maybe_ident = source.contains("cooked_")
+        || source.contains("Cooked")
+        || source.contains("COOKED_GLUE_")
+        || source.contains("plant_")
+        || source.contains("Plant");
     if maybe_ident {
         for symbol in COOKED_DECLARATIONS {
             assert!(
@@ -254,6 +269,8 @@ fn assert_no_cooked_collisions(name: &str, source: &str) {
         }
     } else {
         for binding in [
+            "@group(2) @binding(6)",
+            "@group(2) @binding(7)",
             "@group(2) @binding(8)",
             "@group(2) @binding(9)",
             "@group(2) @binding(10)",
@@ -292,6 +309,14 @@ fn seam_representatives<'a>(
                     "scene `{name}` secondary {secondary} detail {detail} {hook_name}"
                 );
             }
+        }
+        for (hook_name, source) in hooks {
+            let combined = combine_foliage(scene, source).expect("one foliage hook point");
+            assert_eq!(
+                combined.text.matches("@group(2) @binding(12)").count(),
+                1,
+                "foliage scene `{name}` secondary {secondary} {hook_name}"
+            );
         }
         let key = scene_seam_key(*secondary, scene);
         classes
@@ -342,8 +367,22 @@ fn the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant() {
                 validated += 1;
             }
         }
+        for (hook_name, source) in hooks {
+            let combined = combine_foliage(scene, source).expect("one foliage hook point");
+            let label = format!(
+                "class {class_index} ({scene_name}, {} members, traced {}) secondary {secondary} foliage {hook_name}",
+                class.members, key.traced_vertex
+            );
+            assert_eq!(
+                combined.text.matches("@group(2) @binding(12)").count(),
+                1,
+                "{label}"
+            );
+            validate(&label, &combined.text);
+            validated += 1;
+        }
     }
-    assert_eq!(validated, classes.len() * 4);
+    assert_eq!(validated, classes.len() * 6);
     eprintln!(
         "{validated} hooked variants validated across {} seam classes covering {} hook-bearing scene sources",
         classes.len(),
@@ -364,5 +403,14 @@ fn the_unhooked_source_never_declares_or_reads_the_clock() {
             assert!(!unhooked.contains("cooked_simulation_seconds"));
             assert!(!unhooked.contains("@group(2) @binding(12)"));
         }
+        let unhooked_foliage = format!(
+            "{scene}\n{}\n{}\n{}",
+            crate::draw::cooked_vertex_source(&scene),
+            crate::draw::foliage::WIND,
+            crate::draw::foliage::FORWARD,
+        );
+        assert!(!unhooked_foliage.contains("cooked_clock"));
+        assert!(!unhooked_foliage.contains("cooked_simulation_seconds"));
+        assert!(!unhooked_foliage.contains("@group(2) @binding(12)"));
     }
 }

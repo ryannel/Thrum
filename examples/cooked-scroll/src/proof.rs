@@ -25,7 +25,7 @@ use thrum_app::{
 use thrum_asset_gpu::CookedStats;
 use thrum_render::runtime::{CaptureLimits, CreationPhase, CreationReport};
 
-use crate::scene::{self, Arm, EXTENT};
+use crate::scene::{self, Arm, EXTENT, Suite};
 
 type Host = Offscreen<SkyGame>;
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -74,7 +74,7 @@ pub(super) fn run(out: &Path) -> Result<()> {
             let mut ledger = BufWriter::new(File::create(out.join("frames.tsv"))?);
             writeln!(
                 ledger,
-                "run\tstep\tobservation_ms\tpaused\tfile\tsubmission\ttick\tclock_bits\tsubmitted_frames\tdraw_path\tindirect_draws\tdirect_draws\tsecondary_views\tswaps\tdrawn\trecorded_material"
+                "run\tstep\tobservation_ms\tpaused\tfile\tsubmission\ttick\tclock_bits\tsubmitted_frames\tdraw_path\tindirect_draws\tdirect_draws\tsecondary_views\tswaps\tdrawn\trecorded_material\tfoliage_forward\tfoliage_cutout\tfoliage_instances\tfoliage_secondary_draws\tfoliage_secondary_instances"
             )?;
             let mut counts = BufWriter::new(File::create(out.join("creations.tsv"))?);
             writeln!(
@@ -142,7 +142,12 @@ fn warm(host: &mut Host, device: &wgpu::Device, stats: &Stats, out: &Path, arm: 
                 return Err(error.clone().into());
             }
             candidate = candidate.or(stats.recorded_material);
-            if stats.drawn.is_some() && (!arm.hook || candidate.is_some()) {
+            let foliage_ready = arm.suite != Suite::Foliage
+                || stats
+                    .foliage_draws
+                    .as_ref()
+                    .is_some_and(|f| f.forward == 4 && f.cutout == 2 && f.instances == 4);
+            if stats.drawn.is_some() && foliage_ready && (!arm.hook || candidate.is_some()) {
                 settled += 1;
             }
             if settled == 24 {
@@ -219,9 +224,17 @@ fn fixed(
         let file = format!("{step:03}.rgba");
         fs::write(folder.join(&file), &image.rgba)?;
         let stats = stats.lock().map_err(|_| "cooked stats unavailable")?;
+        let (f_fwd, f_cut, f_inst, sec_draws, sec_inst) =
+            stats.foliage_draws.as_ref().map_or((0, 0, 0, 0, 0), |f| {
+                let (sd, si) = f
+                    .secondary_views
+                    .first()
+                    .map_or((0, 0), |v| (v.geometry_draws, v.instances));
+                (f.forward, f.cutout, f.instances, sd, si)
+            });
         writeln!(
             ledger,
-            "{run}\t{step}\t{observation}\t{paused}\t{run}/{file}\t{}\t{}\t{:#010x}\t{}\t{:?}\t{}\t{}\t{}\t{}\t{:?}\t{:?}",
+            "{run}\t{step}\t{observation}\t{paused}\t{run}/{file}\t{}\t{}\t{:#010x}\t{}\t{:?}\t{}\t{}\t{}\t{}\t{:?}\t{:?}\t{}\t{}\t{}\t{}\t{}",
             image.sample.submission_order,
             image.sample.tick,
             stats.submitted_clock_bits,
@@ -233,6 +246,11 @@ fn fixed(
             stats.swaps.len(),
             stats.drawn,
             stats.recorded_material,
+            f_fwd,
+            f_cut,
+            f_inst,
+            sec_draws,
+            sec_inst,
         )?;
         drop(stats);
         host.recycle(image);
