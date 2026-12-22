@@ -376,7 +376,7 @@ def prove(args):
     # and the parent's own copy serves both. The swapped run starts from the build with added work.
     runs = {'parent first': (parent, {'same': again, 'added': added}),
             'added first': (added, {'swapped': parent})}
-    waiting = [(walk, recipe, run) for walk in ('river', 'forest') for recipe in RECIPES for run in runs]
+    waiting = [(walk, recipe, run) for walk in ('forest', 'river') for recipe in RECIPES for run in runs]
     outcomes = {}
     attempt = 0
     while waiting:

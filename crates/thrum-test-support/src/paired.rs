@@ -168,7 +168,8 @@ impl Stage {
             if begun.elapsed() > FRAME_DEADLINE {
                 return Err(StageError::Incomplete(now));
             }
-            std::thread::yield_now();
+            // Yielding on a busy Mac gives up a whole time slice, about ten milliseconds.
+            std::hint::spin_loop();
         };
         if let Some(error) = host.contribution_error() {
             return Err(StageError::Contribution(error.to_owned()));
