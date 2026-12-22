@@ -9,6 +9,7 @@ struct ShoreBirth {
 }
 @group(0) @binding(17) var<storage, read_write> shore_births: array<ShoreBirth>;
 
+fn inlet_modes()->array<vec4<f32>,4> { return water.inlet; }
 fn surf_component(index: u32) -> Component { return column_component(index); }
 
 // reach.w is the last panel index, not the number of stations.

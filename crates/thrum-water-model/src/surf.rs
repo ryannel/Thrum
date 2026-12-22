@@ -100,11 +100,13 @@ impl Map {
         if body >= self.bodies.len() || !time.is_finite() {
             return Err(WaterError::new("surf sheet", "invalid body or time"));
         }
+        let surf = self
+            .surf
+            .as_ref()
+            .ok_or_else(|| WaterError::new("surf sheet", "surf is disabled"))?;
         Ok(SurfSheet {
-            surf: self
-                .surf
-                .as_ref()
-                .ok_or_else(|| WaterError::new("surf sheet", "surf is disabled"))?,
+            surf,
+            inlet: surf.inlet(field, time),
             map: self,
             field,
             variances: field.variances(),
@@ -262,6 +264,12 @@ impl Map {
 }
 
 impl Surf {
+    fn inlet(&self, field: &Field, time: f64) -> [[f64; 4]; 4] {
+        self.profile.section.breaker().map_or([[0.; 4]; 4], |run| {
+            run.inlet_modes(field.layers[0].components(), time)
+        })
+    }
+
     pub(crate) fn surface(
         &self,
         map: &Map,
@@ -272,6 +280,7 @@ impl Surf {
     ) -> Result<Surface, WaterError> {
         let sheet = SurfSheet {
             surf: self,
+            inlet: self.inlet(field, time),
             map,
             field,
             variances: field.variances(),
@@ -523,6 +532,7 @@ fn wet_floor(thickness: f64, swash: f64) -> f64 {
 
 /// Borrowed assembled long-wave sheet, including transformation and shaping.
 pub struct SurfSheet<'a> {
+    inlet: [[f64; 4]; 4],
     surf: &'a Surf,
     map: &'a Map,
     field: &'a Field,
@@ -718,6 +728,7 @@ impl SurfSheet<'_> {
             }
         }
         if let (Some(run), Some(wave)) = (run, driver) {
+            let wave = self.arrival(run, wave, rest, time);
             let (q, weight, across) =
                 run.blended_sample::<true>(rest, time, wave, row, depth, survey);
             height += (q[1] - height) * weight;

@@ -123,6 +123,20 @@ fn append_breaker(
     )
 }
 
+// Reduce phases in f64 once per submitted spectrum. Pack one quantity
+// per vector for the four simultaneous evaluations in inlet.wgsl.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "bounded modes relative to the inlet centre"
+)]
+pub(super) fn inlet(map: &Map, long: &[thrum_sea_model::Component], time: f64) -> [[f32; 4]; 4] {
+    let Some(run) = map.surf_profile().and_then(|p| p.section.breaker()) else {
+        return [[0.; 4]; 4];
+    };
+    let modes = run.inlet_modes(long, time);
+    std::array::from_fn(|j| modes.map(|m| m[j] as f32))
+}
+
 impl SurfGpu {
     pub(crate) fn transform_source(group: u32, first: u32) -> String {
         format!(
@@ -140,6 +154,7 @@ impl SurfGpu {
                 features.joins, features.runup
             )
             + include_str!("surf/join.wgsl")
+            + include_str!("surf/inlet.wgsl")
             + include_str!("surf/runup.wgsl")
             + include_str!("surf.wgsl")
             + include_str!("surf/shoaling.wgsl")

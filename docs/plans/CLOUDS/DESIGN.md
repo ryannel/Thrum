@@ -1564,11 +1564,17 @@ more steps within the same ceiling of 252. No new pass or texture.
 With spatial air and portable TAAU at display resolution, a stationary
 view repeats the raster footprint every 32 submitted frames. At a sky
 edge the renderer keeps one bit per depth test in the existing history.
-It can estimate the visible fraction of the foreground even when
-the cloud, Sun or stars move through that pixel. Reconstruct the two
-colours separately from this frame. Only the visible fraction has a
-history. The motion of the frontmost surfaces limits that history to
-half a pixel of travel. A fully reactive foreground starts again.
+The bits estimate the visible fraction of the foreground even when
+the cloud, Sun or stars move through that pixel. When a silhouette
+first enters a pixel, the previous depth tag supplies one test for a
+footprint that was all sky or all surface. Reconstruct both colours
+from this frame. Only the visible fraction has a history.
+
+The motion of the frontmost surfaces limits that history to half a
+pixel of travel. When motion leaves fewer than eight tests, blend
+their fraction with spatial coverage from up to three frames within
+that same limit. The short mask leaves room for those estimates in
+the existing record. A fully reactive foreground starts again.
 
 Use the central 3 × 3 with a positive cubic filter. When a thin
 silhouette briefly leaves that footprint, a 5 × 5 neighbourhood can

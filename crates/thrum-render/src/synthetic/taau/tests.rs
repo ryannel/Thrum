@@ -173,7 +173,7 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
         });
         let output = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
-            size: 320,
+            size: 400,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
@@ -209,7 +209,7 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             pass.dispatch_workgroups(5, 1, 1);
         }
         let readback =
-            thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, ..320);
+            thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, ..400);
         let submission = queue.submit([encoder.finish()]);
         let mapped = readback.wait(&device, submission);
         let values: Vec<[f32; 4]> = mapped
@@ -227,13 +227,7 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             adapter.get_info()
         );
         let (values, skyline) = values.split_at(15);
-        for (tap, covered) in skyline.iter().zip([0.0, 1.0, 11.0, 31.0, 32.0]) {
-            assert_eq!(
-                tap.map(f32::to_bits),
-                [covered / 32.0, 0.0, 2.0, 1.0].map(f32::to_bits),
-                "held skyline over three jitter cycles and a motion reset"
-            );
-        }
+        check_skyline(skyline);
         let (values, highlights) = values.split_at(10);
         check_highlights(highlights);
         assert!((values[0][2] - expected).abs() < 0.00002);
@@ -267,6 +261,31 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             );
         }
     });
+}
+
+fn check_skyline(samples: &[[f32; 4]]) {
+    assert_eq!(samples.len(), 10);
+    let (skyline, moving) = samples.split_at(5);
+    for (tap, spatial) in moving.iter().zip([0.0, 0.25, 0.5, 0.75, 1.0]) {
+        // Two different spatial coverages, with one occupied raster tap
+        // in two. The first coverage must survive the half-float store.
+        let recent = f32::midpoint(spatial, 0.25);
+        let t = 2.0_f32 / 7.;
+        let expected = recent + (0.5 - recent) * t * t * (3. - 2. * t);
+        assert!((tap[1] - expected).abs() < 1e-5, "moving fraction {tap:?}");
+        assert_eq!(
+            [tap[0], tap[2], tap[3]].map(f32::to_bits),
+            [spatial, 256.0, 9.0].map(f32::to_bits),
+            "moving edge, reset and recovery of the held mask"
+        );
+    }
+    for (tap, covered) in skyline.iter().zip([0.0, 1.0, 11.0, 31.0, 32.0]) {
+        assert_eq!(
+            tap.map(f32::to_bits),
+            [covered / 32.0, 0.0, 2.0, 1.0].map(f32::to_bits),
+            "held skyline over three jitter cycles and a motion reset"
+        );
+    }
 }
 
 fn check_highlights(samples: &[[f32; 4]]) {

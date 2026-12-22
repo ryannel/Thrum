@@ -1,5 +1,6 @@
 override single_sheet: bool = false;
 
+fn inlet_modes()->array<vec4<f32>,4> { return settings.inlet; }
 fn surf_component(i: u32) -> Component { return components[i]; }
 
 struct CutNode {
@@ -116,7 +117,7 @@ fn parallel_displacement(point: QueryPoint, rest: vec2<f32>, lane: u32, enabled:
     }
     var result = vec4(0.0);
     if wave == 0u && column.valid {
-        let solution = surf_column_result(column, rest, row, chop, wave_lanes[lane], swash_lanes[lane]);
+        let solution = surf_column_result(column, rest, row, chop, wave_lanes[lane], swash_lanes[lane], point.dt);
         result = select(vec4(solution.displacement,0.0), solution.transport, velocity);
     }
     workgroupBarrier();

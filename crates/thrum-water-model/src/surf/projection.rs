@@ -46,6 +46,27 @@ impl BreakerRun {
 }
 
 impl SurfSheet<'_> {
+    // The prepared section fixes the centre clock. Move the rest of the
+    // front by the change relative to that transect, just as for refraction.
+    pub(super) fn arrival(
+        &self,
+        run: &BreakerRun,
+        mut wave: Component,
+        p: [f64; 2],
+        time: f64,
+    ) -> Component {
+        if self.inlet[0][3] == 0. {
+            return wave;
+        }
+        let ([x, z], [a, b]) = run.transect();
+        let side = a * (p[1] - z) - b * (p[0] - x);
+        for [k, w, phase, gain] in self.inlet {
+            let at = phase - w * (time - self.time);
+            wave.phase += gain * ((at + k * side).sin() - at.sin());
+        }
+        wave
+    }
+
     pub(super) fn column(
         &self,
         point: [f64; 2],
@@ -103,7 +124,7 @@ impl SurfSheet<'_> {
                 let (q, weight, _) = run.blended_sample::<false>(
                     p,
                     self.time,
-                    wave,
+                    self.arrival(run, wave, p, self.time),
                     row,
                     depth,
                     self.survey(self.body, p),

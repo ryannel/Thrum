@@ -238,6 +238,15 @@ the delay at its inlet and stores the result on the centre clock, so the waterli
 film see it once. Preparation stores one delay per alongshore row. The device reads adjacent
 delays together from the section texture and the existing cavity buffer.
 
+Successive crests also meet different parts of the wind sea. Estimate the shift of a crest
+from the four strongest shoreward contributions within an octave of the swell. Linearise
+the time of peak elevation at the inlet, relative to the centre transect. Limit the shift
+to one radian and the change in phase speed to half the incident rate. The section and
+shallow strip share this clock. Their solved energy and fluxes stay fixed. A lone swell
+keeps its original timing. The surface, cache and query each carry four vectors in
+their existing uniforms, with no new pass. All maps share the surface layout, including
+the accepted wave history. Without a beach the four vectors are zero.
+
 The ride follows the first contact point and the travel of its incident phase along the reef.
 With alongshore wavenumber k and angular frequency ω, that intersection moves at ω/k. This is
 the speed of the moving break along the shore, not a velocity imparted to water or to a body.
@@ -263,6 +272,11 @@ as a coherent sheet is limited by the impact width divided by that speed. Later 
 the discharge from the collapsing cavity. These three sources share wind and gravity. Their
 parcel sizes, duration of breakup and drag are approximations. The treatment separates
 [jet impact and air release](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2019GL082831).
+
+An airborne parcel keeps its release time as the crest moves on. Its droplets share one
+gust at the scale of the launch spread. Each size responds over its own drag time. Fine
+mist spreads across its path as it takes up the wind, redistributing the projected area
+of each plume without increasing the number of parcels.
 
 A section with a resolved impact uses its rim as the sole source of airborne crest spray.
 The coarser sheet supplies the strike, vent and post-impact roller. Its one writer per four-by-four

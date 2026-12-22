@@ -80,15 +80,22 @@ fn height(site: Site, x: f64, z: f64) -> f64 {
             let strand = t * t * (3.0 - 2.0 * t);
             // Low beach cusps divide the returning flow into channels.
             let cusp = (0.61 * z + 0.86 * (0.22 * z).sin()).sin();
-            let apron = if site == Site::Sea {
-                (-0.083 * (land + 1.3).powi(2)).exp()
+            // Oblique ridges of shingle leave shallow gullies between
+            // the cusps. Resolve both sides on the metre survey.
+            let ridge = (1.55 * z + 0.64 * (0.46 * z).sin() + 0.28 * land).sin() * (0.5 * z).sin();
+            let (apron, shoal) = if site == Site::Sea {
+                (
+                    (-0.083 * (land + 1.3).powi(2)).exp(),
+                    (-0.22 * (land + 3.8).powi(2)).exp(),
+                )
             } else {
-                0.
+                (0., 0.)
             };
             let dry = land * 0.105
                 + dune * promontory
                 + noise * (0.32 + 0.10 * land.max(0.0))
-                + 0.19 * cusp * apron;
+                + 0.19 * cusp * apron
+                + 0.32 * ridge * shoal;
             if let Site::Reef(input) = site {
                 let span = HALF_REEF as f64;
                 // Keep the measured grade on the submerged shelf. The

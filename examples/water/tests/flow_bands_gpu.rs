@@ -24,6 +24,7 @@ mod flow {
     const HEIGHT: usize = 39;
     const LEVEL: f64 = 1.0;
     const POINTS: usize = 32;
+    const QUERY_CAPACITY: u32 = 128;
 
     fn inland(kind: BodyKind, name: &str, level: f64) -> Body {
         Body {
@@ -167,7 +168,7 @@ mod flow {
             thrum_sea_model::Spectrum::build(&channel::forcing(Wind::Calm)).expect("calm");
         let profile = thrum_water::Profile {
             query: Some(QueryLimits {
-                points: 128,
+                points: QUERY_CAPACITY,
                 max_age: 8,
             }),
             ..water_scene::profile(&spectrum)
@@ -240,10 +241,15 @@ mod flow {
         // All profiles carry the 24 short-wave records, including the
         // accepted snapshot. No river flow storage is part of this count.
         const SHORT_WAVE_BYTES: u64 = 24 * 16;
+        // The four inlet vectors share the same layout on every map.
+        // Off the beach they are zero in both wave snapshots.
+        const INLET_MODE_BYTES: u64 = 4 * 16;
+        const QUERY_SLOTS: u64 = 4;
         const SHARED_WAVE_BYTES: u64 = GALE_WAVE_GROUP_BYTES
             + CREST_HULL_CLEARANCE_BYTES
             + SURFACE_LIGHTING_BYTES
-            + SHORT_WAVE_BYTES;
+            + SHORT_WAVE_BYTES
+            + INLET_MODE_BYTES;
         const SHARED_FIELD_BYTES: u64 = 21 * 16 + SHARED_WAVE_BYTES;
         let mut with_flow = scene(gpu, map(false), camera(3.5));
         drop(with_flow.fixture.frame_without_timings(0.0));
@@ -267,7 +273,14 @@ mod flow {
         passes.sort_unstable();
         let report = scene.fixture.report.lock().expect("water report");
         let mut resources = report.resources.clone();
-        for label in ["water parameters", "accepted water parameters"] {
+        // With flow each query point also carries a flow vector and the
+        // four river receiver vectors. The slot settings stay identical.
+        let flow_bytes = QUERY_SLOTS * u64::from(QUERY_CAPACITY) * 5 * 16;
+        for (label, extra) in [
+            ("water parameters", 0),
+            ("accepted water parameters", 0),
+            ("water query inputs", flow_bytes),
+        ] {
             let (_, without_flow_bytes) = resources
                 .iter()
                 .find(|(name, _)| name == label)
@@ -277,8 +290,9 @@ mod flow {
                 .find(|(name, _)| name == label)
                 .unwrap_or_else(|| panic!("missing {label} with flow_bands"));
             assert_eq!(
-                without_flow_bytes, with_flow_bytes,
-                "{label} must allocate equal bytes with and without flow_bands"
+                without_flow_bytes + extra,
+                *with_flow_bytes,
+                "unexpected flow_bands storage for {label}"
             );
         }
         let full_indices = report.submitted_surface_indices.expect("full surface mesh");
@@ -289,11 +303,16 @@ mod flow {
         let full_bytes = u64::try_from(full_indices * size_of::<u32>()).expect("bounded mesh");
         assert_eq!(*bytes, full_bytes + REDUCED_OUTER_RING_BYTES);
         *bytes = full_bytes;
-        let (_, parameters) = resources
-            .iter_mut()
-            .find(|(name, _)| name == "water parameters")
-            .expect("shared water uniform");
-        *parameters -= SHARED_FIELD_BYTES;
+        for (label, shared) in [
+            ("water parameters", SHARED_FIELD_BYTES),
+            ("water query inputs", QUERY_SLOTS * INLET_MODE_BYTES),
+        ] {
+            let (_, bytes) = resources
+                .iter_mut()
+                .find(|(name, _)| name == label)
+                .expect("shared water settings");
+            *bytes -= shared;
+        }
         // The accepted displacement snapshot belongs to wave history and
         // has the same layout whether the map has flow bands or not.
         for (label, expected_bytes) in [

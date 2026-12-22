@@ -83,20 +83,25 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let drift=velocity*linked+wind*free+(velocity-wind)*travel+width*radial;
     let departure=lift-9.81*linked;
     let rise=linked*(lift-4.905*linked)+(departure+9.81*tau)*travel-9.81*tau*free;
-    let world=parcel.origin_time.xyz+vec3(drift.x,rise,drift.y);
+    // One air fluctuation per rim parcel. Each diameter responds to
+    // that same fluctuation through its own drag time. The coefficient
+    // of wind in the flight above is free - travel, initially zero.
+    let gust = select(vec3(0.), 2. * fract(base * vec3(17., 29., 41.)) - 1., rim) * spread_speed;
+    let wind_time = free - travel;
+    let world = parcel.origin_time.xyz + vec3(drift.x, rise, drift.y) + gust * wind_time;
     var clip = view.view_proj * vec4(world, 1.0);
     if clip.w <= 0.12 { return empty; }
     let corner = array(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
         vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0))[vertex % 6u];
     let plane=wind+(velocity-wind)*drag;
-    let velocity3 = vec3(plane.x, (departure+9.81*tau)*drag-9.81*tau, plane.y);
+    let velocity3 = vec3(plane.x, (departure+9.81*tau)*drag-9.81*tau, plane.y) + gust * (1. - drag);
     // Each plume is a population. Propagate its spread by the
     // derivative of the trajectory with respect to the drag time.
     // Rain-sized drops instead sweep their path during the exposure.
     let sensitivity=1.0-drag*(1.0+free/tau);
     let dx=(velocity-wind)*sensitivity;
     let dy=(departure+terminal)*sensitivity+9.81*(travel-free);
-    let spread=0.36*tau*vec3(dx.x,dy,dx.y);
+    let spread = 0.36 * tau * (vec3(dx.x, dy, dx.y) - gust * sensitivity);
     let exposure=0.25*water.crest_now.group.w;
     // A continuous column has a range of release ages. Stretch
     // the fine plume along its flight as it leaves the outlet.
@@ -117,8 +122,20 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let plume=select(select(select(jet,0.19,crown),0.105,contact)+expansion,spreading,rim);
     let bundle=0.0045+0.006*h.x;
     let radius=select(plume,bundle,drops)*lens/clip.w;
-    let major=min(0.32,radius+length(screen_extent)/aspect);
-    let minor=min(0.32,radius);
+    var major = min(0.32, radius + length(screen_extent) / aspect);
+    var minor = min(0.32, radius);
+    if rim && !drops {
+        // The launch spread saturates as fine mist comes up to wind
+        // speed. Air motion then mixes it across the flight. Use the
+        // relative excursion of opposite gusts as a width scale.
+        // Redistribute the same projected area towards a round puff.
+        let area = major * minor;
+        let eddy = 2. * spread_speed * wind_time * lens / clip.w;
+        let room = minor * (major - minor);
+        let mix_fraction = eddy * eddy / max(room + eddy * eddy, 1.e-12);
+        minor = sqrt(minor * minor + mix_fraction * room);
+        major = area / max(minor, 1.e-10);
+    }
     let ndc=(corner.x*major*axis+corner.y*minor*normal)*vec2(aspect,1.0);
     clip=vec4(clip.xy+ndc*clip.w,clip.zw);
     let kind=select(2.0,4.0,drops);

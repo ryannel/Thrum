@@ -120,6 +120,22 @@ struct Settings {
     heights: [f32; 4],
     swash_margin: [f32; 4],
     coarse_jobs: [u32; 4],
+    inlet: [[f32; 4]; 4],
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "same bounded swash parameters as the surface"
+)]
+fn swash_margin(map: &Map, seconds: f64, carriage: Option<Duration>) -> [f32; 4] {
+    let profile = map.profile();
+    let [_, period, _, offset] = crate::records::carriage(seconds, carriage);
+    [
+        profile.swash_ratio as f32,
+        profile.margin_height as f32,
+        offset,
+        period,
+    ]
 }
 
 #[repr(C)]
@@ -783,7 +799,10 @@ impl Readback {
                 .get(i)
                 .map_or(chop, thrum_sea_model::Cascade::length) as f32
         });
-        let profile = map.profile();
+        let swash_margin = swash_margin(map, seconds, water_profile.carriage_period);
+        // Breaking sections use fixed forcing. Every batch shares the
+        // display anchor and each query advances from it by its own dt.
+        let inlet = crate::surf::inlet(map, &spectrum.long, seconds);
         let mut reach = map.surf_throw_reach(&spectrum.long, chop);
         let mut resources_grew = false;
         let river_map = self
@@ -890,16 +909,8 @@ impl Readback {
                 lengths_chop,
                 heights: waves.heights,
                 coarse_jobs: [coarse_groups, coarse_nodes, 0, 0],
-                swash_margin: {
-                    let [_, period, _, seconds] =
-                        crate::records::carriage(seconds, water_profile.carriage_period);
-                    [
-                        profile.swash_ratio as f32,
-                        profile.margin_height as f32,
-                        seconds,
-                        period,
-                    ]
-                },
+                swash_margin,
+                inlet,
             };
             queue.write_buffer(&buffers.settings, 0, bytemuck::bytes_of(&settings));
             buffers.write_points(queue, &points, receivers, flows);

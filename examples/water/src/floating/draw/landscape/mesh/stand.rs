@@ -1,6 +1,6 @@
 //! One mesh per growth habit and detail level, one transform per
 //! plant. Cluster neighbours for independent frustum and Sun rejection.
-use super::super::{ShadowBounds, ShorePose, groups::Group};
+use super::super::{ShadowBounds, ShorePose, foliage, groups::Group};
 use super::{Mesh, Seed, Vec3};
 
 #[derive(Clone)]
@@ -17,7 +17,8 @@ pub(super) struct Plant {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Habit {
     Sedge,
-    Pine { fine: bool },
+    NearPine,
+    FarPine,
 }
 
 const VARIANTS: u32 = 6;
@@ -27,7 +28,14 @@ pub(super) const CROWN_REACH: f32 = 0.28;
 
 impl Plant {
     pub(super) fn pine(position: Vec3, height: f32, seed: &mut Seed, fine: bool) -> Self {
-        let style = (Habit::Pine { fine }, (seed.0 >> 12) % VARIANTS);
+        let style = (
+            if fine {
+                Habit::NearPine
+            } else {
+                Habit::FarPine
+            },
+            (seed.0 >> 12) % VARIANTS,
+        );
         Self {
             position,
             scale: height / UNIT,
@@ -58,10 +66,10 @@ impl Plant {
         );
         ShorePose {
             words: data,
-            valid: 5 | if self.style.0 == Habit::Sedge {
-                super::super::sedge::SEDGE
-            } else {
-                0
+            valid: 5 | match self.style.0 {
+                Habit::Sedge => foliage::MOVING,
+                Habit::NearPine => foliage::MOVING | foliage::PINE,
+                Habit::FarPine => 0,
             },
         }
     }
@@ -77,7 +85,9 @@ impl Mesh {
             let start = self.indices.len() as u32;
             let mut growth = Seed(77003 + variant * 113);
             match habit {
-                Habit::Pine { fine } => self.pine(&mut growth, Vec3::ZERO, UNIT, fine),
+                Habit::NearPine | Habit::FarPine => {
+                    self.pine(&mut growth, Vec3::ZERO, UNIT, habit == Habit::NearPine);
+                }
                 Habit::Sedge => self.sedge(&mut growth),
             }
             let end = self.indices.len() as u32;
@@ -94,6 +104,8 @@ impl Mesh {
             if habit == Habit::Sedge {
                 // Reach of the tip under the largest bend in shore_transform.
                 r += 0.5 * super::super::sedge::MAX_BEND * top * top;
+            } else if habit == Habit::NearPine {
+                r += 0.5 * foliage::MAX_PINE_BEND * top * top;
             }
             cluster(
                 batch,
@@ -186,8 +198,16 @@ mod tests {
             for id in group.instances {
                 instances.push(id);
                 let pose = rows[id as usize];
-                assert_eq!(pose.valid, 5);
                 let data = pose.words.map(f32::from_bits);
+                let bends = data[0] % 3. == 0.;
+                assert_eq!(
+                    pose.valid,
+                    if bends {
+                        5 | foliage::MOVING | foliage::PINE
+                    } else {
+                        5
+                    }
+                );
                 roots.push(data[0]);
                 let root = Vec3::new(data[0], data[1], data[2]);
                 let (c, s) = (data[4], data[5]);
@@ -197,10 +217,22 @@ mod tests {
                 for i in group.geometry.clone() {
                     let v = mesh.indices[i as usize] as usize;
                     let [x, y, z] = mesh.vertices[v].position;
-                    assert!(x.hypot(z) <= UNIT * CROWN_REACH, "tree intrudes on path");
+                    let drift = if bends {
+                        0.5 * foliage::MAX_PINE_BEND * y * y
+                    } else {
+                        0.
+                    };
+                    assert!(
+                        x.hypot(z) + drift <= UNIT * CROWN_REACH,
+                        "tree intrudes on path"
+                    );
+
                     let world = root + data[3] * Vec3::new(c * x - s * z, y, s * x + c * z);
-                    lo = lo.min(world);
-                    hi = hi.max(world);
+                    // The bend shortens the vertical projection towards the
+                    // root. Its horizontal sweep can reach either extreme.
+                    let sweep = data[3] * Vec3::new(drift, 0., drift);
+                    lo = lo.min(world - sweep);
+                    hi = hi.max(world + sweep);
                 }
                 // Place a two-centimetre frustum at each extreme.
                 for p in [lo, hi] {

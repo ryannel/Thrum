@@ -33,13 +33,32 @@ fn emit_rim(id:vec2<u32>){
         if phase>=1.0 {break;}
     }
     if phase<1.0 {return;}
+    let side=dot(station-origin,along);
+    var change=vec3(0.);
+    if SURF_RUNUP_ENABLED {
+        change=inlet_shift(water.inlet,side,born-time);
+        phase=1.+fract(phase-1.-change.x);
+    }
     let period=SURF_TAU/surf.carrier.w;
     if impact {
         // Resolve the moving line of first contact independently of the
         // metre-wide foam cells. A lane fires once per incident wave,
         // at the measured position, with the incident speed components.
-        let age=fract(phase-1.0-surf.strike.x/period)*period;
+        let elapsed=fract(phase-1.0-surf.strike.x/period)*period;
         let code=384.0+round(4.0*clamp(surf.jet.x,0.25,15.5))+seed;
+        var age=elapsed;
+        if SURF_RUNUP_ENABLED && water.inlet[3].x>0. {
+            // The crest clock can run at half to 1.5 times real time.
+            // Recover contact time so spray already in flight follows
+            // gravity even as the next crest speeds up or slows down.
+            let limit=spray_life(code);
+            if elapsed>=1.5*limit {return;}
+            age=min(limit,elapsed/(1.-period*change.z));
+            for(var i=0u;i<2u;i++){
+                let at=inlet_shift(water.inlet,side,-age);
+                age=clamp(age-(age-elapsed+period*(at.x-change.x))/(1.-period*at.z),0.,limit);
+            }
+        }
         if age>=spray_life(code) {return;}
         let hit=station+axis*surf.strike.y;
         let row=map_sample(hit);
