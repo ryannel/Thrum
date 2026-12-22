@@ -306,7 +306,7 @@
         {
           "verdict": "fail",
           "commit": "a9725c6225cd4cfa1c1787e3d87795812511a71a",
-          "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review-1.md",
           "items": {
             "WP4.1": "fail",
             "WP4.2": "fail",
@@ -360,6 +360,44 @@
             "turns": 1
           },
           "at": "2026-12-22T19:35:28Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "7762f54038123470c91ab6f718ac96fe877ba2c2",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "fail",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass",
+            "WP4.6": "pass",
+            "WP4.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "triangle-seam-ghost-contacts",
+              "item": "WP4.2",
+              "repeat": true
+            }
+          ],
+          "summary": "WP4 fails on one remaining defect: crates and slabs still catch on flat triangle floors. When a crate's side passes within 1 to 4 mm of a grid corner, the floor pushes it sideways: its speed can change by two thirds, or it can hop a metre. On a 1 m heightfield this hit 3 to 9% of short slides at 8 m/s and above, depending on the body. The other four Must Fixes from review 1 are resolved, balls now cross every floor I tried cleanly, and the cause is one constant in the new seam step.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 219014,
+            "cached": 2824847,
+            "output": 41156,
+            "cost_usd": 3.140041,
+            "turns": 1
+          },
+          "at": "2026-12-22T23:41:25Z"
         }
       ],
       "authorised": {
