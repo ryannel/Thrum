@@ -1,5 +1,7 @@
 //! Non-blocking worker process priority, liveness probing, and cancellation.
 
+use std::process::ExitStatus;
+
 use serde::{Deserialize, Serialize};
 
 /// Exit status observed for a terminated worker process.
@@ -11,6 +13,21 @@ pub enum ExitOutcome {
     Signal(i32),
     /// Worker disappeared before its exit status could be collected.
     Unknown,
+}
+
+/// Convert a standard library [`ExitStatus`] into an [`ExitOutcome`].
+pub(crate) fn exit_outcome_from_std(status: ExitStatus) -> ExitOutcome {
+    if let Some(code) = status.code() {
+        return ExitOutcome::Code(code);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(sig) = status.signal() {
+            return ExitOutcome::Signal(sig);
+        }
+    }
+    ExitOutcome::Unknown
 }
 
 /// Non-blocking result of probing a worker process by PID.
@@ -34,6 +51,19 @@ pub(crate) fn lower_current_process_priority() {
         )]
         // SAFETY: PRIO_PROCESS with who=0 adjusts only the current process's nice value.
         let _ = unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, 19) };
+    }
+}
+
+/// Ignore `SIGTERM` in the current process (used only by the controlled `StallIgnoreTerm` test mode).
+pub(crate) fn ignore_sigterm_in_current_process() {
+    #[cfg(unix)]
+    {
+        #[expect(
+            unsafe_code,
+            reason = "controlled test worker ignores SIGTERM to prove supervisor SIGKILL escalation"
+        )]
+        // SAFETY: SIG_IGN is a valid POSIX signal disposition for SIGTERM.
+        let _ = unsafe { libc::signal(libc::SIGTERM, libc::SIG_IGN) };
     }
 }
 
@@ -114,6 +144,27 @@ pub(crate) fn send_terminate(pid: u32) {
     }
 }
 
+/// Resume a stopped process without waiting (used to wake a stopped supervisor on cancel).
+pub(crate) fn send_continue(pid: u32) {
+    #[cfg(unix)]
+    {
+        if let Ok(raw_pid) = i32::try_from(pid)
+            && raw_pid > 0
+        {
+            #[expect(
+                unsafe_code,
+                reason = "POSIX kill(pid, SIGCONT) resumes a stopped supervisor so it can enforce cancellation"
+            )]
+            // SAFETY: delivers SIGCONT to the supervisor PID recorded by this bake store.
+            let _ = unsafe { libc::kill(raw_pid, libc::SIGCONT) };
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+    }
+}
+
 /// Forcefully kill `pid` without waiting.
 pub(crate) fn send_kill(pid: u32) {
     #[cfg(unix)]
@@ -133,25 +184,4 @@ pub(crate) fn send_kill(pid: u32) {
     {
         let _ = pid;
     }
-}
-
-/// Escalate cancellation off the foreground path so even a stalled or stopped worker is gone
-/// well within five seconds, while the caller returns at once and requester exit never waits.
-pub(crate) fn detach_cancel_escalation(pid: u32, grace_ms: u64) {
-    drop(
-        std::thread::Builder::new()
-            .name(format!("bake-cancel-{pid}"))
-            .spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(grace_ms));
-                if probe_process(pid) == ProcessProbe::Running {
-                    send_kill(pid);
-                    for _ in 0..20 {
-                        std::thread::sleep(std::time::Duration::from_millis(25));
-                        if probe_process(pid) != ProcessProbe::Running {
-                            break;
-                        }
-                    }
-                }
-            }),
-    );
 }

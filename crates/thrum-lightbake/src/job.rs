@@ -11,9 +11,7 @@ use thrum_asset::ContentHash;
 
 use crate::BakeError;
 use crate::atomic::{now_ms, read_json, read_json_optional, write_atomic, write_json_atomic};
-use crate::process::{
-    ExitOutcome, ProcessProbe, detach_cancel_escalation, probe_process, send_terminate,
-};
+use crate::process::{ExitOutcome, ProcessProbe, probe_process, send_continue, send_terminate};
 use crate::snapshot::{SceneInput, capture_snapshot, validate_identifier};
 
 static JOB_SERIAL: AtomicU64 = AtomicU64::new(1);
@@ -45,6 +43,15 @@ impl BakeConfig {
                 "default_chunk_bytes must be non-zero",
             ));
         }
+        // Refuse a directory that already holds cook-store markers so bake products never share
+        // the cook store or its lock.
+        for marker in ["LOCK", "HEAD", "EPOCH", "cas"] {
+            if self.store_root.join(marker).exists() {
+                return Err(BakeError::InvalidConfig(
+                    "store_root must be a separate bake store, not a cook store",
+                ));
+            }
+        }
         Ok(())
     }
 }
@@ -63,6 +70,8 @@ pub enum WorkerMode {
     },
     /// Record an initial heartbeat and then stall indefinitely without updating it.
     Stall,
+    /// Ignore `SIGTERM` and stall indefinitely without polling cancel, proving `SIGKILL` escalation.
+    StallIgnoreTerm,
     /// Exit abruptly with `exit_code` without publishing a product.
     Crash {
         /// Non-zero exit status code.
@@ -108,7 +117,7 @@ pub struct JobRef {
     pub scene_id: String,
     /// Hex-encoded BLAKE3 lighting revision of the job's immutable snapshot.
     pub lighting_revision: String,
-    /// Worker OS process ID if the job was started immediately (`None` while pending).
+    /// Out-of-process job runner PID if the job was started immediately (`None` while pending).
     pub worker_pid: Option<u32>,
 }
 
@@ -195,7 +204,7 @@ pub struct JobSummary {
     pub job_id: String,
     /// Hex-encoded lighting revision.
     pub lighting_revision: String,
-    /// Worker PID if running.
+    /// Supervisor or worker PID if running.
     pub worker_pid: Option<u32>,
 }
 
@@ -221,7 +230,7 @@ pub struct BakeProductRecord {
     pub lighting_revision: String,
     /// Hex-encoded BLAKE3 digest of all bytes the worker read from the immutable snapshot.
     pub snapshot_read_digest: String,
-    /// Exact snapshot file bytes read by the worker (for verification of snapshot isolation).
+    /// Exact snapshot file hashes from the manifest.
     pub snapshot_file_hashes: BTreeMap<String, String>,
     /// Number of work chunks completed.
     pub chunks_completed: u32,
@@ -229,7 +238,7 @@ pub struct BakeProductRecord {
     pub published_at_ms: u64,
 }
 
-/// On-disk immutable job specification written by the requester before spawning the worker.
+/// On-disk immutable job specification written by the requester before spawning the supervisor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct JobSpec {
     pub(crate) job_id: String,
@@ -242,7 +251,7 @@ pub(crate) struct JobSpec {
     pub(crate) worker_mode: WorkerMode,
 }
 
-/// On-disk status record written by the worker (or initially by the requester before spawn).
+/// On-disk status record written by the worker/supervisor (or initially by the requester before spawn).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct StatusFile {
     pub(crate) job_id: String,
@@ -282,8 +291,13 @@ impl BakeService {
     ///
     /// # Errors
     /// Returns [`BakeError::InvalidConfig`] if any configured path or chunk size is invalid.
-    pub fn new(config: BakeConfig) -> Result<Self, BakeError> {
+    pub fn new(mut config: BakeConfig) -> Result<Self, BakeError> {
         config.validate()?;
+        if config.store_root.is_relative()
+            && let Ok(cwd) = std::env::current_dir()
+        {
+            config.store_root = cwd.join(&config.store_root);
+        }
         Ok(Self { config })
     }
 
@@ -300,7 +314,7 @@ impl BakeService {
     ///
     /// # Errors
     /// Returns an error if the scene identifier is invalid, snapshotting fails, or spawning the
-    /// worker process fails.
+    /// detached supervisor process fails.
     pub fn request(&self, request: BakeRequest) -> Result<JobRef, BakeError> {
         let scene_id = request.input.scene_id.clone();
         validate_identifier(&scene_id)?;
@@ -332,10 +346,11 @@ impl BakeService {
 
         let existing_queue = self.live_scene_queue(&scene_id)?;
         let running_slot = existing_queue.as_ref().and_then(|q| q.running.clone());
+        let old_pending = existing_queue.and_then(|q| q.pending);
 
         if let Some(running) = running_slot {
-            if let Some(old_pending) = existing_queue.and_then(|q| q.pending) {
-                self.mark_pending_superseded(&old_pending.job_id);
+            if let Some(old) = old_pending {
+                self.mark_pending_superseded(&old.job_id);
             }
             let status = StatusFile {
                 job_id: job_id.clone(),
@@ -367,6 +382,12 @@ impl BakeService {
             });
         }
 
+        // If an earlier running job exited without promoting an orphaned pending job, supersede it
+        // now so its status and scratch folder are never leaked.
+        if let Some(old) = old_pending {
+            self.mark_pending_superseded(&old.job_id);
+        }
+
         let initial_status = StatusFile {
             job_id: job_id.clone(),
             scene_id: scene_id.clone(),
@@ -380,15 +401,19 @@ impl BakeService {
         };
         write_json_atomic(&job_dir.join("status.json"), &initial_status)?;
 
-        let pid = self.spawn_worker(&job_dir)?;
-        write_atomic(&job_dir.join("pid"), pid.to_string().as_bytes(), false)?;
+        let supervisor_pid = self.spawn_supervisor(&job_dir)?;
+        write_atomic(
+            &job_dir.join("supervisor.pid"),
+            supervisor_pid.to_string().as_bytes(),
+            false,
+        )?;
 
         let next_queue = SceneQueueState {
             latest_revision: revision_hex.clone(),
             running: Some(JobSummary {
                 job_id: job_id.clone(),
                 lighting_revision: revision_hex.clone(),
-                worker_pid: Some(pid),
+                worker_pid: Some(supervisor_pid),
             }),
             pending: None,
         };
@@ -398,7 +423,7 @@ impl BakeService {
             job_id,
             scene_id,
             lighting_revision: revision_hex,
-            worker_pid: Some(pid),
+            worker_pid: Some(supervisor_pid),
         })
     }
 
@@ -413,13 +438,18 @@ impl BakeService {
         let Some(mut record) = read_json_optional::<StatusFile>(&status_path)? else {
             return Err(BakeError::JobNotFound(job.job_id.clone()));
         };
-        let pid = read_pid(&job_dir).or(job.worker_pid);
+        let worker_pid = read_pid_file(&job_dir, "worker.pid");
+        let supervisor_pid = read_pid_file(&job_dir, "supervisor.pid").or(job.worker_pid);
         let cancel_requested = job_dir.join("cancel").is_file();
 
-        if record.state == JobState::Running
-            && let Some(worker_pid) = pid
+        if record.state == JobState::Pending && cancel_requested {
+            record.state = JobState::Cancelled;
+            record.last_heartbeat_ms = now_ms();
+            drop(write_json_atomic(&status_path, &record));
+        } else if record.state == JobState::Running
+            && let Some(sup_pid) = supervisor_pid
         {
-            match probe_process(worker_pid) {
+            match probe_process(sup_pid) {
                 ProcessProbe::Running => {}
                 ProcessProbe::Exited(exit) => {
                     if let Some(refreshed) = read_json_optional::<StatusFile>(&status_path)? {
@@ -432,6 +462,8 @@ impl BakeService {
                             record.state = JobState::Failed;
                             record.failure_reason = Some(FailureReason::WorkerCrashed { exit });
                         }
+                        record.last_heartbeat_ms = now_ms();
+                        drop(write_json_atomic(&status_path, &record));
                     }
                 }
                 ProcessProbe::Gone => {
@@ -447,6 +479,8 @@ impl BakeService {
                                 exit: ExitOutcome::Unknown,
                             });
                         }
+                        record.last_heartbeat_ms = now_ms();
+                        drop(write_json_atomic(&status_path, &record));
                     }
                 }
             }
@@ -458,7 +492,7 @@ impl BakeService {
             scene_id: record.scene_id,
             lighting_revision: record.lighting_revision,
             state: record.state,
-            worker_pid: pid,
+            worker_pid: worker_pid.or(supervisor_pid),
             last_heartbeat_ms: record.last_heartbeat_ms,
             last_heartbeat_age_ms: now.saturating_sub(record.last_heartbeat_ms),
             chunks_completed: record.chunks_completed,
@@ -479,9 +513,34 @@ impl BakeService {
             return Err(BakeError::JobNotFound(job.job_id.clone()));
         }
         write_atomic(&job_dir.join("cancel"), b"cancelled\n", false)?;
-        if let Some(pid) = read_pid(&job_dir).or(job.worker_pid) {
+
+        let status_path = job_dir.join("status.json");
+        if let Ok(Some(mut status)) = read_json_optional::<StatusFile>(&status_path)
+            && status.state == JobState::Pending
+        {
+            status.state = JobState::Cancelled;
+            status.last_heartbeat_ms = now_ms();
+            drop(write_json_atomic(&status_path, &status));
+            let latest_path = self.scene_latest_path(&status.scene_id);
+            if let Ok(Some(mut queue)) = read_json_optional::<SceneQueueState>(&latest_path)
+                && queue
+                    .pending
+                    .as_ref()
+                    .is_some_and(|pending| pending.job_id == job.job_id)
+            {
+                queue.pending = None;
+                drop(write_json_atomic(&latest_path, &queue));
+            }
+            return Ok(());
+        }
+
+        if let Some(pid) = read_pid_file(&job_dir, "worker.pid") {
             send_terminate(pid);
-            detach_cancel_escalation(pid, 250);
+        }
+        // Wake a stopped supervisor so it immediately observes the cancel marker and escalates to
+        // SIGKILL off the foreground path even if this caller exits immediately.
+        if let Some(sup_pid) = read_pid_file(&job_dir, "supervisor.pid").or(job.worker_pid) {
+            send_continue(sup_pid);
         }
         Ok(())
     }
@@ -593,9 +652,13 @@ impl BakeService {
                 continue;
             }
             let active = match read_json_optional::<StatusFile>(&job_dir.join("status.json")) {
-                Ok(Some(status)) if status.state == JobState::Running => read_pid(&job_dir)
-                    .is_some_and(|pid| probe_process(pid) == ProcessProbe::Running),
-                Ok(Some(status)) if status.state == JobState::Pending => true,
+                Ok(Some(status)) if status.state == JobState::Running => {
+                    read_pid_file(&job_dir, "supervisor.pid")
+                        .is_some_and(|pid| probe_process(pid) == ProcessProbe::Running)
+                }
+                Ok(Some(status)) if status.state == JobState::Pending => {
+                    !job_dir.join("cancel").is_file()
+                }
                 _ => false,
             };
             if !active && fs::remove_dir_all(&scratch).is_ok() {
@@ -605,7 +668,7 @@ impl BakeService {
         Ok(removed)
     }
 
-    /// Compute the lighting revision that a scene input would produce without writing anything.
+    /// Path to one job's directory inside the separate bake store.
     pub fn job_dir(&self, job_id: &str) -> PathBuf {
         self.config.store_root.join("jobs").join(job_id)
     }
@@ -634,9 +697,9 @@ impl BakeService {
             .join(format!("{revision_hex}.bake"))
     }
 
-    fn spawn_worker(&self, job_dir: &Path) -> Result<u32, BakeError> {
+    fn spawn_supervisor(&self, job_dir: &Path) -> Result<u32, BakeError> {
         let child = Command::new(&self.config.worker_binary)
-            .arg("run")
+            .arg("supervise")
             .arg(job_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -657,14 +720,32 @@ impl BakeService {
         };
         if let Some(ref running) = queue.running {
             let job_dir = self.job_dir(&running.job_id);
-            let status_running = read_json_optional::<StatusFile>(&job_dir.join("status.json"))?
+            let status_path = job_dir.join("status.json");
+            let status_running = read_json_optional::<StatusFile>(&status_path)?
                 .is_some_and(|s| s.state == JobState::Running);
-            let pid_running = running
-                .worker_pid
-                .or_else(|| read_pid(&job_dir))
-                .is_some_and(|pid| probe_process(pid) == ProcessProbe::Running);
+            let sup_pid = read_pid_file(&job_dir, "supervisor.pid").or(running.worker_pid);
+            let pid_running = sup_pid.is_some_and(|pid| match probe_process(pid) {
+                ProcessProbe::Running => true,
+                ProcessProbe::Exited(exit) => {
+                    persist_supervisor_crash(&job_dir, &status_path, exit);
+                    false
+                }
+                ProcessProbe::Gone => {
+                    persist_supervisor_crash(&job_dir, &status_path, ExitOutcome::Unknown);
+                    false
+                }
+            });
             if !(status_running && pid_running) {
                 queue.running = None;
+            }
+        }
+        if let Some(ref pending) = queue.pending {
+            let job_dir = self.job_dir(&pending.job_id);
+            let pending_live = !job_dir.join("cancel").is_file()
+                && read_json_optional::<StatusFile>(&job_dir.join("status.json"))?
+                    .is_some_and(|s| s.state == JobState::Pending);
+            if !pending_live {
+                queue.pending = None;
             }
         }
         Ok(Some(queue))
@@ -682,8 +763,23 @@ impl BakeService {
     }
 }
 
-fn read_pid(job_dir: &Path) -> Option<u32> {
-    fs::read_to_string(job_dir.join("pid"))
+fn persist_supervisor_crash(job_dir: &Path, status_path: &Path, exit: ExitOutcome) {
+    if let Ok(Some(mut record)) = read_json_optional::<StatusFile>(status_path)
+        && record.state == JobState::Running
+    {
+        if job_dir.join("cancel").is_file() {
+            record.state = JobState::Cancelled;
+        } else {
+            record.state = JobState::Failed;
+            record.failure_reason = Some(FailureReason::WorkerCrashed { exit });
+        }
+        record.last_heartbeat_ms = now_ms();
+        drop(write_json_atomic(status_path, &record));
+    }
+}
+
+pub(crate) fn read_pid_file(job_dir: &Path, name: &str) -> Option<u32> {
+    fs::read_to_string(job_dir.join(name))
         .ok()?
         .trim()
         .parse::<u32>()

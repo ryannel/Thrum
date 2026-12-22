@@ -4507,3 +4507,6 @@ thrum-lightbake::it	job::scratch_allowance_exhaustion_fails_with_reason_and_boun
 thrum-lightbake::it	job::stalled_worker_reports_heartbeat_age_and_cancel_removes_worker_within_five_seconds	cpu	workspace	crates/thrum-lightbake/tests/job.rs
 thrum-lightbake::it	job::superseded_revision_is_not_published_as_current_and_refused_at_activation	cpu	workspace	crates/thrum-lightbake/tests/job.rs
 thrum-lightbake::it	job::worker_reads_snapshot_bytes_after_source_files_are_edited	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::crashed_worker_exit_status_persists_across_repeated_reordered_and_out_of_process_queries	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::out_of_process_cancel_escalates_to_sigkill_on_wedged_worker_after_caller_exits	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::pending_job_starts_and_publishes_after_running_job_finishes_and_can_be_cancelled	cpu	workspace	crates/thrum-lightbake/tests/job.rs

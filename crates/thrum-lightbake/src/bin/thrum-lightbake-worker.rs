@@ -1,4 +1,4 @@
-//! Out-of-process worker and controlled-request CLI for `thrum-lightbake`.
+//! Out-of-process worker, detached supervisor, and controlled-request CLI for `thrum-lightbake`.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -6,13 +6,23 @@ use std::process::ExitCode;
 
 use thrum_lightbake::{
     BakeConfig, BakeRequest, BakeService, JobRef, SceneInput, WorkerMode, run_job_dir,
+    supervise_job_dir,
 };
 
-const USAGE: &str = "usage: thrum-lightbake-worker run <job-dir> | request-controlled --store <dir> --scene <id> --mode <stall|crash|exceed-scratch|complete> [--allowance <bytes>] [--chunk <bytes>] [--chunks <n>] [--exit-code <code>] | status --store <dir> --job <id> --scene <id> --revision <hex> [--pid <pid>] | cancel --store <dir> --job <id> --scene <id> --revision <hex> [--pid <pid>]";
+const USAGE: &str = "usage: thrum-lightbake-worker --version | supervise <job-dir> | run <job-dir> | request-controlled --store <dir> --scene <id> --mode <stall|stall-ignore-term|crash|exceed-scratch|complete> [--allowance <bytes>] [--chunk <bytes>] [--chunks <n>] [--exit-code <code>] | status --store <dir> --job <id> --scene <id> --revision <hex> [--pid <pid>] | cancel --store <dir> --job <id> --scene <id> --revision <hex> [--pid <pid>]";
 
 fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        Some("--version") if args.len() == 1 => {
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "thrum-lightbake-worker {}", env!("CARGO_PKG_VERSION"))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Some("supervise") if args.len() == 2 => {
+            supervise_job_dir(&PathBuf::from(&args[1]))?;
+            Ok(ExitCode::SUCCESS)
+        }
         Some("run") if args.len() == 2 => {
             run_job_dir(&PathBuf::from(&args[1]))?;
             Ok(ExitCode::SUCCESS)
@@ -39,6 +49,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
                 .unwrap_or(42);
             let worker_mode = match mode_name {
                 "stall" => WorkerMode::Stall,
+                "stall-ignore-term" => WorkerMode::StallIgnoreTerm,
                 "crash" => WorkerMode::Crash {
                     exit_code,
                     write_partial_scratch: true,

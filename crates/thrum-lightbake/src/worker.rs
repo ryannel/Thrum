@@ -1,20 +1,221 @@
-//! Out-of-process bake worker execution with bounded scratch and atomic product publication.
+//! Out-of-process bake worker execution and detached low-priority job supervision.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use thrum_asset::ContentHash;
 
 use crate::BakeError;
 use crate::atomic::{now_ms, read_json, read_json_optional, write_atomic, write_json_atomic};
 use crate::job::{
-    BakeProductRecord, FailureReason, JobSpec, JobState, PublishedPointer, SceneQueueState,
-    StatusFile, WorkerMode,
+    BakeProductRecord, FailureReason, JobSpec, JobState, JobSummary, PublishedPointer,
+    SceneQueueState, StatusFile, WorkerMode,
 };
-use crate::process::lower_current_process_priority;
+use crate::process::{
+    exit_outcome_from_std, ignore_sigterm_in_current_process, lower_current_process_priority,
+    send_kill, send_terminate,
+};
 use crate::snapshot::{SnapshotManifest, read_and_verify_snapshot};
+
+const CANCEL_ESCALATION_GRACE: Duration = Duration::from_millis(250);
+
+/// Supervise `initial_job_dir` and any subsequent pending job for the same scene, completely off
+/// the foreground path.
+///
+/// The supervisor stays the direct parent of each worker process so it can:
+/// - reap exact worker exit codes and signals (`ExitOutcome::Code` / `ExitOutcome::Signal`) and
+///   persist them atomically to `status.json` even after the requester process has exited;
+/// - enforce `SIGKILL` cancellation escalation on wedged/SIGTERM-ignoring workers even after an
+///   out-of-process `cancel` command has exited;
+/// - advance the scene's `pending` slot to `running` once the current job ends.
+///
+/// # Errors
+/// Returns an error if reading `spec.json` or writing supervisor records fails.
+pub fn supervise_job_dir(initial_job_dir: &Path) -> Result<(), BakeError> {
+    lower_current_process_priority();
+
+    let exe = std::env::current_exe().map_err(|source| BakeError::io(initial_job_dir, source))?;
+    let mut current_job_dir = initial_job_dir.to_path_buf();
+
+    loop {
+        let spec: JobSpec = read_json(&current_job_dir.join("spec.json"))?;
+        let status_path = current_job_dir.join("status.json");
+        write_atomic(
+            &current_job_dir.join("supervisor.pid"),
+            std::process::id().to_string().as_bytes(),
+            false,
+        )?;
+
+        if is_cancelled(&current_job_dir) {
+            mark_terminal_cancelled(&spec, &status_path);
+        } else {
+            run_supervised_child(&exe, &current_job_dir, &spec, &status_path)?;
+        }
+
+        match promote_pending_job(&spec)? {
+            Some(next_job_dir) => {
+                current_job_dir = next_job_dir;
+            }
+            None => return Ok(()),
+        }
+    }
+}
+
+fn run_supervised_child(
+    exe: &Path,
+    job_dir: &Path,
+    spec: &JobSpec,
+    status_path: &Path,
+) -> Result<(), BakeError> {
+    let mut child = Command::new(exe)
+        .arg("run")
+        .arg(job_dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|source| BakeError::io(exe, source))?;
+    let worker_pid = child.id();
+    write_atomic(
+        &job_dir.join("worker.pid"),
+        worker_pid.to_string().as_bytes(),
+        false,
+    )?;
+
+    let mut cancel_seen_at: Option<Instant> = None;
+    let exit_status = loop {
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|source| BakeError::io(job_dir, source))?
+        {
+            break status;
+        }
+        if is_cancelled(job_dir) {
+            match cancel_seen_at {
+                None => {
+                    send_terminate(worker_pid);
+                    cancel_seen_at = Some(Instant::now());
+                }
+                Some(since) if since.elapsed() >= CANCEL_ESCALATION_GRACE => {
+                    send_kill(worker_pid);
+                    break child
+                        .wait()
+                        .map_err(|source| BakeError::io(job_dir, source))?;
+                }
+                Some(_) => {}
+            }
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+
+    let mut record = read_json_optional::<StatusFile>(status_path)?.unwrap_or(StatusFile {
+        job_id: spec.job_id.clone(),
+        scene_id: spec.scene_id.clone(),
+        lighting_revision: spec.lighting_revision.clone(),
+        state: JobState::Running,
+        last_heartbeat_ms: now_ms(),
+        chunks_completed: 0,
+        scratch_bytes_peak: 0,
+        failure_reason: None,
+        published_product_hash: None,
+    });
+
+    if record.state == JobState::Running {
+        if is_cancelled(job_dir) {
+            record.state = JobState::Cancelled;
+            record.failure_reason = None;
+        } else {
+            record.state = JobState::Failed;
+            record.failure_reason = Some(FailureReason::WorkerCrashed {
+                exit: exit_outcome_from_std(exit_status),
+            });
+        }
+        record.last_heartbeat_ms = now_ms();
+        write_json_atomic(status_path, &record)?;
+    }
+    Ok(())
+}
+
+fn mark_terminal_cancelled(spec: &JobSpec, status_path: &Path) {
+    let mut record = read_json_optional::<StatusFile>(status_path)
+        .ok()
+        .flatten()
+        .unwrap_or(StatusFile {
+            job_id: spec.job_id.clone(),
+            scene_id: spec.scene_id.clone(),
+            lighting_revision: spec.lighting_revision.clone(),
+            state: JobState::Cancelled,
+            last_heartbeat_ms: now_ms(),
+            chunks_completed: 0,
+            scratch_bytes_peak: 0,
+            failure_reason: None,
+            published_product_hash: None,
+        });
+    record.state = JobState::Cancelled;
+    record.last_heartbeat_ms = now_ms();
+    drop(write_json_atomic(status_path, &record));
+}
+
+fn promote_pending_job(finished_spec: &JobSpec) -> Result<Option<PathBuf>, BakeError> {
+    let latest_path = finished_spec
+        .store_root
+        .join("scenes")
+        .join(&finished_spec.scene_id)
+        .join("latest.json");
+    let Some(mut queue) = read_json_optional::<SceneQueueState>(&latest_path)? else {
+        return Ok(None);
+    };
+    if let Some(pending) = queue.pending.take() {
+        let next_job_dir = finished_spec.store_root.join("jobs").join(&pending.job_id);
+        let next_status_path = next_job_dir.join("status.json");
+        if is_cancelled(&next_job_dir) {
+            if let Ok(Some(mut st)) = read_json_optional::<StatusFile>(&next_status_path)
+                && st.state == JobState::Pending
+            {
+                st.state = JobState::Cancelled;
+                st.last_heartbeat_ms = now_ms();
+                drop(write_json_atomic(&next_status_path, &st));
+            }
+            if queue
+                .running
+                .as_ref()
+                .is_some_and(|r| r.job_id == finished_spec.job_id)
+            {
+                queue.running = None;
+            }
+            write_json_atomic(&latest_path, &queue)?;
+            return Ok(None);
+        }
+
+        if let Ok(Some(mut st)) = read_json_optional::<StatusFile>(&next_status_path)
+            && st.state == JobState::Pending
+        {
+            st.state = JobState::Running;
+            st.last_heartbeat_ms = now_ms();
+            write_json_atomic(&next_status_path, &st)?;
+        }
+        queue.running = Some(JobSummary {
+            job_id: pending.job_id,
+            lighting_revision: pending.lighting_revision,
+            worker_pid: Some(std::process::id()),
+        });
+        write_json_atomic(&latest_path, &queue)?;
+        return Ok(Some(next_job_dir));
+    }
+
+    if queue
+        .running
+        .as_ref()
+        .is_some_and(|r| r.job_id == finished_spec.job_id)
+    {
+        queue.running = None;
+        write_json_atomic(&latest_path, &queue)?;
+    }
+    Ok(None)
+}
 
 /// Execute one bake job from `job_dir/spec.json` at the lowest platform scheduling priority.
 ///
@@ -76,6 +277,13 @@ fn execute_mode(
                 thread::sleep(Duration::from_millis(50));
             }
         }
+        WorkerMode::StallIgnoreTerm => {
+            ignore_sigterm_in_current_process();
+            // Simulate a worker wedged inside a compute step: ignores SIGTERM and never polls cancel.
+            loop {
+                thread::sleep(Duration::from_secs(60));
+            }
+        }
         WorkerMode::Crash {
             exit_code,
             write_partial_scratch,
@@ -116,7 +324,6 @@ fn execute_mode(
                 status.last_heartbeat_ms = now_ms();
                 write_json_atomic(status_path, status)?;
             }
-            // If all chunks somehow fit under the allowance, still complete cleanly.
             finish_and_publish(job_dir, spec, status, status_path)
         }
         WorkerMode::WaitForGate {
@@ -313,7 +520,7 @@ impl ScratchBudget {
     }
 }
 
-/// Sum the byte lengths of regular files inside `dir`.
+/// Recursively sum the byte lengths of regular files inside `dir`.
 ///
 /// # Errors
 /// Returns an I/O error if reading directory entries or file metadata fails.
@@ -326,11 +533,12 @@ pub fn directory_bytes(dir: &Path) -> Result<u64, BakeError> {
     let mut total = 0u64;
     for entry in entries {
         let entry = entry.map_err(|source| BakeError::io(dir, source))?;
-        let meta = entry
-            .metadata()
-            .map_err(|source| BakeError::io(entry.path(), source))?;
+        let path = entry.path();
+        let meta = fs::symlink_metadata(&path).map_err(|source| BakeError::io(&path, source))?;
         if meta.is_file() {
             total = total.saturating_add(meta.len());
+        } else if meta.is_dir() {
+            total = total.saturating_add(directory_bytes(&path)?);
         }
     }
     Ok(total)

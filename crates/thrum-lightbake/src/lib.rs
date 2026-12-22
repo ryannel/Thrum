@@ -18,4 +18,4 @@ pub use job::{
 };
 pub use process::ExitOutcome;
 pub use snapshot::{CapturedSnapshot, SceneInput, SnapshotManifest};
-pub use worker::{directory_bytes, run_job_dir};
+pub use worker::{directory_bytes, run_job_dir, supervise_job_dir};

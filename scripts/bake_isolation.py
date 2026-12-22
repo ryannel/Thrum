@@ -296,18 +296,32 @@ def run_offscreen_t2_capture(v1_bin: Path, work_dir: Path) -> dict[str, object]:
     }
 
 
+def wait_for_worker_pid(bake_store: Path, job_id: str, timeout_s: float = 5.0) -> int:
+    pid_file = bake_store / "jobs" / job_id / "worker.pid"
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if pid_file.is_file():
+            text = pid_file.read_text().strip()
+            if text.isdigit():
+                return int(text)
+        time.sleep(0.02)
+    raise RuntimeError(f"worker for {job_id} did not write {pid_file} within {timeout_s}s")
+
+
 def run_scenario(scenario: str, bins: dict[str, Path]) -> dict[str, object]:
     work_dir = Path(tempfile.mkdtemp(prefix=f"thrum-bake-isolation-{scenario}-"))
     bake_store = work_dir / "bake-store"
     worker_pid: int | None = None
+    supervisor_pid: int | None = None
     try:
         scene_id = f"isolation-{scenario}"
         if scenario == "stopped":
             job_ref, requester_ms = request_controlled_bake(
                 bins["thrum-lightbake-worker"], bake_store, scene_id, "stall"
             )
-            worker_pid = int(job_ref["worker_pid"])  # type: ignore[arg-type]
-            # Let the worker start and write its initial status before freezing it with SIGSTOP.
+            supervisor_pid = int(job_ref["worker_pid"])  # type: ignore[arg-type]
+            worker_pid = wait_for_worker_pid(bake_store, str(job_ref["job_id"]))
+            # Let the worker write its initial status before freezing it with SIGSTOP.
             time.sleep(0.1)
             os.kill(worker_pid, signal.SIGSTOP)
             ps_state = wait_for_pid_state(worker_pid, "T")
@@ -321,6 +335,7 @@ def run_scenario(scenario: str, bins: dict[str, Path]) -> dict[str, object]:
             )
             worker_observation: dict[str, object] = {
                 "worker_pid": worker_pid,
+                "supervisor_pid": supervisor_pid,
                 "ps_state": ps_state,
                 "second_requester_exit_ms": second_requester_ms,
             }
@@ -328,15 +343,39 @@ def run_scenario(scenario: str, bins: dict[str, Path]) -> dict[str, object]:
             job_ref, requester_ms = request_controlled_bake(
                 bins["thrum-lightbake-worker"], bake_store, scene_id, "stall"
             )
-            worker_pid = int(job_ref["worker_pid"])  # type: ignore[arg-type]
+            supervisor_pid = int(job_ref["worker_pid"])  # type: ignore[arg-type]
+            worker_pid = wait_for_worker_pid(bake_store, str(job_ref["job_id"]))
             time.sleep(0.05)
             os.kill(worker_pid, signal.SIGKILL)
             wait_for_pid_gone(worker_pid)
-            status = query_status(bins["thrum-lightbake-worker"], bake_store, job_ref)
+            deadline = time.monotonic() + 5.0
+            status: dict[str, object] = {}
+            while time.monotonic() < deadline:
+                status = query_status(bins["thrum-lightbake-worker"], bake_store, job_ref)
+                if status.get("state") != "Running":
+                    break
+                time.sleep(0.03)
             if status.get("state") != "Failed":
                 raise RuntimeError(f"killed worker status must be Failed, got {status}")
+            expected_reason = {"WorkerCrashed": {"exit": {"Signal": int(signal.SIGKILL)}}}
+            if status.get("failure_reason") != expected_reason:
+                raise RuntimeError(
+                    f"killed worker must report Signal({int(signal.SIGKILL)}), got {status}"
+                )
+            _, post_requester_ms = request_controlled_bake(
+                bins["thrum-lightbake-worker"],
+                bake_store,
+                f"{scene_id}-after",
+                "complete",
+                extra_args=["--chunks", "1"],
+            )
             worker_pid = None
-            worker_observation = {"status": status["state"], "failure_reason": status["failure_reason"]}
+            supervisor_pid = None
+            worker_observation = {
+                "status": status["state"],
+                "failure_reason": status["failure_reason"],
+                "post_failure_requester_exit_ms": post_requester_ms,
+            }
         elif scenario == "scratch_exhausted":
             job_ref, requester_ms = request_controlled_bake(
                 bins["thrum-lightbake-worker"],
@@ -345,7 +384,6 @@ def run_scenario(scenario: str, bins: dict[str, Path]) -> dict[str, object]:
                 "exceed-scratch",
                 extra_args=["--allowance", "10000", "--chunk", "4096", "--chunks", "6"],
             )
-            worker_pid = int(job_ref["worker_pid"])  # type: ignore[arg-type]
             deadline = time.monotonic() + 10.0
             status = {}
             while time.monotonic() < deadline:
@@ -358,11 +396,18 @@ def run_scenario(scenario: str, bins: dict[str, Path]) -> dict[str, object]:
             reason = status.get("failure_reason")
             if not isinstance(reason, dict) or "ScratchAllowanceExceeded" not in reason:
                 raise RuntimeError(f"expected ScratchAllowanceExceeded, got {status}")
-            worker_pid = None
+            _, post_requester_ms = request_controlled_bake(
+                bins["thrum-lightbake-worker"],
+                bake_store,
+                f"{scene_id}-after",
+                "complete",
+                extra_args=["--chunks", "1"],
+            )
             worker_observation = {
                 "status": status["state"],
                 "failure_reason": reason,
                 "scratch_bytes_peak": status.get("scratch_bytes_peak"),
+                "post_failure_requester_exit_ms": post_requester_ms,
             }
         else:
             raise ValueError(f"unknown scenario: {scenario}")
@@ -385,15 +430,16 @@ def run_scenario(scenario: str, bins: dict[str, Path]) -> dict[str, object]:
             "offscreen_t2_capture": t2_capture,
         }
     finally:
-        if worker_pid is not None:
-            try:
-                os.kill(worker_pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            try:
-                wait_for_pid_gone(worker_pid, timeout_s=2.0)
-            except RuntimeError:
-                pass
+        for pid in (worker_pid, supervisor_pid):
+            if pid is not None:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    wait_for_pid_gone(pid, timeout_s=2.0)
+                except RuntimeError:
+                    pass
         shutil.rmtree(work_dir, ignore_errors=True)
 
 

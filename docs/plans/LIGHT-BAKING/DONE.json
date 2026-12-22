@@ -26,8 +26,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP1/wp1-1-job-tests.txt",
           "verdict": "fail",
           "review": ".orchestrate/evidence/LIGHT-BAKING/WP1-review.md"
         },
