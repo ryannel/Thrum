@@ -40,7 +40,8 @@ sessions also receive tasks.
 ### Game SDK
 
 The public interface a game is written against: the crate `thrum`, its commands, guides and templates. A game
-depends on it and on no other engine crate. Planned by the [GAME-SDK](GAME-SDK/DESIGN.md) module.
+depends on it and on no other engine crate. Planned by the [GAME-SDK](GAME-SDK/DESIGN.md) and
+[GAME-SDK-3D](GAME-SDK-3D/DESIGN.md) modules.
 
 - **Source** — the owner's request of 25 November 2026; the field's term (software development kit).
 

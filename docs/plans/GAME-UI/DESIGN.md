@@ -879,5 +879,5 @@ before routing the next event (C11). Tab follows logical tree order even where t
 Use a short prompt, a longer translation and joined Arabic with embedded numerals, a fallback mark and a
 missing glyph. Switch while focused at ordinary and enlarged sizes on a narrow safe area. Compare labels,
 keyboard traversal in both directions, pointer hits, clipping and submitted contrast on light and dark
-backdrops. Check warm layout reuse and changed glyph bytes. WP135 and WP136 in GAME-SDK reuse that tree.
+backdrops. Check warm layout reuse and changed glyph bytes. WP13 and WP14 in `GAME-SDK-3D` reuse that tree.
 Platform accessibility bridges need their own qualification.

@@ -49,7 +49,7 @@ the iPhone simulator, from one mix, without the sound ever waiting for a frame o
 
 **First consumer.** `GAME-SDK`, in WP18: its `Audio` parameter, its `Sound` look, `Screen<Music>` and its `Mix`
 setting are written over [what this module provides](#what-audio-provides). A game written on the engine's own
-API may use it the same way. Track 15 adds the inputs to GAME-SDK WP135, WP144 and WP147.
+API may use it the same way. Track 15 adds the inputs to `GAME-SDK-3D` WP13, WP24 and WP27.
 
 **Before WP1.** No sound code. `thrum-asset` and `thrum-cook` hold five product kinds and none is a sound.
 The shells in `thrum-app` open no audio device.

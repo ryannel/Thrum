@@ -4609,6 +4609,134 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP35",
+      "name": "Three games demonstrate navigation, herd movement and foot planting",
+      "status": "not_started",
+      "depends_on": [
+        "NAVIGATION:WP7",
+        "NPC:WP2",
+        "NPC:WP10",
+        "NPC:WP11",
+        "ANIMATION:WP2"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer herds crossing uneven ground (weight, turn lean, hooves planted on slopes, steps and banks, heads tracking what they watch) and Recast/Unreal's crisp navigation debug overlay; deterministic routes, gates and reciprocal doorway avoidance identical across Mac, Chrome and the iPhone simulator.",
+      "items": [
+        {
+          "id": "WP35.1",
+          "statement": "With no device and `--no-default-features`, 3D navigation in `thrum` over `thrum-nav` proves: (1) `scene.navigation(Nav::agent(AGENT, radius, height).max_slope(..).step_up(..).on(..))` (`.whole_level()` and `.around_interest(r)`) builds deterministic tiles from `Level3d` (`Terrain::from_heights`, solid added pieces, `add_nav_box` and `remove`), `game.until_navigation_built()` settles pending tiles, and `Move3d::as_agent(AGENT)` uses the agent's `max_slope` and `step_up`; (2) `Level3d::nav(AGENT)` answers `nearest_point(p)` (`Option<NavPoint { at, area, gate }>`), `path`, `path_length`, `reachable`, `straight_walk`, `random_point_near` and `links_near`, each honouring `.with(&NavFilter)` (`NavArea` costs and refusals, `LinkKind` refusals, `opens_gates` cost and `NavKey` keys); (3) `LevelMut3d` adds and removes `add_area`, `add_link` (`open_link`, `close_link`) and `add_gate` (`NavGate::across(..).kind(GateKind).locked(NavKey)` -> `NavGateId`), `open_gate`, `shut_gate`, `lock_gate` and `unlock_gate`, read back by `Level3d::gate(id) -> GateState { kind, open, lock }` and emitting `Events<GateOpened { gate, by }>` and `Events<GateShut { gate, by }>`; and (4) `Route::to(goal).on(AGENT)` (`.with(filter)`, `.arrive_within(d)`) stepped by `nav::routes` reports `Next` (`Corner { at, last }`, `Link { kind, from, to }`, `Gate { gate }`, `Arrived`, `Searching`, `NoWay { nearest }`), `goal()` and `on_link()`, marking a path stale when a shut gate's lock refuses its filter and walking on without a new search when the gate opens. Guard: CPU 3D navigation and route tests in `thrum-engine::it`.",
+          "check": "rg -q 'mod nav_sdk;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^nav_sdk::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum/",
+            "crates/thrum-derive/",
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP35.2",
+          "statement": "With no device and `--no-default-features`, groups, steering, avoidance, pass ordering and the three small games in `thrum` over `thrum-npc` prove: (1) `scene.group(Group::ground(..))` and `Group::air(..)` with `Member::of(..)`, `Steering` (`walker`, `flyer`, `.run(..)`, `.pace(Pace, ..)`, `.on(AGENT)`, `.with(filter)`, `.priority(n)` and flock weights), `Steer` (`stop`, `seek`, `flee`, `arrive`, `pursue`, `evade`, `wander`, `follow_route`, `.with(herd)`, `.pace(..)`, `by_game()`), `Intent`, `npc::neighbours`, `npc::bodies()` (`nav::routes`, `npc::steer`, `npc::avoid`, `npc::walk`, plus `.intent_only()`) and `.after` / `.before` ties on those passes; (2) the one-mover rule: `npc::walk` moves a character with `Steer` via `Level3d::move_shape`, stands aside under `Steer::by_game()` (writing no `Intent` and taking no avoidance share until `Steer` returns), and never moves a player or bot character driven by a control function, writing `SteerAnswer { velocity, facing }` for it instead while leaving its `Intent` untouched; (3) startup refusals with stable error codes for passes out of `STANDARD_ORDER` without `.placed_on_purpose()`, duplicate passes, `.after` / `.before` naming an unlisted pass, and a scene declaring a group, route or avoidance without the pass that runs it; and (4) all three small games (a herd crossing a hilly valley together, a guard on a round through a locked/unlocked gate with area detours, and a two-way crowd through a doorway with priority, `Steer::by_game()` and a bot reading `SteerAnswer`) step deterministically across `rewind` and `play_recording`. Guard: CPU NPC body-pass and three-game tests in `thrum-engine::it`.",
+          "check": "rg -q 'mod npc_bodies_sdk;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^npc_bodies_sdk::/)' --no-tests=fail",
+          "ask": "Verify two architectural boundaries in `crates/thrum` and `.config/architecture.toml`: 1. Built with `--no-default-features`, does `thrum-engine` depend on `thrum-nav` and `thrum-npc` without pulling in `thrum-nav-overlay`, `thrum-animation` or `thrum-render` (keeping `thrum-nav-overlay` and `thrum-animation` behind `play`)? 2. Do `nav::routes`, `npc::neighbours`, `npc::steer` and `npc::avoid` never write `Transform3d` directly, leaving movement solely to `npc::walk`, a game rule under `Steer::by_game()` or the character's control function?",
+          "reads": [
+            "crates/thrum/",
+            "crates/thrum-derive/",
+            "crates/thrum-nav/",
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP35.3",
+          "statement": "With no device, `Model::new(mesh).rig(rig).locomotion(set)`, `LookAt` (`nothing`, `point`, `direction`) and `Support` (`Ground`, `Air`, `Held`, `Support::held()`) drive `ANIMATION` WP1\u2013WP2's locomotion set, slope/step foot planting and head look from committed world state, and `Shown<Model>` builds the public words `ANIMATION` WP7 waits on for reading clip marks in a frame function: a typed mark identifier (`ClipMark`), `shown.of(entity).marks(mark)` (and reading all marks passed on that entity) yielding reports that carry the entity, the mark identifier, the committed `moment` (`Seconds`) and the world place `at` (`Vec3`), plus `missed(&self) -> u32` matching `Events::missed()` for frame-event buffer overrun. Before `ANIMATION` WP7 wires `thrum-animation`'s mark evaluation, `shown.of(entity).marks(..)` compiles on `thrum` types alone and returns zero reports and `missed() == 0` across ticks, pauses and dropped pictures, while taking `Shown<Model>` in a rule fails to compile. Guard: CPU rig and clip-mark surface tests in `thrum-engine::it`.",
+          "check": "rg -q 'mod rig_and_marks_sdk;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^rig_and_marks_sdk::/)' --no-tests=fail",
+          "ask": "Compare `Shown<Model>`'s mark-reading types and signatures against `ANIMATION/DESIGN.md#7-marks`, `ANIMATION/PLAN.md` WP7 and `ANIMATION` WP7.5: does each yielded report carry the entity, mark name, committed moment and world place (`at`), and does the reader expose `missed() -> u32` so `ANIMATION` WP7 can attach `thrum-animation` mark findings on the SDK's frame-events delivery without adding or altering any public word WP35 chose?",
+          "reads": [
+            "crates/thrum/",
+            "crates/thrum-derive/",
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP35.4",
+          "statement": "On `mac-metal`, the three small games written solely on `thrum` run and record T2 `fixed` and `realtime` sequences: (1) a rigged herd crossing a valley over slopes, a step and a bank with planted hooves, head `LookAt`, a frame function calling `shown.of(e).marks(..)` and `Screen<NavOverlay>` toggled on and off (`mesh`, `gates`, `route_of`); (2) a guard patrolling through a doorway `NavGate` as a rule unlocks, opens and shuts it while detouring round a high-cost `NavArea`; and (3) a two-way crowd passing through a doorway without colliding, showing priority yielding, a `Steer::by_game()` move handoff and a bot character steered via `SteerAnswer`. Record: Mac Metal T2 `fixed` and `realtime` captures and checkpoint digests for the three games.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP35/check.py mac-metal",
+          "inspect": "Inspect the Mac Metal T2 `fixed` and `realtime` sequences of the three small games at 1x and close on the herd's feet and doorway crossings: 1. Seen whole, does the rigged herd cross the valley's hills and banks with the planted footing, turn lean and natural spacing of Red Dead Redemption 2's deer, and do the guard and doorway crowd move cleanly without jitter, tangling or wall clipping? 2. Do the herd's hooves land flat on slopes, the step and the bank without sliding, sinking or floating, while heads turn toward their `LookAt` target? 3. With `Screen<NavOverlay>` on, do the walkable mesh, gate state and selected character's `route_of` read clearly over the 3D ground and disappear cleanly when turned off? 4. Does the guard wait or detour while the gate is locked, pass smoothly once opened, and do opposing crowd members yield by priority and clear the doorway without overlapping?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP35.5",
+          "statement": "In hardware Chrome (`chrome-webgpu`), the same three small SDK games run with every checkpoint and final world digest matching `mac-metal` bit for bit, and record T2 `fixed` and `realtime` sequences of the valley herd (with and without `Screen<NavOverlay>`), the guard's gate round and the doorway crowd. Record: Chrome WebGPU T2 captures and cross-target digest match.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP35/check.py chrome-webgpu",
+          "inspect": "Inspect the hardware Chrome WebGPU T2 `fixed` and `realtime` sequences beside the Mac captures: 1. Seen whole, do the valley herd, the guard's round and the doorway crowd in Chrome match the Mac run and the wildlife/navigation references? 2. Are planted feet on slopes and steps, `Screen<NavOverlay>` polygons/gates/routes, gate transitions and doorway avoidance visually consistent with Mac Metal with no sliding hooves or clipping?",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP35.6",
+          "statement": "Function only on `ios-sim`: running the three small SDK games on the iPhone simulator reproduces every checkpoint and final world digest recorded on `mac-metal` and `chrome-webgpu` bit for bit. Record: iPhone simulator three-game digest conformance.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP35/check.py ios-sim",
+          "lock": "simulator",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP35.7",
+          "statement": "The SDK book teaches WP35's 3D navigation (`Nav`, `NavAgent`, `NavFilter`, `NavArea`, `NavLink`, `NavGate`, `GateKind`, `NavKey`, `Route`, `Next`, `Move3d::as_agent`, `Screen<NavOverlay>`), groups, steering, avoidance, the one-mover rule (`Steer::by_game()`, `SteerAnswer`), `npc::neighbours`, `npc::bodies()`, `.before` / `.after`, `Model::rig(..).locomotion(..)`, `LookAt`, `Support` and `Shown<Model>` clip-mark reading (noting that mark firing lands in `ANIMATION` WP7 and 2D tile navigation waits on parked `NAVIGATION` WP6); `docs/sdk/errors.md` teaches the pass-order and missing-pass startup refusals; `llms.txt` and `llms-full.txt` are fresh; and every code block and public symbol passes the book and surface guards. Guard: `scripts/test_sdk_guides.py --compile` and `scripts/sdk_surface.py check`.",
+          "check": "rg -qi 'navigation|herd|steer|route' docs/sdk/README.md && python3 scripts/test_sdk_guides.py --compile && python3 scripts/sdk_surface.py check",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP8",
       "name": "A newcomer builds a 2D game, a 3D game and an online game from the book alone",
       "status": "not_started",

@@ -156,7 +156,7 @@ Brief label U4. After `CONTENT-LOOP` WP12, `CONTENT-LOOP` WP27.
 
 ## WP29 A long walk out and back changes biomes, passes far from the origin and returns after eviction
 
-Brief label W5. After `GAME-SDK` WP125, `CONTENT-LOOP` WP19, `CONTENT-LOOP` WP10, `NAVIGATION` WP5, `GAME-SDK` WP89.
+Brief label W5. After `GAME-SDK-3D` WP10, `CONTENT-LOOP` WP19, `CONTENT-LOOP` WP10, `NAVIGATION` WP5, `GAME-SDK` WP89.
 
 ## WP30 Baked maps and probes stream by region, and a missing one falls back on the first frame
 
@@ -164,7 +164,7 @@ Brief label I11. After `LIGHT-BAKING` WP5, `LIGHTING` WP11.
 
 ## WP31 A falling character and broken pieces cross a region boundary and are there on return
 
-Brief label H28. After `GAME-SDK` WP139, `DYNAMICS-3D` WP12, `CONTENT-LOOP` WP17.
+Brief label H28. After `GAME-SDK-3D` WP19, `DYNAMICS-3D` WP12, `CONTENT-LOOP` WP17.
 
 ## WP32 A game reports each live allocation once, by product and owner, through staging and eviction
 

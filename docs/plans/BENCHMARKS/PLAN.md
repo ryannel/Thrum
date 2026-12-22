@@ -27,7 +27,7 @@ Brief label I9. `LIGHT-BAKING` WP1 provides the out-of-process job service and s
 
 ## WP4 One portable scene is measured in Thrum and in one peer engine
 
-Brief label B3. After `GAME-SDK` WP122, `PLAY-REVIEW` WP5.
+Brief label B3. After `GAME-SDK-3D` WP3, `PLAY-REVIEW` WP5.
 
 ## WP5 Fresh agents make the same change in Thrum and in a peer from public docs
 
@@ -35,7 +35,7 @@ Brief label B4. After `BENCHMARKS` WP4, `PLAY-REVIEW` WP4.
 
 ## WP6 One route is compared on Apple tile, portable Metal and Chrome, through heat and low memory
 
-Brief label U6. After `GAME-SDK` WP123, `APPLE-PRESENTATION` WP11.
+Brief label U6. After `GAME-SDK-3D` WP9, `APPLE-PRESENTATION` WP11.
 
 ## WP7 A real bake is chosen for one scene and rejected for another from measured gain, on the Mac and in Chrome
 

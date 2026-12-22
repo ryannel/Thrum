@@ -620,7 +620,7 @@ From then on `DYNAMICS-3D` solves the bodies and this module reads them back int
 has one writer at any tick, the pose stack before the switch and the bodies after it
 ([C03](../../design/CONTRACTS.md#c03-authority-and-interaction-ordering--w1-and-p3p4p6): "Ragdoll changes
 authority explicitly"). A partial ragdoll leaves the rest of the stack running on the bones it keeps.
-Getting up again is `GAME-SDK`'s WP139, which blends from the bodies' pose to a get-up activity through
+Getting up again is `GAME-SDK-3D`'s WP19, which blends from the bodies' pose to a get-up activity through
 [inertialised change](#2-the-locomotion-set) once the capsule has room.
 
 A body in a ragdoll is world state, so a rule may read it, which a bone is not. A game that never switches

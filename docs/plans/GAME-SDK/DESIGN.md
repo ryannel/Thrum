@@ -7196,7 +7196,7 @@ with no items until the owner approves the track.
 
 | Work package | Gains | Needs |
 |---|---|---|
-| WP35 | The nav agent, filter, paces and avoidance priority on `Steering`; `.pace(..)` on a `Steer`; `Steer::by_game()` and the one-mover rule in `npc::walk`; `.after` and `.before` for the passes built by then; `nearest_point` with its area and gate; the 2D forms of the navigation calls | As above |
+| WP35 | The nav agent, filter, paces and avoidance priority on `Steering`; `.pace(..)` on a `Steer`; `Steer::by_game()` and the one-mover rule in `npc::walk`; `.after` and `.before` for the passes built by then; `nearest_point` with its area and gate; `Shown<Model>`'s words for reading clip marks (`ClipMark`, each report carrying entity, mark, `moment` and world `at`, plus `missed() -> u32`, returning none until `ANIMATION` WP7 wires mark evaluation); the 2D forms of the navigation calls wait for parked `NAVIGATION:WP6` | As above, `NPC:WP10` and `NPC:WP11` |
 | WP36 | The wants a step sets through `StepRun` and the refusal of a direct write; `.exit_with`; `.kept()`, a lost spot that fails its routine and `.about(spot)`; `pick_up` and `put_down`; `scene.crossing` and `scene.at_gate` with their defaults and `Events<GateOpened>`; `.overlay(f)` and the three levels of `LookAt`, `Gesture` and `ReachFor`; `.about(percept)`, `Lost`, a noise that tells and a percept of a place; named routines, `Events<RoutineEnded>`, `emit_with` and `step.send`; the sense words; `Events<Dozed>` and a noise that wakes; `Why`'s named values and `Whys`; `.keyed(..)` on a keyed draw. Its three small games use a known target, an overlay and a crossing | As above, and `NPC:WP11` and `NPC:WP12` |
 | WP38 | `Group::course`, `CourseView`, the course wants on `Steer` and `CourseAnswer`; a person in the seat holding the choice; `Away::Driven` | As above |
 | WP39 | `AiState` with the routine's cursor, what it holds, the overlay and what is carried | As above |
@@ -10502,16 +10502,15 @@ A planner gives WP118 its calls and items once `LIGHTING` WP1 and `POST-PROCESS`
 program written against the proposed calls first, as this design did for 3D space. The owner approves the
 names, as for every public name of this crate.
 
-## Creative development and 3D physics (WP119 to WP147)
+## Creative development and 3D physics (WP119 and WP120)
 
 20 December 2026, from [track 15 of the module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics)
 and O15 and O16 above. The owner, as the lead gave it: "Ok fold this all into the orchestrator plan". The
 proposal is [the creative development brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md), and
 [track 15's coverage table](../ARCHITECTURE.md#where-each-candidate-goes-track-15) gives each of its
-labels a module and a work package. This module gets two work packages with items, WP119 and WP120, and twenty-seven later ones, WP121 to
-WP147, which [the table below](#the-later-work-packages-wp121-to-wp147) names. They wait for their inputs
-and for a planner, who gives each its calls from a small program written against them first, as this design
-did for 3D space.
+labels a module and a work package. This module holds WP119 and WP120; the twenty-seven later 3D starters,
+cameras, workflow trials and proving scenes (formerly named here as WP121 to WP147) moved on 22 December
+2026 to [`GAME-SDK-3D`](../GAME-SDK-3D/DESIGN.md) (`WP1` to `WP27`).
 
 ### The tool's command table (WP119)
 
@@ -10562,30 +10561,27 @@ moves its entity, a scene that names no step does no body work, and in a match a
 packages, under [ruling 3 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15), and change no name
 the SDK has.
 
-### The later work packages (WP121 to WP147)
+<a id="the-later-work-packages-wp121-to-wp147"></a>
 
-These twenty-seven have no heading in [the plan file](PLAN.md), which is at its size limit with the work
-already queued. Their numbers are taken: a planner who schedules one adds its heading and items under the
-number this table and [the coverage table](../ARCHITECTURE.md#where-each-candidate-goes-track-15) give it,
-where each one's name and what it waits for are listed, and no other work package takes a number from WP121
-to WP147.
+### The later work packages, moved to `GAME-SDK-3D`
 
-| Work packages | What | Waits for |
-|---|---|---|
-| WP121, WP125 | A patch built from an instance list, a placement rule and raw geometry; a path cut across a tile border | WP57 to WP59, WP71 and WP87 here, `TERRAIN` WP5 |
-| WP122, WP123, WP126, WP129 to WP132 | Starters: a first-person walk, the outdoor scene, an open world, third person, architecture, a physical car, strategy | WP4, WP16 and WP17 here, then each one's own inputs in [the coverage table](../ARCHITECTURE.md#where-each-candidate-goes-track-15) |
-| WP124 | The 2D stack's marked failure replayed with the friction changed | `SIM-2D` WP13, `PLAY-REVIEW` WP2 |
-| WP127, WP128 | A follow camera that gets through a doorway; a sequenced camera | WP17 and WP62 here, `SIM-3D` WP4 |
-| WP133 to WP135 | Traversal by ladder and swimming; effects and sound fired once from events; spoken lines with captions | `ANIMATION` WP20, [WP35's marks](#the-work-packages), held `PARTICLES` E3 and E4, `AUDIO` WP7 and `GAME-UI` WP10 |
-| WP136 to WP138 | Rebinding and reconnecting a controller; a save migrated across a rename; a graphics preset chosen for the device | WP48 and WP49 here, `GAME-UI` WP10 for WP136, `BENCHMARKS` WP6 |
-| WP139, WP140 | Getting up from a ragdoll; walking through a broken wall | `ANIMATION` WP16, `DYNAMICS-3D` WP6 and WP12, `SIM-3D` WP8 |
-| WP141, WP142 | A settlement partly baked; a wall broken while a bake is pending | `LIGHT-BAKING` WP6, `BENCHMARKS` WP7 |
-| WP143 to WP147 | The five proving scenes: the Journey, the Tavern, the Adventurer, the Workshop and the Battlefield | Each scene's inputs in the coverage table. They collect proofs across modules and no one builder builds their features |
+Asked whether WP121 to WP147 (3D starters, cameras and the five proving scenes) should go into a second
+module or stay in `GAME-SDK`'s queue, the owner answered on 22 December 2026: `"Second module"`. All
+twenty-seven now live in [`GAME-SDK-3D`](../GAME-SDK-3D/DESIGN.md#work-package-map-former-game-sdk-wp121-to-wp147)
+as `WP1` to `WP27` ([its plan](../GAME-SDK-3D/PLAN.md)). Numbers `WP121` to `WP147` remain retired in
+`GAME-SDK` (after `WP148`, the next number here is `WP149`) so earlier log entries never collide.
 
-WP134 and `ANIMATION` WP20 both need the SDK's words for reading a clip's marks, which WP35 builds. A
-planner gives WP35 its items before either is scheduled.
+Because builders in `GAME-SDK` and `GAME-SDK-3D` work concurrently on `crates/thrum`, `tools/thrum-cli`
+and `docs/sdk/`, both follow [the ownership table and five collision rules](../GAME-SDK-3D/DESIGN.md#ownership-and-how-builders-in-game-sdk-and-game-sdk-3d-work-at-once)
+([seam ruling 9 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15)): `GAME-SDK` owns the core
+runtime, 2D/UI/multiplayer, external terrain (`WP57`–`WP96`), first-release 3D foundations (`WP4`, `WP14`,
+`WP16`, `WP17`), game-AI base (`WP35`–`WP41`, `WP44`), command table (`WP119`), cooker report (`WP120`) and
+whole-book/showcase closing (`WP8`–`WP10`), while `GAME-SDK-3D` adds its capabilities in dedicated
+submodules, test files (`mod <topic>;` inserted alphabetically in `tests/it.rs`), template folders and book
+chapters, and both regenerate `docs/sdk/llms.txt` and `docs/sdk/llms-full.txt` via
+`python3 scripts/sdk_book.py write` immediately before `./dev check` and after any rebase.
 
-`WP81`, `WP82` and `WP94` to `WP96` stay parked, with their reasons. [Track 15](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages)
+`WP81`, `WP82` and `WP94` to `WP96` stay parked here, with their reasons. [Track 15](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages)
 maps the producers for WP94–WP96. WP81 and WP82 retain their own edit and invalidation gates.
 
 <a id="the-unconfirmed-reload-hang-wp148"></a>

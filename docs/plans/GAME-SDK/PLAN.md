@@ -336,7 +336,7 @@ Reuse WP73’s walk and profiles.
 
 ## WP35 Three games demonstrate navigation, herd movement and foot planting
 
-[Design](DESIGN.md#the-work-packages) for WP35–WP41, WP44.
+[Design](DESIGN.md#the-work-packages) for WP35–WP41, WP44; [collision rules](../GAME-SDK-3D/DESIGN.md#where-the-two-modules-could-collide-and-the-five-rules).
 
 ## WP36 Three games demonstrate decisions, memory, turn-taking and distant sleep
 

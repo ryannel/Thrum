@@ -1,0 +1,189 @@
+{
+  "module": "GAME-SDK-3D",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A marked failure of the 2D stack is replayed with the friction changed",
+      "status": "not_started",
+      "depends_on": [
+        "SIM-2D:WP13",
+        "PLAY-REVIEW:WP2"
+      ],
+      "quality_bar": "As reproducible as a Git-pinned regression test and as clear in motion as Angry Birds' stacked crate impacts: the copied plain-text marker resolves to the exact failing frame in a fresh process, replaying under the recorded rules matches every tick digest and contact event bit for bit, and rerunning the same input plan under higher friction keeps the stack standing and names the first tick of divergence.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "With no device, on a small 2D rigid-body stack and fast lateral impact written on `thrum` (leaving `examples/bodies-sdk` untouched): (1) under low floor and crate friction, a recorded run topples the top crate past its support threshold at a deterministic failure tick `T_fail` and records non-empty `Contact2d` `Begin` and `Pressed` events; (2) `play_recording` under the original rules reproduces every tick digest and contact count bit for bit; (3) `play_recording` under a build or setting with higher friction refuses the recording when rule-set identity differs, while applying the recorded input plan to the compatible start state in a separate run keeps the top crate on the stack through the end of the run and reports the exact first tick `<= T_fail` where the two runs' digests diverge; and (4) a fast-ball shot against a thin floor/wall control retains its contact witness without regression. Guard: CPU 2D stack and changed-friction replay tests in `thrum-engine::it`.",
+          "check": "rg -q 'mod stack_friction_replay;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^stack_friction_replay::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "On `mac-metal` (`offscreen`, live `Metal` adapter with `fallback` false) and in `chrome-webgpu` (live `BrowserWebGpu` adapter with `fallback` false), in an isolated scratch SDK game pinned to this checkout (leaving the repository working tree clean): (1) records and pins the low-friction stack failure turn through `thrum` / `thrum mcp` and copies a plain-text marker at `T_fail`; (2) in a fresh process resolves that marker offline to the recorded capture session, submission, tick pair, fraction, drawn publication and view, and replays the retained turn under the original rules with identical tick digests and picture hashes; and (3) reruns the same timed input plan under higher friction in a separate take, records the first-divergence tick and digest pair, and retains matched `T_fail` stills on Mac and Chrome showing the toppled baseline stack beside the standing high-friction stack. Record: Mac Metal and Chrome WebGPU marked 2D stack failure replay and changed-friction comparison.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK-3D/WP1/check.py",
+          "inspect": "Inspect the retained `T_fail` and post-impact matched stills and fixed sequences from `mac-metal` and `chrome-webgpu`: 1. Seen as a whole, do the baseline and high-friction runs read as solid 2D crates reacting to the same shot on the bar of Angry Birds' tower impacts, with no interpenetration or post-rest twitching? 2. At `T_fail` and the settled end tick, has the low-friction stack clearly slid and toppled off its support while the high-friction stack from the identical input plan remains resting on its base on both Mac and Chrome?",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP2",
+      "name": "An old save loads after an asset was renamed, and a save that cannot load is kept",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP13",
+        "GAME-SDK:WP48"
+      ],
+      "quality_bar": "As careful with a player's progress as Steam Cloud or a console's save system: a versioned save migrates cleanly across renamed assets, content records and prefabs, an interrupted write leaves the prior save whole and succeeds on retry, corrupt and newer saves keep their exact bytes with an actionable explanation, and recording replay compatibility stays strictly separate from save migration.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "With no device, CPU tests of `thrum-engine` prove four properties: (1) a version-1 save holding a renamed asset reference, a renamed content `Id` and `Kept` entities of a renamed prefab loads into version 2 (`#[save(version = 2, from = ..)]`) when the version-1 names no longer exist in version 2's catalogs and `From` maps them to version 2's names (with `Kept::renamed`), whereas a conversion whose resulting version-2 value still names an absent content `Id` or prefab is refused by `SaveCheck` with the missing name; (2) interrupting a native slot write mid-write (injected failure before atomic rename) leaves the previous valid `.save` file byte-for-byte intact and readable, and retrying the write commits the migrated version-2 bytes cleanly; (3) a corrupt slot (bad checksum or truncated bytes) and a version-3 (`Loaded::Newer`) slot each preserve their exact original bytes on disk and report an actionable explanation naming the slot and whether it is damaged or from a newer build (`SaveStatus::Failed` / `Loaded`); and (4) `play_recording` refuses a version-1 `Recording` under version 2's changed rules/content identity by naming both identities rather than migrating replay history. Guard: CPU save-migration and interrupted-write tests in `thrum-engine::it`.",
+          "check": "rg -q 'mod save_migration;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_migration::/)' --no-tests=fail",
+          "ask": "Read `SlotBytes::read_at` and the migration path in `crates/thrum/src/save/`: 1. Are old-version bytes decoded without rejecting retired version-1 catalog names before `From` runs, and does `SaveCheck` still validate every field of the converted current save against the live content and prefab catalogs afterwards? 2. Are recording replay checks (`Recording` / `play_recording`) completely untouched by save version conversions?",
+          "reads": [
+            "crates/thrum/",
+            "crates/thrum-derive/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "On Mac (`--slot-directory`) and in Chrome page storage (`chrome-webgpu`), an outside scratch SDK game writes a version-1 slot, upgrades to version 2 with a renamed asset and content record, loads and saves the migrated slot, leaves corrupt and version-3 slots byte-for-byte intact with actionable status text, and `docs/sdk/saves.md` teaches migrating a save across a rename and why replay compatibility differs from save migration, with `llms.txt` and `llms-full.txt` regenerated and every public name and Rust block passing the book and surface guards. Guard: `scripts/test_sdk_guides.py --compile` and `scripts/sdk_surface.py check`; Record: Mac and Chrome slot-migration and preserved-bytes transcript.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK-3D/WP2/check.py && python3 scripts/test_sdk_guides.py --compile && python3 scripts/sdk_surface.py check",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP3",
+      "name": "An agent starts a first-person walk from the public docs alone",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP4",
+        "GAME-SDK:WP16",
+        "GAME-SDK:WP17"
+      ],
+      "quality_bar": "As immediate to build from as Godot's 3D character starter and as grounded in motion and daylight as Firewatch or The Witness: eye-level first-person look and movement over slopes and steps with no camera jitter or ground clipping, an in-reach object interaction, a headless test checkpoint, and a fresh agent succeeding from the installed tool's public docs alone outside the engine checkout.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "With no device, `Camera3d`'s first-person eye mode places the eye at the controlled character's eye offset without boom pullback, clamps pitch within its `Aim` limits, honours `invert_y`, and exposes the eye-forward ray so interaction queries and the drawn view agree; `thrum new --template first-person` generates a standalone 3D game depending only on `thrum`; and `docs/sdk/first-person.md` teaches the template, eye camera, ground walk, interaction ray and headless test checkpoint, passing `scripts/test_sdk_guides.py --compile` and `scripts/sdk_surface.py check` with fresh `llms.txt` and `llms-full.txt`. Guard: CPU first-person camera/template tests in `thrum-engine::it` and `thrum-cli::it` plus the SDK book and surface guards.",
+          "check": "rg -q 'mod first_person;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^first_person::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py --compile && python3 scripts/sdk_surface.py check",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "In a clean temporary folder outside the engine checkout, a fresh subagent given only the installed `thrum` executable (`thrum docs`) and no engine source, plan or design files creates a first-person walk game, customises its ground/steps and an interactive prop in reach, passes a headless `cargo test` checkpoint (walking over a step, stopping at a wall and interacting with the prop), and runs on `mac-metal` with T2 `fixed` and `realtime` captures. Record: fresh-agent prompt, transcript, turn/time account and Mac Metal T2 captures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK-3D/WP3/check.py mac-metal",
+          "ask": "Read the exact prompt and tool access given to the fresh subagent and its full transcript: was it given only the installed `thrum` tool and an empty folder outside the repository, did it rely solely on `thrum docs` / public template output without reading engine crates or `docs/plans/` / `docs/design/`, and is any friction it hit recorded in `docs/plans/GAME-SDK-3D/LOG.md`?",
+          "inspect": "Inspect the Mac Metal T2 `fixed` and `realtime` sequences of the fresh agent's first-person walk at 1x: 1. Seen whole, does the eye-level walk across lit terrain, up steps and up to the interactive prop read as a clean first-person game on the bar of Firewatch or The Witness, with steady horizon and daylight shadows? 2. As the player pitches, yaws, climbs steps and stops against a wall, does the eye height track the ground smoothly with no clipping through the wall or floor and does looking at and triggering the prop visibly register?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "The same outside-checkout first-person walk project runs in hardware Chrome (`chrome-webgpu`) without an engine checkout, matches the Mac headless checkpoint world digest, and records T2 `fixed` and `realtime` sequences of walking, pitching/yawing and interacting with the prop. Record: Chrome WebGPU T2 captures and digest comparison.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK-3D/WP3/check.py chrome-webgpu",
+          "inspect": "Inspect the hardware Chrome WebGPU T2 `fixed` and `realtime` sequences beside the Mac captures: 1. Seen whole, does the Chrome build render the same lit sky, ground, steps and interactive prop on the bar of Firewatch or The Witness? 2. Do eye height over steps, wall stop, pitch/yaw look and the prop interaction response match the Mac run cleanly without clipping or visual artefacts?",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "A follow camera gets through a doorway, shortens at a wall and recovers",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP17",
+        "SIM-3D:WP4"
+      ],
+      "quality_bar": "Third-person follow camera behaviour on the bar of The Last of Us Part II and God of War (2018): unobstructed over-shoulder framing from either shoulder across slopes, smooth pull-in through doorways and against walls with zero near-plane geometry penetration, smooth recovery once clear, clean cut resets, and view-local shake that never steers the character or alters collision.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "With no device, CPU tests of `Camera3d`'s third-person follow rig prove: (1) left-shoulder and right-shoulder offsets frame the character cleanly on flat ground and ascending, descending and cross slopes while keeping the camera clearance volume outside `Level3d` terrain and walls; (2) walking through a doorway narrower than the unconstrained shoulder offset and backing into a corner wall pull the camera in smoothly before contact tolerance with zero wall or ceiling penetration, and lengthen back monotonically without overshoot once clear; (3) issuing a camera cut sets the target framing in one step and flags a history cut (`cut == true`) on that picture alone; and (4) view-local camera shake displaces only `Screen<Camera3d>`'s drawn pose while leaving `Transform3d`, `Moved3d` contacts and every tick's world digest bit-identical to the unshaken run across recording and replay. `docs/sdk/cameras-3d.md` teaches the follow rig, shoulder switch, doorway/wall avoidance, cuts and shake, passing `scripts/test_sdk_guides.py --compile` and `scripts/sdk_surface.py check`. Guard: CPU follow-camera tests in `thrum-engine::it` and SDK book/surface guards.",
+          "check": "rg -q 'mod follow_camera_3d;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^follow_camera_3d::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py --compile && python3 scripts/sdk_surface.py check",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "On `mac-metal`, a third-person SDK scene walks a character up and across a slope while switching left and right shoulders, sweeps through a doorway into an enclosed room, backs against a wall, executes a hard camera cut and triggers shake during a wall slide, captured in T2 `fixed` and `realtime` modes with shaken-versus-unshaken replay digests equal. Record: Mac Metal T2 `fixed` and `realtime` follow-camera captures and shaken/unshaken digest comparison.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK-3D/WP4/check.py mac-metal",
+          "inspect": "Inspect the Mac Metal T2 `fixed` and `realtime` sequences at 1x and key doorway/wall frames at full resolution: 1. Seen whole, does the third-person camera follow across slopes, shoulder swaps and the doorway on the bar of The Last of Us Part II or God of War (2018), keeping the character readable at all times? 2. Passing through the doorway and backing against the wall, does the camera pull in smoothly without ever seeing inside a wall, doorframe or hillside, and ease back out without snapping once clear? 3. Do both left and right shoulder framings hold natural horizon and pitch on the slope, does the camera cut land cleanly in one frame without a smeared transition, and does shake leave the character's wall-slide path visibly identical?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "In hardware Chrome (`chrome-webgpu`), the same third-person slope, shoulder-swap, doorway, wall-shortening, cut and shake route runs with matching world digests and records T2 `fixed` and `realtime` sequences. Record: Chrome WebGPU T2 follow-camera captures and digest match.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK-3D/WP4/check.py chrome-webgpu",
+          "inspect": "Inspect the hardware Chrome WebGPU T2 `fixed` and `realtime` sequences beside the Mac run: 1. Seen whole, does the follow camera in Chrome match the shipped third-person reference across slopes, shoulder swaps and the doorway? 2. Does it clear the doorframe and wall with zero interior clipping, recover smoothly once clear, reset cleanly on the cut and keep the character's collision path unaffected during shake?",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    }
+  ]
+}
