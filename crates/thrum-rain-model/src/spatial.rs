@@ -228,6 +228,10 @@ impl RainTiles {
     pub fn levels(&self) -> &[f64] {
         &self.levels
     }
+    /// Committed hollow stores including water lines and held moisture.
+    pub fn hollows(&self) -> Option<&RainState> {
+        self.hollows.as_ref()
+    }
     /// Water on one side of a roof or wall.
     pub fn side(&self, i: usize) -> Option<Store> {
         self.sides.get(i).copied()

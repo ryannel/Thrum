@@ -252,7 +252,20 @@ fn run(opened: &thrum_test_support::Opened) {
         margin_samples > 0 && submerged_samples > 0,
         "active falling margin and submerged points: {margin_samples}, {submerged_samples}"
     );
-    compare(&points, &output, &expected, slope_wrong, exposure_wrong);
+    compare(
+        &points,
+        &output,
+        &expected,
+        &format!("Flat wrong {slope_wrong}, open wrong {exposure_wrong}"),
+    );
+    assert!(
+        slope_wrong >= 64,
+        "wrong slope missed at {slope_wrong} points"
+    );
+    assert!(
+        exposure_wrong >= 128,
+        "open-only stores missed at {exposure_wrong} points"
+    );
     check_puddle_contact(opened, &mut field, &classes, hollows);
 }
 
@@ -299,9 +312,10 @@ fn compare(
     points: &[[[f32; 4]; 2]],
     output: &[Answer],
     expected: &[thrum_rain_model::Wetness],
-    slope_wrong: usize,
-    exposure_wrong: usize,
+    alternatives: &str,
 ) {
+    assert_eq!(output.len(), POINTS);
+    assert_eq!(expected.len(), POINTS);
     let mut largest_fill = 0_f64;
     let mut largest_surface = 0_f64;
     for (i, ([material, film, shaded], cpu)) in output.iter().zip(expected).enumerate() {
@@ -323,16 +337,8 @@ fn compare(
             "forward material at point {i} was {shaded:?}, expected {expected_base}"
         );
     }
-    assert!(
-        slope_wrong >= 64,
-        "wrong slope missed at {slope_wrong} points"
-    );
-    assert!(
-        exposure_wrong >= 128,
-        "open-only stores missed at {exposure_wrong} points"
-    );
     eprintln!(
-        "Metal {POINTS} points, max fill error {largest_fill:.8}, max surface error {largest_surface:.9} m, flat wrong {slope_wrong}, open wrong {exposure_wrong}"
+        "Metal {POINTS} points, max fill error {largest_fill:e}, max surface error {largest_surface:e} m, {alternatives}"
     );
 }
 
@@ -444,6 +450,203 @@ fn wetness_tracks_model_at_scattered_points() {
         return;
     };
     run(&opened);
+    slanted_shelter_wetness(&opened);
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "bounded GPU probes use world metres"
+)]
+fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
+    use std::sync::Arc;
+    use thrum_rain_model::{
+        Drain, Precipitation, RainField, RainInterval, RainPatch, RainRegion, RainTerrain,
+        RainTiles, ShelterGrid, Wetness,
+    };
+    let wall = Shelter {
+        name: "wall".into(),
+        share: 0.0,
+        triangles: vec![
+            [[2.675, 0.0, 0.45], [2.675, 1.5, 0.45], [2.675, 1.5, 3.55]],
+            [[2.675, 0.0, 0.45], [2.675, 1.5, 3.55], [2.675, 0.0, 3.55]],
+        ],
+    };
+    let roof = shelter("roof", [0.30, 1.4, 0.4], [1.50, 1.4, 3.60], 0.0);
+    let grid = Arc::new(
+        ShelterGrid::prepare([0.0; 2], [40; 2], &[roof, wall], &Profile::default())
+            .expect("roof and wall"),
+    );
+    let region = RainRegion {
+        origin: [0.0; 2],
+        spacing: 0.125,
+        size: [32; 2],
+    };
+    let class = GroundClass {
+        soak: 0.005,
+        percolation: 0.001,
+        pores: 0.000_04,
+        relief: 0.0009,
+        steepest: 3.0,
+        share: 0.55,
+        porosity: 0.7,
+        film_roughness: 0.1,
+    };
+    let ground = (0..region.count().expect("probe terrain"))
+        .map(|i| {
+            let [x, z] = region.centre(i);
+            let normal = if z < 0.36 || z > 3.64 {
+                if x < 2.0 {
+                    [-0.6, 0.8, 0.0]
+                } else {
+                    [0.96, 0.28, 0.0]
+                }
+            } else {
+                [0.0, 1.0, 0.0]
+            };
+            RainPatch {
+                normal,
+                class: 0,
+                bed: 0.0,
+                drain: Drain::Edge,
+            }
+        })
+        .collect();
+    let dt = 1.0 / 20.0;
+    let initial = RainTiles::new(
+        RainTerrain {
+            region,
+            ground,
+            classes: vec![class],
+            shelters: Arc::clone(&grid),
+            tree: None,
+        },
+        None,
+        dt,
+    )
+    .expect("spatial terrain");
+    let mut field = WetGround::new_spatial(
+        &initial,
+        &[gpu_ground::GroundClass {
+            relief: class.relief as f32,
+            steepest: class.steepest as f32,
+            share: 0.55,
+            porosity: 0.7,
+            film_roughness: 0.1,
+            pattern: gpu_ground::ReliefPattern::default(),
+        }],
+    )
+    .expect("wetness projection");
+    let mut prepared = PreparedWetness::new(&opened.device, &opened.queue, &field.provider())
+        .expect("spatial wetness provider");
+    let weather = RainRegion {
+        spacing: 0.5,
+        size: [8; 2],
+        ..region
+    };
+    let step = |vx, uniform| {
+        let mut tiles = initial.clone();
+        for tick in 0..20 {
+            let cells = (0..weather.count().expect("weather region"))
+                .map(|i| {
+                    let [_, z] = weather.centre(i);
+                    let flux = if uniform || z < 1.0 + tick as f64 * 0.13 {
+                        0.028
+                    } else {
+                        0.001
+                    };
+                    Precipitation {
+                        flux,
+                        velocity: [vx, -8.0, 0.0],
+                    }
+                })
+                .collect();
+            let rain = RainField::from_cells(weather, tick, cells).expect("passing front");
+            let interval = RainInterval {
+                from_tick: tick,
+                to_tick: tick + 1,
+                source_revision: 23,
+                control_epoch: 0,
+                product_revisions: [13, 1],
+                flux: rain.peak(),
+                drying: 0.0,
+                world_dt: dt,
+            };
+            tiles.apply(interval, rain).expect("wind-driven rain tick");
+        }
+        tiles
+    };
+    let tiles = step(6.0, false);
+    let vertical = step(0.0, false);
+    let uniform = step(6.0, true);
+    assert!(tiles.receipt().walls > 0.0 && tiles.receipt().roofs > 0.0);
+    assert!(field.publish_spatial(&tiles));
+    prepared.upload(&opened.queue);
+    let mut points = Vec::new();
+    let mut expected = Vec::new();
+    let mut wrong = [0; 2];
+    let mut state = 0xffc7_a181_u32;
+    let mut unit = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        f64::from(state >> 8) / f64::from(1u32 << 24)
+    };
+    for i in 0..POINTS {
+        let (point, normal, at, side) = if i % 8 == 0 {
+            let side = (i / 8) % grid.sides();
+            let [a, b, c] = grid.triangle(side / 2).expect("shelter face");
+            let u = 0.05 + 0.85 * unit();
+            let v = (0.05 + 0.9 * unit()) * (1.0 - u);
+            let p = std::array::from_fn(|j| a[j] + u * (b[j] - a[j]) + v * (c[j] - a[j]));
+            (p, grid.side(side).expect("shelter side").0, side, true)
+        } else {
+            let id = (i * 193 + i / 8) % tiles.stores().len();
+            let [x, z] = region.centre(id);
+            let n = tiles.terrain().ground[id].normal;
+            let dx = 0.025 * (unit() - 0.5);
+            (
+                [x + dx, -dx * n[0] / n[1], z + 0.1 * (unit() - 0.5)],
+                n,
+                id,
+                false,
+            )
+        };
+        let sample = |model: &RainTiles| {
+            if side {
+                let store = model.side(at).expect("face store");
+                Wetness {
+                    pores: store.fill,
+                    surface: store.surface,
+                    cover: store.surface / class.relief,
+                }
+            } else {
+                model.wetness(at).expect("ground store")
+            }
+        };
+        let cpu = sample(&tiles);
+        for (miss, other) in wrong.iter_mut().zip([&vertical, &uniform]) {
+            let bad = sample(other);
+            *miss += usize::from(
+                (bad.pores - cpu.pores).abs() > FILL_TOLERANCE
+                    || (bad.surface - cpu.surface).abs() > WATER_TOLERANCE,
+            );
+        }
+        let gpu = |p: [f64; 3]| [p[0] as f32, p[1] as f32, p[2] as f32, 0.0];
+        points.push([gpu(point), gpu(normal)]);
+        expected.push(cpu);
+    }
+    let output = probe(opened, &prepared, &points);
+    compare(
+        &points,
+        &output,
+        &expected,
+        &format!("Slanted shelter on Metal. Vertical and uniform misses {wrong:?}"),
+    );
+    assert!(
+        expected
+            .iter()
+            .any(|w| w.pores >= 0.1 && w.surface > 0.000_01)
+    );
+    assert!(expected.iter().any(|w| w.pores == 0.0 && w.surface == 0.0));
+    assert!(wrong.iter().all(|n| *n > 512), "{wrong:?}");
 }
 
 #[test]

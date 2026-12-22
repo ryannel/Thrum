@@ -135,13 +135,15 @@ fn ground_wetness_footprint(point: vec3<f32>, normal: vec3<f32>, footprint: f32)
     let lattice = wet_load(2u);
     var cell = vec4(0.0, -1.0, 0.0, 0.0);
     var ground = false;
+    var tile = 0u;
     if lattice.z > 0.0 {
         let at = floor((point.xz - lattice.xy) / lattice.z);
         let field = wet_load(3u);
         let size = vec2(lattice.w, field.y);
         if all(at >= vec2(0.0)) && all(at < size) {
             let start = u32(field.x);
-            let candidate = wet_load(start + u32(at.y) * u32(size.x) + u32(at.x));
+            tile = u32(at.y) * u32(size.x) + u32(at.x);
+            let candidate = wet_load(start + tile);
             // At a slope the authored triangle can differ from its cell centre.
             // Keep props, including the roof, out of the ground's water account.
             if abs(point.y - candidate.x) < 0.028 + 0.5 * lattice.z && normal.y > 0.0 {
@@ -157,10 +159,20 @@ fn ground_wetness_footprint(point: vec3<f32>, normal: vec3<f32>, footprint: f32)
     let low = wet_load(first + 3u);
     let up = clamp(normal.y, -1.0, 1.0);
     let sky = select(0.25 * (1.0 + up), 0.25 + 0.75 * up, up >= 0.0);
-    let store = wet_reach(wet_load(first + 2u), low.xy, wet_exposure(point, header) * sky);
-    let slope = length(normal.xz) / max(up, 1e-20);
-    let hold = class_data.x * max(0.0, 1.0 - slope / max(class_data.y, 1e-20));
-    let surface = select(0.0, max(0.0, store.x - (class_data.x - hold)), up > 0.0);
+    var store = vec2(0.0);
+    if header.y < 0.0 {
+        if ground {
+            store = wet_load(u32(header.x) + tile).xy;
+        } else {
+            store = wet_side(point, normal, header);
+        }
+    } else {
+        store = wet_reach(wet_load(first + 2u), low.xy, wet_exposure(point, header) * sky);
+        let slope = length(normal.xz) / max(up, 1e-20);
+        let hold = class_data.x * max(0.0, 1.0 - slope / max(class_data.y, 1e-20));
+        store.x = select(0.0, max(0.0, store.x - (class_data.x - hold)), up > 0.0);
+    }
+    let surface = store.x;
     let share = clamp(surface / max(class_data.x, 1e-20), 0.0, 1.0);
     var cover = share;
     if appearance.z > 0.0 {

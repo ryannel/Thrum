@@ -83,8 +83,13 @@ impl<'a> MirrorFilm<'a> {
     pub(crate) fn height(&self, point: DVec3) -> Option<f64> {
         let id = self.cell_at(point)?;
         let cell = self.0.cells[id];
-        self.admits(cell, [point.x, point.z], self.slope(id))
+        self.admits(id, cell, [point.x, point.z], self.slope(id))
             .then_some(f64::from(cell[0]))
+    }
+
+    fn tile_surface(&self, id: usize) -> Option<f32> {
+        let rows = self.0.rows;
+        (rows[0][1] < 0.0).then(|| rows[rows[0][0] as usize + id][0])
     }
 
     fn slope(&self, id: usize) -> f32 {
@@ -134,7 +139,13 @@ impl<'a> MirrorFilm<'a> {
 
     // Reject dry classes and both the submerged and held regions. Coverage
     // inside an open cell is filtered by the film shader at pixel resolution.
-    fn admits(&self, [bed, label, class, pit]: [f32; 4], [x, z]: [f64; 2], slope: f32) -> bool {
+    fn admits(
+        &self,
+        id: usize,
+        [bed, label, class, pit]: [f32; 4],
+        [x, z]: [f64; 2],
+        slope: f32,
+    ) -> bool {
         let first = HEADER + CLASS_TEXELS * class as usize;
         let shape = self.0.rows[first];
         let appearance = self.0.rows[first + 1];
@@ -149,6 +160,9 @@ impl<'a> MirrorFilm<'a> {
             {
                 return false;
             }
+        }
+        if let Some(depth) = self.tile_surface(id) {
+            return depth > 0.0;
         }
         let [open, _, half, _] = self.0.rows[first + 2];
         let quarter = self.0.rows[first + 3][0];

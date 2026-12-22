@@ -380,6 +380,36 @@ impl ShelterGrid {
         2 * self.faces.len()
     }
 
+    /// Origin, spacing and dimensions of the static interval grid.
+    pub fn lattice(&self) -> ([f64; 2], f64, [usize; 2]) {
+        (self.origin, self.step, self.size)
+    }
+
+    /// Original non-degenerate triangles touching a column, in its two
+    /// intervals. The side indices of a face are twice its index and the
+    /// following index. Out-of-domain columns have no faces.
+    pub fn column_faces(&self, column: usize) -> impl Iterator<Item = usize> + '_ {
+        self.columns
+            .get(column)
+            .into_iter()
+            .flatten()
+            .flat_map(move |layer| {
+                let mut cursor = layer.first;
+                std::iter::from_fn(move || {
+                    let link = self.links.get(cursor)?;
+                    cursor = link.next;
+                    Some(link.face)
+                })
+            })
+    }
+
+    /// World triangle owning a pair of coating stores.
+    pub fn triangle(&self, face: usize) -> Option<[Point; 3]> {
+        let face = self.faces.get(face)?;
+        let vertex = |d: Point| std::array::from_fn(|i| face.a[i] + d[i]);
+        Some([face.a, vertex(face.ab), vertex(face.ac)])
+    }
+
     /// Outward normal and true square metres of a prepared side.
     pub fn side(&self, index: usize) -> Option<(Point, f64)> {
         let face = self.faces.get(index / 2)?;

@@ -6,6 +6,7 @@ use thrum_water_model::{CanopyGrid, Map, NO_HOLLOW};
 
 mod mirror;
 mod shore;
+mod spatial;
 pub(super) use mirror::{FilmIndex, MirrorFilm};
 use shore::ShoreLayout;
 
@@ -20,6 +21,7 @@ pub(super) const BED_REACHES: &str = include_str!("bed_reaches.wgsl");
 pub(super) const SOURCE: &str = concat!(
     include_str!("bed_reaches.wgsl"),
     include_str!("canopy.wgsl"),
+    include_str!("wet_ground/spatial.wgsl"),
     include_str!("wet_ground.wgsl"),
 );
 
@@ -131,6 +133,7 @@ pub struct WetGround {
     datum: f32,
     shore_layout: Option<ShoreLayout>,
     shore_revision: Option<u64>,
+    spatial: Option<spatial::Layout>,
 }
 
 impl WetGround {
@@ -143,7 +146,7 @@ impl WetGround {
         classes: &[GroundClass],
         hollow_count: usize,
     ) -> Option<Self> {
-        Self::prepare(canopy, ground, classes, hollow_count, None, 0.0)
+        Self::prepare(canopy, ground, classes, hollow_count, None, 0.0, None)
     }
 
     /// Prepare high ground whose thin film uses the forward material lobe.
@@ -157,7 +160,15 @@ impl WetGround {
         hollow_count: usize,
         datum: f32,
     ) -> Option<Self> {
-        let mut field = Self::prepare(canopy, Some(ground), classes, hollow_count, None, datum)?;
+        let mut field = Self::prepare(
+            canopy,
+            Some(ground),
+            classes,
+            hollow_count,
+            None,
+            datum,
+            None,
+        )?;
         field.ground_classes = 0;
         Some(field)
     }
@@ -173,6 +184,7 @@ impl WetGround {
         hollow_count: usize,
         shore: Option<(&Map, [f32; 4])>,
         datum: f32,
+        tiles: Option<&thrum_rain_model::RainTiles>,
     ) -> Option<Self> {
         let row_width = if canopy
             .as_ref()
@@ -195,10 +207,24 @@ impl WetGround {
             cells: map.bed().heights().len(),
             wave_heights,
         });
-        let rows_end =
-            HOLLOW_START + hollow_count + shore_layout.as_ref().map_or(0, ShoreLayout::row_count);
+        let rows_end = HOLLOW_START
+            + hollow_count
+            + shore_layout.as_ref().map_or(0, ShoreLayout::row_count)
+            + tiles.map_or(0, spatial::Layout::dynamic);
+        if rows_end >= 1 << 24 {
+            return None;
+        }
         let mut rows = vec![[0.0; 4]; rows_end.next_multiple_of(width)];
         let mut static_rows = Vec::new();
+        let spatial = if let Some(tiles) = tiles {
+            Some(spatial::Layout::prepare(
+                tiles,
+                &mut rows,
+                &mut static_rows,
+            )?)
+        } else {
+            None
+        };
         if let Some(((map, _), layout)) = shore.zip(shore_layout.as_ref()) {
             let (origin, spacing, size) = map.bed().lattice();
             rows[4] = [
@@ -284,8 +310,13 @@ impl WetGround {
             datum,
             shore_layout,
             shore_revision: None,
+            spatial,
         };
         let dry = vec![[[0.0; 2]; 3]; classes.len()];
+        if let Some(tiles) = tiles {
+            wet.write_classes(classes, &dry);
+            return wet.publish_spatial(tiles).then_some(wet);
+        }
         let hollows = vec![
             HollowWetness {
                 level: -datum,
@@ -317,20 +348,7 @@ impl WetGround {
         self.rows[5] = stage;
     }
 
-    /// Publish the stores and hollows for one tick. Returns false when the
-    /// number of classes or hollows differs from preparation.
-    pub fn publish(
-        &mut self,
-        classes: &[GroundClass],
-        stores: &[Reaches],
-        hollows: &[HollowWetness],
-    ) -> bool {
-        if stores.len() != self.class_count
-            || classes.len() != self.class_count
-            || hollows.len() != self.hollow_count
-        {
-            return false;
-        }
+    fn write_classes(&mut self, classes: &[GroundClass], stores: &[Reaches]) {
         for (index, (class, &[[s0, p0], [s1, p1], [s2, p2]])) in
             classes.iter().zip(stores).enumerate()
         {
@@ -352,6 +370,25 @@ impl WetGround {
                 [s2, p2, 0.0, 0.0],
             ]);
         }
+    }
+
+    /// Publish the stores and hollows for one tick. Returns false when the
+    /// number of classes or hollows differs from preparation or the field
+    /// takes spatial publications.
+    pub fn publish(
+        &mut self,
+        classes: &[GroundClass],
+        stores: &[Reaches],
+        hollows: &[HollowWetness],
+    ) -> bool {
+        if self.spatial.is_some()
+            || stores.len() != self.class_count
+            || classes.len() != self.class_count
+            || hollows.len() != self.hollow_count
+        {
+            return false;
+        }
+        self.write_classes(classes, stores);
         for (row, hollow) in self.rows[HOLLOW_START..].iter_mut().zip(hollows) {
             *row = [hollow.level, hollow.mark, hollow.margin, hollow.held_fill];
         }

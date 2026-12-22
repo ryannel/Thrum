@@ -53,7 +53,13 @@ impl FilmIndex {
         let mut groups = BTreeMap::<_, Vec<_>>::new();
         for (id, &[bed, label, class, pit]) in ground.cells.iter().enumerate() {
             let slope = film.slope(id);
-            let reaches = film.exposure_ranges(id, bed, slope);
+            // A change of wind can wet any cell of the spatial product.
+            // Its static index must include initially sheltered receivers.
+            let reaches = if film.tile_surface(id).is_some() {
+                [[0.0, 1.0]; 3]
+            } else {
+                film.exposure_ranges(id, bed, slope)
+            };
             // Zero reach cannot receive film, irrespective of the live stores.
             if !reaches.iter().any(|&[_, high]| high > 0.0) {
                 continue;
@@ -110,8 +116,9 @@ impl FilmIndex {
                 let [open, _, half, _] = rows[first + 2];
                 let stores = [rows[first + 3][0], half, open];
                 if shape[0] <= 0.0
-                    || supplied_surface(group.reaches, stores)
-                        <= lost_relief(shape, group.min_slope)
+                    || (rows[0][1] >= 0.0
+                        && supplied_surface(group.reaches, stores)
+                            <= lost_relief(shape, group.min_slope))
                 {
                     return None;
                 }
@@ -131,7 +138,13 @@ impl FilmIndex {
                     .iter()
                     .take_while(|cell| !(appearance[3] > shape[3] && cell.bed >= appearance[3]))
                     .find(|cell| {
-                        supplied_surface(cell.reaches, stores) > lost_relief(shape, cell.slope)
+                        film.tile_surface(cell.id).map_or_else(
+                            || {
+                                supplied_surface(cell.reaches, stores)
+                                    > lost_relief(shape, cell.slope)
+                            },
+                            |surface| surface > 0.0,
+                        )
                     })?;
                 Some((f64::from(cell.bed), cell.id))
             })
