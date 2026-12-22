@@ -726,7 +726,7 @@
     {
       "id": "WP13",
       "name": "A small human rig is cooked from its own sources and poses as they say: bind pose, rising from a chair, two planted steps and a gaze",
-      "status": "in_progress",
+      "status": "not_started",
       "quality_bar": "The Last of Us Part II's characters rising, stepping off, stopping and turning to look, for how the body reads across the sequence and through each eased change of clip: planted feet and one continuous motion, with no slide, pop or limb visibly out of place. Khronos's glTF sample viewer, with the source's own joint samples drawn in the same frame, for frames that play one clip once any change of clip has settled: the points sit on their joints there, whereas inside an eased change between clips the points show the un-eased clip and are a diagnostic rather than a pass mark. The fixture's simple mesh and authored acting are not judged.",
       "items": [
         {
@@ -746,10 +746,10 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP13/WP13.1.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/ANIMATION/WP13-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.2",
@@ -768,32 +768,26 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP13/WP13.2.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/ANIMATION/WP13-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.3",
           "statement": "In the clearing, on the Mac, the cooked human rig rises from a chair, takes two planted steps, stops and looks at a marker, matching the source's joint samples drawn in the same frames whenever one clip plays after any change of clip has settled, and easing smoothly across each change of clip.",
-          "inspect": "From a T2 `fixed` sequence of the chair rise, the two steps, the stop and the gaze, seen from the side and from three-quarters front, with the source's joint sample points drawn: 1. Seen whole, does the figure rise, step off, take two steps, stop and turn to the marker as one continuous body on planted feet, as in the game reference, with no slide, pop or limb visibly out of place? 2. On every frame at a sampled clip time once any change of clip has settled — through the chair rise, the steps after the start from standing has settled, and the gaze after the change into it has settled — does each sample point sit on its joint? 3. Across each eased change between clips, does the body move smoothly from the old pose into the new one with no pop, freeze or limb visibly out of place, even where the overlaid points already show the new clip's un-eased pose? 4. Does each planted foot stay where it was put down until it lifts, and does each stepping foot leave the floor cleanly rather than sliding along it? 5. Does the body cover the ground the feet step over, once? 6. Does the head turn to the marker without the neck twisting past what the source shows? 7. Is the skin free of collapsed or spiking vertices at the shoulders, hips and knees?",
+          "inspect": "From a T2 `fixed` sequence of the chair rise, the two steps, the stop and the gaze, seen from the side and from three-quarters front, with the source's joint sample points drawn: 1. Seen whole, does the figure rise, step off, take two steps, stop and turn to the marker as one continuous body on planted feet, as in the game reference, with no slide, pop or limb visibly out of place? 2. On every frame at a sampled clip time once any change of clip has settled \u2014 through the chair rise, the steps after the start from standing has settled, and the gaze after the change into it has settled \u2014 does each sample point sit on its joint? 3. Across each eased change between clips, does the body move smoothly from the old pose into the new one with no pop, freeze or limb visibly out of place, even where the overlaid points already show the new clip's un-eased pose? 4. Does each planted foot stay where it was put down until it lifts, and does each stepping foot leave the floor cleanly rather than sliding along it? 5. Does the body cover the ground the feet step over, once? 6. Does the head turn to the marker without the neck twisting past what the source shows? 7. Is the skin free of collapsed or spiking vertices at the shoulders, hips and knees?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/ANIMATION/WP13-review.md"
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
-      "findings": [
-        {
-          "name": "hands and standing leg sit off their source points through the first step",
-          "item": "WP13.3",
-          "planner": "The item and quality bar want every point on its joint, to the millimetre, through both steps, but design mechanism 2 eases every change of clip. The step begins with a change from standing to walking, so joints drift from the new clip's samples for about 0.3 s: 35 mm at the lifting foot, 26 mm at a hand. A better fixture I tried put both feet at 0 mm and the hands at 11 mm, but the knees still reached 23 mm. Only a planner can say how close the points must be during a change of clip.",
-          "repeat": true
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
+      "diagnoses": 1,
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP14",

@@ -765,7 +765,7 @@
       }
     },
     "WP13": {
-      "definitions": "c6b9a8d6dbb41760e19669ed1d0ab8ebfe961c9d87c8711b3f2ff879eb04e356",
+      "definitions": "9eca6c7aa4c8ea9a9927e557238c3c4d12ce273a14d29984213ec9f476357c2e",
       "reviews": [
         {
           "verdict": "fail",
@@ -906,34 +906,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
-        "at": "2026-12-20T16:55:29Z"
-      },
-      "ready_for_review": {
-        "commit": "1b05ae234a855de0e17d1e80736527e93cea0b1a",
-        "checked": "1b05ae234a855de0e17d1e80736527e93cea0b1a",
-        "at": "2026-12-22T01:21:36Z",
-        "reused": [
-          "WP13.1",
-          "WP13.2"
-        ],
-        "host": "antigravity",
-        "model": "gemini-4-neon",
-        "effort": "medium",
-        "observed": {},
-        "cli": null,
-        "path": "headless",
-        "usage": {
-          "cached": 9565416,
-          "output": 50177,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 0,
-          "cached": 9565416,
-          "output": 50177,
-          "turns": 1
-        }
+        "task": "Diagnose ANIMATION WP13. Its last review found something only a planner can settle: hands and standing leg sit off their",
+        "at": "2026-12-22T01:49:26Z"
       }
     },
     "WP14": {
@@ -990,11 +964,15 @@
     {
       "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and decisions 10\u201313 in VISION.md (82cb0fc78). Bring the reviewed brief from the main checkout at /Users/ryannel/Workspace/thrum/tmp/ai-native-plan/NEXT-GOAL-CREATIVE-DEVELOPMENT.md into this plan commit as docs/design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md. It contains the full proposed work, acceptance examples and handoff. Reconcile all 132 engine candidates with the live architecture and modules. Keep a traceable route to delivery for the whole scope, reuse existing proofs and order short buildable stretches with checked items for the first independent outcomes. Start first-class 3D physics including the ragdoll track alongside playable agent comparisons, copyable markers, headless balance trials, iteration measurements and the native animation fixtures. Keep dynamic lighting the default and optional bakes off every interactive path. Resolve shared contracts and conflicting exclusions with the producers and consumers while preserving existing holds and concurrent work. The ten future creation trials and the move to thrum-creation are roadmap only. Do not schedule CREATION-TOOLS or require changes or installations of Environments, Characters or Assets. Use engine fixtures. Leave other repositories untouched. Report coverage, checks, the first schedulable work and any remaining planning gaps for the lead to review.",
       "at": "2026-12-20T16:55:29Z"
+    },
+    {
+      "task": "Diagnose ANIMATION WP13. Its last review found something only a planner can settle: hands and standing leg sit off their source points through the first step (WP13.3): The item and quality bar want every point on its joint, to the millimetre, through both steps, but design mechanism 2 eases every change of clip. The step begins with a change from standing to walking, so joints drift from the new clip's samples for about 0.3 s: 35 mm at the lifting foot, 26 mm at a hand. A better fixture I tried put both feet at 0 mm and the hands at 11 mm, but the knees still reached 23 mm. Only a planner can say how close the points must be during a change of clip.. Its reviews, oldest first: .orchestrate/evidence/ANIMATION/WP13-review-1.md, .orchestrate/evidence/ANIMATION/WP13-review-2.md, .orchestrate/evidence/ANIMATION/WP13-review-3.md, .orchestrate/evidence/ANIMATION/WP13-review.md. What failed in each review: review 1 (2026-12-21): walk and gaze poses diverge from overlaid source samples and left foot shuffles mid-stance (WP13.3), new | review 2 (2026-12-21): right foot slides 0.395 m along the floor through the first of the two steps (WP13.3), new | review 3 (2026-12-22): hands and standing leg sit off their source points through the first step (WP13.3), new | review 4 (2026-12-22): hands and standing leg sit off their source points through the first step (WP13.3), repeated. A plan you keep ends with `KEEP ANIMATION WP13: ...`.\n\nFrom the lead: the project's bar is how a shipped high-end game looks. The owner has said that looking right matters more than matching a reference exactly, and that references are for finding faults, not for passing or failing work. A short eased change between clips is normal in such games, so judge the frames inside a clip change by how the body reads: no slide, pop, or limb visibly out of place. Keep the close match to the source for frames that play one clip, where it does catch a wrong cook. If you agree, change WP13.3 and its quality bar to say so, in terms a reviewer can apply without inventing a number. Whether today's build then meets the item is for the reviewer.",
+      "at": "2026-12-22T01:49:26Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-20T16:55:29Z"
+    "host": "antigravity",
+    "at": "2026-12-22T01:49:26Z"
   },
   "design_history": [
     {
