@@ -244,12 +244,30 @@ Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-
 - **The family.** One curve with the headroom as an input. At a headroom of 1 its toe and middle follow today's filmic curve
   and its shoulder reaches further, so sunlit white lands near sRGB 225 to 240, judged by eye. With more headroom only the
   shoulder moves up.
-- **Who gets it.** Every new 3D scene. Today's two stay selectable by name, and the registered exact scenes name theirs.
+- **One rule decides.** The trial puts today's two curves and three candidates over the four retained frames, offline. Each frame's five pictures are
+  ranked whole and unlabelled, and a curve's place is the sum of its four ranks. A candidate is picked if its place is better than both of
+  today's, it holds the bright cloud and the Sun's edge in the crossing at least as well as the better of those two, and it
+  puts the white patch near sRGB 225 to 240. If several qualify, the best place wins. If none does, a tie included, the curve is dropped.
+
+  | Outcome | What `main` holds | What is judged together |
+  |---|---|---|
+  | Picked | The new curve, today's two by name, and the guard | Every one of the four changes that landed, on the Mac and in Chrome |
+  | Dropped | Today's two curves, each scene's default as it was, and the guard | The other changes, if at least two landed. One alone was judged by its own work package |
+
+  Both finish the work package, by [ruling 6](../ARCHITECTURE.md#rulings-for-the-first-release).
+- **What the trial's frames are.** The image the display pass reads, kept with the exposure it was drawn with. A capture of the brighter output already has
+  today's curve in it and can't be used. The four scenes have no white wall, so each frame carries a flat patch at the brightness
+  of a surface of 0.8 that faces the metered light, which today's two curves show at 164 and 193.
+- **The guard.** The `display_curve` cases hold today's filmic and neutral responses, and the new curve if it lands, to the same few
+  properties, on the processor and through the display pass: a grey ramp that never turns, middle grey in one place, and nothing above the display's limit. Today's two
+  have all three by their formulas. They are worth having after a drop too, because no test draws the filmic response on the
+  brighter output, where it blends into the neutral one. The guard isn't thrown away, so it may land before or after the trial.
+- **Who gets it.** If it is picked, every new 3D scene. Today's two stay selectable by name, and the registered exact scenes name theirs.
 - **Ownership.** `APPLE-TILE` keeps the display pass and `APPLE-PRESENTATION` the headroom it reports. This module owns the curve's
   text from WP7 on, by [the ruling](../ARCHITECTURE.md#rulings-for-the-first-release).
 - **The joint judgement.** Four changes move the balance of light and contrast: this one, `LIGHTING` WP19, and `ATMOSPHERE` WP33's two.
-  Each can look right alone and wrong together, so WP7.4 shows them together at 1440p and each one alone off. A change that
-  spoils the set returns to its owner before this work package closes.
+  Each can look right alone and wrong together, so WP7.4 shows those that landed together at 1440p and each one alone off, and WP7.5 looks in Chrome. A change that
+  spoils the set returns to its owner before this work package closes. If that is the curve, it is taken out, which is a drop.
 - **Compared.** Unreal's ACES-derived output transforms and Unity's neutral and ACES modes switch curve by display. Gran Turismo's published
   curve takes the peak as a parameter, which is the shape wanted here. Local tone mapping was rejected for this release: it can hide
   the lighting errors the other three changes fix.
@@ -269,7 +287,7 @@ resolve. So:
   branch touches neither the display nor the exposure files. WP7 changes the display shader, then WP4 the exposure
   resolve. WP5 and WP6 are parked as later than the first release.
 
-No registered exact baseline moves: every registered scene asks for no camera effect and, from WP7, names its response, and each work package's
+No registered exact baseline moves: every registered scene asks for no camera effect and, if WP7's curve lands, names its response, and each work package's
 absent test compares bytes.
 
 ## Cost account

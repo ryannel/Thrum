@@ -12,7 +12,7 @@ stage's request and values to the sky kit by ruling 6, and its records set them 
 
 ## Open for the user
 
-- Assumption: nothing here is on by default but the curve, which WP7 makes every new 3D scene's. A scene names the stages it will use and a game sets their values, and whether the showcase turns any on is decided after WP6's record.
+- Assumption: nothing here is on by default but the curve, which WP7 makes every new 3D scene's if its trial picks one. A scene names the stages it will use and a game sets their values, and whether the showcase turns any on is decided after WP6's record.
 - Assumption: every camera effect runs after MetalFX or TAAU, on the full-size picture, as Unreal and Unity run theirs. It costs more than blurring the smaller picture and keeps reconstruction clean.
 - Assumption: aperture and shutter shape blur and never brightness. Exposure stays the meter's.
 - Assumption: a game chooses what is in focus and blends its own looks between places. The engine has no post-process volumes and no autofocus.
@@ -29,8 +29,9 @@ WP7. Build on a `main` that has the Codex session's filmic response, which chang
 
 ## WP7 The picture keeps its contrast and its whites on an ordinary screen and on a brighter one
 
-For the first release. Trial before code. It carries the joint judgement of the release's four picture changes, so build it once
-`LIGHTING` WP19 and `ATMOSPHERE` WP33 are on `main`. [Design](DESIGN.md#one-curve-for-every-display-wp7)
+For the first release. Take the trial before writing the new curve, and follow [the one rule](DESIGN.md#one-curve-for-every-display-wp7):
+a pick and a drop both finish the work package. The `display_curve` guard lands either way. It carries the joint judgement of the release's four picture changes, so build it once
+`LIGHTING` WP19 and `ATMOSPHERE` WP33 are finished, whichever way their own trials went.
 
 ## WP4 Walking from sunlight into a room the picture is dark at first and comes up, and walking out it is dazzling and settles, on the Mac and in Chrome
 

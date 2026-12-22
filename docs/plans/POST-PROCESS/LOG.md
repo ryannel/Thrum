@@ -12,3 +12,11 @@
   WP7 (the review's item 6) is new and carries the joint judgement of items 5, 6, 8 and 9 at 1440p.
   WP4 is reopened with its items kept and WP4.5 added, and moves ahead of WP2. Its park reason was out of date: the Codex
   session's filmic response is on main. WP2, WP3, WP5 and WP6 are later than the release. WP5 and WP6 stay parked for that reason.
+
+- 2026-12-22 WP7 revised for the flaw the design reviews of [CULLING](../../../.orchestrate/evidence/CULLING/design-review.md), COOKED-DRAW and V1-FRAME-COST found in theirs: an honest no from the trial
+  could not finish it. One rule in [the design](DESIGN.md#one-curve-for-every-display-wp7) now decides, and all five items use it.
+  WP7.2 and WP7.3 keep their checks. The `display_curve` cases they select now also guard today's filmic and neutral responses, so they land on a pick and on a drop.
+  WP7.4 and WP7.5 judge the changes that landed instead of asking for all four, because `LIGHTING` WP19 and `ATMOSPHERE` WP33 can drop theirs too.
+  WP7.3's first question asked that filmic no longer be dropped on a bright display, while its statement keeps a scene that names filmic to the bytes it drew. It now asks what a new scene gets.
+  WP7 names no fragment count and no cost measurement. Its trial could have misled in one way, by using frames that already have a curve in them, and the design now rules that out.
+  Chrome gets the curve, and WP7.5 looks there.
