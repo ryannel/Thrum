@@ -14,11 +14,11 @@ and [the seam rulings for track 15](../ARCHITECTURE.md#seam-rulings-for-track-15
 - Assumption: the solver is chosen by WP1's trial against the design's five gates, as the owner's brief asks. A kernel in the rules profile, the kind `SIM-2D` built, is the result the design expects, and Rapier and Jolt are measured beside it.
 - Assumption: a body's shape is one or more of `SIM-3D`'s spheres, capsules and cuboids. A convex hull from a model is not in the first stretch.
 - Assumption: in a match a 3D body is confirmed state and is not run ahead, as in 2D, until `SESSION` qualifies a coupled state.
-- Assumption: WP3 to WP12 get their items from a planner after WP1 and WP2, because both are trials whose results the items rest on.
+- Assumption: WP5 gets its items once WP3 and WP4 land, and WP6 to WP12 get theirs after WP2's call trial reports.
 
-## WP1 A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured
+## WP1 A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured: done
 
-Brief label H3. `SIM-2D`'s step in `crates/thrum-sim2d` shows a soft-step kernel in the profile's numbers, with contacts in the world's digest and undo journal, and `examples/bodies-2d` with `scripts/sim2d_conformance.py` show a rule package stepped on the three targets. The kernel needs only the free crate and the sphere pair of WP1.1. Use the zero-bounce contact for the restore comparison in [the trial](DESIGN.md#2-which-solver-decided-by-a-trial-wp1). Each crate candidate is a dependency of the trial alone, behind a feature or in the trial's own folder, and is not registered for the workspace until the decision takes it. Write the decision in the log once one candidate passes all five gates.
+[Review](../../../.orchestrate/evidence/DYNAMICS-3D/WP1-review.md)
 
 ## WP2 Two small programs try the proposed 3D body calls
 
@@ -26,11 +26,11 @@ Brief label H10. `SIM-2D` WP10's trial is the pattern: its two programs and sket
 
 ## WP3 Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass
 
-Brief label H4. After `DYNAMICS-3D` WP1, `SIM-3D` WP3.
+Brief label H4. WP1 left the selected rules-profile kernel in `crates/thrum-dynamics3d` (currently spheres and unturned/turned single cuboids without capsules, compound parts or damping, and with grown bounding spheres in `BodyStep`'s internal `ColliderIndex`), and `crates/thrum-dynamics3d/tests/trial.rs` remains in `./dev check`. Replace the bounding-sphere stand-in in the tick-start `ColliderIndex` with every body's exact placed `SIM-3D` part shapes under [ruling 2](../ARCHITECTURE.md#seam-rulings-for-track-15), while leaving `Shape`, `Collider`, `ColliderIndex` and every existing retained vector in `examples/sim3d-run` and `scripts/sim3d_conformance.py` untouched (`SIM-3D` owns those files). Build `DYNAMICS-3D`'s own three-target runner and `scripts/dynamics3d_conformance.py` after `examples/deformables-run` and `scripts/sim3d_conformance.py`, taking `chrome` and `simulator` inside the script around execution alone and timing only the warmed step loop for cost rows.
 
 ## WP4 Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went
 
-Brief label H5. After `DYNAMICS-3D` WP3.
+Brief label H5. Add the four-point local-frame contact manifold with deterministic `u32` feature keys to `crates/thrum-sim3d` additively under [ruling 2](../ARCHITECTURE.md#seam-rulings-for-track-15), leaving `examples/sim3d-run` and `scripts/sim3d_conformance.py` untouched, and extend `scripts/dynamics3d_conformance.py` with the `manifold` vectors and `wp4` trace and cost cases. `crates/thrum-sim2d/src/bodies/` shows feature-keyed soft-step warm starts, sub-step point alternation and `Begin`, `Pressed` and `End` reporting, while `FixedLevel::visit_primitives` in `crates/thrum-sim3d/src/fixed.rs` visits fixed boxes, mesh triangles and heightfield cells. Keep sleeping islands for WP5 so WP4's ten-second rest is proved on awake bodies.
 
 ## WP5 A stack of crates settles, sleeps, wakes on an impact and replays the same from a save taken in contact
 

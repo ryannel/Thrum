@@ -98,6 +98,325 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP3",
+      "name": "Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass",
+      "status": "not_started",
+      "depends_on": [
+        "SIM-3D:WP3"
+      ],
+      "quality_bar": "Box2D 3's and Jolt's rigid-body dynamics in 3D: mass, centre of mass and full 3x3 inertia from single or compound shapes, analytic agreement under gravity, forces, torques, off-centre impulses and damping, ray queries matching every placed part before and after the step, and one result bit for bit on Mac, Chrome and the iPhone simulator.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "Under ruling 2 of track 15, thrum-sim3d adds a shape-of-several-parts representation (Sphere, Capsule and Cuboid parts, each with a stable u32 part identity, local offset and local unit turn) that places parts into world Shapes in ascending part-identity order and registers them in ColliderIndex with deterministic slots mapping hits and overlaps back to (body_id, part_id). No existing public item, query order or retained vector of thrum-sim3d changes, and move_shape with no body in reach returns identical bits. Before and after a step that translates and rotates an asymmetric three-part compound body (one sphere, one capsule and one cuboid at non-zero local offsets and local turns) alongside a moving kinematic body and a static body, ColliderIndex ray queries match direct thrum_sim3d::ray against each placed world part bit for bit: a ray through a part's pre-step world pose hits that body and part before the step and misses after the step moves and turns it clear, and a ray through its post-step world pose misses before the step and hits that body and part at the post-step fraction, point and normal. Reversing body or part input order leaves placed shapes, index answers and part identities unchanged. An empty part list, duplicate part identity, non-positive or non-finite part size, non-unit part turn, or a part whose placed extent leaves the 32,768-unit query domain (tested at the origin and a domain corner) is refused with a typed error naming the fault. Guard: CPU tests in thrum-sim3d, thrum-dynamics3d and sim3d-run, in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^compound::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-dynamics3d --test it -E 'test(/^compound_queries::/)' --no-tests=fail && cargo nextest run --locked --offline -p sim3d-run --test it --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/sim3d-run/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "With no device, CPU tests of thrum-dynamics3d prove: (1) From a positive density, mass, composite centre of mass and the symmetric 3x3 inertia tensor about that centre of mass match closed-form formulas within 0.1% for a sphere, a capsule (cylinder plus two hemispherical caps shifted by the parallel-axis theorem), a cuboid and an asymmetric compound of turned and offset parts (off-diagonal inertia products included), unchanged when part order is reversed. (2) Over 60 ticks at 60 Hz in downward gravity of 9.81 m/s^2, a static body with non-zero velocity fields and applied force, torque and impulse does not move or change velocity; a kinematic body with linear velocity (2, -1, 0.5) m/s and angular velocity (0, 1.5, 0) rad/s ignores gravity, forces, torques and impulses, advances its position by linear * 1 s within 2^-16 m and advances its unit turn; and dynamic bodies with gravity_scale of 0, 0.5, 1 and -1 — including the turned asymmetric compound body whose centre of mass is off its origin, both from rest and with initial angular velocity (1, -2, 0.5) rad/s — advance their centre of mass with speed within 0.1% of v0 + (g * scale) * 1 s and displacement within 1% of v0 * 1 s + 0.5 * (g * scale) * (1 s)^2, with zero induced spin when started without spin. (3) In zero gravity, a constant force F applied each tick for 60 ticks at the centre of mass gives delta_v = (F / m) * 1 s within 0.1% and zero angular velocity, while the same force applied at the body's origin when the centre of mass is offset induces angular velocity matching I_world^-1((origin - c_world) x F) * dt over one step within 0.5%; a pure torque tau over one step from rest gives I_world^-1 * tau * dt within 0.5%; an off-centre impulse J at world point p on a turned compound body gives delta_v = J / m and delta_omega = I_world^-1((p - c_world) x J) within 0.1%; forces and torques are cleared at the end of the step; and linear_damping and angular_damping of 1.0 s^-1 monotonically reduce speed and spin over 60 ticks without reversing direction to exp(-1) of their initial values within 2%, while zero damping preserves both. (4) A fixture world combining single and compound dynamic bodies under forces, torques and damping, a moving kinematic body, a static body and a zero-bounce touching sphere pair stepped 240 ticks preserves its digest across paused index rebuilds and ray queries, matches the straight run's digest at every tick after an 8-tick rewind and after a fresh-state decode restore taken on the touching tick (live warm-start impulse included), and gives identical body and contact states by StableId with body and part insertion orders reversed. (5) Construction or the step refuses by name, leaving prior state unchanged: zero, negative, non-finite or reciprocal-overflowing mass or density; non-finite centre of mass; non-finite or non-positive-definite inertia; negative or non-finite damping; non-positive or non-finite shape sizes; zero-norm, non-finite or non-unit turns (StateDecode refuses non-unit turns too); duplicate StableId; invalid Settings; out-of-domain placed parts; and exceeding a declared body or contact-pair capacity limit. Guard: CPU tests of thrum-dynamics3d, in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-dynamics3d --test it -E 'test(/^bodies::/)' --no-tests=fail",
+          "ask": "1. Is every operation in thrum-dynamics3d and the additive thrum-sim3d compound code one the rules profile allows (with quaternion integration calling no platform sine or cosine), and do both crates pass the six-build profile check? 2. Does the tick-start ColliderIndex hold the exact placed SIM-3D shapes of every body's parts rather than bounding-sphere stand-ins, so spatial queries and the step see the same geometry? 3. Are body state (mass properties, damping, pose and velocities) and retained contacts covered by StateEncode and StateDecode with no usize and with non-unit turns rejected, while BodyStep and ColliderIndex hold only derived scratch? 4. When a step refuses an invalid body, duplicate ID, domain violation or capacity overflow, are every body and contact left unchanged?",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "The deterministic profile check lists six passing rows each for thrum-sim3d and thrum-dynamics3d (native, wasm32-unknown-unknown and aarch64-apple-ios-sim in dev and release). On the Mac in both release and debug builds, the 3D dynamics conformance command reproduces bit for bit the retained ruling-2 `compound` vectors (multi-part placement and ColliderIndex overlap, nearest, ray and sweep answers at the origin and a corner of the query domain) and the retained per-tick world digests over 600 ticks of WP3's multi-body fixture (single and turned-compound dynamic bodies under gravity, forces, torques and damping, a moving kinematic body, a static body and a zero-bounce sphere contact, across straight, 8-tick rewind and mid-contact fresh-instance restore runs). Mutating one retained vector word or one retained tick digest fails the comparison. Guard: the profile check in `./dev check`. Record: Mac release and debug WP3 conformance report.",
+          "check": "python3 scripts/sim2d_profile.py check --output tmp/dynamics3d/profile-check.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/dynamics3d/profile-check.json'))['rows'] if r['package'] in ('thrum-sim3d', 'thrum-dynamics3d')]; assert len(rows) == 12 and all(r['result'] == 'pass' for r in rows), rows\" && python3 scripts/dynamics3d_conformance.py run --case wp3 --target mac-metal",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/",
+            "tests/fixtures/dynamics-3d/",
+            "scripts/dynamics3d_conformance.py",
+            "scripts/sim2d_profile.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            ".config/sim2d-profile/",
+            ".config/nextest.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.4",
+          "statement": "As Wasm in Chrome, the 3D dynamics conformance command reproduces bit for bit the retained `compound` vectors and all 600 per-tick digests of WP3's fixture, including the 8-tick rewind and the mid-contact fresh-instance restore. The conformance command takes Chrome's lock itself around its browser run, so the item names none. Record: Chrome Wasm WP3 conformance report.",
+          "check": "python3 scripts/dynamics3d_conformance.py run --case wp3 --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/",
+            "tests/fixtures/dynamics-3d/",
+            "scripts/dynamics3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.5",
+          "statement": "In the iPhone simulator, the 3D dynamics conformance command reproduces bit for bit the retained `compound` vectors and all 600 per-tick digests of WP3's fixture, including the 8-tick rewind and the mid-contact fresh-instance restore. Function only. The conformance command takes the simulator for its turn itself, so the item names no lock. Record: iPhone simulator WP3 conformance report.",
+          "check": "python3 scripts/dynamics3d_conformance.py run --case wp3 --target ios-sim",
+          "target": "ios-sim",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/",
+            "tests/fixtures/dynamics-3d/",
+            "scripts/dynamics3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.6",
+          "statement": "The warmed step-loop time (excluding world construction, digesting and serialisation) is recorded on the Mac and in Chrome for an empty world and for 100 and 1,000 awake dynamic bodies mixing single and compound shapes under gravity, forces and damping at the default 4 sub-steps, reporting awake bodies, indexed parts, candidate pairs, solved contact points, sub-steps and Mac host load beside each time. The command fails only on a missing row or count and never on a time. Record: Mac and Chrome WP3 step-cost baselines.",
+          "check": "python3 scripts/dynamics3d_conformance.py costs --case wp3 --target mac-metal && python3 scripts/dynamics3d_conformance.py costs --case wp3 --target chrome-webgpu",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/",
+            "scripts/dynamics3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            ".config/architecture.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went",
+      "status": "not_started",
+      "quality_bar": "Box2D 3's soft-step contacts and Jolt's 3D manifolds: up to four feature-keyed contact points across spheres, capsules, cuboids, triangles and terrain, analytic velocity and impulse agreement on head-on impacts, steady awake rest and slope friction without early sleep, sensors that report overlap without pushing, and bit-equal results across Mac, Chrome and the iPhone simulator.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "Under ruling 2 of track 15, thrum-sim3d adds a local-frame 3D contact-manifold routine for Sphere, Capsule and Cuboid against each other (all six unordered pairs, in both argument orders) and against Triangle (hence FixedLevel boxes, mesh triangles and heightfield triangles), returning up to four contact points within a requested margin with world point, signed separation, outward unit normal and a deterministic u32 feature key. Hand-worked checks at the origin and at a corner of the 32,768-unit query domain verify: (1) a unit cuboid resting flat on a larger cuboid face and on a large triangle yields four corner support points with unit normal within 2^-10 per component, separations within 2^-16 of the geometric gap or overlap, and four distinct feature keys preserved across a 0.01-unit tangential shift and a 0.01-radian yaw; (2) a cuboid tilted onto one edge and a capsule lying parallel on a cuboid face each yield two support points along the contact segment with distinct stable feature keys; (3) sphere-sphere, sphere-capsule, sphere-cuboid, sphere-triangle, crossed capsule-capsule and cuboid corner-on-face each yield one point within SIM-3D's contact tolerance T (1/64 unit) of the hand-worked witness; (4) swapping argument order (A, B) to (B, A) negates the normal and preserves contact count, separations within 2^-16 and feature correspondence; (5) shapes separated beyond the requested margin return zero points, and invalid or out-of-domain shapes return QueryError. Existing SIM-3D public items, query orders and retained vectors remain unchanged. Guard: CPU tests in thrum-sim3d and sim3d-run, in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^manifold::/)' --no-tests=fail && cargo nextest run --locked --offline -p sim3d-run --test it --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/sim3d-run/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "With no device, CPU tests of thrum-dynamics3d against dynamic, kinematic and static bodies and SIM-3D FixedLevel geometry prove: (1) In zero gravity, head-on impacts between a 3 kg body at +3 m/s and a 1 kg body at -1 m/s at restitution of 0, 0.5 and 1 — tested for sphere-sphere, capsule-capsule and cuboid-cuboid pairs — match the analytic post-impact velocities (+2/+2, +1.5/+3.5 and +1/+5 m/s) within 2% and conserve linear momentum within 0.1%. (2) A 1 kg sphere of radius 0.5 m dropped from 4 m clearance onto a horizontal FixedLevel box in 9.81 m/s^2 gravity settles within 0.02 m with no rebound above 0.02 m at restitution 0, rebounds between 0.8 m and 1.2 m at restitution 0.5, and rebounds within 5% of 4 m on its first bounce and within 5% of the first on its fifth bounce at restitution 1. (3) A cuboid, a capsule, a sphere and a turned compound body dropped onto a horizontal FixedLevel box, a two-triangle flat FixedLevel mesh and a flat FixedLevel Heightfield rest awake for 600 ticks (10 s at 60 Hz) with penetration at most 0.02 m, horizontal drift over the final 300 ticks under 0.01 m and final speed under 0.05 m/s. (4) On a 3-4-5 slope (sin = 3/5, cos = 4/5, tan = 0.75) built both as a turned FixedLevel box and as a two-triangle FixedLevel mesh, a cuboid holds within 0.02 m for 300 ticks at combined friction 0.9, and at combined friction 0.25 slides down the slope matching analytic speed g(sin - mu cos) * 1 s within 5% and displacement 0.5 * g(sin - mu cos) * (1 s)^2 within 8% over 60 ticks while crossing the diagonal triangle seam without hopping above 0.02 m or deflecting laterally above 0.02 m. (5) A solid sphere (R = 0.5 m) set on a horizontal floor at 3.5 m/s forward speed with zero spin and combined friction 0.5 transitions to rolling with forward speed within 3% of 2.5 m/s and rim speed |omega| * R within 2% of |v| (and a horizontal capsule rolling crosswise reaches |omega| * R within 3% of |v|); on an 8x8 bowled FixedLevel Heightfield, a sphere, a capsule and a cuboid released on the rim roll or slide across cell seams into the basin and rest within 0.03 m of FixedLevel::ground_height with speed under 0.1 m/s by tick 600 without passing through. (6) A moving kinematic cuboid pushes a resting dynamic cuboid, sphere and capsule along a floor without losing its prescribed velocity or pose. Guard: CPU tests of thrum-dynamics3d, in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-dynamics3d --test it -E 'test(/^contacts::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "With no device, CPU tests of sensors, contact events, restores and refusals prove: (1) Static and kinematic sensors (sphere, capsule, cuboid and compound) report no event when a body passes within the solver's speculative margin (0.01 m gap) without overlapping, emit one Begin event on the first tick exact SIM-3D overlap holds (gap == 0), emit no Pressed event while overlapping, emit one End event on the first separated tick or when an overlapping endpoint is removed, and leave every crossing dynamic body's position, turn and linear and angular velocities bit for bit equal to the same world stepped without the sensor. (2) Non-sensor body-body and body-FixedLevel pairs emit events in canonical pair order (Begin, Pressed, End within a pair), each with a deterministic event identity derived from tick, canonical endpoint key and kind: Begin on touch start, Pressed on each touching tick with solved normal impulse above report_threshold (matching the analytic normal impulse 3.0, 4.5 and 6.0 N*s of WP4.2's head-on impacts within 5%, and omitted when below report_threshold), and End on separation or endpoint removal. (3) In a mixed scene of cuboids, capsules and spheres bouncing, sliding on a slope, resting face-on-face on FixedLevel boxes and terrain and crossing a sensor, reversing body and part insertion order leaves every body, Contacts entry and emitted event (event IDs included) identical at every tick; rewinding 8 ticks, and decoding a snapshot into a fresh BodyStep on a tick where a four-point box contact carries non-zero cached normal and tangent impulses while another body overlaps a sensor, each match the straight run at the restore boundary and at every later tick without re-emitting Begin for the active contact or sensor. (4) Negative or non-finite friction or report_threshold, restitution outside [0, 1] or non-finite, or exceeding a declared contact or event capacity limit refuses construction or the step by name and leaves prior state unchanged. Guard: CPU tests of thrum-dynamics3d, in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-dynamics3d --test it -E 'test(/^sensors_and_events::/)' --no-tests=fail",
+          "ask": "1. Does the narrow-phase manifold in thrum-sim3d subtract a local reference point before multiplying, keep all arithmetic inside the rules profile, and leave every existing thrum-sim3d public item and retained vector unchanged? 2. Are both body-body and body-FixedLevel contacts (including active sensor overlaps and up to four feature-keyed cached normal and tangent impulses) encoded in Contacts with fixed-width profile types and no usize, so a restore mid-contact or mid-sensor continues identically without re-emitting Begin? 3. Does a sensor test exact SIM-3D overlap rather than the solver's speculative margin and skip creating any solver constraint? 4. Are contact pairs solved and contact events emitted in canonical identity order regardless of slice order?",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "The deterministic profile check lists six passing rows each for thrum-sim3d and thrum-dynamics3d. On the Mac in both release and debug builds, the 3D dynamics conformance command reproduces bit for bit the retained ruling-2 `manifold` vectors (all shape pairs against each other and Triangle, in both argument orders, at the origin and a corner of the query domain) and the retained per-tick world and event digests over 600 ticks of WP4's mixed scene (spheres, capsules, cuboids and compound bodies bouncing, sliding on a slope, rolling into and resting on a heightfield terrain, pushed by a kinematic body and crossing sensors, across straight, 8-tick rewind and mid-contact fresh-instance restore runs), with positive counts for `box_contacts`, `capsule_contacts`, `slope_contacts`, `terrain_contacts`, `sensor_begins`, `sensor_ends`, `pressed_events` and `changed_rewinds`. Mutating one retained vector word or one retained tick or event digest fails the comparison. Guard: the profile check in `./dev check`. Record: Mac release and debug WP4 conformance report.",
+          "check": "python3 scripts/sim2d_profile.py check --output tmp/dynamics3d/profile-check-wp4.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/dynamics3d/profile-check-wp4.json'))['rows'] if r['package'] in ('thrum-sim3d', 'thrum-dynamics3d')]; assert len(rows) == 12 and all(r['result'] == 'pass' for r in rows), rows\" && python3 scripts/dynamics3d_conformance.py run --case wp4 --target mac-metal",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/",
+            "tests/fixtures/dynamics-3d/",
+            "scripts/dynamics3d_conformance.py",
+            "scripts/sim2d_profile.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            ".config/sim2d-profile/",
+            ".config/nextest.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "As Wasm in Chrome, the 3D dynamics conformance command reproduces bit for bit the retained `manifold` vectors and all 600 per-tick world and event digests of WP4's mixed scene, including every witness count, the 8-tick rewind and the mid-contact fresh-instance restore. The conformance command takes Chrome's lock itself around its browser run, so the item names none. Record: Chrome Wasm WP4 conformance report.",
+          "check": "python3 scripts/dynamics3d_conformance.py run --case wp4 --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/",
+            "tests/fixtures/dynamics-3d/",
+            "scripts/dynamics3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.6",
+          "statement": "In the iPhone simulator, the 3D dynamics conformance command reproduces bit for bit the retained `manifold` vectors and all 600 per-tick world and event digests of WP4's mixed scene, including every witness count, the 8-tick rewind and the mid-contact fresh-instance restore. Function only. The conformance command takes the simulator for its turn itself, so the item names no lock. Record: iPhone simulator WP4 conformance report.",
+          "check": "python3 scripts/dynamics3d_conformance.py run --case wp4 --target ios-sim",
+          "target": "ios-sim",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/",
+            "tests/fixtures/dynamics-3d/",
+            "scripts/dynamics3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.7",
+          "statement": "The warmed step-loop time (excluding world construction, digesting and serialisation) is recorded on the Mac and in Chrome at 100 and 1,000 awake mixed bodies (spheres, capsules, cuboids and compound bodies in active contact on a FixedLevel combining boxes, mesh slopes and a heightfield, with sensors present) at the default 4 sub-steps, reporting awake bodies, candidate pairs, manifold tests, active contact constraints, contact points solved, events emitted, sub-steps and Mac host load beside each time. The command fails only on a missing row or count and never on a time. Record: Mac and Chrome WP4 active-contact cost baselines.",
+          "check": "python3 scripts/dynamics3d_conformance.py costs --case wp4 --target mac-metal && python3 scripts/dynamics3d_conformance.py costs --case wp4 --target chrome-webgpu",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-dynamics3d/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/",
+            "scripts/dynamics3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            ".config/architecture.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
