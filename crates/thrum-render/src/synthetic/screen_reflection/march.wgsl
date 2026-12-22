@@ -67,10 +67,11 @@ fn screen_reflection_fade(
     return edge_fade * roughness_fade * facing_fade * distance_fade;
 }
 
-// Colour around the hit, and in alpha how much of the reflection's edge it covers.
+// Colour around the hit, and in alpha how much of a rough reflection's edge it covers.
 // A smooth surface filters between pixels. A rougher one gathers its lobe, which
 // widens with the ray's length, so a reflection is sharp where it joins its object.
 fn reflection_sample_colour(
+    hit_colour: vec3<f32>,
     hit_px: vec2<f32>,
     hit_view_depth: f32,
     blur_px: f32,
@@ -108,16 +109,19 @@ fn reflection_sample_colour(
         let tap = textureLoad(reflection_image, clamp(at, vec2<i32>(0), last), 0);
         let away = reflection_view_depth(tap.a) - hit_view_depth;
         if tap.a <= 0.0 {
-            sky += select(weight, 0.0, entered_behind);
+            sky += select(weight, 0.0, one_surface);
         } else if away >= -beside && (away <= beside || !one_surface) {
             sum += weight * max(tap.rgb, vec3<f32>(0.0));
             surface += weight;
         }
     }
+    if surface + sky <= 1e-4 {
+        return vec4<f32>(max(hit_colour, vec3<f32>(0.0)), 1.0);
+    }
     if surface <= 1e-4 {
         return vec4<f32>(0.0);
     }
-    // Half the taps on the sky is the silhouette itself, where a miss begins.
+    // Half a lobe on the sky is the silhouette itself, where a miss begins.
     let cover = clamp(2.0 * surface / (surface + sky) - 1.0, 0.0, 1.0);
     return vec4<f32>(sum / surface, cover);
 }
@@ -215,9 +219,10 @@ fn screen_reflection(
         let in_front = min(z_before, z_leave) > cell.x;
         let behind = reflection_view_depth(max(z_before, z_leave)) > reflection_view_depth(cell.y) + thickness;
         if cell.x <= 0.0 || in_front || behind {
+            // The next pixel compares with the one before it, as inside a tile.
             t = t_leave;
-            t_before = t_leave;
-            z_before = z_leave;
+            t_before = max(t_leave - dt, t_begin);
+            z_before = z0 + dz * t_before;
             continue;
         }
         while t < t_leave && used < budget {
@@ -235,7 +240,10 @@ fn screen_reflection(
                 // A ray that leaves a surface cannot meet what lies in that surface.
                 if dot(world - origin, n) > 0.25 * dot(ray_world - origin, n) {
                     var t_hit = t;
-                    entered_behind = z_before <= texel.a;
+                    // A sloping front may stand a step's depth ahead of the ray's last place.
+                    let gap = reflection_view_depth(z_before) - reflection_view_depth(texel.a);
+                    let stride = abs(reflection_view_depth(z) - reflection_view_depth(z_before));
+                    entered_behind = gap > stride + 0.02;
                     if z_before > texel.a {
                         t_hit = mix(t_before, t, clamp((z_before - texel.a) / max(z_before - z, 1e-20), 0.0, 1.0));
                     }
@@ -266,6 +274,6 @@ fn screen_reflection(
     let hit_view_depth = reflection_view_depth(hit_texel.a);
     let blur_px = min(roughness * roughness * travelled / (hit_view_depth * reflection_frame.pixel.x),
         REFLECTION_MAX_BLUR * extent.y);
-    let stored = reflection_sample_colour(hit_px, hit_view_depth, blur_px, entered_behind, pixel_position.xy);
+    let stored = reflection_sample_colour(hit_texel.rgb, hit_px, hit_view_depth, blur_px, entered_behind, pixel_position.xy);
     return vec4<f32>(stored.rgb / max(reflection_exposure.x, 1e-30), fade * stored.a);
 }

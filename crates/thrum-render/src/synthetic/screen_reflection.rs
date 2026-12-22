@@ -252,8 +252,8 @@ impl DepthImage {
                 > self.view_depth(farthest) + THICKNESS_METRES;
             if nearest <= 0.0 || in_front || behind {
                 t = t_leave;
-                t_before = t_leave;
-                z_before = z_leave;
+                t_before = (t_leave - dt).max(t_begin);
+                z_before = z0 + dz * t_before;
                 continue;
             }
             while t < t_leave && used < budget {
