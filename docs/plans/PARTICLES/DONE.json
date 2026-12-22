@@ -81,7 +81,7 @@
       "items": [
         {
           "id": "WP3.1",
-          "statement": "In the headless ledge fixture a grazing corner hit and a square hit on a turned face each produce one damage change and one off-centre impulse. The burst uses that exact rule point and tick. Mirroring the grazing blow reverses the fan along the face. The square hit sends it out of the face. A miss produces neither damage nor response. With presentation off, on and over capacity, per-tick damage, body poses, velocities and rule digest match the same input without rendering.",
+          "statement": "In the ledge fixture, a grazing corner hit and a square hit on a turned face each produce one damage change and one off-centre impulse. The burst uses that exact rule point and tick. Mirroring the grazing blow reverses the fan along the face. The square hit sends it out of the face. A miss produces neither damage nor response. With presentation disabled, enabled and over capacity, per-tick damage, body poses, velocities and rule digest match the same input without rendering. Guard: headless CPU strike and miss cases.",
           "check": "python3 scripts/particle_hits.py cpu hit",
           "ask": "Does the fixture apply the impulse only in the rule and use the same authored particle path for both hits, with no physics or game dependency in thrum-particles?",
           "target": "mac-metal",
@@ -90,7 +90,7 @@
         },
         {
           "id": "WP3.2",
-          "statement": "Repeated publication, two distinct hits at one tick, a skipped picture within the flash, a gap beyond expiry and replay from before the hit produce the expected unique layer IDs, ages and seeds. Invalid direction or nonfinite strength is refused and counted. At kind and light capacity plus one, earlier entries remain, stable cause order breaks ties and a refused light never appears later. Ordinary lamps survive.",
+          "statement": "The tick-99 hit in the design's three running draws gives the lamp, core and sparks ages of 0.92, 1.42 and 1.92 ticks to two decimals. A hold and a detached endpoint at tick 100 each give 1.00. A cause stays hidden before age zero and lead admits no future hit. Repeated publication and replay from before the hit give one set of layer IDs and seeds per event, including two distinct hits on one tick. Skipping a picture advances the flash to the sampled age and skipping past expiry leaves it dark. Invalid direction or nonfinite strength is refused and counted. At kind and light capacity plus one, earlier entries remain, stable cause order breaks ties and a refused light never appears later. Ordinary lamps survive. Guard: CPU replay, timing and admission cases.",
           "check": "python3 scripts/particle_hits.py cpu replay",
           "target": "mac-metal",
           "builder_result": "open",
@@ -98,8 +98,8 @@
         },
         {
           "id": "WP3.3",
-          "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, the submitted hit trace agrees with the CPU run on event, tick, contact, seeds and authoritative digests. The prepared light list gains one live flash and returns to its prior active lights. Hold, repeat, discard then retry, endpoint capture and device recreation respectively keep age, avoid duplicates, commit once, leave state alone and clear stale light and births. A timeline restart before the hit reproduces the event once. A scene without responses reserves no flash slots. Record capture-off cost beside the disabled run, under load, with light and birth counts, frame and particle timings or the device timing limitation, and investigate tripwires.",
-          "check": "python3 scripts/particle_hits.py metal hit",
+          "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, the submitted hit trace agrees with the CPU run on event, tick, contact, seeds and authoritative digests. One flash joins the prepared lights and expires. In WP3.2's three submitted draws, the sampled lamp intensity and core emission follow their authored curves at those ages, and the zero-drag spark advances 167 mm horizontally per step to the nearest millimetre. On Portable, a detached capture after the middle draw reads light and layers at age one tick without changing state. On Apple tile, the submitted tap preserves the middle draw at age 1.42 ticks. Hold, repeat, discard then retry and device recreation respectively keep age, avoid duplicates, commit once and clear stale light and births. A timeline restart before the hit reproduces the event once. A scene without responses reserves no flash slots. Record: submitted hit trace and paired capture-off costs under load with effects on and off, light and birth counts, frame and particle timings or the device timing limitation, and tripwire investigations.",
+          "check": "python3 .orchestrate/evidence/PARTICLES/particle_hit_records.py metal hit",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -115,8 +115,8 @@
         },
         {
           "id": "WP3.5",
-          "statement": "On hardware Chrome WebGPU with TAAU, the submitted hit trace agrees with the CPU run on event, tick, contact, seeds and authoritative digests. The prepared light list gains one live flash and returns to its prior active lights. Hold, repeat, discard then retry, endpoint capture and device recreation respectively keep age, avoid duplicates, commit once, leave state alone and clear stale light and births. A timeline restart before the hit reproduces the event once. A scene without responses reserves no flash slots. Record capture-off cost beside the disabled run, under load, with light and birth counts, frame and particle timings or the device timing limitation, and investigate tripwires.",
-          "check": "python3 scripts/particle_hits.py chrome hit",
+          "statement": "On hardware Chrome WebGPU with TAAU, the submitted hit trace agrees with the CPU run on event, tick, contact, seeds and authoritative digests. One flash joins the prepared lights and expires. In WP3.2's three submitted draws, the sampled lamp intensity and core emission follow their authored curves at those ages, and the zero-drag spark advances 167 mm horizontally per step to the nearest millimetre. A detached capture after the middle draw reads light and layers at age one tick without changing state. Hold, repeat, discard then retry and device recreation respectively keep age, avoid duplicates, commit once and clear stale light and births. A timeline restart before the hit reproduces the event once. A scene without responses reserves no flash slots. Record: submitted hit trace and paired capture-off costs under load with effects on and off, light and birth counts, frame and particle timings or the device timing limitation, and tripwire investigations.",
+          "check": "python3 .orchestrate/evidence/PARTICLES/particle_hit_records.py chrome hit",
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -143,7 +143,7 @@
       "items": [
         {
           "id": "WP4.1",
-          "statement": "A stronger rule hit selects the blast through the same call. It yields one flash and distinct seeded hot, spark and smoke layers. Smoke persists after the flash and drifts with the birth wind. At full, reduced, disabled and across a live change, the per-tick hit, damage, impulse and body digest are identical. Enabled runs keep the same layer origins, ages and trajectories at shared ticks, including a replay and skipped frames.",
+          "statement": "A stronger rule hit selects the blast through the same call. It yields one flash and distinct seeded hot, spark and smoke layers. Smoke persists after the flash and drifts with the birth wind. At full, reduced, disabled and across a live change, the per-tick hit, damage, impulse and body digest are identical. Enabled runs preserve layer origins and trajectories at matching display times through replay and skipped frames. In WP3.2's three running draws, smoke shares the flash, core and spark ages of 0.92, 1.42 and 1.92 ticks to two decimals. Guard: CPU blast replay and timing cases.",
           "check": "python3 scripts/particle_hits.py cpu blast",
           "ask": "Do blast layers use WP1's rings, display-time motion and draw, with one admitted scene light shared by opaque shading and smoke and no independent clock, registry or gameplay visibility query?",
           "target": "mac-metal",
@@ -152,8 +152,8 @@
         },
         {
           "id": "WP4.2",
-          "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, fixed runs match CPU event IDs, seeds and rule digests through onset, held peak, skipped pictures, light expiry and smoke expiry. Changing smoke detail in flight changes sample work without creating pipelines or resources or restarting a layer. Disabled in a blast-only scene leaves no active flash or particle pass. Record under-load, capture-off cost and coverage for disabled, isolated hot and smoke layers and overlapping blasts at both enabled settings. Include prepared bytes, peak counts, CPU and available GPU timings, timing gaps and tripwire investigations.",
-          "check": "python3 scripts/particle_hits.py metal blast",
+          "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, fixed runs match CPU event IDs, seeds and rule digests through onset, held peak, skipped pictures, light expiry and smoke expiry. Changing smoke detail in flight changes sample work without creating pipelines or resources or restarting a layer. Disabled in a blast-only scene leaves no active flash or particle pass. Record: submitted blast trace and capture-off cost and coverage under load for disabled, isolated hot and smoke layers and overlapping blasts at both enabled settings. Include prepared bytes, peak counts, CPU and available GPU timings, timing gaps and tripwire investigations.",
+          "check": "python3 .orchestrate/evidence/PARTICLES/particle_hit_records.py metal blast",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -169,8 +169,8 @@
         },
         {
           "id": "WP4.4",
-          "statement": "On hardware Chrome WebGPU with TAAU, fixed runs match CPU event IDs, seeds and rule digests through onset, held peak, skipped pictures, light expiry and smoke expiry. Changing smoke detail in flight changes sample work without creating pipelines or resources or restarting a layer. Disabled in a blast-only scene leaves no active flash or particle pass. Record under-load, capture-off cost and coverage for disabled, isolated hot and smoke layers and overlapping blasts at both enabled settings. Include prepared bytes, peak counts, CPU and available GPU timings, timing gaps and tripwire investigations.",
-          "check": "python3 scripts/particle_hits.py chrome blast",
+          "statement": "On hardware Chrome WebGPU with TAAU, fixed runs match CPU event IDs, seeds and rule digests through onset, held peak, skipped pictures, light expiry and smoke expiry. Changing smoke detail in flight changes sample work without creating pipelines or resources or restarting a layer. Disabled in a blast-only scene leaves no active flash or particle pass. Record: submitted blast trace and capture-off cost and coverage under load for disabled, isolated hot and smoke layers and overlapping blasts at both enabled settings. Include prepared bytes, peak counts, CPU and available GPU timings, timing gaps and tripwire investigations.",
+          "check": "python3 .orchestrate/evidence/PARTICLES/particle_hit_records.py chrome blast",
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -256,7 +256,7 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The complete ledge rule uses the reported contact point, tick and receiving side of the first qualifying stack impact. Simultaneous Begin and Pressed produce one response. Resting contact, a sensor, End and a near miss produce none. Replay from before the first strike and restore in contact preserve each subsequent rule digest, damage and body motion without an extra impulse. Record the event-to-birth mapping and use of the shared budget in the public particle guide.",
+          "statement": "The complete ledge rule uses the reported contact point, tick and receiving side of the first qualifying stack impact. Simultaneous Begin and Pressed produce one response. Resting contact, a sensor, End and a near miss produce none. Replay from before the first strike and restore in contact preserve each subsequent rule digest, damage and body motion without an extra impulse. The public particle guide explains how the contact gives rise to births and how the shared budget applies. Guard: headless CPU stack contact and restore cases.",
           "check": "python3 scripts/particle_hits.py cpu stack",
           "ask": "Do both the direct hit and stack contact feed the same response path with the rule choosing when to fire, and are the only impulses the rule's original blow and the solver's own response?",
           "target": "mac-metal",
@@ -265,8 +265,8 @@
         },
         {
           "id": "WP5.2",
-          "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, the eight-second route on first play and replay agrees with the CPU run on both hit identities, ticks, damage and every body digest. At every supported particle budget, a manual step down and back and a governor change where supported, surviving births retain full-budget indices, seeds and trajectories. Each nonzero level keeps the leading cue of each admitted layer. None records no particle pass or associated flash. Returning mid-cloud shows current ages. Record capture-off paired costs under load at each budget with counts, drops, timings, coverage and tripwire investigations.",
-          "check": "python3 scripts/particle_hits.py metal stack",
+          "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, the eight-second route on first play and replay agrees with the CPU run on both hit identities, ticks, damage and every body digest. Across the supported budgets, a manual step down and back and a governor change where supported, surviving births retain full-budget indices, seeds and trajectories. Each nonzero level keeps the leading cue of each admitted layer. Switch full to none and back during one live flash. From the first frame at none both particle pass and flash are absent. On the first frame back both match the uninterrupted run at that age. Returning mid-cloud also shows current ages. Record: submitted route trace and paired capture-off costs under load at each budget with counts, drops, timings, coverage and tripwire investigations.",
+          "check": "python3 .orchestrate/evidence/PARTICLES/particle_hit_records.py metal stack",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -282,8 +282,8 @@
         },
         {
           "id": "WP5.4",
-          "statement": "On hardware Chrome WebGPU with TAAU, the eight-second route on first play and replay agrees with the CPU run on both hit identities, ticks, damage and every body digest. At every supported particle budget, a manual step down and back and a governor change where supported, surviving births retain full-budget indices, seeds and trajectories. Each nonzero level keeps the leading cue of each admitted layer. None records no particle pass or associated flash. Returning mid-cloud shows current ages. Record capture-off paired costs under load at each budget with counts, drops, timings, coverage and tripwire investigations.",
-          "check": "python3 scripts/particle_hits.py chrome stack",
+          "statement": "On hardware Chrome WebGPU with TAAU, the eight-second route on first play and replay agrees with the CPU run on both hit identities, ticks, damage and every body digest. Across the supported budgets, a manual step down and back and a governor change where supported, surviving births retain full-budget indices, seeds and trajectories. Each nonzero level keeps the leading cue of each admitted layer. Switch full to none and back during one live flash. From the first frame at none both particle pass and flash are absent. On the first frame back both match the uninterrupted run at that age. Returning mid-cloud also shows current ages. Record: submitted route trace and paired capture-off costs under load at each budget with counts, drops, timings, coverage and tripwire investigations.",
+          "check": "python3 .orchestrate/evidence/PARTICLES/particle_hit_records.py chrome stack",
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",

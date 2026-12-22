@@ -142,8 +142,9 @@ into), and it is not drawn after.
 
 - **The wind** is one vector a scene gives each tick, the same value the scene gives its water. Within a
   particle's few seconds it is taken as the value at birth.
-- **It is evaluated at the display's time**, `t = C − 1 + α` in ticks (C02), in the stage that places the
-  particle. So a particle moves on every presented frame, and no blend between ticks is needed.
+- **It is evaluated at the display's time**, `t = C − 1 + display_phase` in ticks (C02). The phase
+  can exceed one. Use the signed tick difference before adding the fraction so a long run keeps
+  sub-tick motion. A held clock or a detached endpoint capture uses phase one.
 - **What this cannot do** is react: a particle does not bounce, is not pushed and follows no field after
   birth. The draw reads a particle's place through one function, so a later kind whose place comes from
   stepped state enters there, and that is its own plan.
@@ -294,15 +295,37 @@ the screen equivalents. Nothing in that renderer or the SDK is imported by the p
    hits survive. Preserve WP1's refusal counts and previously accepted births. No resampling on overflow.
 2. Feed every intervening tick from a bounded committed publication window covering the longest live
    response, including when a picture is skipped. Keep the accepted event key and the light description
-   with the record source. Stage the same selection for light sampling and the particle pass before
-   opaque drawing. No draw callback consumes an event. Commit only on submission. A discard and retry
-   cannot use up a light or double a burst. A capture samples committed data read-only at its endpoint.
-3. Sample both from WP1's tick and presentation alpha, age in seconds from the cause tick. Hide negative
-   ages. A skipped picture resumes at the right age, even if the whole flash has expired. Holding time,
-   changing camera or drawing twice creates nothing. On epoch change, backward tick, changed timeline or
-   device replacement clear both as in WP1. Replay starts before the cause and republishes in order.
-   Compare logical events and seeds across hosts, then visible timing and direction. Pixel identity
-   between reconstruction methods is immaterial.
+   with the record source. Stage one selection for light sampling and the particle pass before
+   opaque drawing. Commit births and admissions only on submission. A discard and retry cannot use
+   up a light or double a burst.
+3. For each admitted cause at tick `B`, the lamp, core, sparks and smoke share age in seconds
+   `((C − B) − 1 + display_phase) × tick_duration`. Hide negative ages. Lead advances only the
+   presentation of committed causes. A skipped picture resumes at the right age, even past flash
+   expiry. Holding time, changing camera or drawing twice creates nothing. On epoch change, backward
+   tick, changed timeline or device replacement clear both light and births as in WP1. Replay starts
+   before the cause and republishes in order. Compare logical events and seeds across hosts, then
+   visible timing and direction. Pixel identity between reconstruction methods is immaterial.
+
+On Metal and Chrome the ledge's `FrameWorld` adapter forwards `display_phase_at(lead)` to the world
+clock. When the host samples it for a draw, share that exact return value, source identity and tick
+duration with the ledge scene source for this draw, including repeats of one tick. The ordinary
+`SceneSource::frame` arms this sample for the following `sample_local_lights` call. Its alpha argument
+stops at one and cannot supply the phase. The particle pass gets the same clock values through
+`EffectTime`. Use the same age calculation for the flash envelope and particle placement and give
+smoke the sampled lamp values. No additional clock or change to the host interfaces.
+
+Use the temporary sample once for lighting and clear it on a failed or abandoned draw. A detached
+endpoint samples lights before `frame`, with no ordinary draw armed. It reads committed data at phase
+one, even just after a frame with lead at the same tick. Exercise that path on Portable and Chrome.
+MetalFX uses the T2 tap of the submitted frame, which retains that frame's phase.
+
+For the WP3 timing check drive three ordinary draws with controlled targets in one running span,
+60 Hz ticks and half a tick of lead. For a hit at tick 99, the pairs `(C, display_phase)` of
+`(100, 0.92)`, `(100, 1.42)`, `(101, 0.92)` give ages of 0.92, 1.42 and 1.92 ticks. A spark with
+20 m/s horizontal velocity and zero drag travels 1/6 m horizontally each step. Use a decaying part
+of the envelope so the middle lamp and core values distinguish 1.42 from 1. A held or detached
+sample at tick 100 has age one tick. Compare the values used for lighting and drawing against
+these targets independently of the replay digest.
 
 ### The short flash and sparks (WP3)
 
@@ -364,10 +387,17 @@ WP3 proves enabled and disabled presentation. WP4 makes extra density and lighti
 at full quality, with cheaper chord shading at reduced quality and no response work when disabled.
 This changes shading work only. WP2 alone provides particle count thinning and governor control.
 It needs no special hit emitter. WP5 proves that every nonzero budget retains the first cue of each
-active layer and thins by stable index, with the same trajectories. At none suppress the associated
-flash too. Re-enabling samples current age without replaying the onset. Never remove full quality on
-cost grounds. Compare off, isolated and combined work with capture off under load, including the worst
-overlap. Record the setup, caps, bytes, coverage, CPU and GPU timings and tails. Investigate the
+active layer and thins by stable index, with the same trajectories.
+
+Light sampling precedes `commit_quality_knobs`. Share WP2's pending particle budget from
+`set_quality_knob` with the scene source. For an ordinary draw use the last accepted manual or
+governor setting due at this boundary, otherwise the current budget. The pass commits that same
+setting. A detached endpoint uses the committed budget. At none suppress the flash and pass together
+on the first affected frame. Re-enabling samples current age without replaying the onset.
+
+Never remove full quality on cost grounds. Compare off, isolated and combined work with capture off
+under load, including the worst overlap. Record the setup, caps, bytes, coverage, CPU and GPU
+timings and tails. Investigate the
 [tripwires](#cost-account) without setting a speed gate.
 
 ## The system as it runs
@@ -440,8 +470,11 @@ should follow.
 - Every timing is a tripwire taken under load. No quiet machine is asked for.
 - Scratch goes in `tmp/particles-<work-package>/`, selected evidence in `.orchestrate/evidence/PARTICLES/`.
 
-For WP3–WP5 the battery session builds the ledge proof commands named in the items, using the same
-engine fixture in CPU, Metal and browser runs. Commands check their own stage and reject empty cases,
+For WP3–WP5 the battery session uses the same engine fixture in CPU, Metal and browser runs.
+Keep the small headless replay tests in `./dev check` and their selector `scripts/particle_hits.py`
+in the tree after WP5. Keep the one-time device driver `particle_hit_records.py`, traces, movies
+and cost records in `.orchestrate/evidence/PARTICLES/` from the start. Only device runs show the
+submitted lighting and draw together and their cost. Commands check their own stage and reject empty cases,
 missing hardware and missing records. The browser run compares against a CPU replay of the same inputs
 without a second device lock. Tie each T2 pair to one revision, declared effects, route, tick rate,
 controls, seeds and actual submitted times. Keep per-tick rule digests, event keys, point, normal,
