@@ -1,5 +1,10 @@
 //! Directional L1 spherical-harmonics lightmap baking, chart-isolated denoising, dilation,
 //! per-chart mip chains, and validated binary product encoding/decoding.
+//!
+//! Two charts that meet on one continuous surface never read each other, so the join is invisible
+//! only if each chart alone arrives at the light on the shared edge. The denoiser therefore fits
+//! a plane to each neighbourhood instead of averaging it: an average at a chart edge sees one side
+//! only and leans towards the chart's interior wherever the light is changing.
 
 #![expect(
     clippy::cast_possible_truncation,
@@ -8,7 +13,7 @@
     reason = "atlas dimensions, chart indices, and clamped texel coordinates fit in u32/isize/usize"
 )]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
@@ -19,7 +24,9 @@ use crate::BakeError;
 use crate::coverage::CoverageRecord;
 use crate::eligibility::evaluate_eligibility;
 use crate::geometry::{BakeSceneSpec, SnapshotGeometry, TraceScratch};
-use crate::transport::{ShL1, SnapshotLightSources, trace_surface_point};
+use crate::transport::{
+    ShL1, SnapshotLightSources, is_enclosed_by_back_faces, trace_surface_paths,
+};
 
 /// Binary magic header for a published directional lightmap product (`THRLMP01`).
 pub const LIGHTMAP_PRODUCT_MAGIC: [u8; 8] = *b"THRLMP01";
@@ -27,6 +34,12 @@ pub const LIGHTMAP_PRODUCT_MAGIC: [u8; 8] = *b"THRLMP01";
 pub const LIGHTMAP_PRODUCT_SCHEMA_VERSION: u32 = 1;
 
 const NO_CHART: u32 = u32::MAX;
+/// Texels from a chart's edge within which the denoiser's window is one-sided.
+const EDGE_BAND: isize = 2;
+/// How many times more paths a texel in that band gets. The plane fit leans on these texels to
+/// reach the edge, which doubles the noise they carry just where two charts meet. Four times the
+/// paths takes it back out.
+const EDGE_PATH_MULTIPLIER: u32 = 4;
 const CHANNELS_PER_TEXEL: usize = 12;
 
 /// Metadata stored in the header section of a directional lightmap product.
@@ -40,7 +53,7 @@ pub struct LightmapProductMeta {
     pub lighting_revision: String,
     /// Hex-encoded BLAKE3 content hash of the `THRLML01` lightmap layout product.
     pub layout_hash: String,
-    /// Path samples traced per covered texel.
+    /// Path samples requested for each covered texel. Texels near a chart edge trace more.
     pub samples_per_texel: u32,
     /// Maximum diffuse bounce depth.
     pub max_bounces: u32,
@@ -310,6 +323,8 @@ impl LightmapProduct {
 #[derive(Clone, Debug)]
 struct TexelSampleSite {
     world_pos: DVec3,
+    /// Offset from the texel centre, in texels.
+    offset: DVec2,
     geo_normal: DVec3,
 }
 
@@ -318,9 +333,8 @@ struct TexelWorkItem {
     atlas_index: usize,
     texel_index: usize,
     receiver_id: String,
-    representative_pos: DVec3,
-    representative_normal: DVec3,
     sites: Vec<TexelSampleSite>,
+    paths: u32,
 }
 
 struct AtlasWorkState {
@@ -331,6 +345,7 @@ struct AtlasWorkState {
     covered: Vec<bool>,
     positions: Vec<DVec3>,
     normals: Vec<DVec3>,
+    offsets: Vec<DVec2>,
     sh: Vec<ShL1>,
 }
 
@@ -412,6 +427,7 @@ impl LightmapBakeSession {
                         covered: vec![false; count],
                         positions: vec![DVec3::ZERO; count],
                         normals: vec![DVec3::Y; count],
+                        offsets: vec![DVec2::ZERO; count],
                         sh: vec![ShL1::ZERO; count],
                     }
                 },
@@ -486,7 +502,6 @@ impl LightmapBakeSession {
                             continue;
                         }
                         let texel_idx = (ty as usize) * (atlas_w as usize) + (tx as usize);
-                        atlases[atlas_idx].covered[texel_idx] = true;
                         let entry = per_atlas_sites[atlas_idx]
                             .entry(texel_idx)
                             .or_insert_with(|| (laid_out.id.to_owned(), Vec::new()));
@@ -501,6 +516,7 @@ impl LightmapBakeSession {
                                     let wp = wp0 * b0 + wp1 * b1 + wp2 * b2;
                                     entry.1.push(TexelSampleSite {
                                         world_pos: wp,
+                                        offset: DVec2::new(sx, sy) - 0.5,
                                         geo_normal: geo_n,
                                     });
                                     added_strict = true;
@@ -514,8 +530,10 @@ impl LightmapBakeSession {
                             let (b1, b2) = closest_barycentric_2d(center, &tri_uv);
                             let b0 = 1.0 - b1 - b2;
                             let wp = wp0 * b0 + wp1 * b1 + wp2 * b2;
+                            let uv = tri_uv[0] * b0 + tri_uv[1] * b1 + tri_uv[2] * b2;
                             entry.1.push(TexelSampleSite {
                                 world_pos: wp,
+                                offset: uv - center,
                                 geo_normal: geo_n,
                             });
                         }
@@ -524,27 +542,23 @@ impl LightmapBakeSession {
             }
         }
 
+        let samples_per_texel = spec.bake_settings.samples_per_texel.max(1);
         let mut work_items = Vec::new();
         for (atlas_idx, map) in per_atlas_sites.into_iter().enumerate() {
+            let state = &atlases[atlas_idx];
+            let traced: BTreeSet<usize> = map.keys().copied().collect();
             for (texel_idx, (receiver_id, sites)) in map {
-                let inv = 1.0 / (sites.len().max(1) as f64);
-                let mut avg_pos = DVec3::ZERO;
-                let mut avg_n = DVec3::ZERO;
-                for s in &sites {
-                    avg_pos += s.world_pos;
-                    avg_n += s.geo_normal;
-                }
-                let representative_pos = avg_pos * inv;
-                let representative_normal = avg_n.normalize_or(DVec3::Y);
-                atlases[atlas_idx].positions[texel_idx] = representative_pos;
-                atlases[atlas_idx].normals[texel_idx] = representative_normal;
+                let near_edge = is_near_chart_edge(state, &traced, texel_idx);
                 work_items.push(TexelWorkItem {
                     atlas_index: atlas_idx,
                     texel_index: texel_idx,
                     receiver_id,
-                    representative_pos,
-                    representative_normal,
                     sites,
+                    paths: if near_edge {
+                        samples_per_texel.saturating_mul(EDGE_PATH_MULTIPLIER)
+                    } else {
+                        samples_per_texel
+                    },
                 });
             }
         }
@@ -553,7 +567,7 @@ impl LightmapBakeSession {
             scene_id: spec.scene_id.clone(),
             lighting_revision: lighting_revision.to_hex(),
             layout_hash,
-            samples_per_texel: spec.bake_settings.samples_per_texel.max(1),
+            samples_per_texel,
             max_bounces: spec.bake_settings.max_bounces,
             denoise: spec.bake_settings.denoise,
             seed: spec.bake_settings.seed,
@@ -604,51 +618,75 @@ impl LightmapBakeSession {
         let mut traced = 0usize;
         for idx in self.next_item..end {
             let item = &self.work_items[idx];
-            let site_count = item.sites.len().max(1);
-            let total_spp = self.samples_per_texel;
-            let mut acc_sh = ShL1::ZERO;
+            // Light reaching a point inside a solid is never seen. Leaving those points out stops
+            // their black from bleeding out around the foot of whatever stands on the surface.
+            let geometry = &self.geometry;
+            let scratch = &mut self.scratch;
+            let open_sites: Vec<&TexelSampleSite> = item
+                .sites
+                .iter()
+                .filter(|s| {
+                    !is_enclosed_by_back_faces(geometry, s.world_pos, s.geo_normal, scratch)
+                })
+                .collect();
+            traced += 1;
+            if open_sites.is_empty() {
+                continue;
+            }
 
-            // Distribute `total_spp` across valid in-triangle sub-texel sites so total work
-            // remains proportional to `samples_per_texel` while anti-aliasing contact edges.
-            for (site_idx, site) in item.sites.iter().enumerate() {
-                let base = total_spp / (site_count as u32);
-                let rem = total_spp % (site_count as u32);
-                let site_samples = base + u32::from((site_idx as u32) < rem);
+            // Distribute the texel's paths across its open sites, which anti-aliases contact edges.
+            let total_spp = item.paths;
+            let site_count = open_sites.len() as u32;
+            let mut sh = ShL1::ZERO;
+            let mut position = DVec3::ZERO;
+            let mut normal = DVec3::ZERO;
+            let mut offset = DVec2::ZERO;
+            // Unrelated paths in each texel keep the error free of any pattern the denoiser would
+            // carry through, which paths shared between texels leave as broad stains.
+            let texel_seed = mix_seed(
+                self.seed,
+                ((item.atlas_index as u64) << 40) ^ (item.texel_index as u64),
+            );
+            let mut first_path = 0;
+            for (site_idx, site) in open_sites.into_iter().enumerate() {
+                let site_samples =
+                    total_spp / site_count + u32::from((site_idx as u32) < total_spp % site_count);
                 if site_samples == 0 {
                     continue;
                 }
-                let texel_seed = mix_seed(
-                    self.seed,
-                    ((item.atlas_index as u64) << 40)
-                        ^ ((item.texel_index as u64) << 8)
-                        ^ (site_idx as u64),
-                );
-                let res = trace_surface_point(
+                let res = trace_surface_paths(
                     &self.geometry,
                     &self.sources,
                     Some(&self.coverage),
                     &item.receiver_id,
                     site.world_pos,
                     site.geo_normal,
-                    site_samples,
+                    first_path..first_path + site_samples,
                     self.max_bounces,
                     texel_seed,
                     &mut self.scratch,
                 );
-                let weight = (site_samples as f32) / (total_spp as f32);
-                acc_sh.add_assign(res.total_sh.scale(weight));
+                first_path += site_samples;
+                let weight = f64::from(site_samples) / f64::from(total_spp);
+                sh.add_assign(res.total_sh.scale(weight as f32));
+                position += site.world_pos * weight;
+                normal += site.geo_normal * weight;
+                offset += site.offset * weight;
                 self.total_samples_traced += u64::from(site_samples);
             }
 
-            let _ = (item.representative_pos, item.representative_normal);
-            self.atlases[item.atlas_index].sh[item.texel_index] = acc_sh;
-            traced += 1;
+            let atlas = &mut self.atlases[item.atlas_index];
+            atlas.covered[item.texel_index] = true;
+            atlas.sh[item.texel_index] = sh;
+            atlas.positions[item.texel_index] = position;
+            atlas.normals[item.texel_index] = normal.normalize_or(DVec3::Y);
+            atlas.offsets[item.texel_index] = offset;
         }
         self.next_item = end;
         traced
     }
 
-    /// Finalize the traced atlases: apply chart-isolated bilateral denoising (if enabled),
+    /// Finalize the traced atlases: apply chart-isolated denoising (if enabled),
     /// chart-isolated padding dilation, and per-chart mip chains.
     #[must_use]
     pub fn finish(self) -> LightmapProduct {
@@ -657,13 +695,17 @@ impl LightmapBakeSession {
 
         for mut state in self.atlases {
             if self.denoise {
-                state.sh = denoise_atlas_chart_isolated(
-                    state.width as usize,
-                    state.height as usize,
-                    &state.owner,
-                    &state.covered,
-                    &state.positions,
-                    &state.normals,
+                (state.sh, state.covered) = denoise_atlas_chart_isolated(
+                    &TracedTexels {
+                        width: state.width as usize,
+                        height: state.height as usize,
+                        owner: &state.owner,
+                        covered: &state.covered,
+                        positions: &state.positions,
+                        normals: &state.normals,
+                        offsets: &state.offsets,
+                    },
+                    self.samples_per_texel,
                     &state.sh,
                 );
             }
@@ -708,91 +750,215 @@ impl LightmapBakeSession {
     }
 }
 
-/// Edge-preserving joint bilateral denoiser operating strictly inside each chart's covered texels.
+/// Whether a texel lies within [`EDGE_BAND`] of one its own chart has no surface in.
+fn is_near_chart_edge(atlas: &AtlasWorkState, traced: &BTreeSet<usize>, texel: usize) -> bool {
+    let width = atlas.width as usize;
+    let (x, y) = (texel % width, texel / width);
+    (-EDGE_BAND..=EDGE_BAND)
+        .flat_map(|dy| (-EDGE_BAND..=EDGE_BAND).map(move |dx| (dx, dy)))
+        .any(|(dx, dy)| {
+            let (Some(nx), Some(ny)) = (x.checked_add_signed(dx), y.checked_add_signed(dy)) else {
+                return true;
+            };
+            let neighbour = ny * width + nx;
+            nx >= width
+                || atlas.owner.get(neighbour) != Some(&atlas.owner[texel])
+                || !traced.contains(&neighbour)
+        })
+}
+
+/// What the tracer knows about each texel of one atlas, row by row.
+#[derive(Clone, Copy, Debug)]
+pub struct TracedTexels<'a> {
+    /// Atlas width in texels.
+    pub width: usize,
+    /// Atlas height in texels.
+    pub height: usize,
+    /// Chart whose allocation holds each texel (`u32::MAX` for none).
+    pub owner: &'a [u32],
+    /// Whether light was traced for the texel.
+    pub covered: &'a [bool],
+    /// Mean world position the texel's light was traced from.
+    pub positions: &'a [DVec3],
+    /// Mean surface normal at those positions.
+    pub normals: &'a [DVec3],
+    /// Mean offset of those positions from the texel centre, in texels. It isn't zero where the
+    /// surface covers only part of the texel.
+    pub offsets: &'a [DVec2],
+}
+
+/// Edge-preserving denoiser operating strictly inside each chart, returning the filtered texels
+/// and which of them now hold light.
+///
+/// Each texel becomes the value at its own centre of a plane fitted to its neighbourhood, weighted
+/// by distance, normal and similarity in brightness. The fit also reaches one texel past the
+/// traced ones, into the chart's padding, because bilinear sampling at a chart edge reads it. The
+/// brightness weight tightens as `samples_per_texel` grows and the noise it must see past shrinks.
 ///
 /// A texel with `owner[idx] == c` only ever reads neighbours with `owner[nb] == c && covered[nb]`,
 /// so changing any texel belonging to an adjacent chart leaves this chart bit-for-bit identical.
 #[must_use]
 pub fn denoise_atlas_chart_isolated(
-    width: usize,
-    height: usize,
-    owner: &[u32],
-    covered: &[bool],
-    positions: &[DVec3],
-    normals: &[DVec3],
+    texels: &TracedTexels<'_>,
+    samples_per_texel: u32,
     input: &[ShL1],
-) -> Vec<ShL1> {
+) -> (Vec<ShL1>, Vec<bool>) {
     let mut output = input.to_vec();
-    let radius: isize = 2;
-    let sigma_spatial_sq = 2.0_f64;
-    let sigma_range_sq = 0.25_f64;
+    let mut filled = texels.covered.to_vec();
+    let range_sigma = (4.0 / f64::from(samples_per_texel.max(1)).sqrt()).clamp(0.1, 0.5);
 
-    for y in 0..height {
-        for x in 0..width {
-            let idx = y * width + x;
-            let chart = owner[idx];
-            if chart == NO_CHART || !covered[idx] {
+    for y in 0..texels.height {
+        for x in 0..texels.width {
+            let idx = y * texels.width + x;
+            if texels.owner[idx] == NO_CHART {
                 continue;
             }
-            let p_c = positions[idx];
-            let n_c = normals[idx];
-            let sh_c = input[idx];
-            let l_c = sh_luma(sh_c);
-
-            let mut sum = [[0.0f64; 3]; 4];
-            let mut weight_sum = 0.0f64;
-
-            for dy in -radius..=radius {
-                let ny = y as isize + dy;
-                if ny < 0 || ny >= height as isize {
-                    continue;
-                }
-                for dx in -radius..=radius {
-                    let nx = x as isize + dx;
-                    if nx < 0 || nx >= width as isize {
-                        continue;
-                    }
-                    let nidx = (ny as usize) * width + (nx as usize);
-                    if owner[nidx] != chart || !covered[nidx] {
-                        continue;
-                    }
-                    let n_dot = n_c.dot(normals[nidx]);
-                    if n_dot < 0.85 {
-                        continue;
-                    }
-                    let spatial_d2 = (dx * dx + dy * dy) as f64;
-                    let w_spatial = (-spatial_d2 / (2.0 * sigma_spatial_sq)).exp();
-                    let w_normal = n_dot.powi(8);
-                    let pos_d2 = (p_c - positions[nidx]).length_squared();
-                    let w_pos = (-pos_d2 / 0.5).exp();
-
-                    let l_n = sh_luma(input[nidx]);
-                    let rel_diff = (l_n - l_c) / (l_c.max(l_n).max(0.05));
-                    let w_range = (-(rel_diff * rel_diff) / (2.0 * sigma_range_sq)).exp();
-
-                    let w = w_spatial * w_normal * w_pos * w_range;
-                    weight_sum += w;
-                    for (dst_band, src_band) in sum.iter_mut().zip(&input[nidx].c) {
-                        for (dst, &src) in dst_band.iter_mut().zip(src_band) {
-                            *dst += f64::from(src) * w;
-                        }
-                    }
-                }
-            }
-
-            if weight_sum > 1e-12 {
-                let inv = 1.0 / weight_sum;
-                let mut filtered = ShL1::ZERO;
-                for (dst_band, src_band) in filtered.c.iter_mut().zip(&sum) {
-                    for (dst, &src) in dst_band.iter_mut().zip(src_band) {
-                        *dst = (src * inv) as f32;
-                    }
-                }
-                output[idx] = filtered;
+            let anchor = if texels.covered[idx] {
+                Some((x, y))
+            } else {
+                nearest_covered_neighbour(texels, input, x, y)
+            };
+            if let Some(anchor) = anchor
+                && let Some(sh) = fit_plane_at_texel(texels, input, (x, y), anchor, range_sigma)
+            {
+                output[idx] = sh;
+                filled[idx] = true;
             }
         }
     }
-    output
+    (output, filled)
+}
+
+/// Covered texel of the same chart beside `(x, y)`: the darkest that shares an edge, or failing that
+/// the darkest at a corner.
+///
+/// A straight chart edge offers one that shares an edge. Several meet only where hidden surface
+/// turns a corner, such as under the end of a wall with light on one side and shade on the other.
+/// Following the lit side there would leak a spot of light into the shade, while following the
+/// shaded side reads as contact shadow.
+fn nearest_covered_neighbour(
+    texels: &TracedTexels<'_>,
+    input: &[ShL1],
+    x: usize,
+    y: usize,
+) -> Option<(usize, usize)> {
+    const SHARING_AN_EDGE: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+    const AT_A_CORNER: [(isize, isize); 4] = [(-1, -1), (1, -1), (-1, 1), (1, 1)];
+    let chart = texels.owner[y * texels.width + x];
+    let darkest = |around: [(isize, isize); 4]| {
+        around
+            .into_iter()
+            .filter_map(|(dx, dy)| {
+                let nx = x.checked_add_signed(dx).filter(|&v| v < texels.width)?;
+                let ny = y.checked_add_signed(dy).filter(|&v| v < texels.height)?;
+                let nidx = ny * texels.width + nx;
+                (texels.owner[nidx] == chart && texels.covered[nidx])
+                    .then(|| (sh_luma(input[nidx]), (nx, ny)))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, texel)| texel)
+    };
+    darkest(SHARING_AN_EDGE).or_else(|| darkest(AT_A_CORNER))
+}
+
+/// Fit a plane to the covered texels around `anchor` and read it at the centre of `target`.
+fn fit_plane_at_texel(
+    texels: &TracedTexels<'_>,
+    input: &[ShL1],
+    target: (usize, usize),
+    anchor: (usize, usize),
+    range_sigma: f64,
+) -> Option<ShL1> {
+    const RADIUS: usize = 3;
+    const SPATIAL_VARIANCE: f64 = 2.0;
+    /// Texels squared added to the spread of the neighbourhood, so a neighbourhood one texel wide
+    /// falls back to an average instead of an arbitrary slope.
+    const SLOPE_REGULARISATION: f64 = 0.01;
+
+    let a_idx = anchor.1 * texels.width + anchor.0;
+    let chart = texels.owner[a_idx];
+    let (p_a, n_a) = (texels.positions[a_idx], texels.normals[a_idx]);
+    let l_a = sh_luma(input[a_idx]);
+    let centre = DVec2::new(target.0 as f64, target.1 as f64);
+
+    let mut gathered = [(0usize, 0.0f64, DVec2::ZERO); (2 * RADIUS + 1) * (2 * RADIUS + 1)];
+    let mut count = 0;
+    let mut weight_sum = 0.0;
+    let mut mean = DVec2::ZERO;
+    for ny in anchor.1.saturating_sub(RADIUS)..=(anchor.1 + RADIUS).min(texels.height - 1) {
+        for nx in anchor.0.saturating_sub(RADIUS)..=(anchor.0 + RADIUS).min(texels.width - 1) {
+            let nidx = ny * texels.width + nx;
+            if texels.owner[nidx] != chart || !texels.covered[nidx] {
+                continue;
+            }
+            let n_dot = n_a.dot(texels.normals[nidx]);
+            if n_dot < 0.85 {
+                continue;
+            }
+            let (dx, dy) = (nx.abs_diff(anchor.0), ny.abs_diff(anchor.1));
+            let spatial_d2 = (dx * dx + dy * dy) as f64;
+            let pos_d2 = (p_a - texels.positions[nidx]).length_squared();
+            let l_n = sh_luma(input[nidx]);
+            let rel_diff = (l_n - l_a) / l_a.max(l_n).max(0.05);
+            let weight = (-spatial_d2 / (2.0 * SPATIAL_VARIANCE)
+                - pos_d2 / 0.5
+                - rel_diff * rel_diff / (2.0 * range_sigma * range_sigma))
+                .exp()
+                * n_dot.powi(8);
+            let at = DVec2::new(nx as f64, ny as f64) + texels.offsets[nidx] - centre;
+            gathered[count] = (nidx, weight, at);
+            count += 1;
+            weight_sum += weight;
+            mean += at * weight;
+        }
+    }
+    if weight_sum <= 1e-12 {
+        return None;
+    }
+    let gathered = &gathered[..count];
+    mean /= weight_sum;
+    let (mut xx, mut xy, mut yy) = (SLOPE_REGULARISATION, 0.0, SLOPE_REGULARISATION);
+    for &(_, weight, at) in gathered {
+        let d = at - mean;
+        let w = weight / weight_sum;
+        xx += w * d.x * d.x;
+        xy += w * d.x * d.y;
+        yy += w * d.y * d.y;
+    }
+    // Reading the fitted plane at the origin is a weighted sum of the inputs whose weights follow
+    // from the neighbourhood's shape alone.
+    let det = xx * yy - xy * xy;
+    let tilt = DVec2::new(xy * mean.y - yy * mean.x, xy * mean.x - xx * mean.y) / det;
+    let mut sum = [[0.0f64; 3]; 4];
+    let mut ambient_range = [(f64::INFINITY, 0.0f64); 3];
+    for &(nidx, weight, at) in gathered {
+        let k = weight / weight_sum * (1.0 + tilt.dot(at - mean));
+        for (dst_band, src_band) in sum.iter_mut().zip(&input[nidx].c) {
+            for (dst, &src) in dst_band.iter_mut().zip(src_band) {
+                *dst += f64::from(src) * k;
+            }
+        }
+        for ((lo, hi), &src) in ambient_range.iter_mut().zip(&input[nidx].c[0]) {
+            *lo = lo.min(f64::from(src));
+            *hi = hi.max(f64::from(src));
+        }
+    }
+
+    // Where light drops off sharply a plane can run past zero or far above anything traced.
+    let mut out = ShL1::ZERO;
+    for (ch, (lo, hi)) in ambient_range.into_iter().enumerate() {
+        let ambient = sum[0][ch].clamp(lo * 0.5, hi * 1.5);
+        let scale = if sum[0][ch] > 1e-12 {
+            (ambient / sum[0][ch]).min(1.0)
+        } else {
+            0.0
+        };
+        out.c[0][ch] = ambient as f32;
+        for (dst_band, src_band) in out.c.iter_mut().zip(&sum).skip(1) {
+            dst_band[ch] = (src_band[ch] * scale) as f32;
+        }
+    }
+    Some(out)
 }
 
 /// Build a chart-isolated dilated mip chain (`0..levels`) matching `CONTENT-LOOP`'s per-chart

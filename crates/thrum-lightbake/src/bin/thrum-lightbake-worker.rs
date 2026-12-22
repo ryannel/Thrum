@@ -32,15 +32,15 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
             let spp = optional_flag(&args, "--spp")
                 .map(str::parse::<u32>)
                 .transpose()?
-                .unwrap_or(64);
+                .unwrap_or(1024);
             let diag_spp = optional_flag(&args, "--diag-spp")
                 .map(str::parse::<u32>)
                 .transpose()?
-                .unwrap_or(256);
+                .unwrap_or(2048);
             let unbaked_spp = optional_flag(&args, "--unbaked-spp")
                 .map(str::parse::<u32>)
                 .transpose()?
-                .unwrap_or(48);
+                .unwrap_or(288);
             let exe = std::env::current_exe()?;
             let report = run_wp3_preview_suite(&exe, &out_dir, spp, diag_spp, unbaked_spp)?;
             let mut out = std::io::stdout().lock();

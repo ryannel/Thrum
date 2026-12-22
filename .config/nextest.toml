@@ -87,6 +87,14 @@ command = ["python3", "tools/thrum-cli/tests/warm_cli_launch.py"]
 filter = 'package(thrum-cli) & binary(=it)'
 setup = "thrum-cli-warm-launch"
 
+# The lightmap baker's job cases start its worker program. Launch it once first, as above.
+[scripts.setup.lightbake-worker-warm-launch]
+command = ["python3", "crates/thrum-lightbake/tests/warm_worker_launch.py"]
+
+[[profile.default.scripts]]
+filter = 'package(thrum-lightbake) & binary(=it)'
+setup = "lightbake-worker-warm-launch"
+
 # The SDK's sound check runs one prediction case of that rehearsal.
 [[profile.default.scripts]]
 filter = 'package(thrum-engine) & test(/^sound_mix::a_predicted_/)'

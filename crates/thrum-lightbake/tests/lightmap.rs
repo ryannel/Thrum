@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use glam::{DMat4, DVec3};
+use glam::{DMat4, DVec2, DVec3};
 use thrum_asset::lightmap_layout::LightmapLayout;
 use thrum_asset::{AssetStore, ContentHash, Profile};
 use thrum_cook::lightmap::{LayoutInstance, LayoutRequest, LayoutSettings, request_layout};
@@ -13,8 +13,9 @@ use thrum_cook::{Cas, CookConfig, Cooker, Durability, Quality};
 use thrum_lightbake::{
     BAKE_SCENE_SCHEMA_VERSION, BakeConfig, BakeInstanceSpec, BakeLampKind, BakeLampSpec,
     BakeMaterial, BakeMeshSource, BakeMeshSpec, BakeMode, BakeRequest, BakeSceneSpec, BakeService,
-    DiffuseTerm, JobState, LightSourceDecl, LightmapBakeSettings, LightmapProduct, ReceiverDecl,
-    SceneBakePolicy, SceneInput, SceneLightingDecl, ShL1, SourceKind, WorkerMode,
+    DiffuseTerm, JobState, LightSourceDecl, LightmapBakeSession, LightmapBakeSettings,
+    LightmapProduct, Ray, ReceiverDecl, SceneBakePolicy, SceneInput, SceneLightingDecl, ShL1,
+    SnapshotGeometry, SourceKind, TraceScratch, TracedTexels, WorkerMode,
     build_chart_isolated_mip_chain, denoise_atlas_chart_isolated,
 };
 
@@ -71,6 +72,11 @@ struct CookedQuadLayout {
 }
 
 fn cook_two_instance_layout(texels_per_unit: f32) -> CookedQuadLayout {
+    // Far enough apart that `inst_b` has light of its own.
+    cook_quads_apart(texels_per_unit, 6.0)
+}
+
+fn cook_quads_apart(texels_per_unit: f32, inst_b_x: f64) -> CookedQuadLayout {
     let scratch = thrum_test_support::Scratch::new("wp3-3-cook-layout");
     let source = scratch.join("source");
     let mesh_dir = source.join("meshes");
@@ -99,10 +105,10 @@ fn cook_two_instance_layout(texels_per_unit: f32) -> CookedQuadLayout {
         .product;
 
     // Two instances of the SAME cooked mesh:
-    // - `panel_a`: floor at x in [0, 2], z in [0, 2], y = 0, facing +Y (lit directly by lamp)
-    // - `panel_b`: floor at x in [6, 8], z in [0, 2], y = 0, facing +Y (shielded / differently lit)
+    // - `inst_a`: floor at x in [0, 2], z in [0, 2], y = 0, facing +Y
+    // - `inst_b`: the same floor moved along x by `inst_b_x`
     let inst_a_transform = DMat4::IDENTITY.to_cols_array();
-    let inst_b_transform = DMat4::from_translation(DVec3::new(6.0, 0.0, 0.0)).to_cols_array();
+    let inst_b_transform = DMat4::from_translation(DVec3::new(inst_b_x, 0.0, 0.0)).to_cols_array();
 
     let cas = Cas::open(&store_dir, Durability::Process).expect("open cas");
     let layout_report = request_layout(
@@ -494,10 +500,17 @@ fn denoising_reduces_variance_and_adjacent_chart_edits_never_bleed_through_denoi
     let input_a = make_input(0.1);
     let input_b = make_input(100.0);
 
-    let denoised_a =
-        denoise_atlas_chart_isolated(w, h, &owner, &covered, &positions, &normals, &input_a);
-    let denoised_b =
-        denoise_atlas_chart_isolated(w, h, &owner, &covered, &positions, &normals, &input_b);
+    let texels = TracedTexels {
+        width: w,
+        height: h,
+        owner: &owner,
+        covered: &covered,
+        positions: &positions,
+        normals: &normals,
+        offsets: &vec![DVec2::ZERO; w * h],
+    };
+    let (denoised_a, filled) = denoise_atlas_chart_isolated(&texels, 64, &input_a);
+    let (denoised_b, _) = denoise_atlas_chart_isolated(&texels, 64, &input_b);
 
     // 1. Denoising strictly reduces variance on the noisy uniformly lit patch (chart 0).
     let variance = |buf: &[ShL1]| -> f64 {
@@ -523,7 +536,7 @@ fn denoising_reduces_variance_and_adjacent_chart_edits_never_bleed_through_denoi
         atlas.levels,
         charts,
         &owner,
-        &covered,
+        &filled,
         &denoised_a,
     );
     let mips_b = build_chart_isolated_mip_chain(
@@ -532,7 +545,7 @@ fn denoising_reduces_variance_and_adjacent_chart_edits_never_bleed_through_denoi
         atlas.levels,
         charts,
         &owner,
-        &covered,
+        &filled,
         &denoised_b,
     );
 
@@ -554,4 +567,313 @@ fn denoising_reduces_variance_and_adjacent_chart_edits_never_bleed_through_denoi
             }
         }
     }
+}
+
+/// An open floor of two `inst_a`/`inst_b` quads that meet at x = 2, plus whatever the case adds.
+fn floor_scene(cooked: &CookedQuadLayout, samples_per_texel: u32, seed: u64) -> BakeSceneSpec {
+    let mut decl = SceneLightingDecl::new("joined_floor", ContentHash::of(b"placeholder"));
+    decl.policy = SceneBakePolicy {
+        mode: BakeMode::Baked,
+        direct_diffuse_safe: true,
+    };
+    decl.receivers = ["inst_a", "inst_b"]
+        .map(ReceiverDecl::static_receiver)
+        .to_vec();
+    let floor = |id: &str, transform| BakeInstanceSpec {
+        id: id.to_owned(),
+        mesh_id: "quad".to_owned(),
+        material_id: "neutral".to_owned(),
+        transform,
+        emissive_source_id: None,
+        casts_shadow: true,
+    };
+    BakeSceneSpec {
+        schema_version: BAKE_SCENE_SCHEMA_VERSION,
+        scene_id: "joined_floor".to_owned(),
+        materials: vec![BakeMaterial::diffuse("neutral", [0.8, 0.8, 0.8])],
+        meshes: vec![BakeMeshSpec {
+            id: "quad".to_owned(),
+            source: BakeMeshSource::CookedBlob {
+                logical_path: "meshes/quad.mesh".to_owned(),
+            },
+        }],
+        instances: vec![
+            floor("inst_a", cooked.inst_a_transform),
+            floor("inst_b", cooked.inst_b_transform),
+        ],
+        lamps: Vec::new(),
+        lighting_decl: decl,
+        lightmap_layout_blob: Some("layout/scene.lightmap_layout".to_owned()),
+        bake_settings: LightmapBakeSettings {
+            samples_per_texel,
+            max_bounces: 1,
+            denoise: true,
+            seed,
+        },
+    }
+}
+
+fn add_inline_quad(
+    spec: &mut BakeSceneSpec,
+    id: &str,
+    material: BakeMaterial,
+    positions: [[f32; 3]; 4],
+    emissive_source_id: Option<&str>,
+) {
+    spec.meshes.push(BakeMeshSpec {
+        id: id.to_owned(),
+        source: BakeMeshSource::Inline {
+            positions: positions.to_vec(),
+            normals: vec![[0.0, 1.0, 0.0]; 4],
+            uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            indices: vec![0, 1, 2, 0, 2, 3],
+        },
+    });
+    spec.instances.push(BakeInstanceSpec {
+        id: id.to_owned(),
+        mesh_id: id.to_owned(),
+        material_id: material.id.clone(),
+        transform: DMat4::IDENTITY.to_cols_array(),
+        emissive_source_id: emissive_source_id.map(str::to_owned),
+        casts_shadow: true,
+    });
+    spec.materials.push(material);
+}
+
+fn bake_in_process(cooked: &CookedQuadLayout, spec: &BakeSceneSpec) -> LightmapProduct {
+    let blobs = [
+        ("meshes/quad.mesh", &cooked.mesh_file),
+        ("layout/scene.lightmap_layout", &cooked.layout_file),
+    ]
+    .map(|(name, file)| (name.to_owned(), std::fs::read(file).expect("read blob")))
+    .into();
+    let mut session = LightmapBakeSession::prepare(spec, &blobs, ContentHash::of(b"in-process"))
+        .expect("prepare bake");
+    while session.trace_chunk(256) > 0 {}
+    session.finish()
+}
+
+/// Upward irradiance the product gives the surface straight below `(x, 1, z)`.
+fn light_below(
+    geometry: &SnapshotGeometry,
+    layout: &LightmapLayout<'_>,
+    product: &LightmapProduct,
+    level: usize,
+    x: f64,
+    z: f64,
+) -> f64 {
+    let down = Ray::new(DVec3::new(x, 1.0, z), DVec3::NEG_Y, 1e-6, 10.0);
+    let hit = geometry
+        .closest_hit(down, &mut TraceScratch::new())
+        .expect("floor below");
+    let irradiance = product
+        .sample_hit_irradiance(
+            layout,
+            &hit.instance_id,
+            hit.triangle_index as usize,
+            hit.barycentric,
+            level,
+            DVec3::Y,
+        )
+        .expect("laid-out floor");
+    f64::from(irradiance[0])
+}
+
+fn snapshot_geometry(cooked: &CookedQuadLayout, spec: &BakeSceneSpec) -> SnapshotGeometry {
+    let mesh = std::fs::read(&cooked.mesh_file).expect("read mesh");
+    SnapshotGeometry::build(spec, &[("meshes/quad.mesh".to_owned(), mesh)].into())
+        .expect("snapshot geometry")
+}
+
+/// Direct light from a small lamp carries no noise, so any step at the join is the baker's own bias.
+#[test]
+fn charts_that_meet_agree_on_the_light_at_their_shared_edge() {
+    // 6.2 texels per metre leaves each 2 m chart part-covered texels at its edges.
+    let cooked = cook_quads_apart(6.2, 2.0);
+    let layout = LightmapLayout::open(&cooked.layout_bytes).expect("open layout");
+    let mut spec = floor_scene(&cooked, 4, 1);
+    spec.lamps.push(BakeLampSpec {
+        source_id: "lamp".to_owned(),
+        kind: BakeLampKind::Point {
+            // Off to one side, so the light is falling steeply where the charts meet.
+            position: [0.8, 1.5, 1.0],
+            intensity: [10.0; 3],
+            radius: 0.0,
+        },
+    });
+    spec.lighting_decl.sources = vec![LightSourceDecl::static_source("lamp", SourceKind::Lamp)];
+    let geometry = snapshot_geometry(&cooked, &spec);
+    let product = bake_in_process(&cooked, &spec);
+
+    assert!(layout.charts().iter().all(|chart| chart.levels >= 2));
+    // Averaging in place of fitting a plane steps by a quarter at level 0. Texels twice the size
+    // follow the falling light less closely, as they do in a layout with half the density.
+    for (level, limit) in [(0, 0.015), (1, 0.04)] {
+        for z in [0.2, 0.6, 1.0, 1.4, 1.8] {
+            let west = light_below(&geometry, &layout, &product, level, 2.0 - 1e-6, z);
+            let east = light_below(&geometry, &layout, &product, level, 2.0 + 1e-6, z);
+            let step = (east - west).abs() / f64::midpoint(east, west);
+            assert!(
+                step < limit,
+                "step of {step:.4} at z {z}, level {level}: west {west}, east {east}"
+            );
+        }
+    }
+}
+
+/// Two bakes that differ only in their random numbers must light a sheltered floor alike.
+#[test]
+fn independent_bakes_of_soft_light_agree() {
+    let cooked = cook_quads_apart(3.3, 2.0);
+    let layout = LightmapLayout::open(&cooked.layout_bytes).expect("open layout");
+    let bake = |seed| {
+        let mut spec = floor_scene(&cooked, 256, seed);
+        // A ceiling panel seen past a hanging board: every floor texel is in part shadow.
+        add_inline_quad(
+            &mut spec,
+            "panel",
+            BakeMaterial::emissive("panel", [0.0; 3], [5.0; 3]),
+            [
+                [1.0, 2.5, 0.0],
+                [3.0, 2.5, 0.0],
+                [3.0, 2.5, 2.0],
+                [1.0, 2.5, 2.0],
+            ],
+            Some("panel"),
+        );
+        add_inline_quad(
+            &mut spec,
+            "board",
+            BakeMaterial::diffuse("board", [0.5; 3]),
+            [
+                [1.5, 1.5, 0.5],
+                [1.5, 1.5, 1.5],
+                [2.5, 1.5, 1.5],
+                [2.5, 1.5, 0.5],
+            ],
+            None,
+        );
+        spec.lighting_decl.sources = vec![LightSourceDecl::static_source(
+            "panel",
+            SourceKind::EmissiveSurface,
+        )];
+        (
+            snapshot_geometry(&cooked, &spec),
+            bake_in_process(&cooked, &spec),
+        )
+    };
+    let ((geometry, first), (_, second)) = (bake(1), bake(2));
+
+    let mut total = 0.0;
+    let mut count = 0.0;
+    for xi in 1..20 {
+        for zi in 1..10 {
+            let (x, z) = (f64::from(xi) * 0.2 + 0.01, f64::from(zi) * 0.2);
+            let a = light_below(&geometry, &layout, &first, 0, x, z);
+            let b = light_below(&geometry, &layout, &second, 0, x, z);
+            assert!(a > 0.05, "the floor must be lit at ({x}, {z}): {a}");
+            total += 2.0 * (a - b).abs() / (a + b);
+            count += 1.0;
+        }
+    }
+    let mean = total / count;
+    assert!(mean < 0.004, "mean difference between bakes: {mean:.5}");
+}
+
+/// Floor hidden under a closed box gets no light, and must not darken the floor around the box.
+#[test]
+fn floor_under_a_solid_prop_does_not_darken_the_floor_beside_it() {
+    let cooked = cook_quads_apart(3.3, 2.0);
+    let layout = LightmapLayout::open(&cooked.layout_bytes).expect("open layout");
+    let mut spec = floor_scene(&cooked, 4, 1);
+    // A box without a base over x in [0.5, 1.5], z in [0.5, 1.5], every face wound outwards.
+    let (lo, hi, top) = (0.5, 1.5, 0.4);
+    for (id, corners) in [
+        (
+            "west",
+            [[lo, 0.0, lo], [lo, 0.0, hi], [lo, top, hi], [lo, top, lo]],
+        ),
+        (
+            "east",
+            [[hi, 0.0, hi], [hi, 0.0, lo], [hi, top, lo], [hi, top, hi]],
+        ),
+        (
+            "north",
+            [[hi, 0.0, lo], [lo, 0.0, lo], [lo, top, lo], [hi, top, lo]],
+        ),
+        (
+            "south",
+            [[lo, 0.0, hi], [hi, 0.0, hi], [hi, top, hi], [lo, top, hi]],
+        ),
+        (
+            "top",
+            [[lo, top, lo], [lo, top, hi], [hi, top, hi], [hi, top, lo]],
+        ),
+    ] {
+        add_inline_quad(
+            &mut spec,
+            id,
+            BakeMaterial::diffuse(id, [0.5; 3]),
+            corners,
+            None,
+        );
+    }
+    spec.lamps.push(BakeLampSpec {
+        source_id: "lamp".to_owned(),
+        kind: BakeLampKind::Point {
+            position: [-1.0, 2.0, 1.0],
+            intensity: [10.0; 3],
+            radius: 0.0,
+        },
+    });
+    spec.lighting_decl.sources = vec![LightSourceDecl::static_source("lamp", SourceKind::Lamp)];
+    let geometry = snapshot_geometry(&cooked, &spec);
+    let product = bake_in_process(&cooked, &spec);
+
+    // On the lamp's side nothing shades the floor, so it only gets darker with distance.
+    let clear = light_below(&geometry, &layout, &product, 0, 0.1, 1.0);
+    let foot = light_below(&geometry, &layout, &product, 0, 0.49, 1.0);
+    assert!(foot > clear * 0.6, "foot {foot} against open floor {clear}");
+}
+
+/// The end of a wall, with lit floor in front of it and shaded floor along its side. The hidden
+/// texel at the wall's corner borders both, and must not carry light into the shade.
+#[test]
+fn hidden_texel_between_light_and_shade_follows_the_shade() {
+    const SIZE: usize = 8;
+    let at = |i: usize| (i % SIZE, i / SIZE);
+    let texels = SIZE * SIZE;
+    // The wall hides x < 4, y < 4. Floor beside it (x >= 4, y < 4) is shaded, the rest is lit.
+    let covered: Vec<bool> = (0..texels).map(|i| at(i).0 >= 4 || at(i).1 >= 4).collect();
+    let input: Vec<ShL1> = (0..texels)
+        .map(|i| {
+            let mut sh = ShL1::ZERO;
+            if covered[i] {
+                let light = if at(i).1 < 4 { 0.1 } else { 1.0 };
+                sh.add_directional([light; 3], DVec3::Y);
+            }
+            sh
+        })
+        .collect();
+    let positions: Vec<DVec3> = (0..texels)
+        .map(|i| DVec3::new(at(i).0 as f64 * 0.05, 0.0, at(i).1 as f64 * 0.05))
+        .collect();
+    let (denoised, filled) = denoise_atlas_chart_isolated(
+        &TracedTexels {
+            width: SIZE,
+            height: SIZE,
+            owner: &[0; SIZE * SIZE],
+            covered: &covered,
+            positions: &positions,
+            normals: &[DVec3::Y; SIZE * SIZE],
+            offsets: &[DVec2::ZERO; SIZE * SIZE],
+        },
+        1024,
+        &input,
+    );
+    let corner = 3 * SIZE + 3;
+    assert!(filled[corner]);
+    let corner = denoised[corner].evaluate_irradiance(DVec3::Y)[0];
+    let shade = input[3 * SIZE + 5].evaluate_irradiance(DVec3::Y)[0];
+    assert!(corner < shade * 1.5, "corner {corner} beside shade {shade}");
 }

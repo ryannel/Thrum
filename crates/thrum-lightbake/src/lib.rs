@@ -39,9 +39,11 @@ pub use job::{
 pub use lightmap::{
     BakedAtlas, BakedAtlasDesc, BakedMipLevel, LIGHTMAP_PRODUCT_MAGIC,
     LIGHTMAP_PRODUCT_SCHEMA_VERSION, LightmapBakeSession, LightmapProduct, LightmapProductMeta,
-    build_chart_isolated_mip_chain, denoise_atlas_chart_isolated,
+    TracedTexels, build_chart_isolated_mip_chain, denoise_atlas_chart_isolated,
 };
-pub use preview::{PreviewBakeRunMetrics, Wp3PreviewReport, run_wp3_preview_suite};
+pub use preview::{
+    FloorDifference, PreviewBakeRunMetrics, Wp3PreviewReport, run_wp3_preview_suite,
+};
 pub use process::ExitOutcome;
 pub use room::{
     LampContribution, REFERENCE_ROOM_SCHEMA_VERSION, REFERENCE_ROOM_SOLVER_VERSION,
@@ -51,7 +53,7 @@ pub use room::{
 };
 pub use snapshot::{CapturedSnapshot, SceneInput, SnapshotManifest};
 pub use transport::{
-    PointSampleResult, SH_A0, SH_A1, SH_Y0, SH_Y1, SampleRng, ShL1, SnapshotLightSources,
-    SourceContribution, trace_surface_point,
+    PointSampleResult, SH_A0, SH_A1, SH_Y0, SH_Y1, ShL1, SnapshotLightSources, SourceContribution,
+    trace_surface_point,
 };
 pub use worker::{directory_bytes, run_job_dir, supervise_job_dir};

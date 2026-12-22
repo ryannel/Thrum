@@ -132,11 +132,11 @@ pub struct BakeLampSpec {
 /// Settings governing directional lightmap baking for a snapshot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LightmapBakeSettings {
-    /// Number of path samples traced per covered texel.
+    /// Number of path samples traced per covered texel. Texels near a chart edge trace four times as many.
     pub samples_per_texel: u32,
     /// Maximum number of diffuse bounce segments after the receiver point.
     pub max_bounces: u32,
-    /// Whether to apply chart-isolated bilateral denoising before dilation and mip filtering.
+    /// Whether to apply chart-isolated denoising before dilation and mip filtering.
     pub denoise: bool,
     /// Deterministic RNG seed folded into per-texel sampling.
     pub seed: u64,
@@ -145,7 +145,7 @@ pub struct LightmapBakeSettings {
 impl Default for LightmapBakeSettings {
     fn default() -> Self {
         Self {
-            samples_per_texel: 64,
+            samples_per_texel: 1024,
             max_bounces: 3,
             denoise: true,
             seed: 0,
@@ -284,6 +284,18 @@ impl SnapshotHit {
     }
 }
 
+/// The geometric part of a closest hit, which borrows and allocates nothing.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SurfaceHit {
+    pub(crate) t: f64,
+    pub(crate) instance_index: usize,
+    pub(crate) triangle_index: u32,
+    pub(crate) barycentric: [f64; 2],
+    pub(crate) face: HitFace,
+    pub(crate) world_position: DVec3,
+    pub(crate) geometric_normal: DVec3,
+}
+
 /// Reusable traversal scratch buffers shared across rays and tracing chunks.
 #[derive(Clone, Debug, Default)]
 pub struct TraceScratch {
@@ -365,9 +377,11 @@ struct BvhNode {
     count: u32,
 }
 
-const LEAF_PRIMITIVE_LIMIT: usize = 4;
+const TRIANGLES_PER_LEAF: usize = 4;
+/// Testing an instance means transforming the ray, so each one is worth its own bounds test.
+const INSTANCES_PER_LEAF: usize = 1;
 
-fn build_bvh(prim_bounds: &[Aabb]) -> (Vec<BvhNode>, Vec<u32>) {
+fn build_bvh(prim_bounds: &[Aabb], leaf_limit: usize) -> (Vec<BvhNode>, Vec<u32>) {
     if prim_bounds.is_empty() {
         return (Vec::new(), Vec::new());
     }
@@ -375,12 +389,20 @@ fn build_bvh(prim_bounds: &[Aabb]) -> (Vec<BvhNode>, Vec<u32>) {
         .map(|i| u32::try_from(i).expect("primitive count fits u32"))
         .collect();
     let mut nodes = Vec::with_capacity(prim_bounds.len() * 2);
-    build_bvh_recursive(prim_bounds, &mut indices, 0, prim_bounds.len(), &mut nodes);
+    build_bvh_recursive(
+        prim_bounds,
+        leaf_limit,
+        &mut indices,
+        0,
+        prim_bounds.len(),
+        &mut nodes,
+    );
     (nodes, indices)
 }
 
 fn build_bvh_recursive(
     prim_bounds: &[Aabb],
+    leaf_limit: usize,
     indices: &mut [u32],
     start: usize,
     end: usize,
@@ -395,7 +417,7 @@ fn build_bvh_recursive(
         centroid_bounds.expand_point(b.centroid());
     }
     let count = end - start;
-    if count <= LEAF_PRIMITIVE_LIMIT {
+    if count <= leaf_limit {
         nodes.push(BvhNode {
             bounds,
             left_or_first: u32::try_from(start).expect("start fits u32"),
@@ -438,8 +460,8 @@ fn build_bvh_recursive(
         right: 0,
         count: 0,
     });
-    let left = build_bvh_recursive(prim_bounds, indices, start, mid, nodes);
-    let right = build_bvh_recursive(prim_bounds, indices, mid, end, nodes);
+    let left = build_bvh_recursive(prim_bounds, leaf_limit, indices, start, mid, nodes);
+    let right = build_bvh_recursive(prim_bounds, leaf_limit, indices, mid, end, nodes);
     nodes[node_idx as usize].left_or_first = left;
     nodes[node_idx as usize].right = right;
     node_idx
@@ -538,7 +560,7 @@ impl MeshBlas {
             prim_bounds.push(b);
             triangles.push([i0, i1, i2]);
         }
-        let (nodes, tri_indices) = build_bvh(&prim_bounds);
+        let (nodes, tri_indices) = build_bvh(&prim_bounds, TRIANGLES_PER_LEAF);
         Ok(Self {
             id,
             positions,
@@ -707,7 +729,7 @@ impl SnapshotGeometry {
             });
         }
 
-        let (tlas_nodes, tlas_indices) = build_bvh(&tlas_bounds);
+        let (tlas_nodes, tlas_indices) = build_bvh(&tlas_bounds, INSTANCES_PER_LEAF);
         Ok(Self {
             meshes,
             materials: spec.materials.clone(),
@@ -744,6 +766,59 @@ impl SnapshotGeometry {
     /// Find the closest ray intersection across all instances in the snapshot.
     #[must_use]
     pub fn closest_hit(&self, ray: Ray, scratch: &mut TraceScratch) -> Option<SnapshotHit> {
+        let SurfaceHit {
+            t,
+            instance_index,
+            triangle_index,
+            barycentric: [u, v],
+            face,
+            world_position,
+            geometric_normal,
+        } = self.closest_surface(ray, scratch)?;
+        let inst = &self.instances[instance_index];
+        let mesh = &self.meshes[inst.mesh_index];
+        let [n0, n1, n2] = mesh.triangle_normals(triangle_index as usize);
+        let [uv0, uv1, uv2] = mesh.triangle_uvs(triangle_index as usize);
+        let w = 1.0 - u - v;
+
+        let mut shading_normal =
+            (inst.normal_matrix * (n0 * w + n1 * u + n2 * v)).normalize_or(geometric_normal);
+        if shading_normal.dot(geometric_normal) < 0.0 {
+            shading_normal = -shading_normal;
+        }
+
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "interpolated UV coordinates are returned as f32"
+        )]
+        let material_uv = [
+            (f64::from(uv0[0]) * w + f64::from(uv1[0]) * u + f64::from(uv2[0]) * v) as f32,
+            (f64::from(uv0[1]) * w + f64::from(uv1[1]) * u + f64::from(uv2[1]) * v) as f32,
+        ];
+
+        Some(SnapshotHit {
+            t,
+            instance_index,
+            instance_id: inst.id.clone(),
+            triangle_index,
+            face,
+            barycentric: [u, v],
+            world_position,
+            geometric_normal,
+            shading_normal,
+            material_index: inst.material_index,
+            material_id: self.materials[inst.material_index].id.clone(),
+            material_uv,
+        })
+    }
+
+    /// Closest intersection without identifiers or material coordinates, so the path tracer
+    /// allocates nothing for each ray.
+    pub(crate) fn closest_surface(
+        &self,
+        ray: Ray,
+        scratch: &mut TraceScratch,
+    ) -> Option<SurfaceHit> {
         scratch.rays_traced += 1;
         if self.tlas_nodes.is_empty() {
             return None;
@@ -825,49 +900,21 @@ impl SnapshotGeometry {
 
         let (instance_index, triangle_index, u, v, face) = best?;
         let inst = &self.instances[instance_index];
-        let mesh = &self.meshes[inst.mesh_index];
-        let [p0, p1, p2] = mesh.triangle_positions(triangle_index as usize);
-        let [n0, n1, n2] = mesh.triangle_normals(triangle_index as usize);
-        let [uv0, uv1, uv2] = mesh.triangle_uvs(triangle_index as usize);
-        let w = 1.0 - u - v;
-
-        let local_pos = p0 * w + p1 * u + p2 * v;
-        let world_position = inst.world_from_local.transform_point3(local_pos);
-
-        let local_geo_n = (p1 - p0).cross(p2 - p0);
-        let mut geometric_normal = (inst.normal_matrix * local_geo_n).normalize_or(DVec3::Y);
+        let [p0, p1, p2] = self.meshes[inst.mesh_index].triangle_positions(triangle_index as usize);
+        let local_pos = p0 * (1.0 - u - v) + p1 * u + p2 * v;
+        let mut geometric_normal =
+            (inst.normal_matrix * (p1 - p0).cross(p2 - p0)).normalize_or(DVec3::Y);
         if inst.flips_winding {
             geometric_normal = -geometric_normal;
         }
-        let local_shade_n = (n0 * w + n1 * u + n2 * v).normalize_or(local_geo_n);
-        let mut shading_normal =
-            (inst.normal_matrix * local_shade_n).normalize_or(geometric_normal);
-        if shading_normal.dot(geometric_normal) < 0.0 {
-            shading_normal = -shading_normal;
-        }
-
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "interpolated UV coordinates are returned as f32"
-        )]
-        let material_uv = [
-            (f64::from(uv0[0]) * w + f64::from(uv1[0]) * u + f64::from(uv2[0]) * v) as f32,
-            (f64::from(uv0[1]) * w + f64::from(uv1[1]) * u + f64::from(uv2[1]) * v) as f32,
-        ];
-
-        Some(SnapshotHit {
+        Some(SurfaceHit {
             t: best_t,
             instance_index,
-            instance_id: inst.id.clone(),
             triangle_index,
-            face,
             barycentric: [u, v],
-            world_position,
+            face,
+            world_position: inst.world_from_local.transform_point3(local_pos),
             geometric_normal,
-            shading_normal,
-            material_index: inst.material_index,
-            material_id: self.materials[inst.material_index].id.clone(),
-            material_uv,
         })
     }
 

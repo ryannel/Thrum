@@ -9,19 +9,19 @@
 
 #![expect(
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
     reason = "path-tracing irradiance sums convert f64 accumulators to f32 SH/RGB outputs"
 )]
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
+use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use serde::{Deserialize, Serialize};
 
 use crate::coverage::{CoverageRecord, DiffuseTerm};
-use crate::geometry::{BakeLampKind, BakeSceneSpec, Ray, SnapshotGeometry, TraceScratch};
+use crate::geometry::{BakeLampKind, BakeSceneSpec, HitFace, Ray, SnapshotGeometry, TraceScratch};
 
 /// Real spherical harmonic basis constant $Y_0^0 = \frac{1}{2}\sqrt{\frac{1}{\pi}}$.
 pub const SH_Y0: f64 = 0.282_094_791_773_878_14;
@@ -296,35 +296,94 @@ impl SnapshotLightSources {
     }
 }
 
-/// Deterministic fast PRNG (SplitMix64) for per-texel / per-sample Monte Carlo tracing.
-#[derive(Clone, Copy, Debug)]
-pub struct SampleRng {
-    state: u64,
+/// Low-discrepancy sample points for the paths of one receiver.
+///
+/// Every decision along a path (a direction, a point on a source) draws its own 2D point from an
+/// Owen-scrambled Sobol sequence, shuffled independently for each decision, so the first `n` paths
+/// cover each decision evenly for every `n`. Built from the hash-based scrambling in Burley,
+/// "Practical Hash-based Owen Scrambling", JCGT 9(4), 2020.
+struct PathSampler {
+    seed: u32,
+    index: u32,
+    decision: u32,
 }
 
-impl SampleRng {
-    /// Seed from arbitrary 64-bit state.
-    #[must_use]
-    pub fn new(seed: u64) -> Self {
+impl PathSampler {
+    fn new(seed: u64) -> Self {
         Self {
-            state: seed ^ 0x9E37_79B9_7F4A_7C15,
+            seed: (seed ^ (seed >> 32)) as u32,
+            index: 0,
+            decision: 0,
         }
     }
 
-    /// Next 64-bit pseudo-random integer.
-    pub fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
+    fn start_path(&mut self, index: u32) {
+        self.index = index;
+        self.decision = 0;
     }
 
-    /// Uniform float in `[0, 1)`.
-    pub fn next_f64(&mut self) -> f64 {
-        const SCALE: f64 = 1.0 / ((1u64 << 53) as f64);
-        ((self.next_u64() >> 11) as f64) * SCALE
+    /// Next 2D point in `[0, 1)^2` for this path.
+    fn next_2d(&mut self) -> (f64, f64) {
+        const SCALE: f64 = 1.0 / 4_294_967_296.0;
+        let key = hash_u32(self.seed ^ hash_u32(self.decision.wrapping_add(0x9E37_79B9)));
+        self.decision += 1;
+        let index = owen_scramble(self.index, key);
+        let x = owen_scramble(index.reverse_bits(), hash_u32(key ^ 0x5F35_6495));
+        let y = owen_scramble(sobol_second_dimension(index), hash_u32(key ^ 0xC2B2_AE35));
+        (f64::from(x) * SCALE, f64::from(y) * SCALE)
     }
+}
+
+fn hash_u32(mut v: u32) -> u32 {
+    v = (v ^ (v >> 16)).wrapping_mul(0x85EB_CA6B);
+    v = (v ^ (v >> 13)).wrapping_mul(0xC2B2_AE35);
+    v ^ (v >> 16)
+}
+
+fn owen_scramble(v: u32, seed: u32) -> u32 {
+    let mut x = v.reverse_bits();
+    x = x.wrapping_add(seed);
+    x ^= x.wrapping_mul(0x6C50_B47C);
+    x ^= x.wrapping_mul(0xB82F_1E52);
+    x ^= x.wrapping_mul(0xC7AF_E638);
+    x ^= x.wrapping_mul(0x8D22_F6E6);
+    x.reverse_bits()
+}
+
+fn sobol_second_dimension(mut index: u32) -> u32 {
+    let mut direction = 1u32 << 31;
+    let mut out = 0;
+    while index != 0 {
+        if index & 1 == 1 {
+            out ^= direction;
+        }
+        index >>= 1;
+        direction ^= direction >> 1;
+    }
+    out
+}
+
+/// True when every one of a small set of directions above the surface meets the back of a
+/// triangle, which happens only to a point enclosed by solid geometry, such as floor under a prop.
+/// One front face or one escaping ray is enough to answer `false`, and usually the first ray does.
+pub(crate) fn is_enclosed_by_back_faces(
+    geometry: &SnapshotGeometry,
+    position: DVec3,
+    geometric_normal: DVec3,
+    scratch: &mut TraceScratch,
+) -> bool {
+    const DIRECTIONS: u32 = 32;
+    let n = geometric_normal.normalize_or(DVec3::Y);
+    let origin = position + n * 1e-4;
+    let mut sampler = PathSampler::new(0);
+    (0..DIRECTIONS).all(|index| {
+        sampler.start_path(index);
+        let (u1, u2) = sampler.next_2d();
+        let ray = Ray::new(origin, sample_uniform_hemisphere(n, u1, u2), 1e-4, 1e9);
+        geometry
+            .closest_surface(ray, scratch)
+            .is_some_and(|hit| hit.face == HitFace::Back)
+    })
 }
 
 /// Trace `samples` diffuse paths from a receiver surface point `(position, geometric_normal)`,
@@ -350,15 +409,43 @@ pub fn trace_surface_point(
     seed: u64,
     scratch: &mut TraceScratch,
 ) -> PointSampleResult {
+    trace_surface_paths(
+        geometry,
+        sources,
+        coverage,
+        receiver_id,
+        position,
+        geometric_normal,
+        0..samples,
+        max_bounces,
+        seed,
+        scratch,
+    )
+}
+
+/// [`trace_surface_point`] for a range of the path sequence `seed` selects, so nearby points that
+/// share one texel's budget continue one well-spread sequence instead of each starting a sparse one.
+pub(crate) fn trace_surface_paths(
+    geometry: &SnapshotGeometry,
+    sources: &SnapshotLightSources,
+    coverage: Option<&CoverageRecord>,
+    receiver_id: &str,
+    position: DVec3,
+    geometric_normal: DVec3,
+    paths: Range<u32>,
+    max_bounces: u32,
+    seed: u64,
+    scratch: &mut TraceScratch,
+) -> PointSampleResult {
     let mut result = PointSampleResult::default();
-    if samples == 0 || sources.is_empty() {
+    if paths.is_empty() || sources.is_empty() {
         return result;
     }
 
     let n0 = geometric_normal.normalize_or(DVec3::Y);
     let origin0 = position + n0 * 1e-4;
-    let inv_samples = 1.0 / f64::from(samples);
-    let mut rng = SampleRng::new(seed);
+    let inv_samples = 1.0 / f64::from(paths.end - paths.start);
+    let mut sampler = PathSampler::new(seed);
 
     // Pre-filter which sources are eligible for direct and/or indirect on this receiver.
     let source_flags: Vec<(bool, bool)> = sources
@@ -385,7 +472,8 @@ pub fn trace_surface_point(
     let mut per_source_indirect: Vec<[f64; 3]> = vec![[0.0; 3]; sources.sources.len()];
     let mut per_source_sh: Vec<ShL1> = vec![ShL1::ZERO; sources.sources.len()];
 
-    for sample_idx in 0..samples {
+    for path in paths {
+        sampler.start_path(path);
         // 1. Direct diffuse illumination (bounce 0): explicit source sampling (NEE).
         if any_direct {
             for (src_idx, src) in sources.sources.iter().enumerate() {
@@ -393,7 +481,7 @@ pub fn trace_surface_point(
                     continue;
                 }
                 if let Some((flux, omega)) =
-                    sample_source_flux(geometry, src, origin0, n0, &mut rng, scratch)
+                    sample_source_flux(geometry, src, origin0, n0, &mut sampler, scratch)
                 {
                     let cos0 = omega.dot(n0).max(0.0);
                     if cos0 <= 0.0 {
@@ -421,9 +509,9 @@ pub fn trace_surface_point(
 
         // 2. Indirect diffuse illumination (bounces 1..=max_bounces).
         if any_indirect {
-            // Stratified uniform hemisphere direction for bounce 1 gives unbiased L1 SH projection
+            // A uniform hemisphere direction for bounce 1 gives an unbiased L1 SH projection
             // without grazing-angle division by cos(theta).
-            let (u1, u2) = stratified_2d(sample_idx, samples, &mut rng);
+            let (u1, u2) = sampler.next_2d();
             let omega1 = sample_uniform_hemisphere(n0, u1, u2);
             let cos1 = omega1.dot(n0).max(0.0);
             let solid_angle_weight = 2.0 * PI * inv_samples;
@@ -432,12 +520,16 @@ pub fn trace_surface_point(
             let mut throughput = [1.0f64; 3];
 
             for bounce in 1..=max_bounces {
-                let Some(hit) = geometry.closest_hit(cur_ray, scratch) else {
+                let Some(hit) = geometry.closest_surface(cur_ray, scratch) else {
                     break;
                 };
-                let hit_n = hit.facing_geometric_normal();
+                let hit_n = match hit.face {
+                    HitFace::Front => hit.geometric_normal,
+                    HitFace::Back => -hit.geometric_normal,
+                };
                 let hit_pos = hit.world_position + hit_n * 1e-4;
-                let mat = &geometry.materials()[hit.material_index];
+                let material_index = geometry.instances()[hit.instance_index].material_index;
+                let mat = &geometry.materials()[material_index];
                 let albedo = [
                     f64::from(mat.diffuse_albedo[0]).clamp(0.0, 1.0),
                     f64::from(mat.diffuse_albedo[1]).clamp(0.0, 1.0),
@@ -456,7 +548,7 @@ pub fn trace_surface_point(
                         continue;
                     }
                     if let Some((flux, to_light)) =
-                        sample_source_flux(geometry, src, hit_pos, hit_n, &mut rng, scratch)
+                        sample_source_flux(geometry, src, hit_pos, hit_n, &mut sampler, scratch)
                     {
                         let cos_hit = to_light.dot(hit_n).max(0.0);
                         if cos_hit <= 0.0 {
@@ -495,7 +587,8 @@ pub fn trace_surface_point(
                 if throughput[0].max(throughput[1]).max(throughput[2]) < 1e-5 {
                     break;
                 }
-                let next_dir = sample_cosine_hemisphere(hit_n, rng.next_f64(), rng.next_f64());
+                let (u1, u2) = sampler.next_2d();
+                let next_dir = sample_cosine_hemisphere(hit_n, u1, u2);
                 cur_ray = Ray::new(hit_pos, next_dir, 1e-4, 1e9);
             }
         }
@@ -542,7 +635,7 @@ fn sample_source_flux(
     src: &PreparedSource,
     origin: DVec3,
     surface_normal: DVec3,
-    rng: &mut SampleRng,
+    sampler: &mut PathSampler,
     scratch: &mut TraceScratch,
 ) -> Option<([f64; 3], DVec3)> {
     match &src.kind {
@@ -552,7 +645,8 @@ fn sample_source_flux(
             radius,
         } => {
             let target = if *radius > 0.0 {
-                let offset = sample_unit_sphere(rng.next_f64(), rng.next_f64()) * *radius;
+                let (u1, u2) = sampler.next_2d();
+                let offset = sample_unit_sphere(u1, u2) * *radius;
                 *position + offset
             } else {
                 *position
@@ -584,12 +678,19 @@ fn sample_source_flux(
             triangles,
             total_area,
         } => {
-            let u_tri = rng.next_f64() * *total_area;
+            // Reuse the position inside the chosen triangle's share of the area as the first
+            // coordinate on that triangle, which keeps the 2D point set well spread.
+            let (u1, u2) = sampler.next_2d();
+            let u_tri = u1 * *total_area;
             let tri_idx = triangles
                 .partition_point(|t| t.cdf_end < u_tri)
                 .min(triangles.len() - 1);
             let tri = &triangles[tri_idx];
-            let (b1, b2) = sample_triangle_barycentrics(rng.next_f64(), rng.next_f64());
+            let cdf_start = tri_idx.checked_sub(1).map_or(0.0, |i| triangles[i].cdf_end);
+            let (b1, b2) = sample_triangle_barycentrics(
+                ((u_tri - cdf_start) / (tri.cdf_end - cdf_start)).clamp(0.0, 1.0),
+                u2,
+            );
             let b0 = 1.0 - b1 - b2;
             let light_pos = tri.v0 * b0 + tri.v1 * b1 + tri.v2 * b2;
 
@@ -623,21 +724,6 @@ fn sample_source_flux(
                 omega,
             ))
         }
-    }
-}
-
-fn stratified_2d(sample_idx: u32, total_samples: u32, rng: &mut SampleRng) -> (f64, f64) {
-    let side = (f64::from(total_samples).sqrt().floor() as u32).max(1);
-    if sample_idx < side * side {
-        let sx = sample_idx % side;
-        let sy = sample_idx / side;
-        let inv = 1.0 / f64::from(side);
-        (
-            (f64::from(sx) + rng.next_f64()) * inv,
-            (f64::from(sy) + rng.next_f64()) * inv,
-        )
-    } else {
-        (rng.next_f64(), rng.next_f64())
     }
 }
 

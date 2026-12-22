@@ -562,14 +562,13 @@ fn finish_and_publish(
 
     let lightmap_filename = lightmap_bytes.map(|_| format!("{}.lightmap", spec.lighting_revision));
     let mut staged_lightmap_tmp: Option<PathBuf> = None;
-    if let (Some(bytes), Some(filename)) = (lightmap_bytes, lightmap_filename.as_ref()) {
+    if let Some(bytes) = lightmap_bytes {
         let lm_tmp = tmp_dir.join(format!(
             "{}-{}.lightmap.tmp",
             spec.job_id,
             std::process::id()
         ));
         fs::write(&lm_tmp, bytes).map_err(|source| BakeError::io(&lm_tmp, source))?;
-        let _ = filename;
         staged_lightmap_tmp = Some(lm_tmp);
     }
 

@@ -120,27 +120,9 @@ fn build_coloured_corner_scene(
     ];
 
     if include_baffle {
-        // Horizontal shelf/baffle at y = 1.0 from x = 0 to x = 2.6 that blocks direct sight from
-        // the sheltered floor point (3.0, 0.0, 2.0) to the panel at x = 0, y in [1.0, 2.5], while
-        // leaving the upper wall (x = 4, y in [1.0, 3.0]) lit by the panel and visible from the floor.
-        meshes.push(quad_mesh(
-            "baffle_mesh",
-            [
-                [1.5, 0.0, 0.0],
-                [1.5, 0.0, 4.0],
-                [1.5, 1.8, 4.0],
-                [1.5, 1.8, 0.0],
-            ],
-            [1.0, 0.0, 0.0],
-        ));
-        // Extend baffle height to y = 2.6 only on x = 1.5? Wait: we want the panel (y in [1.0, 2.5])
-        // to light the coloured wall (x = 4, y in [0, 3]) directly ABOVE the baffle, while blocking
-        // direct sight from the floor near x = 2.8, y = 0.0 to the panel!
-        // Line from floor (2.8, 0.0) to top of panel (0.0, 2.5) passes through x = 1.5 at y = 2.5 * (1.3 / 2.8) = 1.16!
-        // And line from panel bottom (0.0, 1.0) to wall at x = 4, y = 2.6 passes through x = 1.5 at y = 1.6.
-        // So a baffle at x = 1.5 with height y in [0.0, 1.4] blocks ALL direct rays from (2.8, 0.0, 2.0)
-        // to the panel [y=1.0..2.5], while letting the panel directly illuminate the coloured wall above y=1.4!
-        meshes.pop();
+        // The line from the sheltered floor at (2.8, 0.0) to the panel's top edge at (0.0, 2.5)
+        // crosses x = 1.5 at y = 1.16, so a baffle 1.4 high hides the whole panel from that floor.
+        // The panel still lights the coloured wall above it.
         meshes.push(quad_mesh(
             "baffle_mesh",
             [
@@ -296,40 +278,12 @@ fn panel_lights_coloured_wall_and_tints_sheltered_receiver_with_controls() {
 
 #[test]
 fn multi_bounce_path_reaches_around_successive_corners() {
-    // Two-corner Z-corridor:
-    // - Emitter on x = 0, z in [0, 2], y in [0, 2], facing +X -> lights wall A at x = 2, z in [0, 2]
-    // - Wall A reflects light into the middle bay to wall B at z = 4, x in [1, 3]
-    // - Partition 1 at z = 2, x in [0, 1.5] blocks emitter from seeing wall B directly? Even cleaner:
-    //   Emitter is in Bay 1 (x in [0, 2], z in [0, 2]), facing +Z toward wall A (z = 2).
-    //   Wait: let's build an exact 2-turn corridor where:
-    //   - Bay 1: x in [0, 2], z in [0, 2]. Lamp at (0.5, 1.0, 0.5).
-    //   - Partition P1 at x = 1.0, z in [0.0, 1.6] separates Bay 1's left half from x > 1.
-    //   - Actually simplest 2-bounce proof:
-    //     Two mirrors/diffuse reflectors A and B separated by an opaque divider D:
-    //     - Lamp at (-2, 1, 0)
-    //     - Divider wall D at x = 0, z in [-3, 1.5] blocks lamp from seeing receiver R at (2, 0, -1).
-    //     - Wall A at z = 2.0, x in [-3, 3] (facing -Z) is visible to Lamp AND visible to Wall B.
-    //     - Second divider D2 at x = 1.0, z in [0.0, 2.0] blocks Wall A from seeing Receiver R directly?
-    //       Wait: if D2 is at z = 0.0, x in [0.0, 3.0], then Receiver R at (2.0, 0.0, -1.5) (facing +Y)
-    //       can ONLY see Ceiling/Wall B at (2.0, 2.0, -0.5) and Wall C at x = 3.0, z in [-2, 1.0].
-    //     Let's verify geometry explicitly with `is_segment_visible`!
-    //
-    //     Clean 3-bay corridor along X, with two staggered partitions:
-    //     - Floor y = 0, Ceiling y = 2, Back wall z = 0, Front wall z = 2 (full box x in [0, 6], y in [0, 2], z in [0, 2])
-    //     - Partition 1 at x = 2, z in [0.0, 1.3], y in [0, 2] (gap at z in [1.3, 2.0])
-    //     - Partition 2 at x = 4, z in [0.7, 2.0], y in [0, 2] (gap at z in [0.0, 0.7])
-    //     - Lamp at (0.5, 1.0, 0.5) (Bay 1, behind Partition 1)
-    //     - Receiver point at (5.5, 0.0, 1.5) (Bay 3, behind Partition 2, facing +Y)
-    //     Check visibility:
-    //     - Lamp (0.5, 1, 0.5) cannot see Bay 3 (blocked by Partition 1 and Partition 2).
-    //     - Can any 1-bounce surface in Bay 1/2 see BOTH Lamp (0.5, 1, 0.5) and Receiver (5.5, 0, 1.5)?
-    //       Line from (0.5, 0.5) through Partition 1 gap (x=2, z>=1.3) has z >= 1.3 at x=2, and at x=4 has z >= 2.1 (outside box!).
-    //       Line from (5.5, 1.5) through Partition 2 gap (x=4, z<=0.7) has z <= 0.7 at x=4, and at x=2 has z <= -0.37 (outside box!).
-    //       So NO point in Bay 2 can see both the Lamp and the Receiver!
-    //       Therefore:
-    //         - Direct (0 bounces) = 0
-    //         - 1 bounce = 0!
-    //         - 2+ bounces > 0 (Lamp -> Bay 1/2 wall near (2.5, 1.0, 1.8) -> Bay 2/3 wall near (3.5, 1.0, 0.2) -> Receiver (5.5, 0, 1.5))!
+    // A closed corridor, x in [0, 6], z in [0, 2], cut into three bays by staggered partitions:
+    // the first at x = 2 leaves a gap at z > 1.4, the second at x = 4 leaves one at z < 0.6.
+    // The lamp at (0.4, 0.4) sees through the first gap only along lines that reach z = 1.4 by
+    // x = 2 and so leave the corridor before x = 4. The receiver's line back through the second gap
+    // leaves the corridor before x = 2 in the same way. No surface sees both, so light needs at
+    // least two bounces to arrive.
     let rev = ContentHash::of(b"wp3-2-corridor");
     let mut decl = SceneLightingDecl::new("wp3_corridor", rev);
     decl.policy = SceneBakePolicy {

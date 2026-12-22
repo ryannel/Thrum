@@ -33,7 +33,7 @@ use crate::eligibility::{
 };
 use crate::geometry::{
     BAKE_SCENE_SCHEMA_VERSION, BakeInstanceSpec, BakeMaterial, BakeMeshSource, BakeMeshSpec,
-    BakeSceneSpec, LightmapBakeSettings, Ray, SnapshotGeometry, TraceScratch,
+    BakeSceneSpec, LightmapBakeSettings, Ray, SnapshotGeometry, SnapshotHit, TraceScratch,
 };
 use crate::job::{BakeConfig, BakeRequest, BakeService, JobState, WorkerMode};
 use crate::lightmap::LightmapProduct;
@@ -84,6 +84,12 @@ pub struct Wp3PreviewReport {
     pub build_a_vs_b_mean_abs_diff: f64,
     /// Maximum absolute sRGB channel difference between Build A and Build B on the player-height view.
     pub build_a_vs_b_max_abs_diff: u8,
+    /// Step between the two floor charts along their join, for Build A, Build B and the diagnostic.
+    pub join_difference: [FloorDifference; 3],
+    /// Build A against Build B over the floor between the baffle and the prop.
+    pub sheltered_floor_a_vs_b: FloorDifference,
+    /// Build A against the diagnostic over the same floor.
+    pub sheltered_floor_a_vs_diagnostic: FloorDifference,
     /// Exact replay command.
     pub replay_command: String,
 }
@@ -109,6 +115,12 @@ impl Camera {
         Ray::new(self.eye, dir, 1e-4, 1e6)
     }
 }
+
+/// Fine enough for the darkening where a prop meets the floor, which is about 0.1 m wide here.
+const TEXELS_PER_METRE: f32 = 20.0;
+
+/// Where the continuous floor is split into two charts.
+const FLOOR_JOIN_X: f64 = 2.5;
 
 /// Quad surface definition used to construct both the snapshot geometry and its `THRLML01` layout.
 struct GalleryQuad {
@@ -514,7 +526,7 @@ fn push_dark_chamber_quads(quads: &mut Vec<GalleryQuad>) {
 /// Pack all laid-out quads into a validated `THRLML01` lightmap layout binary with padded,
 /// mip-aligned per-instance charts.
 fn build_gallery_layout(quads: &[GalleryQuad], texels_per_unit: f32) -> Result<Vec<u8>, BakeError> {
-    let atlas_size: u32 = 256;
+    let atlas_size: u32 = 512;
     let max_levels: u32 = 3;
     let padding: u32 = 2;
     let align: u32 = 1 << (max_levels - 1); // 4 texels
@@ -533,8 +545,10 @@ fn build_gallery_layout(quads: &[GalleryQuad], texels_per_unit: f32) -> Result<V
     let mut row_h: u32 = 0;
 
     for (idx, q) in laid_out.iter().enumerate() {
-        let iw = ((q.world_w * f64::from(texels_per_unit)).ceil() as u32).max(4);
-        let ih = ((q.world_h * f64::from(texels_per_unit)).ceil() as u32).max(4);
+        // Size and centre the chart as `thrum_cook::lightmap` does, so surface edges fall between
+        // texel centres here just as they do in the layout a game uses.
+        let extent = [q.world_w, q.world_h].map(|metres| metres * f64::from(texels_per_unit));
+        let [iw, ih] = extent.map(|texels| ((texels - 1e-3).ceil() as u32).max(2));
         let aw = (iw + padding * 2).div_ceil(align) * align;
         let ah = (ih + padding * 2).div_ceil(align) * align;
         if cursor_x + aw > atlas_size {
@@ -560,11 +574,12 @@ fn build_gallery_layout(quads: &[GalleryQuad], texels_per_unit: f32) -> Result<V
             interior,
         });
 
-        // Map quad vertices to interior texel centers so boundary dilation cleanly frames edges.
-        let u0 = (f64::from(interior[0]) + 0.5) / f64::from(atlas_size);
-        let v0 = (f64::from(interior[1]) + 0.5) / f64::from(atlas_size);
-        let u1 = (f64::from(interior[0] + interior[2]) - 0.5) / f64::from(atlas_size);
-        let v1 = (f64::from(interior[1] + interior[3]) - 0.5) / f64::from(atlas_size);
+        let edge = |start: u32, size: u32, extent: f64| {
+            let lo = f64::from(start) + (f64::from(size) - extent) * 0.5;
+            [lo, lo + extent].map(|texel| texel / f64::from(atlas_size))
+        };
+        let [u0, u1] = edge(interior[0], iw, extent[0]);
+        let [v0, v1] = edge(interior[1], ih, extent[1]);
         let c0 = [u0 as f32, v0 as f32];
         let c1 = [u1 as f32, v0 as f32];
         let c2 = [u1 as f32, v1 as f32];
@@ -764,9 +779,11 @@ fn evaluate_shading_normal(material_id: &str, world_pos: DVec3, geo_normal: DVec
     let n = geo_normal.normalize_or(DVec3::Y);
     if material_id == "stone_floor" {
         // Large 0.5m stone floor tiles with crisp bevelled joints + gentle stone surface undulation.
+        // The joints sit at 0.25, 0.75, ... so the chart join at x = 2.5 crosses the middle of a
+        // tile, where no groove can disguise it.
         let tile = 0.50;
-        let fx = (world_pos.x / tile).rem_euclid(1.0);
-        let fz = (world_pos.z / tile).rem_euclid(1.0);
+        let fx = (world_pos.x / tile + 0.5).rem_euclid(1.0);
+        let fz = (world_pos.z / tile + 0.5).rem_euclid(1.0);
         let bevel = 0.045;
         let mut gx = 0.0;
         let mut gz = 0.0;
@@ -799,11 +816,10 @@ fn evaluate_shading_normal(material_id: &str, world_pos: DVec3, geo_normal: DVec
     if material_id == "limestone_prop" {
         let up = if n.y.abs() < 0.9 { DVec3::Y } else { DVec3::X };
         let tangent = up.cross(n).normalize();
-        let bitangent = n.cross(tangent);
         let u = world_pos.dot(tangent);
-        let v = world_pos.dot(bitangent);
-        let chisel = 0.14 * (u * 28.0).sin() * (v * 14.0).cos();
-        return (n + tangent * chisel).normalize();
+        // Even tooling lines. An irregular pattern here would look like noise in the bake.
+        let tooling = 0.12 * (u * 2.0 * PI / 0.05).sin();
+        return (n + tangent * tooling).normalize();
     }
     n
 }
@@ -823,111 +839,222 @@ fn aces_tonemap(linear: [f32; 3], exposure: f32) -> [u8; 3] {
     out
 }
 
+/// Primary rays for each pixel, along each axis. Both renderers use the same grid.
+const PRIMARY_RAYS_PER_AXIS: u32 = 3;
+const RENDER_THREADS: u32 = 6;
+
+/// Render `width * height` pixels, averaging the linear colour `shade` returns for each primary ray
+/// that hits a non-emissive surface. `shade` receives the hit, the shading normal and a ray seed.
+fn render(
+    geom: &SnapshotGeometry,
+    camera: Camera,
+    [width, height]: [u32; 2],
+    exposure: f32,
+    shade: impl Fn(&SnapshotHit, DVec3, u64, &mut TraceScratch) -> [f32; 3] + Sync,
+) -> RgbImage {
+    let aspect = f64::from(width) / f64::from(height);
+    let grid = f64::from(PRIMARY_RAYS_PER_AXIS);
+    let ray_count = PRIMARY_RAYS_PER_AXIS * PRIMARY_RAYS_PER_AXIS;
+    let pixel = |px: u32, py: u32, scratch: &mut TraceScratch| {
+        let mut sum = [0.0f32; 3];
+        for ray_idx in 0..ray_count {
+            let sx = (f64::from(ray_idx % PRIMARY_RAYS_PER_AXIS) + 0.5) / grid;
+            let sy = (f64::from(ray_idx / PRIMARY_RAYS_PER_AXIS) + 0.5) / grid;
+            let ray = camera.ray(
+                (f64::from(px) + sx) / f64::from(width),
+                (f64::from(py) + sy) / f64::from(height),
+                aspect,
+            );
+            let Some(hit) = geom.closest_hit(ray, scratch) else {
+                continue;
+            };
+            let mat = &geom.materials()[hit.material_index];
+            let linear = if mat.emissive.iter().any(|&e| e > 0.0) {
+                mat.emissive
+            } else {
+                let normal = evaluate_shading_normal(
+                    &hit.material_id,
+                    hit.world_position,
+                    hit.facing_geometric_normal(),
+                );
+                let seed = u64::from(py * width + px) * u64::from(ray_count) + u64::from(ray_idx);
+                let irradiance = shade(&hit, normal, seed, scratch);
+                std::array::from_fn(|ch| {
+                    irradiance[ch] * mat.diffuse_albedo[ch] / std::f32::consts::PI
+                })
+            };
+            for (dst, value) in sum.iter_mut().zip(linear) {
+                *dst += value / ray_count as f32;
+            }
+        }
+        Rgb(aces_tonemap(sum, exposure))
+    };
+
+    let mut img = RgbImage::new(width, height);
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..RENDER_THREADS)
+            .map(|worker| {
+                let pixel = &pixel;
+                scope.spawn(move || {
+                    let mut scratch = TraceScratch::new();
+                    (worker..height)
+                        .step_by(RENDER_THREADS as usize)
+                        .map(|py| {
+                            let row: Vec<_> =
+                                (0..width).map(|px| pixel(px, py, &mut scratch)).collect();
+                            (py, row)
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for worker in workers {
+            for (py, row) in worker.join().expect("preview render thread panicked") {
+                for (px, colour) in (0..).zip(row) {
+                    img.put_pixel(px, py, colour);
+                }
+            }
+        }
+    });
+    img
+}
+
 fn render_from_lightmap(
     geom: &SnapshotGeometry,
     layout: &LightmapLayout<'_>,
     product: &LightmapProduct,
     camera: Camera,
-    width: u32,
-    height: u32,
+    size: [u32; 2],
     exposure: f32,
 ) -> RgbImage {
-    let mut img = RgbImage::new(width, height);
-    let aspect = f64::from(width) / f64::from(height);
-    let mut scratch = TraceScratch::new();
-
-    for py in 0..height {
-        for px in 0..width {
-            let u = (f64::from(px) + 0.5) / f64::from(width);
-            let v = (f64::from(py) + 0.5) / f64::from(height);
-            let ray = camera.ray(u, v, aspect);
-            let linear = if let Some(hit) = geom.closest_hit(ray, &mut scratch) {
-                let mat = &geom.materials()[hit.material_index];
-                if mat.emissive.iter().any(|&e| e > 0.0) {
-                    mat.emissive
-                } else {
-                    let geo_n = hit.facing_geometric_normal();
-                    let shade_n =
-                        evaluate_shading_normal(&hit.material_id, hit.world_position, geo_n);
-                    let irr = product
-                        .sample_hit_irradiance(
-                            layout,
-                            &hit.instance_id,
-                            hit.triangle_index as usize,
-                            hit.barycentric,
-                            0,
-                            shade_n,
-                        )
-                        .unwrap_or([0.0; 3]);
-                    [
-                        irr[0] * mat.diffuse_albedo[0] / std::f32::consts::PI,
-                        irr[1] * mat.diffuse_albedo[1] / std::f32::consts::PI,
-                        irr[2] * mat.diffuse_albedo[2] / std::f32::consts::PI,
-                    ]
-                }
-            } else {
-                [0.0; 3]
-            };
-            img.put_pixel(px, py, Rgb(aces_tonemap(linear, exposure)));
-        }
-    }
-    img
+    render(geom, camera, size, exposure, |hit, normal, _, _| {
+        product
+            .sample_hit_irradiance(
+                layout,
+                &hit.instance_id,
+                hit.triangle_index as usize,
+                hit.barycentric,
+                0,
+                normal,
+            )
+            .unwrap_or([0.0; 3])
+    })
 }
 
 fn render_direct_unbaked(
     geom: &SnapshotGeometry,
     sources: &SnapshotLightSources,
     camera: Camera,
-    width: u32,
-    height: u32,
+    size: [u32; 2],
     samples_per_pixel: u32,
     max_bounces: u32,
     exposure: f32,
 ) -> RgbImage {
-    let mut img = RgbImage::new(width, height);
-    let aspect = f64::from(width) / f64::from(height);
-    let mut scratch = TraceScratch::new();
+    let samples = samples_per_pixel.div_ceil(PRIMARY_RAYS_PER_AXIS * PRIMARY_RAYS_PER_AXIS);
+    render(
+        geom,
+        camera,
+        size,
+        exposure,
+        |hit, normal, seed, scratch| {
+            trace_surface_point(
+                geom,
+                sources,
+                None,
+                &hit.instance_id,
+                hit.world_position,
+                hit.facing_geometric_normal(),
+                samples,
+                max_bounces,
+                seed ^ 0x51A7_1234,
+                scratch,
+            )
+            .total_sh
+            .evaluate_irradiance(normal)
+        },
+    )
+}
 
-    for py in 0..height {
-        for px in 0..width {
-            let u = (f64::from(px) + 0.5) / f64::from(width);
-            let v = (f64::from(py) + 0.5) / f64::from(height);
-            let ray = camera.ray(u, v, aspect);
-            let linear = if let Some(hit) = geom.closest_hit(ray, &mut scratch) {
-                let mat = &geom.materials()[hit.material_index];
-                if mat.emissive.iter().any(|&e| e > 0.0) {
-                    mat.emissive
-                } else {
-                    let geo_n = hit.facing_geometric_normal();
-                    let shade_n =
-                        evaluate_shading_normal(&hit.material_id, hit.world_position, geo_n);
-                    let seed = (u64::from(py) << 20) ^ u64::from(px) ^ 0x51A7_1234;
-                    let res = trace_surface_point(
-                        geom,
-                        sources,
-                        None,
-                        &hit.instance_id,
-                        hit.world_position,
-                        geo_n,
-                        samples_per_pixel,
-                        max_bounces,
-                        seed,
-                        &mut scratch,
-                    );
-                    let irr = res.total_sh.evaluate_irradiance(shade_n);
-                    [
-                        irr[0] * mat.diffuse_albedo[0] / std::f32::consts::PI,
-                        irr[1] * mat.diffuse_albedo[1] / std::f32::consts::PI,
-                        irr[2] * mat.diffuse_albedo[2] / std::f32::consts::PI,
-                    ]
-                }
-            } else {
-                [0.0; 3]
-            };
-            img.put_pixel(px, py, Rgb(aces_tonemap(linear, exposure)));
-        }
+/// How far two readings of the same floor differ, as a fraction of their mean brightness.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct FloorDifference {
+    /// Mean absolute difference.
+    pub mean: f64,
+    /// 95th percentile of the absolute difference.
+    pub p95: f64,
+    /// Largest absolute difference.
+    pub max: f64,
+    /// Mean signed difference, which exposes a bias that noise would average away.
+    pub signed_mean: f64,
+}
+
+fn floor_difference(pairs: impl Iterator<Item = (f64, f64)>) -> FloorDifference {
+    let signed: Vec<f64> = pairs.map(|(a, b)| 2.0 * (b - a) / (a + b)).collect();
+    let mut sizes: Vec<f64> = signed.iter().map(|d| d.abs()).collect();
+    sizes.sort_by(f64::total_cmp);
+    let count = sizes.len() as f64;
+    FloorDifference {
+        mean: sizes.iter().sum::<f64>() / count,
+        p95: sizes[sizes.len() * 95 / 100],
+        max: sizes[sizes.len() - 1],
+        signed_mean: signed.iter().sum::<f64>() / count,
     }
-    img
+}
+
+/// Brightness an upward normal receives at `(x, z)` on the floor chart west or east of `x = 2.5`.
+fn floor_luma(
+    layout: &LightmapLayout<'_>,
+    product: &LightmapProduct,
+    east: bool,
+    x: f64,
+    z: f64,
+) -> f64 {
+    let (id, x0, x1) = if east {
+        ("floor_east", FLOOR_JOIN_X, 4.6)
+    } else {
+        ("floor_west", 0.0, FLOOR_JOIN_X)
+    };
+    // Corners run (x0, 0), (x0, 5), (x1, 5), (x1, 0), split into triangles 0-1-2 and 0-2-3.
+    let (along, across) = (z / 5.0, (x - x0) / (x1 - x0));
+    let (triangle, barycentric) = if along >= across {
+        (0, [along - across, across])
+    } else {
+        (1, [along, across - along])
+    };
+    let [r, g, b] = product
+        .sample_hit_irradiance(layout, id, triangle, barycentric, 0, DVec3::Y)
+        .unwrap_or([0.0; 3])
+        .map(f64::from);
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/// Compare both floor charts at the same points along their join.
+fn join_difference(layout: &LightmapLayout<'_>, product: &LightmapProduct) -> FloorDifference {
+    floor_difference((1..100).map(|i| {
+        let z = f64::from(i) * 0.05;
+        (
+            floor_luma(layout, product, false, FLOOR_JOIN_X, z),
+            floor_luma(layout, product, true, FLOOR_JOIN_X, z),
+        )
+    }))
+}
+
+/// Compare two products over the floor between the baffle and the prop.
+fn sheltered_floor_difference(
+    layout: &LightmapLayout<'_>,
+    a: &LightmapProduct,
+    b: &LightmapProduct,
+) -> FloorDifference {
+    floor_difference((0..44).flat_map(|zi| {
+        (0..27).map(move |xi| {
+            let (x, z) = (1.6 + f64::from(xi) * 0.05, 0.1 + f64::from(zi) * 0.05);
+            let east = x > FLOOR_JOIN_X;
+            (
+                floor_luma(layout, a, east, x, z),
+                floor_luma(layout, b, east, x, z),
+            )
+        })
+    }))
 }
 
 fn run_fresh_bake(
@@ -946,7 +1073,7 @@ fn run_fresh_bake(
         default_scratch_allowance_bytes: 32 * 1024 * 1024,
         default_chunk_bytes: 4096,
     })?;
-    let input = SceneInput::new(&spec.scene_id, "wp3-lightmap-v1")
+    let input = SceneInput::new(&spec.scene_id, "wp3-lightmap-v2")
         .with_metadata(spec.to_metadata_bytes()?)
         .with_source_file("layout/gallery.lightmap_layout", layout_file);
 
@@ -960,7 +1087,7 @@ fn run_fresh_bake(
         },
     })?;
 
-    let deadline = Instant::now() + Duration::from_secs(120);
+    let deadline = Instant::now() + Duration::from_mins(20);
     let final_status = loop {
         let status = service.status(&job_ref)?;
         if status.state != JobState::Running && status.state != JobState::Pending {
@@ -1077,6 +1204,9 @@ fn observed_load_avg_1m() -> Option<f64> {
 ///
 /// # Errors
 /// Returns an error if baking, layout validation, or writing PNG/JSON files fails.
+///
+/// # Panics
+/// Panics if a bake or render thread panics.
 pub fn run_wp3_preview_suite(
     worker_exe: &Path,
     out_dir: &Path,
@@ -1089,7 +1219,7 @@ pub fn run_wp3_preview_suite(
     fs::create_dir_all(&work_dir).map_err(|s| BakeError::io(&work_dir, s))?;
 
     let quads = gallery_quads();
-    let layout_bytes = build_gallery_layout(&quads, 10.0)?;
+    let layout_bytes = build_gallery_layout(&quads, TEXELS_PER_METRE)?;
     let layout_file = work_dir.join("gallery.lightmap_layout");
     fs::write(&layout_file, &layout_bytes).map_err(|s| BakeError::io(&layout_file, s))?;
     let layout = LightmapLayout::open(&layout_bytes)
@@ -1099,33 +1229,36 @@ pub fn run_wp3_preview_suite(
     let spec_b = build_gallery_scene_spec(&quads, chosen_spp, 3, 202);
     let spec_diag = build_gallery_scene_spec(&quads, diagnostic_spp, 3, 303);
 
-    let (prod_a, metrics_a) = run_fresh_bake(
-        worker_exe,
-        &work_dir.join("store_a"),
-        &layout_file,
-        &spec_a,
-        "build_a",
-    )?;
-    let (prod_b, metrics_b) = run_fresh_bake(
-        worker_exe,
-        &work_dir.join("store_b"),
-        &layout_file,
-        &spec_b,
-        "build_b",
-    )?;
-    let (prod_diag, metrics_diag) = run_fresh_bake(
-        worker_exe,
-        &work_dir.join("store_diag"),
-        &layout_file,
-        &spec_diag,
-        "high_spp_diagnostic",
-    )?;
+    // The three bakes run side by side in stores of their own, so their times include each other's
+    // load.
+    let bake = |label: &'static str, spec: &BakeSceneSpec| {
+        run_fresh_bake(
+            worker_exe,
+            &work_dir.join(format!("store_{label}")),
+            &layout_file,
+            spec,
+            label,
+        )
+    };
+    let load_at_start = observed_load_avg_1m();
+    let (built_a, built_b, built_diag) = std::thread::scope(|scope| {
+        let a = scope.spawn(|| bake("build_a", &spec_a));
+        let b = scope.spawn(|| bake("build_b", &spec_b));
+        let diag = bake("high_spp_diagnostic", &spec_diag);
+        (
+            a.join().expect("build A thread panicked"),
+            b.join().expect("build B thread panicked"),
+            diag,
+        )
+    });
+    let ((prod_a, metrics_a), (prod_b, metrics_b), (prod_diag, metrics_diag)) =
+        (built_a?, built_b?, built_diag?);
 
     let geom = SnapshotGeometry::build(&spec_a, &BTreeMap::new())?;
     let sources = SnapshotLightSources::build(&spec_a, &geom);
 
     let exposure = 0.72_f32;
-    let (w, h) = (560u32, 320u32);
+    let (w, h) = (960u32, 540u32);
 
     // 1. Player-height main view looking across the gallery toward the panel, terracotta corner,
     //    floor chart join (x = 2.5), and grounded prop with contact shadow.
@@ -1136,12 +1269,19 @@ pub fn run_wp3_preview_suite(
         vfov_deg: 56.0,
     };
 
-    let img_player_a = render_from_lightmap(&geom, &layout, &prod_a, cam_player, w, h, exposure);
-    let img_player_b = render_from_lightmap(&geom, &layout, &prod_b, cam_player, w, h, exposure);
+    let img_player_a = render_from_lightmap(&geom, &layout, &prod_a, cam_player, [w, h], exposure);
+    let img_player_b = render_from_lightmap(&geom, &layout, &prod_b, cam_player, [w, h], exposure);
     let img_player_diag =
-        render_from_lightmap(&geom, &layout, &prod_diag, cam_player, w, h, exposure);
-    let img_player_unbaked =
-        render_direct_unbaked(&geom, &sources, cam_player, w, h, unbaked_spp, 3, exposure);
+        render_from_lightmap(&geom, &layout, &prod_diag, cam_player, [w, h], exposure);
+    let img_player_unbaked = render_direct_unbaked(
+        &geom,
+        &sources,
+        cam_player,
+        [w, h],
+        unbaked_spp,
+        3,
+        exposure,
+    );
 
     save_png(&out_dir.join("player_height_build_a.png"), &img_player_a)?;
     save_png(&out_dir.join("player_height_build_b.png"), &img_player_b)?;
@@ -1197,7 +1337,10 @@ pub fn run_wp3_preview_suite(
         diagnostic_samples_per_texel: diagnostic_spp,
         unbaked_samples_per_pixel: unbaked_spp,
         exposure,
-        observed_load_avg_1m: observed_load_avg_1m(),
+        observed_load_avg_1m: load_at_start,
+        join_difference: [&prod_a, &prod_b, &prod_diag].map(|p| join_difference(&layout, p)),
+        sheltered_floor_a_vs_b: sheltered_floor_difference(&layout, &prod_a, &prod_b),
+        sheltered_floor_a_vs_diagnostic: sheltered_floor_difference(&layout, &prod_a, &prod_diag),
         runs: vec![metrics_a, metrics_b, metrics_diag],
         dark_partition_max_rgb: dark_max,
         build_a_vs_b_mean_abs_diff: mean_diff,
@@ -1253,12 +1396,12 @@ fn render_sequence_strip(
             vfov_deg: 56.0,
         },
     ];
-    let (sw, sh) = (320u32, 180u32);
+    let (sw, sh) = (640u32, 360u32);
     let mut seq_a_imgs = Vec::with_capacity(seq_cams.len());
     let mut seq_b_imgs = Vec::with_capacity(seq_cams.len());
     for (idx, &cam) in seq_cams.iter().enumerate() {
-        let fa = render_from_lightmap(geom, layout, prod_a, cam, sw, sh, exposure);
-        let fb = render_from_lightmap(geom, layout, prod_b, cam, sw, sh, exposure);
+        let fa = render_from_lightmap(geom, layout, prod_a, cam, [sw, sh], exposure);
+        let fb = render_from_lightmap(geom, layout, prod_b, cam, [sw, sh], exposure);
         save_png(
             &out_dir.join(format!("seq_{:02}_build_a.png", idx + 1)),
             &fa,
@@ -1298,9 +1441,17 @@ fn render_native_crops(
         up: DVec3::Y,
         vfov_deg: 44.0,
     };
-    let join_a = render_from_lightmap(geom, layout, prod_a, cam_join, 320, 240, exposure);
-    let join_b = render_from_lightmap(geom, layout, prod_b, cam_join, 320, 240, exposure);
-    let join_u = render_direct_unbaked(geom, sources, cam_join, 320, 240, unbaked_spp, 3, exposure);
+    let join_a = render_from_lightmap(geom, layout, prod_a, cam_join, [320, 240], exposure);
+    let join_b = render_from_lightmap(geom, layout, prod_b, cam_join, [320, 240], exposure);
+    let join_u = render_direct_unbaked(
+        geom,
+        sources,
+        cam_join,
+        [320, 240],
+        unbaked_spp,
+        3,
+        exposure,
+    );
     let crop_join_a = crop_native(&join_a, 60, 40, 200, 160);
     let crop_join_b = crop_native(&join_b, 60, 40, 200, 160);
     let crop_join_u = crop_native(&join_u, 60, 40, 200, 160);
@@ -1316,9 +1467,17 @@ fn render_native_crops(
         up: DVec3::Y,
         vfov_deg: 42.0,
     };
-    let prop_a = render_from_lightmap(geom, layout, prod_a, cam_prop, 320, 240, exposure);
-    let prop_b = render_from_lightmap(geom, layout, prod_b, cam_prop, 320, 240, exposure);
-    let prop_u = render_direct_unbaked(geom, sources, cam_prop, 320, 240, unbaked_spp, 3, exposure);
+    let prop_a = render_from_lightmap(geom, layout, prod_a, cam_prop, [320, 240], exposure);
+    let prop_b = render_from_lightmap(geom, layout, prod_b, cam_prop, [320, 240], exposure);
+    let prop_u = render_direct_unbaked(
+        geom,
+        sources,
+        cam_prop,
+        [320, 240],
+        unbaked_spp,
+        3,
+        exposure,
+    );
     let crop_prop_a = crop_native(&prop_a, 40, 40, 240, 180);
     let crop_prop_b = crop_native(&prop_b, 40, 40, 240, 180);
     let crop_prop_u = crop_native(&prop_u, 40, 40, 240, 180);
@@ -1340,8 +1499,8 @@ fn render_native_crops(
         up: DVec3::Y,
         vfov_deg: 48.0,
     };
-    let part_lit = render_from_lightmap(geom, layout, prod_a, cam_part_lit, 280, 200, exposure);
-    let part_dark = render_from_lightmap(geom, layout, prod_a, cam_part_dark, 280, 200, exposure);
+    let part_lit = render_from_lightmap(geom, layout, prod_a, cam_part_lit, [280, 200], exposure);
+    let part_dark = render_from_lightmap(geom, layout, prod_a, cam_part_dark, [280, 200], exposure);
     let dark_max = part_dark.pixels().flat_map(|p| p.0).max().unwrap_or(0);
     save_png(&out_dir.join("partition_lit_build_a.png"), &part_lit)?;
     save_png(&out_dir.join("partition_dark_build_a.png"), &part_dark)?;
