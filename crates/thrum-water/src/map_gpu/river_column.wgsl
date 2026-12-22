@@ -13,8 +13,12 @@ fn river_column_level(point: vec2<f32>, spacing: f32, row: SurfaceRow) -> f32 {
     return row.level + height + river_rain_height(point, spacing, row, motion);
 }
 
+fn sampled_river(id: u32) -> bool {
+    return map.bodies[id].joins[0].w > 0.0;
+}
+
 fn river_refinement(point: vec2<f32>, id: u32, spacing: f32) -> f32 {
-    if map.bodies[id].joins[0].w > 0.0 { return 1.0; }
+    if sampled_river(id) { return 1.0; }
     if spacing > 2.0 { return 0.0; }
     var weight = 0.0;
     // A receiving sheet shares the correction at the exact ownership edge.

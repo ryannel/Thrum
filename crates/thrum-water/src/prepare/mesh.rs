@@ -17,12 +17,12 @@ impl Geometry {
         let first = u32::try_from(self.indices.len()).expect("bounded sea indices");
         let base = u32::try_from(self.vertices.len()).expect("bounded sea vertices");
         self.grid(
-            [-half_width; 2],
-            [half_width; 2],
+            [[-half_width; 2], [half_width; 2]],
             spacing,
             0.0,
             inner_half_width,
             surf,
+            0.0,
         );
         let end = u32::try_from(self.indices.len()).expect("bounded sea indices");
         // Select a second pair of triangle ranges across the surf seam.
@@ -53,6 +53,7 @@ impl Geometry {
             reduced_indices,
             river,
             is_river_body: false,
+            lens_reach: 0.0,
             offshore,
         });
     }
@@ -169,12 +170,12 @@ impl Geometry {
 
     pub(super) fn grid(
         &mut self,
-        start: [i32; 2],
-        end: [i32; 2],
+        [start, end]: [[i32; 2]; 2],
         spacing: f32,
         body: f32,
         inner_half_width: i32,
         surf: bool,
+        lens_reach: f32,
     ) {
         let base = u32::try_from(self.vertices.len()).expect("bounded mesh");
         if let Some(rest) = &mut self.rest_mesh {
@@ -187,6 +188,7 @@ impl Geometry {
                 crate::underwater::Vertices::Indexed {
                     first: base,
                     surf_diagonal: surf,
+                    lens_reach,
                 },
             );
         }
@@ -227,9 +229,9 @@ impl TileGrid {
         let inner = -inner_half_width..inner_half_width;
         for tz in (start[1]..end[1]).step_by(TILE as usize) {
             for tx in (start[0]..end[0]).step_by(TILE as usize) {
-                for z in tz..(tz + TILE).min(end[1]) {
+                for z in tz..tz.saturating_add(TILE).min(end[1]) {
                     let row = u32::try_from(z - origin[1]).expect("row");
-                    for x in tx..(tx + TILE).min(end[0]) {
+                    for x in tx..tx.saturating_add(TILE).min(end[0]) {
                         if inner.contains(&x) && inner.contains(&z) {
                             continue;
                         }

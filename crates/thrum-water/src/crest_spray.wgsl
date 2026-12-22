@@ -15,9 +15,10 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let base = fract(code);
     let fan = vertex / 6u;
     let h = fract(vec3(11.9, 47.7, 27.1) * base + f32(fan) * vec3(0.319, 0.741, 0.215));
-    let strike=code>=384.0;
-    let rim=code>=256.0 && !strike;
-    let contact=code>=128.0 && code<192.0;
+    let flung=code>=BOW_FAN;
+    let strike=code>=384.0 && !flung;
+    let rim=code>=256.0 && code<384.0;
+    let contact=(code>=128.0 && code<192.0) || flung;
     let crown=code>=64.0;
     let shore=code>=4.0 && !crown;
     // Six diameter classes (0.10, 0.20, 0.40, 0.80, 1.4 and 2.4 mm).
@@ -34,11 +35,16 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     // initial velocity spread from the dynamic pressure of the passing
     // air, then integrate with each diameter's own wind response.
     let spread_speed=sqrt(1.225/1000.0)*length(relative);
-    let origin=select(select(select(4.0,64.0,crown),128.0,contact),384.0,strike);
-    let kick=select((floor(code)-origin)*0.25,spread_speed,rim);
+    let family = select(select(4., 64., crown), 128., contact);
+    let origin = select(select(family, 384., strike), BOW_FAN, flung);
+    let kick = select((floor(code) - origin) * 0.25, spread_speed, rim);
     var lift=select(kick*(0.47+0.47*h.z),(floor(code)-320.0)*0.25+(2.0*h.z-1.0)*spread_speed,rim);
     var velocity=parcel.drift_cover_seed.xy+select(0.25,1.0,rim)*kick*radial;
-    if strike {
+    if flung {
+        // The hull already supplied the spread in its own frame.
+        velocity = parcel.drift_cover_seed.xy;
+        lift = kick * (0.68 + 0.32 * h.z);
+    } else if strike {
         // A grazing collision ejects water primarily along the receiving
         // surface. A steeper one opens a wider fan. Rotate the velocity,
         // keeping the speed of the incident water in the local frame.
@@ -63,7 +69,10 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     // fragmentation over one passage of the jet across the cavity.
     // Individual drops then inherit position and velocity continuously.
     let detach=bitcast<f32>(foam_settings.window.z)*(0.5+0.5*h.x);
-    let linked=select(0.0,min(seconds,detach),strike);
+    // A bow fan travels with the sheet for part of its ascent.
+    // Applying air drag at the hull would carry fine mist through it.
+    let separate = select(detach, (0.45 + 0.45 * h.x) * lift / 9.81, flung);
+    let linked = select(0., min(seconds, separate), strike || flung);
     let free=seconds-linked;
     let drag=exp(-free/tau);
     let travel=tau*(1.0-drag);
@@ -163,9 +172,9 @@ fn impact_vertex(parcel:SprayParcel,instance:u32,vertex:u32,age:f32,life:f32,emp
     return spray_fan(fan,vertex+6u,age-start,min(life-start,2.0*lift/9.81),empty);
 }
 
-// Six flight intervals between adjacent launch stations. The attached
-// sheet is the short, coherent part of the spray. The other lanes still
-// resolve independent drops in the wind. No new draw or buffer.
+// Six intervals between adjacent stations. Three follow the high
+// edge of the spray, three follow the lower part rolling out with the
+// bow. The other lanes still resolve independent drops in the wind.
 fn bow_sheet(parcel: SprayParcel, index: u32, vertex: u32, blank: SprayVertex) -> SprayVertex {
     let id = u32(parcel.drift_cover_seed.w - BOW_CODE);
     let lane = id % FAN_COUNT;
@@ -187,20 +196,32 @@ fn bow_sheet(parcel: SprayParcel, index: u32, vertex: u32, blank: SprayVertex) -
     let corner = array(vec2(0.,0.), vec2(1.,0.), vec2(0.,1.),
         vec2(0.,1.), vec2(1.,0.), vec2(1.,1.))[vertex % 6u];
     let span = (f32(at) + corner.x) / f32(BOW_STATIONS - 1u);
-    let t = (f32(vertex / 6u) + corner.y) / 6.;
-    let start = mix(anchor, bow_section(hull, lane + 2u).point, corner.x);
+    let low = vertex < 18u;
+    let t = array(0., 0.19, 0.41, 0.85)[(vertex / 6u) % 3u + u32(corner.y)];
+    let adjacent = bow_section(hull, lane + 2u);
+    let start = mix(anchor, adjacent.point, corner.x);
     let level = mix(parcel.origin_time.y, next.origin_time.y, corner.x);
     let velocity = mix(parcel.drift_cover_seed.xyz, next.drift_cover_seed.xyz, corner.x);
-    let lift = velocity.z;
+    var drift = velocity.xy;
+    var lift = velocity.z;
+    if low {
+        // Turn part of the upward head outwards. Tangential flow
+        // is unchanged and both arcs have the same squared speed.
+        let normal = mix(bow.normal, adjacent.normal, corner.x);
+        let outflow = dot(drift, normal);
+        let lateral = sqrt(outflow * outflow + 0.40 * lift * lift);
+        drift += normal * (lateral - outflow);
+        lift *= sqrt(0.60);
+    }
     let seconds = (2. * lift / 9.81) * t;
-    let xz = start + velocity.xy * seconds;
+    let xz = start + drift * seconds;
     let y = level + seconds * (lift - 4.905 * seconds);
     let p = vec3(xz.x, y, xz.y);
     // A connected triangle can cross the eye plane. Leave homogeneous
     // clipping to the rasterizer. Replacing just one vertex stretches it.
     let clip = view.view_proj * vec4(p, 1.);
-    let strength = smoothstep(0.15, 0.87, lift) * (1. - smoothstep(0.41, 1., t))
-        * smoothstep(0., 0.08, span);
+    let strength = smoothstep(0.15, 0.87, velocity.z) * (1. - smoothstep(0.36, 0.85, t))
+        * smoothstep(0., select(0.068, 0.14, low), span);
     let side = select(-1., 1., (lane & 1u) != 0u);
     let coord = side * span * hull.extent_rate.x;
     return SprayVertex(clip, vec2(coord, seconds), strength, p, 8.);
@@ -243,6 +264,9 @@ fn bow_sheet(parcel: SprayParcel, index: u32, vertex: u32, blank: SprayVertex) -
 }
 
 @fragment fn spray_fragment(input: SprayVertex) -> Output {
+    let world_dx = dpdx(input.world);
+    let world_dy = dpdy(input.world);
+    let local_span = fwidth(input.local);
     let dims = vec2<i32>(textureDimensions(spray_depth));
     let at = clamp(vec2<i32>(input.clip.xy), vec2(0), dims - 1);
     if input.clip.z < textureLoad(spray_depth, at, 0) - 0.000001 || water_at_lens(at) { discard; }
@@ -253,17 +277,28 @@ fn bow_sheet(parcel: SprayParcel, index: u32, vertex: u32, blank: SprayVertex) -
     let broken = mix(0.15, 1.0,
         foam_noise(input.local * vec2(4.5, 9.0) + 17.0 * input.seed));
     var cover = 0.76 * input.coverage * broken * silhouette * smoothstep(0.0, 0.17, along);
+    var attached = vec3(0.);
     if input.seed >= 8. {
         // Trace the fragments to their release time so the tears
         // sweep away from the hull as the connected film breaks up.
         let arc = vec2(input.local.x, foam_settings.hold.y - input.local.y);
-        let envelope = foam_noise(arc * vec2(5.1, 11.));
-        let small = foam_noise(arc * vec2(28., 25.) + 2. * envelope);
-        let fibre = foam_noise(arc * vec2(71., 54.) + 3. * small);
-        let edge = 1. - smoothstep(0.011, 0.216, input.local.y);
-        let density = smoothstep(0.42, 0.69, dot(vec3(envelope, small, fibre),
-            vec3(0.38, 0.31, 0.31)) + 0.21 * edge);
-        cover = input.coverage * (0.011 + 0.93 * density * density) * (0.33 + 0.67 * edge);
+        let footprint = max(local_span, vec2(0., water.crest_now.group.w));
+        let widths = vec3(dot(footprint, vec2(4.1, 6.3)),
+            dot(footprint, vec2(16.7, 11.7)), dot(footprint, vec2(49., 24.)));
+        let contrast = inverseSqrt(1. + widths * widths);
+        let envelope = (foam_noise(arc * vec2(4.1, 6.3)) - 0.5) * contrast.x;
+        let small = (foam_noise(arc * vec2(16.7, 11.7) + 1.4 * envelope) - 0.5) * contrast.y;
+        let fibre = (foam_noise(arc * vec2(49., 24.) + 1.1 * small) - 0.5) * contrast.z;
+        let breakup = dot(vec3(envelope, small, fibre), vec3(0.24, 0.34, 0.42));
+        let age = input.local.y - 0.17 * envelope;
+        let connected = 1. - smoothstep(0.23, 0.41, age - 0.15 * small);
+        let edge = 1. - smoothstep(0.055, 0.31, age);
+        let density = smoothstep(-0.074, 0.076, breakup + 0.10 * edge - 0.036);
+        attached = vec3(edge, small, fibre);
+        let full = input.coverage * connected * mix(0.61 * density * density, 0.51 + 0.48 * density, edge);
+        // Split optical depth evenly. Where the arcs coincide at
+        // their root the combined coverage is still the original fill.
+        cover = 1. - sqrt(max(0., 1. - full));
     } else if input.seed>=7.0 {
         let arc=input.local;
         let edge=foam_noise(arc*vec2(8.3,1.1)+fract(input.seed)*13.0);
@@ -305,7 +340,19 @@ fn bow_sheet(parcel: SprayParcel, index: u32, vertex: u32, blank: SprayVertex) -
         let phase=(1.0-g*g)/(t*sqrt(t));
         irradiance=diffuse+direct*mix(0.75,phase*0.25,0.62);
     }
-    let mist=vec3(0.89,0.93,0.96)*irradiance/3.14159265;
+    var mist=vec3(0.89,0.93,0.96)*irradiance/3.14159265;
+    if input.seed >= 8. && attached.x > 0. {
+        let v = normalize(view.camera_xyz_time.xyz - input.world);
+        let face = cross(world_dx, world_dy);
+        let sheet = face * inverseSqrt(max(1e-24, dot(face, face)));
+        let up = select(-sheet, sheet, sheet.y > 0.);
+        let n = normalize(up + vec3(attached.y, 0.32, attached.z));
+        let reflected = reflect(-v, n);
+        let sky = environment_sky_radiance(normalize(vec3(reflected.x, max(0.01, reflected.y), reflected.z)));
+        let foam = (environment_diffuse(n) + direct * max(0., dot(n, sun))) * froth(1.);
+        let film = mix(foam, sky, water_fresnel(abs(dot(n, v))));
+        mist = mix(mist, film, attached.x * 0.80);
+    }
     let uv = input.clip.xy * view_aux.viewport_inv_viewport.zw;
     let air = environment_aerial(input.world, uv);
     let lit = (mist * air.transmission + air.scatter) * environment_storage_scale();

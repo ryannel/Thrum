@@ -116,7 +116,7 @@ fn every_owned_hit_keeps_both_triangles_at_all_gauges() {
         let mut map = chart(varying, false);
         for diagonal in [false, true] {
             let mut geometry = Geometry::default();
-            geometry.grid([-4; 2], [100; 2], 0.5, 1., 0, diagonal);
+            geometry.grid([[-4; 2], [100; 2]], 0.5, 1., 0, diagonal, 0.0);
             let original = geometry.indices.clone();
             let vertices = geometry.vertices.clone();
             geometry.compact_chart(&map, 0, 0, 1.25);
@@ -171,7 +171,7 @@ fn uncertain_reach_and_joins_keep_the_rectangle() {
         (chart(true, true), 1, 0.),
     ] {
         let mut mesh = Geometry::default();
-        mesh.grid([0; 2], [96; 2], 0.5, 1., 0, false);
+        mesh.grid([[0; 2], [96; 2]], 0.5, 1., 0, false, 0.0);
         let indices = mesh.indices.clone();
         mesh.compact_chart(&map, id, 0, reach);
         assert_eq!(mesh.indices, indices);

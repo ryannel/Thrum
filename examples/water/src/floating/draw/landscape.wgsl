@@ -1,5 +1,5 @@
 // 64 signed millimetre readings at metre intervals along the reach.
-// The static mesh needs no per-vertex updates or previous transform.
+// Instanced plants use the same slots for root, orientation and bend.
 struct ShoreVertex {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -22,7 +22,8 @@ fn bank_level(table: array<vec4<u32>,8>, i: u32) -> f32 {
 }
 
 @vertex fn shore_vertex(input: ShoreVertex) -> FloatingFragment {
-    let world=vec4(shore_position(input.position,input.a,input.b,input.valid),1.0);
+    let bend=bitcast<vec4<f32>>(input.c);
+    let world=vec4(shore_position(input.position,input.a,input.b,bend.xy,input.valid),1.0);
     var out: FloatingFragment;
     out.position=view.view_proj*world;
     out.current_clip=view.unjittered_view_proj*world;
@@ -35,6 +36,14 @@ fn bank_level(table: array<vec4<u32>,8>, i: u32) -> f32 {
     if (input.valid&4u)!=0u {
         let turn=bitcast<vec4<f32>>(input.b);
         out.normal=shore_rotation(turn.xy,input.normal);
+        if (input.valid&8u)!=0u {
+            // Inverse transpose of the local bend, with the same derivative
+            // for the two sides of each section.
+            let d=bend.xy*input.position.y;
+            out.normal.y=(out.normal.y-dot(d,out.normal.xz))/(1.-0.5*dot(d,d));
+            let previous=shore_position(input.position,input.a,input.b,bend.zw,input.valid);
+            out.clip_delta=view.previous_view_proj*vec4(previous,1.)-out.current_clip;
+        }
         out.colour*=vec3(turn.z,1.,2.-turn.z)*turn.w;
         out.wet_line=-65504.;
         return out;

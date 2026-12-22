@@ -382,21 +382,35 @@ fn bow_cadence(f: &mut Fixture) {
     };
     // Inspect the submitted parcel tail by tag. Its offset depends on
     // both the shore profile and the crest particle budget.
-    let attached = |f: &Fixture| {
+    let parcels = |f: &Fixture, tags: std::ops::Range<f32>| {
         let (w, cells) = f.foam();
         let beyond = 4 * (w.side as usize).pow(2) + 2;
         cells[beyond..]
             .windows(2)
-            .filter(|pair| (512.0..544.0).contains(&pair[1][3]))
+            .filter(|pair| tags.contains(&pair[1][3]))
             .map(|pair| (pair[0], pair[1]))
             .collect::<Vec<_>>()
     };
+    let attached = |f: &Fixture| parcels(f, 512.0..544.0);
     // Clear the earlier jet before testing kinetic head in still water.
     f.timeline(3);
     f.draw(14);
     contacts.post_with_propellers(16, [(hull, Some(shaft))]);
     f.draw(16);
     bow_flux(f, hull);
+    // Free spray leaves the same cubic. Its velocity is stored in
+    // world space and its vertical speed in quarter metres per second.
+    let fans = parcels(f, 448.0..512.0);
+    assert!(fans.iter().any(|(_, v)| v[1] > 0.));
+    assert!(fans.iter().any(|(_, v)| v[1] < 0.));
+    for (p, [u, v, cover, tag]) in fans {
+        let x = p[0] / hull.extent[0];
+        let width = hull.extent[1] * (1. - x.powi(3));
+        assert!((p[2].abs() - width).abs() < 0.001, "fan origin {p:?}");
+        let rise = (tag.floor() - 448.) * 0.25;
+        let speed2 = (u - hull.velocity[0]).powi(2) + v * v + rise * rise;
+        assert!(speed2 <= 16.001 && rise > 0. && cover > 0., "fan {speed2}");
+    }
     let joined = attached(f);
     assert_eq!(joined.len(), 32);
     // Flat water at rest. The two sides kick outwards, meet at the
@@ -411,6 +425,22 @@ fn bow_cadence(f: &mut Fixture) {
     }
     assert!(joined[0].0[2].abs() < 1e-5 && joined[0].1[2] > 1.);
     assert!(joined[30].1[2].abs() < 1e-5);
+    // The high edge follows a travelling ripple. Compare the angle
+    // relative to the local normal on the cubic entry, leaving out the
+    // almost dry stations where the sheet is already transparent.
+    let angle = |index: usize| {
+        let [u, v, rise, _] = joined[index].1;
+        let x = 1. - (index / 2) as f32 / 15.;
+        let slope = 3. * hull.extent[1] / hull.extent[0] * x * x;
+        let normal = (u * slope + v.abs()) / slope.hypot(1.);
+        normal.atan2(rise)
+    };
+    for (i, (_, velocity)) in joined.iter().enumerate().skip(2) {
+        if velocity[2] > 0.2 {
+            let change = (angle(i) - angle(i - 2)).abs();
+            assert!(change < 0.2, "bow lane {i} kinks by {change} radians");
+        }
+    }
     contacts.post_with_propellers(17, [(hull, Some(shaft))]);
     f.draw(17);
     assert_eq!(attached(f), joined, "held film emitted new water");

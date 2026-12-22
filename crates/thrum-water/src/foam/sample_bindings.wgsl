@@ -36,15 +36,20 @@ struct FoamEndpoints {
 @group(3) @binding(9) var<storage, read> foam_stocks: FoamEndpoints;
 @group(3) @binding(10) var<uniform> foam_settings: FoamSettings;
 
-// The other spray tags end below 448. Higher codes identify pairs
-// of adjacent stations in a hull's own bank, never a free droplet.
+// Below 448 are crest, impact and ordinary contact parcels. A free
+// bow fan stores launch speed like a strike. The attached sheet uses
+// the higher range to identify adjacent stations in the hull bank.
+const BOW_FAN = 448.0;
 const BOW_CODE = 512.0;
 const BOW_STATIONS = 16u;
 const BOW_LIFE = 0.12;
 
 fn spray_life(seed: f32) -> f32 {
     if seed >= BOW_CODE {return BOW_LIFE;}
-    if seed >= 384.0 {return clamp(2.0*(floor(seed)-384.0)*0.25/9.81,0.12,1.08);}
+    if seed >= 384.0 {
+        let base = select(384., BOW_FAN, seed >= BOW_FAN);
+        return clamp(2. * (floor(seed) - base) * 0.25 / 9.81, 0.12, 1.08);
+    }
     if seed >= 256.0 {return 0.18;}
     if seed >= 192.0 {return 1.08;}
     if seed >= 128.0 {return clamp(2.0*(floor(seed)-128.0)*0.25/9.81,0.12,1.08);}

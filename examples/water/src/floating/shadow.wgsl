@@ -13,6 +13,6 @@
 
 @vertex fn shore_shadow_vertex(@location(0) position: vec3<f32>,
     @location(3) a:vec4<u32>, @location(4) b:vec4<u32>,
-    @location(11) flags:u32) -> @builtin(position) vec4<f32> {
-    return caster_view * vec4(shore_position(position,a,b,flags), 1.0);
+    @location(5) c:vec4<u32>, @location(11) flags:u32) -> @builtin(position) vec4<f32> {
+    return caster_view * vec4(shore_position(position,a,b,bitcast<vec2<f32>>(c.xy),flags), 1.0);
 }

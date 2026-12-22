@@ -1,6 +1,7 @@
-//! Static shore geometry. Uploaded at rebuild, shared by colour, sun and mirror.
+//! Shore geometry. Uploaded at rebuild, shared by colour, sun and mirror.
 mod groups;
 mod mesh;
+mod sedge;
 const SHORE_SHADER: &str = concat!(
     include_str!("shore_transform.wgsl"),
     include_str!("landscape.wgsl")
@@ -36,10 +37,10 @@ use wgpu::util::DeviceExt;
 #[derive(Clone, Copy, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 pub(super) struct ShorePose {
-    // The first instance holds bank elevations. Static stand
-    // instances use the first two lanes for placement and tint.
+    // The first instance holds bank elevations. Plant instances use
+    // three lanes for placement, tint and current/previous curvature.
     words: [u32; 32],
-    valid: u32, // bit 0 history, 1 long valley, 2 tree
+    valid: u32, // bit 0 history, 1 long valley, 2 plant, 3 sedge
 }
 
 struct Prepared {
@@ -51,6 +52,7 @@ struct Prepared {
     poses: wgpu::Buffer,
     queue: wgpu::Queue,
     records: Vec<ShorePose>,
+    sedge: sedge::Motion,
     groups: Vec<groups::Group>,
     main: Option<Matrix>,
     mirrors: Vec<Option<Matrix>>,
@@ -76,6 +78,7 @@ impl Shore {
 pub(crate) struct Landscape {
     shore: Option<Shore>,
     prepared: Option<Prepared>,
+    flow: Option<sedge::Flow>,
 }
 
 impl Landscape {
@@ -90,9 +93,18 @@ impl Landscape {
                     stones,
                 }),
                 prepared: None,
+                flow: None,
             },
             clearance,
         )
+    }
+
+    pub(crate) fn river_sedge(
+        &mut self,
+        map: Arc<Mutex<thrum_water_model::Map>>,
+        wind: glam::Vec2,
+    ) {
+        self.flow = Some(sedge::Flow { map, wind });
     }
 
     pub(crate) fn weather_clearance(site: Site, bed: &Bed) -> Clearance {
@@ -112,6 +124,7 @@ impl Landscape {
         Self {
             shore: None,
             prepared: None,
+            flow: None,
         }
     }
 
@@ -143,6 +156,9 @@ impl SceneContribution for Landscape {
             p.main = Some(frame.view_proj);
             let pose = Shore::pose(self.shore.as_ref(), !frame.history_reset);
             let valid = pose.valid & 1;
+            if let Some(flow) = &self.flow {
+                p.sedge.record(flow, frame, &mut p.records);
+            }
             if p.records[0].valid & 1 != valid {
                 // Invalidate all motion vectors on the same frame.
                 for record in &mut p.records[1..] {
@@ -151,15 +167,24 @@ impl SceneContribution for Landscape {
                 p.records[0] = pose;
                 p.queue
                     .write_buffer(&p.poses, 0, bytemuck::cast_slice(&p.records));
-            } else if p.records[0] != pose {
+            } else if p.records[0] != pose || !p.sedge.is_empty() {
                 p.records[0] = pose;
-                p.queue.write_buffer(&p.poses, 0, bytemuck::bytes_of(&pose));
+                p.queue.write_buffer(
+                    &p.poses,
+                    0,
+                    bytemuck::cast_slice(&p.records[..=p.sedge.len()]),
+                );
             }
             for g in &mut p.groups {
                 g.caster = frame
                     .sun_casters
                     .is_none_or(|volume| volume.overlaps(g.bounds));
             }
+        }
+    }
+    fn submitted(&mut self, history_advanced: bool) {
+        if history_advanced && let Some(p) = &mut self.prepared {
+            p.sedge.commit(&p.records);
         }
     }
     fn encode_secondary_upload(
@@ -254,6 +279,7 @@ impl SceneContribution for Landscape {
                 bytemuck::cast_slice(&records),
                 wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             ),
+            sedge: sedge::Motion::new(&records),
             records,
             queue: surface.queue.clone(),
             groups,

@@ -849,6 +849,9 @@ fn from_map(
         water.inspect_river(thrum_water::RiverInspection::Rectangle)?;
     }
     let air = glam::DVec2::from_angle(forcing.wind_direction) * forcing.wind_speed;
+    if site.river() {
+        landscape.river_sedge(Arc::clone(&map), air.as_vec2());
+    }
     let foam = water.enable_foam(air.as_vec2().to_array())?;
 
     // The wind passage is a fixed observation with no body contact.

@@ -207,6 +207,7 @@ fn mesh() -> RestMesh {
         Vertices::Indexed {
             first: 0,
             surf_diagonal: false,
+            lens_reach: 0.0,
         },
     );
     mesh

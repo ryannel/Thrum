@@ -16,6 +16,7 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
     let hit=source>=HULL_LIMIT;
     var stern=false;
     var sheet=false;
+    var bow_fan=false;
     if hit {
         let i=source-HULL_LIMIT;
         if i>=u32(foam_settings.hold.w) { return; }
@@ -51,10 +52,17 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         let axis=hull.location_axis.zw;
         let side=select(-1.0,1.0,(lane&1u)!=0u)*vec2(-axis.y,axis.x);
         let half_size=hull.extent_rate.xy;
-        let theta=0.135+0.87*seed;
+        stern=lane>=48u;
+        bow_fan = !sheet && !stern && hull.extent_rate.w > 0.;
+        var theta=0.135+0.87*seed;
+        if bow_fan {
+            // One free parcel per sector on each quarter. Its departure
+            // still varies within the sector, even on a steady course.
+            let sector = lane / 2u - BOW_STATIONS;
+            theta = 0.07 + 0.91 * (f32(sector) + seed) / 8.;
+        }
         let n=vec2(cos(theta),sin(theta));
         let origin=hull.location_axis.xy;
-        stern=lane>=48u;
         point=origin+axis*(n.x*half_size.x)+side*(n.y*half_size.y);
         normal=normalize(axis*(n.x*half_size.y)+side*(n.y*half_size.x));
         if sheet {
@@ -67,7 +75,7 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
                 let half_stern = select(half_size.y, hull.section.x, hull.section.x >= 0.);
                 point=origin-axis*half_size.x+side*(half_stern*seed);
                 normal=normalize(-axis+side*(0.24+seed));
-            } else if hull.section.x >= 0. {
+            } else if bow_fan || hull.section.x >= 0. {
                 let shape = hull_section(hull, n.x);
                 point = origin + axis*(n.x*half_size.x) + side*shape.x;
                 normal = normalize(axis*shape.y + side);
@@ -98,7 +106,7 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         foam_stocks.spray[slot]=SprayParcel(vec4(base,start),vec4(radius,kick,opacity,tag));
         return;
     }
-    if sheet {
+    if sheet || bow_fan {
         // Keep tangential through-flow in the moving frame. Only the
         // inward normal component can be redirected out and up. Scale
         // it down when the reported dissipation cannot process a stream
@@ -110,12 +118,19 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         let load = sqrt(min(1., hull.extent_rate.z / max(0.1, power)));
         let head = load * incoming;
         let tangent = incoming * normal - relative;
-        // Two travelling ripples in the direction of ejection, on
-        // gravity time at the beam scale. Rotation preserves energy.
-        let phase = now * sqrt(9.81 / hull.extent_rate.y);
-        let seed_angle = 6.2831853 * noise_hash(vec2(f32(lane), 43.));
-        let across = 0.23 + 0.15 * sin(2.2 * phase + seed_angle)
-            + 0.07 * sin(5.5 * phase - 2. * seed_angle);
+        var across: f32;
+        if sheet {
+            // Two ripples travel down the hull on gravity time at the
+            // beam scale. Adjacent stations see the same wave pass.
+            let phase = now * sqrt(9.81 / hull.extent_rate.y);
+            let side_phase = select(0., 1.65, (lane & 1u) != 0u);
+            let along = f32(lane / 2u) * hull.extent_rate.x / f32(BOW_STATIONS - 1u);
+            let ripple = along / hull.extent_rate.y;
+            across = 0.21 + 0.11 * sin(2.2 * phase - 4.1 * ripple + side_phase)
+                + 0.07 * sin(5.5 * phase - 7.4 * ripple - side_phase);
+        } else {
+            across = 0.44 + 0.41 * noise_hash(vec2(seed, f32(lane) + now));
+        }
         let run = tangent + normal * (head * across);
         let lift = head * sqrt(1. - across * across);
         // Only the intercepted stream feeds this sheet. Retain the
@@ -124,6 +139,16 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         // Adding the two speeds would manufacture the cross term.
         let carried = clamp(wave.velocity.y + wake.w, -lift, lift);
         let rise = sqrt(max(0., lift * lift + carried * abs(carried)));
+        if bow_fan {
+            // The fan leaves the moving frame. Round down the stored
+            // vertical speed so encoding cannot add kinetic energy.
+            opacity *= smoothstep(0.72, 3.15, head);
+            let bin = floor(4. * min(10., rise));
+            if bin < 1. || opacity < 0.01 {return;}
+            foam_stocks.spray[slot] = SprayParcel(vec4(point.x, level, point.y, start),
+                vec4(hull_velocity + run, opacity, BOW_FAN + bin + seed));
+            return;
+        }
         let id = f32(source * FAN_COUNT + lane);
         foam_stocks.spray[slot] = SprayParcel(vec4(point.x, level, point.y, start),
             vec4(run, rise, BOW_CODE + id));

@@ -1,5 +1,5 @@
-//! A small site-specific stand and banks of sedge. All shadow casters are
-//! static, with coarse sprays of needles away from the footpath.
+//! A small site-specific stand and banks of sedge. The views share the same
+//! casters, with coarse sprays of needles away from the footpath.
 use super::{Bed, Mesh, Seed, Site, Vec3, above, base, direction};
 
 impl Mesh {
@@ -143,6 +143,54 @@ impl Mesh {
         }
     }
 
+    pub(super) fn sedge(&mut self, seed: &mut Seed) {
+        let c = Vec3::new(0.113, 0.186, -0.042)
+            .lerp(Vec3::new(0.31, 0.244, -0.092), seed.next().powi(3))
+            * seed.between(0.68, 1.14);
+        for _ in 0..10 {
+            let out = seed.radial();
+            let side = Vec3::Y.cross(out);
+            let base = out * seed.between(0.04, 0.28);
+            let h = seed.between(0.55, 1.35);
+            let tilt = seed.between(0.17, 0.91);
+            let blade = c * seed.between(0.73, 1.37);
+            let width = seed.between(0.014, 0.039) * h;
+            let twist = seed.between(-0.88, 0.88);
+            // Each blade starts almost upright. Integrate the inclination
+            // along the leaf so the outer leaves arc back towards the bank.
+            let parts = 6;
+            let mut centre = base;
+            let mut a = 0;
+            for k in 0..=parts {
+                let t = k as f32 / parts as f32;
+                let angle = |s: f32| tilt * (0.18 + s * (0.8 + s * 1.23));
+                if k > 0 {
+                    let (u, v) = angle(t - 0.5 / parts as f32).sin_cos();
+                    centre += (Vec3::Y * v + out * u) * (h / parts as f32);
+                }
+                let (u, v) = angle(t).sin_cos();
+                let radial = Vec3::Y * u - out * v;
+                let (s, c) = (twist * t).sin_cos();
+                let n = radial * c - side * s;
+                let across = side * c + radial * s;
+                let colour = blade * (0.29 + t * (1.66 - t * 0.48));
+                if k == parts {
+                    let tip = self.point(centre, n, colour);
+                    self.indices.extend([a, a + 1, tip]);
+                } else {
+                    let cross = across * width * (1.0 - t * t);
+                    let fold = across * (0.32 - 0.18 * t);
+                    let b = self.point(centre - cross, (n - fold).normalize(), colour);
+                    self.point(centre + cross, (n + fold).normalize(), colour);
+                    if k > 0 {
+                        self.quad(a, a + 1, b + 1, b);
+                    }
+                    a = b;
+                }
+            }
+        }
+    }
+
     fn reed(&mut self, seed: &mut Seed, p: Vec3, size: f32) {
         let c = Vec3::new(0.113, 0.186, -0.042)
             .lerp(Vec3::new(0.31, 0.244, -0.092), seed.next().powi(3))
@@ -248,8 +296,8 @@ impl Mesh {
                     }
                 }
             }
-            self.trees
-                .push(super::stand::Tree::new(p, tall, &mut growth, fine));
+            self.plants
+                .push(super::stand::Plant::pine(p, tall, &mut growth, fine));
         }
         for _ in 0..2650 {
             let z = if matches!(site, Site::Valley(_)) {
@@ -281,7 +329,18 @@ impl Mesh {
             for _ in 0..3 {
                 let q = p + seed.radial() * (0.31 * seed.next());
                 if let Some(q) = base(bed, q.x, q.z) {
-                    self.reed(&mut seed, q, r);
+                    if site.river() {
+                        // Preserve the bank survey as leaf detail changes.
+                        // Each reed used two colour draws and six per blade.
+                        let mut tuft = Seed(seed.0);
+                        for _ in 0..(2 + 6 * 10) {
+                            seed.next();
+                        }
+                        self.plants
+                            .push(super::stand::Plant::sedge(q, r, &mut tuft));
+                    } else {
+                        self.reed(&mut seed, q, r);
+                    }
                 }
             }
         }

@@ -1,3 +1,5 @@
+fn river_meniscus(_point: vec2<f32>) -> bool { return false; }
+
 fn lens_river_data(_a: VertexOut, _b: VertexOut, _c: VertexOut) -> vec4<f32> {
     return vec4(0.0);
 }
