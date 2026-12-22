@@ -232,12 +232,13 @@ fn assert_dev_dep_reach(graph: &Graph) {
     }
 
     // A coarse bound on top of the named exclusions below: each kit example built on `thrum`
-    // is a true dependant of thrum-render and adds one (40 with RENDER-2D WP14's night street,
-    // of 68 packages). The exclusions carry the narrowing; this catches a selection gone whole.
+    // and each crate whose tests use `thrum-test-support` is a dependant of thrum-render and
+    // adds one (45 with LIGHT-BAKING WP1's thrum-lightbake). The exclusions carry the narrowing;
+    // this catches a selection gone whole.
     let render_pkgs = rust_packages("crates/thrum-render/src/atmosphere/model.rs");
     assert!(
-        render_pkgs.len() < 45,
-        "thrum-render should select fewer than 45 packages, got {}: {render_pkgs:?}",
+        render_pkgs.len() < 50,
+        "thrum-render should select fewer than 50 packages, got {}: {render_pkgs:?}",
         render_pkgs.len()
     );
     for excluded in [
