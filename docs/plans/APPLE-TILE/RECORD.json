@@ -4,25 +4,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/APPLE-TILE/design-review.md",
-    "commit": "ab84bcd022012ee851f410d67ea80bb2d33ac77c",
-    "hash": "4ce1582c6c8f94b1ebe32a4e5cb93bbb6f7490eb1ebd95cf27f14a5f5978ec67",
+    "commit": "d22bcdb81eccacf4bd0e85cff9fbcd8705d59a90",
+    "hash": "3b3b354dfe3e6345c138ebb5be49f73ea28a80998dbade21b06744e36f7c1781",
     "by": "review",
-    "host": "antigravity",
-    "model": "claude-opus-5-5",
-    "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "host": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.179.0",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 692222,
-      "output": 12714,
+      "input": 77923,
+      "cached": 1092750,
+      "output": 5354,
       "turns": 1
     },
-    "at": "2026-12-20T20:49:26Z",
-    "items_owed": [
-      "WP21"
-    ]
+    "at": "2026-12-22T23:41:00Z"
   },
   "work_packages": {
     "WP0": {
@@ -1842,6 +1842,29 @@
       "at": "2026-12-20T17:16:02Z",
       "items_owed": [
         "WP20"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/APPLE-TILE/design-review.md",
+      "commit": "ab84bcd022012ee851f410d67ea80bb2d33ac77c",
+      "hash": "4ce1582c6c8f94b1ebe32a4e5cb93bbb6f7490eb1ebd95cf27f14a5f5978ec67",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 692222,
+        "output": 12714,
+        "turns": 1
+      },
+      "at": "2026-12-20T20:49:26Z",
+      "items_owed": [
+        "WP21"
       ]
     }
   ]
