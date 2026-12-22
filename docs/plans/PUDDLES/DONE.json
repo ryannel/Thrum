@@ -959,6 +959,7 @@
           "check": "rg -q 'mod slanted_weather;' crates/thrum-rain-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-rain-model --test it -E 'test(/^slanted_weather::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-rain-model/",
+            "crates/thrum-water-model/",
             "crates/thrum-cloud-model/"
           ],
           "target": "mac-metal",
@@ -967,11 +968,13 @@
         },
         {
           "id": "WP10.2",
-          "statement": "Rulings 9 and 10 hold on Metal. Across 4,096 scattered points spanning an open-sided roof, a vertical wall, windward and leeward slopes and spatial front tiles, GPU `wetness_field` pore fill and surface water agree with `thrum-rain-model` at a stated tolerance that vertical-only shelter and spatially uniform stores both miss. `RainBands` birth rates and moments follow the spatial, slanted-shelter rain gain on puddles and the lake. When `PUDDLES` shelter/impacts and `CLOUDS`'s front run together, one open-air streak pass draws slanted rain and cuts off under roofs and behind leeward walls; setting the rain impacts quality knob to `Off` records no splash pass and leaves every C09 store and water-query answer identical. The forward stage and `wet_film` add zero sampled texture bindings beyond `wetness_field`. Guard: extends existing Metal cases in `wetness_gpu`, `rain_bands_gpu` and `rain_capabilities_gpu` without adding a device-test function; only a device compiles and runs the shaders.",
-          "check": "rg -q 'slanted_shelter_wetness' crates/thrum-water/tests/wetness_gpu.rs && rg -q 'spatial_slanted_rain_bands' examples/water/tests/rain_bands_gpu.rs && rg -q 'rain_impacts_quality' examples/water/tests/rain_capabilities_gpu.rs && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p thrum-water --test wetness_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_bands_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_capabilities_gpu",
-          "ask": "Each needs a yes. 1. Do open-air streaks, surface splashes, spatial ground wetness and water rain bands all read the same committed tick precipitation and 2.5D slanted shelter, with one active streak pass when `CLOUDS` and `PUDDLES` run together? 2. Did the forward stage and `wet_film` add zero sampled texture bindings beyond `wetness_field`, and was zero new `device` test function added to the workspace? 3. Does changing the rain impacts quality knob between `Off` and `Ultra` leave every C09 store and water-query answer identical?",
+          "statement": "Rulings 9 and 10 hold on CPU layout admission and on Metal. Across 4,096 scattered points spanning an open-sided roof, a vertical wall, windward and leeward slopes and spatial front tiles, GPU `wetness_field` pore fill and surface water agree with `thrum-rain-model` at a stated tolerance that vertical-only shelter and spatially uniform stores both miss. `RainBands` birth rates and moments follow the spatial, slanted-shelter rain gain on puddles and the lake. When `PUDDLES` shelter/impacts and `CLOUDS`'s front run together, one open-air streak pass draws slanted rain and cuts off under roofs and behind leeward walls; setting the rain impacts quality knob to `Off` records no splash pass and leaves every C09 store and water-query answer identical. Connected `CLOUDS` + `PUDDLES` scenes fit `DeviceProfile::Portable`'s `16`-sampled-texture, `12`-uniform and `8`-storage (`<= 20` total) per-stage limits across forward (`0` added sampled textures beyond `wetness_field`, omitting the forward `Ground` band via `CloudVariant::without_ground()` when `has_ground_band` would push `17 > 16`, and lending `ChartBindings::Storage` under uniform pressure), `water surface` (with and without `foam` whitewater and `lens_buffers`, adding zero separate fragment buffer for `RainSurface`) and `standing film` (applying `portable::draw_shader` to both gather and `ShaderOptics::Film` paths on its own `standing film field` bind group even with `foam`). Guard: CPU Portable binding checks in `thrum-water` and `thrum-render`, plus extended Metal cases in `wetness_gpu`, `rain_bands_gpu` and `rain_capabilities_gpu` without adding a device-test function; only a device compiles and runs the live shaders.",
+          "check": "cargo nextest run --locked --offline -p thrum-water --lib -E 'test(/prepare::portable::tests::/)' --no-tests=fail && rg -q 'slanted_shelter_wetness' crates/thrum-water/tests/wetness_gpu.rs && rg -q 'spatial_slanted_rain_bands' examples/water/tests/rain_bands_gpu.rs && rg -q 'rain_impacts_quality' examples/water/tests/rain_capabilities_gpu.rs && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p thrum-water --test wetness_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_bands_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_capabilities_gpu",
+          "ask": "Each needs a yes. 1. Do open-air streaks, surface splashes, spatial ground wetness and water rain bands all read the same committed tick precipitation and 2.5D slanted shelter, with one active streak pass when `CLOUDS` and `PUDDLES` run together? 2. Do connected `CLOUDS` + `PUDDLES` forward (with `Ground`-band fallback), `water surface` (including `foam` whitewater and `lens_buffers.is_none()`) and `standing film` (`ShaderOptics::Film` included) all fit Portable's `16`-texture and `12`-uniform / `8`-storage (`<= 20` total) stage budgets with zero added sampled textures beyond `wetness_field` and zero new `device` test functions in the workspace? 3. Does changing the rain impacts quality knob between `Off` and `Ultra` leave every C09 store and water-query answer identical?",
           "reads": [
             "crates/thrum-rain-model/",
+            "crates/thrum-water-model/",
+            "crates/thrum-sea/",
             "crates/thrum-cloud-model/",
             "crates/thrum-clouds/",
             "crates/thrum-water/",
@@ -1003,6 +1006,8 @@
           "inspect": "Watch the Chrome T2 `realtime` walk at 1x normal speed first, then inspect the `fixed` stills beside Mac Metal's. 1. Seen whole, does the Chrome walk read as the same wind-driven shower at shipped high-end game quality? 2. Do slanted streaks, windward blow-in, leeward dry shadow, world-anchored surface splashes, progressive ground wetting and lake/puddle rings agree in place and timing as on Metal, with no WebGPU binding error, grid repeat or camera-locked particle swim?",
           "reads": [
             "crates/thrum-rain-model/",
+            "crates/thrum-water-model/",
+            "crates/thrum-sea/",
             "crates/thrum-cloud-model/",
             "crates/thrum-clouds/",
             "crates/thrum-water/",
@@ -1061,6 +1066,10 @@
           "ask": "Each needs a yes. 1. Do custom launch draws and cooked entity draws read the same `MovingReceiver` slice packed in `wetness_field` with zero added sampled texture bindings? 2. Are deck impact splashes anchored in the craft's local frame so they ride with the moving deck rather than swimming backward in world space? 3. Were all open `WATERS` and `RIVERS` work packages and items left untouched, and zero new `device` test function added?",
           "reads": [
             "crates/thrum-rain-model/",
+            "crates/thrum-water-model/",
+            "crates/thrum-sea/",
+            "crates/thrum-cloud-model/",
+            "crates/thrum-clouds/",
             "crates/thrum-water/",
             "crates/thrum-render/",
             "examples/water/"
@@ -1089,6 +1098,10 @@
           "inspect": "Watch the Chrome T2 `realtime` boat passage at 1x normal speed first, then compare the `fixed` stills beside Mac Metal's. 1. Seen whole, does the Chrome boat passage read at the same shipped high-end game quality? 2. Do deck darkening, caulk sheen, turning cabin lee, deck-locked splashes and lake rain impacts agree with Metal without binding errors or swimming?",
           "reads": [
             "crates/thrum-rain-model/",
+            "crates/thrum-water-model/",
+            "crates/thrum-sea/",
+            "crates/thrum-cloud-model/",
+            "crates/thrum-clouds/",
             "crates/thrum-water/",
             "crates/thrum-render/",
             "examples/water/",
@@ -1226,6 +1239,8 @@
           "ask": "Each needs a yes. 1. Do falling drip glints, ground splashes and pool drip rings all read the same committed `q_drip` history from `thrum-rain-model`, keeping `PARTICLES` WP1 untouched on its hold? 2. Were static cooked crown and roof triangles used without editing `VEGETATION` WP5 or `COOKED-DRAW` WP6? 3. Were zero sampled texture bindings and zero new `device` test functions added?",
           "reads": [
             "crates/thrum-rain-model/",
+            "crates/thrum-water-model/",
+            "crates/thrum-sea/",
             "crates/thrum-water/",
             "examples/water/"
           ],
@@ -1253,6 +1268,8 @@
           "inspect": "Watch the Chrome T2 `realtime` post-shower walk at 1x normal speed first, then compare the `fixed` stills beside Mac Metal's. 1. Seen whole, does the Chrome clearing-shower drip sequence read at the same shipped high-end game quality? 2. Do open-air cessation, lingering falling crown/eave drips, sparse pool rings and persistent drip-zone wetness agree with Metal?",
           "reads": [
             "crates/thrum-rain-model/",
+            "crates/thrum-water-model/",
+            "crates/thrum-sea/",
             "crates/thrum-water/",
             "examples/water/",
             "scripts/check_water_browser.mjs"
@@ -1305,7 +1322,7 @@
           "id": "WP14.2",
           "statement": "Ruling 13 holds on Metal. Reading tile-binned `FootfallRecord`s from `wetness_field` with zero added sampled texture bindings darkens and lowers roughness along left/right prints on dry stone and wood in decreasing pace order, displaces thin film in `wet_film` on filmed paving, shades soft-soil tread relief on earth, converges to ambient pixel values when rain saturates the surface, and dries sheen-first and darkness-last. Guard: extends existing Metal binaries `wet_look_gpu` and `standing_film_gpu` without adding a device-test function; only a device shades the forward surface and film.",
           "check": "rg -q 'wet_footfall_trail' examples/water/tests/wet_look_gpu.rs && rg -q 'wet_footfall_squeegee' examples/water/tests/standing_film_gpu.rs && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --test wet_look_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --test standing_film_gpu",
-          "ask": "Each needs a yes. 1. Do each footfall's `Store` and the ambient surface around it advance under the same `step_store` law so rain wash-out and sheen-first drying emerge without separate ad-hoc timers? 2. Are footfalls packed and tile-binned inside `wetness_field` with zero added sampled texture bindings and bounded per-fragment reads? 3. Were zero new `device` test functions added, and is `E1.rain` in `docs/design/maturity.json` updated in place by the five rules?",
+          "ask": "Each needs a yes. 1. Do each footfall's `Store` and the ambient surface around it advance under the same `step_store` law so rain wash-out and sheen-first drying emerge without separate ad-hoc timers? 2. Are footfalls packed and tile-binned inside `wetness_field` with zero added sampled texture bindings and bounded per-fragment reads? 3. Were zero new `device` test functions added, and is capability row `rain_and_puddles` (`responsibility: \"E1.rain\"` in `docs/design/maturity.json`) updated in place by the five rules, recording `rests_on` / `waits_on` only for the `DONE.json` work packages actually Done or still open at that commit?",
           "reads": [
             "crates/thrum-rain-model/",
             "crates/thrum-water/",

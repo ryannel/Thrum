@@ -50,7 +50,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP10 Walk from shelter into wind-driven rain: slanted streaks, splashes, rings and darkening ground agree with the passing front, on the Mac and in Chrome
 
-Built by the owner's visual battery Codex session, not by orchestrate's builders; held by the lead for that session. Foundation link between `CLOUDS`'s `FrontFrame` (and authored rain), 2.5D slanted shelter, spatial ground tiles and unified streaks, splashes and water rings. Pack into `wetness_field` with zero added sampled textures, extend `wetness_gpu`, `rain_bands_gpu` and `rain_capabilities_gpu` without adding a `device` test function, and leave `PARTICLES` WP1, `WATERS`, `RIVERS` and running modules untouched.
+Built by the owner's visual battery Codex session, not by orchestrate's builders; held by the lead for that session. Foundation link between `CLOUDS`'s `FrontFrame` (and authored rain), 2.5D slanted shelter, spatial ground tiles and unified streaks, splashes and water rings. Pack into `wetness_field` with zero added sampled textures, fit connected `CLOUDS` + `PUDDLES` forward, water-surface and standing-film bindings inside Chrome WebGPU's `16`-texture and `12`-uniform / `8`-storage ceiling (ruling 10), extend `wetness_gpu`, `rain_bands_gpu` and `rain_capabilities_gpu` without adding a `device` test function, and leave `PARTICLES` WP1, `WATERS`, `RIVERS` and running modules untouched.
 
 ## WP11 On a moving boat, wind-driven rain wets the deck, leaves a lee behind the cabin that shifts through a turn, and splashes and rings the lake, on the Mac and in Chrome
 

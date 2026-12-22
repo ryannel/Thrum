@@ -847,15 +847,29 @@ gives the reasons.
    shelter and impacts run in a front scene, one open-air streak pass draws slanted rain and cuts off under
    2.5D world and moving-receiver shelters without duplicating `CLOUDS`'s unsheltered `shower` streaks inside
    roofs or boat cabins. `CLOUDS`'s approved design and open items are unchanged.
-10. **Single-texture packing, spatial rain bands and stateless splashes** (`PUDDLES` WP10; `thrum-water`,
-    `thrum-render`, `thrum-asset-gpu`). To stay inside Chrome WebGPU's 16-sampled-textures-per-stage ceiling,
-    2.5D shelter intervals, spatial wetness tiles, overland runoff vectors, moving-receiver transforms/slices
-    and tile-binned wet footfalls all pack into addressed rows of the existing `RGBA32Float` `wetness_field`
-    data texture (`textureLoad`), adding zero new sampled texture bindings to the forward shader or `wet_film`.
-    `RainBands` accepts spatial and slanted-shelter gain (recording prescribed-lake and sea receipts in C09's
-    `external-reservoir` account), and a stateless `after_opaque` pass draws world- or receiver-anchored
-    surface drop splashes and falling drips lit by `ATMOSPHERE` and thinned by a quality knob (`Off` to
-    `Ultra`) without `PARTICLES` WP1.
+10. **Single-texture packing, Portable binding fit, spatial rain bands and stateless splashes** (`PUDDLES`
+    WP10; `thrum-water`, `thrum-render`, `thrum-asset-gpu`). To stay inside Chrome WebGPU's (`DeviceProfile::Portable`)
+    `16`-sampled-texture, `12`-uniform-buffer and `8`-storage-buffer (`20` total buffers) per-stage ceilings
+    when `CLOUDS` and `PUDDLES` prepare together: (a) 2.5D shelter intervals, spatial wetness tiles, overland
+    runoff vectors, moving-receiver transforms/slices and tile-binned wet footfalls pack into addressed rows of
+    the existing `RGBA32Float` `wetness_field` data texture (`textureLoad`), adding zero new sampled texture
+    bindings to the forward shader or `wet_film`; (b) forward preparation (`16/16` sampled textures with front
+    `sun_optical_depth`, `wetness_field`, `sun_path` caustics and `ScreenSpace` AO when `has_ground_band ==
+    false`) omits the forward `Ground` band via `CloudVariant::without_ground()` whenever binding `has_ground_band`
+    would exceed `limits.max_sampled_textures_per_shader_stage` (matching `environment_products_for_receiver`,
+    while keeping `Ground` band bound on Metal and prepared for the view volume and exposure), and lends
+    `ChartBindings::Storage` when Portable uniform pressure requires it; and (c) `thrum-water` extends
+    `portable::fit_receiver` and `portable::draw_shader` across `rain`, `standing_film` (including the
+    non-gather `ShaderOptics::Film` path) and `lens_buffers.is_none()` (alongside `EnvironmentProducts` lending
+    `ChartBindings::Storage` under uniform pressure), folds `RainSurface` into `Rain::canopy` rows or an
+    existing water buffer so `rain` adds zero separate fragment buffers (keeping worst-case connected
+    `CLOUDS` + `hollows` + `rain` + `interaction` + `foam` + `lens_history` + `scene_mirror` within `<= 20`
+    total fragment buffers: `<= 12` uniforms and `<= 8` storage), and keeps `standing film` on its dedicated
+    `standing film field` bind group even when `foam` whitewater is active so `WET_GROUND_BINDING` stays out of
+    `water field`. `RainBands` accepts spatial and slanted-shelter gain (recording prescribed-lake and sea
+    receipts in C09's `external-reservoir` account), and a stateless `after_opaque` pass draws world- or
+    receiver-anchored surface drop splashes and falling drips lit by `ATMOSPHERE` and thinned by a quality knob
+    (`Off` to `Ultra`) without `PARTICLES` WP1.
 11. **Moving rigid receivers and boat decks** (`PUDDLES` WP11; `thrum-rain-model`, `thrum-water`,
     `thrum-render` and `examples/water`). A moving rigid craft steps a body-local 2.5D shelter grid and
     deck wetness slice on the world tick using relative drop velocity `v_rel = v_drop - v_body_at(q)`, shades

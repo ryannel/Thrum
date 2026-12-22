@@ -39,7 +39,7 @@ receptive surface that change as the surface wets or dries, reviewed on `mac-met
 | A teaching demo, often in Chrome: a shower over a yard, puddles that grow and join, rings from the rain, the ground drying afterward | Rain water that looks right, with only the parts the demo shows | Mechanisms with an oracle; every part optional, at no cost when left out |
 | A game and the connected visual battery: walks from shelter through wind-driven showers, down running slopes, under dripping trees and aboard moving boats | Wet ground, runoff, drips, puddles, deck wetting and wet footfalls that agree in space and time across machines and camera moves | Spatial and body-local surface water stepped on the CPU tick; stateless streaks, splashes and advected runoff evaluated at display time |
 | `WATERS` and `CLOUDS` | One precipitation handoff from the committed weather field to shelter, open water, ground and moving craft | `FrontFrame` and uniform rain share one C09 flux and drop-velocity sample; puddles, rings and films reuse `WATERS`' map, layers and optics |
-| The forward pass | Spatial wetness, runoff sheen, deck wetting and footfalls inside Chrome's 16-texture portable limit | One `wetness_field` data texture packing shelter intervals, spatial tiles, runoff, moving slices and binned footfalls with zero added texture bindings |
+| The forward and water passes | Spatial wetness, runoff sheen, deck wetting, footfalls and front-lit water inside Chrome's 16-texture and 12-uniform / 8-storage portable limits | One `wetness_field` data texture with zero added texture bindings, forward `Ground`-band fallback when `17 > 16`, and portable uniform/storage fitting across `water surface` and `standing film` |
 
 **Commissioned:** the uniform rain a game sets (`WP1`–`WP9`) and spatial wind-driven rain from `CLOUDS`'s
 convective front (`WP10`); vertical and wind-slanted 2.5D shelter from roofs, overhangs, walls and crowns
@@ -646,14 +646,52 @@ A walker carries deterministic left- and right-foot **sole moisture stores** `w_
   dark porous mark last, while soft-soil tread impressions hold a brief glint in their deeper micro-relief
   before lifting. Records whose contrast against ambient falls below threshold retire automatically.
 
-### Single-texture GPU packing inside Chrome's 16-texture limit
+### Single-texture GPU packing and Chrome WebGPU binding fit
 
-`PUDDLES` WP5 proved that the forward surface stage and `wet_film` run at Chrome WebGPU's portable 16-sampled-
-textures-per-stage ceiling alongside `TERRAIN`, `WATERS` caustics and `CLOUDS` ground bands. Therefore `WP10`
-to `WP14` add **zero** new sampled texture bindings to the forward shader or `wet_film`: the 2.5D shelter
-intervals, spatial wetness tiles, overland runoff vectors, moving-receiver transforms/slices and tile-binned
-active footfall records are all packed into addressed sections of the existing `RGBA32Float` `wetness_field`
-data texture (`textureLoad`), growing only its row count within validated device texture dimensions.
+Chrome WebGPU (`DeviceProfile::Portable`) enforces `16` sampled textures, `12` uniform buffers and `8` storage
+buffers (`20` total buffers) per shader stage across all bind groups. Earlier `PUDDLES` scenes (`WP3`–`WP9`)
+prepared with `clouds = None`; connecting `CLOUDS` front lighting (`sun_optical_depth` + sky-overlay
+`ChartBindings`) with `PUDDLES` water, `rain` and `standing_film` hits both stage ceilings unless both passes
+fit Portable explicitly ([ruling 10](../ARCHITECTURE.md#seam-rulings-for-puddles)):
+
+- **Forward stage (`16/16` sampled textures and `<= 12` uniforms / `<= 8` storage buffers).** With front
+  `sun_optical_depth`, `wetness_field`, `WATERS` `sun_path` caustics and default `ScreenSpace` AO, the forward
+  fragment stage binds `9 (atmosphere_lit) + 2 (shadows) + 1 (sun_optical_depth) + 1 (wetness_field) +
+  2 (sun_path caustics) + 1 (ScreenSpace AO) = 16 / 16` sampled textures when no `CLOUDS` `Ground` mist band is
+  attached (`has_ground_band == false`). Therefore `WP10` to `WP14` add **zero** new sampled texture bindings
+  to the forward shader or `wet_film`: 2.5D shelter intervals, spatial wetness tiles, overland runoff vectors,
+  moving-receiver transforms/slices and tile-binned active footfall records all pack into addressed rows of the
+  existing `RGBA32Float` `wetness_field` data texture (`textureLoad`), growing only its row count within
+  validated device texture dimensions. When a scene also attaches `CLOUDS`'s `Ground` mist band
+  (`has_ground_band == true`, which would push the forward stage to `17 > 16` on Portable), forward preparation
+  in `thrum-render` degrades the forward light group's `CloudVariant` via `CloudVariant::without_ground()`
+  whenever binding the `Ground` band would exceed `limits.max_sampled_textures_per_shader_stage` — matching
+  `environment_products_for_receiver` so Portable forward surfaces sample the 2D `sun_optical_depth` field at
+  `16 / 16` while Metal keeps the `Ground` band bound and `CloudPrepared` still prepares it for the view volume
+  and exposure. Under Portable's `12`-uniform ceiling, when cloud-lit sky-overlay `ChartBindings` and cooked
+  rigid/foliage material uniforms (`+1` to `+2`) would otherwise exceed `12` fragment uniforms, the light group
+  lends `chart_lighting` and `reflection_tags` as `ChartBindings::Storage` (using the `STORAGE` usage those
+  GPU-written buffers already carry, just as `Ground` weather already does).
+- **`water surface` and `standing film` (`<= 12` uniforms, `<= 8` storage buffers, `<= 20` total, `<= 16`
+  sampled textures).** Connecting `CLOUDS` (`Front` + `sun_optical_depth` + sky-overlay `ChartBindings`) brings
+  `view` (`3`) + `EnvironmentProducts` (`7`) to `10` fragment buffers before `thrum-water` binds Group 3, so
+  adding `water`, `map`, `optics`, `interaction` and optional `foam` reaches `13–15 > 12` fragment uniforms
+  (and `21 > 20` total fragment buffers when `hollows`, `rain`, `interaction`, `foam`, `lens_history` and
+  `scene_mirror` all bind together). Under ruling 10 (`WP10`), `thrum-water` fits every connected `CLOUDS` +
+  `PUDDLES` water and film configuration on Portable:
+  1. `portable::fit_receiver` and `portable::draw_shader` extend across `rain`, `standing_film` and
+     `lens_buffers.is_none()` (applying `portable::draw_shader` to both the gather surface/film source and the
+     non-gather `ShaderOptics::Film` path so `standing film field` matches any repacked `water`, `map`,
+     `optics`, `interaction` or `foam` storage bindings, alongside `EnvironmentProducts` lending
+     `ChartBindings::Storage` when receiver uniform pressure requires it);
+  2. `RainSurface`'s small settings record (`5 × vec4`) packs into `Rain::canopy` data-texture rows or an
+     existing water buffer so `rain` adds **zero** separate fragment buffers, keeping worst-case connected
+     `CLOUDS` + `hollows` + `rain` + `interaction` + `foam` + `lens_history` + `scene_mirror` within `<= 20`
+     total fragment buffers (`<= 12` uniforms and `<= 8` storage); and
+  3. `standing film` keeps its dedicated `standing film field` bind group (`film_resources`, including the
+     shore/foam bindings `film` reads when `shore` is active) even when `foam` whitewater is enabled, keeping
+     `WET_GROUND_BINDING` (`wetness_field`) out of `water field` and surface-only textures out of `standing
+     film field`.
 
 ### Rain rings
 
@@ -869,8 +907,12 @@ What that delivers, from part 7, from 0.3 m, 1.7 m and 15 m up:
   2.5D shelter intervals; the mirror's band tolerance.
 - **Limits are inputs.** The labels, the fine bed and the `wetness_field` table are textures, the levels and
   the stores small tables, and the rain bands layers of the cascades' arrays, all counted against the
-  capability record at preparation. The forward stage keeps its single `wetness_field` texture binding, adding
-  zero new sampled textures across `WP10` to `WP14`.
+  capability record at preparation. Across `WP10` to `WP14` the forward stage keeps its single `wetness_field`
+  texture binding (`0` added sampled textures, `16/16` with front `sun_optical_depth`, `sun_path` caustics and
+  `ScreenSpace` AO, omitting the forward `Ground` band via `CloudVariant::without_ground()` when `has_ground_band`
+  would exceed the device's per-stage sampled-texture limit), while `water surface` and `standing film` stay
+  within Portable's `16` sampled textures, `12` uniform buffers and `8` storage buffers (`<= 20` total fragment
+  buffers) under ruling 10.
 - **Knobs**, in `EFFECT-GRAPH`'s list with a declared invalidation: the rain bands' cadence, and the **rain
   impacts quality** knob (`Off`, `Low`, `Medium`, `High`, `Ultra`) scaling open-air streak density, surface
   splash density/reach and visible falling drip budgets. Neither changes any C09 store or query answer.
@@ -907,7 +949,7 @@ What that delivers, from part 7, from 0.3 m, 1.7 m and 15 m up:
 
 | State | Owner |
 |---|---|
-| The tree of hollows and its preparation, the fill step and kinematic overland routing (`WP12`), the 2.5D slanted shelter grid, canopy/eave interception reservoirs (`WP13`) and exposure, the ground's uniform and spatial tile stores, moving-receiver local slices (`WP11`), walker sole moisture and evolving wet footfalls (`WP14`), the wetness function, the ring response and its tables, the rain state | `thrum-rain-model` (this module), on `thrum-water-model`, no GPU dependency |
+| The tree of hollows and its preparation, the fill step and kinematic overland routing (`WP12`), the 2.5D slanted shelter grid, canopy/eave interception reservoirs (`WP13`) and exposure, the ground's uniform and spatial tile stores, moving-receiver local slices (`WP11`), walker sole moisture and evolving wet footfalls (`WP14`), the wetness function, the ring response and its tables, the rain state | `thrum-rain-model` (this module), on `thrum-water-model` and `thrum-cloud-model` (plus `thrum-sea-model` in tests, registered in `.config/architecture.toml`), pure CPU with no GPU dependency |
 | The hollows kind in the map's function; the rain bands in the surface model's sum | Files this module adds to `thrum-water-model`, and its changes there under [rulings 1 to 3](../ARCHITECTURE.md#seam-rulings-for-puddles) |
 | Hollows in the map on the GPU and their tiles; the rain bands' passes and spatial/slanted gain; the fine level; the film over standing water and advected overland runoff; the mirror's bands; the single `wetness_field` provider packing and stateless sheltered streaks, surface splashes and canopy drips | Files this module adds to `thrum-water` and `thrum-sea`, and its changes there under rulings 1 to 4, 8 and 10 to 13 |
 | Spatial precipitation flux and drop velocity from convective storm fronts; unified streak handoff under shelter | `thrum-cloud-model` and `thrum-clouds`, under ruling 9 (`WP10`) |
@@ -963,9 +1005,15 @@ it the same answers to the bit.
    validity, and when `PUDDLES` shelter/impacts are active in a front scene, one sheltered streak pass draws
    open-air rain without duplicating streaks inside roofs or cabins (WP10).
 10. `WetGround`'s single `wetness_field` texture packs 2.5D slanted shelter intervals, spatial wetness tiles,
-    runoff vectors, moving-receiver slices and binned footfalls with zero added forward/film texture bindings,
-    `RainBands` accepts spatial/slanted gain, and a stateless `after_opaque` splash/drip pass draws lit impact
-    crowns and drips thinned by a quality knob without `PARTICLES` WP1 (WP10).
+    runoff vectors, moving-receiver slices and binned footfalls with zero added forward/film texture bindings;
+    connected `CLOUDS` + `PUDDLES` scenes fit Portable's `16`-sampled-texture and `12`-uniform / `8`-storage
+    (`<= 20` total) stage budgets across forward (`CloudVariant::without_ground()` fallback when `Ground` band
+    would push `17 > 16`, and `ChartBindings::Storage` under uniform pressure), `water surface` and `standing
+    film` (`portable::fit_receiver` and `portable::draw_shader` extended to `rain`, `standing_film` including
+    `ShaderOptics::Film`, and `lens_buffers.is_none()`, zero separate fragment buffer for `RainSurface`, and
+    dedicated `standing film field` bindings even with `foam` whitewater); `RainBands` accepts spatial/slanted
+    gain; and a stateless `after_opaque` splash/drip pass draws lit impact crowns and drips thinned by a
+    quality knob without `PARTICLES` WP1 (WP10).
 11. Moving rigid receivers (starting with `examples/water`'s launches and exposed on `WetnessProvider`) step
     body-local slanted shelter and deck wetness on the tick and cast a wind-slanted rain shadow onto the water's
     `RainBands` and splashes beneath them, leaving open `WATERS` and `RIVERS` items untouched (WP11).
@@ -1042,8 +1090,13 @@ where it starts, before it is a stall. It is investigated as any wire is and dec
    read by both; the wrong fix is a second pattern tuned to look near enough.
 6. **Wet ground reads as a tint**: flat, with no sheen. Early sign: WP5's captures. The film, the lower
    roughness and `p` by class are the mechanism; three failed looks on one cue go to the log.
-7. **The forward pass will not take another texture in Chrome**, with `WATERS`' caustics. Early sign: WP5's
-   preparation. The designed remedy is the canopy grid packed with the caustic level's array.
+7. **Connected `CLOUDS` + `PUDDLES` scenes exceed Chrome's `16`-texture or `12`-uniform / `8`-storage stage
+   limits.** Early sign: `WP5`'s and `WP10`'s preparation. Remedy: keep one `wetness_field` texture (`16/16`
+   forward textures without `Ground` band; omit the forward `Ground` band via `CloudVariant::without_ground()`
+   when `has_ground_band` would push `17 > 16`), pack `RainSurface` without a separate fragment buffer, keep a
+   separate `standing film field` group even with `foam`, and extend `portable::fit_receiver` /
+   `portable::draw_shader` (plus `ChartBindings::Storage` under uniform pressure) across `rain`,
+   `standing_film` (`ShaderOptics::Film` included) and `lens_buffers.is_none()` (`ruling 10`).
 8. **Too many puddles for the fine level's solves.** Early sign: WP8's record. Regions are admitted by their
    latest source, so a walked path is solved and the rest lie at rest.
 9. **`WATERS` and `RIVERS` move under this module's changes**, since three builders edit the same crates.
@@ -1127,7 +1180,10 @@ dependencies. In addition:
   reads a mark only to tell held ground from open ground, and never as the edge of the water.
 - **Time in the views.** An inspected item that shows filling or drying may turn the rain and the drying rate
   up so the change fits the sequence; it says the rates it used.
-- **Maturity.** A ledger row for `E1.rain` is added in WP3 and kept current.
+- **Maturity.** Capability row `rain_and_puddles` (`responsibility: "E1.rain"` in `docs/design/maturity.json`)
+  was added in WP3 and is updated in place by the five rules (`WP14` records `rests_on` for `WP14` and any
+  already-Done siblings among `WP10`–`WP13`, and `waits_on` only for siblings in `DONE.json` still open at
+  that landing).
 
 ## Open questions
 
