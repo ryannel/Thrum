@@ -19,15 +19,21 @@ Brief label B1. `tools/thrum-cli/tests/dev_cost.rs` and `change_and_see.rs` show
 
 ## WP9 One command says which of two versions draws faster, or that it cannot tell
 
-First, ahead of everything else in [the north star](../NORTH-STAR.md)'s list. [Design](DESIGN.md#6-two-versions-in-turns-wp9). The method that
-worked is kept in `.orchestrate/evidence/CLOUDS/crossing-light/lab/pairs/README.md` with its two archives. Rebuild it as a
-tool the other modules can run, and leave `scripts/valley_cost.py` and `scripts/water_cost.py` reading as they do.
+First, ahead of everything else in [the north star](../NORTH-STAR.md)'s list, and kept to what the first speed fixes need. [Design](DESIGN.md#6-two-versions-in-turns-wp9). The
+lab's method and tables are in `.orchestrate/evidence/CLOUDS/crossing-light/lab/pairs/README.md` with its two archives. Get two
+programs taking turns on the GPU before polishing the report, because that is the part nobody has shown. If a millisecond can't be told
+apart after three tries at different loads, end `BLOCKED` with the figures and don't enlarge the added work: the rules of the waiting
+modules rest on it. Leave `scripts/valley_cost.py` and `scripts/water_cost.py` reading as they do, because `RIVERS` WP18 records with the first.
 
 ## WP10 What the first release costs to draw is on record from a quiet Mac, with its largest costs named
 
 The one quiet run the design allows. [Design](DESIGN.md#7-the-release-scenes-on-a-quiet-mac-wp10). Prepare every binary, page
-and script while others work, then measure in one short sitting. Run River Bend from the valley project's own build and
-change nothing in its repository. If that project has moved to a newer engine by then, measure the newer build. The lake and the boat are the walks of `examples/water` that `SHOWCASE` WP19 turns into pages.
+and script while others work, then measure in one short sitting. River Bend's program is
+`factory/scripts/grove/thrum-game` under `/Users/ryannel/Workspace/valley-showcase/.grove/runtime`. Read there and write only in `tmp/`. Before
+asking for the sitting, run every scene and all six switches once beside the other builders. If the copy can't be built or doesn't draw
+the project's scene, end `BLOCKED` then, saying what broke. Keep the copy's patch in the evidence folder, for the valley project to take if it wants.
+The lake and the boat are the pages of `SHOWCASE` WP19 if it has landed, and otherwise the walks of `examples/water` they are made from. The
+record says which, and the same command can measure the pages later.
 
 ## WP2 Restore, capture and simulation speed are measured, and the largest avoidable wait is named with its owner
 

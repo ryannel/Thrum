@@ -279,21 +279,50 @@ and budget, recording attempts, first success, regressions and unfinished runs.
 ### 6. Two versions in turns (WP9)
 
 Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 19. Two separate runs of one build differ by 5 to 7 ms on the river walk on a
-working Mac, which is more than most of the fixes in the first release are worth. Taking turns resolved about 0.6 ms on the
-same machine, because both versions meet the same load.
+working Mac, which is more than most of the fixes in the first release are worth. When two versions take turns, both meet the
+same load.
 
-- **Turns.** Two prepared versions draw the same pose in alternating order, first one leading and then the other. The GPU
-  finishes one before the next starts. The answer is the median of the paired differences and its spread.
-- **What it can resolve.** Each run includes a version against itself. Its spread is the smallest gap the run may report.
-  Anything smaller is "cannot tell".
-- **In one program or two.** Two settings can live in one program. Two builds cannot, so the driver also runs two programs and
-  passes the turn between them by a small documented exchange on standard input and output: prepare, draw frame N,
-  finished, stop. A game in another repository can follow it with no engine type of this module.
-- **What it doesn't say.** It holds two scenes, so its memory figure is not a game's, and it says nothing about how steadily
+- **Two programs.** Each version is a program of its own, prepared once and kept ready. The driver passes the turn between them by a small
+  documented exchange on standard input and output: prepare, draw frame N, finished, stop. Two builds are two programs. One
+  build with two settings is the same program launched twice, so there is no second way to run a comparison.
+- **Turns.** Both draw the same frame number at the same pose and size, first one leading and then the other. The GPU finishes one
+  before the next starts. Pairs are spread over several launches of the two programs, because the lab's two copies of one build
+  differed by +0.2 ms at dawn in one launch and by -0.6 ms in another.
+- **The figure.** The gap is the median of the paired differences in whole-frame GPU time, with the 95% confidence interval of that
+  median. The interval comes from resampling runs of neighbouring pairs, because load comes in stretches. The spread of the single
+  differences is not used: at dawn it was up to 6 ms wide while the median was known to within about 1 ms.
+- **What it can resolve.** Every run also times the first version against a second copy of itself, in launches mixed among the
+  others. What the run can resolve is the end of that comparison's interval that lies further from zero, so it covers both the noise
+  and any lean between two copies.
+- **The answer.** Faster or slower, when the whole interval lies beyond what the run can resolve. Everything else is "cannot tell", and
+  gives what the run could resolve. Applied to the lab's tables, this rule finds the dawn gains in both orders and gives "cannot
+  tell" for the crossing in both orders, as the lab concluded.
+- **How long it runs.** It takes pairs until it can resolve half a millisecond, or until its time runs out, and says which. It
+  decides this from the self-comparison alone and never from the answer, so it can't stop on a lucky lead. The release's fixes
+  are worth about 0.3 to 3 ms each, so a gain near the bottom of that range may stay undecided.
+- **What a report holds.** The answer, the gap with its interval, and what the run could resolve. For each version, its build, its settings, its
+  own median GPU and processor time and its draw calls. Then the frames counted, the load, and the memory of both programs. Versions that drew a
+  different number of frames, or a frame at another pose or size, are refused by name. Draw calls are reported and never
+  refused, because fewer draws is often the change being timed.
+- **The walks it brings.** The table lists what the first speed fixes time. Each is chosen by name, with the recipe and the Sun's hour as launch
+  choices. The default is 2560 × 1440 output drawn at 50% on each axis, as in the lab. The code sits in files of its own in the two examples.
+
+| Walk | Program | Route |
+|---|---|---|
+| Forest walk | `v1-game` | The walk of `VEGETATION` WP20 (`examples/v1-game/src/vegetation/walk.rs`), 25 seconds along the bank |
+| Valley route | `v1-game` | `examples/v1-game/routes/moving-v1.json` |
+| Exit route | `v1-game` | `examples/v1-game/routes/exit-flythrough.json` |
+| River walk | `examples/water` | The 191 poses of the bend in `scripts/valley_cost.py` |
+
+- **What it doesn't say.** Its memory figures aren't a game's, and it says nothing about how steadily
   frames reach a display. Chrome isn't timed this way, because a page can't wait for its GPU without changing the result.
   Chrome is measured by completed frames, as WP10 does.
-- **Rejected:** more repeats of separate runs. The review's own pairs shows that load drifts between runs by more than
-  the effect. A quiet machine for each comparison would stop every other builder many times a day.
+- **Rejected:** more repeats of separate runs. The review's own pairs show that load drifts between runs by more than
+  the effect. A quiet machine for each comparison would stop every other builder many times a day. Two versions held in one
+  program, as the lab did, can't compare two builds, which is what every waiting module needs.
+
+The lab showed this method inside one program. Nobody has yet shown it across two, so WP9.2 proves that on the GPU before
+any module relies on it. A game outside this repository first follows the exchange in WP10.
 
 It is a tool and not a gate: no result fails another module's check. `PLAY-REVIEW`'s
 [paired comparison](../GLOSSARY.md#paired-comparison) is about pictures and is a different thing. This is
@@ -306,8 +335,20 @@ River Bend, about 10 to 16, are from a busy machine and an older engine. WP10 is
 `"alone": true`. It measures and ranks. The fixes are work packages of the modules that own the costs, in the kept places of
 [the north star](../NORTH-STAR.md).
 
+**The release engine** here is one revision of `main` that holds `CULLING` WP6 and `COOKED-DRAW` WP14. All three scenes are measured on
+it, and a record from an older engine is refused.
+
+**River Bend is measured from a scratch copy.** The valley project is pinned to a mid-December engine, and its measuring program runs
+one scene with no exchange. WP10 copies that program and its built world into `tmp/`, builds the copy on the release engine, and adds the
+exchange and a switch for each of six parts: clouds, water, air and mist, plants, shadows and the camera's effects. The project's
+template already takes the engine from a local checkout. Nothing in the valley project changes, and WP10 waits for no work there.
+If the project has moved by then, the copy is taken from the moved version. The copy changes only what the engine's calls
+require, and the record lists those changes. With no switch thrown, it draws the scene the project draws.
+
 Frames are counted in the worst rolling second of each walk, as `RIVERS` WP19 counts them. The clouds-off pair is
-the evidence for whether `CLOUDS` WP54, WP55 or what follows WP56 returns to the release.
+the evidence for whether `CLOUDS` WP54, WP55 or what follows WP56 returns to the release. Costs are named on the Mac, where versions
+can take turns. If a scene holds 60 there and not in Chrome, the record compares Chrome's completed frames with the
+Mac's largest named part on and off, and says whether that part explains it.
 
 ## Range and proof
 
@@ -346,6 +387,8 @@ The last work package of each stretch carries a reviewer's question, and no timi
 |---|---|---|
 | **Benchmark records** | Every module, the owner | Mechanisms 1 and 2, and the report |
 | **The largest avoidable wait** | The owning module's planner | A stage, its share and a bounded change to try, from WP2 |
+| **The paired timing command** | `CULLING`, `COOKED-DRAW`, `LIGHTING`, `V1-FRAME-COST`, `CLOUDS` | [Mechanism 6](#6-two-versions-in-turns-wp9): two builds or two settings on a named walk, and the report, from WP9 |
+| **The paired timing exchange** | Any program that draws frames, such as a trial of `CLOUDS` WP56 or River Bend's copy | Mechanism 6: the messages a program answers to be timed, from WP9 |
 
 **Used.** `GAME-SDK`'s tool, dev loop stamps and command table. `PLAY-REVIEW`'s takes and `PLAYTEST`'s
 trials from WP2. `LIGHT-BAKING`'s bake jobs out-of-process from WP3 (with no workspace Cargo

@@ -2584,7 +2584,8 @@ One of the [first release](#first-release)'s 40 places held for a fix nobody can
 ### Paired timing
 
 Timing two versions of a scene by letting them take turns, frame by frame, so that the machine's other work slows both alike.
-The answer is the median of the paired differences, or "cannot tell" when that is smaller than a version differs from
+The answer is faster or slower when the whole 95% interval of the median paired difference lies beyond what the run can resolve, and
+"cannot tell" otherwise. What it can resolve is the far end of the same interval for a version timed against a second copy of
 itself. It says which draws faster, and never how steadily frames reach a display. Defined in
 [BENCHMARKS' design](BENCHMARKS/DESIGN.md#6-two-versions-in-turns-wp9).
 
