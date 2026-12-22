@@ -66,8 +66,7 @@ def setup(tree):
     shims = tree / "shims"
     shims.mkdir()
     for name in ("bash", "xcrun"):
-        shutil.copy2(FIXTURE / "fake_command.py", shims / name)
-        (shims / name).chmod(0o755)
+        os.symlink(FIXTURE / "fake_command.py", shims / name)
     # Inject only the worker clock. Cleanup and the installed runner retain real time.
     (shims / "sitecustomize.py").write_text(
         "import functools, os, sys, time\n"

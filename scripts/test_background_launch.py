@@ -1912,9 +1912,10 @@ for name in ("dep", "game"):
         tmp = Path(tmp)
         toolchain = tmp / "toolchain"
         toolchain.mkdir()
+        child_shim = Path(__file__).with_name("child_fixture_exec.sh").resolve()
         for name in ("rustc", "cargo"):
-            (toolchain / name).write_text(self.FAKE_CARGO)
-            (toolchain / name).chmod(0o755)
+            (toolchain / name).symlink_to(child_shim)
+            (toolchain / f"{name}.body").write_text(self.FAKE_CARGO)
         env = dict(os.environ, THRUM_LEASE_BUILD_RUSTC=str(toolchain / "rustc"), FAKE_FRESH="0")
         return tmp, env, [sys.executable, "-c", self.FAKE_TOOL]
 
@@ -1923,7 +1924,7 @@ for name in ("dep", "game"):
         with tempfile.TemporaryDirectory() as tmp:
             tmp, env, _ = self._lease_build_rig(tmp)
             compiler = env[lease_build.REAL_RUSTC]
-            cargo = Path(compiler).with_name("cargo")
+            cargo = Path(compiler).with_name("cargo.body")
             cargo.write_text('#!/usr/bin/env python3\nimport os\nprint(os.environ["RUSTC"])\n')
             log = tmp / "builds.jsonl"
             for mode in ("prebuild", "lease"):
@@ -2030,7 +2031,7 @@ pathlib.Path(sys.argv[1]).touch()
         import lease_build
         with tempfile.TemporaryDirectory() as tmp:
             tmp, env, _ = self._lease_build_rig(tmp)
-            (tmp / "toolchain/cargo").write_text("#!/bin/sh\necho '   Compiling game v0.1.0' >&2\n")
+            (tmp / "toolchain/cargo.body").write_text("#!/bin/sh\necho '   Compiling game v0.1.0' >&2\n")
             log = tmp / "builds.jsonl"
             result = subprocess.run(["cargo", "run", "-p", "game"], env=lease_build.guard(env, log),
                                     capture_output=True, text=True)

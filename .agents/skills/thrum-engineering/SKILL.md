@@ -85,6 +85,7 @@ the matching section before you write code that does one of these jobs.
 - [Step simulated time](references/patterns.md#simulated-time), never wait on the clock.
 - Add to [an existing test binary](references/patterns.md#an-existing-test-binary).
 - A full-size or long run is [a main-tier test](references/patterns.md#a-main-tier-test) and needs a plan's say.
+- When [starting child programs](references/patterns.md#starting-child-programs), pass a new script to an already-scanned interpreter or symlink/hard-link to a tracked or once-warmed executable; never write or copy a per-test executable to run directly.
 
 | Job | Adopted shape | Reference |
 |---|---|---|

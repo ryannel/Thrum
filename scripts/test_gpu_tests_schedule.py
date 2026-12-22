@@ -141,13 +141,19 @@ class GpuTestsScheduleTest(unittest.TestCase):
             git(repo, "config", "user.name", "WP29 Drill")
             git(repo, "config", "user.email", "wp29@example.invalid")
 
+            child_shim = Path(__file__).with_name("child_fixture_exec.sh").resolve()
+
             def commit(subject, files):
                 for rel, content in files.items():
                     path = repo / rel
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(content)
                     if rel == "dev":
-                        path.chmod(0o755)
+                        if not path.is_symlink():
+                            path.unlink(missing_ok=True)
+                            path.symlink_to(child_shim)
+                        (repo / "dev.body").write_text(content)
+                    else:
+                        path.write_text(content)
                 git(repo, "add", "-A")
                 git(repo, "commit", "-m", subject)
                 return git(repo, "rev-parse", "HEAD")

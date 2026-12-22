@@ -38,7 +38,11 @@ class Admission(unittest.TestCase):
 
     def program(self, body=None):
         body = body or "event('begin'); time.sleep(.2); event('end')"
-        (self.root / "dev").write_text(f'''#!{sys.executable}
+        dev = self.root / "dev"
+        if not dev.is_symlink():
+            dev.unlink(missing_ok=True)
+            dev.symlink_to(Path(__file__).with_name("child_fixture_exec.sh").resolve())
+        (self.root / "dev.body").write_text(f'''#!{sys.executable}
 import json, os, time
 from pathlib import Path
 def event(kind):
@@ -50,8 +54,7 @@ def wait_for_holder():
    time.sleep(.01)
 {body}
 ''')
-        (self.root / "dev").chmod(0o755)
-        self.git("add", "dev")
+        self.git("add", "dev", "dev.body")
         self.git("commit", "-qm", "fixture")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
@@ -301,7 +304,7 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
         self.git("add", ".gitignore", ".cargo")
         self.program("""event('begin')
 import subprocess
-raise SystemExit(subprocess.call(['/usr/bin/env', './target/local-runner']))
+raise SystemExit(subprocess.call(['/bin/sh', './target/local-runner']))
 """)
         key = "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER"
         self.assert_queued_change(runner, None, expected=37, **{key: "/usr/bin/env ./target/local-runner"})

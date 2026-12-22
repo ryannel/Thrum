@@ -44,12 +44,7 @@ pub(super) fn descendants() -> io::Result<()> {
     signal("KILL", &frozen)?;
     let deadline = Instant::now() + EXIT_WAIT;
     loop {
-        let table = table()?;
-        let alive: Vec<u32> = frozen
-            .iter()
-            .copied()
-            .filter(|pid| table.get(pid).is_some_and(|process| !process.zombie))
-            .collect();
+        let alive = live_pids(&frozen)?;
         if alive.is_empty() {
             return Ok(());
         }
@@ -61,6 +56,38 @@ pub(super) fn descendants() -> io::Result<()> {
         }
         thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Which of `pids` are still alive (neither exited nor zombie), checked in one `ps -p` call.
+fn live_pids(pids: &[u32]) -> io::Result<Vec<u32>> {
+    let list = pids
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    let output = Command::new("ps")
+        .args(["-o", "pid=,stat=", "-p", &list])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()?;
+    // `ps -p` exits 1 when none of the named PIDs exist anymore.
+    if !output.status.success() && output.stdout.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut alive = Vec::new();
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(pid), Some(stat)) = (fields.next(), fields.next()) else {
+            continue;
+        };
+        if let Ok(pid) = pid.parse()
+            && !stat.starts_with('Z')
+        {
+            alive.push(pid);
+        }
+    }
+    Ok(alive)
 }
 
 /// Every process but the `ps` that listed them, which has exited by now.

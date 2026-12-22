@@ -129,10 +129,14 @@ pub(crate) fn plan(dir: &Path, command: &str, whole: bool) -> Plan {
     if whole {
         return Plan::Whole;
     }
+    let failures = pass_record::failures(dir, command);
+    if failures.is_empty() {
+        return Plan::Decide;
+    }
     let Some(head) = pass_record::head(dir) else {
         return Plan::Decide;
     };
-    let records: Vec<Record> = pass_record::failures(dir, command)
+    let records: Vec<Record> = failures
         .into_iter()
         .filter(|(failed, _)| pass_record::is_ancestor(dir, &head, failed) == Some(true))
         .map(|(failed, path)| read_record(failed, path))

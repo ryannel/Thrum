@@ -19,7 +19,6 @@ use crate::{
     gpu_slot::{Slot, Watch},
     load_verdict::{Stopped, Verdict},
     long_build::{self, LongSteps},
-    pass_record::{failure_store, store},
     selection::{Graph, Package},
     since_pass::{Decision, MainCommand, check_all_decision, device_decision, judged, recorded},
 };
@@ -106,6 +105,8 @@ impl Scratch {
                 "commit.gpgsign=false",
                 "-c",
                 "core.hooksPath=/dev/null",
+                "-c",
+                "core.fsync=none",
             ])
             .args(args)
             .output()
@@ -127,7 +128,7 @@ impl Scratch {
     fn commit(&self, message: &str) -> String {
         self.git(&["add", "-A"]);
         self.git(&["commit", "--quiet", "--allow-empty", "-m", message]);
-        self.git(&["rev-parse", "HEAD"])
+        crate::pass_record::head(&self.root).unwrap()
     }
 
     /// A commit that changes package `a`, which every command runs for.
@@ -198,19 +199,30 @@ impl Scratch {
 
     fn entry(&self, command: MainCommand) -> Option<String> {
         let tree = self.git(&["rev-parse", "HEAD^{tree}"]);
-        let path = store(&self.root)
-            .unwrap()
+        let path = self
+            .root
+            .join(".git/thrum-pass-record")
             .join(command.name())
             .join(format!("{tree}.json"));
         std::fs::read_to_string(path).ok()
     }
 
     fn record(&self, command: MainCommand, commit: &str) -> Option<String> {
-        let path = failure_store(&self.root)
-            .unwrap()
+        let path = self
+            .root
+            .join(".git/thrum-failure-record")
             .join(command.name())
             .join(format!("{commit}.json"));
         std::fs::read_to_string(path).ok()
+    }
+
+    fn clear_records(&self) {
+        drop(std::fs::remove_dir_all(
+            self.root.join(".git/thrum-pass-record"),
+        ));
+        drop(std::fs::remove_dir_all(
+            self.root.join(".git/thrum-failure-record"),
+        ));
     }
 }
 
@@ -400,28 +412,39 @@ fn narrowed(items: &[&str]) -> Ran {
     Ran::Narrowed(items.iter().map(|item| (*item).to_owned()).collect())
 }
 
-/// A passing first commit with every command's entry, and a commit after it on which `item`
-/// fails: the ancestor, the failing commit and the failure record.
-fn failing_line(scratch: &Scratch, command: MainCommand, item: &str) -> (String, String, String) {
+/// A passing first commit with every command's entry, and a commit after it on which each
+/// command's failing item fails: the ancestor, the failing commit and each command's record.
+fn failing_line_all(scratch: &Scratch) -> (String, String, Vec<(MainCommand, String)>) {
     let ancestor = scratch.land();
-    assert_eq!(scratch.run(command, &[]).0, 0);
-    assert!(scratch.entry(command).is_some());
+    for command in COMMANDS {
+        assert_eq!(scratch.run(command, &[]).0, 0);
+        assert!(scratch.entry(command).is_some());
+    }
     let failing = scratch.land();
-    let (code, ran) = scratch.run(command, &[item]);
-    assert_eq!(code, 1, "{command:?}");
-    assert!(matches!(ran, Ran::Whole(_)), "{command:?}: {ran:?}");
-    let record = scratch
-        .record(command, &failing)
-        .expect("the failure record");
-    (ancestor, failing, record)
+    let mut records = Vec::new();
+    for command in COMMANDS {
+        let (bad, _) = failing_items(command);
+        let (code, ran) = scratch.run(command, &[&bad]);
+        assert_eq!(code, 1, "{command:?}");
+        assert!(matches!(ran, Ran::Whole(_)), "{command:?}: {ran:?}");
+        let record = scratch
+            .record(command, &failing)
+            .expect("the failure record");
+        records.push((command, record));
+    }
+    (ancestor, failing, records)
+}
+
+fn failing_items(command: MainCommand) -> (String, String) {
+    failing(command)
 }
 
 #[test]
 fn retrace_failure_record_holds_what_failed_and_whether_all_else_ran() {
-    for command in COMMANDS {
-        let scratch = Scratch::new("record");
+    let scratch = Scratch::new("record");
+    let (_, _, records) = failing_line_all(&scratch);
+    for (command, record) in records {
         let (bad, good) = failing(command);
-        let (_, _, record) = failing_line(&scratch, command, &bad);
         let value: serde_json::Value = serde_json::from_str(&record).unwrap();
         assert_eq!(value["failed"], serde_json::json!([bad]), "{command:?}");
         assert_eq!(value["whole"], serde_json::json!(true));
@@ -432,10 +455,10 @@ fn retrace_failure_record_holds_what_failed_and_whether_all_else_ran() {
 #[test]
 fn retrace_second_run_on_the_failing_commit_runs_only_what_failed_says_so_and_a_pass_writes_the_entry()
  {
+    let scratch = Scratch::new("confirm-pass");
+    let (_, failing_commit, _) = failing_line_all(&scratch);
     for command in COMMANDS {
-        let scratch = Scratch::new("confirm-pass");
         let (bad, _) = failing(command);
-        let (_, failing, _) = failing_line(&scratch, command, &bad);
         // (1) It says so, before it runs.
         let Plan::Retrace(plan) = super::plan(&scratch.root, command.name(), false) else {
             panic!("{command:?}: not narrowed");
@@ -457,7 +480,10 @@ fn retrace_second_run_on_the_failing_commit_runs_only_what_failed_says_so_and_a_
         assert_eq!(ran, narrowed(&[&bad]), "{command:?}");
         assert_eq!(code, 0, "{command:?}");
         assert!(scratch.entry(command).is_some(), "{command:?}: no entry");
-        assert!(scratch.record(command, &failing).is_none(), "{command:?}");
+        assert!(
+            scratch.record(command, &failing_commit).is_none(),
+            "{command:?}"
+        );
         // The commit now passed: the next run has nothing new to judge.
         assert_eq!(
             scratch.run(command, &[&bad]),
@@ -469,27 +495,27 @@ fn retrace_second_run_on_the_failing_commit_runs_only_what_failed_says_so_and_a_
 
 #[test]
 fn retrace_narrowed_failure_on_the_failing_commit_exits_1_and_leaves_the_record_unchanged() {
-    for command in COMMANDS {
-        let scratch = Scratch::new("confirm-fail");
+    let scratch = Scratch::new("confirm-fail");
+    let (_, failing_commit, records) = failing_line_all(&scratch);
+    for (command, record) in records {
         let (bad, good) = failing(command);
-        let (_, failing, record) = failing_line(&scratch, command, &bad);
         // (3) Even with another item failing too, it runs and records only what was recorded.
         let (code, ran) = scratch.run(command, &[&bad, &good]);
         assert_eq!((code, ran), (1, narrowed(&[&bad])), "{command:?}");
-        assert_eq!(scratch.record(command, &failing).unwrap(), record);
+        assert_eq!(scratch.record(command, &failing_commit).unwrap(), record);
         assert!(scratch.entry(command).is_none(), "{command:?}");
     }
 }
 
 #[test]
 fn retrace_narrowed_pass_writes_no_entry_when_the_first_run_did_not_run_everything_else() {
+    let scratch = Scratch::new("partial");
+    scratch.land();
+    let failing_commit = scratch.land();
     for command in COMMANDS {
-        let scratch = Scratch::new("partial");
         let (bad, _) = failing(command);
-        scratch.land();
-        let failing = scratch.land();
         assert_eq!(scratch.run_with(command, false, &[&bad], true).0, 1);
-        let record = scratch.record(command, &failing).unwrap();
+        let record = scratch.record(command, &failing_commit).unwrap();
         assert!(record.contains("\"whole\":false"), "{record}");
         let (code, ran) = scratch.run(command, &[]);
         assert_eq!((code, ran), (0, narrowed(&[&bad])), "{command:?}");
@@ -498,7 +524,7 @@ fn retrace_narrowed_pass_writes_no_entry_when_the_first_run_did_not_run_everythi
             "{command:?}: a narrowed pass wrote one"
         );
         // The record is dropped, so the next run takes WP40's whole run, which can write it.
-        assert!(scratch.record(command, &failing).is_none());
+        assert!(scratch.record(command, &failing_commit).is_none());
         let (code, ran) = scratch.run(command, &[]);
         assert!(matches!(ran, Ran::Whole(_)), "{command:?}: {ran:?}");
         assert_eq!(code, 0);
@@ -508,16 +534,20 @@ fn retrace_narrowed_pass_writes_no_entry_when_the_first_run_did_not_run_everythi
 
 #[test]
 fn retrace_ancestor_without_an_entry_runs_only_what_failed_and_writes_no_entry() {
+    let scratch = Scratch::new("ancestor-none");
+    let ancestor = scratch.land();
+    let failing_commit = scratch.land();
+    let mut records = Vec::new();
     for command in COMMANDS {
+        let (bad, _) = failing(command);
+        assert_eq!(scratch.run(command, &[&bad]).0, 1);
+        records.push((command, scratch.record(command, &failing_commit).unwrap()));
+    }
+    // (4) Two commits back, where no run ever passed.
+    scratch.checkout(&ancestor);
+    for (command, record) in records {
+        let (bad, good) = failing(command);
         for verdict in [0, 1] {
-            let scratch = Scratch::new("ancestor-none");
-            let (bad, good) = failing(command);
-            let ancestor = scratch.land();
-            let failing = scratch.land();
-            assert_eq!(scratch.run(command, &[&bad]).0, 1);
-            let record = scratch.record(command, &failing).unwrap();
-            // (4) Two commits back, where no run ever passed.
-            scratch.checkout(&ancestor);
             let fails: &[&str] = if verdict == 1 {
                 &[&bad, &good]
             } else {
@@ -527,28 +557,28 @@ fn retrace_ancestor_without_an_entry_runs_only_what_failed_and_writes_no_entry()
             assert_eq!((code, ran), (verdict, narrowed(&[&bad])), "{command:?}");
             assert!(scratch.entry(command).is_none(), "{command:?}");
             assert!(scratch.record(command, &ancestor).is_none(), "{command:?}");
-            assert_eq!(scratch.record(command, &failing).unwrap(), record);
+            assert_eq!(scratch.record(command, &failing_commit).unwrap(), record);
         }
     }
 }
 
 #[test]
 fn retrace_ancestor_with_its_own_entry_runs_what_failed_and_keeps_its_entry() {
-    for command in COMMANDS {
+    let scratch = Scratch::new("ancestor-entry");
+    let (ancestor, failing_commit, records) = failing_line_all(&scratch);
+    scratch.checkout(&ancestor);
+    for (command, record) in records {
+        let (bad, _) = failing(command);
+        let entry = scratch.entry(command).unwrap();
+        // (5) The recorded case really runs on the last passing commit, as for a fault from
+        // the machine, and the exit is its verdict there.
         for verdict in [0, 1] {
-            let scratch = Scratch::new("ancestor-entry");
-            let (bad, _) = failing(command);
-            let (ancestor, failing, record) = failing_line(&scratch, command, &bad);
-            scratch.checkout(&ancestor);
-            let entry = scratch.entry(command).unwrap();
-            // (5) The recorded case really runs on the last passing commit, as for a fault from
-            // the machine, and the exit is its verdict there.
             let fails: &[&str] = if verdict == 1 { &[&bad] } else { &[] };
             let (code, ran) = scratch.run(command, fails);
             assert_eq!((code, ran), (verdict, narrowed(&[&bad])), "{command:?}");
             assert_eq!(scratch.entry(command).unwrap(), entry, "{command:?}");
             assert!(scratch.record(command, &ancestor).is_none(), "{command:?}");
-            assert_eq!(scratch.record(command, &failing).unwrap(), record);
+            assert_eq!(scratch.record(command, &failing_commit).unwrap(), record);
         }
     }
 }
@@ -573,23 +603,23 @@ fn retrace_case_that_does_not_exist_at_the_ancestor_counts_as_passing() {
             "test a::it cpu_new",
         ),
     ];
+    let scratch = Scratch::new("absent");
+    let ancestor = scratch.land();
     for (command, row, item) in added {
-        let scratch = Scratch::new("absent");
         let (bad, _) = failing(command);
-        let ancestor = scratch.land();
+        scratch.checkout(&ancestor);
+        scratch.clear_records();
         scratch.write(".config/device-tests.tsv", &format!("{INVENTORY}{row}"));
-        let failing = scratch.commit("adds a case");
+        let failing_commit = scratch.commit("adds a case");
         assert_eq!(scratch.run(command, &[item, &bad]).0, 1);
         // (6) The added case is absent at the ancestor; the other recorded one still runs.
         scratch.checkout(&ancestor);
         let (code, ran) = scratch.run(command, &[item]);
         assert_eq!((code, ran), (0, narrowed(&[&bad])), "{command:?}");
-        assert!(scratch.record(command, &failing).is_some());
+        assert!(scratch.record(command, &failing_commit).is_some());
         // With only the added case recorded, nothing runs there at all.
-        let scratch = Scratch::new("absent-only");
-        let ancestor = scratch.land();
-        scratch.write(".config/device-tests.tsv", &format!("{INVENTORY}{row}"));
-        scratch.commit("adds a case");
+        scratch.checkout(&failing_commit);
+        scratch.clear_records();
         assert_eq!(scratch.run(command, &[item]).0, 1);
         scratch.checkout(&ancestor);
         let (code, ran) = scratch.run(command, &[item]);
@@ -601,8 +631,8 @@ fn retrace_case_that_does_not_exist_at_the_ancestor_counts_as_passing() {
         assert!(scratch.entry(command).is_none());
     }
     // A feature line or long-test binary the ancestor's list does not hold counts as passing too.
-    let scratch = Scratch::new("absent-line");
-    let ancestor = scratch.land();
+    scratch.checkout(&ancestor);
+    scratch.clear_records();
     scratch.write(
         ".config/long-tests.txt",
         &format!("{LIST}a features=fast it\n"),
@@ -623,46 +653,54 @@ fn retrace_case_that_does_not_exist_at_the_ancestor_counts_as_passing() {
 
 #[test]
 fn retrace_commit_neither_failing_nor_its_ancestor_ignores_the_record() {
-    for command in COMMANDS {
-        let scratch = Scratch::new("off-line");
-        let (bad, _) = failing(command);
-        let (ancestor, failing, record) = failing_line(&scratch, command, &bad);
-        // (7) A branch from the passing ancestor: the record narrows nothing there.
-        scratch.checkout(&ancestor);
-        scratch.git(&["checkout", "--quiet", "-b", "side"]);
-        scratch.write("crates/a/src/lib.rs", "side");
-        scratch.commit("side");
-        let (code, ran) = scratch.run(command, &[]);
+    let scratch = Scratch::new("off-line");
+    let (ancestor, failing_commit, records) = failing_line_all(&scratch);
+    // (7) A branch from the passing ancestor: the record narrows nothing there.
+    scratch.checkout(&ancestor);
+    scratch.git(&["checkout", "--quiet", "-b", "side"]);
+    scratch.write("crates/a/src/lib.rs", "side");
+    scratch.commit("side");
+    for (command, _) in &records {
+        let (code, ran) = scratch.run(*command, &[]);
         assert!(matches!(ran, Ran::Whole(_)), "{command:?}: {ran:?}");
         assert_eq!(code, 0);
-        // A descendant of the failing commit is judged from its pass record as from WP40.
-        scratch.checkout(&failing);
-        scratch.git(&["checkout", "--quiet", "-b", "later"]);
-        scratch.land();
-        let (code, ran) = scratch.run(command, &[]);
+    }
+    // A descendant of the failing commit is judged from its pass record as from WP40.
+    scratch.checkout(&failing_commit);
+    scratch.git(&["checkout", "--quiet", "-b", "later"]);
+    scratch.land();
+    for (command, record) in &records {
+        let (code, ran) = scratch.run(*command, &[]);
         assert!(matches!(ran, Ran::Whole(_)), "{command:?}: {ran:?}");
         assert_eq!(code, 0);
         // Its pass answers the failing commit's record.
-        assert!(scratch.record(command, &failing).is_none(), "{record}");
+        assert!(
+            scratch.record(*command, &failing_commit).is_none(),
+            "{record}"
+        );
     }
 }
 
 #[test]
 fn retrace_whole_runs_everything_whatever_is_recorded() {
-    for command in COMMANDS {
-        let scratch = Scratch::new("whole");
-        let (bad, _) = failing(command);
-        let (ancestor, failing, record) = failing_line(&scratch, command, &bad);
+    let scratch = Scratch::new("whole");
+    let (ancestor, failing_commit, records) = failing_line_all(&scratch);
+    let mut alls = Vec::new();
+    for (command, record) in &records {
+        let (bad, _) = failing(*command);
         // (8) On the failing commit: everything, and its verdict writes as a whole run does.
-        let (code, ran) = scratch.run_with(command, true, &[&bad], false);
+        let (code, ran) = scratch.run_with(*command, true, &[&bad], false);
         let Ran::Whole(all) = ran else {
             panic!("{command:?}: {ran:?}");
         };
         assert!(all.len() > 1 && all.contains(&bad), "{command:?}: {all:?}");
         assert_eq!(code, 1);
-        assert_eq!(scratch.record(command, &failing).unwrap(), record);
-        // On the ancestor with an entry, whose pass record alone would run nothing.
-        scratch.checkout(&ancestor);
+        assert_eq!(scratch.record(*command, &failing_commit).unwrap(), *record);
+        alls.push((*command, all));
+    }
+    // On the ancestor with an entry, whose pass record alone would run nothing.
+    scratch.checkout(&ancestor);
+    for (command, all) in alls {
         let (code, ran) = scratch.run_with(command, true, &[], false);
         assert!(
             matches!(ran, Ran::Whole(ref ran) if *ran == all),
@@ -674,20 +712,24 @@ fn retrace_whole_runs_everything_whatever_is_recorded() {
 
 #[test]
 fn retrace_record_that_names_nothing_runs_whole_as_before() {
+    let scratch = Scratch::new("unnamed");
+    let ancestor = scratch.land();
     for command in COMMANDS {
-        let scratch = Scratch::new("unnamed");
-        let ancestor = scratch.land();
         assert_eq!(scratch.run(command, &[]).0, 0);
-        let failing = scratch.land();
+    }
+    let failing_commit = scratch.land();
+    for command in COMMANDS {
         // A failure before any verdict, such as a build error, names no item.
         assert!(recorded(&scratch.root, command, false, |_, _| Err("build".into())).is_err());
-        let record = scratch.record(command, &failing).unwrap();
+        let record = scratch.record(command, &failing_commit).unwrap();
         assert!(!record.contains("failed"), "{record}");
         assert_eq!(
             super::plan(&scratch.root, command.name(), false),
             Plan::Decide
         );
-        scratch.checkout(&ancestor);
+    }
+    scratch.checkout(&ancestor);
+    for command in COMMANDS {
         let (code, ran) = scratch.run(command, &[]);
         assert!(matches!(ran, Ran::Whole(_)), "{command:?}: {ran:?}");
         assert_eq!(code, 0);

@@ -407,8 +407,8 @@ else:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             binary = root / 'engine'
-            binary.write_text(child)
-            binary.chmod(0o700)
+            binary.symlink_to(Path(__file__).with_name('child_fixture_exec.sh').resolve())
+            (root / 'engine.body').write_text(child)
             wrapper = root / 'scripts' / 'capture_v1_runtime.py'
             wrapper.parent.mkdir()
             wrapper.write_text(child)

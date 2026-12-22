@@ -531,21 +531,33 @@ impl Fixture {
 }
 
 fn assert_minute_long_children_dead(children: &[(u32, u32)]) {
-    for &(shell, sleep) in children {
-        assert!(!alive(shell), "shell {shell} is alive");
-        assert!(!alive(sleep), "sleep {sleep} is alive");
+    if children.is_empty() {
+        return;
     }
-}
-
-/// Whether `pid` is a process that has not exited (a zombie has).
-fn alive(pid: u32) -> bool {
+    let list = children
+        .iter()
+        .flat_map(|&(shell, sleep)| [shell, sleep])
+        .map(|pid| pid.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
     let output = Command::new("ps")
-        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .args(["-o", "pid=,stat=", "-p", &list])
         .output()
         .unwrap();
-    let stat = String::from_utf8_lossy(&output.stdout);
-    let stat = stat.trim();
-    !stat.is_empty() && !stat.starts_with('Z')
+    let mut alive = HashMap::new();
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut fields = line.split_whitespace();
+        if let (Some(pid), Some(stat)) = (fields.next(), fields.next())
+            && let Ok(pid) = pid.parse::<u32>()
+            && !stat.starts_with('Z')
+        {
+            alive.insert(pid, stat.to_owned());
+        }
+    }
+    for &(shell, sleep) in children {
+        assert!(!alive.contains_key(&shell), "shell {shell} is alive");
+        assert!(!alive.contains_key(&sleep), "sleep {sleep} is alive");
+    }
 }
 
 fn exercise(

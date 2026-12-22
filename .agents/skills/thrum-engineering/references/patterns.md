@@ -180,7 +180,7 @@ finds the break on main.
 adapter with a portable or native profile. Restrictions remove features or lower limits. Renderer unit tests
 call their own build of `DeviceRecipe` so they use the same renderer types as the code under test.
 
-**Writing a test.** Five habits, which the skill's block links to. The limits they serve, the ten-second bound
+**Writing a test.** Six habits, which the skill's block links to. The limits they serve, the ten-second bound
 and the tiers, are in [the test tiers](../../../../ORCHESTRATE.md#test-tiers); these entries state none of
 their own.
 
@@ -270,6 +270,22 @@ runs on main.
 Rule: `main-tier` counts the entries of `.config/long-tests.txt` and the tests marked `long:`, and the count only
 falls. The landing an item asks for raises the rule's version in `scripts/shape_matchers.py`, which starts the count
 again, and its reviewer holds the raise against the item.
+
+<a id="starting-child-programs"></a>
+
+*Starting child programs.* On macOS every unseen executable inode—including a freshly written script, a copy
+(`shutil.copy*`, `fs::copy`) of an already-scanned file, or a Cargo binary newly uplifted into `target/debug/`—is
+scanned once by `syspolicyd` across a single machine-wide queue on first direct execution (`execve`). Under parallel
+tests or builder load that queue can stall a case past the ten-second merge bound. Never write or copy a per-test
+executable to execute directly:
+
+- Pass a newly written script as an argument to an already-scanned interpreter (`/bin/sh`, `bash`, `python3`), so
+  the kernel executes the interpreter and opens the script as data.
+- Where a path must be executed directly (such as a `PATH` shim or a fixture `dev` / `engine`), symlink or
+  hard-link it to a tracked executable script or to an executable built and warmed once before cases run, and
+  parameterize per-case behaviour through environment variables or non-executable files.
+- When parallel cases launch a Cargo-built binary, warm that binary once in a Nextest setup script
+  (`.config/nextest.toml`) before the cases' timers start.
 
 **Older shapes not to copy:**
 - Support shared by `#[path = "..."]` includes, which rely on implicit `super::` names.

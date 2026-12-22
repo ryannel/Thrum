@@ -126,7 +126,7 @@ class Fixture:
         write(repo / "xtask/Cargo.toml", '[package]\nname = "xtask"\nversion = "0.1.0"\nedition = "2021"\n')
         write(repo / "xtask/src/main.rs", "fn main() {}\n")
         (repo / "scripts").mkdir()
-        shutil.copy2(REPO / "dev", repo / "dev")
+        os.symlink(REPO / "dev", repo / "dev")
         shutil.copy2(REPO / ".gitignore", repo / ".gitignore")
         shutil.copy2(SCRIPTS / "module_build_cache.py", repo / "scripts/module_build_cache.py")
         cargo(repo, "generate-lockfile", env=clean_env())
@@ -553,7 +553,7 @@ class BoundTest(unittest.TestCase):
 
         class Running:
             def __enter__(self):
-                shutil.copy(test.tools / "hold", folder / "hold")
+                os.link(test.tools / "hold", folder / "hold")
                 self.sentinel = folder.parent / "running"
                 self.sentinel.touch()
                 self.process = subprocess.Popen([str(folder / "hold"), str(self.sentinel)])

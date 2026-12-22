@@ -2095,7 +2095,7 @@
     {
       "id": "WP52",
       "name": "Tests that start child programs no longer wait on macOS's scan of new executables",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As crisp as `cargo-nextest`'s own fast fixture suites: child programs launch through already-scanned interpreters or linked stand-ins, and every case finishes with seconds to spare even while macOS scans new binaries elsewhere on the machine.",
       "items": [
         {
@@ -2110,8 +2110,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP52/record.md (WP52.1; before-xtask-timings.json and after-xtask-timings.json)",
           "verdict": "",
           "review": ""
         },
@@ -2127,8 +2127,8 @@
             "tools/xtask/src/selection/suites.rs"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP52/record.md (WP52.2; before-python-timings.json and after-python-timings.json)",
           "verdict": "",
           "review": ""
         },
@@ -2143,8 +2143,8 @@
             "scripts/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP52/record.md (WP52.3; link-and-anchor check, repo_check.py, shape_rules.py check)",
           "verdict": "",
           "review": ""
         }

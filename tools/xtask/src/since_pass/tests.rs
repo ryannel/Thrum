@@ -10,7 +10,6 @@ use super::{
 };
 use crate::{
     check_schedule::Step,
-    pass_record::{failure_store, store},
     selection::{CheckSelection, Graph, Package, steps::Part, suites},
 };
 use std::{
@@ -107,6 +106,8 @@ impl Scratch {
                 "commit.gpgsign=false",
                 "-c",
                 "core.hooksPath=/dev/null",
+                "-c",
+                "core.fsync=none",
             ])
             .args(args)
             .output()
@@ -128,7 +129,7 @@ impl Scratch {
     }
 
     fn head(&self) -> String {
-        self.git(&["rev-parse", "HEAD"])
+        crate::pass_record::head(&self.root).unwrap()
     }
 
     /// Changes each of `paths` in one commit and returns it.
@@ -142,6 +143,23 @@ impl Scratch {
 
     fn checkout(&self, commit: &str) {
         self.git(&["checkout", "--quiet", "--detach", commit]);
+    }
+
+    /// Runs `command`'s decision on the current checkout without re-checking tree cleanliness.
+    fn decide(&self, command: MainCommand) -> Ran {
+        let dir = self.root.as_path();
+        let judged = judged(dir, command);
+        let decision = match command {
+            MainCommand::CheckAll => {
+                check_all_decision(dir, &judged, || Ok(graph()), |paths| closures(dir, paths))
+            }
+            _ => device_decision(command, &judged, || Ok(graph()), || Ok(case_packages())),
+        };
+        match decision {
+            Decision::Nothing(line) => Ran::Nothing(line),
+            Decision::Narrowed(chosen) => narrowed(&chosen),
+            Decision::Everything(why) => Ran::Everything(why),
+        }
     }
 
     /// Runs `command` as the real command does, where everything it runs exits `code`.
@@ -170,19 +188,29 @@ impl Scratch {
 
     fn entry(&self, command: MainCommand) -> Option<String> {
         let tree = self.git(&["rev-parse", "HEAD^{tree}"]);
-        let path = store(&self.root)
-            .unwrap()
+        let path = self
+            .root
+            .join(".git/thrum-pass-record")
             .join(command.name())
             .join(format!("{tree}.json"));
         std::fs::read_to_string(path).ok()
     }
 
     fn failure(&self, command: MainCommand, commit: &str) -> bool {
-        failure_store(&self.root)
-            .unwrap()
+        self.root
+            .join(".git/thrum-failure-record")
             .join(command.name())
             .join(format!("{commit}.json"))
             .is_file()
+    }
+
+    fn clear_records(&self) {
+        drop(std::fs::remove_dir_all(
+            self.root.join(".git/thrum-pass-record"),
+        ));
+        drop(std::fs::remove_dir_all(
+            self.root.join(".git/thrum-failure-record"),
+        ));
     }
 }
 
@@ -311,6 +339,9 @@ fn since_pass_docs_only_change_ends_at_once_for_the_device_commands_and_narrows_
 
 #[test]
 fn since_pass_guard_script_or_profile_change_ends_device_commands_and_runs_its_controls() {
+    let scratch = Scratch::new("guards");
+    passed_everywhere(&scratch);
+    let ancestor = scratch.head();
     for (path, controls) in [
         ("scripts/sim2d_profile.py", vec![Part::Profile2dControls]),
         (
@@ -319,9 +350,7 @@ fn since_pass_guard_script_or_profile_change_ends_device_commands_and_runs_its_c
         ),
         ("scripts/sdk_surface.py", vec![Part::SdkSurfaceControls]),
     ] {
-        let scratch = Scratch::new("guards");
-        passed_everywhere(&scratch);
-        let ancestor = scratch.head();
+        scratch.checkout(&ancestor);
         scratch.land(&[path]);
         for command in [MainCommand::GpuWorkspace, MainCommand::LongTests] {
             let (code, ran) = scratch.run(command, 1);
@@ -339,20 +368,30 @@ fn since_pass_guard_script_or_profile_change_ends_device_commands_and_runs_its_c
 
 #[test]
 fn since_pass_rust_file_shared_input_or_unruled_path_runs_everything() {
-    for path in [
+    let scratch = Scratch::new("everything");
+    passed_everywhere(&scratch);
+    let ancestor = scratch.head();
+    for (index, path) in [
         "crates/a/src/lib.rs",
         "crates/b/src/lib.rs",
         "Cargo.toml",
         "tools/xtask/src/main.rs",
         "unruled/file.txt",
         ".config/device-tests.tsv",
-    ] {
-        let scratch = Scratch::new("everything");
-        passed_everywhere(&scratch);
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        scratch.checkout(&ancestor);
         scratch.land(&[path]);
         for command in COMMANDS {
-            let (code, ran) = scratch.run(command, 0);
-            assert_eq!(code, 0);
+            let ran = if index == 0 {
+                let (code, ran) = scratch.run(command, 0);
+                assert_eq!(code, 0);
+                ran
+            } else {
+                scratch.decide(command)
+            };
             assert!(ran.everything(), "{path}: {command:?} {ran:?}");
         }
     }
@@ -390,9 +429,9 @@ fn since_pass_entries_of_another_command_or_of_the_test_command_are_not_used() {
 
 #[test]
 fn since_pass_failure_leaves_a_record_and_no_entry_and_unjudged_leaves_neither() {
+    let scratch = Scratch::new("exits");
+    let commit = scratch.head();
     for command in COMMANDS {
-        let scratch = Scratch::new("exits");
-        let commit = scratch.head();
         let (code, ran) = scratch.run(command, 75);
         assert_eq!((code, ran.everything()), (75, true));
         assert!(scratch.entry(command).is_none(), "{command:?}");
@@ -401,27 +440,34 @@ fn since_pass_failure_leaves_a_record_and_no_entry_and_unjudged_leaves_neither()
         assert_eq!(code, 1);
         assert!(scratch.entry(command).is_none(), "{command:?}");
         assert!(scratch.failure(command, &commit), "{command:?}");
-        // An error is a failure too.
-        let other = Scratch::new("error");
-        let failed = recorded(&other.root, command, false, |_, _| Err("broken".into()));
+    }
+    // An error is a failure too.
+    scratch.clear_records();
+    for command in COMMANDS {
+        let failed = recorded(&scratch.root, command, false, |_, _| Err("broken".into()));
         assert!(failed.is_err());
-        assert!(other.failure(command, &other.head()), "{command:?}");
+        assert!(scratch.failure(command, &commit), "{command:?}");
     }
 }
 
 #[test]
 fn since_pass_ancestor_with_its_own_entry_runs_everything_while_a_descendant_failed() {
+    let scratch = Scratch::new("ancestor");
+    passed_everywhere(&scratch);
+    let ancestor = scratch.head();
+    let before: Vec<_> = COMMANDS
+        .iter()
+        .map(|&command| (command, scratch.entry(command).unwrap()))
+        .collect();
+    let failing = scratch.land(&["crates/a/src/lib.rs"]);
     for command in COMMANDS {
+        assert_eq!(scratch.run(command, 1).0, 1);
+        assert!(scratch.failure(command, &failing));
+    }
+    // The last passing commit really runs again, and exits by what it ran.
+    scratch.checkout(&ancestor);
+    for (command, before) in before {
         for verdict in [0, 1] {
-            let scratch = Scratch::new("ancestor");
-            passed_everywhere(&scratch);
-            let ancestor = scratch.head();
-            let before = scratch.entry(command).unwrap();
-            let failing = scratch.land(&["crates/a/src/lib.rs"]);
-            assert_eq!(scratch.run(command, 1).0, 1);
-            assert!(scratch.failure(command, &failing));
-            // The last passing commit really runs again, and exits by what it ran.
-            scratch.checkout(&ancestor);
             let (code, ran) = scratch.run(command, verdict);
             let Ran::Everything(why) = ran else {
                 panic!("{command:?}: {ran:?}");
@@ -436,13 +482,15 @@ fn since_pass_ancestor_with_its_own_entry_runs_everything_while_a_descendant_fai
 
 #[test]
 fn since_pass_ancestor_without_an_entry_runs_everything_while_a_descendant_failed() {
+    let scratch = Scratch::new("docs-ancestor");
+    passed_everywhere(&scratch);
+    let docs = scratch.land(&["docs/plans/M/PLAN.md"]);
+    scratch.land(&["crates/a/src/lib.rs"]);
     for command in COMMANDS {
-        let scratch = Scratch::new("docs-ancestor");
-        passed_everywhere(&scratch);
-        let docs = scratch.land(&["docs/plans/M/PLAN.md"]);
-        scratch.land(&["crates/a/src/lib.rs"]);
         assert_eq!(scratch.run(command, 1).0, 1);
-        scratch.checkout(&docs);
+    }
+    scratch.checkout(&docs);
+    for command in COMMANDS {
         let (code, ran) = scratch.run(command, 0);
         assert_eq!(code, 0);
         assert!(ran.everything(), "{command:?}: {ran:?}");
@@ -451,16 +499,18 @@ fn since_pass_ancestor_without_an_entry_runs_everything_while_a_descendant_faile
 
 #[test]
 fn since_pass_commit_off_the_failing_line_uses_the_pass_record() {
+    let scratch = Scratch::new("off-line");
+    passed_everywhere(&scratch);
+    let ancestor = scratch.head();
+    // A branch from the passing commit fails; main's next tip changes only docs.
+    scratch.git(&["checkout", "--quiet", "-b", "side"]);
+    let failing = scratch.land(&["crates/a/src/lib.rs"]);
     for command in COMMANDS {
-        let scratch = Scratch::new("off-line");
-        passed_everywhere(&scratch);
-        let ancestor = scratch.head();
-        // A branch from the passing commit fails; main's next tip changes only docs.
-        scratch.git(&["checkout", "--quiet", "-b", "side"]);
-        let failing = scratch.land(&["crates/a/src/lib.rs"]);
         assert_eq!(scratch.run(command, 1).0, 1);
-        scratch.git(&["checkout", "--quiet", "main"]);
-        scratch.land(&["docs/plans/M/PLAN.md"]);
+    }
+    scratch.git(&["checkout", "--quiet", "main"]);
+    scratch.land(&["docs/plans/M/PLAN.md"]);
+    for command in COMMANDS {
         // The device commands' stand-in would fail if they built; a narrowed check-all passes.
         let stand_in = u8::from(command != MainCommand::CheckAll);
         let (code, ran) = scratch.run(command, stand_in);
@@ -469,8 +519,10 @@ fn since_pass_commit_off_the_failing_line_uses_the_pass_record() {
             MainCommand::CheckAll => assert_narrowed(&ran, &[]),
             _ => assert!(matches!(ran, Ran::Nothing(ref line) if line.contains(&ancestor))),
         }
-        // A pass on the failing commit itself drops its record.
-        scratch.checkout(&failing);
+    }
+    // A pass on the failing commit itself drops its record.
+    scratch.checkout(&failing);
+    for command in COMMANDS {
         assert_eq!(scratch.run(command, 0).0, 0);
         assert!(!scratch.failure(command, &failing), "{command:?}");
     }

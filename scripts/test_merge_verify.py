@@ -54,7 +54,8 @@ class MergeVerification(unittest.TestCase):
         (self.root / ".gitignore").write_text("/target/\n/local.cfg\n")
         (self.root / "input").write_text("pass\n")
         dev = self.root / "dev"
-        dev.write_text(r"""#!/bin/sh
+        dev.symlink_to(Path(__file__).with_name("child_fixture_exec.sh").resolve())
+        (self.root / "dev.body").write_text(r"""#!/bin/sh
 set -eu
 echo "check cwd=$PWD"
 echo "merge capacity ${THRUM_MERGE_CAPACITY_DIR-}"
@@ -102,7 +103,6 @@ if test -f examples/water/target/local-input; then
   exit 38
 fi
 """)
-        dev.chmod(0o755)
         self.git("add", ".")
         self.git("commit", "--quiet", "-m", "fixture")
         self.git("update-ref", verify.MAIN, "HEAD")
@@ -286,7 +286,7 @@ os.kill(os.getppid(), signal.SIGKILL)
             'fn main() { println!("cargo::rustc-env=CALLER_DEBUG={}", '
             'std::env::var("DEBUG").unwrap()); }\n'
         )
-        (self.root / "dev").write_text(
+        (self.root / "dev.body").write_text(
             "#!/bin/sh\nexec rustup run stable cargo test --locked --offline --lib\n"
         )
         ignored_evidence = Path("docs", "evidence")

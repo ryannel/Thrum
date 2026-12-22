@@ -49,6 +49,13 @@ pub(crate) fn command(all: bool, replay: Option<&str>) -> Option<&'static str> {
 
 /// The store shared by every worktree of the repository at `dir`.
 pub(crate) fn store(dir: &Path) -> Result<PathBuf, String> {
+    let dot_git = dir.join(".git");
+    if dot_git.is_dir()
+        && !dot_git.join("commondir").exists()
+        && let Ok(common) = dot_git.canonicalize()
+    {
+        return Ok(common.join(STORE));
+    }
     let common = git(
         dir,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -127,38 +134,47 @@ pub(crate) struct CleanTree {
 
 impl CleanTree {
     pub(crate) fn read(dir: &Path) -> Option<Self> {
-        let id = |spec: &str| {
-            git(dir, &["rev-parse", "--verify", spec])
-                .ok()
-                .map(|out| String::from_utf8_lossy(&out).trim().to_owned())
-                .filter(|id| object_id(id))
-        };
-        let commit = id("HEAD^{commit}")?;
-        let tree = id("HEAD^{tree}")?;
         let status = git(
             dir,
             &[
                 "-c",
                 "core.fsmonitor=false",
                 "status",
-                "--porcelain=v1",
+                "--porcelain=v2",
                 "-z",
+                "--branch",
                 "--untracked-files=all",
                 "--ignore-submodules=none",
             ],
         )
         .ok()?;
-        if !status.is_empty() {
-            return None;
+        let mut commit = None;
+        for entry in status.split(|byte| *byte == 0).filter(|e| !e.is_empty()) {
+            if let Some(rest) = entry.strip_prefix(b"# branch.oid ") {
+                let id = String::from_utf8_lossy(rest).trim().to_owned();
+                if object_id(&id) {
+                    commit = Some(id);
+                }
+            } else if !entry.starts_with(b"# ") {
+                return None;
+            }
         }
+        let commit = commit?;
         let index = git(dir, &["ls-files", "--cached", "--stage", "-v", "-z"]).ok()?;
         let plain = index
             .split(|byte| *byte == 0)
             .filter(|entry| !entry.is_empty())
             .all(|entry| entry.starts_with(b"H 100") || entry.starts_with(b"H 120000 "));
-        // Re-read HEAD: a commit made while status ran would leave the tree unproved.
-        (plain && id("HEAD^{commit}").as_deref() == Some(commit.as_str()))
-            .then_some(Self { commit, tree })
+        if !plain {
+            return None;
+        }
+        // Re-read HEAD and its tree: a commit made while status ran would leave the tree unproved.
+        let rev_parse = git(dir, &["rev-parse", "HEAD^{commit}", "HEAD^{tree}"]).ok()?;
+        let text = String::from_utf8_lossy(&rev_parse);
+        let mut lines = text.lines().map(str::trim);
+        let post_commit = lines.next().filter(|id| object_id(id))?;
+        let tree = lines.next().filter(|id| object_id(id))?.to_owned();
+        (post_commit == commit).then_some(Self { commit, tree })
     }
 }
 
@@ -178,12 +194,8 @@ fn write(store: &Path, command: &str, clean: &CleanTree) -> Result<PathBuf, Stri
     })
     .to_string();
     let temporary = folder.join(format!(".{}.{}.tmp", clean.tree, std::process::id()));
-    let written = std::fs::File::create(&temporary)
-        .and_then(|mut file| {
-            file.write_all(text.as_bytes())?;
-            file.sync_all()
-        })
-        .and_then(|()| std::fs::rename(&temporary, &path));
+    let written =
+        std::fs::write(&temporary, text).and_then(|()| std::fs::rename(&temporary, &path));
     if let Err(error) = written {
         drop(std::fs::remove_file(&temporary));
         return Err(error.to_string());
@@ -213,10 +225,15 @@ impl Recording {
     /// As [`start`](Self::start), for a main-branch command, whose run that exits 1 leaves the
     /// failure record at the commit checked out now.
     pub(crate) fn start_main(dir: &Path, command: &'static str) -> Self {
+        let before = CleanTree::read(dir);
+        let failures = before
+            .as_ref()
+            .map(|clean| clean.commit.clone())
+            .or_else(|| head(dir));
         Self {
             command,
-            before: CleanTree::read(dir),
-            failures: head(dir),
+            before,
+            failures,
         }
     }
 
@@ -254,10 +271,17 @@ impl Recording {
             }
             return;
         }
+        let pass_store = store(dir);
         if self.failures.is_some()
             && let Some(before) = &self.before
+            && let Ok(store) = &pass_store
         {
-            clear_failures(dir, command, &before.commit);
+            clear_failures_in(
+                dir,
+                &store.with_file_name(FAILURES),
+                command,
+                &before.commit,
+            );
         }
         let line = match self.before {
             None => format!(
@@ -268,7 +292,7 @@ impl Recording {
                 "pass record: no entry for `./dev {}`, because the checkout changed while it ran",
                 shown(command)
             ),
-            Some(before) => match store(dir).and_then(|store| {
+            Some(before) => match pass_store.and_then(|store| {
                 // An entry the tree already has is kept as it was (GATE-TIME WP40).
                 read(&store, command, &before.tree)
                     .map_or_else(|| write(&store, command, &before), |entry| Ok(entry.path))
@@ -394,7 +418,8 @@ pub(crate) fn since_pass(dir: &Path, command: &str) -> Judged {
         Ok(store) => store,
         Err(why) => return Judged::Whole(format!("the pass record cannot be found ({why})")),
     };
-    if let Some((failed, path)) = failure_in_force(dir, command, &head) {
+    let failures_root = store.with_file_name(FAILURES);
+    if let Some((failed, path)) = failure_in_force(dir, &failures_root, command, &head) {
         let which = if failed == head {
             "this commit".to_owned()
         } else {
@@ -446,6 +471,23 @@ pub(crate) fn since_pass(dir: &Path, command: &str) -> Judged {
 
 /// The commit checked out, or `None` when Git cannot say.
 pub(crate) fn head(dir: &Path) -> Option<String> {
+    let dot_git = dir.join(".git");
+    if dot_git.is_dir()
+        && let Ok(raw) = std::fs::read_to_string(dot_git.join("HEAD"))
+    {
+        let raw = raw.trim();
+        if object_id(raw) {
+            return Some(raw.to_owned());
+        }
+        if let Some(reference) = raw.strip_prefix("ref:")
+            && let Ok(target) = std::fs::read_to_string(dot_git.join(reference.trim()))
+        {
+            let target = target.trim();
+            if object_id(target) {
+                return Some(target.to_owned());
+            }
+        }
+    }
     git(dir, &["rev-parse", "--verify", "HEAD^{commit}"])
         .ok()
         .map(|out| String::from_utf8_lossy(&out).trim().to_owned())
@@ -472,9 +514,14 @@ pub(crate) fn is_ancestor(dir: &Path, ancestor: &str, commit: &str) -> Option<bo
 
 /// The failure records of `command`: each failing commit and its record's path.
 pub(crate) fn failures(dir: &Path, command: &str) -> Vec<(String, PathBuf)> {
-    let Ok(folder) = failure_store(dir).map(|failures| failures.join(command)) else {
+    let Ok(failures_root) = failure_store(dir) else {
         return Vec::new();
     };
+    failures_in(&failures_root, command)
+}
+
+fn failures_in(failures_root: &Path, command: &str) -> Vec<(String, PathBuf)> {
+    let folder = failures_root.join(command);
     let Ok(read) = std::fs::read_dir(folder) else {
         return Vec::new();
     };
@@ -495,8 +542,13 @@ pub(crate) fn failures(dir: &Path, command: &str) -> Vec<(String, PathBuf)> {
 }
 
 /// The failure record of `command` in force at `head`: one at `head` or at a descendant of it.
-fn failure_in_force(dir: &Path, command: &str, head: &str) -> Option<(String, PathBuf)> {
-    failures(dir, command)
+fn failure_in_force(
+    dir: &Path,
+    failures_root: &Path,
+    command: &str,
+    head: &str,
+) -> Option<(String, PathBuf)> {
+    failures_in(failures_root, command)
         .into_iter()
         .find(|(failed, _)| is_ancestor(dir, head, failed) == Some(true))
 }
@@ -534,7 +586,13 @@ fn write_failure(
 /// Drops the failure records of `command` that a pass on `commit` answers: those at `commit` or at
 /// an ancestor of it. A record whose commit Git cannot place is kept.
 pub(crate) fn clear_failures(dir: &Path, command: &str, commit: &str) {
-    for (failed, path) in failures(dir, command) {
+    if let Ok(failures_root) = failure_store(dir) {
+        clear_failures_in(dir, &failures_root, command, commit);
+    }
+}
+
+fn clear_failures_in(dir: &Path, failures_root: &Path, command: &str, commit: &str) {
+    for (failed, path) in failures_in(failures_root, command) {
         if is_ancestor(dir, &failed, commit) == Some(true) {
             drop(std::fs::remove_file(path));
         }

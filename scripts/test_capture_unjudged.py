@@ -56,7 +56,8 @@ class CaptureExit(unittest.TestCase):
         self.params = self.root / 'params.json'
         self.params.write_text('{}')
         self.binary = self.root / 'engine'
-        self.binary.write_text("""#!/usr/bin/env python3
+        self.binary.symlink_to(Path(__file__).with_name('child_fixture_exec.sh').resolve())
+        (self.root / 'engine.body').write_text("""#!/usr/bin/env python3
 import os, pathlib, sys
 runtime = os.environ['CAPTURE_TEST_RUNTIME']
 exit_code = int(os.environ['CAPTURE_TEST_EXIT'])
@@ -66,7 +67,6 @@ if runtime:
     pathlib.Path(os.environ['THRUM_CAPTURE_RUNTIME'], 'runtime.json').write_text(runtime)
 sys.exit(exit_code)
 """)
-        self.binary.chmod(0o755)
 
     def run_capture(self, name, runtime, *, pixels=b'', exit_code=0, child_diagnostic='', clock=(0,),
                     admission='omit'):
@@ -78,7 +78,8 @@ sys.exit(exit_code)
         environment = dict(CAPTURE_TEST_RUNTIME=json.dumps(runtime) if runtime else '',
                            CAPTURE_TEST_EXIT=str(exit_code), CAPTURE_TEST_PIXELS=pixels.hex(),
                            CAPTURE_TEST_DIAGNOSTIC=child_diagnostic,
-                           THRUM_CAPTURE_ENCODING=encoding)
+                           THRUM_CAPTURE_ENCODING=encoding,
+                           THRUM_CHILD_SHIM_BODY=str(self.root / 'engine.body'))
         wait4 = os.wait4
         driver_time = SimpleNamespace(monotonic=Mock(side_effect=clock), monotonic_ns=capture.time.monotonic_ns,
                                       sleep=Mock())

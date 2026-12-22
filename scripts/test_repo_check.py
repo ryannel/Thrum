@@ -111,7 +111,8 @@ class DevLauncher(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             tools = Path(directory)
             rustup = tools / "rustup"
-            rustup.write_text(
+            rustup.symlink_to(Path(__file__).with_name("child_fixture_exec.sh").resolve())
+            (tools / "rustup.body").write_text(
                 f"#!{sys.executable}\n"
                 "import json, os, sys\n"
                 "if sys.argv[1:2] == ['which']:\n"
@@ -119,7 +120,6 @@ class DevLauncher(unittest.TestCase):
                 "else:\n"
                 "    print(json.dumps({'wrapper': os.environ.get('RUSTC_WRAPPER', 'configured-wrapper')}))\n"
             )
-            rustup.chmod(0o755)
             for supplied in [None, "", "/explicit/compiler-wrapper"]:
                 with self.subTest(supplied=supplied):
                     environment = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"])
