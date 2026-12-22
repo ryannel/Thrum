@@ -729,3 +729,62 @@ It preserves the sky and built-in pipelines and adds no geometry work. Count uni
 overlapping generations. Use the existing submission, retirement and loss paths. An ordinary or
 colour-only generation pays none of this. An unselected frame in an armed generation uses the
 ordinary graph. WP6 measures the complete cost on both targets.
+
+## Closing the Sun leak (WP21)
+
+The owner's visual battery Codex session builds the [rule 1 refresh](../ARCHITECTURE.md#ruling-on-the-filtered-sun-shadow).
+Its repair to [ATMOSPHERE's Sun visibility](../ARCHITECTURE.md#seam-ruling-for-atmosphere-wp13) comes first.
+Keep the doorway, jamb, contact and open-ground controls with the repair. WP21 changes no shader or
+proving-ground content.
+
+**What the diagnosis establishes.** At `moving-v1` tick 196 the guarded trial darkened 1,363 pre-cut SDR
+pixels by at most 8/255. All were terrain. At the plane through the mirror sphere's centre, the cone to
+the entire solar disc fitted inside a ball enclosed by the mesh with at least 13 cm to spare.
+[Bound](../../../.orchestrate/evidence/CLOUDS/player-battery/sphere-bound.json) ·
+[Reference on the left](../../../.orchestrate/evidence/CLOUDS/player-battery/sphere-pair.png) ·
+[Changed pixels](../../../.orchestrate/evidence/CLOUDS/player-battery/sphere-where.png).
+Those numbers describe one trial. They set neither an allowance nor a mask for the repair.
+
+**Isolate the repair before replacing anything.** Start with the final repair commit and the retained
+references it inherits. Make one clean scratch control from it. Undo the repair's Sun filter changes,
+then only `914071927`'s changes to `crates/thrum-render/src/synthetic.wgsl` and
+`crates/thrum-render/src/synthetic/forward/wide_mapped_sun.wgsl`. Preserve all intervening work.
+Record the exact diff, revisions, clean-diff and binary hashes, instantiated Wasm, compiler and cooked
+root. Use the same pinned tools, content and ordinary selections in both builds.
+
+Compare both builds across the complete registered matrix with [WP17's sample identities](#reviewing-the-exit-sun-references-wp17).
+Keep all eight exposure words wherever recorded, including Chrome SDR. On Metal cover both recipes,
+the Portable repeat, fixed SDR and scene-linear route, Sun and night stills and both letterbox formats.
+In hardware Chrome WebGPU cover all 481 fixed ordinals in each day/night × SDR/scene-linear set.
+The control must reproduce every old reference exactly. Chrome retains digests, so recover old pixels
+from the control's decoded frames after matching each SHA-256 to its retained record. Compare the
+repair's decoded frames with those pixels. Record equal sets too. A first failure or equal counts
+cannot establish what happened to the remaining samples.
+
+**Account for each difference.** Keep the per-sample difference masks, counts, signed channel extrema
+and reproducible geometry calculation in the WP21 evidence. For each region identify the visible
+receiver from the submitted view and the blocking geometry along the submitted Sun direction. Show
+that the whole disc is blocked for every changed receiver, by ray coverage or a conservative bound
+covering the region. A possible blocker or a blocked centre ray is insufficient. Trace the old excess
+and its reduction to filtered direct Sun, through scene-linear colour to the affected output where
+applicable. Only darkening is allowed. Check the complement byte for byte, including the open ground
+and the sunlit face at tick 206, pixel (707,354) in [the failed trial](../../../.orchestrate/evidence/CLOUDS/player-battery/solar-cone.json).
+Count even a one-step change. It qualifies only as the stored result of the same proved reduction.
+There is no allowance for incidental rounding as in [WP19](#following-the-shared-receiver-light-wp19).
+
+If the control misses, or any change remains unexplained or outside the ruling, replace nothing.
+Log the set, sample, region and commit range and end `BLOCKED`. As WP19 found, another edit can
+interact with the old shader alone. Any wider reversal needs a new ruling and a paired control showing
+that removing the extra edit alone leaves the repaired output exact across all five sets.
+
+**Land once.** If the final repair passes the full verifier against the old references, the lead drops
+WP21. For proved differences use the owner's tools on that repair alone. Replace only changed native
+images and Chrome manifests with at least one changed frame digest. Keep fresh capture provenance in
+each regenerated manifest. Every unaffected ordinal retains its original digest. Leave all other files,
+baseline definitions, sampling and comparison rules intact.
+Follow the [refresh procedure](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard).
+Commit the references, run `python3 scripts/exact_baselines.py verify --full` under the `gpu` lock on
+the clean candidate and keep its passing record. For each moved set alone commit the guard's computed
+`pin` and a `refresh` naming `ruling-on-the-filtered-sun-shadow`, `APPLE-TILE`, `WP21`. Record the cause
+and old and new pins from the registry in this log and the Sun producer's `ATMOSPHERE` log. Merge with
+the repair as the ruling directs. Never refresh from the broad filter or a scratch build.

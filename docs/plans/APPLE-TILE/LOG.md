@@ -955,3 +955,9 @@
 - 2026-12-21 APPLE-TILE WP20 added the forward depth and winning-primitive identity observation seam in `thrum-render` (`ForwardObservationRequest`/`Selection`/`Refusal`/`Destination`/`Result`, optional `SceneSurface::forward_identity`, `SceneContribution` identity hooks with nested `SceneContributions` forwarding, `PassKey::ForwardIdentity`, and `PassKey::ForwardObservationCopy`).
   Verified: CPU graph (WP20.1), CPU selection/forwarding (WP20.2), and Metal GPU tests on Portable and Apple Tile with `creation-counters` (WP20.3); combined two WP3 `display/tests/input.rs` tests into one to keep the device-test count flat. Held sky/light sources and WP19 references are untouched.
   [Evidence](../../../.orchestrate/evidence/APPLE-TILE/WP20/README.md)
+- 2026-12-23 Planner, `exact-images` failed twice at `portable-sdr-approach` on `bbd50d17b` after passing on `5a6af602f`.
+  The [ruling](../ARCHITECTURE.md#ruling-on-the-filtered-sun-shadow) excludes the broad filter's false shade
+  and incidental rounding. [WP21](DESIGN.md#closing-the-sun-leak-wp21) requires geometry for every moved region
+  and equality elsewhere. WP19's intervening shader edit defeated an earlier reversal, so the control must
+  recover all five sets on the final repair revision, including Chrome pixels checked against the old digests.
+  The lead holds WP21 for the visual battery Codex session to land with the repair or drop if nothing moves.

@@ -1103,6 +1103,30 @@ A refresh records the cause and the old and new hashes in both modules' logs. No
 silently. A loop builder pushes a covered-path change only through `land` with its check on, never
 `land --no-check`. Any other thread that pushes one runs `./dev check` on the exact commit it pushes.
 
+<a id="ruling-on-the-filtered-sun-shadow"></a>
+
+**Rule 1 ruling on the filtered Sun shadow, 23 December 2026.** After a pass on `5a6af602f`,
+`exact-images` failed twice on `bbd50d17b` at `apple-tile-native` / `portable-sdr-approach`.
+Undoing just the two Sun shader edits in `914071927` [restored both Mac recipes](../../.orchestrate/evidence/CLOUDS/player-battery/sun-first.md).
+The default should close the leak where the near and far filters each miss part of a solid obstruction.
+That includes the doorway and the same leak in the retained valley, where the mirror sphere blocks
+the whole solar disc. The broad filter also [shades unobstructed faces and ground](../../.orchestrate/evidence/CLOUDS/player-battery/solar-cone.json).
+The shader must fix that fault before any refresh.
+
+- **Limit.** Only a reduction of leaked direct Sun on receivers proved fully occluded by the submitted
+  geometry may move a reference. Account for every changed region on each target. Sunlit and partly lit
+  surfaces and everything outside the proven leak stay byte-identical. Rounding alone authorises no
+  change, even one code value or one binary16 step. Sample identity, exposure, proof content, sampling,
+  comparisons and exact equality stand.
+- **Owner and order.** The lead holds [`APPLE-TILE:WP21`](APPLE-TILE/DESIGN.md#closing-the-sun-leak-wp21)
+  exclusively for the owner's visual battery Codex session, outside the first release's 40 places.
+  That session commits the final shader repair first on its branch. After independent design approval
+  it measures `apple-tile-native` and all four registered Chrome sets on that repair, regenerates only
+  the references it proves moved and verifies the result. Merge the repair, references and registry
+  together under rule 2. If the repair already landed, follow it immediately with the verified refresh
+  against that landed code. If all five sets already match, drop WP21 and leave the registry untouched.
+  Rule 2's response to a fault on main still applies.
+
 **2. After the merge: one run on main proves every landing.** The main-branch check `exact-images`, declared in
 `ORCHESTRATE.md`, runs the verifier that [BASELINE-GUARD](BASELINE-GUARD/DESIGN.md) WP1 built on main's tip:
 `python3 scripts/exact_baselines.py verify --full`, in the script's own clean checkout, holding the `gpu` and

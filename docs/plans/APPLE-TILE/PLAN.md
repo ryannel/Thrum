@@ -9,6 +9,10 @@ Work packages run in the order WP0, WP1, WP2, WP3, WP10, WP11, WP12, WP13; the I
 as deferred work. Read [Sequence and dependencies](DESIGN.md#sequence-and-dependencies) and
 [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff) before starting any work package.
 
+## Open for the user
+
+- Assumption: Rounding alone cannot justify a WP21 replacement. Even the smallest stored difference must follow from closing the proved leak.
+
 <a id="m0-proof-route-counters-and-capture-probe-pending"></a>
 
 ## WP0 A repeatable offscreen valley proves the comparison path: done
@@ -125,3 +129,11 @@ revision alone. Leave renderer, water, air, weather and display files out of the
 and the list forwarding in `contribution/list.rs`. The caller in this package is a small test using the
 renderer. T2-CAPTURE WP6 owns the tap and Chrome run. Leave the held sky and light sources and WP19's
 references alone.
+
+## WP21 The exact images match the repaired Sun shadow on Mac and in Chrome
+
+The lead holds this package for the owner's visual battery Codex session alone, outside orchestrate's
+builders and the [40 places](../NORTH-STAR.md#the-40-places). After independent design approval, use
+the [final shader repair and its control](DESIGN.md#closing-the-sun-leak-wp21). Prepare the refresh on
+the repair branch for one landing under the [ruling](../ARCHITECTURE.md#ruling-on-the-filtered-sun-shadow).
+If the repair has landed, follow it immediately. Drop WP21 if no reference moves.
