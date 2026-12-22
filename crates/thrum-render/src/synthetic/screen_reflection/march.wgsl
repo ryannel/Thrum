@@ -144,6 +144,10 @@ fn screen_reflection(
     if reflection_frame.extent_phase_valid.w == 0u || roughness >= roughness_limit {
         return vec4<f32>(0.0);
     }
+    // The middle of the image at no distance is the most any hit can keep.
+    if screen_reflection_fade(vec2<f32>(0.5), roughness, roughness_limit, dot(ray, v), 0.0) <= 1e-4 {
+        return vec4<f32>(0.0);
+    }
     let budget = u32(reflection_frame.params.y);
     let thickness = reflection_frame.params.z;
     let reach = reflection_frame.params.w;
