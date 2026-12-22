@@ -609,7 +609,30 @@
     },
     "WP13": {
       "definitions": "08918a9eb7e6e0b9c12600fdf1e5a185ae7a81abf68098c5bf6722a0d1bf09d8",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "3b53a1095449c546c60d38fbece10fb19421dec8",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP13-review.md",
+          "items": {
+            "WP13.1": "pass"
+          },
+          "summary": "WP13 passes. In `crates/thrum-asset-gpu/src/material/clock_tests.rs` alone, `the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant` now runs single-threaded without an undeclared worker pool, checks all 1,274 distinct hook-bearing composed scene sources at the seam (widened from 536 to include `Scene bounce` and `Scene probes`), and `naga`-validates the live rustdoc `cooked_simulation_seconds()` example and the three-argument `CookedSurfacePoint` legacy hook across all 4 compiler-relevant seam equivalence classes (`16` modules). Built and run from clean checkout `3b53a1095449`, single-threaded processor time (`RAYON_NUM_THREADS=1`, `THRUM_FORBID_GPU=1`) fell from `12.839 s` to `0.928\u20131.009 s` across default and `draw-probe` builds\u2014well under the `3.0 s` quality-bar bound, leaving ample room for WP6.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 5273549,
+            "output": 60101,
+            "turns": 1
+          },
+          "at": "2026-12-22T08:29:18Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan one small work package in COOKED-DRAW, ahead of WP6, that makes thrum-asset-gpu's `material::clock_tests::the_docum",
@@ -636,6 +659,13 @@
           "output": 49783,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "3b53a1095449c546c60d38fbece10fb19421dec8",
+        "review": ".orchestrate/evidence/COOKED-DRAW/WP13-review.md",
+        "checked": "5f261a069d2197756665e72901fb1f9cc2243f95",
+        "at": "2026-12-22T08:29:18Z"
       }
     }
   },
