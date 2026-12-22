@@ -6,7 +6,7 @@ use glam::{Mat4, Quat, Vec3};
 use thrum_asset::animation::{LoopRole, MAX_FEET};
 
 use crate::ground::{self, GroundHit, Shared};
-use crate::inertial::{Decay, LONGEST_TRANSITION_SECONDS, Transition};
+use crate::inertial::{Decay, LONGEST_TRANSITION_SECONDS, TRANSITION_SECONDS, Transition};
 use crate::{
     Ground, Locomotion, ONCE_END, Pose, Published, Support, leg, look, sample::sample, wrap,
 };
@@ -660,6 +660,17 @@ impl Body {
         } else {
             set.idle_in(set_index).unwrap_or(gait)
         };
+        // One gait changes to the next where their legs come nearest, within a cycle of asking.
+        let travels = |i: usize| set.loops()[i].role() == LoopRole::Travel;
+        let gait = if travels(now.playing)
+            && travels(gait)
+            && set.set_of(now.playing) == set.set_of(gait)
+            && !locomotion.eases(now.playing, gait, reached)
+        {
+            now.playing
+        } else {
+            gait
+        };
         let playing = clip.map_or(gait, |d| d.clip);
         let mut transition = now
             .transition
@@ -713,10 +724,8 @@ impl Body {
                 // A swinging leg has shed its difference by the time the new gait lands it, so its
                 // foot comes down with its clip instead of being set down from mid-air.
                 let landing = |joint: usize| {
-                    let leg = set
-                        .legs()
-                        .iter()
-                        .position(|l| l.chain().contains(&(joint as u32)))?;
+                    let joint = u32::try_from(joint).ok()?;
+                    let leg = set.legs().iter().position(|l| l.chain().contains(&joint))?;
                     let contact = set.contact(playing, leg);
                     if set.loops()[playing].role() != LoopRole::Travel
                         || advance <= 0.0
@@ -727,8 +736,15 @@ impl Body {
                     let left = (contact.start - phase).rem_euclid(1.0);
                     Some((left / advance * self.dt).max(SHORTEST_LEG_SECONDS))
                 };
+                // Between gaits the legs keep cycling: a difference that lingered would add one
+                // gait's swing to the other's.
+                let longest = if travels(now.playing) && travels(playing) {
+                    TRANSITION_SECONDS
+                } else {
+                    LONGEST_TRANSITION_SECONDS
+                };
                 transition = Some(Arc::new(Transition::record(
-                    tick, dt, old, old_before, new, new_before, landing,
+                    tick, dt, old, old_before, new, new_before, longest, landing,
                 )));
             }
             phase
@@ -766,6 +782,23 @@ impl Body {
             (snapshot.feet, snapshot.fit) = self.plant(locomotion, &snapshot);
         }
         self.previous = std::mem::replace(&mut self.current, snapshot);
+    }
+
+    /// The seconds a foot still on the ground takes to step to where the gait now playing next lands
+    /// it, or none when that landing is within a plain release.
+    fn first_step(&self, locomotion: &Locomotion, at: &Snapshot, foot: usize) -> Option<f32> {
+        let set = locomotion.set();
+        let playing = &set.loops()[at.playing];
+        let left =
+            (set.contact(at.playing, foot).start - at.phase).rem_euclid(1.0) * playing.duration;
+        if playing.role() != LoopRole::Travel || left <= RELEASE_SECONDS {
+            return None;
+        }
+        // A standing body is still gathering speed, so its first step is slower.
+        let standing = self.current.pace.value < at.pace.value
+            && set.loops()[self.current.playing].role() != LoopRole::Travel;
+        let seconds = if standing { left * SETTING_OFF } else { left };
+        Some(seconds.min(LONGEST_TRANSITION_SECONDS))
     }
 
     /// The feet and the ground fit at `at`'s tick: fit the body to the ground and turn it to
@@ -859,7 +892,12 @@ impl Body {
             let clip_rotation = turn * world_rotation * clip_model_rotation;
             let down = set.contact(at.playing, i).down(at.phase);
             let state = &mut feet[i];
-            if changed && down && !set.contact(self.current.playing, i).down(shown_phase) {
+            // A foot still held at the change stays where it is when the new gait has it down too.
+            if changed
+                && down
+                && state.held.is_none()
+                && !set.contact(self.current.playing, i).down(shown_phase)
+            {
                 state.wait = true;
             }
             let clip_rate = state
@@ -879,6 +917,9 @@ impl Body {
             let touched = !changed && heights[i] - floors[i] < LAND_HEIGHT * self.scale;
             if !down || settled || touched {
                 state.wait = false;
+            } else if state.held.is_none() && state.release.is_none() && !changed {
+                // A contact that starts just after a change finds the foot still coming down.
+                state.wait = true;
             }
             let down = down && !state.wait;
             let release = |position: Vec3, rotation: Quat, seconds: f32, lift: f32| {
@@ -927,19 +968,11 @@ impl Body {
                     state.left_ground = left_ground(position);
                     // A foot the new gait has partway through its swing is still on the ground:
                     // it steps up and over to where the gait lands it, rather than skimming there.
-                    let contact = set.contact(at.playing, i);
-                    let left = (contact.start - at.phase).rem_euclid(1.0)
-                        * set.loops()[at.playing].duration;
-                    let travels = set.loops()[at.playing].role() == LoopRole::Travel;
-                    state.release = if changed && travels && left > RELEASE_SECONDS {
-                        // A standing body is still gathering speed, so its first step is slower.
-                        let standing = self.current.pace.value < at.pace.value
-                            && set.loops()[self.current.playing].role() != LoopRole::Travel;
-                        let seconds = if standing { left * SETTING_OFF } else { left }
-                            .min(LONGEST_TRANSITION_SECONDS);
-                        release(position, rotation, seconds, FIRST_STEP_HEIGHT * self.scale)
-                    } else {
-                        release(position, rotation, RELEASE_SECONDS, 0.0)
+                    state.release = match self.first_step(locomotion, at, i) {
+                        Some(seconds) if changed => {
+                            release(position, rotation, seconds, FIRST_STEP_HEIGHT * self.scale)
+                        }
+                        _ => release(position, rotation, RELEASE_SECONDS, 0.0),
                     };
                 }
                 (None, true) => {

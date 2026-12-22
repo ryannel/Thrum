@@ -82,3 +82,17 @@
 - 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
   WP6 is reopened with its items unchanged and a limit of two failed reviews. WP7 (one failed review, unmerged at `0bf625184481`)
   and WP8 (not started) are dropped by the owner. WP7's handoff stays in the evidence folder.
+
+- 2026-12-23 WP6 authored the herd: a buck, a hind on his skeleton and a hawk with a joint for each flight feather,
+  each with a rig ANIMATION's cooker admits. Verified: two clean restores reproduce one root for each target without a
+  credential. The cooker finds the authored strides of 0.98, 1.62 and 3.35 m, and planted hooves stay within 0.1 mm.
+  Every skin stays above ground when bedded. WP3 restores to its own pins for both targets from its own commit
+  `ead990baa`. On main it no longer does, because ANIMATION WP13 changed how skin normals cook.
+  Choices: WP3's forms were sculpted afresh, the deer turns by walking an arc because the default set is exactly
+  four loops, and only lie-down and get-up carry authored contacts.
+  The deer's long strides exposed three faults in `thrum-animation`, fixed there with tests. A leg kept a change's
+  difference past the moment its new gait landed it, so a hoof fell half a metre in one tick. A folded leg in an activity
+  lowered the ground every other clip stood on. A standing animal's first hoof skimmed instead of stepping. Gait changes
+  at a trot or gallop still set a hoof down up to 6 cm in one tick.
+  [Restore and scene](../../../examples/v1-game/assets/forest-herd-source/README.md),
+  [captures](../../../.orchestrate/evidence/FOREST-ASSETS/WP6/index.md)

@@ -3801,6 +3801,8 @@ thrum-nav::it	walkable::named_ground_holds_for_both_nav_agents	cpu	workspace	cra
 nav-run::it	vectors::a_changed_word_names_its_vector	cpu	workspace	examples/nav-run/tests/vectors.rs
 nav-run::it	vectors::retained_vectors_match	cpu	workspace	examples/nav-run/tests/vectors.rs
 nav-run::it	vectors::tiles_built_on_any_number_of_threads_are_the_same_bytes	cpu	workspace	examples/nav-run/tests/vectors.rs
+thrum-animation	inertial::tests::a_joint_due_sooner_sheds_its_difference_sooner	cpu	workspace	crates/thrum-animation/src/inertial.rs
+thrum-animation	inertial::tests::a_fast_joint_is_not_flung_past_the_poses_it_changes_between	cpu	workspace	crates/thrum-animation/src/inertial.rs
 thrum-animation	leg::tests::a_leg_posed_straight_bends_about_its_hinge_whatever_rounding_its_pose_carries	cpu	workspace	crates/thrum-animation/src/leg.rs
 thrum-animation::it	footing::a_foot_releases_at_the_end_of_its_contact	cpu	workspace	crates/thrum-animation/tests/footing.rs
 thrum-animation::it	footing::every_foot_in_contact_is_held_through_a_stop_and_each_turn_on_the_spot	cpu	workspace	crates/thrum-animation/tests/footing.rs
@@ -4111,6 +4113,8 @@ thrum-animation::it	face_eval::the_cooked_head_is_where_its_source_says	cpu	work
 thrum-animation::it	face_eval::each_part_of_the_evaluation_moves_the_samples	cpu	workspace	crates/thrum-animation/tests/face_eval.rs
 thrum-animation::it	face_eval::a_held_weight_leaves_the_others_on_the_clip_until_released	cpu	workspace	crates/thrum-animation/tests/face_eval.rs
 thrum-animation::it	face_eval::a_request_the_head_cannot_meet_is_refused_by_name	cpu	workspace	crates/thrum-animation/tests/face_eval.rs
+thrum-animation::it	transition::a_standing_body_steps_off_rather_than_skimming_its_first_foot	cpu	workspace	crates/thrum-animation/tests/transition.rs
+thrum-animation::it	transition::a_change_of_gait_sets_no_foot_down_from_mid_air_and_flings_none_up	cpu	workspace	crates/thrum-animation/tests/transition.rs
 thrum-cook::it	leg_geometry::the_foot_with_an_unsolvable_leg_is_named	cpu	workspace	crates/thrum-cook/tests/leg_geometry.rs
 thrum-cook::it	leg_geometry::empty_rig_has_no_root	cpu	workspace	crates/thrum-cook/tests/leg_geometry.rs
 thrum-render	synthetic::preparation::light_group_binding::collision_names_both_owners	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs

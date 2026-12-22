@@ -93,12 +93,17 @@ pub(super) fn run(output: &Path) -> Outcome {
     } else {
         &TAKES[..]
     };
+    // `THRUM_CLEARING_MOTION` captures instead every 30th of a second of each realtime run at its
+    // fixed time, so motion can be judged at full rate on a machine too busy to draw it live.
+    let motion = std::env::var_os("THRUM_CLEARING_MOTION").is_some();
     for take in takes.iter().filter(|take| wanted(take.name)) {
-        let directory = output.join(format!("{}-fixed", take.name));
+        let kind = if motion { "motion" } else { "fixed" };
+        let directory = output.join(format!("{}-{kind}", take.name));
         fs::create_dir(&directory)?;
         let mut ledger = ledger(&directory)?;
         let shot = take.shot;
-        for (frame, time) in take.fixed().into_iter().enumerate() {
+        let samples = if motion { take.motion() } else { take.fixed() };
+        for (frame, time) in samples.into_iter().enumerate() {
             parameters(&mut scene, shot, time)?;
             let requested = Instant::now();
             while !scene.step()?.submitted {
@@ -121,7 +126,7 @@ pub(super) fn run(output: &Path) -> Outcome {
         // `THRUM_CLEARING_FIXED_ONLY` skips the realtime runs, for a quick look at a scene change.
         let live = take
             .realtime
-            .filter(|_| std::env::var_os("THRUM_CLEARING_FIXED_ONLY").is_none());
+            .filter(|_| !motion && std::env::var_os("THRUM_CLEARING_FIXED_ONLY").is_none());
         if let Some((start, seconds)) = live {
             realtime(
                 &mut scene,
@@ -251,6 +256,21 @@ impl Take {
             .collect();
         samples.extend(self.extra);
         samples
+    }
+
+    /// Every 30th of a second of the realtime run.
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a short take in frames"
+    )]
+    fn motion(&self) -> Vec<f32> {
+        self.realtime.map_or_else(Vec::new, |(start, seconds)| {
+            (0..(seconds * 30.0) as usize)
+                .map(|i| start + i as f32 / 30.0)
+                .collect()
+        })
     }
 }
 

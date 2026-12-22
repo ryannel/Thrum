@@ -181,3 +181,61 @@ fn a_standing_body_steps_off_rather_than_skimming_its_first_foot() {
     }
     assert!(stepped > 4, "only {stepped} first steps seen");
 }
+
+#[test]
+fn a_change_of_gait_sets_no_foot_down_from_mid_air_and_flings_none_up() {
+    // A trot and back to a walk, asked for at many points of the cycle.
+    for entity in 1..24_u8 {
+        let wait = f32::from(entity) * 0.05;
+        let route = Route::new(
+            hold(0.5, 0.0, 0.0)
+                .chain(hold(2.0 + wait, 0.6, 0.0))
+                .chain(ramp(0.3, (0.6, 0.0), (1.4, 0.0)))
+                .chain(hold(2.0 + wait, 1.4, 0.0))
+                .chain(ramp(0.3, (1.4, 0.0), (0.6, 0.0)))
+                .chain(hold(1.0, 0.6, 0.0)),
+        );
+        let mut animator = rig::animator(&route, u64::from(entity));
+        let mut pose = Pose::default();
+        let mut last = [Vec3::ZERO; 4];
+        // The highest each foot rises in steady play, and in the half second after a change.
+        let (mut steady, mut changing) = (0.0_f32, 0.0_f32);
+        let (mut playing, mut since, mut changes) = (animator.at(0).playing(), 0, 0);
+        for tick in 1..route.ticks() {
+            let body = animator.at(tick);
+            let held: Vec<bool> = (0..4)
+                .map(|leg| body.held(leg).is_some() && body.held_before(leg).is_some())
+                .collect();
+            let travels = [WALK_LOOP, TROT_LOOP];
+            since += 1;
+            if body.playing() != playing {
+                if travels.contains(&playing) && travels.contains(&body.playing()) {
+                    (since, changes) = (0, changes + 1);
+                }
+                playing = body.playing();
+            }
+            let (at, _) = animator.sample(tick - 1, 1.0, &mut pose);
+            for leg in 0..4 {
+                let foot = rig::world(at, &pose, rig::foot(leg));
+                if changes > 0 && held[leg] {
+                    let jump = foot.distance(last[leg]);
+                    assert!(
+                        jump < 0.02,
+                        "entity {entity} tick {tick}: leg {leg} is set down {jump} m away"
+                    );
+                }
+                last[leg] = foot;
+                if changes > 0 && since < 30 {
+                    changing = changing.max(foot.y);
+                } else {
+                    steady = steady.max(foot.y);
+                }
+            }
+        }
+        assert!(changes == 2, "entity {entity} changes gait {changes} times");
+        assert!(
+            changing < steady + 0.1,
+            "entity {entity}: a foot rises to {changing} in a change, {steady} in its gaits"
+        );
+    }
+}

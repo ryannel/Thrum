@@ -179,7 +179,7 @@ fn camera(view: u32, herd: &[Path; 3], hawk: &Path, seconds: f32) -> Camera {
     };
     match view {
         0 => near(HIND, [0.6, 1.25, 6.6], [0.6, 0.72, 0.0], 38.0),
-        1 => near(BUCK, [4.6, 1.35, 4.2], [0.1, 0.78, 0.3], 38.0),
+        1 => near(BUCK, [3.0, 1.25, 2.3], [0.1, 0.78, 0.0], 46.0),
         2 => near(HIND, [0.9, 0.95, -6.8], [0.5, 0.80, 0.0], 36.0),
         3 => near(BUCK, [0.4, 0.40, 2.7], [0.1, 0.36, 0.0], 40.0),
         4 => near(FAWN, [0.3, 0.75, 3.3], [0.1, 0.42, 0.0], 38.0),
@@ -268,15 +268,18 @@ fn glade() -> Vec<MeshPlacement> {
                     .at([x, rise(x, z), z])
                     .material(matte(0.9))
             };
-            scene.push(place("glade/turf").scale(1.0 + 0.4 * scatter(i, j, 4)));
+            // The tall grass hides the ground it stands on, so no turf is drawn beneath it.
+            if (-9.5..10.0).contains(&z) {
+                scene.push(place("glade/turf").scale(1.0 + 0.4 * scatter(i, j, 4)));
+            }
             if !open || scatter(i, j, 5) > 0.97 {
                 scene.push(place("glade/sward").scale(0.65 + 0.6 * scatter(i, j, 6)));
             }
         }
     }
     // A wood all round, thickest behind.
-    for i in -13..18 {
-        for j in -9..15 {
+    for i in -12..17 {
+        for j in -7..14 {
             let (x, z) = (i as f32 * 6.5, j as f32 * 6.0);
             let (x, z) = (x + scatter(i, j, 7) * 5.0, z + scatter(i, j, 8) * 5.0);
             // None on the sunny side, where it would shade the glade.

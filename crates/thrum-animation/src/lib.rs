@@ -201,6 +201,9 @@ pub struct Locomotion {
     grounds: Vec<f32>,
     /// Each foot's lowest height in each loop, loop by loop in leg order.
     lows: Vec<f32>,
+    /// For each change from one travel loop to another, by both loops, the phases of the first
+    /// where its legs come nearest the second's: a bit for each of `GROUND_SAMPLES`.
+    eases: Vec<u64>,
     stance: ground::Stance,
     reach: f32,
     landings: Vec<Vec3>,
@@ -211,6 +214,9 @@ pub struct Locomotion {
 
 /// Phases each loop is sampled at to find where its feet meet the ground.
 const GROUND_SAMPLES: u16 = 64;
+/// How far from the nearest to the furthest its legs come, over a cycle, a gait may be from the
+/// next when it changes to it.
+const EASE_SHARE: f32 = 0.25;
 
 impl Locomotion {
     /// Admit `set` for `skeleton`.
@@ -237,6 +243,7 @@ impl Locomotion {
             forward,
             grounds: Vec::new(),
             lows: Vec::new(),
+            eases: Vec::new(),
             stance: ground::Stance::default(),
             reach: 0.0,
             landings: Vec::new(),
@@ -258,6 +265,7 @@ impl Locomotion {
             .collect();
         locomotion.lows = locomotion.find_lows();
         locomotion.grounds = locomotion.find_grounds();
+        locomotion.eases = locomotion.find_eases();
         locomotion.hinges = locomotion.find_hinges();
         locomotion.stance = locomotion.find_stance();
         locomotion.landings = locomotion.find_landings();
@@ -357,6 +365,57 @@ impl Locomotion {
             }
         }
         lows
+    }
+
+    /// Whether `from`'s legs at `phase` are near enough `to`'s for one travel loop to change to the
+    /// other. A change from any other loop may start at once.
+    pub(crate) fn eases(&self, from: usize, to: usize, phase: f32) -> bool {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a phase in 0 to 1"
+        )]
+        let slot = (phase.rem_euclid(1.0) * f32::from(GROUND_SAMPLES)) as u16 % GROUND_SAMPLES;
+        self.eases[from * self.set.loops().len() + to] >> slot & 1 == 1
+    }
+
+    fn find_eases(&self) -> Vec<u64> {
+        let count = self.set.loops().len();
+        let mut eases = vec![u64::MAX; count * count];
+        let [mut old, mut new] = [Pose::default(), Pose::default()];
+        for from in 0..count {
+            for to in 0..count {
+                let phase = |k: u16| f32::from(k) / f32::from(GROUND_SAMPLES);
+                let apart: Option<Vec<f32>> = (0..GROUND_SAMPLES)
+                    .map(|k| {
+                        let matched = self.set.matching_phase(from, to, phase(k))?;
+                        sample::sample(self, from, phase(k), &mut old);
+                        sample::sample(self, to, matched, &mut new);
+                        old.globals(&self.parents);
+                        new.globals(&self.parents);
+                        let joints = self.set.legs().iter().flat_map(|l| l.chain());
+                        Some(
+                            joints
+                                .map(|&j| {
+                                    let j = j as usize;
+                                    (old.model_position(j) - new.model_position(j)).length()
+                                })
+                                .sum(),
+                        )
+                    })
+                    .collect();
+                let Some(apart) = apart else { continue };
+                let near = apart.iter().copied().fold(f32::INFINITY, f32::min);
+                let far = apart.iter().copied().fold(0.0, f32::max);
+                let within = near + EASE_SHARE * (far - near);
+                eases[from * count + to] = apart
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, d)| **d <= within)
+                    .fold(0, |bits, (k, _)| bits | 1 << k);
+            }
+        }
+        eases
     }
 
     /// Where each foot stands in the idle's first frame (or the first loop's), and the longest

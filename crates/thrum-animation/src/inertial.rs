@@ -2,7 +2,8 @@
 //! recorded once with its rate of change and decayed to nothing by a quintic over the
 //! transition (Bollo, "Inertialization: High-Performance Animation Transitions in Gears of War",
 //! GDC 2018). The polynomial starts at the recorded difference and rate and ends at zero with
-//! zero rate and acceleration, so the shown pose and its rate are continuous at the change.
+//! zero rate and acceleration, so the shown pose and its rate are continuous at the change. The
+//! rate's part ends sooner than the difference's, so a fast limb does not overshoot.
 use glam::{Quat, Vec3};
 
 use crate::Pose;
@@ -17,6 +18,10 @@ pub const LONGEST_TRANSITION_SECONDS: f32 = 0.8;
 pub const SMALL_CHANGE: f32 = 0.5;
 /// The joint rotation, in radians, from which a change takes [`LONGEST_TRANSITION_SECONDS`].
 pub const LARGE_CHANGE: f32 = 1.2;
+
+/// The longest a change carries on the speed a joint had, in seconds: over a longer one a fast
+/// swinging limb would be flung well past both the pose it leaves and the one it joins.
+const CARRY_SECONDS: f32 = 0.12;
 
 /// How long a change takes whose largest joint rotation is `angle` radians: the shortest time
 /// for a small change, the longest for a whole-body one, and in proportion between.
@@ -84,10 +89,30 @@ impl Decay {
     }
 }
 
+/// A joint scalar's difference, and separately the speed it had, which is shed sooner.
+#[derive(Clone, Copy, Debug, Default)]
+struct Carried {
+    difference: Quintic,
+    speed: Quintic,
+}
+
+impl Carried {
+    fn new(x0: f32, v0: f32, t1: f32) -> Self {
+        Self {
+            difference: Quintic::new(x0, 0.0, t1),
+            speed: Quintic::new(0.0, v0, t1.min(CARRY_SECONDS)),
+        }
+    }
+
+    fn at(&self, t: f32, t1: f32) -> f32 {
+        self.difference.at(t, t1) + self.speed.at(t, t1.min(CARRY_SECONDS))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 struct JointOffset {
-    rotation: [Quintic; 3],
-    translation: [Quintic; 3],
+    rotation: [Carried; 3],
+    translation: [Carried; 3],
     /// Seconds this joint's difference takes to decay: at most the change's.
     seconds: f32,
 }
@@ -125,8 +150,9 @@ fn exp(v: Vec3) -> Quat {
 impl Transition {
     /// Record the change at tick `start` from the shown pose `old` (with `old_before`, the shown
     /// pose one tick of `dt` seconds earlier) to the new pose `new` (with `new_before`, where the
-    /// new gait would have been one tick earlier under the same motion). `sooner` gives the
-    /// seconds by which a joint's difference must be gone when that is before the change's end.
+    /// new gait would have been one tick earlier under the same motion), to be gone within
+    /// `longest` seconds. `sooner` gives the seconds by which a joint's difference must be gone
+    /// when that is before the change's end.
     pub(crate) fn record(
         start: u64,
         dt: f32,
@@ -134,12 +160,13 @@ impl Transition {
         old_before: &Pose,
         new: &Pose,
         new_before: &Pose,
+        longest: f32,
         sooner: impl Fn(usize) -> Option<f32>,
     ) -> Self {
         let angle = (0..new.rotations.len())
             .map(|j| log(old.rotations[j] * new.rotations[j].inverse()).length())
             .fold(0.0, f32::max);
-        let seconds = transition_seconds(angle);
+        let seconds = transition_seconds(angle).min(longest);
         let joints = (0..new.rotations.len())
             .map(|j| {
                 let x_rot = log(old.rotations[j] * new.rotations[j].inverse());
@@ -154,8 +181,8 @@ impl Transition {
                 let seconds = sooner(j).map_or(seconds, |s| s.min(seconds));
                 JointOffset {
                     seconds,
-                    rotation: [0, 1, 2].map(|i| Quintic::new(x_rot[i], v_rot[i], seconds)),
-                    translation: [0, 1, 2].map(|i| Quintic::new(x_pos[i], v_pos[i], seconds)),
+                    rotation: [0, 1, 2].map(|i| Carried::new(x_rot[i], v_rot[i], seconds)),
+                    translation: [0, 1, 2].map(|i| Carried::new(x_pos[i], v_pos[i], seconds)),
                 }
             })
             .collect();
@@ -219,11 +246,41 @@ mod tests {
         // A large change, so the whole takes longest; the second joint is due in a tenth of a second.
         let (old, new) = (pose(1.4), pose(0.0));
         let sooner = |joint: usize| (joint == 1).then_some(0.1);
-        let change = Transition::record(0, 0.01, &old, &old, &new, &new, sooner);
+        let change = Transition::record(
+            0,
+            0.01,
+            &old,
+            &old,
+            &new,
+            &new,
+            LONGEST_TRANSITION_SECONDS,
+            sooner,
+        );
         assert_eq!(change.seconds(), LONGEST_TRANSITION_SECONDS);
         let mut shown = new.clone();
         change.apply(0.1, &mut shown);
         assert!(shown.rotations[0].angle_between(Quat::IDENTITY) > 0.5);
         assert!(shown.rotations[1].angle_between(Quat::IDENTITY) < 1e-5);
+    }
+
+    #[test]
+    fn a_fast_joint_is_not_flung_past_the_poses_it_changes_between() {
+        let pose = |angle: f32| Pose {
+            rotations: vec![Quat::from_rotation_z(angle)],
+            translations: vec![Vec3::ZERO],
+            ..Pose::default()
+        };
+        // A swinging limb at ten radians a second changes to a still one a little behind it.
+        let (before, old, new) = (pose(0.1), pose(0.2), pose(0.0));
+        let longest = LONGEST_TRANSITION_SECONDS;
+        let change = Transition::record(0, 0.01, &old, &before, &new, &new, longest, |_| None);
+        let furthest = (0..80_u8)
+            .map(|i| {
+                let mut shown = new.clone();
+                change.apply(f32::from(i) * 0.01, &mut shown);
+                shown.rotations[0].angle_between(Quat::IDENTITY)
+            })
+            .fold(0.0, f32::max);
+        assert!(furthest < 0.4, "it swings on to {furthest} radians");
     }
 }
