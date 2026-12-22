@@ -1127,12 +1127,17 @@ fn promoting_frame(
     })
 }
 
-fn check_windy_patterned_cutout(
+#[expect(
+    clippy::print_stderr,
+    reason = "WP12 proof record reads the measured Metal summary line"
+)]
+pub(super) fn a_hooked_windy_cutout_keeps_its_holes_and_restarts_motion(
     caps: &DeviceCapabilities,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    store: &Path,
-) -> (usize, usize, [usize; 2]) {
+) {
+    let scratch = Scratch::new("wp12-windy-cutout");
+    let store = cook_store(&scratch);
     let view = SyntheticView::perspective(
         [0.0, 1.4, 2.8],
         [-0.3, 0.5, -0.4],
@@ -1175,7 +1180,7 @@ fn check_windy_patterned_cutout(
     // The rigid meshes and the plant reload apart, so a wait covers one shadowed variant.
     let mut members: Vec<Box<dyn SceneContribution>> = Vec::new();
     let [rigid, plant] = [rigid, plant].map(|placements| {
-        let mut config = CookedConfig::new(store.to_path_buf(), placements);
+        let mut config = CookedConfig::new(store.clone(), placements);
         config.draw_path = CookedDrawPath::Direct;
         let cooked = CookedAssets::new(config).expect("cooked");
         let handles = (cooked.stats(), cooked.material());
@@ -1286,7 +1291,9 @@ fn check_windy_patterned_cutout(
         resumed_invalid, unhooked_invalid,
         "resumed motion after promotion must match unhooked validity"
     );
-    (depth_matches, colour_changed, promo_invalid)
+    eprintln!(
+        "wp12 foliage_material: windy depth_matches={depth_matches} colour_changed={colour_changed} promo_invalid={promo_invalid:?}"
+    );
 }
 
 #[expect(
@@ -1314,10 +1321,7 @@ pub(super) fn solid_and_cutout_plants_apply_hooks_in_main_and_mirror(
     let [s_main, s_mir] = agree(ArmKind::Solid, &solid);
     let [c_main, c_mir] = agree(ArmKind::CutoutBanded, &cutout);
 
-    let (depth_matches, colour_changed, promo_invalid) =
-        check_windy_patterned_cutout(caps, device, queue, &store);
-
     eprintln!(
-        "wp12 foliage_material: solid main={s_main} mirror={s_mir}; cutout main={c_main} mirror={c_mir}; windy depth_matches={depth_matches} colour_changed={colour_changed} promo_invalid={promo_invalid:?}"
+        "wp12 foliage_material: solid main={s_main} mirror={s_mir}; cutout main={c_main} mirror={c_mir}"
     );
 }

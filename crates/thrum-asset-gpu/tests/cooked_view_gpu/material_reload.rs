@@ -289,23 +289,27 @@ fn burst(path: CookedDrawPath) {
 #[test]
 fn a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu()
  {
-    super::translucent_closure::verify();
-    non_finite(CookedDrawPath::Direct);
-    non_finite(CookedDrawPath::Indirect);
-    super::material_occlusion::an_ordinary_greyscale_occlusion_map_dims_ambient_light_alone();
-    if let Some(Opened {
-        device,
-        queue,
-        capabilities,
-        ..
-    }) = open()
-    {
-        super::foliage_material::solid_and_cutout_plants_apply_hooks_in_main_and_mirror(
-            &capabilities,
-            &device,
-            &queue,
-        );
-    }
+    // The sections share no state, and most of their time goes to Metal compiling variants none of
+    // the others uses. Each opens its own device on its own thread; a failed one fails the test.
+    std::thread::scope(|sections| {
+        sections.spawn(super::translucent_closure::verify);
+        sections.spawn(|| {
+            non_finite(CookedDrawPath::Direct);
+            non_finite(CookedDrawPath::Indirect);
+            super::material_occlusion::an_ordinary_greyscale_occlusion_map_dims_ambient_light_alone(
+            );
+        });
+        for section in [
+            super::foliage_material::solid_and_cutout_plants_apply_hooks_in_main_and_mirror,
+            super::foliage_material::a_hooked_windy_cutout_keeps_its_holes_and_restarts_motion,
+        ] {
+            sections.spawn(move || {
+                if let Some(opened) = open() {
+                    section(&opened.capabilities, &opened.device, &opened.queue);
+                }
+            });
+        }
+    });
 }
 
 fn non_finite(path: CookedDrawPath) {

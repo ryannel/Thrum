@@ -185,7 +185,6 @@ impl Arm {
     fn draw(&mut self, pose: Pose, wind: [f32; 2]) -> (Vec<u8>, FoliageDraws) {
         *self.look.lock().expect("look") = (pose.view(), pose.toward_sun);
         self.wind.set(wind);
-        self.host.capture_pixels().expect("frame");
         let pixels = self.host.capture_pixels().expect("frame");
         let draws = self
             .stats
@@ -218,12 +217,22 @@ fn dump(name: &str, pixels: &[u8]) {
     std::fs::write(Path::new(&dir).join(format!("{name}.ppm")), ppm).expect("dump");
 }
 
-let Some(thrum_test_support::Opened { gpu, device, queue, .. }) = thrum_test_support::open(
-    "foliage caster selection",
-    Some(wgpu::Backend::Metal),
-    thrum_test_support::Profile::Portable,
-    &thrum_test_support::Restriction::default(),
-) else {
+let open = || {
+    thrum_test_support::open(
+        "foliage caster selection",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    )
+};
+// VEGETATION WP19: complementary tier dissolve, coarse impostor casting and terminal root-sink.
+// It shares nothing with the caster poses, so it runs beside them on a device of its own.
+let dissolve = std::thread::spawn(move || {
+    if let Some(opened) = open() {
+        super::tier_dissolve::prove(&opened.capabilities, &opened.device, &opened.queue);
+    }
+});
+let Some(thrum_test_support::Opened { gpu, device, queue, .. }) = open() else {
     return;
 };
 let caps = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
@@ -391,9 +400,7 @@ for yaw in [-0.15_f32, -0.3, -0.45] {
     assert_eq!(mismatch, 0, "yaw {yaw}: normal selection must reproduce the bypassed shadow");
 }
 
-// VEGETATION WP19: complementary tier dissolve, coarse impostor casting and terminal root-sink.
-drop((normal, bypassed, bare));
-super::tier_dissolve::prove(&caps, &device, &queue);
+dissolve.join().expect("the tier dissolve beside these poses passes");
 
 if let Some(dir) = std::env::var_os("THRUM_FOLIAGE_CASTER_DUMP") {
     report.push(format!("camera edge at {edge:.2} m, caster edge at {caster:.2} m"));
