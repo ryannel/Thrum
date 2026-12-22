@@ -2093,6 +2093,64 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP52",
+      "name": "Tests that start child programs no longer wait on macOS's scan of new executables",
+      "status": "not_started",
+      "quality_bar": "As crisp as `cargo-nextest`'s own fast fixture suites: child programs launch through already-scanned interpreters or linked stand-ins, and every case finishes with seconds to spare even while macOS scans new binaries elsewhere on the machine.",
+      "items": [
+        {
+          "id": "WP52.1",
+          "statement": "Before changing `tools/xtask`, the builder confirms and records from the 22 December merge logs (`811516c27ea84a30b868e8b12d955dcf` and `105d23b6714041779e2759f5ca08b727` / `d259c4f0ae644376a2a240835c1b8204`) and paired timings on this Mac what pushes `retrace::tests`, `since_pass::tests` and `check_schedule::tests` past the ten-second merge bound, separating macOS's serialized first-run scan of new executables from repeated child-process launches inside a test. With the confirmed cause(s) fixed in `tools/xtask` (and Nextest setup in `.config/nextest.toml` only if warming `xtask` answers a confirmed first-run scan of `xtask` itself), every case of `check_schedule::tests`, `since_pass::tests` and `retrace::tests` still proves WP36.1 (1)\u2013(7), WP40.1 (1)\u2013(10) and WP42.1 (1)\u2013(8), no case is dropped, and no time limit, `.config/nextest.toml` timeout override or retry is added or raised. Run side by side through `cargo nextest run --locked --offline -p xtask` on this Mac while 12 newly written executable scripts start concurrently in a scratch folder, all 33+ cases of `check_schedule::tests`, `since_pass::tests` and `retrace::tests` pass and each finishes in under 5.0 s in Nextest's JUnit report. Guard: `check_schedule::tests`, `since_pass::tests` and `retrace::tests` in `xtask`, run in `./dev check`; Record: the confirmed cause diagnosis and paired before-and-after case timings (idle and under 12-way scan contention), in the evidence folder.",
+          "check": "python3 -c 'import os, subprocess, tempfile, time, xml.etree.ElementTree as ET\nfilt = \"test(/^(check_schedule|since_pass|retrace)::tests::/)\"\nsubprocess.run([\"rustup\", \"run\", \"stable\", \"cargo\", \"nextest\", \"run\", \"--locked\", \"--offline\", \"-p\", \"xtask\", \"--no-run\", \"-E\", filt], check=True)\nwith tempfile.TemporaryDirectory() as d:\n    for i in range(12):\n        p = os.path.join(d, f\"scan_{i}.sh\")\n        open(p, \"w\").write(f\"#!/bin/sh\\n# {time.time_ns()}-{i}\\nexit 0\\n\")\n        os.chmod(p, 0o755)\n    scans = [subprocess.Popen([os.path.join(d, f\"scan_{i}.sh\")]) for i in range(12)]\n    try:\n        subprocess.run([\"rustup\", \"run\", \"stable\", \"cargo\", \"nextest\", \"run\", \"--locked\", \"--offline\", \"-p\", \"xtask\", \"--no-tests=fail\", \"-E\", filt], check=True)\n    finally:\n        for proc in scans:\n            proc.wait()\nroot = ET.parse(\"target/nextest/default/junit.xml\").getroot()\ncases = [(tc.attrib[\"name\"], float(tc.attrib[\"time\"])) for tc in root.iter(\"testcase\")]\nfor prefix in (\"check_schedule::tests::\", \"since_pass::tests::\", \"retrace::tests::\"):\n    assert any(n.startswith(prefix) for n, _ in cases), f\"missing {prefix}\"\nassert len(cases) >= 33, f\"expected >= 33 cases, got {len(cases)}\"\nslow = [(n, t) for n, t in cases if t >= 5.0]\nassert not slow, f\"cases >= 5.0 s: {slow}\"'",
+          "ask": "Read the diagnosis in the evidence folder and the changes in `tools/xtask` (and `.config/nextest.toml` if touched): 1. Did the builder confirm and separate first-run executable scan waits from repeated child-process launches for each of `retrace::tests`, `since_pass::tests` and `check_schedule::tests` before fixing, with paired before-and-after timings? 2. Does the fix address the confirmed cause(s) without raising any time limit, adding a timeout exemption or adding retries, while preserving every case and proved behaviour of WP36.1 (1)\u2013(7), WP40.1 (1)\u2013(10) and WP42.1 (1)\u2013(8)?",
+          "reads": [
+            "tools/xtask/",
+            ".config/nextest.toml",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP52.2",
+          "statement": "No workspace test outside `tools/thrum-cli/` (`GAME-SDK` WP148) and `crates/thrum-lightbake/` (`LIGHT-BAKING` WP1) writes or copies an executable file to execute directly. In `scripts/test_apple_tile_matrix_selection.py`, `scripts/test_background_launch.py`, `scripts/test_capture_unjudged.py`, `scripts/test_gpu_tests_schedule.py`, `scripts/test_merge_verify.py`, `scripts/test_module_build_cache.py`, `scripts/test_repo_check.py`, `scripts/test_session_match.py`, `scripts/test_verification_admission.py`, and any other test file in `crates/`, `examples/`, `tools/` or `scripts/` outside those two packages (including `examples/match-proof/tests/simulator-lifecycle/check_outer.py`), every child program started in a test either invokes an already-scanned interpreter (`/bin/sh`, `bash`, `python3`) with the written script as an argument or symlinks / hard-links the directly executed path to a tracked executable script or an executable built/warmed once before the cases run, parameterized by environment variables or non-executable files (keeping `target/local-runner` executable on disk for `shutil.which` in `test_verification_admission.py` without executing its rewritten inode directly). Any new tracked helper under `scripts/` is named by a live suite so `script-caller` and `tools/xtask/src/selection/suites.rs` cover it (or declared in `suites.rs` if under `tests/fixtures/gate-time/`). Guard: the nine Python suites in `./dev check` and `./dev check-all`; Record: the workspace audit and before-and-after timings of the converted child-launching cases, in the evidence folder.",
+          "check": "python3 -m unittest discover -s scripts -p test_session_match.py && python3 -m unittest discover -s scripts -p test_repo_check.py -k DevLauncher && python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py -k local_scheduler_drill && python3 -m unittest discover -s scripts -p test_capture_unjudged.py -k test_real_capture_command && python3 -m unittest discover -s scripts -p test_apple_tile_matrix_selection.py -k after_readiness -k driver_exit_before_readiness && python3 -m unittest discover -s scripts -p test_background_launch.py -k switching_to_a_lease -k prebuild -k guard_reads_cargo && python3 -m unittest discover -s scripts -p test_verification_admission.py -k queued_env_runner && python3 -m unittest discover -s scripts -p test_merge_verify.py -k retains_common_build_products && python3 -m unittest discover -s scripts -p test_module_build_cache.py -k test_cap_waits_for_a_build_lock_or_process && python3 scripts/shape_rules.py check",
+          "ask": "Search `crates/`, `examples/`, `tools/` and `scripts/` (outside `tools/thrum-cli/` and `crates/thrum-lightbake/`) for tests that write, `chmod` / `set_permissions` or copy (`shutil.copy*`, `fs::copy`) an executable file and run it: 1. Do all nine named Python suites and any other matching test file now run child scripts through an already-scanned interpreter or via a symlink / hard link to a tracked or once-warmed executable, with `tools/thrum-cli/` and `crates/thrum-lightbake/` left untouched? 2. Are all assertions of the converted tests preserved (including `verification_admission.py`'s `shutil.which` binding of `target/local-runner`), and is any new shared stand-in covered by `script-caller` and `tools/xtask/src/selection/suites.rs`?",
+          "reads": [
+            "scripts/",
+            "tests/fixtures/",
+            "examples/match-proof/tests/",
+            "tools/xtask/src/selection/suites.rs"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP52.3",
+          "statement": "`.agents/skills/thrum-engineering/SKILL.md` adds one short bullet under `**Writing a test.**` linking to `references/patterns.md#starting-child-programs` while keeping all five existing links, and `.agents/skills/thrum-engineering/references/patterns.md` defines `<a id=\"starting-child-programs\"></a>` under `## Tests` with the rule: on macOS every new executable inode (including a copy of an already-scanned file or a newly uplifted binary) is scanned once across a single machine-wide queue on first direct execution, so a test that starts a child program passes a newly written script to an already-scanned interpreter or symlinks / hard-links any directly executed path to a tracked or once-warmed executable, and warms a Cargo-built binary once in Nextest setup when parallel cases launch it. Guard: `scripts/repo_check.py`, `scripts/shape_rules.py` and the link-and-anchor check on `.agents/skills/thrum-engineering/`.",
+          "check": "sh -c 'f=.agents/skills/thrum-engineering/SKILL.md; p=.agents/skills/thrum-engineering/references/patterns.md; test -f \"$f\" && test -f \"$p\" && for a in the-smallest-world logic-without-a-device simulated-time an-existing-test-binary a-main-tier-test starting-child-programs; do grep -q \"references/patterns.md#$a\" \"$f\" && grep -q \"id=\\\"$a\\\"\" \"$p\" || exit 1; done && python3 scripts/repo_check.py && python3 scripts/shape_rules.py check'",
+          "ask": "Read the new bullet in `.agents/skills/thrum-engineering/SKILL.md` and `#starting-child-programs` in `.agents/skills/thrum-engineering/references/patterns.md`: is it concise, consistent with the existing `Writing a test` block, and clear that neither writing nor copying a per-test executable to run directly avoids macOS's first-run scan whereas interpreter invocation, symlinks/hard links to an already-scanned or tracked file, and one-time Nextest setup warming do?",
+          "reads": [
+            ".agents/skills/thrum-engineering/",
+            "docs/",
+            "scripts/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "The first 20 Rust landings after the GPU-free default meet the five-minute target",
       "status": "parked",

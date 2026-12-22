@@ -170,12 +170,17 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP42 Confirming and tracing a failure on main reruns only what failed: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP42-review.md)
 
-## WP51 A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main
+## WP51 A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP51-review.md)
 
-[The design](DESIGN.md#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51) gives the rule,
-the three faults it answers and what it costs. `./dev check-all` already runs both for the whole workspace, so
-this is a change to which packages a merge gives them, with no new runner. It waits for `RENDER-2D` WP18: until
-that lands, one doc example in `crates/thrum` fails, and this would fail every merge that touches the SDK.
+## WP52 Tests that start child programs no longer wait on macOS's scan of new executables
+
+[The design](DESIGN.md#child-programs-in-tests-and-macoss-first-run-scan-wp52) gives the 22 December measurements,
+the three `xtask` test modules whose cause you confirm before fixing (`retrace::tests`, `since_pass::tests` and
+`check_schedule::tests`), the nine workspace Python suites that write or copy an executable to run directly, and
+the short rule to add to `thrum-engineering`. Raising time limits, adding `.config/nextest.toml` exemptions or
+retrying is not a fix. Leave `tools/thrum-cli/` to `GAME-SDK` WP148 and `crates/thrum-lightbake/` to
+`LIGHT-BAKING` WP1.
 
 ## WP5 The first 20 Rust landings after the GPU-free default meet the five-minute target
 

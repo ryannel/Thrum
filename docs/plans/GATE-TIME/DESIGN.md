@@ -26,6 +26,11 @@ ceiling refused them: [the cases of a cut count as one](#the-cases-of-a-cut-coun
 Revised 20 December after three faults in the tests of a package its own landing changed reached main in two
 days: [WP51](#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51) gives a merge that
 package's doc tests and feature cases.
+Revised 22 December after two morning merge checks failed on tests stopped at ten seconds while waiting on
+child-program launches: [WP52](#child-programs-in-tests-and-macoss-first-run-scan-wp52) confirms and fixes the
+cause in `xtask`'s `retrace::tests`, `since_pass::tests` and `check_schedule::tests`, stops workspace tests
+outside `thrum-cli` and `thrum-lightbake` from writing or copying new executables to run directly, and adds the
+rule to the engineering tests guidance.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [test tiers](../../../ORCHESTRATE.md#test-tiers), the policy this module applies ·
@@ -2401,6 +2406,79 @@ the workspace build's, which would give a merge a different verdict from main's.
 because until that repair lands the example of `TestScreen::lights` fails, and this step would fail every merge
 that touches `crates/thrum`.
 
+### Child programs in tests and macOS's first-run scan (WP52)
+
+The lead's task of 22 December 2026: "Plan one small work package, ahead of `GATE-TIME`'s parked work, so that
+tests which start child programs no longer wait on macOS's scan of new executables. It is failing merges: on the
+morning of 22 December the merge checks that began at 04:12 and 04:50 CET each failed on tests stopped at 10 s,
+and the one at 04:50 took 26 minutes."
+
+**What was measured on this Mac (22 December 2026).** macOS (`syspolicyd`) scans each unseen executable inode
+the first time it is executed directly (`execve`), one at a time across the whole machine:
+
+- A newly written two-line script takes about 0.25 s to start alone and about 3.1 to 3.6 s when 12 start at
+  once; its second run takes 0.01 s.
+- A newly compiled Mach-O binary behaves the same (including a binary Cargo uplifts from `target/debug/deps/` to
+  `target/debug/` with a new inode during `cargo test --no-run`).
+- Started 12 at once: `/bin/sh <new script>` took 0.014 s (the kernel executes the already-scanned interpreter
+  and opens the script as data), a symlink to an already-scanned file 0.017 s, a hard link 0.024 s, and a copy
+  of an already-scanned file 1.7 s (a copy has a new inode and is scanned again).
+
+`GAME-SDK` WP148 confirmed and fixed this cause for `thrum-cli`'s tests
+(`.orchestrate/evidence/GAME-SDK/WP148/README.md`), and `LIGHT-BAKING` WP1 owns `thrum-lightbake`'s tests.
+
+**What WP52 covers.** One small work package ahead of parked WP5, leaving `tools/thrum-cli/` to `GAME-SDK` WP148
+and `crates/thrum-lightbake/` to `LIGHT-BAKING` WP1:
+
+1. **`tools/xtask`'s `retrace::tests`, `since_pass::tests` and `check_schedule::tests` — confirm the cause
+   before fixing.** In the 22 December merge checks (`811516c2` at 04:12 CET and `105d23b6` / `d259c4f0` around
+   04:50 CET), cases in these three modules were stopped at 10 s side by side (`check_schedule::tests::first_failure_*`
+   ran 10.2–11.0 s side by side and 0.16–0.39 s alone; `retrace::tests` and `since_pass::tests` ran 5.4–9.9 s
+   even idle and 10.0–27.0 s under load). Because macOS's first-run executable scan is a suspected cause for
+   them rather than a proven one — neither `retrace::tests` nor `since_pass::tests` writes an executable script,
+   while single cases spawn hundreds of sequential `git` child processes across repeated `Scratch::new`
+   repositories and `CleanTree::read` checks, and `check_schedule::tests` starts first on a newly linked `xtask`
+   binary and sweeps all processes with `ps -A` — the builder measures and confirms what actually delays each of
+   the three before editing them, separating first-run scan waits (on `xtask` itself or machine-wide backlog)
+   from per-case child-process volume or process-table waits. The builder fixes the confirmed cause(s) so every
+   case of all three modules finishes under 5 s side by side on this Mac even while 12 fresh executables start
+   concurrently, keeping every case and every proved behaviour of WP36.1 `(1)`–`(7)`, WP40.1 `(1)`–`(10)` and
+   WP42.1 `(1)`–`(8)`. Raising time limits, adding `.config/nextest.toml` exemptions or retrying is not a fix.
+2. **Workspace tests that write or copy an executable and run it directly.** In `./dev check` (where
+   `Step::ScriptSuites` runs alongside `Step::WorkspaceTests`) and `./dev check-all`, nine Python suites write
+   or copy fresh executable files into temporary directories and execute them directly, feeding dozens of new
+   inodes per run into macOS's serialized scan queue:
+   - `scripts/test_apple_tile_matrix_selection.py` (`root / 'engine'`),
+   - `scripts/test_background_launch.py` (`_lease_build_rig`'s `toolchain/rustc` and `toolchain/cargo` and its
+     per-case `cargo` overrides),
+   - `scripts/test_capture_unjudged.py` (`CaptureExit.setUp`'s `self.root / 'engine'`, written per test method),
+   - `scripts/test_gpu_tests_schedule.py` (`test_incident_drill`'s `repo / 'dev'`),
+   - `scripts/test_merge_verify.py` (`setUp`'s and `check_cargo_debug_inheritance`'s `self.root / 'dev'`),
+   - `scripts/test_module_build_cache.py` (`Fixture`'s copied `repo / 'dev'` and `running_from`'s copied
+     `folder / 'hold'`),
+   - `scripts/test_repo_check.py` (`DevLauncher`'s `tools / 'rustup'`),
+   - `scripts/test_session_match.py` (`GameSelection`'s written and rewritten `directory / 'game-match'`), and
+   - `scripts/test_verification_admission.py` (`program`'s `self.root / 'dev'` and
+     `test_queued_env_runner_binds_utility_not_its_arguments`'s direct execution of `target/local-runner`).
+
+   WP52 converts all nine, together with any other test in `crates/`, `examples/`, `tools/` or `scripts/`
+   outside `tools/thrum-cli/` and `crates/thrum-lightbake/` that writes or copies an executable to run directly
+   (such as `examples/match-proof/tests/simulator-lifecycle/check_outer.py`'s copied `shims`), to pass newly
+   written scripts as arguments to an already-scanned interpreter (`/bin/sh`, `bash`, `python3`) or to symlink
+   or hard-link directly executed paths to a tracked executable script or an executable built/warmed once before
+   the cases run, parameterized through environment variables or non-executable files. Any shared script added
+   under `scripts/` is imported or named by a live suite so `script-caller` and `tools/xtask/src/selection/suites.rs`
+   see it (or declared in `suites.rs` if kept under `tests/fixtures/gate-time/`). In
+   `test_verification_admission.py`'s `test_queued_env_runner_binds_utility_not_its_arguments`,
+   `target/local-runner` stays executable on disk so `verification_admission.py`'s `shutil.which` lookup still
+   hashes it, while the fixture's `dev` runs `/bin/sh ./target/local-runner` (or reads it) instead of executing
+   the rewritten inode directly.
+3. **Short rule in `thrum-engineering`.** Add one bullet under `**Writing a test.**` in
+   `.agents/skills/thrum-engineering/SKILL.md` linking to a new `#starting-child-programs` entry in
+   `.agents/skills/thrum-engineering/references/patterns.md` (keeping all five existing anchors intact) so new
+   tests do not write or copy per-test executables to run directly and warm Cargo-built binaries once in Nextest
+   setup when parallel cases launch them.
+
 ## Interfaces
 
 | Interface | For |
@@ -2428,6 +2506,7 @@ that touches `crates/thrum`.
 | The builds of a touched package's tests, from WP51: for each package a merge runs fast CPU tests for, it also runs that package's doc tests and the CPU cases of its feature lines, and a dependant's stay with `workspace-tests`. This replaces the merge half of the WP45 row above and the doc-test cell of WP38's table ([design](#a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51)) | Every module that writes a doc example or a test behind a Cargo feature: a landing that touches the package runs them before it merges, so a doc example has to pass when run and not only compile. A planner no longer plans a hand run of a package's doc tests before a merge. An item's own check that runs a test behind a feature still has to name the feature |
 | A held-out line, from WP47: a `not-run` line or a line that keeps a fast test in the long tier for a failure names an open work package as `owner=<MODULE>:WP<n>`, and the docs check fails it otherwise ([design](#a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47)) | Every planner, who writes that work package before the line can land, with an item that removes the line; every builder, who can no longer move a failing test out of the merge tier alone |
 | The merge Windows type-check, from WP49: on macOS, when `Part::Compile` is selected, `./dev check` runs `cargo check --locked --offline --workspace --all-targets --target x86_64-pc-windows-msvc` (warnings allowed) with stable C/C++ and `bindgen` shims outside the checkout; four-hourly `cross-target` keeps Linux and the four warnings-denied shipped/iPhone Clippy configurations ([design](#a-non-apple-type-check-runs-before-a-merge-that-compiles-rust-wp49)) | Every module that edits `Cargo.toml` target dependencies, platform `cfg` gates or un-gated tests and examples: an Apple-only or Unix-only symbol in un-gated code now fails `./dev check` before merge |
+| Child programs in tests, from WP52: a test passes a newly written script to an already-scanned interpreter (`/bin/sh`, `bash`, `python3`) or symlinks / hard-links any directly executed path to a tracked executable script or a binary built/warmed once before cases run, and warms Cargo-built binaries once in Nextest setup when parallel cases launch them ([design](#child-programs-in-tests-and-macoss-first-run-scan-wp52)) | Every module that writes a test starting a child program: never write or copy a fresh executable file per test to execute directly |
 
 ## Whose code this is built in
 
@@ -2435,6 +2514,10 @@ Every file belongs to another module, as with [track 4](../ARCHITECTURE.md#seam-
 water scene and shore tests, `SHOWCASE`'s exit scene test, `CULLING`'s field flythroughs, `CLOUDS`' conformance
 tests, `ATMOSPHERE`'s reference tests, `SCENE-VIEWS`' pool and scene-view tests, `CONTENT-LOOP`'s cooked tests,
 `RIVERS`' and `SEA`'s model and conformance tests, and `REPO-RULES`' check command and repository guards.
+WP52 also edits child-launching fixtures in Python suites owned by `APPLE-TILE`, `PLATFORM-RUNTIME-MAC`,
+`T2-CAPTURE`, `REPO-RULES` and `SESSION`, none of which has an active builder, and adds one rule to
+`TEST-SUPPORT`'s finished tests block in `thrum-engineering`, leaving `tools/thrum-cli/` to `GAME-SDK` WP148
+and `crates/thrum-lightbake/` to `LIGHT-BAKING` WP1.
 Ownership does not move. WP11 changes how every package's test files are built into binaries, and nothing a test
 asserts. The Done items that name these tests keep their text, because
 [a Done item's check is its record](../../../ORCHESTRATE.md#targets).
@@ -2512,6 +2595,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP41 | The device runner and the long-test command in `tools/xtask/src/`, with tests; a helper under `scripts/` if the lock command is reached through one; `scripts/test_gpu_tests_schedule.py`; the `gpu-tests` and `long-tests` lines and the bullet *A lock is about capacity* in `ORCHESTRATE.md`; the matching rows of `CONTRIBUTING.md`; the run records in the working folder | WP50 | The quiet motion batch counts an hourly runner by its run lock, not by the `gpu` lock, and is unchanged. The lead fast-forwards the main checkout after the lines land |
 | WP42 | What failed, added to the failure record, and the narrowed run of the three commands in `tools/xtask/src/`, with tests and help text; the tracing sentences of `CONTRIBUTING.md` | WP41 | The script's confirming run and its trace call the commands unchanged |
 | WP51 | The doc-test step, the feature pass, the package set they are given and the selection's printed lines in `tools/xtask/src/` (`main.rs`, `check_schedule.rs`, `scoped.rs`, `harness.rs`, `selection.rs`, `selection/steps.rs`, and `since_pass.rs` where it names the doc tests), with tests and the `check` help line; in `ORCHESTRATE.md`, the Merge and Main rows of the tiers table and the bullets *Each step runs when the change reaches its inputs*, *CPU coverage on main* and *The risk the selection accepts*; the matching rows and paragraphs of `CONTRIBUTING.md`; the scratch-fault and timing record in the working folder | `RENDER-2D` WP18, which repairs the doc example that fails on main | `tools/xtask` is a shared input, so this landing's own check runs every lint and the runner's own tests. `GAME-SDK` and `RENDER-2D` build in `crates/thrum`, and their merges gain the two steps from this landing on. It edits no test, example, manifest or list line |
+| WP52 | `tools/xtask/src/` (`retrace/`, `since_pass/`, `check_schedule/`, `pass_record.rs` and `selection/suites.rs` only as the confirmed fix and any shared stand-in input require, plus `.config/nextest.toml` only if warming `xtask` in setup answers a confirmed first-run scan); `scripts/test_apple_tile_matrix_selection.py`, `scripts/test_background_launch.py`, `scripts/test_capture_unjudged.py`, `scripts/test_gpu_tests_schedule.py`, `scripts/test_merge_verify.py`, `scripts/test_module_build_cache.py`, `scripts/test_repo_check.py`, `scripts/test_session_match.py`, `scripts/test_verification_admission.py`, any shared tracked stand-in script under `scripts/` or `tests/fixtures/gate-time/`, and `examples/match-proof/tests/simulator-lifecycle/check_outer.py` (with `fake_command.py` mode if linked) plus any other test outside `tools/thrum-cli/` and `crates/thrum-lightbake/` that writes or copies an executable to run directly; `.agents/skills/thrum-engineering/SKILL.md` and `.agents/skills/thrum-engineering/references/patterns.md`; the diagnosis and before-and-after timing record in `.orchestrate/evidence/GATE-TIME/WP52/` | Nothing; built ahead of parked WP5 | `GAME-SDK` WP148 owns `tools/thrum-cli/` (and its Nextest setup entry) and `LIGHT-BAKING` WP1 owns `crates/thrum-lightbake/`: touch neither, and rebase cleanly if `GAME-SDK` WP148 lands `.config/nextest.toml` first. None of `APPLE-TILE`, `PLATFORM-RUNTIME-MAC`, `T2-CAPTURE`, `REPO-RULES`, `SESSION` or `TEST-SUPPORT` has a running builder |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP32's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
@@ -2591,7 +2675,7 @@ main-tier list or a script names. Drop a test, or leave one in a file nothing co
 of one binary. Change a rule, a setting or a skill on the strength of WP10's record. Fail a check on its total time. Add a name to
 the exempt list, or raise a guard rule's count or version in WP12 or WP13. Edit a Done item.
 Change a registered exact baseline, its comparison or its references. Turn a test that ran on this Mac into one
-that skips. Run a failed test again to get a pass, but for the one second run of a test the limit stopped. Narrow the package set below the whole workspace where the selection cannot be computed. From WP32 the CPU tier applies to that whole set. Change how anything but a test is built: WP34 changes where a builder's output lands and nothing about how it is compiled. Let a checkout run or link output that Cargo built from another checkout's workspace sources. Write a pass entry for a run that failed, was stopped, was unjudged, was narrowed or ran on a tree with uncommitted changes. Call a run unjudged when a case failed an assertion. Skip a step, in any command, for a change that touches a shared input or a path with no rule. Run a device case without a GPU slot. Widen the two hours from a merge to the detection of a GPU-only regression. Change, skip or drop a test case, a suite or a guard in WP36 to WP42: they change when a step runs and what its verdict is called, never what it asserts.
+that skips. Run a failed test again to get a pass, but for the one second run of a test the limit stopped. Narrow the package set below the whole workspace where the selection cannot be computed. From WP32 the CPU tier applies to that whole set. Change how anything but a test is built: WP34 changes where a builder's output lands and nothing about how it is compiled. Let a checkout run or link output that Cargo built from another checkout's workspace sources. Write a pass entry for a run that failed, was stopped, was unjudged, was narrowed or ran on a tree with uncommitted changes. Call a run unjudged when a case failed an assertion. Skip a step, in any command, for a change that touches a shared input or a path with no rule. Run a device case without a GPU slot. Widen the two hours from a merge to the detection of a GPU-only regression. Change, skip or drop a test case, a suite or a guard in WP36 to WP42: they change when a step runs and what its verdict is called, never what it asserts. Raise a time limit, add a `.config/nextest.toml` timeout exemption or add a retry in WP52, or edit `tools/thrum-cli/` or `crates/thrum-lightbake/` there.
 
 ## Proof
 
@@ -2673,3 +2757,11 @@ WP51 is proved by selection fixtures that stay in `./dev check`, and by one reco
 doc example and a scratch feature-only assertion in `crates/thrum` that each fail `./dev check` at their own
 step, the selection of a change in a package `thrum-engine` depends on, the times of a check before and with
 the work, and the whole workspace's doc tests and feature cases passing on the candidate.
+
+WP52 is proved by its recorded diagnosis and paired before-and-after timings of `xtask`'s `check_schedule::tests`,
+`since_pass::tests` and `retrace::tests` (idle and under 12-way concurrent first-run executable scan contention),
+by every case of those three modules finishing under 5 s under that contention with all WP36.1, WP40.1 and WP42.1
+behaviours preserved and no time limit or retry added, by the nine Python suites' child-launching tests passing
+without writing or copying per-test executables to run directly (checked by a reviewer across the workspace
+outside `thrum-cli` and `thrum-lightbake`), and by `scripts/repo_check.py` and the `#starting-child-programs`
+rule in `thrum-engineering`.
