@@ -836,7 +836,7 @@
         {
           "verdict": "fail",
           "commit": "8f70a0954c8b066c40de2c9fa7090584831a3cd7",
-          "review": ".orchestrate/evidence/ANIMATION/WP13-review.md",
+          "review": ".orchestrate/evidence/ANIMATION/WP13-review-3.md",
           "items": {
             "WP13.1": "pass",
             "WP13.2": "pass",
@@ -867,6 +867,41 @@
             "turns": 1
           },
           "at": "2026-12-22T00:05:31Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "6385a2d983ac19a88156ff2f731a0bfacef79a12",
+          "review": ".orchestrate/evidence/ANIMATION/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "hands and standing leg sit off their source points through the first step",
+              "item": "WP13.3",
+              "planner": "The item and quality bar want every point on its joint, to the millimetre, through both steps, but design mechanism 2 eases every change of clip. The step begins with a change from standing to walking, so joints drift from the new clip's samples for about 0.3 s: 35 mm at the lifting foot, 26 mm at a hand. A better fixture I tried put both feet at 0 mm and the hands at 11 mm, but the knees still reached 23 mm. Only a planner can say how close the points must be during a change of clip.",
+              "repeat": true
+            }
+          ],
+          "summary": "WP13 fails on WP13.3; WP13.1 and WP13.2 pass. The rework fixed what the builder could reach: the standing left foot is now on its point for the whole first step, and outside a change of clip every joint is within 0.7 mm of the source. For the first quarter second of the first step the body still leaves its points, by up to 35 mm at the right foot and 26 mm at the right hand. That is the engine's own easing from one clip to the next, which the design requires and the item makes no room for, so a planner has to settle it.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 206161,
+            "cached": 3010765,
+            "output": 28163,
+            "cost_usd": 2.814525,
+            "turns": 1
+          },
+          "at": "2026-12-22T01:31:36Z"
         }
       ],
       "authorised": {
