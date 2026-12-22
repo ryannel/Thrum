@@ -294,8 +294,12 @@ fn update_sends_only_changed_drawable_skies() {
         Some(5.0)
     );
     assert!(game.refused.is_none());
-    let merged = SkyEdits(Some(sky(1.0, 0.0)), Some(1.0), None, None)
-        .merge_edits(SkyEdits(None, Some(2.0), None, None));
+    let merged = SkyEdits(Some(sky(1.0, 0.0)), Some(1.0), None, None).merge_edits(SkyEdits(
+        None,
+        Some(2.0),
+        None,
+        None,
+    ));
     assert_eq!(merged.0, Some(sky(1.0, 0.0)));
     let merged = merged.merge_edits(SkyEdits(Some(sky(2.0, 0.0)), None, None, None));
     assert_eq!(merged.0, Some(sky(2.0, 0.0)));
