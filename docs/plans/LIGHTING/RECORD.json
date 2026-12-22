@@ -293,7 +293,34 @@
     },
     "WP3": {
       "definitions": "a63ecc280a3ea4fff52c0101deb1747e2fa91f8d1f6ba03d240f49f2aba1b162",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "14df3c623a03dd87aff58a51483a4d0fe365495b",
+          "review": ".orchestrate/evidence/LIGHTING/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass"
+          },
+          "summary": "Work package WP3 passes: the thin translucent closure conserves energy, reduces to the metallic-roughness closure at zero transmission, composes zero text into opaque scenes while preserving external forward shader signatures across all 1,294 composed scene variants, and routes cooked placement and `cooked_surface` hook transmission values cleanly from the surface step to the light step. Independent `1920 \u00d7 1080` T2 `fixed` and `realtime` captures on Mac Metal (`Portable` and `AppleTile` + hardware rays) and hardware Chrome 159 WebGPU confirm vivid backlit leaf and cloth translucency, crisp cast shadows through leaves, smooth edge-on transitions without flash or speckle, and near-exact pixel parity between Mac and Chrome.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 29628556,
+            "output": 137341,
+            "turns": 1
+          },
+          "at": "2026-12-22T12:58:10Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we",
@@ -320,6 +347,13 @@
           "output": 859716,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "14df3c623a03dd87aff58a51483a4d0fe365495b",
+        "review": ".orchestrate/evidence/LIGHTING/WP3-review.md",
+        "checked": "d8151f7e5c266cddebb7e858fd3fcd41d1ca0870",
+        "at": "2026-12-22T12:58:10Z"
       }
     },
     "WP4": {
