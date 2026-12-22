@@ -3,9 +3,10 @@
 //! No figure in this crate is a target, budget or pass mark. Records capture baselines and
 //! spreads under recorded machine load, keeping cold apart from warm, edit types apart from
 //! one another, surrounding-loop actions apart from edits, and failed attempts apart from
-//! completed observations.
+//! completed observations. [`paired`] is the paired timing: which of two versions draws faster.
 
 pub mod error;
+pub mod paired;
 pub mod record;
 pub mod report;
 

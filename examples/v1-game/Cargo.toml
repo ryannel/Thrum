@@ -18,6 +18,8 @@ workspace = true
 default = ["proving"]
 proving = ["dep:cpu-time", "dep:thrum-ui", "thrum-app/interface"]
 creation-counters = ["thrum-app/creation-counters"]
+# Draws a fixed amount of extra GPU work in `examples/paired_walks.rs`, to prove paired timing finds it.
+added-work = []
 draw-probe = ["proving", "thrum-asset-gpu/draw-probe", "thrum-render/creation-counters"]
 # The browser page's material hook reload (`?material=`), a development control that compiles
 # shaders synchronously; only `web/build.sh --dev` enables it.
@@ -88,6 +90,7 @@ thrum-render = { path = "../../crates/thrum-render", features = ["pinned-metal",
 bytemuck = "=1.25.2"
 half = { version = "=2.7.1", default-features = false }
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
+thrum-bench = { path = "../../crates/thrum-bench" }
 thrum-test-support = { path = "../../crates/thrum-test-support", features = ["render-registry", "creation-trace"] }
 thrum-cook = { path = "../../crates/thrum-cook", features = ["fault-probe"] }
 thrum-river-model = { path = "../../crates/thrum-river-model" }
@@ -143,6 +146,10 @@ path = "examples/cloud_library/proof.rs"
 
 [[example]]
 name = "cloud_cost"
+required-features = ["proving"]
+
+[[example]]
+name = "paired_walks"
 required-features = ["proving"]
 
 [[example]]

@@ -7,7 +7,7 @@ use std::{
     process::ExitCode,
 };
 
-use thrum_bench::{BenchError, BenchmarkReport, RawRunBundle};
+use thrum_bench::{BenchError, BenchmarkReport, RawRunBundle, paired};
 
 fn main() -> ExitCode {
     match run() {
@@ -21,9 +21,12 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), BenchError> {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().is_some_and(|command| command == "pairs") {
+        return pairs(&args[1..]);
+    }
     if args.is_empty() || args[0] != "report" {
         return Err(BenchError::InvalidArgument(
-            "usage: thrum-bench report <raw-bundle.json> [--record-out <path>] [--report-json <path>] [--report-md <path>]".to_owned(),
+            "usage: thrum-bench pairs <plan.json> <folder>, or thrum-bench report <raw-bundle.json> [--record-out <path>] [--report-json <path>] [--report-md <path>]".to_owned(),
         ));
     }
     let Some(input_path) = args.get(1).map(PathBuf::from) else {
@@ -69,5 +72,28 @@ fn run() -> Result<(), BenchError> {
 
     let summary = serde_json::to_string_pretty(&report)?;
     writeln!(io::stdout().lock(), "{summary}")?;
+    Ok(())
+}
+
+/// Time a plan's two versions in turns, and write `record.json`, `report.json` and `report.md`
+/// to the folder.
+fn pairs(args: &[String]) -> Result<(), BenchError> {
+    let [plan, folder] = args else {
+        return Err(BenchError::InvalidArgument(
+            "usage: thrum-bench pairs <plan.json> <folder>".to_owned(),
+        ));
+    };
+    let plan: paired::run::Plan = serde_json::from_slice(&fs::read(plan)?)?;
+    let folder = PathBuf::from(folder);
+    let record = paired::run::time(&plan, &folder).map_err(BenchError::PairedTiming)?;
+    let report = paired::report::Report::of(&record);
+    fs::write(folder.join("record.json"), serde_json::to_string(&record)?)?;
+    fs::write(
+        folder.join("report.json"),
+        serde_json::to_string_pretty(&report)? + "\n",
+    )?;
+    let text = report.to_string();
+    fs::write(folder.join("report.md"), &text)?;
+    write!(io::stdout().lock(), "{text}")?;
     Ok(())
 }

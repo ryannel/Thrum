@@ -1470,6 +1470,16 @@ impl GameHost for Runtime {
             contribution
         };
         let contribution = source.with_rain(contribution)?;
+        #[cfg(feature = "proving")]
+        let contribution = match self.source_mut().alongside.take() {
+            Some(beside) => Box::new(thrum_render::contribution::SceneContributions::new(vec![
+                contribution,
+                beside,
+            ])),
+            None => contribution,
+        };
+        #[cfg(all(feature = "proving", not(target_arch = "wasm32")))]
+        let source = self.source();
         #[cfg(all(feature = "proving", not(target_arch = "wasm32")))]
         let clouds = source.cloud_input.is_some();
         self.set_scene_contribution(contribution)

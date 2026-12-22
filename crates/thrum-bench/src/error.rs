@@ -20,6 +20,8 @@ pub enum BenchError {
     InvalidStageSpan(String),
     /// A CLI argument or input path was invalid.
     InvalidArgument(String),
+    /// A paired timing ended without an answer.
+    PairedTiming(crate::paired::run::RunError),
 }
 
 impl BenchError {
@@ -42,6 +44,9 @@ impl fmt::Display for BenchError {
             }
             Self::InvalidStageSpan(reason) => write!(f, "invalid stage span: {reason}"),
             Self::InvalidArgument(reason) => write!(f, "invalid benchmark argument: {reason}"),
+            Self::PairedTiming(error) => {
+                write!(f, "paired timing ended without an answer: {error}")
+            }
         }
     }
 }
@@ -51,6 +56,7 @@ impl std::error::Error for BenchError {
         match self {
             Self::Io(error) => Some(error),
             Self::Json(error) => Some(error),
+            Self::PairedTiming(error) => Some(error),
             Self::InvalidObservation { .. }
             | Self::InvalidStageSpan(_)
             | Self::InvalidArgument(_) => None,

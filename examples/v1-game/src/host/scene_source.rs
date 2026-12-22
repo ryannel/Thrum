@@ -468,6 +468,9 @@ pub struct GameScene {
     pub(crate) vegetation_water: Option<std::sync::Arc<std::sync::Mutex<thrum_water::WaterReport>>>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) vegetation_wind: Option<thrum_asset_gpu::FoliageWind>,
+    /// Drawn beside the next game contribution, once.
+    #[cfg(feature = "proving")]
+    pub(crate) alongside: Option<Box<dyn thrum_render::contribution::SceneContribution>>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) vegetation_material: Option<thrum_asset_gpu::MaterialReload>,
     scene_aerosol: Option<thrum_render::atmosphere::Aerosol>,
@@ -867,6 +870,8 @@ impl GameScene {
             vegetation_water: None,
             #[cfg(not(target_arch = "wasm32"))]
             vegetation_wind: None,
+            #[cfg(feature = "proving")]
+            alongside: None,
             #[cfg(not(target_arch = "wasm32"))]
             vegetation_material: None,
             // Select the forest's air when preparing the renderer, before
@@ -1709,6 +1714,8 @@ mod tests {
             vegetation_water: None,
             #[cfg(not(target_arch = "wasm32"))]
             vegetation_wind: None,
+            #[cfg(feature = "proving")]
+            alongside: None,
             #[cfg(not(target_arch = "wasm32"))]
             vegetation_material: None,
             scene_aerosol: None,

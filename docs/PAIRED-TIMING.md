@@ -1,0 +1,100 @@
+# Paired timing
+
+`scripts/paired_timing.py` says which of two versions draws faster on a named walk, or that the run cannot tell. The
+two versions run as two programs that draw the same frames in turns on Mac Metal, so the Mac's load falls on both.
+Use it before you claim that a change makes drawing faster. It is a tool and not a gate: no result fails a check.
+
+## Time a change
+
+Commit your change or leave it in the checkout. Make a checkout of `main` once, then time the two:
+
+```sh
+git worktree add --detach tmp/paired-timing/main origin/main
+python3 scripts/paired_timing.py time --walk forest --first tmp/paired-timing/main --second .
+python3 scripts/paired_timing.py time --walk forest --recipe apple-tile --first tmp/paired-timing/main --second .
+```
+
+The command builds both checkouts, cooks each one's content with its own cooker, and prints the report. It also takes
+the `gpu` lock for the turns when it runs under orchestrate, so don't wrap it in a lock yourself. Update the checkout of
+`main` with `git -C tmp/paired-timing/main checkout --detach origin/main`. Both checkouts must hold this command. The
+first forest run on a Mac restores its plants with Blender, which takes about three minutes and is then kept.
+
+| Walk | What it is | Frames |
+|---|---|---|
+| `forest` | 25 seconds along the bank of the forest pond, through grass, shrubs and trees | FOREST_FRAMES |
+| `valley` | `examples/v1-game/routes/moving-v1.json` | VALLEY_FRAMES |
+| `exit` | `examples/v1-game/routes/exit-flythrough.json` | EXIT_FRAMES |
+| `river` | the 191 poses of the river bend | 191 |
+
+Every tick of the world runs. The forest and the exit route show every sixth tick and the valley every second, so
+work that is spread over several frames, such as refreshing distant shadows, costs more in each of these frames than at
+the walk's full rate.
+
+- `--recipe portable` or `--recipe apple-tile` chooses the Mac recipe, and `--sun-hour 7` the Sun's hour.
+- `--second-set THRUM_CULLING=direct` launches the second version with a setting. With no `--first` or `--second` both
+  are this checkout, so that compares two settings of one build.
+- The output is 2560 × 1440 drawn at 50% on each axis. `--output` and `--scale` change that.
+- `--seconds` is the longest time to take turns, 300 by default.
+
+## Read the answer
+
+The gap is the median of the paired differences in whole-frame GPU time, second minus first, with the 95% confidence
+interval of that median. The run also times the first version against a second copy of itself. **What the run can
+resolve** is the end of that copy's interval that lies further from zero.
+
+- **Faster** or **slower**: the whole interval of the gap lies beyond what the run can resolve.
+- **Cannot tell**: it does not. If there is a gap, it is probably smaller than what the run could resolve, or the Mac was too
+  busy. It never means that the two are equal. Try a longer `--seconds`, or a calmer moment.
+
+The run stops when it can resolve half a millisecond or when its time is up, and says which. It decides from the copy
+alone. Don't repeat a run until it gives the answer you hoped for. Take a longer one instead.
+
+The report also gives each version's build, settings, own median GPU and processor time, draw calls and peak memory, and the
+frames counted and the load. Subtracting the two own medians does not give the gap. Versions that drew a different
+number of frames, or a frame at another pose or size, are refused by name. A program that stops answering ends the
+run with its name instead of a figure.
+
+**What it cannot tell.** It times drawing, one frame at a time with nothing else in flight. It does not say how
+steadily frames reach a display, its memory is not a game's, and it does not time Chrome, where a page can't wait for its
+GPU without changing the result. The river program doesn't count its draw calls.
+
+## The exchange
+
+Any program that draws numbered frames can be timed. The driver starts it, writes one JSON message on each line of its
+standard input, and reads one reply for each. A reply is one line of standard output that starts with `paired-timing `. Other lines
+are ignored, so a program may still print.
+
+| Message | What the program does | Reply after `paired-timing ` |
+|---|---|---|
+| `{"prepare":{"walk":"river","output":[2560,1440],"scale_percent":50,"sun_hour":null}}` | Loads everything, settles on the first frame | `{"prepared":{"frames":191,"settings":{"recipe":"portable"}}}` |
+| `{"draw":0}` | Draws that frame and waits until the GPU has finished with it | `{"finished":{"frame":0,"pose":[1.0,2.0,3.0],"output":[2560,1440],"drawn":[1280,720],"gpu_ms":8.4,"cpu_ms":2.1,"draw_calls":{"main":120}}}` |
+| `"stop"` | Exits with status 0 | none |
+
+- Frames come in rising order from zero to `frames` − 1. Each launch draws the whole walk once.
+- Everything on the walk follows from the frame number. Never read the wall clock, or the two programs draw different worlds.
+- `gpu_ms` is the whole frame's time by the GPU's own timestamps, from the first pass to the end of the output. Report
+  every frame, however slow.
+- `pose` is any list of numbers that fixes the camera, in the same order in both versions.
+- `draw_calls` and `settings` may be left out. `draw_calls` holds counts by names of your own.
+- If the program can't go on, it replies `{"failed":"why"}`.
+
+A Rust program can use `thrum_bench::paired::exchange`: implement `Program` and call `serve`. For an engine host,
+`thrum_test_support::paired::Stage` opens the device and an offscreen output, draws one frame and returns its GPU
+time. [`examples/water/examples/paired_river.rs`](../examples/water/examples/paired_river.rs) is a whole program built from the two.
+
+To time programs that `scripts/paired_timing.py` doesn't build, write a plan and run
+`cargo run --release -p thrum-bench -- pairs plan.json <folder>` under the `gpu` lock:
+
+```json
+{
+  "versions": [
+    {"name": "before", "build": "abc123", "command": ["/path/before"], "folder": "/tmp", "variables": {}},
+    {"name": "after", "build": "def456", "command": ["/path/after"], "folder": "/tmp", "variables": {}}
+  ],
+  "walk": {"walk": "my walk", "output": [2560, 1440], "scale_percent": 50, "sun_hour": null},
+  "resolve_ms": 0.5,
+  "seconds": 300
+}
+```
+
+The folder then holds `report.md`, `report.json`, every frame in `record.json`, and what each program printed on standard error.

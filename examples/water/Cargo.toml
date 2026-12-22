@@ -8,6 +8,8 @@ description = "Open water under Thrum's sky"
 autotests = false
 
 [features]
+# Draws a fixed amount of extra GPU work in `examples/paired_river.rs`, to prove paired timing finds it.
+added-work = []
 browser-capture = ["thrum-app/browser-capture"]
 
 # A target of its own: run by name from scripts/capture_water.py; run by name from
@@ -82,6 +84,7 @@ web-sys = { version = "=0.3.106", features = ["ErrorEvent", "MessageEvent", "Wor
 thrum-river-model = { path = "../../crates/thrum-river-model" }
 
 [dev-dependencies]
+thrum-bench = { path = "../../crates/thrum-bench" }
 thrum-fixtures = { path = "../../crates/thrum-fixtures" }
 thrum-render = { path = "../../crates/thrum-render", features = ["creation-counters"] }
 pollster = "=1.0.1"

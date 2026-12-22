@@ -50,6 +50,9 @@ pub use interface_text::InterfaceText;
 #[cfg(feature = "proving")]
 pub mod lent;
 pub mod navigation;
+#[cfg(all(target_os = "macos", feature = "proving"))]
+#[doc(hidden)]
+pub mod paired_timing;
 mod rain;
 pub mod wildlife;
 pub use rain::{

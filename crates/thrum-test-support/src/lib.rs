@@ -8,6 +8,8 @@ pub mod allocations;
 pub mod clock;
 #[cfg(feature = "creation-trace")]
 pub mod creation_trace;
+#[cfg(all(feature = "render", not(target_arch = "wasm32")))]
+pub mod paired;
 pub mod ppm;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod progress;
