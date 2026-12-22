@@ -1066,6 +1066,14 @@ impl TestSetup {
     }
 
     /// Load `*.effect.ron` files from `path` for a windowless test.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _setup = Game::new("Room")
+    ///     .scene(|_: &mut Scene| {})
+    ///     .test_setup()
+    ///     .__effects_dir(std::env::temp_dir());
+    /// ```
     #[doc(hidden)]
     pub fn __effects_dir(mut self, path: impl Into<std::path::PathBuf>) -> Self {
         self.effects_dir = Some(path.into());

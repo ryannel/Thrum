@@ -1084,12 +1084,26 @@ impl TestScreen<'_> {
     }
 
     /// Whether the screen has allocated particle storage (false for scenes that play no effect).
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert!(!game.screen().__has_particle_storage());
+    /// ```
     #[doc(hidden)]
     pub fn __has_particle_storage(&self) -> bool {
         self.0.screen.looks.borrow().particles.is_some()
     }
 
     /// CPU time in nanoseconds spent settling particles in the latest picture.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().__particles_cpu_ns(), 0);
+    /// ```
     #[doc(hidden)]
     pub fn __particles_cpu_ns(&self) -> u64 {
         self.0
