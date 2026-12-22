@@ -458,6 +458,7 @@ fn mid_recording_start(scratch: &Path) -> (Vec<u8>, StartState) {
             None,
             (None, None, "it", None),
         ))
+        .saved::<fixture_rules::Counter>(Slot::new("slot"))
         .scene(|scene: &mut Scene| {
             scene.rules(fixture_rules::advance);
         })
