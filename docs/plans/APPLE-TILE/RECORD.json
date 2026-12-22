@@ -19,7 +19,10 @@
       "output": 12714,
       "turns": 1
     },
-    "at": "2026-12-20T20:49:26Z"
+    "at": "2026-12-20T20:49:26Z",
+    "items_owed": [
+      "WP21"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -1340,6 +1343,17 @@
         "checked": "ebe0c171a8d1a3ac4a3a25560f08e53244666186",
         "at": "2026-12-21T17:58:19Z"
       }
+    },
+    "WP21": {
+      "definitions": "420b3ac293df460bfa1ac6c04a63e27a1b7d088f0f848451edc3a444de331079",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main regression. The exact-images main check fails twice on bbd50d17b (passed on 5a6af602f): baseline apple-tile-native,",
+        "at": "2026-12-22T23:35:32Z"
+      },
+      "ends_stretch": true,
+      "label": "visual-battery"
     }
   },
   "decisions": [
@@ -1441,11 +1455,16 @@
     {
       "task": "Plan the next work packages of module T2-CAPTURE, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it\n\nA planner limited to T2-CAPTURE stopped. The end of its report:\nWP6 requires a cross-module agreement before its items can be written. The current forward pass has three fixed colour targets. The graph and draw owners must agree how to retain winning depth and identity on both renderer recipes while preserving existing contributors and disabled-capture costs.\n\nNo files changed.\n\nBLOCKED: needs APPLE-TILE's files and the shared forward-draw interface agreement with APPLE-PRESENTATION and COOKED-DRAW.",
       "at": "2026-12-20T19:36:59Z"
+    },
+    {
+      "task": "Main regression. The exact-images main check fails twice on bbd50d17b (passed on 5a6af602f): baseline apple-tile-native, owner APPLE-TILE, comparison portable-sdr-approach. The owner's visual battery Codex session found the cause and is repairing it. Plan the ruling and the refresh its repair will need.\n\nWhat it found, with files in /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/ :\n- 914071927 changed the filtered sun shadow in crates/thrum-render/src/synthetic.wgsl and synthetic/forward/wide_mapped_sun.wgsl, to stop sunlight leaking round doorways. Reversing those two files restores every native comparison, on both recipes.\n- One effect is a fault: the broad filter darkens open ground and sunlit faces that nothing shades (solar-cone.json). It is being fixed in the shader. No reference may absorb it.\n- The other is a repair: the retained references carry the same light leak as the doorway. With the guarded candidate, 1,363 SDR pixels still move at moving-v1 tick 196. All are terrain where the mirror sphere blocks every ray from the solar disc, by at least 13 cm, and all darken, by at most 8 of 255 (sphere-bound.json, sphere-pair.png with the reference left, sphere-where.png).\n\nSettle these:\n- A ruling in ARCHITECTURE.md, under Exact baselines rule 1, that names this intended change to the default picture, what may move and what may not, and who refreshes it.\n- One APPLE-TILE work package for the refresh, built by that Codex session and held for it. It regenerates only the references that the landed repair moves, on the Mac and in Chrome, and keeps the proof content, sampling, comparison rules and exact equality.\n- The condition that allows it: each moved region is shown to be the leak being closed, judged against geometry and not only by eye, and sunlit surfaces equal the old reference. Decide how to treat pixels that only change by rounding. If the final repair moves no reference, the package is dropped.\n- The order of the shader repair and the refresh, so main is red for as short a time as possible.\n\nThe 20 December ruling on the shared receiver light and WP19's log in docs/plans/APPLE-TILE show the last such refresh and where its proof went wrong. Leave other packages as they are. It sits outside the first release's 40 places.",
+      "at": "2026-12-22T23:35:32Z",
+      "label": "visual-battery"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-20T19:36:59Z"
+    "at": "2026-12-22T23:35:32Z"
   },
   "design_history": [
     {
