@@ -1,0 +1,363 @@
+//! A column names at most two shelters. The height range culls slanted
+//! segments cheaply. Retaining the source faces lets a drop touch the top
+//! of a thin slab or the side of a wall exactly, even in a boundary cell.
+use crate::{Canopy, Profile, RainError, Shelter};
+
+type Point = [f64; 3];
+
+/// First intersection of a falling line segment with one prepared shelter.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShelterHit {
+    /// Index in the preparation slice. A crown contributes its share once.
+    pub shelter: usize,
+    /// Index of the triangle side struck, for the surface water account.
+    pub side: usize,
+    /// Fraction along the segment, from the higher end to the lower.
+    pub fraction: f64,
+    /// World position in metres.
+    pub point: Point,
+    /// Unit normal facing the incident drop.
+    pub normal: Point,
+    /// The fraction of incident water transmitted by this shelter.
+    pub share: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Interval {
+    id: usize,
+    low: f64,
+    high: f64,
+    first: usize,
+}
+
+const EMPTY: Interval = Interval {
+    id: usize::MAX,
+    low: f64::INFINITY,
+    high: f64::NEG_INFINITY,
+    first: usize::MAX,
+};
+
+#[derive(Clone, Copy, Debug)]
+struct Face {
+    a: Point,
+    ab: Point,
+    ac: Point,
+    normal: Point,
+    area: f64,
+    share: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Link {
+    face: usize,
+    next: usize,
+}
+
+/// World-fixed shelter. Direction is an argument to a query, never baked
+/// into the topology. All distances and heights are in metres.
+#[derive(Clone, Debug)]
+pub struct ShelterGrid {
+    calm: Canopy,
+    origin: [f64; 2],
+    size: [usize; 2],
+    step: f64,
+    edge: f64,
+    ceiling: f64,
+    columns: Vec<[Interval; 2]>,
+    faces: Vec<Face>,
+    links: Vec<Link>,
+}
+
+fn diff(a: Point, b: Point) -> Point {
+    std::array::from_fn(|i| a[i] - b[i])
+}
+
+fn dot(a: Point, b: Point) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross([a, b, c]: Point, [x, y, z]: Point) -> Point {
+    [b * z - c * y, c * x - a * z, a * y - b * x]
+}
+
+impl Face {
+    fn hit(self, id: usize, index: usize, start: Point, delta: Point) -> Option<ShelterHit> {
+        const TOL: f64 = 1.0e-12;
+        let p = cross(delta, self.ac);
+        let det = dot(self.ab, p);
+        if det == 0.0 {
+            return None;
+        }
+        let offset = diff(start, self.a);
+        let u = dot(offset, p) / det;
+        let q = cross(offset, self.ab);
+        let v = dot(delta, q) / det;
+        let t = dot(self.ac, q) / det;
+        // A shared triangle edge is inclusive on both sides. The shelter
+        // ID resolves ties so a seam never attenuates twice.
+        if u < -TOL || v < -TOL || u + v > 1.0 + TOL || !(-TOL..=1.0 + TOL).contains(&t) {
+            return None;
+        }
+        let fraction = t.clamp(0.0, 1.0);
+        Some(ShelterHit {
+            shelter: id,
+            side: 2 * index + usize::from(det < 0.0),
+            fraction,
+            point: std::array::from_fn(|i| start[i] + fraction * delta[i]),
+            normal: self.normal.map(|n| n * det.signum()),
+            share: self.share,
+        })
+    }
+}
+
+// Clip once at preparation, including vertical faces. A projected line
+// on a grid boundary belongs to its positive-side cell.
+fn clip(points: &mut Vec<Point>, scratch: &mut Vec<Point>, axis: usize, bound: f64, sign: f64) {
+    scratch.clear();
+    let Some(&last) = points.last() else {
+        return;
+    };
+    let mut a = last;
+    for &b in &*points {
+        let inside = |p: Point| sign * (p[axis] - bound) >= 0.0;
+        if inside(a) != inside(b) {
+            let t = (bound - a[axis]) / (b[axis] - a[axis]);
+            scratch.push(std::array::from_fn(|i| a[i] + t * (b[i] - a[i])));
+        }
+        if inside(b) {
+            scratch.push(b);
+        }
+        a = b;
+    }
+    std::mem::swap(points, scratch);
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "clipped nonnegative cell indices"
+)]
+fn span(a: f64, b: f64, n: usize) -> std::ops::Range<usize> {
+    let edge = |v: f64| v.clamp(0.0, n as f64) as usize;
+    edge(a.min(b).floor())..edge(a.max(b).floor() + 1.0)
+}
+
+impl ShelterGrid {
+    /// Prepare a bounded grid from the same world data as [Canopy].
+    /// # Errors
+    /// Invalid geometry, a third shelter in a column or a grid over the cell limit.
+    pub fn prepare(
+        origin: [f64; 2],
+        size: [usize; 2],
+        shelters: &[Shelter],
+        profile: &Profile,
+    ) -> Result<Self, RainError> {
+        let count = size[0]
+            .checked_mul(size[1])
+            .ok_or(RainError::Ground("shelter grid overflow"))?;
+        if count > profile.max_cells {
+            return Err(RainError::OverLimit {
+                what: "shelter columns",
+                count,
+                limit: profile.max_cells,
+            });
+        }
+        let calm = Canopy::prepare(origin, size, shelters, profile)?;
+        let mut grid = Self {
+            calm,
+            origin,
+            size,
+            step: profile.canopy_cell,
+            edge: profile.edge_width,
+            ceiling: f64::NEG_INFINITY,
+            columns: vec![[EMPTY; 2]; count],
+            faces: Vec::new(),
+            links: Vec::new(),
+        };
+        for (id, shelter) in shelters.iter().enumerate() {
+            for &triangle in &shelter.triangles {
+                grid.add(id, shelter, triangle)?;
+            }
+        }
+        Ok(grid)
+    }
+
+    fn add(&mut self, id: usize, shelter: &Shelter, tri: [Point; 3]) -> Result<(), RainError> {
+        let [a, b, c] = tri;
+        let ab = diff(b, a);
+        let ac = diff(c, a);
+        let n = cross(ab, ac);
+        let length = dot(n, n).sqrt();
+        if length == 0.0 {
+            return Ok(());
+        }
+        let face = self.faces.len();
+        self.faces.push(Face {
+            a,
+            ab,
+            ac,
+            normal: n.map(|v| v / length),
+            area: 0.5 * length,
+            share: shelter.share,
+        });
+        let bounds = |k: usize| {
+            let xyz = tri.map(|p| (p[2 * k] - self.origin[k]) / self.step);
+            span(
+                xyz[0].min(xyz[1]).min(xyz[2]),
+                xyz[0].max(xyz[1]).max(xyz[2]),
+                self.size[k],
+            )
+        };
+        let xs = bounds(0);
+        let mut poly = Vec::with_capacity(8);
+        let mut scratch = Vec::with_capacity(8);
+        for z in bounds(1) {
+            for x in xs.clone() {
+                let corner = [
+                    self.origin[0] + x as f64 * self.step,
+                    self.origin[1] + z as f64 * self.step,
+                ];
+                poly.clear();
+                poly.extend(tri);
+                for (i, start) in corner.into_iter().enumerate() {
+                    clip(&mut poly, &mut scratch, 2 * i, start, 1.0);
+                    clip(&mut poly, &mut scratch, 2 * i, start + self.step, -1.0);
+                }
+                if poly.is_empty() {
+                    continue;
+                }
+                let column = &mut self.columns[z * self.size[0] + x];
+                let Some(layer) = column.iter_mut().find(|l| l.id == id || l.id == EMPTY.id) else {
+                    return Err(RainError::Shelter {
+                        name: shelter.name.clone(),
+                        place: corner,
+                        reason: "a third shelter crosses this column",
+                    });
+                };
+                layer.id = id;
+                for p in &poly {
+                    layer.low = layer.low.min(p[1]);
+                    layer.high = layer.high.max(p[1]);
+                }
+                self.ceiling = self.ceiling.max(layer.high);
+                self.links.push(Link {
+                    face,
+                    next: layer.first,
+                });
+                layer.first = self.links.len() - 1;
+            }
+        }
+        Ok(())
+    }
+
+    /// Maximum height of an occupied column, or negative infinity for open sky.
+    pub fn ceiling(&self) -> f64 {
+        self.ceiling
+    }
+
+    /// The vertical product, for consumers of the original profile.
+    pub fn canopy(&self) -> &Canopy {
+        &self.calm
+    }
+
+    /// Follow a segment downwards. Keep the highest hit for each shelter
+    /// even when the path spans multiple columns or the roof has thickness.
+    pub fn crossings(&self, start: Point, end: Point, hits: &mut Vec<ShelterHit>) {
+        hits.clear();
+        if end[1] > self.ceiling || start[1] < end[1] {
+            return;
+        }
+        let delta = diff(end, start);
+        let local = |p: Point, k: usize| (p[2 * k] - self.origin[k]) / self.step;
+        let [x, z] = [local(start, 0), local(start, 1)];
+        let [dx, dz] = [delta[0] / self.step, delta[2] / self.step];
+        // Clip the projected segment to each crossed row, then visit only
+        // the columns on the line. A long diagonal costs width + height.
+        for iz in span(z, z + dz, self.size[1]) {
+            let t = |edge: f64| ((edge - z) / dz).clamp(0.0, 1.0);
+            let (lo, hi) = if dz == 0.0 {
+                (0.0, 1.0)
+            } else {
+                (t(iz as f64), t(iz as f64 + 1.0))
+            };
+            for ix in span(x + dx * lo, x + dx * hi, self.size[0]) {
+                for layer in self.columns[iz * self.size[0] + ix] {
+                    if layer.high < end[1] || layer.low > start[1] {
+                        continue;
+                    }
+                    let mut link = layer.first;
+                    while let Some(entry) = self.links.get(link) {
+                        if let Some(hit) =
+                            self.faces[entry.face].hit(layer.id, entry.face, start, delta)
+                        {
+                            if let Some(old) = hits.iter_mut().find(|h| h.shelter == layer.id) {
+                                if hit.fraction < old.fraction {
+                                    *old = hit;
+                                }
+                            } else {
+                                hits.push(hit);
+                            }
+                        }
+                        link = entry.next;
+                    }
+                }
+            }
+        }
+        hits.sort_unstable_by(|a, b| {
+            a.fraction
+                .total_cmp(&b.fraction)
+                .then(a.shelter.cmp(&b.shelter))
+        });
+    }
+
+    /// Fraction of rain which reaches a point with the given falling velocity.
+    /// Calm weather uses the original column integration bit for bit. Under
+    /// wind, integrate four subcolumns over the same square soft edge.
+    pub fn exposure(&self, point: Point, velocity: Point) -> f64 {
+        if velocity[0] == 0.0 && velocity[2] == 0.0 {
+            return self.calm.exposure(point);
+        }
+        if point[1] >= self.ceiling {
+            return 1.0;
+        }
+        let mut hits = Vec::new();
+        let mut ray = |x: f64, z: f64| {
+            let end = [point[0] + x, point[1], point[2] + z];
+            self.upwind(end, velocity, &mut hits);
+            hits.iter().map(|h| h.share).product::<f64>()
+        };
+        let d = 0.25 * self.edge;
+        if d == 0.0 {
+            return ray(0.0, 0.0);
+        }
+        0.25 * (ray(-d, -d) + ray(-d, d) + ray(d, -d) + ray(d, d))
+    }
+
+    /// Number of individual front and back faces with a water store.
+    pub fn sides(&self) -> usize {
+        2 * self.faces.len()
+    }
+
+    /// Outward normal and true square metres of a prepared side.
+    pub fn side(&self, index: usize) -> Option<(Point, f64)> {
+        let face = self.faces.get(index / 2)?;
+        let sign = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
+        Some((face.normal.map(|n| n * sign), face.area))
+    }
+
+    pub(crate) fn upwind(&self, point: Point, velocity: Point, hits: &mut Vec<ShelterHit>) {
+        hits.clear();
+        if point[1] >= self.ceiling || velocity[1] >= 0.0 {
+            return;
+        }
+        let dt = (self.ceiling - point[1]) / velocity[1];
+        let start = [
+            point[0] + dt * velocity[0],
+            self.ceiling,
+            point[2] + dt * velocity[2],
+        ];
+        self.crossings(start, point, hits);
+        // A receiver forms its own lower endpoint and cannot shelter itself.
+        hits.retain(|hit| hit.fraction < 1.0 - 1.0e-10);
+    }
+}

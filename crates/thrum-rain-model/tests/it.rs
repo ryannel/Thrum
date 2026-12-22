@@ -15,6 +15,7 @@ mod point_test;
 mod rain_bands;
 mod receivers;
 mod rings;
+mod slanted_weather;
 mod state;
 mod stores;
 mod tree;

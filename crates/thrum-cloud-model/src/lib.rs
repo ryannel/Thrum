@@ -39,7 +39,8 @@ pub use forest::{
 };
 pub use front::{
     Cirrus, ColdPool, Condensate, Deck, ElevatedLayer, Front, FrontFrame, IceFeed, IcePlume,
-    IceSpread, Inversion, Marine, MixedLayer, Overrun, Parcel, Ridge, RidgeLayer, Sounding,
+    IceSpread, Inversion, Marine, MixedLayer, Overrun, Parcel, Precipitation, PrecipitationSample,
+    Ridge, RidgeLayer, Sounding,
 };
 pub use ground::{
     Affinity, Fog, Ground, GroundProfile, GroundRadiation, GroundState, MistPatch, MistSample,

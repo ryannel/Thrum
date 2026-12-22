@@ -947,7 +947,7 @@
     {
       "id": "WP10",
       "name": "Walk from shelter into wind-driven rain: slanted streaks, splashes, rings and darkening ground agree with the passing front, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "ENVIRONMENT:WP2"
       ],

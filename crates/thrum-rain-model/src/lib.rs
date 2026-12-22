@@ -10,11 +10,15 @@ mod canopy;
 mod error;
 mod fill;
 mod ground;
+mod impact;
 mod interval;
 mod look;
 mod rings;
+mod shelter_grid;
+mod source;
 mod state;
 mod tree;
+mod weather;
 
 pub use canopy::{Canopy, Shelter};
 pub use error::RainError;
@@ -23,10 +27,15 @@ pub use ground::{
     Flow, GroundClass, GroundStores, MAX_CLASSES, REACHES, Store, WetPoint, Wetness, band_fill,
     band_step, reach_weights, relief_share, shore_fill, sky_share, wetness, wetness_at,
 };
+pub use impact::{DropPhases, DropScratch, DropSurface, FallingDrop, Impact, Receiver};
 pub use interval::{ApplyOutcome, RainExchange, RainInterval, RainReceipt, StreamCursor};
 pub use look::{FILM_REFLECTANCE, Material, porosity, wet_albedo, wet_look};
 pub use rings::{Raindrop, Ring, RingProfile, Water, Wavenumbers, drops_over, marshall_palmer};
+pub use shelter_grid::{ShelterGrid, ShelterHit};
+pub use source::RainSource;
+pub use thrum_cloud_model::{Precipitation, PrecipitationSample};
 pub use tree::{Ground, Node, SmallHollow, Tree};
+pub use weather::{DropHistory, RainField, RainRegion};
 
 /// The physical profile of rain on a hollows body. Never a quality setting.
 #[derive(Clone, Copy, Debug, PartialEq)]

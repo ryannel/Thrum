@@ -1,0 +1,376 @@
+//! Wind, moving rain shadows and deposits on the actual world tick.
+use thrum_cloud_model::{ColdPool, Condensate, Front, FrontFrame, Parameters, Sounding, State};
+use thrum_rain_model::{
+    Precipitation, PrecipitationSample, Profile, RainSource, Shelter, ShelterGrid,
+};
+
+fn roof(x: [f64; 2], y: f64, share: f64) -> Shelter {
+    let [a, b] = x;
+    Shelter {
+        name: "roof".into(),
+        share,
+        triangles: vec![
+            [[a, y, -3.0], [b, y, -3.0], [b, y, 3.0]],
+            [[a, y, -3.0], [b, y, 3.0], [a, y, 3.0]],
+        ],
+    }
+}
+
+fn wall(x: f64) -> Shelter {
+    Shelter {
+        name: "wall".into(),
+        share: 0.0,
+        triangles: vec![
+            [[x, 0.0, -3.0], [x, 2.4, -3.0], [x, 2.4, 3.0]],
+            [[x, 0.0, -3.0], [x, 2.4, 3.0], [x, 0.0, 3.0]],
+        ],
+    }
+}
+
+fn grid(shelters: &[Shelter], edge: f64) -> ShelterGrid {
+    ShelterGrid::prepare(
+        [-8.0, -4.0],
+        [160, 80],
+        shelters,
+        &Profile {
+            edge_width: edge,
+            ..Profile::default()
+        },
+    )
+    .expect("valid shelter geometry")
+}
+
+fn frame() -> FrontFrame {
+    let air = Sounding {
+        temperature: 25.0,
+        dew_point: 19.0,
+        lapse_rate: 7.6,
+        cap: 10200.0,
+        shear: [13.0, -4.0],
+    };
+    let pool = ColdPool {
+        origin: [0.0, 0.0, -21000.0],
+        direction: [0.0, 1.0],
+        depth: 1200.0,
+        deficit: 7.0,
+    };
+    let weather = State::new(
+        Parameters {
+            coverage: 0.9,
+            kind: 1.0,
+            wind: [3.0, -1.0],
+            time_scale: 32.0,
+        },
+        2.0,
+        0,
+    )
+    .expect("weather controls")
+    .with_initial_time(1450.0)
+    .expect("weather age");
+    Front::new(31, air, pool)
+        .expect("convective front")
+        .frame(&weather)
+}
+
+#[test]
+fn the_front_supplies_world_rate_and_shear_or_typed_absence() {
+    let weather = frame();
+    let source = RainSource::Front(Some(&weather));
+    let [ox, oy, oz] = weather.origin();
+    let mut wet = 0;
+    for p in weather
+        .parcels()
+        .iter()
+        .filter(|p| p.phase == Condensate::Rain && p.descent[1] < 0.0)
+    {
+        let centre = [
+            ox + p.centre[0] + p.descent[0],
+            oy,
+            oz + p.centre[2] + p.descent[2],
+        ];
+        let c = weather.concentrations(centre).expect("shaft centre")[2];
+        if c <= 0.0 {
+            continue;
+        }
+        let PrecipitationSample::Valid(sample) = source.sample(centre, 0) else {
+            panic!("missing shaft")
+        };
+        assert_eq!(sample.flux, c * Front::RAIN_WATER * Front::RAIN_FALL_SPEED);
+        assert_eq!(sample.velocity[1], -Front::RAIN_FALL_SPEED);
+        // All rain cells share this sounding. The mean wind is augmented by
+        // half the shear at cloud base, not by propagation of the front.
+        let shear = -0.5 * p.descent[1] / 10200.0;
+        assert!((sample.velocity[0] - (3.0 + 13.0 * shear)).abs() < 1e-10);
+        assert!((sample.velocity[2] - (-1.0 - 4.0 * shear)).abs() < 1e-10);
+        wet += 1;
+    }
+    assert!(wet > 0);
+    assert_eq!(source.sample([0.0; 3], 1), PrecipitationSample::Stale);
+    assert_eq!(
+        source.sample([f64::NAN; 3], 0),
+        PrecipitationSample::Outside
+    );
+    assert_eq!(
+        RainSource::Front(None).sample([0.0; 3], 0),
+        PrecipitationSample::Unavailable
+    );
+    let invalid = RainSource::Authored(Precipitation {
+        flux: 0.1,
+        velocity: [0.0; 3],
+    });
+    assert_eq!(
+        invalid.sample([0.0; 3], 0),
+        PrecipitationSample::Unsupported
+    );
+}
+
+#[test]
+fn projected_flux_respects_true_area_and_windward_faces() {
+    for wind in [-20.0, 0.0, 5.0, 20.0] {
+        let rain = Precipitation {
+            flux: 0.025,
+            velocity: [wind, -8.0, 3.0],
+        };
+        assert_eq!(rain.incident([0.0, 1.0, 0.0]), rain.flux);
+        assert_eq!(rain.incident([0.0, -1.0, 0.0]), 0.0);
+        let caught = rain.incident([-1.0, 0.0, 0.0]);
+        assert!((caught - 0.025 * wind.max(0.0) / 8.0).abs() < 1e-14);
+        let normal = [0.8, 0.6, 0.0];
+        let slope = rain.incident(normal);
+        assert!((slope - (0.015 - 0.0025 * wind).max(0.0)).abs() < 1e-14);
+        if wind > 10.0 {
+            assert_eq!(slope, 0.0);
+        }
+    }
+}
+
+#[test]
+fn calm_is_bit_exact_and_wind_moves_the_lee_on_the_same_grid() {
+    let mut slab = roof([0.0, 4.0], 2.4, 0.0);
+    slab.triangles.extend(roof([0.0, 4.0], 2.2, 0.0).triangles);
+    let canopy = grid(&[slab, wall(-3.0)], 0.3);
+    for i in -240..250 {
+        let point = [f64::from(i) * 0.03, 0.0, 0.3];
+        assert_eq!(
+            canopy.exposure(point, [0.0, -7.0, 0.0]).to_bits(),
+            canopy.canopy().exposure(point).to_bits()
+        );
+    }
+    let east = [8.0, -8.0, 0.0];
+    let west = [-8.0, -8.0, 0.0];
+    assert_eq!(canopy.exposure([1.0, 0.0, 0.0], east), 1.0);
+    assert_eq!(canopy.exposure([1.0, 0.0, 0.0], west), 0.0);
+    assert_eq!(canopy.exposure([5.0, 0.0, 0.0], east), 0.0);
+    assert_eq!(canopy.exposure([-2.0, 0.0, 0.0], east), 0.0);
+    assert_eq!(canopy.exposure([-2.0, 0.0, 0.0], west), 0.0);
+    assert_eq!(canopy.exposure([-3.5, 0.0, 0.0], east), 1.0);
+    assert_eq!(canopy.exposure([-3.5, 0.0, 0.0], west), 0.0);
+    assert!(matches!(canopy.exposure([2.2,0.0,0.0],east),v if v>0.0 && v<1.0));
+    let mut hits = Vec::new();
+    canopy.crossings([-4.0, 3.0, 0.0], [-1.0, 0.0, 0.0], &mut hits);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].shelter, 1);
+    assert_eq!(hits[0].point, [-3.0, 2.0, 0.0]);
+    assert_eq!(hits[0].normal, [-1.0, 0.0, 0.0]);
+    canopy.crossings([0.0, 4.0, 0.0], [4.0, 0.0, 0.0], &mut hits);
+    assert_eq!(hits.len(), 1);
+    assert!((hits[0].point[1] - 2.4).abs() < 1e-12);
+}
+
+#[test]
+fn each_crown_counts_only_once_and_a_vertical_third_layer_is_refused() {
+    let mut crown = roof([-2.0, 2.0], 2.0, 0.6);
+    crown
+        .triangles
+        .extend(roof([-2.0, 2.0], 2.4, 0.6).triangles);
+    let other = roof([-2.0, 2.0], 3.0, 0.5);
+    let canopy = grid(&[crown.clone(), other.clone()], 0.0);
+    assert_eq!(canopy.exposure([0.0, 0.0, 0.0], [3.0, -8.0, 0.0]), 0.3);
+    let refusal = ShelterGrid::prepare(
+        [-4.0; 2],
+        [80; 2],
+        &[crown, other, wall(0.0)],
+        &Profile::default(),
+    )
+    .unwrap_err();
+    assert!(refusal.to_string().contains("third shelter"));
+}
+
+use thrum_rain_model::{
+    DropHistory, DropScratch, DropSurface, FallingDrop, Impact, RainField, RainRegion, Receiver,
+};
+
+const DOMAIN: RainRegion = RainRegion {
+    origin: [-8.0, -4.0],
+    spacing: 1.0,
+    size: [16, 8],
+};
+
+fn wind_change(before: f64, after: f64) -> DropHistory {
+    let mut history = DropHistory::new(1.0 / 60.0).expect("60 Hz");
+    for tick in 0..180 {
+        let wind = if tick < 120 { before } else { after };
+        let rain = Precipitation {
+            flux: 0.0007,
+            velocity: [wind, -8.0, 0.0],
+        };
+        history
+            .commit(
+                RainField::sample(DOMAIN, RainSource::Authored(rain), tick, 0.0)
+                    .expect("authored weather"),
+            )
+            .expect("next interval");
+    }
+    history
+}
+
+// Construct a ray which would reach the base at x, t if unobstructed.
+// The hash schedule instead picks its upper end first.
+fn ray(
+    history: &DropHistory,
+    canopy: &ShelterGrid,
+    x: f64,
+    t: f64,
+    u: f64,
+    base: Receiver,
+) -> Impact {
+    let launch = t - 0.5;
+    let [a, _] = history.drift(launch).expect("release in history");
+    let [b, _] = history.drift(t).expect("landing in history");
+    FallingDrop {
+        start: [x - (b - a), 4.0, 0.0],
+        time: launch,
+        fall: 8.0,
+        class: 0,
+        birth: 0.0,
+        shelter: u,
+    }
+    .trace(history, canopy, &mut DropScratch::default(), |_, _| {
+        Some(DropSurface {
+            height: 0.0,
+            normal: [0.0, 1.0, 0.0],
+            receiver: base,
+        })
+    })
+    .expect("hit")
+}
+
+#[test]
+fn the_first_and_last_slanted_drops_clear_the_eave_in_flight() {
+    let shelter = grid(&[roof([-4.0, 0.0], 2.4, 0.0)], 0.0);
+    let onset = wind_change(0.0, -8.0);
+    let easing = wind_change(-8.0, 0.0);
+    let mut roof_hits = 0;
+    let mut ground_hits = 0;
+    for base in [Receiver::Ground, Receiver::Water(0.16)] {
+        for lane in 1..=11 {
+            let distance = f64::from(lane) * 0.20;
+            for step in 0..=39 {
+                let elapsed = (f64::from(step) + 0.25) / 100.0;
+                let t = 2.0 + elapsed;
+                for (wind, through) in [
+                    (&onset, elapsed > distance / 8.0),
+                    (&easing, elapsed < 0.30 - distance / 8.0),
+                ] {
+                    let hit = ray(wind, &shelter, -distance, t, 0.7, base);
+                    let phases = hit.phases(wind, hit.time, 1.0 / 90.0);
+                    assert_eq!(phases.streak.expect("contact frame")[0], hit.point);
+                    assert_eq!(phases.splash, Some(0.0));
+                    assert_eq!(
+                        phases.ring.is_some(),
+                        through && matches!(base, Receiver::Water(_))
+                    );
+                    let before = hit.phases(wind, hit.time - 0.001, 1.0 / 90.0);
+                    assert!(
+                        before.streak.is_some() && before.ring.is_none() && before.splash.is_none()
+                    );
+                    if through {
+                        ground_hits += 1;
+                        assert_eq!(hit.receiver, base);
+                        assert!((hit.point[0] + distance).abs() < 1e-10);
+                        assert!((hit.time - t).abs() < 1e-12);
+                    } else {
+                        roof_hits += 1;
+                        assert_eq!(hit.receiver, Receiver::Shelter(0));
+                        assert!((hit.point[1] - 2.4).abs() < 1e-12);
+                        assert!((hit.time - (t - 0.3)).abs() < 1e-12);
+                        assert_eq!(
+                            hit.phases(wind, t, 0.01),
+                            thrum_rain_model::DropPhases::default()
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(roof_hits > 0 && ground_hits > 0);
+    // Cleared before the wind eased. A present-frame ray here is dry.
+    let hit = ray(&easing, &shelter, -1.0, 2.1, 0.1, Receiver::Water(0.3));
+    assert_eq!(shelter.exposure(hit.point, [0.0, -8.0, 0.0]), 0.0);
+    assert!(hit.phases(&easing, 3.099, 0.01).ring.is_some());
+    assert!(hit.phases(&easing, 3.101, 0.01).ring.is_none());
+    eprintln!(
+        "{roof_hits} roof contacts and {ground_hits} sheltered-fringe arrivals, 11 strips each direction, 0 early or late"
+    );
+}
+
+#[test]
+fn a_drop_rounds_the_wind_step_and_never_teleports_or_passes_a_solid() {
+    let wind = wind_change(0.0, -8.0);
+    let shelter = grid(&[wall(-1.0)], 0.0);
+    let hit = ray(&wind, &shelter, -1.2, 2.2, 0.5, Receiver::Water(0.3));
+    assert_eq!(hit.receiver, Receiver::Shelter(0));
+    assert!((hit.time - 2.175).abs() < 1e-12);
+    assert!((hit.point[0] + 1.0).abs() < 1e-12);
+    assert_eq!(hit.normal, [1.0, 0.0, 0.0]);
+    let at_step = hit.drop.point(&wind, 2.0).expect("wind step");
+    assert!((at_step[0] - 0.4).abs() < 1e-12);
+    assert_eq!(
+        hit.drop.point(&wind, 1.95).expect("before gust")[0],
+        at_step[0]
+    );
+    assert!(hit.phases(&wind, 2.201, 0.01).streak.is_none());
+    let partial = grid(&[roof([-4.0, 4.0], 2.4, 0.4)], 0.0);
+    let intercepted = ray(&wind, &partial, -1.2, 2.2, 0.41, Receiver::Water(0.3));
+    let through = ray(&wind, &partial, -1.2, 2.2, 0.39, Receiver::Water(0.3));
+    assert_eq!(intercepted.receiver, Receiver::Crown(0));
+    assert_eq!(
+        intercepted.phases(&wind, 2.2, 0.01),
+        thrum_rain_model::DropPhases::default()
+    );
+    assert_eq!(through.phases(&wind, 2.2, 0.01).ring, Some(0.0));
+}
+
+#[test]
+fn time_bins_stay_half_open_through_the_entire_retained_history() {
+    let mut history = DropHistory::new(1.0 / 60.0).expect("60 Hz");
+    for tick in 0..814 {
+        let speed = if tick % 2 == 0 { 8.0 } else { -2.0 };
+        let sample = Precipitation {
+            flux: tick as f64 / 1e6,
+            velocity: [speed, -8.0, 0.0],
+        };
+        let page = RainField::sample(DOMAIN, RainSource::Authored(sample), tick, 0.0)
+            .expect("authored weather");
+        history.commit(page.clone()).expect("next page");
+        history.commit(page).expect("duplicate");
+    }
+    let start = history.start().expect("retained time");
+    assert!(history.drift(start.next_down()).is_none());
+    for tick in 694..814 {
+        let t = f64::from(tick) * history.step();
+        for (now, expected) in [(t.next_down(), tick - 1), (t, tick), (t.next_up(), tick)] {
+            let sample = history.sample(now, [0.0, 0.0]).expect("retained interval");
+            assert_eq!(sample.flux.to_bits(), (f64::from(expected) / 1e6).to_bits());
+        }
+    }
+    assert!(
+        history
+            .sample(history.end().expect("history end"), [0.0; 2])
+            .is_none()
+    );
+    let [end, _] = history
+        .drift(history.end().expect("history end"))
+        .expect("completed drift");
+    assert!((end - 407.0 * 6.0 / 60.0).abs() < 1e-10);
+}

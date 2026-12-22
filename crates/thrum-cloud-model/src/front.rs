@@ -15,6 +15,8 @@ pub use ice::IceSpread;
 pub use mixed::{ElevatedLayer, MixedLayer};
 pub(crate) mod moisture;
 mod parcels;
+mod precipitation;
+pub use precipitation::{Precipitation, PrecipitationSample};
 mod roll;
 
 use crate::{Error, State, smooth};
@@ -175,6 +177,9 @@ pub struct Parcel {
 /// storage when sampling repeatedly. No reference is kept to a mutable world.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrontFrame {
+    tick: u64,
+    wind: [f64; 2],
+    advance: f64,
     freezing: [f64; 3],
     layer: MixedLayer,
     ice: Cirrus,
@@ -480,6 +485,9 @@ impl Front {
     /// The geometry and concentrations implied by the committed weather.
     pub fn frame(&self, state: &State) -> FrontFrame {
         let mut frame = FrontFrame {
+            tick: state.tick(),
+            wind: state.parameters().wind,
+            advance: self.speed,
             freezing: [0.; 3],
             layer: MixedLayer::default(),
             ice: Cirrus::default(),
@@ -504,6 +512,9 @@ impl Front {
             z + dz + nz * self.speed * time,
         ];
         frame.normal = self.normal;
+        frame.tick = state.tick();
+        frame.wind = state.parameters().wind;
+        frame.advance = self.speed;
         frame.freezing = if self.has_cold_pool() {
             self.air.freezing()
         } else {

@@ -300,8 +300,9 @@ allowed_workspace_dependencies = ["thrum-sea-model", "thrum-water-model", "thrum
 [packages.thrum-rain-model]
 manifest = "crates/thrum-rain-model/Cargo.toml"
 # CPU tree of hollows, fill step and account, canopy exposure and the rain state; no graphics dependencies.
+# The committed convective front supplies the spatial rain flux and drop velocity.
 # thrum-sea-model only as a test dependency, for the conformance harness's wave field.
-allowed_workspace_dependencies = ["thrum-sea-model", "thrum-water-model"]
+allowed_workspace_dependencies = ["thrum-cloud-model", "thrum-sea-model", "thrum-water-model"]
 
 [packages.thrum-controls]
 manifest = "crates/thrum-controls/Cargo.toml"
