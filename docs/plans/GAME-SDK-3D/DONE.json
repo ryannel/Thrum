@@ -28,7 +28,9 @@
           ],
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.2",
@@ -98,7 +100,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -121,7 +125,9 @@
           "check": "rg -q 'mod first_person;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^first_person::/)' --no-tests=fail && rg -q 'mod first_person_template;' tools/thrum-cli/tests/it.rs && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^first_person_template::/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK-3D/WP3/check.py template && python3 scripts/test_sdk_guides.py --compile && python3 scripts/sdk_surface.py check",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.2",
@@ -168,7 +174,9 @@
           "check": "rg -q 'mod follow_camera_3d;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^follow_camera_3d::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py --compile && python3 scripts/sdk_surface.py check",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.2",

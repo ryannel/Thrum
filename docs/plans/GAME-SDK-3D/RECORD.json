@@ -22,39 +22,39 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "7eb497c4d3277b820d7c5b5e50f669567e20801768ede106c5a8c50b0f44095b",
+      "definitions": "9883d5145633b9df35126e9558ced6fd3f6a86d7e799b6ad2f8e5b4088c44e25",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Two changes to the plan, both already decided.",
-        "at": "2026-12-22T09:27:50Z"
+        "task": "The design review of GAME-SDK-3D at .orchestrate/evidence/GAME-SDK-3D/design-review.md asked for changes, with its 3 Mus",
+        "at": "2026-12-22T10:01:40Z"
       }
     },
     "WP2": {
-      "definitions": "40f69c3786b91e4cbea52c26d7bc0b2df0c5bba1ae43f30f537b3bbb380b8bcd",
+      "definitions": "49d40b377f33731203dbdc95274053144126c0ef8a038fa13894f3914ee9ea37",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Two changes to the plan, both already decided.",
-        "at": "2026-12-22T09:27:50Z"
+        "task": "The design review of GAME-SDK-3D at .orchestrate/evidence/GAME-SDK-3D/design-review.md asked for changes, with its 3 Mus",
+        "at": "2026-12-22T10:01:40Z"
       }
     },
     "WP3": {
-      "definitions": "49029736ed80d81395d53a15472e4bde1b3e3671b6a19a9a9924aaa3ecfea123",
+      "definitions": "54e2d5eeee00bb5ba0bec3eae449a6b90fd3b9e9f953459a15080474e751ddc9",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Two changes to the plan, both already decided.",
-        "at": "2026-12-22T09:27:50Z"
+        "task": "The design review of GAME-SDK-3D at .orchestrate/evidence/GAME-SDK-3D/design-review.md asked for changes, with its 3 Mus",
+        "at": "2026-12-22T10:01:40Z"
       }
     },
     "WP4": {
-      "definitions": "c177144ddaa0cc1734627e502e7622607a6d82facb8ae9f2720abe9cba4f9e44",
+      "definitions": "f69e457eb9d98a3af798c2084984cb0bd153002be0d4caef0cf2065aecda3b28",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Two changes to the plan, both already decided.",
-        "at": "2026-12-22T09:27:50Z"
+        "task": "The design review of GAME-SDK-3D at .orchestrate/evidence/GAME-SDK-3D/design-review.md asked for changes, with its 3 Mus",
+        "at": "2026-12-22T10:01:40Z"
       },
       "ends_stretch": true
     }
@@ -63,10 +63,14 @@
     {
       "task": "Two changes to the plan, both already decided.\n\n1. Move Game SDK's 27 later 3D work packages into a module of their own. The owner was asked whether WP121 to WP147 (3D starters, cameras and the five proving scenes, named in docs/plans/GAME-SDK/DESIGN.md under \"The later work packages\") should go into a second module or stay in Game SDK's queue, and answered: \"Second module\". They have no headings in any PLAN.md today, so nothing can schedule them. Create the module with its folder and its row in the module list, move the 27 and the design text that is theirs, and leave a short pointer behind. Give each one a heading, and full items to the first ones that could start soon; later ones can wait for their inputs as the planner rules allow. Update every reference across the plans that names GAME-SDK WP121 to WP147, including ARCHITECTURE.md's tables and other modules' dependencies, so each dependency still resolves. Both modules write crates/thrum and the SDK book, so say which owns what and where the two could collide, so that a builder in each can work at once.\n\n2. Give GAME-SDK WP35, \"Three games demonstrate navigation, herd movement and foot planting\", its items. It is only a heading today, and ANIMATION WP7 waits on it for the SDK's words for reading marks.\n\nThe rest of the queue keeps its order, and no other work package's items change. GAME-SDK WP106 is built and waiting for its review, so leave it alone. The V1 game still comes first; this makes the 3D work visible and does not move it ahead of anything.",
       "at": "2026-12-22T09:27:50Z"
+    },
+    {
+      "task": "The design review of GAME-SDK-3D at .orchestrate/evidence/GAME-SDK-3D/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-12-22T10:01:40Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-22T09:27:50Z"
+    "at": "2026-12-22T10:01:40Z"
   }
 }
