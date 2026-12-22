@@ -594,6 +594,7 @@ thrum-cli::it	named_commands::game_maker_commands_use_the_installed_parser	cpu	w
 thrum-cli::it	named_commands::planted_commands_are_refused	cpu	workspace	tools/thrum-cli/tests/named_commands.rs
 thrum-cli::it	rules_refusal::checked_game	cpu	ignored:workspace, long:thrum-cli:it:release	tools/thrum-cli/tests/rules_refusal.rs
 thrum-cli::it	rules_refusal::profiles_match	cpu	workspace	tools/thrum-cli/tests/rules_refusal.rs
+thrum-cli::it	rules_refusal::screen_float_is_refused_in_rules	cpu	workspace	tools/thrum-cli/tests/rules_refusal.rs
 thrum-cli::it	shader_values_cli::a_reload_keeps_the_value_of_every_field_that_kept_its_name_and_type	cpu	workspace	tools/thrum-cli/tests/shader_values_cli.rs
 thrum-cli::it	shader_values_cli::a_shader_with_no_inputs_has_only_its_own_constant	cpu	workspace	tools/thrum-cli/tests/shader_values_cli.rs
 thrum-cli::it	shader_values_cli::each_field_of_inputs_is_a_typed_constant_beside_the_shaders_own	cpu	workspace	tools/thrum-cli/tests/shader_values_cli.rs
@@ -1540,6 +1541,10 @@ thrum-engine::it	screen_input::local_pause_keeps_frames_running_without_leaking_
 thrum-engine::it	screen_input::replayed_pause_gates_shared_presses_before_the_next_step	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
 thrum-engine::it	screen_input::restored_pause_gates_shared_presses_before_the_next_step	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
 thrum-engine::it	screen_input::scene_context_is_active_before_its_first_input_sample	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
+thrum-engine::it	screen_numbers::const_hex_srgb_and_rgb_colours	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_numbers.rs
+thrum-engine::it	screen_numbers::frame_reads_rule_numbers_bit_for_bit_and_scales_drawn_sprite	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_numbers.rs
+thrum-engine::it	screen_numbers::powi_matches_repeated_product_bit_for_bit	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_numbers.rs
+thrum-engine::it	screen_numbers::vec2_and_vec3_compound_assignments_match_binary_ops	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_numbers.rs
 thrum-engine::it	settings_panel::local_panel_frame_and_storage_share_one_value_without_a_world_change	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/settings_panel.rs
 thrum-engine::it	settings_panel::settings_with_the_same_group_keep_the_owner_of_each_control	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/settings_panel.rs
 thrum-engine::it	settings_panel::shared_panel_edits_are_tick_inputs_even_under_pause_and_replay	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/settings_panel.rs
