@@ -898,7 +898,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .as_ref()
             .and_then(|selection| selection.updates.clone())
     }
-    /// Maximum admitted byte size of one entity arena buffer on this device.
+    /// Largest vertex or index array one cooked row may have on this device. It
+    /// admits a product; it is not what the row arena reserves.
     pub fn mesh_row_binding_limit(&self) -> u64 {
         self.device.limits().max_storage_buffer_binding_size
     }

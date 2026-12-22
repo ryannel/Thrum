@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::{MeshRowError, MeshRowGeometry, MeshRowStatus, MeshRows, ROW_WRITE_BYTES};
+use super::{MeshRowError, MeshRowGeometry, MeshRowStatus, MeshRows, Publication, ROW_WRITE_BYTES};
 use crate::synthetic::mesh_arena::{ArenaLimits, MeshArena, MeshId, MeshRow};
 use crate::synthetic::raytrace::MeshStructure;
 
@@ -22,11 +22,17 @@ impl Space {
             }
             return Ok(start);
         }
-        let start = self.end;
-        self.end = start
+        // A free range at the end extends into the space no row has used yet.
+        let tail = self.free.last().filter(|range| range.end == self.end);
+        let start = tail.map_or(self.end, |range| range.start);
+        let end = start
             .checked_add(count)
             .filter(|end| *end <= limit)
             .ok_or(MeshRowError::Capacity)?;
+        if start < self.end {
+            self.free.pop();
+        }
+        self.end = end;
         Ok(start)
     }
 
@@ -85,14 +91,15 @@ impl LiveRows {
                 .all(|(a, b)| Arc::ptr_eq(a, b))
     }
 
-    pub(in crate::synthetic) fn observe(&self, elapsed: std::time::Duration) {
+    pub(in crate::synthetic) fn observe(&self, arena: &MeshArena, elapsed: std::time::Duration) {
         if let Some(mut state) = self.updates.state() {
             let report = &mut state.report;
             report.last_write_bytes = self.recorded;
             report.max_write_bytes = report.max_write_bytes.max(self.recorded);
             report.high_water = [self.vertices.end, self.indices.end];
-            report.reserved_bytes =
-                u64::from(self.limits.vertices) * 48 + u64::from(self.limits.indices) * 4;
+            report.reserved_bytes = arena
+                .buffers()
+                .map_or(0, |gpu| gpu.vertices.size() + gpu.indices.size());
             let times = if self.recorded == 0 {
                 &mut report.steady_times
             } else {
@@ -186,6 +193,41 @@ impl LiveRows {
         })
     }
 
+    /// Take space for a new publication's changed rows. A refusal names its row
+    /// and releases whatever the publication had taken.
+    pub(super) fn admit(&mut self, arena: &MeshArena, publication: &mut Publication) -> bool {
+        self.abandon();
+        self.serial = Some(publication.serial);
+        self.generation = Some(publication.generation);
+        for (index, geometry) in &publication.rows {
+            if self
+                .current
+                .get(*index)
+                .is_some_and(|current| Arc::ptr_eq(current, &geometry.mesh))
+            {
+                continue;
+            }
+            let reason = match self.allocate(*index, geometry.clone()) {
+                Ok(row) if arena.row(row.id).is_some() => {
+                    self.rows.push(row);
+                    continue;
+                }
+                Ok(row) => {
+                    self.retire(row.row);
+                    MeshRowError::UnknownMesh
+                }
+                Err(error) => error,
+            };
+            self.abandon();
+            publication.status = MeshRowStatus::Refused {
+                row: *index,
+                reason,
+            };
+            return false;
+        }
+        true
+    }
+
     /// Replay discarded writes. Cursor and retirement change only in submitted.
     pub(in crate::synthetic) fn record(
         &mut self,
@@ -208,39 +250,8 @@ impl LiveRows {
         if publication.status == MeshRowStatus::Committed {
             return Ok(false);
         }
-        if self.serial != Some(publication.serial) {
-            self.abandon();
-            self.serial = Some(publication.serial);
-            self.generation = Some(publication.generation);
-            for (index, geometry) in &publication.rows {
-                if self
-                    .current
-                    .get(*index)
-                    .is_some_and(|current| Arc::ptr_eq(current, &geometry.mesh))
-                {
-                    continue;
-                }
-                match self.allocate(*index, geometry.clone()) {
-                    Ok(row) if arena.row(row.id).is_some() => self.rows.push(row),
-                    Ok(row) => {
-                        self.retire(row.row);
-                        self.abandon();
-                        publication.status = MeshRowStatus::Refused {
-                            row: *index,
-                            reason: MeshRowError::UnknownMesh,
-                        };
-                        return Ok(false);
-                    }
-                    Err(error) => {
-                        self.abandon();
-                        publication.status = MeshRowStatus::Refused {
-                            row: *index,
-                            reason: error,
-                        };
-                        return Ok(false);
-                    }
-                }
-            }
+        if self.serial != Some(publication.serial) && !self.admit(arena, publication) {
+            return Ok(false);
         }
         if matches!(publication.status, MeshRowStatus::Refused { .. }) {
             return Ok(false);

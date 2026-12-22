@@ -2000,7 +2000,7 @@ thrum-render	runtime::tests::device::gpu_device_replacement_abandons_slots_and_i
 thrum-render	runtime::tests::device::gpu_device_replacement_refuses_wrong_host_mode_and_failed_setup_without_losing_inputs	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device.rs
 thrum-render	runtime::tests::device::gpu_pending_capture_is_caller_owned_retired_and_refused_by_another_device	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device.rs
 thrum-render	runtime::tests::device::lost_encoded_frame_abandons_staging_without_a_queue_submit	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device.rs
-thrum-render	runtime::tests::device::mesh_rows::detached_extent_keeps_ready_rows_and_commits_after_candidate_preparation	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/mesh_rows.rs
+thrum-render	runtime::tests::device::mesh_rows::live_reservation_follows_content_and_a_detached_extent_keeps_ready_rows	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/mesh_rows.rs
 thrum-render	runtime::tests::device::metal::a_late_mapping_is_never_attributed_to_the_next_frame_on_its_slot	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device.rs
 thrum-render	runtime::tests::device::metal::culled_modes_survive_surface_resize_and_device_replacement	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device.rs
 thrum-render	runtime::tests::device::metal::culling_counts_never_hold_render_slots_or_cross_a_replacement	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device.rs
@@ -3195,7 +3195,7 @@ v1-game::it	cooked_rows_gpu::authored_base_colour::same_device_ray_retry_keeps_s
 v1-game::it	cooked_rows_gpu::authored_base_colour::switch_refusal_and_device_replacement	device	workspace	examples/v1-game/tests/cooked_rows_gpu/authored_base_colour.rs
 v1-game::it	cooked_rows_gpu::conversion_preserves_product_geometry_and_named_admission	cpu	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_direct_with_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
-v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_direct_without_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
+v1-game::it	cooked_rows_gpu::live_reservation_fits_an_edit_equal_to_a_fresh_game_direct_without_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_frustum_with_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_frustum_without_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_occlusion_with_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
@@ -4669,3 +4669,7 @@ thrum-cook::it	face_cook::a_face_rig_product_that_does_not_hold_together_does_no
 thrum-cli::it	sheet_groups_cli::catalog_matches_pre_grouping_names_and_stays_unchanged_on_image_edit	cpu	workspace	tools/thrum-cli/tests/sheet_groups_cli.rs
 thrum-cli::it	sheet_groups_cli::over_slot_limit_refuses_check_run_shot_and_export_with_same_message	cpu	workspace	tools/thrum-cli/tests/sheet_groups_cli.rs
 thrum-cli::it	sheet_groups_cli::check_within_slots_reports_slot_fill_in_text_and_json	cpu	workspace	tools/thrum-cli/tests/sheet_groups_cli.rs
+thrum-render	synthetic::mesh_rows::tests::live_reservation_is_twice_the_content_plus_room_to_grow	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_rows/tests.rs
+thrum-render	synthetic::mesh_rows::tests::live_reservation_is_the_declared_capacity	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_rows/tests.rs
+thrum-render	synthetic::mesh_rows::tests::live_reservation_stops_at_the_binding_limit	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_rows/tests.rs
+thrum-render	synthetic::mesh_rows::tests::live_reservation_refuses_what_does_not_fit_and_keeps_the_old_row	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_rows/tests.rs

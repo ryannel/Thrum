@@ -37,11 +37,22 @@ A replacement-device candidate cannot inherit buffers. If a row committed after 
 publication refuses that stale candidate and leaves the active host intact; take fresh `device_prepare_inputs`
 and prepare again. Device reconstruction otherwise retains the newest committed CPU geometry as before.
 
-Live arenas reserve two buffers up front, each bounded by the device's storage-binding limit; ordinary selections
-retain their existing allocation path. On the portable Metal profile this reserves 268,435,424 payload bytes.
-`MeshRows::with_binding_limit` selects a smaller scene capacity before preparation. Initial rows, replacements
-and overlap must all fit. Free ranges coalesce and retired ranges are reused; edits create no pipelines or graphs.
-`MeshRows::report` records the bound, bytes, high-water endpoints and up to 1,024 row-write/steady CPU samples.
+A live arena creates its two buffers, vertices and indices, once when the scene is prepared, and never moves them
+while it runs. By default each is twice the bytes its rows occupy at preparation plus 16 MiB: room to replace every
+row at once at its present size, and for meshes to grow by about 349,000 vertices and 4 million indices. A game that
+expects larger edits declares the bytes for each buffer with `MeshRows::with_binding_limit` before preparation
+(`CookedRows::updates` returns the `MeshRows`). Either size is held to whole vertices and indices and to the device's
+storage-binding limit, which also decides the largest product a row may use. A resize or a device replacement that
+builds a new arena applies the same rule to the newest committed rows. Ordinary selections retain their existing
+allocation path.
+
+An edit that needs more room than is reserved is refused for capacity: its whole publication is refused, the old rows
+keep drawing and the reason is named. Restart the game to size the arena from the larger mesh, or declare a capacity.
+A browser host prepared before its fetch sizes the arena from its loading rows, so its first fetched rows must fit the
+16 MiB of room; declare a capacity on the loading reader when they don't.
+
+Free ranges coalesce and retired ranges are reused; edits create no pipelines or graphs. `MeshRows::report` records
+the size of the two buffers created, bytes written, high-water endpoints and up to 1,024 row-write/steady CPU samples.
 These timings come from a shared-machine run and do not qualify display cadence or physical GPU residency.
 
 Reproduce native function with the `cooked_rows_gpu` game test and browser function with

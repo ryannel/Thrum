@@ -38,7 +38,7 @@ pub struct MeshRowReport {
     pub steady_times: Vec<std::time::Duration>,
     /// Highest allocated vertex and index element endpoints.
     pub high_water: [u32; 2],
-    /// Payload capacity reserved in the two arena buffers.
+    /// Summed size of the two arena buffers the scene created.
     pub reserved_bytes: u64,
 }
 
@@ -187,8 +187,12 @@ impl MeshRows {
         })))
     }
 
-    /// Reserve a smaller arena than the device maximum for a bounded scene.
-    /// Set before preparation; initial geometry is checked against the same limit.
+    /// Declare the bytes to reserve for each of the arena's two buffers, for a
+    /// game that expects larger edits than the default takes. By default each
+    /// buffer is twice the bytes its initial rows occupy plus 16 MiB. Either is
+    /// held to whole vertices and indices and to the device's storage-binding limit.
+    /// Set before preparation: initial rows, and a replacement alongside the
+    /// row it replaces, must fit.
     #[must_use]
     pub fn with_binding_limit(self, bytes: u64) -> Self {
         if let Some(mut state) = self.state() {

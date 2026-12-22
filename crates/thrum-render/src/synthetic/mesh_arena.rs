@@ -39,6 +39,8 @@ pub struct MeshVertex {
 pub(super) const VERTEX_BYTES: u64 = VERTEX_STRIDE as u64;
 const VERTEX_STRIDE: usize = size_of::<crate::records::MeshVertex>();
 const INDEX_BYTES: u64 = 4;
+/// Room each live buffer keeps for meshes that grow under editing.
+const LIVE_GROWTH_BYTES: u64 = 16 << 20;
 
 impl MeshVertex {
     fn finite(&self) -> bool {
@@ -133,6 +135,28 @@ impl ArenaLimits {
             vertices: clamp(VERTEX_BYTES).min(i32::MAX.unsigned_abs()),
             indices: clamp(INDEX_BYTES),
         }
+    }
+
+    /// What a live arena holding these elements reserves when the game declares
+    /// no capacity: room to replace every row at once at its present size, plus
+    /// `LIVE_GROWTH_BYTES`, in whole elements and never past this limit.
+    fn live_reservation(self, vertices: usize, indices: usize) -> Self {
+        let reserve = |count: usize, element: u64, limit: u32| {
+            let elements = (count as u64 * 2).saturating_add(LIVE_GROWTH_BYTES / element);
+            u32::try_from(elements).unwrap_or(u32::MAX).min(limit)
+        };
+        Self {
+            vertices: reserve(vertices, VERTEX_BYTES, self.vertices),
+            indices: reserve(indices, INDEX_BYTES, self.indices),
+        }
+    }
+
+    /// Vertex and index buffer bytes at this limit.
+    pub(super) fn bytes(self) -> [u64; 2] {
+        [
+            u64::from(self.vertices) * VERTEX_BYTES,
+            u64::from(self.indices) * INDEX_BYTES,
+        ]
     }
 }
 
@@ -248,8 +272,16 @@ impl MeshArena {
         }
     }
 
-    pub(super) fn enable_live(&mut self) {
+    /// Fix the capacity this arena's buffers are created at, once every initial
+    /// row is in. A `declared` capacity is already its limit; otherwise the
+    /// reservation follows the content.
+    pub(super) fn enable_live(&mut self, declared: bool) {
         self.live = true;
+        if !declared {
+            self.limits = self
+                .limits
+                .live_reservation(self.vertices.len(), self.indices.len());
+        }
     }
 
     pub(super) fn retain_geometry(&mut self, geometry: Vec<std::sync::Arc<super::SyntheticMesh>>) {
@@ -382,23 +414,22 @@ impl MeshArena {
                 .clamp(4, limit.max(4))
         };
         let current = self.gpu.as_ref();
-        let vertex_size = if self.live {
-            u64::from(self.limits.vertices) * VERTEX_BYTES
+        let [vertex_limit, index_limit] = self.limits.bytes();
+        let [vertex_size, index_size] = if self.live {
+            [vertex_limit, index_limit]
         } else {
-            grown(
-                current.map(|gpu| gpu.vertices.size()),
-                vertex_bytes,
-                u64::from(self.limits.vertices) * VERTEX_BYTES,
-            )
-        };
-        let index_size = if self.live {
-            u64::from(self.limits.indices) * INDEX_BYTES
-        } else {
-            grown(
-                current.map(|gpu| gpu.indices.size()),
-                index_bytes,
-                u64::from(self.limits.indices) * INDEX_BYTES,
-            )
+            [
+                grown(
+                    current.map(|gpu| gpu.vertices.size()),
+                    vertex_bytes,
+                    vertex_limit,
+                ),
+                grown(
+                    current.map(|gpu| gpu.indices.size()),
+                    index_bytes,
+                    index_limit,
+                ),
+            ]
         };
         let usage = wgpu::BufferUsages::STORAGE
             | wgpu::BufferUsages::COPY_DST

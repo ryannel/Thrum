@@ -53,12 +53,12 @@ pub(super) fn admit_meshes(
     scene: &SyntheticScene,
     mut limits: ArenaLimits,
 ) -> Result<(MeshArena, Option<MeshSelection>), RenderError> {
-    if let Some(binding) = scene
+    let declared = scene
         .meshes
         .as_ref()
         .and_then(|meshes| meshes.updates.as_ref())
-        .and_then(|updates| updates.state().and_then(|state| state.binding_limit))
-    {
+        .and_then(|updates| updates.state().and_then(|state| state.binding_limit));
+    if let Some(binding) = declared {
         let selected = ArenaLimits::for_binding(binding);
         limits.vertices = limits.vertices.min(selected.vertices);
         limits.indices = limits.indices.min(selected.indices);
@@ -81,9 +81,6 @@ pub(super) fn admit_meshes(
         || meshes.meshes.iter().collect(),
         |rows| rows.iter().map(AsRef::as_ref).collect(),
     );
-    if meshes.updates.is_some() {
-        arena.enable_live();
-    }
     let rows = geometry
         .iter()
         .map(|mesh| {
@@ -105,6 +102,9 @@ pub(super) fn admit_meshes(
             }
         })
         .collect::<Result<Vec<_>, _>>()?;
+    if meshes.updates.is_some() {
+        arena.enable_live(declared.is_some());
+    }
     let aloft = scene
         .aloft_mesh_rows
         .iter()

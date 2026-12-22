@@ -102,6 +102,8 @@ pub struct CookedRows {
 
 impl CookedRows {
     /// Prepare the scene's initial rows from the current mapped generation.
+    /// `max_binding` is the device's storage-binding limit and only admits each
+    /// product; `MeshRows::with_binding_limit` on `updates` declares a capacity.
     /// # Errors
     /// Refuses an absent publication, missing product or arena admission failure.
     #[cfg(not(target_arch = "wasm32"))]
@@ -129,10 +131,11 @@ impl CookedRows {
                 Ok((hash, mesh_row(&product, max_binding)?))
             })
             .collect::<Result<Vec<_>, CookedRowError>>()?;
-        Ok(Self::new(names, initial, max_binding))
+        Ok(Self::new(names, initial))
     }
 
-    /// Prepare the same initial selection from a fetched generation.
+    /// Prepare the same initial selection from a fetched generation, admitting
+    /// each product at `max_binding` as `from_store` does.
     /// # Errors
     /// Refuses a missing or invalid product and arena admission failures.
     pub fn from_generation(
@@ -156,21 +159,16 @@ impl CookedRows {
                 Ok((hash, mesh_row(&product, max_binding)?))
             })
             .collect::<Result<Vec<_>, CookedRowError>>()?;
-        Ok(Self::new(names, initial, max_binding))
+        Ok(Self::new(names, initial))
     }
 
-    fn new(
-        names: Vec<String>,
-        initial: Vec<(ContentHash, MeshRowGeometry)>,
-        max_binding: u64,
-    ) -> Self {
+    fn new(names: Vec<String>, initial: Vec<(ContentHash, MeshRowGeometry)>) -> Self {
         let updates = MeshRows::from_geometry(
             &initial
                 .iter()
                 .map(|(_, geometry)| geometry.clone())
                 .collect::<Vec<_>>(),
-        )
-        .with_binding_limit(max_binding);
+        );
         Self {
             shown: Arc::new(Mutex::new(initial.clone())),
             names,

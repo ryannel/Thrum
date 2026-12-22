@@ -11,7 +11,7 @@ impl PreparedSynthetic {
         let switched = rows
             .record(&mut self.mesh_arena, self.capabilities.device(), queue)
             .map_err(RenderError::Arena)?;
-        rows.observe(start.elapsed());
+        rows.observe(&self.mesh_arena, start.elapsed());
         if let Some(materials) = &mut self.row_materials {
             materials.record(
                 rows,
@@ -25,6 +25,13 @@ impl PreparedSynthetic {
             self.refresh_mesh_rows(queue)?;
         }
         Ok(switched)
+    }
+
+    /// Sizes of the vertex and index buffers this scene created.
+    #[cfg(test)]
+    pub(crate) fn mesh_buffer_bytes(&self) -> Option<[u64; 2]> {
+        let gpu = self.mesh_arena.buffers()?;
+        Some([gpu.vertices.size(), gpu.indices.size()])
     }
 
     fn refresh_mesh_rows(&mut self, queue: &wgpu::Queue) -> Result<(), RenderError> {

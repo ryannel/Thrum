@@ -312,7 +312,7 @@ fn repeated_products_keep_each_initial_row_identity_without_overlap_space() {
             12 << 10,
         )
         .expect("compact rows");
-        let updates = rows.updates();
+        let updates = rows.updates().with_binding_limit(12 << 10);
         let mut live = GameSetup {
             field_meshes: true,
             camera_culling: CullMode::Occlusion,
@@ -749,8 +749,15 @@ fn conversion_preserves_product_geometry_and_named_admission() {
 // Each culling mode, with and without a texture placement on the edited mesh, is one test, so
 // the runner spreads them over the cores.
 #[test]
-fn edited_rows_equal_fresh_game_direct_without_placement() {
-    edited_rows_equal_fresh_game(CullMode::Direct, false);
+fn live_reservation_fits_an_edit_equal_to_a_fresh_game_direct_without_placement() {
+    // The game declares no capacity. The edits are drawn by the comparison with a fresh game.
+    let Some(reserved) = edited_rows_equal_fresh_game(CullMode::Direct, false) else {
+        return;
+    };
+    assert!(
+        reserved > 0 && reserved < 64 << 20,
+        "a handful of small rows reserved {reserved} bytes"
+    );
 }
 
 #[test]
@@ -778,12 +785,13 @@ fn edited_rows_equal_fresh_game_occlusion_with_placement() {
     edited_rows_equal_fresh_game(CullMode::Occlusion, true);
 }
 
-fn edited_rows_equal_fresh_game(mode: CullMode, coupled: bool) {
+/// Returns the bytes the edited scene reports reserving, or None without a GPU.
+fn edited_rows_equal_fresh_game(mode: CullMode, coupled: bool) -> Option<u64> {
     let _turn = CASES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(gate) = thrum_test_support::gpu("cooked rows", Some(wgpu::Backend::Metal)) else {
-        return;
+        return None;
     };
     pollster::block_on(async {
         let (device, queue) = gate.device(
@@ -900,7 +908,8 @@ fn edited_rows_equal_fresh_game(mode: CullMode, coupled: bool) {
             );
             old = new;
         }
-    });
+        Some(updates.report().reserved_bytes)
+    })
 }
 
 /// A cooked photometric environment and the revision it is published under.
