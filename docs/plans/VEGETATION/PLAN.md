@@ -31,6 +31,18 @@
 ## WP5 A forest view that has not changed costs no work for each plant: done
 [review](../../../.orchestrate/evidence/VEGETATION/WP5-review.md)
 
+## WP23 Foliage material and caster GPU checks build only the pipelines their claims need
+
+Measure where wall and processor time go, how many `DeviceSite` pipelines (`--features draw-probe`)
+each sub-section builds and which configurations each claim needs before editing code, following
+[Fast foliage material and caster GPU checks](DESIGN.md#fast-foliage-material-and-caster-gpu-checks-wp23).
+Check whether a real `MaterialReload` promotion in a game can stall the same way, and fix
+`crates/thrum-asset-gpu/src/` if so rather than working around it in the test. Keep the exact
+registered test names and `.config/device-tests.tsv` rows (`LIGHTING` WP3.2's check selects
+`/translucent_closure_gpu/`). Look at `Candidate::prepare` in `crates/thrum-asset-gpu/src/material.rs`, which
+compiles the rigid pipelines even for a foliage-only scene. Keep every assertion across both draw paths
+and views, and raise no wait limit, timeout or retry.
+
 ## WP13 Plants in one batch keep individual colours across detail changes
 
 Take the [instance multiplier](DESIGN.md#instance-colour-wp13) first among features after WP5.
@@ -48,18 +60,6 @@ and WP19 also gives foliage a porosity value: leave the light step's files to th
 before the cost record. Try the public calls before settling the binding. Send the lead the examples,
 diagnostic output, retest revision and costs for the valley handoff. Leave tint correction to the game
 and stem visibility to WP11.
-
-## WP23 Foliage material and caster GPU checks build only the pipelines their claims need
-
-Measure where wall and processor time go, how many `DeviceSite` pipelines (`--features draw-probe`)
-each sub-section builds and which configurations each claim needs before editing code, following
-[Fast foliage material and caster GPU checks](DESIGN.md#fast-foliage-material-and-caster-gpu-checks-wp23).
-Check whether a real `MaterialReload` promotion in a game can stall the same way, and fix
-`crates/thrum-asset-gpu/src/` if so rather than working around it in the test. Keep the exact
-registered test names and `.config/device-tests.tsv` rows (`LIGHTING` WP3.2's check selects
-`/translucent_closure_gpu/`). Look at `Candidate::prepare` in `crates/thrum-asset-gpu/src/material.rs`, which
-compiles the rigid pipelines even for a foliage-only scene. Keep every assertion across both draw paths
-and views, and raise no wait limit, timeout or retry.
 
 ## Open for the user
 

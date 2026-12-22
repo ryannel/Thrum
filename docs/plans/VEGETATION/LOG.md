@@ -184,3 +184,7 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   `LIGHTING` WP3's closure. Its map, and a crown's own values, now set that closure's amount and colour, and the closure does the lighting.
   A placement's value and a map multiply. The view-angle weight and the direct-Sun-only assumption are gone, and WP15.1, WP15.2, WP15.4 and WP15.5 are rewritten to match.
   Suggestions 1 to 3 taken, and 4 except WP23.1's inline check. [Each point of the finding](../../../.orchestrate/evidence/VEGETATION/design-revision-2026-12-22.md)
+
+- 2026-12-23 Planner task via the lead: "Move WP23 ahead of WP13 in the module's build order, so WP23 is the next work package to build."
+  WP23 repairs the one repeatable failure in main's `gpu-tests` check, main can't be green until it lands, and it depends on nothing.
+  This replaces 22 December's order for WP23 only. WP13, a release package, follows straight after it, then WP15. No item, check, dependency or design text changed.
