@@ -59,6 +59,18 @@ fn sample(t: f32, i: usize, k: usize) -> f32 {
         + (b - a) * f * (1.0 - f) * ((1.0 - f) * tangent(i) - f * tangent(i + 1))
 }
 
+fn jump(time: f32) -> f32 {
+    // Free flight between a short push-off and a cushioned landing.
+    // Match both height and velocity where the legs take the load.
+    let flight = 0.94 - 4.905 * (time - 18.22).powi(2);
+    let travel = 0.32;
+    if flight > travel {
+        flight
+    } else {
+        (flight + travel).max(0.0).powi(2) / (4.0 * travel)
+    }
+}
+
 pub(super) fn camera(tick: u64, alpha: f32) -> Camera {
     let frame = u16::try_from(tick.saturating_sub(1)).unwrap_or(u16::MAX);
     let time = if tick == 0 {
@@ -73,7 +85,7 @@ pub(super) fn camera(tick: u64, alpha: f32) -> Camera {
     let [x, y, z, yaw, pitch] = std::array::from_fn(|k| sample(time, i, k));
     // Jump beside the end post to look over the eave. Keep the lip of
     // the roof in view through takeoff and landing.
-    let lift = (0.94 - 4.905 * (time - 18.22).powi(2)).max(0.0);
+    let lift = jump(time);
     let eye = [162.0 + x, 13.8 + y + lift, 34.0 + z];
     let (s, c) = yaw.to_radians().sin_cos();
     let (down, run) = pitch.to_radians().sin_cos();

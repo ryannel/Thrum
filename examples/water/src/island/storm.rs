@@ -223,6 +223,14 @@ mod tests {
                 "{point:?}"
             );
         }
+        // The player can inspect drops on the roof before passing below
+        // it. The eye slows as the legs take the landing.
+        let eye = |tick| f64::from(walk::camera(tick, 1.0).position[1]);
+        assert!(eye(1093) > 15.96);
+        for tick in 1060..1130 {
+            let acceleration = (eye(tick + 1) - 2.0 * eye(tick) + eye(tick - 1)) * 3600.0;
+            assert!(acceleration.abs() < 4.0 * 9.81, "jump at {tick}");
+        }
         for tick in 0..=1920 {
             let [x, y, z] = walk::camera(tick, 1.0).position.map(f64::from);
             let surface = tiles
