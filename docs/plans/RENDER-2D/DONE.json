@@ -1356,7 +1356,7 @@
     {
       "id": "WP17",
       "name": "A game plays particle effects from files of its own: rain, sparks and a tail behind a fast mover, the same at any frame rate, on the Mac and in Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "For the look: the rain of Hollow Knight's City of Tears, which fills the view evenly and never shows where it starts, and the dust and sparks of Celeste's dash and landing, which spread, slow and are gone in a moment. For what a game maker writes: Godot's GPUParticles2D and Unity's Particle System, where an effect is data and one call plays it. Each call does what the design's mechanism 13 says, on both targets. The story game's ENGINE-FEEDBACK entry 16 and the systems game's entry 7 say what two makers built by hand.",
       "items": [
         {
