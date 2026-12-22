@@ -162,8 +162,12 @@ pub(super) fn prepare(dt: f64) -> Result<(Map, RainTiles, WetGround), Box<dyn Er
     let tree = Arc::new(yard(&island, &shelters, &profile)?);
     // Standing water from an earlier shower. The new shower starts dry.
     let mut state = RainState::new(&tree);
+    // Let the advancing rain cross both paving and free water under the
+    // roof. A full bowl would hide the moving dry edge on the slabs.
+    let eave = tree.labels()[YARD.index([168.1, 39.88]).expect("roof over paving")];
     for hollow in 0..u32::try_from(tree.hollow_count())? {
-        state.pour(&tree, hollow, tree.capacity(hollow) * 0.72)?;
+        let fraction = if hollow == eave { 0.23 } else { 0.72 };
+        state.pour(&tree, hollow, tree.capacity(hollow) * fraction)?;
     }
     let mut materials = rain_yard::film_classes();
     // The thin finish takes a few micrometres of water before it saturates.
