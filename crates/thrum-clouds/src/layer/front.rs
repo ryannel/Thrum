@@ -433,6 +433,33 @@ impl Gpu {
         }
         resources
     }
+    // The front keeps reporting local rain even when a surface provider
+    // owns the visible drops. Only one producer draws open-air streaks.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the front bounds the liquid mixing ratio"
+    )]
+    fn shower(
+        frame: &ContributionFrame,
+        sample: Option<&FrontFrame>,
+        state: Option<&State>,
+        below_top: bool,
+        quality: u32,
+        surface_rain: bool,
+    ) -> (f32, shower::Shower) {
+        let rain = sample.filter(|_| below_top).map_or(0.0, |field| {
+            field
+                .concentrations(frame.camera.map(f64::from))
+                .expect("finite view position")[2] as f32
+        });
+        let drops = state
+            .filter(|_| !surface_rain)
+            .map_or_else(shower::Shower::default, |state| {
+                shower::Shower::at(state, rain, frame.camera, quality, &frame.time)
+            });
+        (rain, drops)
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "bounded active front and wrapped noise offsets fit the GPU view"
@@ -679,18 +706,14 @@ impl Gpu {
                 ground_rays,
             ],
         };
-        let rain = sample
-            .filter(|_| frame.camera[1] - y < self.bins.rain_top)
-            .map_or(0.0, |field| {
-                field
-                    .concentrations(frame.camera.map(f64::from))
-                    .expect("finite view position")[2] as f32
-            });
-        let drops = state
-            .filter(|_| !surface_rain)
-            .map_or_else(shower::Shower::default, |state| {
-                shower::Shower::at(state, rain, frame.camera, quality, &frame.time)
-            });
+        let (rain, drops) = Self::shower(
+            frame,
+            sample,
+            state,
+            frame.camera[1] - y < self.bins.rain_top,
+            quality,
+            surface_rain,
+        );
         let ground = self.mist.as_ref().map(|mist| mist.work(state));
         self.report = FrontReport {
             ground_peak: ground.map(|(peak, _)| peak),
