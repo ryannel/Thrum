@@ -10588,7 +10588,9 @@ planner gives WP35 its items before either is scheduled.
 `WP81`, `WP82` and `WP94` to `WP96` stay parked, with their reasons. [Track 15](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages)
 maps the producers for WP94–WP96. WP81 and WP82 retain their own edit and invalidation gates.
 
-## The unconfirmed-reload hang (WP148)
+<a id="the-unconfirmed-reload-hang-wp148"></a>
+
+## Change-and-see tests stall at launch (WP148)
 
 `thrum-cli::it change_and_see::an_unconfirmed_load_cannot_make_a_revert_look_fresh`
 (`tools/thrum-cli/tests/change_and_see.rs`, added in WP92 and last touched in WP104) finishes in 1 to 3.4 s
@@ -10597,25 +10599,51 @@ when it passes, yet intermittently stops the main-branch check `workspace-tests`
 (`df8b17c77` and `2978451d7`, with 10 to 14 runnable threads on 14 processors), passing in 1.6 s and 3.4 s
 on the next attempt of the same commit.
 
-What is not yet established is whether the wait that never ends is in the change-and-see path a game maker or
-agent runs (`tools/thrum-cli/src/` or `crates/thrum`: `thrum run` or `thrum mcp` startup, cook watcher, dev
-link or reload), in the test's stand-in host, compiler and peer (`tools/thrum-cli/tests/change_and_see.rs`
-and `tools/thrum-cli/tests/fixtures/bin/`), or in both. WP148 establishes which path enters that wait. Where
-the product can hang or wait indefinitely after a failed or missing peer or subprocess, the fix belongs in
-the product; where only the stand-in harness can enter that wait, the fix belongs in the stand-in harness and
-the evidence shows from the product code why a real session cannot enter it. A deterministic CPU test in
-`change_and_see` (`change_and_see::hang*`) forces that exact order of events on every run without sleeping
-for timing luck. Raising a time limit or retrying is not a fix.
+Across those same four `workspace-tests` logs, the stall acts before any load, reload or revert and is shared
+by `thrum-cli` tests that never call `start`. In `df8b17c77` and `2978451d7`, 13 `change_and_see` tests stopped
+at 10 s in the side-by-side pass, including `check_refuses_invalid_shader_before_any_game_compile`,
+`arbitrary_root_expansion_is_checked_for_a_second_rules_module` and
+`graph_is_reused_across_game_saves_and_revalidated_on_cargo_inputs`, which only call `check` and have no
+`cpu_peer`, test host, dev link or reload; in `fcf334e3d` and `dc8b7adfd` those three took 7.2 to 9.7 s
+(against 0.5 to 0.8 s alone). Outside `change_and_see`, the two `thrum-cli::it book::` tests (which spawn
+`thrum docs` with no fixture compiler or host) took 9.7 and 9.9 s in `fcf334e3d`, 9.0 and 9.3 s in
+`dc8b7adfd`, 5.0 and 5.1 s in `df8b17c77`, and 7.9 and 8.0 s in `2978451d7`. In-process tests in the same
+binary and the same seconds (`change_and_see` and `code_reload_*` cases that spawn no child process) passed in
+0.01 to 0.16 s. In the solo retries, the delay followed retry position as well as `cpu_peer`: in `df8b17c77`,
+`an_unconfirmed_load_cannot_make_a_revert_look_fresh` ran first and stopped at 30 s while the next retry took
+0.535 s; in `2978451d7`, `a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy`
+(check-only, no `cpu_peer`) ran first and took 12.7 s on a quiet Mac,
+`an_unconfirmed_load_cannot_make_a_revert_look_fresh` ran second and stopped at 30 s after `cpu_peer` panicked
+at 8 s (`the test host did not start`), and the third retry took 0.813 s.
+
+WP148 measures where the wall time goes across steps and child processes and accounts for that whole pattern:
+both the shared delay that hits process-spawning `thrum-cli` tests before or without `start`, and why
+`an_unconfirmed_load_cannot_make_a_revert_look_fresh` missed `host-address` within 8 s and then stayed blocked
+past 30 s instead of completing like the 12.7 s check-only retry before it. The measured contributors may lie in
+the product path a game maker or agent runs (`tools/thrum-cli/src/` or `crates/thrum`), in the test harness and
+stand-in executables (`tools/thrum-cli/tests/` and `tools/thrum-cli/tests/fixtures/bin/`), in a shared OS or
+machine process-launch cost outside both (such as macOS first-launch scanning of newly linked or freshly written
+executables, or process-launch contention), or in a combination of them.
+
+Every contributor the measured diagnosis identifies is fixed in its owning place: in the product where a real
+session can hit that diagnosed wait; in the test harness or stand-in where only the harness enters or amplifies
+it, with the evidence citing the product mechanism that prevents any stand-in-only wait in real use; and, for a
+shared OS or process-launch cost, by removing or bounding the affected `thrum-cli` tests' dependence on that
+trigger. Proof matches each diagnosed contributor: where an order of events in the product or stand-in
+contributes, a deterministic CPU test in `change_and_see` reproduces that measured wait without sleeping for
+timing luck and fails or hangs with that fix reverted; where a shared process-launch cost contributes, paired
+before-and-after timings under the condition that triggers the measured delay show the stall removed. Adding a
+bound to an unrelated child wait, raising a time limit, adding a retry, or weakening test assertions is not a
+fix.
 
 **For WP148's builder.** The failure logs sit under the repository's shared Git directory in
 `orchestrate/main-checks/workspace-tests/logs` (`$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/main-checks/workspace-tests/logs`).
-In all four commits' timeouts, including both 30 s solo retries on a quiet Mac, `cpu_peer`
-(`tools/thrum-cli/tests/change_and_see.rs`) panicked at its 8 s `host-address` check (`the test host did not start`)
-while the main test thread remained blocked in `start` until the runner stopped the process at 10 s or 30 s;
-in `2978451d7`'s solo retry, `a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy`
-(which exercises `check` without `cpu_peer`) ran just before it in 12.7 s on a quiet Mac. That narrows where
-`start` stood at 8 s and 30 s, not why: establish both why `host-address` had not been written within 8 s on
-a quiet Mac (across `mcp.rs`, `launch.rs`, `launch/live.rs`, `launch/live/replay.rs`, `launch/mac_reload.rs`,
-`catalog.rs`, `rules/warm.rs` and `tests/fixtures/bin/`) and why `start` or the harness then stayed blocked
-past 30 s instead of completing or failing promptly. Keep every assertion of
-`an_unconfirmed_load_cannot_make_a_revert_look_fresh` and register any new test in `.config/device-tests.tsv`.
+Start from what all the slow tests share—spawning `CARGO_BIN_EXE_thrum` (`Agent::new()` in
+`tools/thrum-cli/tests/change_and_see.rs`, `docs()` in `tools/thrum-cli/tests/book.rs`) and the stand-in
+children under `tools/thrum-cli/tests/fixtures/bin/` (including `rustc` writing a fresh executable for
+`rules-entry`), while in-process tests in the same binary take 0.01 to 0.16 s—alongside what separates a 12.7 s
+check-only solo retry from a 30 s stop in `an_unconfirmed_load_cannot_make_a_revert_look_fresh`, where
+`cpu_peer`'s 8 s clock starts before `start` is called and `test-host` sleeps without connecting to
+`--thrum-dev-link` on its own. Measure step and child start-and-end times before choosing the fix, keep every
+assertion of `an_unconfirmed_load_cannot_make_a_revert_look_fresh`, and register any new test in
+`.config/device-tests.tsv`.

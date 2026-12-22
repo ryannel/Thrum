@@ -148,21 +148,13 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP25-review.md)
 
-## WP97 The book's website plays Rockfall and Skylark
+## WP97 Website plays Rockfall and Skylark
 
-## WP85 An agent reads what one 2D frame cost
+## WP85 2D frame cost
 
-[Design](DESIGN.md#what-a-frame-cost-wp85)
+## WP103 Follow camera
 
-## WP103 Follow camera in every picture
-
-[Design](DESIGN.md#what-the-three-demo-games-asked-for-wp103-to-wp113) for WP103–WP113;
-[WP99–WP102](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102);
-[WP114–WP116](DESIGN.md#what-the-swarm-game-asked-next-wp114-to-wp116).
-
-## WP117 Traces keep a recorded camera
-
-[Design](DESIGN.md#a-camera-that-follows-in-every-picture-wp103)
+## WP117 Recorded trace camera
 
 ## WP114 Modal pause holds
 
@@ -172,19 +164,19 @@
 
 ## WP115 Stepped picture clock
 
-## WP119 Modules add their own `thrum` commands
+## WP119 Shared command table
 
-[Design](DESIGN.md#the-tools-command-table-wp119)
+## WP120 Cooker inspection report
 
-## WP120 `thrum` reports what it cooks and inspects
+## WP148 Launch stalls fixed
 
-[Design](DESIGN.md#what-thrum-can-cook-and-inspect-wp120)
-
-## WP148 Unconfirmed-reload hang fixed
-
-[Design](DESIGN.md#the-unconfirmed-reload-hang-wp148)
+[Design](DESIGN.md#change-and-see-tests-stall-at-launch-wp148)
 
 ## WP106 Screen numbers and colours
+
+[Design](DESIGN.md#what-the-three-demo-games-asked-for-wp103-to-wp113);
+[WP99–WP102](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102);
+[WP116](DESIGN.md#what-the-swarm-game-asked-next-wp114-to-wp116).
 
 ## WP99 A 2D camera keeps to its level
 
