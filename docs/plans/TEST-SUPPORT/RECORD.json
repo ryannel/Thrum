@@ -21,7 +21,10 @@
       "output": 1576,
       "turns": 1
     },
-    "at": "2026-12-13T13:37:00Z"
+    "at": "2026-12-13T13:37:00Z",
+    "items_owed": [
+      "WP10"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -986,6 +989,16 @@
         "checked": "b20e6bbabe9825abc57e207bd7e885af8455c3e0",
         "at": "2026-12-13T14:56:24Z"
       }
+    },
+    "WP10": {
+      "definitions": "1760727dc353b3b09ef966cf0e06686e1fa529faef48a46bd8c0543a9c658574",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan one small work package in this module that makes thrum-render's two slowest shader record tests fast: `wgsl_records",
+        "at": "2026-12-22T08:55:19Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1036,11 +1049,15 @@
     {
       "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with the same data in result.json; refuted.md and uncertain.md hold what didn't survive). It was taken at revision 038917660. Every finding there was confirmed by an independent verifier: 64 must fix, 261 medium and 236 nitpick.\n\nThe outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work. Bring in a medium finding where it shares the fix or the root cause with a must-fix; the rest of the medium tier is a later round. In the plan, say how you grouped the must-fix items, and name any you judged not worth fixing, with the reason.\n\nAbout a third of the must-fix tier is about Thrum's guardrails rather than engine code: merge and main checks whose verdicts depend on machine load, configurations no check compiles (iOS, the SDK's Chrome code, feature-gated tests, the shipped creation_off path), test selection that misses the tests reading changed data, and cost scripts that write their own justification for overruns. Those decide whether any builder's proof can be trusted, so they come first. The owner is willing to pause feature building to get them in. GATE-TIME already has delivery-efficiency work planned that overlaps some of this; reconcile with it rather than duplicate it. Findings located in orchestrate itself (GAP3-1, GAP3-2, GAP3-3, merge --no-check) aren't Thrum's to fix and have gone to the orchestrate maintainers; leave them out.\n\nThe findings are evidence from a frozen revision. Main has moved since, and some may already be fixed or changed shape.\n\nWhen you finish, say whether feature building should pause while this lands, which work packages it would wait for, and how much of the fix work can run in parallel without builders colliding.\n\nThe failure mode to avoid is any one agent given so much that it trades depth for turn time. That applies to you, with 64 findings across about 20 crates, and to the work packages you write: each should be something a builder can finish and prove properly in one session.",
       "at": "2026-12-13T08:42:38Z"
+    },
+    {
+      "task": "Plan one small work package in this module that makes thrum-render's two slowest shader record tests fast: `wgsl_records all_production_buffer_structs_match_rust_records` and `wgsl_single_declaration bound_records_have_one_declaration`.\n\nThey fail merges. A merge check stops a test at 10 s, then retries it alone. In the checks of 22 December they took 5.6 to 9.1 s when they passed side by side, and passed 10 s in three of five checks. In the one that began at 05:58 CET both also ran past 30 s alone while about 105 other threads were runnable, and the merge failed. Their sibling tests in the same files take well under a second, or about 2 s at worst.\n\nHave the builder measure where the time goes before choosing a fix. The tests must keep checking everything they check now: every production shader and record. Raising a limit, moving them out of the merge check or sampling the shaders is not a fix. thrum-asset-gpu's `material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant` also timed out in that check (3.7 s in a passing one); include it only if the same fix helps.\n\nKeep it to one work package that a low-effort builder can finish in one session. If another module clearly owns these tests, put it there instead, but not in a module with a builder running now.\n\nAn earlier planner nearly finished this task as WP10 and was stopped by its time limit while it ran its last checks. Its whole draft is the patch at /Users/ryannel/Workspace/thrum/tmp/lead/test-support-draft.patch, and it applies cleanly to main. Start from it: apply it, judge it with fresh eyes, correct what you disagree with and finish. Don't measure or plan from scratch.",
+      "at": "2026-12-22T08:55:19Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-13T08:42:38Z"
+    "host": "antigravity",
+    "at": "2026-12-22T08:55:19Z"
   },
   "design_history": [
     {
