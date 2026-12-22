@@ -3,22 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/RIVERS/design-review.md",
-    "commit": "ad932e1be33a2872288e84ea55fb4f8665f82dec",
-    "hash": "7530543443c5660610bbaa82b188bc714617da93e09245dc464ca9880d1c0c15",
+    "commit": "658238251deb8d1e783d35ec94575c4116b53594",
+    "hash": "3a2e74ef5ae80ca3b4ebb4379025f62c91618de43bb1662540ab7c3cab4c9ded",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
-    "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "host": "claude",
+    "model": "claude-opus-5-6",
+    "effort": "high",
+    "observed": {
+      "model": "claude-opus-5-6"
+    },
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 5759380,
-      "output": 41607,
+      "input": 192163,
+      "cached": 1533554,
+      "output": 21719,
+      "cost_usd": 2.278291,
       "turns": 1
     },
-    "at": "2026-12-14T20:27:43Z"
+    "at": "2026-12-22T20:54:22Z"
   },
   "work_packages": {
     "WP1": {
@@ -2985,6 +2988,26 @@
       "items_owed": [
         "WP20"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/RIVERS/design-review-39.md",
+      "commit": "ad932e1be33a2872288e84ea55fb4f8665f82dec",
+      "hash": "7530543443c5660610bbaa82b188bc714617da93e09245dc464ca9880d1c0c15",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 5759380,
+        "output": 41607,
+        "turns": 1
+      },
+      "at": "2026-12-14T20:27:43Z"
     }
   ],
   "decisions": [
