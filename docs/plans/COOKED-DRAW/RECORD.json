@@ -382,6 +382,34 @@
         "by": "plan",
         "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).",
         "at": "2026-12-14T03:30:34Z"
+      },
+      "ready_for_review": {
+        "commit": "e4ff958437b04241ab3756bac458598bf785864e",
+        "checked": "e4ff958437b04241ab3756bac458598bf785864e",
+        "at": "2026-12-22T13:53:12Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 27930531,
+          "output": 166892,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 27930531,
+          "output": 166892,
+          "turns": 2
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "e4ff958437b04241ab3756bac458598bf785864e",
+        "checked": "e4ff958437b04241ab3756bac458598bf785864e",
+        "at": "2026-12-22T13:53:12Z"
       }
     },
     "WP7": {

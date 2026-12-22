@@ -472,7 +472,7 @@
     {
       "id": "WP6",
       "name": "Solid and cutout plants share the rigid material clock",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "VEGETATION:WP12"
       ],
