@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-18 of 59 modules done · 38 in progress · 3 to come
+17 of 59 modules done · 39 in progress · 3 to come
 
 ### Needs you now
 
@@ -655,6 +655,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Keep depth and identity with the submitted view across resize, discard and loss (T2-CAPTURE WP6): Not Started · [plan](T2-CAPTURE/PLAN.md)
 - Solid and cutout plants share the rigid material clock (COOKED-DRAW WP6): Not Started · [plan](COOKED-DRAW/PLAN.md)
 - A game plays particle effects from files of its own: rain, sparks and a tail behind a fast mover, the same at any frame rate, on the Mac and in Chrome (RENDER-2D WP17): Not Started · [plan](RENDER-2D/PLAN.md)
+- TEST-SUPPORT's design: Design Ready for Review · [design](TEST-SUPPORT/DESIGN.md) · [plan](TEST-SUPPORT/PLAN.md)
 - Where a device cannot trace rays in hardware, a compute tracer answers a module's batch of rays with the same lit colour at each hit, in Chrome and on any Mac recipe (RAY-TRACING WP11): Not Started · [plan](RAY-TRACING/PLAN.md)
 - A 2D camera stays inside its level, lets the player move in a dead zone, leads the way they run, shakes on a hit, zooms and takes an offset (GAME-SDK WP99): Not Started · [plan](GAME-SDK/PLAN.md)
 - A test car's wheels read the road on a small course: a bump, a split-grip strip, a banked corner and a jump (SIM-3D WP7): Not Started · [plan](SIM-3D/PLAN.md)
@@ -676,33 +677,33 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac (LIGHTING WP2), 22 Dec · [review](../../.orchestrate/evidence/LIGHTING/WP2-review.md)
 - Two small programs try the proposed 3D body calls (DYNAMICS-3D WP2), 22 Dec · [review](../../.orchestrate/evidence/DYNAMICS-3D/WP2-review.md)
 - Change-and-see and CLI subprocess tests launch without stalling or hanging after a slow start, with measured proof of the logged workspace-tests waits (GAME-SDK WP148), 22 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP148-review.md)
-- The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset (BENCHMARKS WP1), 22 Dec · [review](../../.orchestrate/evidence/BENCHMARKS/WP1-review.md)
-- A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator (DEFORMABLES WP1), 22 Dec · [review](../../.orchestrate/evidence/DEFORMABLES/WP1-review.md)
+- The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset (BENCHMARKS WP1), 22 Dec · review `.orchestrate/evidence/BENCHMARKS/WP1-review.md` (cleared)
+- A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator (DEFORMABLES WP1), 22 Dec · review `.orchestrate/evidence/DEFORMABLES/WP1-review.md` (cleared)
 - Batch setup names and refuses unsupported detail normals (VEGETATION WP14), 22 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP14-review.md)
 - A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured (DYNAMICS-3D WP1), 22 Dec · [review](../../.orchestrate/evidence/DYNAMICS-3D/WP1-review.md)
 - Authored materials appear on solid and cutout plants (VEGETATION WP12), 22 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP12-review.md)
 - A fixed Chrome capture records the same tick and alpha for the same frame on every run (HOST WP7), 22 Dec · [review](../../.orchestrate/evidence/HOST/WP7-review.md)
 - An agent asks what Thrum can cook and inspect, and tries a model, a rig and a patch of instances from local files with no generator installed (GAME-SDK WP120), 22 Dec
-- A contribution with no declarations or asks leaves the compiled scene graph unchanged while keeping GPU system attribution (CREATOR WP10), 21 Dec · [review](../../.orchestrate/evidence/CREATOR/WP10-review.md)
+- A contribution with no declarations or asks leaves the compiled scene graph unchanged while keeping GPU system attribution (CREATOR WP10), 21 Dec · review `.orchestrate/evidence/CREATOR/WP10-review.md` (cleared)
 - A frame function draws a rectangle, a line, a dotted path, a disc and a ring with one call each, with clean edges, on the Mac and in Chrome (RENDER-2D WP16), 21 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP16-review.md)
 - A module adds its commands to `thrum` and `thrum mcp` from a folder of its own, without editing the tool's shared files (GAME-SDK WP119), 21 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP119-review.md)
-- A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name (ANIMATION WP12), 21 Dec · [review](../../.orchestrate/evidence/ANIMATION/WP12-review.md)
-- A capture can keep the depth and code of the surface that won the forward draw (APPLE-TILE WP20), 21 Dec · [review](../../.orchestrate/evidence/APPLE-TILE/WP20-review.md)
+- A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name (ANIMATION WP12), 21 Dec · review `.orchestrate/evidence/ANIMATION/WP12-review.md` (cleared)
+- A capture can keep the depth and code of the surface that won the forward draw (APPLE-TILE WP20), 21 Dec · review `.orchestrate/evidence/APPLE-TILE/WP20-review.md` (cleared)
 - A course with wind is flown many times with no window, in any order and on any number of workers, and each seed gives the same result (PLAYTEST WP1), 21 Dec · [review](../../.orchestrate/evidence/PLAYTEST/WP1-review.md)
-- Speech survives a crowd and a distant loop returns in phase while music streams (AUDIO WP10), 21 Dec · [review](../../.orchestrate/evidence/AUDIO/WP10-review.md)
+- Speech survives a crowd and a distant loop returns in phase while music streams (AUDIO WP10), 21 Dec · review `.orchestrate/evidence/AUDIO/WP10-review.md` (cleared)
 - A game gives a thing a body, pushes it and reads how hard two things met (SIM-2D WP13), 21 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP13-review.md)
-- A creator can separate exclusive, shared and missing GPU time by system (CREATOR WP9), 21 Dec · [review](../../.orchestrate/evidence/CREATOR/WP9-review.md)
+- A creator can separate exclusive, shared and missing GPU time by system (CREATOR WP9), 21 Dec · review `.orchestrate/evidence/CREATOR/WP9-review.md` (cleared)
 - Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome (LIGHTING WP1), 21 Dec · [review](../../.orchestrate/evidence/LIGHTING/WP1-review.md)
-- Follow a moving source past the listener in stereo or on headphones (AUDIO WP9), 21 Dec · [review](../../.orchestrate/evidence/AUDIO/WP9-review.md)
+- Follow a moving source past the listener in stereo or on headphones (AUDIO WP9), 21 Dec · review `.orchestrate/evidence/AUDIO/WP9-review.md` (cleared)
 - A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome (VEGETATION WP20), 21 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP20-review.md)
-- The exact-image check on main passes again, with references that follow the shared receiver light (APPLE-TILE WP19), 21 Dec · [review](../../.orchestrate/evidence/APPLE-TILE/WP19-review.md)
-- A model gains lightmap coordinates, texel densities and padded atlases in a step outside the ordinary cook, and a game with none cooks exactly what it did (CONTENT-LOOP WP26), 21 Dec · [review](../../.orchestrate/evidence/CONTENT-LOOP/WP26-review.md)
+- The exact-image check on main passes again, with references that follow the shared receiver light (APPLE-TILE WP19), 21 Dec · review `.orchestrate/evidence/APPLE-TILE/WP19-review.md` (cleared)
+- A model gains lightmap coordinates, texel densities and padded atlases in a step outside the ordinary cook, and a game with none cooks exactly what it did (CONTENT-LOOP WP26), 21 Dec · review `.orchestrate/evidence/CONTENT-LOOP/WP26-review.md` (cleared)
 - A picture taken through thrum mcp after paused steps shows what a player would see at that tick, with every lasting sprite and burst played out (GAME-SDK WP115), 21 Dec
-- A closing door muffles a source and an opening carries sound round the corner (AUDIO WP8), 21 Dec · [review](../../.orchestrate/evidence/AUDIO/WP8-review.md)
+- A closing door muffles a source and an opening carries sound round the corner (AUDIO WP8), 21 Dec · review `.orchestrate/evidence/AUDIO/WP8-review.md` (cleared)
 - A game's sprite shader pulses with the time and follows numbers the game sets in each picture, on the Mac and in Chrome (RENDER-2D WP15), 21 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP15-review.md)
 - A breakable wall and a bridge are cooked into pieces with stable identities, shapes, mass and bonds, and their mass adds up to the whole (CONTENT-LOOP WP25), 20 Dec
 - A merge runs the documentation examples and the feature-gated tests of the packages it changes, so a break in either fails the merge and not main (GATE-TIME WP51), 20 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP51-review.md)
-- Speech lowers music without silencing effects or losing the beat (AUDIO WP7), 20 Dec · [review](../../.orchestrate/evidence/AUDIO/WP7-review.md)
+- Speech lowers music without silencing effects or losing the beat (AUDIO WP7), 20 Dec · review `.orchestrate/evidence/AUDIO/WP7-review.md` (cleared)
 - Three traps are gone: a test's controls work after it uses the screen, a track with no loop point plays once, and thrum shot writes where it is told (GAME-SDK WP105), 20 Dec
 - A recording of a whole game replays and traces at any tick: past its scene changes, however long the replay takes, and when a test changed the world before it (GAME-SDK WP104), 20 Dec
 - The test screen's example of reading a scene's lights passes when run, and every documentation example in the engine passes again (RENDER-2D WP18), 20 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP18-review.md)
@@ -717,22 +718,22 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A game maker makes a scene night with one line and a lamp with one component: lamps a rule lights, a flicker, a flash and a glow that stays bright, on the Mac and in Chrome, taught by a chapter of the book (RENDER-2D WP13), 20 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP13-review.md)
 - Two small games try the proposed 2D body calls (SIM-2D WP10), 20 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP10-review.md)
 - A camera that follows shows what it follows in every picture: in a test, a shot, an MCP picture and a trace (GAME-SDK WP103), 20 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP103-review.md)
-- A game gives its interface text a colour, an opacity, an alignment and no panel, so a story line fades in over the scene (GAME-UI WP7), 20 Dec · [review](../../.orchestrate/evidence/GAME-UI/WP7-review.md)
+- A game gives its interface text a colour, an opacity, an alignment and no panel, so a story line fades in over the scene (GAME-UI WP7), 20 Dec · review `.orchestrate/evidence/GAME-UI/WP7-review.md` (cleared)
 - Dappled sunlight under a canopy stays continuous across centimetre steps and turns on Mac and Chrome (VEGETATION WP21), 20 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP21-review.md)
 - A dark 2D scene is lit by its lamps: light falls off round each one, the sky between sprites darkens with them, and a scene with no lighting draws what it drew (RENDER-2D WP12), 20 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP12-review.md)
 - Branches stay in view as the eye passes the plant (VEGETATION WP11), 20 Dec
 - Leaves stay lit as the viewer turns past either side (VEGETATION WP9), 19 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP9-review.md)
 - An agent reads what one submitted frame of a 2D game cost: rules, host steps, GPU passes, sprite work and sheet memory (GAME-SDK WP85), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP85-review.md)
-- The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size (DEAD-TOOLS WP7), 19 Dec · [review](../../.orchestrate/evidence/DEAD-TOOLS/WP7-review.md)
+- The maturity ledger is one short row for each capability, read whole in one read, and the check keeps it that size (DEAD-TOOLS WP7), 19 Dec · review `.orchestrate/evidence/DEAD-TOOLS/WP7-review.md` (cleared)
 - Every documentation example in the engine passes when run, and the sprites guide's test example works as printed (RENDER-2D WP11), 19 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP11-review.md)
 - A kit game shows sweeps that turn and fade, figures that squash, bursts of motes and marks with no entity among ten thousand sprites, at the plain scene's cost, and a newcomer builds the same from the guide (RENDER-2D WP10), 19 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP10-review.md)
-- The iPhone build lints clean again with SkyGame's ambient occlusion in the tree (CREATOR WP8), 19 Dec · [review](../../.orchestrate/evidence/CREATOR/WP8-review.md)
+- The iPhone build lints clean again with SkyGame's ambient occlusion in the tree (CREATOR WP8), 19 Dec · review `.orchestrate/evidence/CREATOR/WP8-review.md` (cleared)
 - The book is a website with Rockfall and Skylark playable in their chapters (GAME-SDK WP97), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP97-review.md)
 - An agent with no Thrum history builds a 2D game from one book that matches today's SDK, read through llms.txt from the installed tool (GAME-SDK WP25), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP25-review.md)
 - The water example's floats draw again after a cooked island (COOKED-DRAW WP9), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP9-review.md)
 - A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome (RENDER-2D WP9), 19 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP9-review.md)
 - The owner's pointer stays on their own screens while leased runs go on (PLATFORM-RUNTIME-MAC WP19), 19 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md)
-- SkyGame scenes request ambient occlusion, inspect its method and cost, and ground cooked surfaces with material occlusion on Mac and Chrome (CREATOR WP7), 19 Dec · [review](../../.orchestrate/evidence/CREATOR/WP7-review.md)
+- SkyGame scenes request ambient occlusion, inspect its method and cost, and ground cooked surfaces with material occlusion on Mac and Chrome (CREATOR WP7), 19 Dec · review `.orchestrate/evidence/CREATOR/WP7-review.md` (cleared)
 - Rigid material hooks scroll with world time (COOKED-DRAW WP5), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP5-review.md)
 - A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost (RENDER-2D WP8), 19 Dec · [review](../../.orchestrate/evidence/RENDER-2D/WP8-review.md)
 - A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake (PLATFORM-RUNTIME-MAC WP21), 19 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21-review.md)
@@ -743,18 +744,18 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps (RAY-TRACING WP6), 19 Dec · [review](../../.orchestrate/evidence/RAY-TRACING/WP6-review.md)
 - A game is exported as a Mac app, a website folder, an Xcode project and a Linux host (GAME-SDK WP27), 19 Dec
 - Friends play one match found by an invite code, and a player who drops comes back to their seat (GAME-SDK WP26), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP26-review.md)
-- Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again (GATE-TIME WP42), 19 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP42-review.md)
-- The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile (GATE-TIME WP41), 19 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP41-review.md)
+- Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again (GATE-TIME WP42), 19 Dec · review `.orchestrate/evidence/GATE-TIME/WP42-review.md` (cleared)
+- The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile (GATE-TIME WP41), 19 Dec · review `.orchestrate/evidence/GATE-TIME/WP41-review.md` (cleared)
 - A Chrome game on the engine's shell opts into compressed textures and learns its profile choice at start and after every restore (PLATFORM-RUNTIME-WEB WP4), 19 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4-review.md)
 - Chrome keeps feeding GPU time to the governor when Sun shadows drop out (PLATFORM-RUNTIME-WEB WP3), 19 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3-review.md)
 - A record shows whether a game window behind the owner's windows still presents and measures as a leased one does (PLATFORM-RUNTIME-MAC WP18), 18 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18-review.md)
 - Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved (GATE-TIME WP50), 18 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP50-review.md)
-- Browser games can choose textures for the opened device (CONTENT-LOOP WP24), 18 Dec · [review](../../.orchestrate/evidence/CONTENT-LOOP/WP24-review.md)
+- Browser games can choose textures for the opened device (CONTENT-LOOP WP24), 18 Dec · review `.orchestrate/evidence/CONTENT-LOOP/WP24-review.md` (cleared)
 - Chrome submits the next frame as soon as a frame slot is safe to reuse (PLATFORM-RUNTIME-WEB WP2), 18 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2-review.md)
 - A client can locate the triangles drawn across a tile edge (TERRAIN WP5), 18 Dec · [review](../../.orchestrate/evidence/TERRAIN/WP5-review.md)
 - A water cost tripwire that trips is answered by what its builder found, and never by the script (WATERS WP41), 18 Dec · [review](../../.orchestrate/evidence/WATERS/WP41-review.md)
 - A main-branch check with nothing new to judge ends in seconds, and the whole CPU workspace runs on main every four hours where it ran every hour (GATE-TIME WP40), 18 Dec
-- A check on a checkout that matches main judges only what no passing check has covered, where it ran the whole workspace (GATE-TIME WP39), 18 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP39-review.md)
+- A check on a checkout that matches main judges only what no passing check has covered, where it ran the whole workspace (GATE-TIME WP39), 18 Dec · review `.orchestrate/evidence/GATE-TIME/WP39-review.md` (cleared)
 - A test held out of its tier names the work package that will return it, and the docs check fails a line that names none (GATE-TIME WP47), 18 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP47-review.md)
 - A change that breaks non-Apple compilation fails its merge's check (GATE-TIME WP49), 18 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP49-review.md)
 - Guard refusal controls move to main, and merge selection stops at one dev-dependency hop and active Cargo features (GATE-TIME WP48), 18 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP48-review.md)
@@ -768,17 +769,17 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A scene with water in it can trace rays on this Mac: with the water, its craft and its floats in the scene, a ray request resolves as asked, and a failed attempt leaves the water as it was (RAY-TRACING WP9), 16 Dec · [review](../../.orchestrate/evidence/RAY-TRACING/WP9-review.md)
 - A porter climbs a ladder in the middle of an errand, sets its load down however it is stopped, and glances at a passer-by without stopping work (NPC WP11), 16 Dec · [review](../../.orchestrate/evidence/NPC/WP11-review.md)
 - A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky (RAY-TRACING WP8), 16 Dec · [review](../../.orchestrate/evidence/RAY-TRACING/WP8-review.md)
-- Thin wisps break up and thick clouds show layered relief (CLOUDS WP52), 16 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP52-review.md)
+- Thin wisps break up and thick clouds show layered relief (CLOUDS WP52), 16 Dec · review `.orchestrate/evidence/CLOUDS/WP52-review.md` (cleared)
 - A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted (NPC WP10), 16 Dec · [review](../../.orchestrate/evidence/NPC/WP10-review.md)
-- A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says (APPLE-PRESENTATION WP29), 16 Dec · [review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP29-review.md)
+- A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says (APPLE-PRESENTATION WP29), 16 Dec · review `.orchestrate/evidence/APPLE-PRESENTATION/WP29-review.md` (cleared)
 - A walker takes a jump, a drop and a ladder that the scene declared (NAVIGATION WP4), 16 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP4-review.md)
-- A moving Sun keeps the sky's sparse refresh (CLOUDS WP51), 16 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP51-review.md)
-- A trunk or ridge in mist hides the Sun across the whole crossing while moving and held still, while an opening stays bright (ATMOSPHERE WP30), 16 Dec · [review](../../.orchestrate/evidence/ATMOSPHERE/WP30-review.md)
-- A weather change keeps the sky's sparse refresh (CLOUDS WP50), 16 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP50-review.md)
+- A moving Sun keeps the sky's sparse refresh (CLOUDS WP51), 16 Dec · review `.orchestrate/evidence/CLOUDS/WP51-review.md` (cleared)
+- A trunk or ridge in mist hides the Sun across the whole crossing while moving and held still, while an opening stays bright (ATMOSPHERE WP30), 16 Dec · review `.orchestrate/evidence/ATMOSPHERE/WP30-review.md` (cleared)
+- A weather change keeps the sky's sparse refresh (CLOUDS WP50), 16 Dec · review `.orchestrate/evidence/CLOUDS/WP50-review.md` (cleared)
 - A random reachable point is drawn from the corrected draw, and the folded draw is gone (SIM-2D WP9), 16 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP9-review.md)
 - Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices (SIM-2D WP8), 16 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP8-review.md)
-- Each device skins the way that measured fastest for it (ANIMATION WP4), 16 Dec · [review](../../.orchestrate/evidence/ANIMATION/WP4-review.md)
-- Moving the camera no longer refills the Sun path under placed clouds (CLOUDS WP49), 15 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP49-review.md)
+- Each device skins the way that measured fastest for it (ANIMATION WP4), 16 Dec · review `.orchestrate/evidence/ANIMATION/WP4-review.md` (cleared)
+- Moving the camera no longer refills the Sun path under placed clouds (CLOUDS WP49), 15 Dec · review `.orchestrate/evidence/CLOUDS/WP49-review.md` (cleared)
 - Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest (ATMOSPHERE WP31), 15 Dec
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10), 15 Dec · [review](../../.orchestrate/evidence/RAY-TRACING/WP10-review.md)
 - The wooded-ridge fog example compiles in the cross-target check (ATMOSPHERE WP29), 15 Dec
@@ -814,7 +815,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, text in a game's own style and font, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6; GAME-SDK WP100 for WP8 and WP9, and RENDER-2D WP13 for WP9 | Waiting: On Dependency, GAME-SDK:WP100 |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, names and layout are put right once, and Thrum's folders outside the checkout sit in one folder | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors | Done 24 Nov |
-| 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | Done 13 Dec |
+| 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | Design Ready for Review |
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors | Done 24 Nov |
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1; PLAY-REVIEW WP1 for WP6 | Waiting: On Dependency, PLAY-REVIEW:WP1 |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename | Waiting: On Dependency, CLOUDS:WP12 |
