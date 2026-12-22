@@ -402,11 +402,11 @@ Use the scenes to find defects in Thrum and rank them by how much they hurt the
 player's experience. Better test assets can help expose or verify an engine issue.
 Keep feedback about the assets themselves separate from the engine ranking.
 
-The default round follows eight player journeys, 169 seconds per device plus
-eight endpoint frames. Each journey combines systems a player encounters together.
+The default round follows nine player journeys, 201 seconds per device plus
+nine endpoint frames. Each journey combines systems a player encounters together.
 `python3 scripts/visual_battery.py list` shows their names, routes and clocks.
 The examples own their simulations. The player supplies timed inputs to the same
-panel on Metal and Chrome WebGPU. The two weather passages follow the in-engine
+panel on Metal and Chrome WebGPU. The three weather passages follow the in-engine
 clock and camera. Judge throughput separately with [weather in play](#weather-in-play).
 
 | Journey | Seconds | Player experience |
@@ -419,10 +419,12 @@ clock and camera. Judge throughput separately with [weather in play](#weather-in
 | Take cover | 23 | Pass a moving block, duck inside a shaded room, turn and walk back into sunlight. |
 | Stay close | 27 | Follow a walker as they crouch, stop, stand and move off. |
 | Approach the herd | 28 | Approach the pool, lower your eye as one deer drinks and watch the pair react and turn away. |
+| Follow the rain to shore | 32 | Watch a gust carry rain beneath an open roof, step past the wall and follow the clearing shower to the lake. |
 
 The yard compresses ground wetting for the first eight seconds and drying for the
 last four. Motion and impacts run at 1×. Its rain supply is authored independently
-of the lake storm. Look for agreement between what falls and what hits, flows,
+of the lake storm. On the bank, one front drives the sky, falling rain, ground
+and water. Only weather advances at 10×. Look for agreement between what falls and what hits, flows,
 soaks in, sticks to a surface or leaves a trace. A scripted change in the water
 budget alone cannot establish that those systems interact. The pool in the clearing
 is a reflection plane. Use the scenes to distinguish engine gaps from fixture limits.
@@ -499,7 +501,8 @@ planning and review, then take the agreed feature work as its builder. Keep walk
 and fixing independent issues while planning runs.
 After fixes capture both targets in a new directory. Use
 `python3 scripts/visual_battery.py build "$next" --previous "$out"` for a matched
-toggle with the same clock, routes, dimensions and quality. Recheck old issue
+toggle with the same clock, routes, dimensions and quality. Journeys added
+at the end have no comparison until their second recording. Recheck old issue
 ticks by copying the hash from each finding to the new player. Record resolved,
 persistent and new issues separately and rank fresh reviews. Keep both rounds
 through comparison. Retire superseded scratch following the [storage rules](ASSET-LIFECYCLE.md).

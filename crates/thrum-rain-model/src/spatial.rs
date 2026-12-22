@@ -43,6 +43,9 @@ pub struct RainPatch {
 /// Immutable receiver geometry, shared by retries and saved snapshots.
 #[derive(Clone, Debug)]
 pub struct RainTerrain {
+    /// Incident domain including surrounding open water. The terrain
+    /// stores need only cover the detailed ground and sheltered area.
+    pub weather: RainRegion,
     /// Fine ground tiles. Coarser incident cells may cover several tiles.
     pub region: RainRegion,
     /// One patch per cell, x fastest.
@@ -146,6 +149,12 @@ impl RainTiles {
         dt: f64,
     ) -> Result<Self, RainError> {
         let count = terrain.region.count()?;
+        terrain.weather.count()?;
+        for i in [0, count - 1] {
+            if terrain.weather.index(terrain.region.centre(i)).is_none() {
+                return Err(RainError::Ground("weather does not cover the terrain"));
+            }
+        }
         if count != terrain.ground.len()
             || terrain.classes.is_empty()
             || terrain.classes.len() > crate::MAX_CLASSES
@@ -350,7 +359,8 @@ impl RainTiles {
         field: RainField,
     ) -> Result<SpatialReceipt, RainError> {
         interval.validate()?;
-        if interval.from_tick != field.tick()
+        if self.terrain.weather != field.region()
+            || interval.from_tick != field.tick()
             || interval.world_dt.to_bits() != self.history.step().to_bits()
             || interval.flux.to_bits() != field.peak().to_bits()
         {

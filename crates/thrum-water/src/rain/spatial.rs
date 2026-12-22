@@ -11,6 +11,18 @@ use thrum_render::contribution::ContributionFrame;
 use thrum_sea::rain::Bands;
 use thrum_water_model::{CanopyGrid, Drop, Exposure, Map, RainBands};
 
+/// Near-field events in the last submitted view. Streaks count falling
+/// drops and splashes count impacts, independent of the spray vertex count.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RainImpactReport {
+    /// Airborne streak records.
+    pub streaks: usize,
+    /// Ballistic splash emitters.
+    pub splashes: usize,
+    /// Ring records in the world-aligned local pair.
+    pub rings: usize,
+}
+
 /// A world-tick source shared by water queries and the view. Writers
 /// commit tiles and band history under the map lock, in map → tiles
 /// order. The entry and lower planes are fixed in the world.
@@ -264,7 +276,8 @@ impl Local {
             }
         }
         let tile_start = records.len().div_ceil(width) * width;
-        let tile_count = tiles.stores().len().div_ceil(width) * width;
+        let weather = tiles.terrain().weather.count().map_err(|e| e.to_string())?;
+        let tile_count = (tiles.stores().len() + weather).div_ceil(width) * width;
         if tile_start + tile_count > 1 << 24 {
             return Err("spatial rain exceeds exact texture indices".into());
         }
@@ -282,10 +295,17 @@ impl Local {
     }
 
     pub(super) fn instances(&self) -> u32 {
-        let n = self.contacts.streaks;
-        let spray = self.contacts.events.len() - n;
-        u32::try_from(n).expect("bounded streaks")
-            + SPLASH_SEGMENTS * u32::try_from(spray).expect("bounded spray")
+        let report = self.report();
+        u32::try_from(report.streaks).expect("bounded streaks")
+            + SPLASH_SEGMENTS * u32::try_from(report.splashes).expect("bounded spray")
+    }
+
+    pub(super) fn report(&self) -> RainImpactReport {
+        RainImpactReport {
+            streaks: self.contacts.streaks,
+            splashes: self.contacts.events.len() - self.contacts.streaks,
+            rings: self.rings.len(),
+        }
     }
 
     #[expect(
@@ -314,6 +334,18 @@ impl Local {
                 rate as f32,
                 exposure as f32,
                 surface.height as f32,
+                here.flux as f32,
+            ];
+        }
+        // The coarse incident field extends over open water beyond the
+        // last detailed store. It shares the existing surface upload.
+        let remaining = &mut self.row[tiles.stores().len()..];
+        for (out, here) in remaining.iter_mut().zip(field.cells()) {
+            let rate = model.profile().count * model.table().scheduled_share(here.flux);
+            *out = [
+                rate as f32,
+                1.0,
+                self.source.bottom as f32,
                 here.flux as f32,
             ];
         }
@@ -400,6 +432,14 @@ impl Local {
             self.tile_start as f32,
             self.interval_start as f32,
         ];
+        let weather = field.region();
+        settings.weather = [
+            weather.origin[0] as f32,
+            weather.origin[1] as f32,
+            weather.spacing as f32,
+            (self.tile_start + tiles.stores().len()) as f32,
+        ];
+        settings.weather_size = [weather.size[0] as f32, weather.size[1] as f32, 0.0, 0.0];
         let [vx, vz] = field.drift_velocity();
         let shift = history.drift(view.time).unwrap_or_default();
         let elapsed = view.time - view.previous;

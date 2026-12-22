@@ -115,6 +115,7 @@ fn whitewater() -> bool {
         | Settings::Dive(_, _)
         | Settings::DiveShade(_, _)
         | Settings::RainYard(_)
+        | Settings::SlantedShelter
         | Settings::RainYardScreen(_)
         | Settings::Channel(_)
         | Settings::River(_)
@@ -166,6 +167,10 @@ fn proof_game(water: bool) -> (thrum_app::sky::SkyGame, water_scene::SharedRepor
         }
         Settings::DiveShade(wind, site) => {
             water_scene::island::build_dive_shade(wind, site).expect("shaded dive scene")
+        }
+        Settings::SlantedShelter => {
+            let scene = water_scene::island::build_slanted_shelter(water).expect("lake shower");
+            (scene.game, scene.report)
         }
         Settings::RainYard(wind) | Settings::RainYardScreen(wind) => {
             let (game, report, _, _) =

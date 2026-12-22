@@ -3,7 +3,7 @@ from bisect import bisect_right
 from math import pi, sin
 
 # Each journey has a reason to move, a decision and a consequence worth looking back at.
-# The scene clock runs at 60 Hz. Only the soil and puddle budget in the yard is accelerated.
+# The scene clock runs at 60 Hz. Each journey names any accelerated simulation.
 SHOTS = [
     ('yard', 'Out of shelter', 'player.yard', 23, 1,
      'Leave the roof, cross the ruts, wade through both puddles and look back. Ground wetting and drying are accelerated.'),
@@ -21,6 +21,8 @@ SHOTS = [
      'Follow a two-legged walker, crouch beside them as they stop and follow as they stand and move off.'),
     ('pool', 'Approach the herd', 'player.pool', 28, 1,
      'Approach two deer from the far bank. Lower your eye as one drinks, then follow their reactions and departure.'),
+    ('bank', 'Follow the rain to shore', 'player.bank', 32, 1,
+     'Duck under the roof, step past the wall and head for the lake as the wind turns. Weather advances at 10×.'),
 ]
 
 # The two air passages carry their own in-engine paths and submitted cloud observations.
@@ -115,6 +117,8 @@ ROUTES = {
     'player.door': ('lighting', 'gi=screen&transmission=on', door),
     'player.trail': ('clearing', 'skinning=auto', lambda t: {'clearing.shot': 19}),
     'player.pool': ('clearing', 'skinning=auto', lambda t: {'clearing.shot': 20}),
+    # The world endpoint drives the same walk in live play and fixed captures.
+    'player.bank': ('water', 'rain=slanted-shelter', lambda _: {}),
 }
 
 

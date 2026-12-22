@@ -15,12 +15,14 @@ use crate::{SharedMap, SharedReport};
 
 mod dive;
 mod rain_yard;
+mod storm;
 #[doc(hidden)]
 pub use crate::live_wind::{ForcingCapture, ForcingRecording};
 pub use dive::{
     DiveSite, build_dive, build_dive_controls, build_dive_cost, build_dive_light_cost,
     build_dive_shade, record_dive_controls, record_dive_preparation, replay_dive_controls,
 };
+pub use storm::{Storm, build_slanted_shelter};
 
 pub(crate) fn island_material(vertical_offset: f32) -> String {
     format!(

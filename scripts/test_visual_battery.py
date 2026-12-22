@@ -58,7 +58,11 @@ class Review(unittest.TestCase):
             self.assertEqual(track, replay(job))
             self.assertEqual(track['step'], 2)
             self.assertEqual(len(track['edits']), shot['seconds'] * 30 + 1)
-            self.assertTrue(track['edits'][0])
+            if shot['id'] == 'bank':
+                self.assertEqual(track['route'], '?rain=slanted-shelter&quality=high')
+                self.assertFalse(any(track['edits']))
+            else:
+                self.assertTrue(track['edits'][0])
             if shot['id'] == 'yard':
                 state = {}
                 for n, edits in enumerate(track['edits']):
@@ -182,6 +186,10 @@ class Review(unittest.TestCase):
                 return comparison(self.run_data, previous, previous / 'new')
             self.assertEqual(compare()['shots'][0]['views']['metal']['movie'],
                              '../crossing/metal/weather.mp4')
+            extra = dict(old['shots'][0], id='extra')
+            self.run_data['shots'].append(extra)
+            self.assertEqual(len(compare()['shots']), len(old['shots']))
+            self.run_data['shots'].pop()
             old['shots'][0]['seconds'] += 1
             with self.assertRaisesRegex(ValueError, 'matching'):
                 compare()

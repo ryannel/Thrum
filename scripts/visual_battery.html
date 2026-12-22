@@ -115,11 +115,14 @@ function stepTo(n){stopLoop();v.pause();move(n)}
 function sequence(on){continuous=on;press('all',on)}
 function select(i,target,n=0,resume=false){
   v.pause();stopLoop();index=i;device=target;
+  $('prior').disabled=!old?.shots[i];
+  if($('prior').disabled)previous=false;
   const source=previous?old:run, shot=source.shots[i], file=shot.views[device].movie;
   $('identity').textContent=source.commit.slice(0,9)+' · '+source.quality+' · '+source.extent.join(' × ')+' · '+fps+' fps';
   $('cue').textContent=shot.look;
   $('title').textContent=shot.title;
   $('route').textContent=shot.passage+' · '+(shot.id==='yard'?'real-time movement · accelerated ground water budget':
+    shot.id==='bank'?'real-time movement and impacts · 10× weather':
     shot.rate===1?'real-speed simulation':shot.rate+'× weather time lapse');
   $('seek').max=shot.seconds*fps;
   $('raw').href=file;

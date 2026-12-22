@@ -10,6 +10,8 @@ struct RainSurface {
     tiles: vec4<f32>,
     wind: vec4<f32>,
     events: vec4<f32>,
+    weather: vec4<f32>,
+    weather_size: vec4<f32>,
 }
 @group(3) @binding(20) var rain_columns: texture_2d<f32>;
 
@@ -25,14 +27,20 @@ fn rain_settings() -> RainSurface {
         textureLoad(rain_columns, vec2(7, row), 0),
         textureLoad(rain_columns, vec2(8, row), 0),
         textureLoad(rain_columns, vec2(9, row), 0),
-        textureLoad(rain_columns, vec2(10, row), 0));
+        textureLoad(rain_columns, vec2(10, row), 0),
+        textureLoad(rain_columns, vec2(11, row), 0),
+        textureLoad(rain_columns, vec2(12, row), 0));
 }
 
 // Rate before shelter, first-hit transmission, receiver height, flux.
 fn rain_tile(rain: RainSurface, point: vec2<f32>) -> vec4<f32> {
     let c = floor((point - rain.region.xy) / rain.region.z);
-    if any(c < vec2(0.0)) || any(c >= rain.tiles.xy) { return vec4(0.0); }
-    return canopy_load(rain_columns, u32(rain.tiles.z + c.y * rain.tiles.x + c.x));
+    if all(c >= vec2(0.0)) && all(c < rain.tiles.xy) {
+        return canopy_load(rain_columns, u32(rain.tiles.z + c.y * rain.tiles.x + c.x));
+    }
+    let open = floor((point - rain.weather.xy) / rain.weather.z);
+    if any(open < vec2(0.0)) || any(open >= rain.weather_size.xy) { return vec4(0.0); }
+    return canopy_load(rain_columns, u32(rain.weather.w + open.y * rain.weather_size.x + open.x));
 }
 
 fn rain_weight(rain: RainSurface, point: vec2<f32>) -> f32 {

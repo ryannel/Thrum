@@ -239,6 +239,9 @@ impl RainTiles {
                     size: [size(&mut r)?, size(&mut r)?],
                 };
                 let count = region.count()?;
+                if region != next.terrain.weather {
+                    return Err(RainError::State("saved weather domain mismatch"));
+                }
                 if count > (data.len() - r.at) / 32 {
                     return Err(RainError::State("missing weather cells"));
                 }

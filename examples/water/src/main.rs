@@ -188,6 +188,18 @@ fn launch(settings: Settings) {
                 Settings::DiveShade(wind, site) => {
                     water_scene::island::build_dive_shade(wind, site).map(|(game, _)| game)
                 }
+                Settings::SlantedShelter => {
+                    water_scene::island::build_slanted_shelter(true).map(|scene| {
+                        #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+                        if page_query()
+                            .split(['?', '&'])
+                            .any(|s| s == "observe=weather")
+                        {
+                            observe_bank(&scene);
+                        }
+                        scene.game
+                    })
+                }
                 Settings::RainYard(wind) => {
                     water_scene::island::build_rain_all(wind, true).map(|(game, _, _, _)| game)
                 }
@@ -299,6 +311,44 @@ fn append_front(data: &js_sys::Array, frame: thrum_clouds::FrontReport) {
             .expect("bounded parcels")
             .into(),
     );
+}
+
+// Only the fixed verification route reads these receipts. Normal play
+// and the motion capture have no inspection callback.
+#[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+fn observe_bank(scene: &water_scene::island::Storm) {
+    let report = scene.report.clone();
+    let tiles = scene.tiles.clone();
+    let weather = scene.weather.clone();
+    let read = wasm_bindgen::closure::Closure::<dyn Fn() -> js_sys::Array>::new(move || {
+        let data = js_sys::Array::new();
+        append_front(&data, weather.front_report().expect("submitted front"));
+        let report = report.lock().expect("water report");
+        let events = report.rain_impacts.expect("rain events");
+        let [fine, coarse] = report.rain_drops.expect("rain bands");
+        for n in [events.streaks, events.splashes, events.rings, fine, coarse] {
+            data.push(&u32::try_from(n).expect("prepared rain budget").into());
+        }
+        let field = tiles.lock().expect("rain tiles");
+        let receipt = field.receipt();
+        for mass in [
+            receipt.incident,
+            receipt.roofs,
+            receipt.walls,
+            receipt.puddles,
+            receipt.external_reservoir,
+            receipt.balance_error(),
+        ] {
+            data.push(&mass.into());
+        }
+        data
+    });
+    js_sys::Reflect::set(
+        &js_sys::global(),
+        &"waterBankFrame".into(),
+        &read.into_js_value(),
+    )
+    .expect("lake shower readout");
 }
 
 // The fixed-clock driver has one submission in flight. It reads this

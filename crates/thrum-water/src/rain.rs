@@ -1,7 +1,7 @@
 //! The water surface's gain and filtering inputs for the optional rain bands.
 mod spatial;
 use spatial::Local;
-pub use spatial::SpatialRain;
+pub use spatial::{RainImpactReport, SpatialRain};
 use thrum_render::{
     binding,
     contribution::{ContributionFrame, QualityInvalidation, QualityKnob, QualitySettings},
@@ -47,6 +47,8 @@ struct RainSurface {
     tiles: [f32; 4],
     wind: [f32; 4],
     events: [f32; 4],
+    weather: [f32; 4],
+    weather_size: [f32; 4],
 }
 pub(super) struct Rain {
     pub(super) bands: Bands,
@@ -71,6 +73,10 @@ impl Rain {
 
     pub(super) fn instances(&self) -> u32 {
         Self::STREAK_COUNT + self.local.as_deref().map_or(0, Local::instances)
+    }
+
+    pub(super) fn impacts(&self) -> Option<RainImpactReport> {
+        self.local.as_deref().map(Local::report)
     }
 
     pub(super) fn height_bound(&self) -> f64 {
@@ -191,6 +197,8 @@ impl Rain {
             tiles: [0.0; 4],
             wind: [0.0; 4],
             events: [0.0; 4],
+            weather: [0.0; 4],
+            weather_size: [0.0; 4],
         };
         let events = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("rain streak and impact events"),
@@ -389,7 +397,9 @@ mod tests {
                 region,
                 tiles,
                 wind,
-                events
+                events,
+                weather,
+                weather_size
             )],
         );
     }

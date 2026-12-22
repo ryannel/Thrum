@@ -299,27 +299,7 @@ impl Yard {
     }
 
     pub(super) fn bands(&self) -> Result<RainBands, thrum_water_model::WaterError> {
-        static TABLE: OnceLock<Arc<RingTable>> = OnceLock::new();
-        let schedule = RainBandsProfile {
-            count: 256.0,
-            ..RainBandsProfile::default()
-        };
-        let table = TABLE.get_or_init(|| {
-            Arc::new(
-                RingProfile {
-                    count: schedule.count,
-                    ..RingProfile::default()
-                }
-                .table(),
-            )
-        });
-        let canopy = Arc::clone(&self.canopy);
-        RainBands::new(
-            schedule,
-            Arc::clone(table),
-            RateHistory::dry(1.0 / 60.0, -1, 62),
-            canopy,
-        )
+        bands(Arc::clone(&self.canopy))
     }
 
     pub(super) fn replies(&self) -> super::RainYardReplies {
@@ -514,38 +494,7 @@ impl Yard {
             prepare_patch(0, TRACK_ROWS)?,
             prepare_patch(TRACK_ROWS, SIZE[1])?,
         ];
-        let film_classes = [
-            GroundClass {
-                soak: 15.0 / 3600.0,
-                percolation: 2.0 / 3600.0,
-                pores: 0.003,
-                relief: 0.00085,
-                share: 0.68,
-                porosity: 0.84,
-                steepest: 0.34,
-                film_roughness: 0.19,
-            },
-            GroundClass {
-                soak: 2.0 / 3600.0,
-                percolation: 0.4 / 3600.0,
-                pores: 0.00045,
-                relief: 0.00062,
-                share: 0.47,
-                porosity: 0.65,
-                steepest: 0.16,
-                film_roughness: 0.075,
-            },
-            GroundClass {
-                soak: 4.0 / 3600.0,
-                percolation: 2.0 / 3600.0,
-                pores: 0.00065,
-                relief: 0.00018,
-                share: 0.46,
-                porosity: 0.42,
-                steepest: 0.16,
-                film_roughness: 0.16,
-            },
-        ];
+        let film_classes = film_classes();
         let legacy = [
             GroundClass {
                 soak: 9.0 / 3600.0,
@@ -735,11 +684,69 @@ impl Yard {
     }
 }
 
+pub(super) fn bands(canopy: Arc<Canopy>) -> Result<RainBands, thrum_water_model::WaterError> {
+    static TABLE: OnceLock<Arc<RingTable>> = OnceLock::new();
+    let schedule = RainBandsProfile {
+        count: 256.0,
+        ..RainBandsProfile::default()
+    };
+    let table = TABLE.get_or_init(|| {
+        Arc::new(
+            RingProfile {
+                count: schedule.count,
+                ..RingProfile::default()
+            }
+            .table(),
+        )
+    });
+    RainBands::new(
+        schedule,
+        Arc::clone(table),
+        RateHistory::dry(1.0 / 60.0, -1, 62),
+        canopy,
+    )
+}
+
+pub(super) fn film_classes() -> [GroundClass; 3] {
+    [
+        GroundClass {
+            soak: 15.0 / 3600.0,
+            percolation: 2.0 / 3600.0,
+            pores: 0.003,
+            relief: 0.00085,
+            share: 0.68,
+            porosity: 0.84,
+            steepest: 0.34,
+            film_roughness: 0.19,
+        },
+        GroundClass {
+            soak: 2.0 / 3600.0,
+            percolation: 0.4 / 3600.0,
+            pores: 0.00045,
+            relief: 0.00062,
+            share: 0.47,
+            porosity: 0.65,
+            steepest: 0.16,
+            film_roughness: 0.075,
+        },
+        GroundClass {
+            soak: 4.0 / 3600.0,
+            percolation: 2.0 / 3600.0,
+            pores: 0.00065,
+            relief: 0.00018,
+            share: 0.46,
+            porosity: 0.42,
+            steepest: 0.16,
+            film_roughness: 0.16,
+        },
+    ]
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     reason = "authored yard values in GPU metres"
 )]
-fn wet_classes(classes: &[GroundClass]) -> [thrum_water::wet_ground::GroundClass; 3] {
+pub(super) fn wet_classes(classes: &[GroundClass]) -> [thrum_water::wet_ground::GroundClass; 3] {
     [PROP, 0, PAVING].map(|index| {
         let class = classes[index];
         let pattern = if index == PAVING {

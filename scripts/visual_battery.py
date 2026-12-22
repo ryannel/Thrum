@@ -149,7 +149,10 @@ def comparison(data, previous, root):
     def key(run):
         return run['quality'], run['extent'], run['fps'], [
             (s['id'], s['passage'], s['rate'], s['seconds'], s.get('controls')) for s in run['shots']]
-    if key(data) != key(old) or old['round'] == data['round']:
+    # New journeys can extend the battery. Every prior route must still be
+    # present and matched in order, including its exact input track.
+    prefix = dict(data, shots=data['shots'][:len(old['shots'])])
+    if not old['shots'] or key(prefix) != key(old) or old['round'] == data['round']:
         raise ValueError('select a different round with matching passages, quality, clock and resolution')
     if old['round'] != digest({k: v for k, v in old.items() if k != 'round'}):
         raise ValueError('changed comparison manifest')

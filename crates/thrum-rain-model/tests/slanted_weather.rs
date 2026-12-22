@@ -482,6 +482,7 @@ fn terrain_with_edge(edge: f64) -> RainTiles {
     };
     RainTiles::new(
         RainTerrain {
+            weather: DOMAIN,
             region: TILES,
             ground: patches,
             classes: vec![stone],

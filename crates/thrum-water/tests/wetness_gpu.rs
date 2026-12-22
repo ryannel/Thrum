@@ -512,8 +512,14 @@ fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
         })
         .collect();
     let dt = 1.0 / 20.0;
+    let weather = RainRegion {
+        spacing: 0.5,
+        size: [8; 2],
+        ..region
+    };
     let initial = RainTiles::new(
         RainTerrain {
+            weather,
             region,
             ground,
             classes: vec![class],
@@ -538,11 +544,6 @@ fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
     .expect("wetness projection");
     let mut prepared = PreparedWetness::new(&opened.device, &opened.queue, &field.provider())
         .expect("spatial wetness provider");
-    let weather = RainRegion {
-        spacing: 0.5,
-        size: [8; 2],
-        ..region
-    };
     let step = |vx, uniform| {
         let mut tiles = initial.clone();
         for tick in 0..20 {

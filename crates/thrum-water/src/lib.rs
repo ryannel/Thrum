@@ -24,7 +24,7 @@ mod prepare;
 pub mod quality;
 pub mod query;
 mod rain;
-pub use rain::SpatialRain;
+pub use rain::{RainImpactReport, SpatialRain};
 mod records;
 #[cfg(test)]
 mod sampling_tests;
@@ -215,6 +215,8 @@ pub struct WaterReport {
     pub foam_pattern_invalidations: u64,
     /// Live drops in the two submitted rain bands, when prepared.
     pub rain_drops: Option<[usize; 2]>,
+    /// Coupled near-field events when a physical rain domain is attached.
+    pub rain_impacts: Option<RainImpactReport>,
     /// Whether the most recently submitted view evaluated the flow bands.
     pub flow_bands_ran: Option<bool>,
     /// Seconds since the flow evaluation used on the submitted surface.
@@ -1309,6 +1311,7 @@ impl Water {
             foam_pattern: None,
             foam_pattern_invalidations,
             rain_drops: None,
+            rain_impacts: None,
             flow_bands_ran: None,
             submitted_flow_age: None,
             water_seconds: None,
@@ -2562,7 +2565,9 @@ impl SceneContribution for Water {
             .and_then(|prepared| prepared.rain.as_mut())
         {
             rain.submitted();
-            self.report.lock().expect("water report").rain_drops = Some(rain.recorded_drops);
+            let mut report = self.report.lock().expect("water report");
+            report.rain_drops = Some(rain.recorded_drops);
+            report.rain_impacts = rain.impacts();
         }
         if history_advanced {
             if let Some(p) = &mut self.prepared {

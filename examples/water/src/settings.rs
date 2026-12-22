@@ -161,6 +161,8 @@ pub enum Settings {
     Mirror(Wind),
     /// The island's rain yard, with a named wind.
     RainYard(Wind),
+    /// Walk out of shelter under a wind-driven convective shower.
+    SlantedShelter,
     /// A rain-yard inspection using only screen-space reflections.
     RainYardScreen(Wind),
     /// Island beach with the shore's damp band exposed.
@@ -295,7 +297,11 @@ impl Settings {
         {
             return Self::WetShore(wind);
         }
-        if let Some(wind) = get(RAIN).as_deref().and_then(Wind::named) {
+        let rain = get(RAIN);
+        if rain.as_deref() == Some("slanted-shelter") {
+            return Self::SlantedShelter;
+        }
+        if let Some(wind) = rain.as_deref().and_then(Wind::named) {
             return if get(("rain-mirrors", "THRUM_WATER_RAIN_MIRRORS")).as_deref() == Some("off") {
                 Self::RainYardScreen(wind)
             } else {
@@ -486,6 +492,10 @@ mod tests {
     fn rain_yard_is_opt_in_on_both_hosts() {
         let yard = Settings::RainYard(Wind::Calm);
         assert_eq!(Settings::from_query("?rain=calm"), yard);
+        assert_eq!(
+            Settings::from_query("?rain=slanted-shelter"),
+            Settings::SlantedShelter
+        );
         assert_eq!(
             Settings::from_variables(|name| (name == "THRUM_WATER_RAIN").then(|| "calm".into())),
             yard

@@ -710,34 +710,53 @@ impl Passage {
             ground: None,
         };
         if enabled {
-            let (source, mut state) = self.weather()?;
-            let (config, sky) = Selection::walk_quality();
-            let shade = Shade::new(config)?.with_sky_following_extent(sky)?;
-            let provider = shade.provider()?;
-            let input = shade.input();
-            let contribution = front_contribution(shade, source)?;
-            let publish = input.publisher();
-            publish.publish(Arc::new(state.clone()))?;
-            let air = publish.clone();
-            scene.game = scene
-                .game
-                .with_overcast_adaptation()
-                .with_shadowed_sky_overlay()
-                .with_endpoint_aerosol(move |_, _| {
-                    air.aerosol(haze::GAS).expect("published clear air")
-                })
-                .with_sun_optical_depth(provider)
-                .and_fixed_update(move |tick, step| {
-                    if tick != 0 {
-                        state.step(tick, step.as_secs_f64()).expect("weather tick");
-                    }
-                    publish
-                        .publish(Arc::new(state.clone()))
-                        .expect("weather publication");
-                })
-                .with_contribution(contribution, || ContentStatus::Drawn(1));
+            let (source, state) = self.weather()?;
+            let (game, input) = install_front(scene.game, source, state, None)?;
+            scene.game = game;
             scene.weather = Some(input);
         }
         Ok(scene)
     }
+}
+
+// Receivers consume the committed interval before the next endpoint is published.
+pub(crate) type SurfaceRain = Box<dyn FnMut(&mut State, u64, f64) + Send>;
+
+pub(crate) fn install_front(
+    game: thrum_app::sky::SkyGame,
+    source: Front,
+    mut state: State,
+    mut receive: Option<SurfaceRain>,
+) -> Result<(thrum_app::sky::SkyGame, thrum_clouds::WeatherInput), Box<dyn Error>> {
+    let (config, sky) = Selection::walk_quality();
+    let shade = Shade::new(config)?.with_sky_following_extent(sky)?;
+    let shade = if receive.is_some() {
+        shade.with_surface_rain()
+    } else {
+        shade
+    };
+    let provider = shade.provider()?;
+    let input = shade.input();
+    let contribution = front_contribution(shade, source)?;
+    let publish = input.publisher();
+    publish.publish(Arc::new(state.clone()))?;
+    let air = publish.clone();
+    let game = game
+        .with_overcast_adaptation()
+        .with_shadowed_sky_overlay()
+        .with_endpoint_aerosol(move |_, _| air.aerosol(haze::GAS).expect("published clear air"))
+        .with_sun_optical_depth(provider)
+        .and_fixed_update(move |tick, step| {
+            if tick != 0 {
+                if let Some(update) = &mut receive {
+                    update(&mut state, tick, step.as_secs_f64());
+                }
+                state.step(tick, step.as_secs_f64()).expect("weather tick");
+            }
+            publish
+                .publish(Arc::new(state.clone()))
+                .expect("weather publication");
+        })
+        .with_contribution(contribution, || ContentStatus::Drawn(1));
+    Ok((game, input))
 }
