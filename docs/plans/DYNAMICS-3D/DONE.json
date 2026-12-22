@@ -102,7 +102,7 @@
     {
       "id": "WP3",
       "name": "Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-3D:WP3"
       ],
@@ -126,7 +126,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": "crates/thrum-sim3d/tests/compound.rs, crates/thrum-dynamics3d/tests/compound_queries.rs and examples/sim3d-run (additive CompoundShape/UnitTurn/CompoundIndex in thrum-sim3d; exact placed part shapes in tick-start ColliderIndex; pre/post-step rays match direct thrum_sim3d::ray bit-for-bit; order-independent and domain/size/turn/duplicate refusals pass; existing sim3d-run tests unchanged and passing)"
+          "evidence": "crates/thrum-sim3d/tests/compound.rs, crates/thrum-dynamics3d/tests/compound_queries.rs and examples/sim3d-run (additive CompoundShape/UnitTurn/CompoundIndex in thrum-sim3d; exact placed part shapes in tick-start ColliderIndex; pre/post-step rays match direct thrum_sim3d::ray bit-for-bit; order-independent and domain/size/turn/duplicate refusals pass; existing sim3d-run tests unchanged and passing)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP3-review.md"
         },
         {
           "id": "WP3.2",
@@ -147,8 +149,8 @@
           ],
           "builder_result": "pass",
           "evidence": "crates/thrum-dynamics3d/tests/bodies.rs (sphere/capsule/cuboid/asymmetric-compound density mass+COM+3x3 inertia within 0.1%; 60-tick static/kinematic/dynamic gravity motion; zero-gravity force/offset-force/torque/off-centre-impulse/damping; 240-tick fixture determinism across paused rebuild+ray, 8-tick rewind, touching-tick decode restore and reversed order; all construction, StateDecode and step refusals leave prior state unchanged)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP3-review.md"
         },
         {
           "id": "WP3.3",
@@ -175,7 +177,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP3/profile-check.json and .orchestrate/evidence/DYNAMICS-3D/WP3/conformance-mac-metal.json (12/12 profile rows pass for thrum-sim3d and thrum-dynamics3d; Mac release and debug match all 16 compound vectors sha256 025b11a0... and 601 WP3 digest rows sha256 8517a05d... including 8-tick rewind and mid-contact restore; mutated vector and mutated digest controls fail)"
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP3/profile-check.json and .orchestrate/evidence/DYNAMICS-3D/WP3/conformance-mac-metal.json (12/12 profile rows pass for thrum-sim3d and thrum-dynamics3d; Mac release and debug match all 16 compound vectors sha256 025b11a0... and 601 WP3 digest rows sha256 8517a05d... including 8-tick rewind and mid-contact restore; mutated vector and mutated digest controls fail)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP3-review.md"
         },
         {
           "id": "WP3.4",
@@ -199,7 +203,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP3/conformance-chrome-webgpu.json (HeadlessChrome 159 Wasm matches all 16 compound vectors sha256 025b11a0... and 601 WP3 digest rows sha256 8517a05d... bit-for-bit, including 8-tick rewind and mid-contact fresh-instance restore)"
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP3/conformance-chrome-webgpu.json (HeadlessChrome 159 Wasm matches all 16 compound vectors sha256 025b11a0... and 601 WP3 digest rows sha256 8517a05d... bit-for-bit, including 8-tick rewind and mid-contact fresh-instance restore)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP3-review.md"
         },
         {
           "id": "WP3.5",
@@ -223,7 +229,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP3/conformance-ios-sim.json (iPhone simulator matches all 16 compound vectors sha256 025b11a0... and 601 WP3 digest rows sha256 8517a05d... bit-for-bit, including 8-tick rewind and mid-contact fresh-instance restore; function only)"
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP3/conformance-ios-sim.json (iPhone simulator matches all 16 compound vectors sha256 025b11a0... and 601 WP3 digest rows sha256 8517a05d... bit-for-bit, including 8-tick rewind and mid-contact fresh-instance restore; function only)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP3-review.md"
         },
         {
           "id": "WP3.6",
@@ -245,7 +253,9 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP3/costs-mac-metal.json and .orchestrate/evidence/DYNAMICS-3D/WP3/costs-chrome-webgpu.json (warmed step-loop costs at 4 sub-steps for empty / 100 / 1,000 mixed awake bodies with indexed_parts 0 / 150 / 1,500, candidate_pairs, solved_points and Mac load recorded under load)"
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP3/costs-mac-metal.json and .orchestrate/evidence/DYNAMICS-3D/WP3/costs-chrome-webgpu.json (warmed step-loop costs at 4 sub-steps for empty / 100 / 1,000 mixed awake bodies with indexed_parts 0 / 150 / 1,500, candidate_pairs, solved_points and Mac load recorded under load)",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP3-review.md"
         }
       ],
       "failed_reviews": 0,

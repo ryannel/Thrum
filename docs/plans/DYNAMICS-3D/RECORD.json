@@ -236,7 +236,35 @@
     },
     "WP3": {
       "definitions": "f30636ac50fae01e0875474b06e202933d9c637a12646863274fc26712cf9c3d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "0a2f3224c0d2a1cfd3ae39807f778c5e6d7665e9",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass"
+          },
+          "summary": "WP3 passes: additive multi-part compound placement and part-mapped collider indexing in `thrum-sim3d` preserve every existing `SIM-3D` item and vector, while `thrum-dynamics3d` delivers composite mass, centre of mass and symmetric 3\u00d73 inertia tensors, damping, exact placed-part tick-start indexing, unit-turn and capacity refusals, and deterministic state encoding without device dependencies. Independent builds from `0a2f3224c0d2` on Mac (`release` and `debug`), HeadlessChrome 159 Wasm and the iPhone 18 Pro simulator reproduce all 16 `compound` vectors and all 600 per-tick fixture digests bit for bit across straight, 8-tick rewind and mid-contact restore runs, and an independent `f64` matrix and $80^3$ 3D quadrature probe agrees with `Mass::from_shape` within `3.3e-7` relative error across all six inertia components. Five Suggestions cover raw-turn tolerance consistency with `SkewedCuboid`, unifying `Turn` and `UnitTurn`, omitting self-slots in broad-phase overlap queries, independent scalar references in two tests, and batching simulator conformance calls.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 11621547,
+            "output": 137365,
+            "turns": 1
+          },
+          "at": "2026-12-22T12:53:41Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module DYNAMICS-3D, up to WP4: write their items in its done-when file. Its plan names th",
@@ -263,6 +291,13 @@
           "output": 522338,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0a2f3224c0d2a1cfd3ae39807f778c5e6d7665e9",
+        "review": ".orchestrate/evidence/DYNAMICS-3D/WP3-review.md",
+        "checked": "d8151f7e5c266cddebb7e858fd3fcd41d1ca0870",
+        "at": "2026-12-22T12:53:41Z"
       }
     },
     "WP4": {
