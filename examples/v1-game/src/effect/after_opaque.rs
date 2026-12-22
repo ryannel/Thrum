@@ -362,7 +362,7 @@ async fn slab_pixels(
     }
     record.push(format!("submitted refraction: shifted scene colour and single attenuation checked, {refracted} samples from geometry behind the slab; discarded displacement 3 never committed"));
     handle.lock().map_err(error)?.controls.slab_reset = false;
-    replacement(&mut host, device, instance, caps).await?;
+    Box::pin(replacement(&mut host, device, instance, caps)).await?;
     record.push(
         "replacement device: invalid slab motion and reactive=1 on submitted generation 2".into(),
     );
