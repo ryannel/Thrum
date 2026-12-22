@@ -377,6 +377,17 @@ impl Canopy {
     }
 
     fn exposure_at(&self, point: [f64; 3], half_width: f64) -> f64 {
+        self.integrate(point, half_width, |_, _, _| {})
+    }
+
+    // Let the first-hit account visit exactly the same columns and area
+    // weights as the vertical query, including partial cells on an edge.
+    pub(crate) fn integrate(
+        &self,
+        point: [f64; 3],
+        half_width: f64,
+        mut caught: impl FnMut([f64; 3], f64, f64),
+    ) -> f64 {
         if self.size.contains(&0) {
             return 1.0;
         }
@@ -390,8 +401,20 @@ impl Canopy {
             reason = "cell indices of finite points; columns outside the grid are open"
         )]
         let index = |v: f64| v.floor() as i64;
+        let mut sample = |ix: i64, iz: i64, area: f64| {
+            let share = self.column(ix, iz, y, half_width);
+            if share < 1.0 {
+                let at = [
+                    self.origin[0] + (ix as f64 + 0.5) * self.cell,
+                    y,
+                    self.origin[1] + (iz as f64 + 0.5) * self.cell,
+                ];
+                caught(at, area, share);
+            }
+            share
+        };
         if self.edge_width == 0.0 {
-            return self.column(index(local[0]), index(local[1]), y, half_width);
+            return sample(index(local[0]), index(local[1]), 1.0);
         }
         let half = 0.5 * self.edge_width / self.cell;
         let span = |c: f64| (index(c - half), index(c + half));
@@ -406,7 +429,7 @@ impl Canopy {
             for ix in x0..=x1 {
                 let wx = overlap(ix, local[0]);
                 if wx > 0.0 {
-                    sum += wx * wz * self.column(ix, iz, y, half_width);
+                    sum += wx * wz * sample(ix, iz, wx * wz / (4.0 * half * half));
                 }
             }
         }

@@ -346,6 +346,10 @@ impl ShelterGrid {
         0.25 * (ray(-d, -d) + ray(-d, d) + ray(d, -d) + ray(d, d))
     }
 
+    pub(crate) fn edge_width(&self) -> f64 {
+        self.edge
+    }
+
     /// Number of individual front and back faces with a water store.
     pub fn sides(&self) -> usize {
         2 * self.faces.len()

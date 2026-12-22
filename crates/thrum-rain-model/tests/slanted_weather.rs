@@ -400,5 +400,349 @@ fn a_roof_face_only_catches_drops_inside_its_prepared_columns() {
     assert_eq!(grid.exposure([0.0; 3], [1.0, -8.0, 0.0]), 0.0);
     let mut hits = Vec::new();
     grid.crossings([-3.0, 3.0, 0.0], [0.0; 3], &mut hits);
-    assert!(hits.is_empty());
+    assert_eq!(hits, []);
+}
+
+use std::sync::Arc;
+use thrum_rain_model::{
+    Drain, Ground, GroundClass, RainInterval, RainPatch, RainState, RainTerrain, RainTiles, Tree,
+};
+
+const TILES: RainRegion = RainRegion {
+    origin: [-8.0, -4.0],
+    spacing: 0.25,
+    size: [64, 32],
+};
+
+fn terrain() -> RainTiles {
+    terrain_with_edge(0.2)
+}
+
+fn terrain_with_edge(edge: f64) -> RainTiles {
+    let shelters = Arc::new(grid(
+        &[
+            roof([-4.0, -2.0], 2.4, 0.0),
+            wall(1.0),
+            roof([4.0, 5.0], 2.4, 0.35),
+        ],
+        edge,
+    ));
+    let mut patches = Vec::new();
+    let mut bed = Vec::new();
+    for i in 0..TILES.size[0] * TILES.size[1] {
+        let [x, z] = TILES.centre(i);
+        let y = if (x - 0.1).hypot(z - 2.0) < 0.8 {
+            -0.03
+        } else {
+            0.0
+        };
+        bed.push(y);
+    }
+    let ground =
+        Ground::new(TILES.origin, TILES.spacing, TILES.size, bed).expect("complete ground");
+    let tree =
+        Tree::prepare(&ground, shelters.canopy(), &Profile::default()).expect("one depression");
+    assert_eq!(tree.hollow_count(), 1);
+    let mut state = RainState::new(&tree);
+    state.pour(&tree, 0, 0.012).expect("initial shallow pool");
+    for (i, &height) in tree.ground().heights().iter().enumerate() {
+        let [x, z] = TILES.centre(i);
+        let drain = if x > 6.0 {
+            Drain::Reservoir(0.35)
+        } else if tree.labels()[i] == 0 {
+            Drain::Hollow(0)
+        } else {
+            Drain::Edge
+        };
+        let normal = if z < -2.0 && (-1.0..1.0).contains(&x) {
+            if x < 0.0 {
+                [-0.6, 0.8, 0.0]
+            } else {
+                [0.6, 0.8, 0.0]
+            }
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        patches.push(RainPatch {
+            bed: height,
+            normal,
+            class: 0,
+            drain,
+        });
+    }
+    let stone = GroundClass {
+        pores: 0.00004,
+        soak: 0.004,
+        percolation: 0.001,
+        relief: 0.00002,
+        steepest: 1.0,
+        share: 0.45,
+        porosity: 0.8,
+        film_roughness: 0.19,
+    };
+    RainTiles::new(
+        RainTerrain {
+            region: TILES,
+            ground: patches,
+            classes: vec![stone],
+            shelters,
+            tree: Some(Arc::new(tree)),
+        },
+        Some(state),
+        1.0 / 60.0,
+    )
+    .expect("tile domain")
+}
+
+fn weather_page(tick: u64) -> (RainInterval, RainField) {
+    let shift = tick as f64 / 7.0;
+    let mut cells = Vec::new();
+    for id in 0..DOMAIN.count().expect("coarse weather") {
+        let [x, _] = DOMAIN.centre(id);
+        let flux = if (x + 7.0 - shift).abs() < 2.0 {
+            0.025
+        } else {
+            0.0
+        };
+        let u = if tick < 62 { 5.0 } else { -2.0 };
+        cells.push(Precipitation {
+            flux,
+            velocity: [u, -8.0, 0.0],
+        });
+    }
+    let field = RainField::from_cells(DOMAIN, tick, cells).expect("moving shaft");
+    let interval = RainInterval {
+        from_tick: tick,
+        to_tick: tick + 1,
+        source_revision: 38,
+        control_epoch: 4,
+        product_revisions: [31, 9],
+        flux: field.peak(),
+        drying: 0.0003,
+        world_dt: 1.0 / 60.0,
+    };
+    (interval, field)
+}
+
+#[test]
+fn one_partition_keeps_every_receiver_and_carried_store_in_balance() {
+    let mut tiles = terrain();
+    let mut totals = [0.0; 6];
+    let mut maximum = 0.0_f64;
+    let mut previous = 0.0;
+    let mut initial = 0.0;
+    let mut net = 0.0;
+    for tick in 0..184 {
+        let (interval, page) = weather_page(tick);
+        let r = tiles.apply(interval, page.clone()).expect("physical step");
+        if tick == 0 {
+            initial = r.before;
+        } else {
+            assert!((r.before - previous).abs() < 1e-10);
+        }
+        previous = r.after;
+        maximum = maximum
+            .max(r.first_hit_error().abs())
+            .max(r.balance_error().abs());
+        for (sum, value) in totals.iter_mut().zip([
+            r.roofs,
+            r.walls,
+            r.intercepted,
+            r.ground,
+            r.puddles,
+            r.external_reservoir,
+        ]) {
+            *sum += value;
+        }
+        net += r.incident - r.percolated - r.dried - r.intercepted - r.external_reservoir - r.edge;
+        if tick == 22 {
+            let wet = TILES.index([-5.0, 0.0]).expect("behind front");
+            let dry = TILES.index([3.5, 0.0]).expect("ahead of front");
+            assert!(tiles.stores()[wet].fill > 0.0);
+            assert_eq!(tiles.stores()[dry].fill, 0.0);
+        }
+        if tick > 130 {
+            assert_eq!(r.incident, 0.0);
+        }
+    }
+    assert!(maximum < 1e-9);
+    assert!((previous - initial - net).abs() < 1e-9);
+    assert!(totals.iter().all(|&kg| kg > 0.0), "{totals:?}");
+    assert!(tiles.levels()[0] > -0.03);
+    eprintln!(
+        "first-hit masses kg {totals:?}, worst single-step error {maximum:e}, cumulative error {:e}",
+        (previous - initial - net).abs()
+    );
+}
+
+#[test]
+fn save_after_history_rollover_restores_flight_wetness_and_first_hit_receipts() {
+    let mut current = terrain();
+    for tick in 0..125 {
+        let (interval, field) = weather_page(tick);
+        current.apply(interval, field).expect("weather page");
+    }
+    let saved = current.encode();
+    let mut restored = terrain();
+    assert!(restored.restore(&saved, [99, 0]).is_err());
+    restored
+        .restore(&saved, [31, 9])
+        .expect("load exact products and cursor");
+    assert_eq!(restored.encode(), saved);
+    // Pause and repeated display samples cannot advance a receipt.
+    for _ in 0..10 {
+        let _ = restored.surface([0.0, 2.0]);
+        let _ = restored.history().drift(2.0);
+    }
+    let (interval, field) = weather_page(124);
+    assert_eq!(
+        restored.apply(interval, field.clone()).expect("duplicate"),
+        current.receipt()
+    );
+    let mut conflicting = field.cells().to_vec();
+    conflicting[0].velocity[0] += 0.125;
+    assert!(
+        restored
+            .apply(
+                interval,
+                RainField::from_cells(DOMAIN, 124, conflicting).expect("valid alternative")
+            )
+            .is_err()
+    );
+    let (skipped, page) = weather_page(126);
+    assert!(restored.apply(skipped, page).is_err());
+    assert!(
+        restored
+            .restore(&saved[..saved.len() - 1], [31, 9])
+            .is_err()
+    );
+    assert_eq!(restored.encode(), saved);
+    for tick in 125..149 {
+        let (interval, field) = weather_page(tick);
+        let a = current
+            .apply(interval, field.clone())
+            .expect("uninterrupted");
+        let b = restored.apply(interval, field).expect("replay");
+        assert_eq!(a, b);
+        assert_eq!(current.cursor(), restored.cursor());
+    }
+    assert_eq!(current.encode(), restored.encode());
+}
+
+#[test]
+fn shared_schedule_is_anchored_and_quality_never_writes_physical_water() {
+    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow, RingProfile};
+    use thrum_water_model::{RainBands, RainBandsProfile, RateHistory};
+    let mut tiles = terrain();
+    let mut history = RateHistory::dry(1.0 / 60.0, -1, 62);
+    for tick in 0..103 {
+        let (mut interval, _) = weather_page(tick);
+        let rain = Precipitation {
+            velocity: [-1.0, -7.0, 0.25],
+            flux: 0.002,
+        };
+        let field =
+            RainField::sample(DOMAIN, RainSource::Authored(rain), tick, 0.0).expect("steady rain");
+        history.commit(field.peak());
+        interval.flux = field.peak();
+        tiles.apply(interval, field).expect("rain arrives");
+    }
+    let bands = RainBands::new(
+        RainBandsProfile::default(),
+        Arc::new(RingProfile::default().table()),
+        history,
+        Arc::new(tiles.terrain().shelters.canopy().clone()),
+    )
+    .expect("periodic control");
+    let stored = tiles.encode();
+    let now = 1.70;
+    let eye = [5.0, 1.7, 0.0];
+    let view = RainWindow::new(eye, [1.0, 0.0, 0.0], 4.0, -0.1);
+    let mut schedule = ImpactSchedule::default();
+    let before = bands.sample([6.7, 0.1], now);
+    let all = schedule
+        .evaluate(&tiles, &bands, RainImpacts::High, view, now, 0.01)
+        .to_vec();
+    let mut seen = [false; 3];
+    for drop in &all {
+        seen[0] |= drop.phases.streak.is_some();
+        seen[1] |= drop.phases.splash.is_some();
+        seen[2] |= drop.phases.ring.is_some();
+    }
+    assert!(
+        seen.into_iter().all(|v| v),
+        "{seen:?} in {} drops",
+        all.len()
+    );
+    let shifted = RainWindow::new([4.75, 1.75, 0.0], [1.0, 0.0, 0.0], 4.0, -0.1);
+    let moved = schedule.evaluate(&tiles, &bands, RainImpacts::High, shifted, now, 0.01);
+    let mut matched = 0;
+    for event in &all {
+        let [x, _, z] = event
+            .phases
+            .streak
+            .map_or(event.impact.point, |[head, _]| head);
+        if shifted.weight([x, z]) > 0.0 {
+            let other = moved
+                .iter()
+                .find(|other| event.impact.drop == other.impact.drop)
+                .expect("same world key");
+            assert_eq!(other.phases, event.phases);
+            assert_eq!(other.impact, event.impact);
+            matched += 1;
+        }
+    }
+    assert!(matched > 10);
+    for quality in [
+        RainImpacts::Off,
+        RainImpacts::Low,
+        RainImpacts::Medium,
+        RainImpacts::High,
+        RainImpacts::Ultra,
+    ] {
+        let events = schedule.evaluate(&tiles, &bands, quality, view, now, 0.01);
+        assert_eq!(events.is_empty(), quality == RainImpacts::Off);
+        for total in [1.0, 6.0, 125.0, 400.0] {
+            for step in 0..=100 {
+                let w = f64::from(step) / 100.0;
+                let [close, far] = quality.rates(total, w);
+                assert!((close + far - total).abs() < 1e-12);
+                if total <= quality.ceiling() && step == 100 {
+                    assert_eq!(far, 0.0);
+                }
+            }
+        }
+        assert_eq!(before, bands.sample([6.7, 0.1], now));
+        assert_eq!(tiles.encode(), stored);
+    }
+    let replay = schedule.evaluate(&tiles, &bands, RainImpacts::High, view, now, 0.01);
+    assert_eq!(replay, all);
+    eprintln!("{matched} identical arrivals across a 25cm moving view crop");
+}
+
+#[test]
+fn calm_ground_and_partial_crown_receipts_use_the_exact_vertical_footprint() {
+    // Both roof and crown cross the integration footprint of ground tiles.
+    let mut scene = terrain_with_edge(0.3);
+    let (mut interval, _) = weather_page(0);
+    let rain = Precipitation {
+        velocity: [0.0, -7.0, 0.0],
+        flux: 0.005,
+    };
+    interval.flux = rain.flux;
+    let field = RainField::sample(DOMAIN, RainSource::Authored(rain), 0, 0.0).expect("calm");
+    let account = scene.apply(interval, field).expect("calm partition");
+    let t = scene.terrain();
+    let mut partial = 0;
+    for (i, &share) in scene.exposures().iter().enumerate() {
+        let [x, z] = t.region.centre(i);
+        let y = t.ground[i].bed;
+        let wanted = t.shelters.canopy().exposure([x, y, z]);
+        assert_eq!(share.to_bits(), wanted.to_bits());
+        partial += usize::from(share > 0.01 && share < 0.99 && (share - 0.35).abs() > 0.001);
+    }
+    assert!(partial > 40, "only {partial} soft contacts");
+    assert!(account.roofs > 0.0 && account.intercepted > 0.0);
+    assert_eq!(account.walls, 0.0);
+    assert!(account.first_hit_error().abs() < 1e-9 && account.balance_error().abs() < 1e-9);
 }

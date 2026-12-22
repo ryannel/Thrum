@@ -142,13 +142,13 @@ impl RainState {
     }
 }
 
-struct Reader<'a> {
-    bytes: &'a [u8],
-    at: usize,
+pub(crate) struct Reader<'a> {
+    pub(crate) bytes: &'a [u8],
+    pub(crate) at: usize,
 }
 
 impl Reader<'_> {
-    fn take(&mut self, n: usize) -> Result<&[u8], RainError> {
+    pub(crate) fn take(&mut self, n: usize) -> Result<&[u8], RainError> {
         let end = self.at.checked_add(n).filter(|&e| e <= self.bytes.len());
         let end = end.ok_or(RainError::State("truncated"))?;
         let out = &self.bytes[self.at..end];
@@ -156,13 +156,13 @@ impl Reader<'_> {
         Ok(out)
     }
 
-    fn u64(&mut self) -> Result<u64, RainError> {
+    pub(crate) fn u64(&mut self) -> Result<u64, RainError> {
         Ok(u64::from_le_bytes(
             self.take(8)?.try_into().expect("eight bytes"),
         ))
     }
 
-    fn f64(&mut self) -> Result<f64, RainError> {
+    pub(crate) fn f64(&mut self) -> Result<f64, RainError> {
         Ok(f64::from_le_bytes(
             self.take(8)?.try_into().expect("eight bytes"),
         ))

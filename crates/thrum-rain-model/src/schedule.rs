@@ -1,0 +1,353 @@
+//! One world schedule for the near streak, first splash and ring. No
+//! state is advanced by a view. Only the set of cells visited and the
+//! handover weights depend on who is looking.
+use crate::{
+    DropHistory, DropPhases, DropScratch, DropSurface, FallingDrop, Impact, RainTiles, Receiver,
+};
+use thrum_water_model::RainBands;
+
+/// Local detail budget. It controls only presentation, never the number
+/// of drops counted by weather, stores or physical water queries.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RainImpacts {
+    /// Periodic rings only.
+    Off,
+    /// Eight individually resolved arrivals per square metre per second.
+    Low,
+    /// Twenty-four arrivals.
+    Medium,
+    /// Sixty-four arrivals.
+    #[default]
+    High,
+    /// One hundred and twenty-eight arrivals.
+    Ultra,
+}
+
+impl RainImpacts {
+    /// Arrival ceiling in drops per horizontal square metre per world second.
+    pub fn ceiling(self) -> f64 {
+        match self {
+            Self::Off => 0.0,
+            Self::Low => 8.0,
+            Self::Medium => 24.0,
+            Self::High => 64.0,
+            Self::Ultra => 128.0,
+        }
+    }
+
+    /// The two rates sum to the original rate at every handover point.
+    pub fn rates(self, arrivals: f64, near: f64) -> [f64; 2] {
+        let total = arrivals.max(0.0);
+        let coupled = total.min(self.ceiling()) * near.clamp(0.0, 1.0);
+        [coupled, total - coupled]
+    }
+}
+
+/// World-aligned 512² near patch. The snapped origin indexes samples but
+/// never relocates drops. Both the generator and the water shader use this
+/// same radial transition in metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RainWindow {
+    /// World x/z at the patch centre.
+    pub centre: [f64; 2],
+    /// Constant height of the entry plane in the physical region.
+    pub top: f64,
+    /// Lower bound on contact heights in the region.
+    pub bottom: f64,
+}
+
+impl RainWindow {
+    /// Metres across one near-field cascade.
+    pub const SIDE: f64 = 6.4;
+    /// Coupled through this radius.
+    pub const INNER: f64 = 2.15;
+    /// Back to periodic bands at this radius.
+    pub const OUTER: f64 = 3.10;
+
+    /// Include the viewer's feet and up to five metres ahead. Look
+    /// direction is the world-space unit view vector.
+    pub fn new(eye: [f64; 3], direction: [f64; 3], top: f64, bottom: f64) -> Self {
+        let texel = Self::SIDE / 512.0;
+        let centre = [0, 2].map(|i| ((eye[i] + 2.0 * direction[i]) / texel).round() * texel);
+        Self {
+            centre,
+            top,
+            bottom,
+        }
+    }
+
+    /// Lower corner in metres.
+    pub fn origin(self) -> [f64; 2] {
+        self.centre.map(|a| a - 0.5 * Self::SIDE)
+    }
+
+    /// Share of the trackable arrival rate carried on the near patch.
+    pub fn weight(self, point: [f64; 2]) -> f64 {
+        let r = (point[0] - self.centre[0]).hypot(point[1] - self.centre[1]);
+        let t = ((r - Self::INNER) / (Self::OUTER - Self::INNER)).clamp(0.0, 1.0);
+        1.0 - t * t * (3.0 - 2.0 * t)
+    }
+}
+
+/// A visible record. Both consumers retain this exact world position and age.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScheduledImpact {
+    /// The resolved receiver, normal, time and location.
+    pub impact: Impact,
+    /// Visible portions of the same drop at the presentation instant.
+    pub phases: DropPhases,
+    /// Near share in the radial transition.
+    pub weight: f64,
+}
+
+/// Reusable scratch space for one view.
+#[derive(Default)]
+pub struct ImpactSchedule {
+    scratch: DropScratch,
+    speeds: Vec<f64>,
+    visible: Vec<ScheduledImpact>,
+}
+
+// SplitMix64, with signed cell coordinates and time bins interpreted as
+// their bit patterns. The stream within a lattice point is fixed and is
+// independent of traversal order and material or quality choices.
+fn mix(mut x: u64) -> u64 {
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    x ^ (x >> 31)
+}
+fn uniform(key: u64, n: u64) -> f64 {
+    (mix(key.wrapping_add(n.wrapping_mul(0x9e37_79b9_7f4a_7c15))) >> 11) as f64
+        * (1.0 / 9_007_199_254_740_992.0)
+}
+fn key(seed: u64, coordinate: i64) -> u64 {
+    mix(seed ^ u64::from_le_bytes(coordinate.to_le_bytes()))
+}
+
+const HZ: f64 = 8.0;
+const LIFE: f64 = 1.0;
+
+struct View<'a> {
+    tiles: &'a RainTiles,
+    bands: &'a RainBands,
+    quality: RainImpacts,
+    window: RainWindow,
+    now: f64,
+    shutter: f64,
+    peak: f64,
+    slots: u32,
+    speeds: &'a [f64],
+}
+
+impl ImpactSchedule {
+    /// Regenerate the contact set at the display time. All clocks refer
+    /// to world seconds, including the camera's shutter interval.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "bounded integer bins and slot counts over the two-second history"
+    )]
+    pub fn evaluate(
+        &mut self,
+        tiles: &RainTiles,
+        bands: &RainBands,
+        quality: RainImpacts,
+        window: RainWindow,
+        now: f64,
+        shutter: f64,
+    ) -> &[ScheduledImpact] {
+        self.visible.clear();
+        let history = tiles.history();
+        let (Some(first), Some(last)) = (history.start(), history.latest()) else {
+            return &self.visible;
+        };
+        if quality == RainImpacts::Off
+            || !now.is_finite()
+            || now < first
+            || now > history.end().unwrap_or(first) + history.step()
+            || !window.top.is_finite()
+            || !window.bottom.is_finite()
+            || window.bottom >= window.top
+            || !window.centre.iter().all(|v| v.is_finite())
+        {
+            return &self.visible;
+        }
+        let fall = -last.cells()[0].velocity[1];
+        // Retain the terminal speed differences among physical drop
+        // classes, normalised to the provider's committed mean fall speed.
+        self.speeds.clear();
+        let mut mean = 0.0;
+        for class in &bands.table().classes {
+            let v = crate::Raindrop {
+                diameter: class.diameter,
+            }
+            .speed();
+            if v <= 0.0 {
+                return &self.visible;
+            }
+            self.speeds.push(v);
+            mean += class.share * v;
+        }
+        let mut slowest = f64::INFINITY;
+        for v in &mut self.speeds {
+            *v *= fall / mean;
+            slowest = slowest.min(*v);
+        }
+        let flight = (window.top - window.bottom) / slowest;
+        let peak = history
+            .pages()
+            .map(crate::RainField::peak)
+            .fold(0.0, f64::max);
+        if peak <= 0.0 {
+            return &self.visible;
+        }
+        let count = bands.profile().count;
+        let slots = (count / HZ).ceil().clamp(1.0, 256.0) as u32;
+        let view = View {
+            tiles,
+            bands,
+            quality,
+            window,
+            now,
+            shutter,
+            speeds: &self.speeds,
+            slots,
+            peak: count * bands.table().scheduled_share(peak),
+        };
+        let from = ((now - LIFE - flight).max(first) * HZ).floor() as i64;
+        let to = (now * HZ).floor() as i64;
+        for bin in from..=to {
+            let at = bin as f64 / HZ;
+            let start = at.max(first);
+            let stop = (at + 1.0 / HZ + flight).min(now);
+            let Some(drift) = history.drift(start) else {
+                continue;
+            };
+            // Each cell is defined before any camera crop. Bound the set
+            // of world anchors that can reach the patch during this bin.
+            let (lo, hi) = bounds(history, (now - LIFE).max(start), stop, drift);
+            let cell = |i: usize, edge: f64, offset: f64| {
+                (window.centre[i] + edge - offset).floor() as i64
+            };
+            let range =
+                |i: usize| cell(i, -RainWindow::OUTER, hi[i])..=cell(i, RainWindow::OUTER, lo[i]);
+            let bin_key = key(bands.profile().seed, bin);
+            for z in range(1) {
+                let row_key = key(bin_key, z);
+                for x in range(0) {
+                    let cell_key = key(row_key, x);
+                    for slot in 0..slots {
+                        let h = mix(cell_key.wrapping_add(u64::from(slot)));
+                        let u = uniform(h, 1);
+                        if u * f64::from(slots) * HZ >= view.peak {
+                            continue;
+                        }
+                        let time = at + uniform(h, 2) / HZ;
+                        if time < first || time > now {
+                            continue;
+                        }
+                        let anchor = [x as f64 + uniform(h, 3), z as f64 + uniform(h, 4)];
+                        if let Some(record) =
+                            view.candidate(&mut self.scratch, anchor, drift, time, h, u)
+                        {
+                            self.visible.push(record);
+                        }
+                    }
+                }
+            }
+        }
+        &self.visible
+    }
+}
+
+fn bounds(history: &DropHistory, from: f64, until: f64, drift: [f64; 2]) -> ([f64; 2], [f64; 2]) {
+    let mut lo = [f64::INFINITY; 2];
+    let mut hi = [f64::NEG_INFINITY; 2];
+    let mut t = until;
+    while let Some(w) = history.drift(t) {
+        for i in 0..2 {
+            lo[i] = lo[i].min(w[i] - drift[i]);
+            hi[i] = hi[i].max(w[i] - drift[i]);
+        }
+        if t <= from {
+            break;
+        }
+        let next = history.previous_change(t).unwrap_or(from).max(from);
+        if next >= t {
+            break;
+        }
+        t = next;
+    }
+    (lo, hi)
+}
+
+impl View<'_> {
+    fn candidate(
+        &self,
+        scratch: &mut DropScratch,
+        anchor: [f64; 2],
+        origin: [f64; 2],
+        time: f64,
+        h: u64,
+        u: f64,
+    ) -> Option<ScheduledImpact> {
+        let history = self.tiles.history();
+        let table = self.bands.table();
+        let mut pick = uniform(h, 5);
+        let class = table
+            .classes
+            .iter()
+            .position(|c| {
+                pick -= c.share;
+                pick < 0.0
+            })
+            .unwrap_or(table.classes.len() - 1);
+        let fall = self.speeds[class];
+        let release = history.drift(time)?;
+        let drop = FallingDrop {
+            start: [
+                anchor[0] + release[0] - origin[0],
+                self.window.top,
+                anchor[1] + release[1] - origin[1],
+            ],
+            time,
+            fall,
+            class,
+            birth: u,
+            shelter: uniform(h, 6),
+        };
+        let base = |p, _| {
+            self.tiles.surface(p).or(Some(DropSurface {
+                height: self.window.bottom,
+                normal: [0.0, 1.0, 0.0],
+                receiver: Receiver::Ground,
+            }))
+        };
+        let impact = drop.trace(history, &self.tiles.terrain().shelters, scratch, base)?;
+        let xz = [impact.point[0], impact.point[2]];
+        let weather = if impact.time >= history.end()? {
+            history.latest()?.at(xz)?
+        } else {
+            history.sample(impact.time, xz)?
+        };
+        let rate = self.bands.profile().count * table.scheduled_share(weather.flux);
+        // A partial crown thins the same candidates. Cap the *surviving*
+        // rate, so sparse throughfall is still fully coupled in a storm.
+        let admitted =
+            rate.min(self.quality.ceiling() / impact.arrival_share.max(f64::MIN_POSITIVE));
+        if drop.birth * f64::from(self.slots) * HZ >= admitted {
+            return None;
+        }
+        let phases = impact.phases(history, self.now, self.shutter);
+        if phases == DropPhases::default() {
+            return None;
+        }
+        let at = phases.streak.map_or(xz, |[head, _]| [head[0], head[2]]);
+        let weight = self.window.weight(at);
+        (weight > 0.0).then_some(ScheduledImpact {
+            impact,
+            phases,
+            weight,
+        })
+    }
+}

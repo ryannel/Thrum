@@ -186,6 +186,21 @@ pub struct DropHistory {
 }
 
 impl DropHistory {
+    pub(crate) fn pages(&self) -> impl ExactSizeIterator<Item = &RainField> {
+        self.knots.iter().map(|k| &k.field)
+    }
+    pub(crate) fn capacity(&self) -> usize {
+        self.capacity
+    }
+    pub(crate) fn first_drift(&self) -> Option<[f64; 2]> {
+        self.knots.front().map(|k| k.origin)
+    }
+    pub(crate) fn set_start(&mut self, origin: [f64; 2]) {
+        self.knots
+            .front_mut()
+            .expect("first retained rain page")
+            .origin = origin;
+    }
     /// Empty history for a world step in seconds.
     /// # Errors
     /// Nonpositive or nonfinite steps and more than 4096 samples per two seconds.

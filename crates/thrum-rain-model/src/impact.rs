@@ -55,6 +55,8 @@ pub struct Impact {
     pub time: f64,
     /// Outward normal at the contact.
     pub normal: [f64; 3],
+    /// Fraction reaching this receiver after all earlier partial crossings.
+    pub arrival_share: f64,
     /// Which material received the drop.
     pub receiver: Receiver,
 }
@@ -121,6 +123,7 @@ impl FallingDrop {
             point,
             normal: base.normal,
             receiver: base.receiver,
+            arrival_share: 1.0,
         };
         if grid.ceiling() < point[1] {
             return Some(result);
@@ -160,13 +163,16 @@ impl FallingDrop {
             .sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.shelter.cmp(&b.1.shelter)));
         let mut transmitted = 1.0;
         for &(t, hit) in &scratch.path {
+            let before = transmitted;
             transmitted *= hit.share;
+            result.arrival_share = transmitted;
             if self.shelter >= transmitted {
                 result = Impact {
                     drop: self,
                     time: t,
                     point: hit.point,
                     normal: hit.normal,
+                    arrival_share: before - transmitted,
                     receiver: if hit.share == 0.0 {
                         Receiver::Shelter(hit.shelter)
                     } else {
