@@ -1248,7 +1248,7 @@ try {
   } else if(bankCheck){
     // One callback reads the two reports for this submitted image before the clock moves.
     const start=now;
-    const checkpoints=JSON.parse(await fs.readFile(new URL('../tests/fixtures/puddles/slanted-shelter.json',import.meta.url),'utf8'));
+    const checkpoints=JSON.parse(await fs.readFile(new URL('../examples/water/tests/fixtures/slanted-shelter.json',import.meta.url),'utf8'));
     for(const tick of checkpoints){
       const image=await capture('bank-'+tick,start+tick*16.666667-now);
       assert(image.tick===tick,`bank requested tick ${tick}, got ${image.tick}`);

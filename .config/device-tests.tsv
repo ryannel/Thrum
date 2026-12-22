@@ -144,6 +144,7 @@ thrum-app	sky::tests::a_hidden_ticking_kit_world_discards_the_partial_tick_and_h
 thrum-app	sky::tests::a_ticking_sky_world_states_its_clock	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::below_sea_level_view_preserves_eye_position_and_samples_valid_air	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::fixed_update_endpoint_tracks_every_committed_tick_and_preserves_the_old_hook	cpu	workspace	crates/thrum-app/src/sky/tests.rs
+thrum-app	sky::tests::fixed_update_timing_encloses_only_the_batch_that_ran	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::loader_failures_after_the_first_draw_are_reported_once_with_the_kept_generation	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::missing_or_uncooked_stores_name_the_next_step	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::png_is_a_valid_stored_rgb_image	cpu	workspace	crates/thrum-app/src/sky/tests.rs
@@ -1815,6 +1816,20 @@ thrum-rain-model::it	rings::rings_at_0_8_s_leave_calm_water_inside_and_shallow_w
 thrum-rain-model::it	rings::the_least_group_speed_is_water_s	cpu	workspace	crates/thrum-rain-model/tests/rings.rs
 thrum-rain-model::it	rings::the_table_holds_each_class_s_ring_as_the_model_integrates_it	cpu	workspace	crates/thrum-rain-model/tests/rings.rs
 thrum-rain-model::it	rings::the_test_bessel_function_is_right	cpu	workspace	crates/thrum-rain-model/tests/rings.rs
+thrum-rain-model::it	slanted_weather::a_drop_rounds_the_wind_step_and_never_teleports_or_passes_a_solid	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::a_rising_pool_and_a_spreading_film_cannot_retime_old_impacts	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::a_roof_face_only_catches_drops_inside_its_prepared_columns	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::calm_ground_and_partial_crown_receipts_use_the_exact_vertical_footprint	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::calm_is_bit_exact_and_wind_moves_the_lee_on_the_same_grid	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::each_crown_counts_only_once_and_a_vertical_third_layer_is_refused	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::oblique_rays_keep_exact_hits_on_block_corners_and_in_partial_blocks	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::one_partition_keeps_every_receiver_and_carried_store_in_balance	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::projected_flux_respects_true_area_and_windward_faces	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::save_after_history_rollover_restores_flight_wetness_and_first_hit_receipts	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::shared_schedule_is_anchored_and_quality_never_writes_physical_water	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::the_first_and_last_slanted_drops_clear_the_eave_in_flight	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::the_front_supplies_world_rate_and_shear_or_typed_absence	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
+thrum-rain-model::it	slanted_weather::time_bins_stay_half_open_through_the_entire_retained_history	cpu	workspace	crates/thrum-rain-model/tests/slanted_weather.rs
 thrum-rain-model::it	state::bytes_for_another_tree_or_damaged_bytes_are_refused	cpu	workspace	crates/thrum-rain-model/tests/state.rs
 thrum-rain-model::it	state::the_state_round_trips_and_steps_the_same_on_one_thread_and_eight	cpu	workspace	crates/thrum-rain-model/tests/state.rs
 thrum-rain-model::it	stores::a_short_shower_then_drying_never_spends_water_that_is_not_there	cpu	workspace	crates/thrum-rain-model/tests/stores.rs
@@ -2153,6 +2168,7 @@ thrum-render	synthetic::mesh_route::tests::one_ordinary_bucket_draws_the_legacy_
 thrum-render	synthetic::mesh_route::tests::several_class_buckets_draw_the_legacy_image_without_ties	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_route/tests.rs
 thrum-render	synthetic::mesh_rows::tests::packed_row_vertices_match_the_shader_storage_abi	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_rows/tests.rs
 thrum-render	synthetic::preparation::ambient_occlusion_selection::both_methods_use_one_fragment_texture	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation.rs
+thrum-render	synthetic::preparation::light_group_binding::connected_front_fits_the_same_layout_on_wet_dry_and_mirror_draws	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
 thrum-render	synthetic::readback::tests::metal_readback_preserves_sdr_and_linear_channels_and_removes_row_padding	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/readback/tests.rs
 thrum-render	synthetic::scene_source::ambient_occlusion_selection::forward_source_shares_indirect_occlusion_and_off_preserves_bytes	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/scene_source.rs
 thrum-render	synthetic::scene_source::tests::a_missing_or_repeated_hook_point_is_refused_by_name	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/scene_source.rs
@@ -2895,12 +2911,14 @@ thrum-water	optics::regions::tests::rough_chart_and_basin_copy_only_shallow_tile
 thrum-water	optics::regions::tests::see_through_admission_tracks_sight_depth_and_leaves_deep_map_tiles_uncopied	cpu	workspace	crates/thrum-water/src/optics/regions/tests.rs
 thrum-water	optics::regions::tests::source_clips_to_the_actual_frustum_when_the_box_straddles_near_depth	cpu	workspace	crates/thrum-water/src/optics/regions/tests.rs
 thrum-water	optics::tests::optics_regions_keep_the_host_record_layout	cpu	workspace	crates/thrum-water/src/optics.rs
+thrum-water	prepare::portable::tests::wet_front_surface_and_film_share_the_portable_limits	cpu	workspace	crates/thrum-water/src/prepare/portable/tests.rs
 thrum-water	query::gpu::tests::held_answer::held_answer_allows_an_undelivered_result_on_a_repeated_drain	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
 thrum-water	query::gpu::tests::held_answer::held_answer_belongs_to_the_world_body_and_device_that_made_it	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
 thrum-water	query::gpu::tests::held_answer::held_answer_carries_from_use_tick_once_per_drain_until_expired	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
 thrum-water	query::gpu::tests::query_records_match_the_shader_layout	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
 thrum-water	query::gpu::tests::river_query_records_extend_the_plain_layout	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
 thrum-water	query::gpu::tests::surf_query_passes_parse_with_all_shared_bindings	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
+thrum-water	rain::spatial::contact_vertices_read_the_submitted_event_layout	cpu	workspace	crates/thrum-water/src/rain/spatial.rs
 thrum-water	rain::tests::surface_settings_match_the_shader_layout	cpu	workspace	crates/thrum-water/src/rain.rs
 thrum-water	records::ripples::tests::short_waves_follow_the_presentation_clock_and_return_unresolved_energy	cpu	workspace	crates/thrum-water/src/records/ripples.rs
 thrum-water	records::tests::gpu_parameter_size_and_member_offsets_match_the_actual_shader	cpu	workspace	crates/thrum-water/src/records/tests.rs
@@ -3395,6 +3413,7 @@ water-scene	floating::tests::the_launch_carries_its_mass_at_the_drawn_displaceme
 water-scene	island::dive::tests::high_lake_startup_shelters_every_band_except_the_authored_trade_short_modes	cpu	workspace	examples/water/src/island/dive/tests.rs
 water-scene	island::dive::tests::high_lake_trade_and_strong_keep_the_basis_and_select_distinct_powers	cpu	workspace	examples/water/src/island/dive/tests.rs
 water-scene	island::rain_yard::tests::yard_fills_and_parts_with_stable_map_identity	cpu	workspace	examples/water/src/island/rain_yard.rs
+water-scene	island::storm::tests::bank_route_reaches_the_water_and_opens_to_the_gust	cpu	workspace	examples/water/src/island/storm.rs
 water-scene	live_wind::tests::high_lake_preset_edits_keep_the_named_target_at_identical_physical_values	cpu	workspace	examples/water/src/live_wind/tests.rs
 water-scene	live_wind::tests::the_same_drag_can_admit_or_coalesce_the_middle_target	cpu	workspace	examples/water/src/live_wind/tests.rs
 water-scene	live_wind::tests::worker_prepares_the_authored_shelter_energy_with_the_wave_target	cpu	workspace	examples/water/src/live_wind/tests.rs

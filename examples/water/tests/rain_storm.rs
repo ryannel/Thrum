@@ -92,10 +92,8 @@ fn measure(gpu: &Gpu, name: &str, level: u32) -> Value {
 }
 
 pub(super) fn fixed(gpu: &Gpu, directory: &Path) -> Value {
-    let ticks: Vec<u32> = serde_json::from_str(include_str!(
-        "../../../tests/fixtures/puddles/slanted-shelter.json"
-    ))
-    .expect("same checkpoints as Chrome");
+    let ticks: Vec<u32> = serde_json::from_str(include_str!("fixtures/slanted-shelter.json"))
+        .expect("same checkpoints as Chrome");
     let Storm {
         game,
         report,
