@@ -1,31 +1,27 @@
 {
   "module": "DYNAMICS-3D",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/DYNAMICS-3D/design-review.md",
-    "commit": "834ccf95f35c07b4c998e38c04705fe8ef8e609c",
-    "hash": "c595431509d3031a5ee415688486facb45f8e96ed421d837d4a3163951d443e4",
+    "commit": "ea890f117694661ea1e80b2585dc6a4cbe365483",
+    "hash": "5c5b18af810a71e959acb655cb5ac9bf3253c05f86f65fa190b33a2a916f400e",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
-    "effort": "medium",
+    "host": "claude",
+    "model": "claude-opus-5-6",
+    "effort": "high",
     "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
+      "model": "claude-opus-5-6"
     },
-    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 31032,
-      "cached": 244868,
-      "output": 1904,
+      "input": 176095,
+      "cached": 1284270,
+      "output": 24167,
+      "cost_usd": 2.148866,
       "turns": 1
     },
-    "at": "2026-12-20T18:48:31Z",
-    "items_owed": [
-      "WP3",
-      "WP4"
-    ]
+    "at": "2026-12-22T03:17:17Z"
   },
   "work_packages": {
     "WP1": {
@@ -266,6 +262,33 @@
         "turns": 1
       },
       "at": "2026-12-20T18:31:56Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/DYNAMICS-3D/design-review-2.md",
+      "commit": "834ccf95f35c07b4c998e38c04705fe8ef8e609c",
+      "hash": "c595431509d3031a5ee415688486facb45f8e96ed421d837d4a3163951d443e4",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 31032,
+        "cached": 244868,
+        "output": 1904,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:48:31Z",
+      "items_owed": [
+        "WP3",
+        "WP4"
+      ]
     }
   ]
 }
