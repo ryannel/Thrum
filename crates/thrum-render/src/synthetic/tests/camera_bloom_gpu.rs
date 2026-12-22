@@ -222,15 +222,7 @@ fn draw_edr(
             None,
         )
         .unwrap();
-    let bytes = readback_rgba16f(
-        &gpu.device,
-        &gpu.queue,
-        segments,
-        encoder,
-        &surface_tex,
-        width,
-        height,
-    );
+    let bytes = readback_rgba16f(&gpu.device, &gpu.queue, segments, encoder, &surface_tex);
     prepared.commit_frame();
     bytes
 }
@@ -241,62 +233,17 @@ fn readback_rgba16f(
     mut segments: Vec<wgpu::CommandBuffer>,
     mut encoder: wgpu::CommandEncoder,
     texture: &wgpu::Texture,
-    width: u32,
-    height: u32,
 ) -> Vec<u8> {
-    let row_bytes = width * 8;
-    let padded_row =
-        row_bytes.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("camera bloom rgba16f readback"),
-        size: u64::from(padded_row) * u64::from(height),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(padded_row),
-                rows_per_image: Some(height),
-            },
-        },
-        wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
+    let readback = thrum_test_support::readback::Readback::texture(
+        device,
+        &mut encoder,
+        texture,
+        thrum_test_support::readback::Mip::level(0),
+        ..,
     );
     segments.push(encoder.finish());
     let submission = queue.submit(segments);
-    let slice = buffer.slice(..);
-    let (tx, rx) = std::sync::mpsc::channel();
-    slice.map_async(wgpu::MapMode::Read, move |res| {
-        let _ = tx.send(res);
-    });
-    device
-        .poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
-            timeout: Some(std::time::Duration::from_secs(10)),
-        })
-        .unwrap();
-    rx.recv().unwrap().unwrap();
-    let mapped = slice.get_mapped_range().unwrap();
-    let mut out = Vec::with_capacity((row_bytes * height) as usize);
-    for row in 0..height as usize {
-        let start = row * padded_row as usize;
-        out.extend_from_slice(&mapped[start..start + row_bytes as usize]);
-    }
-    drop(mapped);
-    buffer.unmap();
-    out
+    readback.wait(device, submission)
 }
 
 fn off_creates_nothing_and_matches_bytes_on_taau_and_metalfx_sdr_and_edr() {
@@ -550,7 +497,7 @@ fn run_bloom_standalone(gpu: &Opened, input_pixels: &[[f32; 4]], intensity: f32)
         }
     }
     let out_tex = textures.texture(&resources.output).unwrap();
-    let raw = readback_rgba16f(&gpu.device, &gpu.queue, Vec::new(), encoder, out_tex, w, h);
+    let raw = readback_rgba16f(&gpu.device, &gpu.queue, Vec::new(), encoder, out_tex);
     let words: &[u16] = bytemuck::cast_slice(&raw);
     words
         .chunks_exact(4)

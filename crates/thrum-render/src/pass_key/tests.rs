@@ -49,7 +49,27 @@ pub(crate) fn fixed() -> impl Iterator<Item = PassKey> {
     .into_iter()
     .chain(AtmosphereStage::ORDER.map(PassKey::Atmosphere))
     .chain(crate::synthetic::SoftSunStage::ALL.map(PassKey::SoftSun))
-    .chain(crate::synthetic::BloomStage::ALL.map(PassKey::CameraBloom))
+    .chain(
+        [
+            crate::synthetic::BloomStage::Downsample(0),
+            crate::synthetic::BloomStage::Downsample(1),
+            crate::synthetic::BloomStage::Downsample(2),
+            crate::synthetic::BloomStage::Downsample(3),
+            crate::synthetic::BloomStage::Downsample(4),
+            crate::synthetic::BloomStage::Downsample(5),
+            crate::synthetic::BloomStage::Downsample(6),
+            crate::synthetic::BloomStage::Downsample(7),
+            crate::synthetic::BloomStage::Upsample(6),
+            crate::synthetic::BloomStage::Upsample(5),
+            crate::synthetic::BloomStage::Upsample(4),
+            crate::synthetic::BloomStage::Upsample(3),
+            crate::synthetic::BloomStage::Upsample(2),
+            crate::synthetic::BloomStage::Upsample(1),
+            crate::synthetic::BloomStage::Upsample(0),
+            crate::synthetic::BloomStage::Composite,
+        ]
+        .map(PassKey::CameraBloom),
+    )
 }
 
 /// The category the renderer gives a pass of this name, for tests that

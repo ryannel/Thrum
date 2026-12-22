@@ -1056,33 +1056,6 @@ impl SceneContext<'_> {
         view.encode(self, pass)
     }
 
-    fn camera_bloom(&mut self, stage: BloomStage, pass: &CompiledPass) -> Result<(), RenderError> {
-        let pipelines = self
-            .prepared
-            .bloom
-            .as_ref()
-            .ok_or(RenderError::GraphPassMismatch)?;
-        let target = self
-            .target
-            .bloom
-            .as_ref()
-            .ok_or(RenderError::GraphPassMismatch)?;
-        let resources = self
-            .graph_ids
-            .bloom
-            .as_ref()
-            .ok_or(RenderError::GraphPassMismatch)?;
-        target.encode(
-            pipelines,
-            resources,
-            stage,
-            self.encoder,
-            self.generation,
-            pass,
-            self.timings.as_deref_mut(),
-        )
-    }
-
     fn tone(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
         if let Some(traced) = &self.prepared.traced_view
             && self

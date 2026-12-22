@@ -65,27 +65,6 @@ const UPSAMPLE_NAMES: [&str; MAX_MIPS - 1] = [
 ];
 
 impl BloomStage {
-    /// Every fixed stage key, for pass-key collision checks.
-    #[cfg(test)]
-    pub(crate) const ALL: [Self; 16] = [
-        Self::Downsample(0),
-        Self::Downsample(1),
-        Self::Downsample(2),
-        Self::Downsample(3),
-        Self::Downsample(4),
-        Self::Downsample(5),
-        Self::Downsample(6),
-        Self::Downsample(7),
-        Self::Upsample(6),
-        Self::Upsample(5),
-        Self::Upsample(4),
-        Self::Upsample(3),
-        Self::Upsample(2),
-        Self::Upsample(1),
-        Self::Upsample(0),
-        Self::Composite,
-    ];
-
     /// Stable diagnostic and GPU-timing pass name.
     pub(crate) const fn name(self) -> &'static str {
         match self {
@@ -570,6 +549,39 @@ impl BloomTarget {
         rpass.set_bind_group(0, group, &[]);
         rpass.draw(0..3, 0..1);
         Ok(())
+    }
+}
+
+impl super::SceneContext<'_> {
+    pub(super) fn camera_bloom(
+        &mut self,
+        stage: BloomStage,
+        pass: &CompiledPass,
+    ) -> Result<(), RenderError> {
+        let pipelines = self
+            .prepared
+            .bloom
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        let target = self
+            .target
+            .bloom
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        let resources = self
+            .graph_ids
+            .bloom
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        target.encode(
+            pipelines,
+            resources,
+            stage,
+            self.encoder,
+            self.generation,
+            pass,
+            self.timings.as_deref_mut(),
+        )
     }
 }
 
