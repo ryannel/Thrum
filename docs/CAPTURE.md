@@ -413,7 +413,7 @@ with [weather in play](#weather-in-play).
 | --- | ---: | --- |
 | River Bend | 32 | Follow the gravel bar between the channels. Wade over the stones, look into the sun through mist and climb into the trees. |
 | Collect a parcel | 23 | Enter a furnished storeroom, look along the lit shelf and turn toward the high window. |
-| Clear the loading bay | 26 | Push a crate, follow the lift and see a ball scatter the stack before the rocks fall. |
+| Clear the loading bay | 26 | Push a crate, follow the lift, dodge the falling stack and push the ball back into the debris. |
 | Knock a load clear | 8 | Walk to the edge of a raised deck and send a load spinning past the lip. |
 | Fight through the gap | 12 | Follow a fighter through 2,400 bodies. See each swing, burst and change in the hit count. |
 | Carry the ember | 16 | Follow the runner along a scrolling street through lamplight, a watch beam and lightning. |

@@ -23,9 +23,10 @@ def replay(job):
     step = 60 // job.fps
     cues = {}
     if job.passage == 'sdk.bay':
-        # Push, step back, move closer to see the shot and retreat from the falling stack.
+        # Return after the strike to push the ball into the settled crates.
         for tick, key, down in [(12, 'D', True), (162, 'D', False), (180, 'A', True), (300, 'A', False),
-                                (456, 'D', True), (570, 'D', False), (720, 'A', True), (792, 'A', False)]:
+                                (456, 'D', True), (570, 'D', False), (720, 'A', True), (792, 'A', False),
+                                (972, 'D', True), (1092, 'D', False)]:
             if tick < frames*step:
                 cues[str(tick // step)] = [{'key': [key, down]}]
     return dict(passage=job.passage, example=example, scene=scene, hz=hz, frames=frames, cues=cues,

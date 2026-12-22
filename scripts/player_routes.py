@@ -28,7 +28,7 @@ SHOTS = [
     ('store', 'Collect a parcel', 'player.store', 23, 1,
      'Dodge a passing load, find the lamp-lit shelf in the storeroom and look back into the sun.'),
     ('bay', 'Clear the loading bay', 'sdk.bay', 26, 1,
-     'Push the crate, retreat from the falling stack and follow the camera over to the rocks.'),
+     'Push a crate, dodge the falling stack and drive the ball back through the debris before the rocks fall.'),
     ('cargo', 'Knock a load clear', 'player.cargo', 8, 1,
      'Strafe along the ledge, deflect the crate and watch its shadow as the falling load turns.'),
     ('gap', 'Fight through the gap', 'sdk.gap', 12, 1,
