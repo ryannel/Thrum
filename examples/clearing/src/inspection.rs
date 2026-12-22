@@ -84,7 +84,9 @@ pub(super) fn run(output: &Path) -> Outcome {
         extra: &[4.2, 7.8],
         realtime: Some((0.0, 5.0)),
     }];
-    let takes = if super::views::enabled() {
+    let takes = if super::fauna::enabled() {
+        &FAUNA[..]
+    } else if super::views::enabled() {
         &views[..]
     } else if super::herd::enabled() {
         &herd[..]
@@ -251,6 +253,131 @@ impl Take {
         samples
     }
 }
+
+/// The fauna take of FOREST-ASSETS WP6, in `src/fauna.rs`: every animal in each of its paces and
+/// activities, from the side, three-quarters on, backlit and close on the feet.
+const FAUNA: [Take; 15] = [
+    Take {
+        name: "paces-side",
+        shot: 0,
+        start: 0.6,
+        step: 1.2,
+        extra: &[4.8, 5.0, 8.4, 9.0, 9.1, 9.2, 9.3, 9.4, 9.5, 17.4, 18.4],
+        realtime: Some((0.0, 18.0)),
+    },
+    Take {
+        name: "paces-front",
+        shot: 1,
+        start: 0.8,
+        step: 1.2,
+        extra: &[9.2, 9.3, 9.4, 9.5],
+        realtime: Some((1.0, 16.0)),
+    },
+    Take {
+        name: "paces-backlit",
+        shot: 2,
+        start: 1.8,
+        step: 1.0,
+        extra: &[9.2, 9.3, 9.4],
+        realtime: Some((1.0, 14.0)),
+    },
+    Take {
+        name: "paces-feet",
+        shot: 3,
+        start: 2.4,
+        step: 0.1,
+        extra: &[5.8, 5.9, 6.0, 6.1, 6.2, 6.3, 9.6, 9.65, 9.7, 9.75, 9.8, 9.85, 9.9, 16.8, 17.2, 17.6, 18.0, 18.6],
+        realtime: Some((1.0, 18.0)),
+    },
+    Take {
+        name: "fawn-side",
+        shot: 4,
+        start: 0.8,
+        step: 1.2,
+        extra: &[9.2, 9.3, 9.4],
+        realtime: Some((0.0, 18.0)),
+    },
+    Take {
+        name: "fawn-feet",
+        shot: 5,
+        start: 2.4,
+        step: 0.1,
+        extra: &[6.0, 6.1, 6.2, 9.6, 9.7, 9.8],
+        realtime: Some((1.0, 12.0)),
+    },
+    Take {
+        name: "drink-side",
+        shot: 6,
+        start: 18.6,
+        step: 0.6,
+        extra: &[26.6, 27.0, 27.4, 28.0, 28.6, 29.0, 29.6, 30.4, 31.0],
+        realtime: Some((17.0, 18.0)),
+    },
+    Take {
+        name: "drink-backlit",
+        shot: 7,
+        start: 19.6,
+        step: 0.8,
+        extra: &[17.6, 18.6, 30.4, 31.6, 32.4],
+        realtime: Some((17.0, 18.0)),
+    },
+    Take {
+        name: "drink-feet",
+        shot: 8,
+        start: 18.6,
+        step: 0.5,
+        extra: &[25.2, 25.6, 26.0, 31.8, 32.2, 32.6, 33.0, 33.4],
+        realtime: Some((17.0, 18.0)),
+    },
+    Take {
+        name: "bed-side",
+        shot: 9,
+        start: 49.4,
+        step: 0.35,
+        extra: &[37.6, 38.6, 40.0, 42.0, 44.6, 48.0, 54.6, 55.4, 57.0, 58.4, 58.8, 59.2, 59.6, 60.0, 60.4, 60.8, 61.2, 62.0],
+        realtime: Some((36.0, 27.0)),
+    },
+    Take {
+        name: "bed-fawn",
+        shot: 10,
+        start: 47.8,
+        step: 0.35,
+        extra: &[38.0, 40.0, 44.0, 53.0, 56.6, 57.2, 57.8, 58.4, 59.0, 59.8, 60.6],
+        realtime: Some((46.0, 16.0)),
+    },
+    Take {
+        name: "bed-backlit",
+        shot: 11,
+        start: 47.8,
+        step: 0.35,
+        extra: &[38.0, 41.0, 44.0, 53.0, 56.8, 57.4, 58.0, 58.6, 59.2, 59.8, 60.6],
+        realtime: Some((46.0, 16.0)),
+    },
+    Take {
+        name: "hawk-perch",
+        shot: 12,
+        start: 5.8,
+        step: 0.06,
+        extra: &[0.5, 1.5, 2.5, 3.5, 4.5],
+        realtime: Some((2.0, 6.0)),
+    },
+    Take {
+        name: "hawk-flight",
+        shot: 13,
+        start: 6.2,
+        step: 0.12,
+        extra: &[8.2, 8.6, 9.0, 9.6, 10.1, 10.4, 10.8, 11.2, 11.6, 12.0, 12.3, 12.6, 12.9],
+        realtime: Some((5.5, 9.5)),
+    },
+    Take {
+        name: "hawk-land",
+        shot: 14,
+        start: 11.9,
+        step: 0.1,
+        extra: &[11.6, 13.3, 13.5, 13.7, 13.9, 14.1, 14.4, 15.0, 16.0],
+        realtime: Some((10.5, 7.0)),
+    },
+];
 
 /// Side: the whole route in realtime, and walk to trot fixed. Silhouette: the first steps from
 /// standing. Above: the arc, then each turn on the spot. Stop: slowing and settling. Mirror:

@@ -84,6 +84,14 @@ show the whole herd, travel to a walking roe and back over ten seconds, and look
 The seeded rule in `src/herd.rs` publishes 2,000 transforms at 60 ticks per second. The draw
 selects a single pose for every animal from all camera and Sun requests.
 
+## The fauna take
+
+Set `THRUM_FAUNA=1` (or `?fauna=1` in the browser) for the FOREST-ASSETS WP6 take (`src/fauna.rs`): a buck, a
+hind and a fawn-sized hind go through every gait and activity in a glade with a pool, and a hawk flies from
+one snag to another. `src/fauna/paths.rs` commits where each goes, what it is asked to do and what it
+watches; the rig does the rest. Its store comes from the
+[herd delivery](../v1-game/assets/forest-herd-source/README.md), not from `assets/`.
+
 ## The views take and skinning paths
 
 Set `THRUM_VIEWS=1` (or `?views=1` in the browser) for the ANIMATION WP4 views take (`src/views.rs`):

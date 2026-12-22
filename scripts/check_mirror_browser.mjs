@@ -128,6 +128,7 @@ try {
     return response.result.value;
   };
   const navUrl = new URL(url);
+  if (process.env.THRUM_FAUNA) navUrl.searchParams.set('fauna', '1');
   if (process.env.THRUM_VIEWS) navUrl.searchParams.set('views', '1');
   if (process.env.THRUM_HERD) navUrl.searchParams.set('herd', '1');
   if (process.env.THRUM_SKINNING) navUrl.searchParams.set('skinning', process.env.THRUM_SKINNING);
@@ -257,7 +258,23 @@ try {
   if (clearing) {
     // The takes of `TAKES` in examples/clearing/src/inspection.rs: shot, name, 13 fixed samples
     // from a start every step, extra moments, then a realtime run from a start for its seconds.
-    for (const [shot, name, start, step, extra, realtime] of process.env.THRUM_VIEWS ? [
+    for (const [shot, name, start, step, extra, realtime] of process.env.THRUM_FAUNA ? [
+      [0, 'paces-side', 0.6, 1.2, [4.8, 5, 8.4, 9, 9.1, 9.2, 9.3, 9.4, 9.5, 17.4, 18.4], [0, 18]],
+      [1, 'paces-front', 0.8, 1.2, [9.2, 9.3, 9.4, 9.5], [1, 16]],
+      [2, 'paces-backlit', 1.8, 1, [9.2, 9.3, 9.4], [1, 14]],
+      [3, 'paces-feet', 2.4, 0.1, [5.8, 5.9, 6, 6.1, 6.2, 6.3, 9.6, 9.65, 9.7, 9.75, 9.8, 9.85, 9.9, 16.8, 17.2, 17.6, 18, 18.6], [1, 18]],
+      [4, 'fawn-side', 0.8, 1.2, [9.2, 9.3, 9.4], [0, 18]],
+      [5, 'fawn-feet', 2.4, 0.1, [6, 6.1, 6.2, 9.6, 9.7, 9.8], [1, 12]],
+      [6, 'drink-side', 18.6, 0.6, [26.6, 27, 27.4, 28, 28.6, 29, 29.6, 30.4, 31], [17, 18]],
+      [7, 'drink-backlit', 19.6, 0.8, [17.6, 18.6, 30.4, 31.6, 32.4], [17, 18]],
+      [8, 'drink-feet', 18.6, 0.5, [25.2, 25.6, 26, 31.8, 32.2, 32.6, 33, 33.4], [17, 18]],
+      [9, 'bed-side', 49.4, 0.35, [37.6, 38.6, 40, 42, 44.6, 48, 54.6, 55.4, 57, 58.4, 58.8, 59.2, 59.6, 60, 60.4, 60.8, 61.2, 62], [36, 27]],
+      [10, 'bed-fawn', 47.8, 0.35, [38, 40, 44, 53, 56.6, 57.2, 57.8, 58.4, 59, 59.8, 60.6], [46, 16]],
+      [11, 'bed-backlit', 47.8, 0.35, [38, 41, 44, 53, 56.8, 57.4, 58, 58.6, 59.2, 59.8, 60.6], [46, 16]],
+      [12, 'hawk-perch', 5.8, 0.06, [0.5, 1.5, 2.5, 3.5, 4.5], [2, 6]],
+      [13, 'hawk-flight', 6.2, 0.12, [8.2, 8.6, 9, 9.6, 10.1, 10.4, 10.8, 11.2, 11.6, 12, 12.3, 12.6, 12.9], [5.5, 9.5]],
+      [14, 'hawk-land', 11.9, 0.1, [11.6, 13.3, 13.5, 13.7, 13.9, 14.1, 14.4, 15, 16], [10.5, 7]],
+    ] : process.env.THRUM_VIEWS ? [
       [0, 'views', 0.5, 0.6, [4.2, 7.8], [0, 5]],
     ] : process.env.THRUM_HERD ? [
       [0, 'wide', 0, 0.8, [5], [0, 3]],

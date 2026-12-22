@@ -73,6 +73,9 @@ def packet(kind, sources, output):
                 for mode in ("fixed", "realtime")}
     herd = {f"{shot}-{mode}" for shot in ("wide", "travel", "pool")
             for mode in ("fixed", "realtime")}
+    # The fauna takes may come one at a time: a full-length run of each is large.
+    fauna = {f"{shot}-{mode}" for shot in ("paces-side", "paces-front", "paces-backlit", "paces-feet", "fawn-side", "fawn-feet", "drink-side", "drink-backlit", "drink-feet", "bed-side", "bed-fawn", "bed-backlit", "hawk-perch", "hawk-flight", "hawk-land")
+             for mode in ("fixed", "realtime")}
     if kind == "metal" and herd.intersection(records):
         for name, rows in records.items():
             if name in herd:
@@ -82,8 +85,8 @@ def packet(kind, sources, output):
             if name.startswith("pool-"):
                 assert all(int(r["secondary"]) > 0 for r in rows)
     groups = (pace, ground, activity, herd)
-    assert set(records) and any(set(records) == set().union(*(g for g, on in zip(groups, chosen) if on))
-                                for chosen in itertools.product((False, True), repeat=len(groups))), sorted(records)
+    assert set(records) and (set(records) <= fauna or any(set(records) == set().union(*(g for g, on in zip(groups, chosen) if on))
+                                for chosen in itertools.product((False, True), repeat=len(groups)))), sorted(records)
     assert all(len(rows) >= 13 for rows in records.values())
     for name, rows in records.items():
         folder = output / name

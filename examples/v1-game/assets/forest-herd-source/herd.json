@@ -1,0 +1,229 @@
+{
+  "schema": "thrum.forest_herd_master.v1",
+  "licence": "MIT",
+  "origin": "Authored for Thrum as code: forms, coats, skeletons and motion. No library bytes, no generated tasks and no credential.",
+  "rejected_rights_limited_candidates": [
+    {
+      "id": "owner-library-coastal-wildlife",
+      "reason": "Outside the repository, with unverified redistribution terms; in neither target's delivery."
+    },
+    {
+      "id": "tripo3d-v3-remote-generation",
+      "reason": "Needs a service credential the restore must not need; in neither target's delivery."
+    }
+  ],
+  "convention": {
+    "up": "+Y",
+    "forward": "+X",
+    "units": "metres",
+    "root_convention": "in_place",
+    "ground_plane_y": 0.0
+  },
+  "deer": {
+    "skins": [
+      "deer",
+      "hind"
+    ],
+    "fawn_scale": 0.6,
+    "default_set": [
+      "idle",
+      "walk",
+      "trot",
+      "gallop"
+    ],
+    "turns_left_out": "The plan's default set is exactly idle, walk, trot and gallop, so a deer turns by walking an arc.",
+    "feet": {
+      "fore-left": [
+        "leg_fl_upper",
+        "leg_fl_lower",
+        "leg_fl_pastern"
+      ],
+      "fore-right": [
+        "leg_fr_upper",
+        "leg_fr_lower",
+        "leg_fr_pastern"
+      ],
+      "hind-left": [
+        "leg_bl_hip",
+        "leg_bl_stifle",
+        "leg_bl_hock",
+        "leg_bl_pastern"
+      ],
+      "hind-right": [
+        "leg_br_hip",
+        "leg_br_stifle",
+        "leg_br_hock",
+        "leg_br_pastern"
+      ]
+    },
+    "bend": [
+      "spine",
+      "chest",
+      "neck_base",
+      "neck_mid"
+    ],
+    "look": [
+      "neck_base",
+      "neck_mid",
+      "head"
+    ],
+    "clips": {
+      "idle": {
+        "duration_s": 4.4,
+        "rate_hz": 60,
+        "note": "Stands breathing, ears and tail flicking."
+      },
+      "walk": {
+        "duration_s": 1.05,
+        "rate_hz": 80,
+        "stride_m": 0.98,
+        "note": "Four beats: hind, fore, hind, fore of the other side."
+      },
+      "trot": {
+        "duration_s": 0.58,
+        "rate_hz": 100,
+        "stride_m": 1.62,
+        "note": "Diagonal pairs with a moment in the air."
+      },
+      "gallop": {
+        "duration_s": 0.5,
+        "rate_hz": 120,
+        "stride_m": 3.35,
+        "note": "Gathers under the belly, then stretches."
+      },
+      "graze": {
+        "duration_s": 6.0,
+        "rate_hz": 60,
+        "note": "Muzzle in the grass, cropping and stepping its head from side to side."
+      },
+      "drink": {
+        "duration_s": 7.2,
+        "rate_hz": 60,
+        "note": "Lowers its head between braced forelegs, drinks and raises it in one motion."
+      },
+      "lie-down": {
+        "duration_s": 3.4,
+        "rate_hz": 60
+      },
+      "lying": {
+        "duration_s": 5.6,
+        "rate_hz": 60,
+        "note": "Bedded on its folded legs, head up, chewing."
+      },
+      "get-up": {
+        "duration_s": 2.9,
+        "rate_hz": 60
+      }
+    },
+    "stride_convention": "Ground covered in one cycle of the gait.",
+    "activities": {
+      "graze": {
+        "play": "loop"
+      },
+      "drink": {
+        "play": "once"
+      },
+      "lie-down": {
+        "play": "once",
+        "then": "lying"
+      },
+      "get-up": {
+        "play": "once"
+      }
+    },
+    "contact_overrides": {
+      "lie-down": {
+        "feet": {
+          "fore-left": [
+            0.0,
+            0.182353
+          ],
+          "fore-right": [
+            0.0,
+            0.073529
+          ],
+          "hind-left": [
+            0.0,
+            0.476471
+          ],
+          "hind-right": [
+            0.0,
+            0.367647
+          ]
+        },
+        "reason": "The folded fetlock lies about 0.05 m up, under its 0.10 m standing height, so the cooker's height test takes the folded leg for a planted one. The hoof is down only until it lifts from where it stood."
+      },
+      "get-up": {
+        "feet": {
+          "fore-left": [
+            0.603448,
+            1.0
+          ],
+          "fore-right": [
+            0.724138,
+            1.0
+          ],
+          "hind-left": [
+            0.868966,
+            1.0
+          ],
+          "hind-right": [
+            0.748276,
+            1.0
+          ]
+        },
+        "reason": "The same folded fetlock: the hoof is down only once it is back under the deer."
+      }
+    }
+  },
+  "hawk": {
+    "skins": [
+      "hawk"
+    ],
+    "default_set": [],
+    "clips": {
+      "perched": {
+        "duration_s": 6.6,
+        "rate_hz": 60
+      },
+      "take-off": {
+        "duration_s": 1.26,
+        "rate_hz": 100
+      },
+      "flap": {
+        "duration_s": 0.4,
+        "rate_hz": 120
+      },
+      "glide": {
+        "duration_s": 4.0,
+        "rate_hz": 60
+      },
+      "land": {
+        "duration_s": 1.9,
+        "rate_hz": 100
+      }
+    },
+    "activities": {
+      "perched": {
+        "play": "loop"
+      },
+      "take-off": {
+        "play": "once",
+        "then": "flap"
+      },
+      "flap": {
+        "play": "loop"
+      },
+      "glide": {
+        "play": "loop"
+      },
+      "land": {
+        "play": "once",
+        "then": "perched"
+      }
+    },
+    "contact_overrides": {},
+    "feet_leave_perch_s": 0.42,
+    "feet_meet_perch_s": 0.8
+  }
+}

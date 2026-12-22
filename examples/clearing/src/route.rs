@@ -146,7 +146,7 @@ fn ticks(seconds: f32) -> usize {
     clippy::cast_precision_loss,
     reason = "a route of a few thousand ticks"
 )]
-fn drive(start: Published, keys: &[Key], seconds: f32, moved: bool) -> Vec<Published> {
+pub(super) fn drive(start: Published, keys: &[Key], seconds: f32, moved: bool) -> Vec<Published> {
     let dt = 1.0 / TICK_RATE;
     let count = ticks(seconds);
     let mut at = start;

@@ -159,6 +159,21 @@ Thrum-authored contextual perch stump (`perch.gltf`) via `audition.patch`; no ex
 or `examples/clearing` sources on `main` changed.
 [Restore, clips and target replay](../../examples/v1-game/assets/forest-fauna-source/README.md).
 
+## Forest herd (WP6)
+
+WP6 delivers a buck, a hind on the buck's skeleton and a red-tailed hawk with a joint for each flight
+feather, each with a cooked rig: gaits, hooves, look chain and activities. Forms, coats, skeletons and
+motion are code authored for Thrum under the repository's [MIT licence](../../LICENSE). Nothing came from the
+owner's library, a generation service or a download, and a restore needs no credential. The two
+rights-limited candidates WP3 rejected stay out of both targets' deliveries.
+
+It was built with Blender 5.2.3 LTS (`e13b728c6880`), NumPy 2.3.4 and Python 3.13.13. It reuses WP3's
+[mesh tools](../../examples/v1-game/assets/forest-fauna-source/mesh_utils.py) unchanged and replaces its forms
+and coats, which did not hold up beside a shipped game's deer. WP3's own publication is unchanged and still
+restores from its own commit, `ead990baa`.
+
+[Recipes, descriptor, pins, both restores and the lit scene](../../examples/v1-game/assets/forest-herd-source/README.md).
+
 ## Forest ground kit (WP7)
 
 WP7 synthesises six ground materials from [CC0 1.0](https://polyhaven.com/license) scans from Poly Haven and

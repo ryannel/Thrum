@@ -22,6 +22,7 @@ mod native_rig;
 #[cfg(target_os = "macos")]
 mod ragdoll;
 
+mod fauna;
 mod gait;
 mod ground;
 mod herd;
@@ -107,6 +108,9 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
     #[cfg(target_os = "macos")]
     if ragdoll::enabled() {
         return ragdoll::build(isolate_skin_draw, skinning);
+    }
+    if fauna::enabled() {
+        return fauna::build(isolate_skin_draw, skinning);
     }
     if views::enabled() {
         return views::build(isolate_skin_draw, skinning);
