@@ -1365,7 +1365,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^particle_effects::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^effect_files_cli::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/wp17.1-cpu.log (8/8 particle_effects:: + 5/5 effect_files_cli:: pass at 522a4c66d)",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/wp17.1-cpu.log (8/8 particle_effects:: + 5/5 effect_files_cli:: pass at 522a4c66d, again at 51f0bd740)",
           "verdict": "",
           "review": ""
         },
@@ -1376,7 +1376,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/metal/readings.txt and PNGs (all 5 Metal readings pass at 522a4c66d)",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/metal/readings.txt and PNGs (all 5 Metal readings pass at 522a4c66d, again at 51f0bd740)",
           "verdict": "",
           "review": ""
         },
@@ -1387,7 +1387,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/chrome-webgpu/readings.txt, costs.json and PNGs (readings 1, 3, 4 + 1k/4k/16k cost record pass at 522a4c66d)",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/chrome-webgpu/readings.txt, costs.json and PNGs (readings 1, 3, 4 + 1k/4k/16k cost record pass at 51f0bd740)",
           "verdict": "",
           "review": ""
         },
@@ -1398,7 +1398,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/outside/readings.json, costs-mac.json, particles-shot.png, mcp-before.png, mcp-after.png (outside game + live colour reload + Mac 1k/4k/16k costs + test_sdk_guides.py 13/13 pass at 522a4c66d)",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/outside/readings.json, costs-mac.json, particles-shot.png, mcp-before.png, mcp-after.png (outside game + live colour reload + Mac 1k/4k/16k costs + test_sdk_guides.py 13/13 pass at 51f0bd740); wp17.4-timeout.md on the hold-limit stop",
           "verdict": "",
           "review": ""
         },
@@ -1408,7 +1408,7 @@
           "inspect": "Capture the effects scene with T2 engine capture in `realtime` mode at 1920\u00d71080 for at least twenty seconds: rain over the whole view while the camera follows a figure across the level and a gust changes the rain's slant twice; a burst of sparks on each of three hits; and a thing that crosses the view at 60 units a second with a stream behind it. Judge consecutive frames at 1x, and stills of the busiest moments. 1. Seen whole, as a player sees it, would the rain, the sparks and the tail pass in a shipped 2D game, as the rain of Hollow Knight's City of Tears and the dust of Celeste's dash do? 2. The rain fills the view evenly at every moment: no band, no patch that is empty or twice as dense, no repeat the eye can follow, and no edge where it starts as the camera moves. 3. The rain's slant changes smoothly with the gust, and no drop changes direction in mid-fall between two frames. 4. Each burst reads as one event: its sparks spread, slow and fade, and none appears or vanishes at full brightness. 5. The tail is one continuous line of particles behind the mover, with no clump and no gap between consecutive frames. 6. Sparks with a glow brighten what is behind them and never darken it. 7. No particle jumps, flickers or changes size between two consecutive frames.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/inspection-mac.md and capture-effects-522a4c66d5fa/ (960 frames, 22.09s realtime 1920x1080 on Metal)",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/inspection-mac.md and capture-effects-db1d0efc0c04/ (673 pictures, 22.08 s realtime 1920x1080 on Metal under load)",
           "verdict": "",
           "review": ""
         }

@@ -746,3 +746,10 @@
   folder with no lock held. A run reuses the installed tool only at the same revision, and always makes the
   game, its cooked store and its pictures afresh. Engine code is unchanged. Log:
   `.orchestrate/evidence/RENDER-2D/WP17/warm.log`.
+- 2026-12-22 WP17.5 recaptured, and its scene repaired. The earlier inspection passed wrongly: the rain read as snow,
+  started below the view's top edge, and the tail broke into beads. Rain is now slanted streaks born above the view.
+  Only `examples/night-street` changed. Verified: `inspection-mac.md` and a CPU test of even rain.
+  - Proposal for a planner: an effect file has no way to point a particle along its path, so the scene needs five rain
+    files and five turned drawings for one gust. A `facing` field that turns a particle to its velocity would need one.
+  - Seen: `thrum run` writes an asset constant longer than 100 columns on one line and rustfmt splits it, so the
+    catalog then reads as stale (T0612). The scene uses a shorter name.
