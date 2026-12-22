@@ -95,7 +95,29 @@
         "task": "The design review of PLAYTEST at .orchestrate/evidence/PLAYTEST/design-review.md asked for changes, with its 3 Must Fix ",
         "at": "2026-12-20T20:22:16Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "b22174af47bba0a80728da4ac889fb7ea0d26703",
+        "checked": "b22174af47bba0a80728da4ac889fb7ea0d26703",
+        "at": "2026-12-22T11:40:05Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 15837780,
+          "output": 188142,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 15837780,
+          "output": 188142,
+          "turns": 2
+        }
+      }
     },
     "WP3": {
       "definitions": "55d3f1bb846f01a9aa4f78ecbe3ad1a34cd015e9cecfa489174d0a6c3da96be1",

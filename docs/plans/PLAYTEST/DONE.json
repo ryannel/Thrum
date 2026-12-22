@@ -62,7 +62,7 @@
     {
       "id": "WP2",
       "name": "Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "A report an engineer would trust from an A/B test: paired samples, the size of the difference with its uncertainty and the method named, the sample count, and failures shown and not hidden. The designer judges fun. The report never does.",
       "items": [
         {
