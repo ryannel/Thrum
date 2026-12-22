@@ -21,7 +21,10 @@
       "cost_usd": 0.383904,
       "turns": 1
     },
-    "at": "2026-12-20T12:07:37Z"
+    "at": "2026-12-20T12:07:37Z",
+    "items_owed": [
+      "WP52"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4985,6 +4988,15 @@
         "checked": "bd8c32002563ff2ecad499f978bc8be46bfffd35",
         "at": "2026-12-20T20:37:50Z"
       }
+    },
+    "WP52": {
+      "definitions": "62b427d77c04450e90f367864aab83e7424682d9e6e6dcbca27b2a4c143603fb",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan one small work package, ahead of GATE-TIME's parked work, so that tests which start child programs no longer wait o",
+        "at": "2026-12-22T05:03:44Z"
+      }
     }
   },
   "tasks": [
@@ -5190,11 +5202,15 @@
     {
       "task": "Doc-test breaks are reaching main. Twice in two days a work package merged a doc example that fails in the workspace-tests main check's doc tests with Refused T0301: TestScreen::sprite_look (fixed by RENDER-2D WP11) and TestScreen::lights at line 932 of crates/thrum/src/game/screen.rs (99fd123ce; RENDER-2D WP18 fixes it, and its log recommends this change to GATE-TIME). A third break, GAME-SDK WP103's input_trace_rules test, also escaped because the merge ran related tests without the features they need. Plan the smallest change to the merge check's test selection so a merge runs the doc tests, and the feature-gated tests, of what it touched, keeping merges fast per the tiered-test rule (long suites stay on main). Leave your work uncommitted.",
       "at": "2026-12-20T11:48:27Z"
+    },
+    {
+      "task": "Plan one small work package, ahead of GATE-TIME's parked work, so that tests which start child programs no longer wait on macOS's scan of new executables. It is failing merges: on the morning of 22 December the merge checks that began at 04:12 and 04:50 CET each failed on tests stopped at 10 s, and the one at 04:50 took 26 minutes.\n\nMeasured on this Mac on 22 December: macOS scans each new executable file the first time it runs, one at a time for the whole machine. A new two-line script takes about 0.25 s to start alone and about 3.1 to 3.6 s when 12 start at once; its second run takes 0.01 s. A newly compiled binary behaves the same. Started 12 at once, `/bin/sh <new script>` took 0.014 s, a symlink to an already scanned file 0.017 s, a hard link 0.024 s, and a copy of a scanned file 1.7 s. GAME-SDK WP148 found the same cause for thrum-cli's tests and fixed them; its evidence is .orchestrate/evidence/GAME-SDK/WP148/README.md, and its merge is queued.\n\nThe tests that still time out this way and belong to no running builder are in tools/xtask: retrace::tests, since_pass::tests and check_schedule::tests. The scan is my suspected cause for them, not a proven one, so the builder should confirm it before fixing. The work package covers those tests, any other test in the workspace that writes an executable and runs it directly, and a short rule in the thrum-engineering tests guidance so new tests avoid it. Raising time limits or retrying is not a fix. Leave thrum-cli's tests to GAME-SDK WP148 and thrum-lightbake's to LIGHT-BAKING WP1.\n\nKeep it to one work package that a low-effort builder can finish in one session.",
+      "at": "2026-12-22T05:03:44Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-20T11:48:27Z"
+    "host": "antigravity",
+    "at": "2026-12-22T05:03:44Z"
   },
   "design_history": [
     {
