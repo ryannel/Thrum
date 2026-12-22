@@ -33,6 +33,12 @@ impl Layout {
         let grid = &terrain.shelters;
         let start = HOLLOW_START + tiles.levels().len();
         let faces = start + tiles.stores().len();
+        // The two unused channels let the renderer reject neighbours on
+        // another surface without looking up each static cell as well.
+        for (row, patch) in rows[start..faces].iter_mut().zip(&terrain.ground) {
+            row[2] = patch.class as f32;
+            row[3] = patch.bed as f32;
+        }
         // Negative column count distinguishes first-hit stores from the
         // original vertical, class-wide projection.
         rows[0] = [
@@ -176,7 +182,8 @@ impl WetGround {
         let start = HOLLOW_START + self.hollow_count;
         let mut film = false;
         for (row, store) in self.rows[start..].iter_mut().zip(tiles.stores()) {
-            *row = [store.surface as f32, store.fill as f32, 0.0, 0.0];
+            row[0] = store.surface as f32;
+            row[1] = store.fill as f32;
             film |= store.surface > 0.0;
             active |= store.fill > 0.0;
         }

@@ -130,7 +130,30 @@ fn wet_shore_edge(shore: vec4<f32>) -> f32 {
     return shore.x + shore.y;
 }
 
-fn ground_wetness_footprint(point: vec3<f32>, normal: vec3<f32>, footprint: f32) -> GroundWetness {
+// A store describes one ground tile. Reconstruct the finish between tile
+// centres without carrying it across a material seam or a step in the bed.
+// The point query and the amount of water owned by the tile stay exact.
+fn wet_neighbour(row: vec4<f32>, centre: vec4<f32>, reach: f32, weight: f32) -> vec3<f32> {
+    let same = row.z == centre.z && abs(row.w - centre.w) <= reach;
+    return vec3(row.xy, 1.0) * select(0.0, weight, same);
+}
+
+fn wet_finish(centre: vec4<f32>, offset: u32, at: vec2<f32>, size: vec2<f32>, step: f32) -> vec2<f32> {
+    let f = fract(at) - 0.5;
+    let adjacent = clamp(floor(at) + sign(f), vec2(0.0), size - 1.0);
+    let x = vec2<u32>(vec2(floor(at.x), adjacent.x));
+    let z = vec2<u32>(vec2(floor(at.y), adjacent.y)) * u32(size.x) + offset;
+    let a = abs(f);
+    let b = 1.0 - a;
+    let reach = 0.028 + step;
+    let sum = vec3(centre.xy, 1.0) * (b.x * b.y)
+        + wet_neighbour(wet_load(z.x + x.y), centre, reach, a.x * b.y)
+        + wet_neighbour(wet_load(z.y + x.x), centre, reach, b.x * a.y)
+        + wet_neighbour(wet_load(z.y + x.y), centre, reach, a.x * a.y);
+    return sum.xy / sum.z;
+}
+
+fn wet_ground_sample(point: vec3<f32>, normal: vec3<f32>, footprint: f32, shade: bool) -> GroundWetness {
     let header = wet_load(0u);
     let lattice = wet_load(2u);
     var cell = vec4(0.0, -1.0, 0.0, 0.0);
@@ -160,20 +183,32 @@ fn ground_wetness_footprint(point: vec3<f32>, normal: vec3<f32>, footprint: f32)
     let up = clamp(normal.y, -1.0, 1.0);
     let sky = select(0.25 * (1.0 + up), 0.25 + 0.75 * up, up >= 0.0);
     var store = vec2(0.0);
+    var relief_water = 0.0;
     if header.y < 0.0 {
         if ground {
-            store = wet_load(u32(header.x) + tile).xy;
+            let centre = wet_load(u32(header.x) + tile);
+            store = centre.xy;
+            relief_water = store.x;
+            if shade || footprint > 0.0 {
+                let at = (point.xz - lattice.xy) / lattice.z;
+                let size = vec2(lattice.w, wet_load(3u).y);
+                let finish = wet_finish(centre, u32(header.x), at, size, lattice.z);
+                if shade { store.y = finish.y; }
+                relief_water = finish.x;
+            }
         } else {
             store = wet_side(point, normal, header);
+            relief_water = store.x;
         }
     } else {
         store = wet_reach(wet_load(first + 2u), low.xy, wet_exposure(point, header) * sky);
         let slope = length(normal.xz) / max(up, 1e-20);
         let hold = class_data.x * max(0.0, 1.0 - slope / max(class_data.y, 1e-20));
         store.x = select(0.0, max(0.0, store.x - (class_data.x - hold)), up > 0.0);
+        relief_water = store.x;
     }
     let surface = store.x;
-    let share = clamp(surface / max(class_data.x, 1e-20), 0.0, 1.0);
+    let share = clamp(relief_water / max(class_data.x, 1e-20), 0.0, 1.0);
     var cover = share;
     if appearance.z > 0.0 {
         let pattern = wet_pattern(point.xz, u32(appearance.z));
@@ -184,7 +219,7 @@ fn ground_wetness_footprint(point: vec3<f32>, normal: vec3<f32>, footprint: f32)
         let detail = smoothstep(-half_edge, 0.065 + half_edge, share - pattern);
         cover = select(select(0.0, 1.0, share > pattern),
             mix(detail, share, unresolved), footprint > 0.0);
-        cover = select(0.0, cover, surface > 0.0);
+        cover = select(0.0, cover, relief_water > 0.0);
     }
     if appearance.w > class_data.w {
         cover *= 1.0 - smoothstep(class_data.w, appearance.w, point.y);
@@ -218,13 +253,17 @@ fn ground_wetness_footprint(point: vec3<f32>, normal: vec3<f32>, footprint: f32)
     return GroundWetness(max(open.pores, margin), surface, cover, class_index, resolved_film);
 }
 
+fn ground_wetness_footprint(point: vec3<f32>, normal: vec3<f32>, footprint: f32) -> GroundWetness {
+    return wet_ground_sample(point, normal, footprint, false);
+}
+
 fn ground_wetness(point: vec3<f32>, normal: vec3<f32>) -> GroundWetness {
     return ground_wetness_footprint(point, normal, 0.0);
 }
 
 fn wet_material(point: vec3<f32>, normal: vec3<f32>, base: vec3<f32>, roughness: f32,
                 metalness: f32) -> vec4<f32> {
-    let wet = ground_wetness(point, normal);
+    let wet = wet_ground_sample(point, normal, 0.0, true);
     if wet.pores <= 0.0 && (wet.hollows_ground || wet.cover <= 0.0) {
         return vec4(base, roughness);
     }

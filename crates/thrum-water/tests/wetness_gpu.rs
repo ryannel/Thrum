@@ -256,6 +256,7 @@ fn run(opened: &thrum_test_support::Opened) {
         &points,
         &output,
         &expected,
+        None,
         &format!("Flat wrong {slope_wrong}, open wrong {exposure_wrong}"),
     );
     assert!(
@@ -312,6 +313,7 @@ fn compare(
     points: &[[[f32; 4]; 2]],
     output: &[Answer],
     expected: &[thrum_rain_model::Wetness],
+    appearance: Option<&[thrum_rain_model::Wetness]>,
     alternatives: &str,
 ) {
     assert_eq!(output.len(), POINTS);
@@ -330,8 +332,15 @@ fn compare(
                 points[i]
             );
         }
+        let finish = appearance.map_or(cpu, |samples| &samples[i]);
+        if appearance.is_some() {
+            assert!(
+                (f64::from(film[2]) - finish.cover).abs() < FILL_TOLERANCE,
+                "film cover at {i}: {film:?}, expected {finish:?}"
+            );
+        }
         let dark = 0.98 * (1.0 - 0.55) * 0.4 / (1.0 - 0.55 * 0.4);
-        let expected_base = 0.4 + (dark - 0.4) * cpu.pores * 0.7;
+        let expected_base = 0.4 + (dark - 0.4) * finish.pores * 0.7;
         assert!(
             (f64::from(shaded[0]) - expected_base).abs() < FILL_TOLERANCE,
             "forward material at point {i} was {shaded:?}, expected {expected_base}"
@@ -453,16 +462,47 @@ fn wetness_tracks_model_at_scattered_points() {
     slanted_shelter_wetness(&opened);
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "bounded GPU probes use world metres"
-)]
-fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
+// Independent tent weights over nearby tile centres. Both physical
+// readings still have to match the one owning store at every sample.
+fn finish_at(
+    tiles: &thrum_rain_model::RainTiles,
+    at: usize,
+    [x, _, z]: [f64; 3],
+) -> thrum_rain_model::Wetness {
+    let terrain = tiles.terrain();
+    let region = terrain.region;
+    let mut total = 0.0;
+    let mut pores = 0.0;
+    let mut surface = 0.0;
+    let mut cover = 0.0;
+    let centre = region.centre(at);
+    for dz in [-region.spacing, 0.0, region.spacing] {
+        for dx in [-region.spacing, 0.0, region.spacing] {
+            let p = [centre[0] + dx, centre[1] + dz];
+            let Some(i) = region.index(p) else { continue };
+            if terrain.ground[i].class != terrain.ground[at].class {
+                continue;
+            }
+            let wx = (1.0 - (x - p[0]).abs() / region.spacing).max(0.0);
+            let wz = (1.0 - (z - p[1]).abs() / region.spacing).max(0.0);
+            let wet = tiles.wetness(i).expect("neighbour");
+            let w = wx * wz;
+            total += w;
+            pores += w * wet.pores;
+            surface += w * wet.surface;
+            cover += w * wet.cover;
+        }
+    }
+    thrum_rain_model::Wetness {
+        pores: pores / total,
+        surface: surface / total,
+        cover: cover / total,
+    }
+}
+
+fn shelter_field(dt: f64) -> thrum_rain_model::RainTiles {
     use std::sync::Arc;
-    use thrum_rain_model::{
-        Drain, Precipitation, RainField, RainInterval, RainPatch, RainRegion, RainTerrain,
-        RainTiles, ShelterGrid, Wetness,
-    };
+    use thrum_rain_model::{Drain, RainPatch, RainRegion, RainTerrain, RainTiles, ShelterGrid};
     let wall = Shelter {
         name: "wall".into(),
         share: 0.0,
@@ -505,31 +545,47 @@ fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
             };
             RainPatch {
                 normal,
-                class: 0,
+                // Equal physical parameters isolate a material boundary in
+                // the middle of the advancing front.
+                class: usize::from(z > 2.0),
                 bed: 0.0,
                 drain: Drain::Edge,
             }
         })
         .collect();
-    let dt = 1.0 / 20.0;
     let weather = RainRegion {
         spacing: 0.5,
         size: [8; 2],
         ..region
     };
-    let initial = RainTiles::new(
+    RainTiles::new(
         RainTerrain {
             weather,
             region,
             ground,
-            classes: vec![class],
-            shelters: Arc::clone(&grid),
+            classes: vec![class; 2],
+            shelters: grid,
             tree: None,
         },
         None,
         dt,
     )
-    .expect("spatial terrain");
+    .expect("spatial terrain")
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "bounded GPU probes use world metres"
+)]
+fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
+    use thrum_rain_model::{Precipitation, RainField, RainInterval, RainTiles, Wetness};
+    let dt = 1.0 / 20.0;
+    let initial = shelter_field(dt);
+    let terrain = initial.terrain();
+    let region = terrain.region;
+    let weather = terrain.weather;
+    let grid = &terrain.shelters;
+    let class = terrain.classes[0];
     let mut field = WetGround::new_spatial(
         &initial,
         &[gpu_ground::GroundClass {
@@ -539,7 +595,7 @@ fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
             porosity: 0.7,
             film_roughness: 0.1,
             pattern: gpu_ground::ReliefPattern::default(),
-        }],
+        }; 2],
     )
     .expect("wetness projection");
     let mut prepared = PreparedWetness::new(&opened.device, &opened.queue, &field.provider())
@@ -584,6 +640,7 @@ fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
     prepared.upload(&opened.queue);
     let mut points = Vec::new();
     let mut expected = Vec::new();
+    let mut appearance = Vec::new();
     let mut wrong = [0; 2];
     let mut state = 0xffc7_a181_u32;
     let mut unit = || {
@@ -623,6 +680,11 @@ fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
             }
         };
         let cpu = sample(&tiles);
+        appearance.push(if side {
+            cpu
+        } else {
+            finish_at(&tiles, at, point)
+        });
         for (miss, other) in wrong.iter_mut().zip([&vertical, &uniform]) {
             let bad = sample(other);
             *miss += usize::from(
@@ -635,11 +697,20 @@ fn slanted_shelter_wetness(opened: &thrum_test_support::Opened) {
         expected.push(cpu);
     }
     let output = probe(opened, &prepared, &points);
+    let changed = expected
+        .iter()
+        .zip(&appearance)
+        .filter(|(a, b)| (a.pores - b.pores).abs() > FILL_TOLERANCE)
+        .count();
+    assert!(changed > 100, "nearest-tile shading would also pass");
     compare(
         &points,
         &output,
         &expected,
-        &format!("Slanted shelter on Metal. Vertical and uniform misses {wrong:?}"),
+        Some(&appearance),
+        &format!(
+            "Slanted shelter on Metal. Vertical and uniform misses {wrong:?}, nearest shading misses {changed}"
+        ),
     );
     assert!(
         expected
