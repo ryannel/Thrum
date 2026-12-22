@@ -190,7 +190,7 @@
         {
           "verdict": "fail",
           "commit": "a24c3625e5dfe85e3423085fab57411d33e4eb64",
-          "review": ".orchestrate/evidence/LIGHTING/WP2-review.md",
+          "review": ".orchestrate/evidence/LIGHTING/WP2-review-2.md",
           "items": {
             "WP2.1": "pass",
             "WP2.2": "pass",
@@ -224,6 +224,36 @@
             "turns": 1
           },
           "at": "2026-12-22T02:32:16Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a133bd82897d6b90ccf06a6ad4fca5dcdd42fd9a",
+          "review": ".orchestrate/evidence/LIGHTING/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "summary": "WP2 passes. The one defect left from the last review is fixed: a player who walks into the room at noon no longer sees pale squares and a red patch that take seconds to fade, and the wall's pattern is already the settled one when they stop. The steadiness at rest, the dark ceiling corners and the room following the Sun all held through the fix.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 269304,
+            "cached": 7210490,
+            "output": 38309,
+            "cost_usd": 4.362398,
+            "turns": 1
+          },
+          "at": "2026-12-22T05:25:30Z"
         }
       ],
       "authorised": {
@@ -252,6 +282,13 @@
           "output": 3974362,
           "turns": 10
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a133bd82897d6b90ccf06a6ad4fca5dcdd42fd9a",
+        "review": ".orchestrate/evidence/LIGHTING/WP2-review.md",
+        "checked": "49d3c69d47f9036ad67e6c6a63bccb6d24130ef6",
+        "at": "2026-12-22T05:25:30Z"
       }
     },
     "WP3": {
