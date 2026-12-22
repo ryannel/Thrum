@@ -21,7 +21,14 @@
       "output": 1997,
       "turns": 1
     },
-    "at": "2026-12-06T15:31:58Z"
+    "at": "2026-12-06T15:31:58Z",
+    "items_owed": [
+      "WP10",
+      "WP11",
+      "WP12",
+      "WP13",
+      "WP14"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1726,6 +1733,52 @@
         "checked": "054c62cab877e45464cd4661c590b4619f3396bc",
         "at": "2026-12-06T23:53:26Z"
       }
+    },
+    "WP10": {
+      "definitions": "2b65cb5833700cc2fc777089037175337aabec378212081dd77ebf194b3feb3d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the connected weather features the owner has asked for, so that the visual test battery's Codex session can build t",
+        "at": "2026-12-22T12:24:58Z"
+      }
+    },
+    "WP11": {
+      "definitions": "f1eb5aa410b7d4899fd6dc66683e9d91ddef90ed7c552017d33acc22c6c1448c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the connected weather features the owner has asked for, so that the visual test battery's Codex session can build t",
+        "at": "2026-12-22T12:24:58Z"
+      }
+    },
+    "WP12": {
+      "definitions": "6991aadca99f4420372b5970b42759de59247904edf49e01496f1a9b141a12f1",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the connected weather features the owner has asked for, so that the visual test battery's Codex session can build t",
+        "at": "2026-12-22T12:24:58Z"
+      }
+    },
+    "WP13": {
+      "definitions": "75fb954c1e6c1f1b0a55b7d4ddac8263035ca138c5f366cf18aa3cd193e1e3d5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the connected weather features the owner has asked for, so that the visual test battery's Codex session can build t",
+        "at": "2026-12-22T12:24:58Z"
+      }
+    },
+    "WP14": {
+      "definitions": "b1cb608294387622925bc9971a912fc2e8db944e2667fedf7ed08ab25f2d5df7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the connected weather features the owner has asked for, so that the visual test battery's Codex session can build t",
+        "at": "2026-12-22T12:24:58Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1788,11 +1841,15 @@
     {
       "task": "The design review of PUDDLES at .orchestrate/evidence/PUDDLES/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-06T15:30:13Z"
+    },
+    {
+      "task": "Plan the connected weather features the owner has asked for, so that the visual test battery's Codex session can build them. The owner, 22 December 2026: \"the visual test session on Codex ... [is] designing a visual battery of tests that it needs to develop to test the engine. If it finds any missing features it will ask you to plan them ... and then it should work as the builder its self. ... And yes plan the rain work.\"\n\nThe session's request, whole, is at /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/requirements.md. What a player should experience: they walk from shelter through wind-driven rain, follow runoff down a slope and step in a pool. A tree keeps dripping as the shower passes. On a boat, the same rain moves through the wind and hits the deck and the lake. What falls, splashes, darkens a material, soaks in, flows, pools and drains agrees in space and time. Looking back, they see wet footfalls on a receptive surface, and see them change as the surface wets or dries. The same walks are reviewed on Metal and in Chrome WebGPU.\n\nWhat I found in a quick search, for you to check: every PUDDLES work package is Done, and its rain record is uniform over a scene. CLOUDS/DESIGN.md says the storm front supplies no mass to a physical receiver until an exposure provider accepts C09 intervals. PUDDLES/DESIGN.md puts visible runoff, drips and tracks out of its scope; the owner's request now brings them in. ARCHITECTURE.md says rain feeds no lake or river. PARTICLES has nothing built. I found no plan for rain on a moving deck.\n\nDo this:\n1. Check each part of the request against what is built and planned, and reuse what exists. Record the gaps.\n2. Settle which module owns each missing part, or whether a new module should own the connection, and write the design and work packages. The first is the link between weather, exposure and impacts, because everything else reads it. Give full items to the first few; later ones may wait for their inputs.\n3. Order them so each one gives the battery something a player can see, and say which can proceed independently.\n4. Look at how shipped games and engines make rain, wetness, runoff, drips and footprints agree. The owner's bar is the look and speed of a shipped high-end game: plausible over accurate, and proof in proportion to risk. Judge the whole look first, in the game, with an inspection list; no target images. Expensive quality becomes a setting.\n5. Mark every new work package as built by the owner's visual battery Codex session, not by orchestrate's builders, and list their IDs in your summary so I can hold them.\n\nLimits:\n- Don't change C02, C09 or any other shared contract in this plan. If one must change, write the proposed change, who it affects and your recommendation as a decision for the owner, and make only the work packages that need it wait.\n- Owner holds stand. PARTICLES WP1 is on a creative hold: if splashes or drips truly need it, say so as a decision for the owner, and look first for a way that doesn't. The owner's water session holds the open WATERS and RIVERS work packages; leave their items alone and name any dependency.\n- Leave every work package now in progress, and its items, as it is.\n\nThe session has since recorded two draft moving pilots on Metal. Its notes are at /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/rain-evidence.md, beside yard-pilot.mp4 (the built authored rain: ruts fill and paving pools form, in clear air) and launch-pilot.mp4 (two boats under the moving front, with no visible wetting on deck in the first 6 s and no drops seen reaching the lake). Watch both and judge them yourself. They show where the gaps are; they are not targets.",
+      "at": "2026-12-22T12:24:58Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-06T15:30:13Z"
+    "host": "antigravity",
+    "at": "2026-12-22T12:24:58Z"
   },
   "design_history": [
     {
