@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "700ef0ce196d2ccfce3dd6a60a5508480e3a0291",
-          "review": ".orchestrate/evidence/LIGHT-BAKING/WP1-review.md",
+          "review": ".orchestrate/evidence/LIGHT-BAKING/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "pass",
@@ -67,6 +67,30 @@
             "turns": 1
           },
           "at": "2026-12-22T08:08:15Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "502354467790e5eb1b6f17079dc4fcb13a5a2e4c",
+          "review": ".orchestrate/evidence/LIGHT-BAKING/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass"
+          },
+          "summary": "WP1 passes across `WP1.1`, `WP1.2` and `WP1.3`. The detached low-priority `thrum-lightbake-worker supervise` runner added in `b5c476ad7c69` resolves all three Must Fix findings from the previous review\u2014promoting queued `Pending` jobs once the active job ends, reaping and persisting exact crash and `SIGKILL` exit outcomes (`ExitOutcome::Code` / `ExitOutcome::Signal`) atomically to `status.json`, and escalating `cancel` to `SIGKILL` off the foreground path even after an out-of-process caller exits. No workspace crate links `thrum-lightbake`, and ordinary cooking, headless game asset reload, offscreen T2 capture and requester exit all complete without waiting while a bake worker is `SIGSTOP`ped, `SIGKILL`ed or out of scratch.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 15408340,
+            "output": 99739,
+            "turns": 1
+          },
+          "at": "2026-12-22T10:55:43Z"
         }
       ],
       "authorised": {
@@ -96,6 +120,13 @@
           "output": 1071588,
           "turns": 11
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "502354467790e5eb1b6f17079dc4fcb13a5a2e4c",
+        "review": ".orchestrate/evidence/LIGHT-BAKING/WP1-review.md",
+        "checked": "b5c476ad7c6982df942c7266be117866581c94d0",
+        "at": "2026-12-22T10:55:43Z"
       }
     },
     "WP2": {

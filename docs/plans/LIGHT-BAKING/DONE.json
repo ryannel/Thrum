@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CONTENT-LOOP:WP12"
       ],
@@ -28,7 +28,7 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP1/wp1-1-job-tests.txt",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/LIGHT-BAKING/WP1-review.md"
         },
         {
@@ -55,24 +55,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Pending queue job never starts after running job ends",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "Crashed worker exit status is lost and status.json stays Running",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "Out-of-process cancel loses SIGKILL escalation when caller exits",
-          "item": "WP1.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
