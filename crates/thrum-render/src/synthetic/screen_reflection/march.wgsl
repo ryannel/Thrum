@@ -79,8 +79,8 @@ fn reflection_sample_colour(
     pixel_position: vec2<f32>,
 ) -> vec4<f32> {
     let last = vec2<i32>(reflection_frame.extent_phase_valid.xy) - vec2<i32>(1);
-    let beside = max(reflection_frame.params.z, 0.1 * hit_view_depth);
     var sum = vec3<f32>(0.0);
+    var total = 0.0;
     var surface = 0.0;
     var sky = 0.0;
     let gather = blur_px > 0.75;
@@ -88,6 +88,8 @@ fn reflection_sample_colour(
     // A ray that slipped in behind an edge shows that object's own colour, as a filter
     // between two pixels does. Only a lobe that met a front reaches what lies beyond it.
     let one_surface = entered_behind || !gather;
+    let beside = select(max(reflection_frame.params.z, 0.1 * hit_view_depth),
+        0.05 + 0.01 * hit_view_depth, !gather);
     let corner = hit_px - 0.5;
     let base = floor(corner);
     let part = corner - base;
@@ -111,7 +113,11 @@ fn reflection_sample_colour(
         if tap.a <= 0.0 {
             sky += select(weight, 0.0, one_surface);
         } else if away >= -beside && (away <= beside || !one_surface) {
-            sum += weight * max(tap.rgb, vec3<f32>(0.0));
+            // Stored colour is already exposed: one glint must not outweigh its whole lobe.
+            let colour = max(tap.rgb, vec3<f32>(0.0));
+            let calm = weight / select(1.0, 1.0 + max(colour.r, max(colour.g, colour.b)), gather);
+            sum += calm * colour;
+            total += calm;
             surface += weight;
         }
     }
@@ -123,7 +129,7 @@ fn reflection_sample_colour(
     }
     // Half a lobe on the sky is the silhouette itself, where a miss begins.
     let cover = clamp(2.0 * surface / (surface + sky) - 1.0, 0.0, 1.0);
-    return vec4<f32>(sum / surface, cover);
+    return vec4<f32>(sum / total, cover);
 }
 
 fn screen_reflection(
