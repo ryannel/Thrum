@@ -66,26 +66,40 @@ for the external retest. Keep private inputs and receipts out of qualification a
 ## WP5 Rigid material hooks scroll with world time: done
 [review](../../../.orchestrate/evidence/COOKED-DRAW/WP5-review.md)
 
-## WP9 The water example's floats draw again after a cooked island
+## WP9 The water example's floats draw again after a cooked island: done
+[review](../../../.orchestrate/evidence/COOKED-DRAW/WP9-review.md)
 
-Take this first: main's hourly `gpu-tests` check fails until it lands, and it waits on no
-other work package. WP5 changed the group a rigid cooked draw leaves at index 2, and the
-water example's float pipeline inherits that group.
-[Cause, what must hold and its cost](DESIGN.md#group-2-after-a-cooked-draw-wp9)
+## WP13 The hooked material compile test finishes well within the merge processor-time bound
 
-- **Reproduce first** with WP9.1's check; the validation error names the pipeline and the
-  missing binding 12.
-- **Change `crates/thrum-asset-gpu` only.** `examples/water` and `crates/thrum-water` are the
-  owner's. If the two cases cannot pass without editing them or `crates/thrum-render`, end
-  `BLOCKED` naming what stands in the way.
-- **WP5's proofs are rerun, not rebuilt.** WP9.2 to WP9.4 are WP5's commands; leave
-  `scripts/cooked_material_time.py` and `examples/cooked-scroll` as they are unless one fails
-  for a reason the fix caused.
+Take this first, ahead of WP6; it waits on no other work package. WP5's
+`material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant`
+uses 13.6 s of processor time across its worker threads when `./dev check` retries it serially
+against the 10 s single-thread bound, refusing merges whenever a busy Mac sends it to retry.
+[Cause, measurement and what must hold](DESIGN.md#hooked-variant-compile-check-in-the-merge-tier-wp13)
+
+- **Measure before choosing a fix** on the workspace test binary `./dev check` builds: record
+  where wall and user-plus-system processor time go (`thrum_render::composed_sources()`, string
+  assembly, `naga` parsing and validation, and worker threads) and how many hook-bearing
+  composed scene sources reach the compiler as distinct text or seam structure for what the test
+  proves. Keep the before/after breakdown in `.orchestrate/evidence/COOKED-DRAW/WP13/`.
+- **Keep full protection on one thread.** Run single-threaded (no undeclared worker pool), keep
+  the live rustdoc `cooked_simulation_seconds()` example and the three-argument
+  `CookedSurfacePoint` legacy hook `naga`-validated across every hooked variant, and verify
+  every hook-bearing composed scene source through the reduction rather than sampling a fixed
+  subset.
+- **Change `crates/thrum-asset-gpu` only** (plus `scripts/cooked_material_time.py` if helpful).
+  Leave `crates/thrum-render` (`TEST-SUPPORT` owns `wgsl_records` and
+  `wgsl_single_declaration`), `.config/nextest.toml` and `.config/long-tests.txt` untouched.
 
 ## WP6 Solid and cutout plants share the rigid material clock
 
-Follow WP5 and VEGETATION WP12 in the same priority group. Extend the
+Follow WP13 and VEGETATION WP12 in the same priority group. Extend the
 [submitted scroll proof](DESIGN.md#submitted-scroll-proof) to the batch variants.
+If WP6 extends `material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant`
+(and the unhooked clock check) to `combine_foliage` main and secondary variants, validate them
+over WP13's reduced scene-seam representatives rather than per composed scene string so the test
+stays single-threaded and at or below WP13's 3.0 s processor-time bound
+([merge-tier compile check](DESIGN.md#hooked-variant-compile-check-in-the-merge-tier-wp13)).
 Keep private inputs out of fixtures, qualification, evidence and Git.
 
 ## WP4 A shader samples the layers of the surface being drawn

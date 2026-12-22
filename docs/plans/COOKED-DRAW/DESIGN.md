@@ -595,6 +595,62 @@ The two water cases are the guard. They run in the hourly `gpu-tests` main check
 runs them by name. Whether the seam should promise group 2, or the water example should bind
 its own, is for their owners; this design assumes neither.
 
+### Hooked-variant compile check in the merge tier (WP13)
+
+WP5 added `material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant`
+in `crates/thrum-asset-gpu`. In `./dev check`, any test still running at 10 s of wall time on
+the parallel pass is stopped and retried once, alone (`merge-rerun`), with a 30 s wall limit and
+a 10 s user-plus-system processor-time bound per declared thread (`1` by default in
+`.config/nextest.toml`, with `RAYON_NUM_THREADS=1`). At 536 distinct scene strings from
+`thrum_render::composed_sources()`, the test parses and validates `536 × 2 (detail) × 2
+(documented scroll and legacy hook) = 2,144` full WGSL modules through `naga` across
+`std::thread::available_parallelism()` worker threads. Spawning every core hides >10 s of CPU
+work under ~2–6 s of wall time when the Mac is quiet, so the parallel pass can wave it through;
+whenever builder load pushes the parallel pass past 10 s of wall time, the serial retry sums
+processor time across all worker threads (5.8 s wall time and 13.6 s processor time on
+22 December 2026 at 07:00 CET; also failed at 05:58 CET) and refuses the merge regardless of
+which branch is merging. Because `composed_sources()` grows multiplicatively as renderer
+features land, an O(scenes) `naga` loop only worsens.
+
+- **Measure before choosing the fix.** On the workspace test binary `./dev check` builds,
+  measure wall and user-plus-system processor time (both as written and single-threaded with
+  `RAYON_NUM_THREADS=1`), breaking down where the time goes (`thrum_render::composed_sources()`
+  generation and deduplication, cooked/hooked string assembly, `naga` parsing, `naga`
+  validation, and worker-thread overhead) and counting how many hook-bearing composed scene
+  sources exist versus how many reach the compiler as distinct text or distinct seam structure
+  for what this test proves. Retain the before/after breakdown in
+  `.orchestrate/evidence/COOKED-DRAW/WP13/`.
+- **What stays protected.** Keep both hooks as written: the live `cooked_simulation_seconds()`
+  WGSL example extracted from `material.rs` module docs, and the legacy `cooked_surface` hook
+  using the three-argument `CookedSurfacePoint(uv, world, normal)` constructor and omitting
+  newer `CookedSurface` fields. Prove through `naga` parsing and validation that both compile
+  across every hooked variant (`combine` for primary forward and secondary views, `detail` off
+  and on, and both `cooked_vertex_source` branches). Account for every hook-bearing composed
+  scene source (`SecondaryScene` and every primary `Scene*` forward source carrying
+  `material_hook_point`), never an unverified sample such as the first few scenes: any reduction
+  before `naga` validation must check every hook-bearing composed scene source for a single
+  `material_hook_point`, a single `@group(2) @binding(12)` in its hooked output and absence of
+  colliding declarations, and map every source onto a `naga`-validated equivalence class so a
+  fault in any one composed scene variant still fails the test. Keep
+  `the_unhooked_source_never_declares_or_reads_the_clock` and `draw::clock_tests::*` intact.
+- **Single-thread merge budget and boundaries.** Run single-threaded (matching `./dev check`'s
+  default 1-thread weight, with no undeclared worker pool) and finish in at most **3.0 s** of
+  user-plus-system processor time in the workspace test binary `./dev check` runs—under a third
+  of the 10 s merge-retry bound, leaving room for concurrent builder cache load and WP6. Keep
+  the test an un-ignored `cpu` `workspace` case in `.config/device-tests.tsv`. Add no exemption,
+  timeout override or thread weight in `.config/nextest.toml`, and move nothing to
+  `.config/long-tests.txt`. Leave `crates/thrum-render` (including `composed_sources()`,
+  `wgsl_records` and `wgsl_single_declaration`, which `TEST-SUPPORT` owns) untouched; confine
+  code changes to `crates/thrum-asset-gpu` (and `scripts/cooked_material_time.py` if extended).
+- **How WP6 stays within the budget.** Hooked solid and cutout `FoliageBatch` forward draws
+  compile through `combine_foliage(scene, hook)` (one WGSL module for main and one per secondary
+  view, shared by solid and cutout via `scene_alpha_cutoff`, with no `cooked_detail_*` variant).
+  If WP6 adds foliage hooked variants to
+  `the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant` (and unhooked
+  foliage to the unhooked clock check), it validates `combine_foliage` over WP13's reduced
+  scene-seam representatives rather than per composed scene string, keeping the single-thread
+  processor time of the test at or below the same 3.0 s bound.
+
 ## Off-camera static meshes and single-level surfaces (WP8)
 
 An ordinary static `MeshPlacement` outside the camera frustum, or a surface with a single

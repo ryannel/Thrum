@@ -438,6 +438,36 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP13",
+      "name": "The hooked material compile test finishes well within the merge processor-time bound",
+      "status": "not_started",
+      "quality_bar": "Single-threaded execution at or below 3.0 s of user-plus-system processor time in the workspace test binary ./dev check runs (under a third of the 10 s merge-retry bound, leaving room for WP6), with the documented scroll and legacy three-argument hook still naga-validated across every hooked variant and every hook-bearing composed scene source accounted for.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "Before choosing the fix, measure on the workspace test binary where wall and user-plus-system processor time go in material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant (composed scene generation, cooked/hooked text assembly, naga parsing and validation, and worker threads) and how many hook-bearing composed scene sources reach the compiler as distinct text or seam structure for what the test proves. With the fix applied in thrum-asset-gpu alone, the test stays an un-ignored workspace CPU merge test with no Nextest exemption, timeout override or raised thread weight and no undeclared worker pool: run single-threaded (RAYON_NUM_THREADS=1, THRUM_FORBID_GPU=1), it finishes in at most 3.0 s of user-plus-system processor time while still extracting the live cooked_simulation_seconds() example from material.rs rustdoc, validating both that example and the three-argument CookedSurfacePoint legacy hook through naga across every hooked variant (primary and secondary views, detail off and on, and both cooked_vertex_source branches), checking every hook-bearing composed scene source for a single material hook point, a single @group(2) @binding(12) in hooked output and mapping onto a validated variant, and keeping the unhooked-source and draw::clock_tests assertions green. Guard: material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant in ./dev check. Record: before/after timing and distinct-variant breakdown in .orchestrate/evidence/COOKED-DRAW/WP13/.",
+          "check": "./dev build-cache && PATH=\"$(dirname \"$(rustup which --toolchain stable rustc)\"):$PATH\" RUSTC_WRAPPER= python3 scripts/cooked_material_time.py cpu && python3 -c 'import json, os, resource, subprocess, time; from pathlib import Path\ncase = \"material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant\"\nfor p in (\".config/nextest.toml\", \".config/long-tests.txt\"):\n    t = Path(p).read_text(); assert \"clock_tests\" not in t and case not in t, p\nrows = [r for r in Path(\".config/device-tests.tsv\").read_text().splitlines() if f\"\\t{case}\\t\" in r]\nassert len(rows) == 1 and \"\\tcpu\\t\" in rows[0] and \"workspace\" in rows[0], rows\nenv = dict(os.environ, RUSTC_WRAPPER=os.environ.get(\"RUSTC_WRAPPER\", \"\"), RAYON_NUM_THREADS=\"1\", THRUM_FORBID_GPU=\"1\")\nout = subprocess.check_output([\"rustup\", \"run\", \"stable\", \"cargo\", \"nextest\", \"list\", \"--locked\", \"--offline\", \"-p\", \"thrum-asset-gpu\", \"--lib\", \"--message-format\", \"json\", \"--list-type\", \"binaries-only\"], text=True, env=env)\nexe = json.loads(out)[\"rust-binaries\"][\"thrum-asset-gpu\"][\"binary-path\"]\nr0, t0 = resource.getrusage(resource.RUSAGE_CHILDREN), time.monotonic()\nsubprocess.run([exe, \"--exact\", case, \"--nocapture\"], check=True, env=env)\nr1, wall = resource.getrusage(resource.RUSAGE_CHILDREN), time.monotonic() - t0\ncpu = (r1.ru_utime - r0.ru_utime) + (r1.ru_stime - r0.ru_stime)\nprint(f\"{case}: wall={wall:.3f}s processor={cpu:.3f}s (bound 3.000s)\")\nassert cpu <= 3.0, f\"processor time {cpu:.3f}s > 3.0s\"'",
+          "reads": [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".config/nextest.toml",
+            ".config/long-tests.txt",
+            ".config/device-tests.tsv",
+            "crates/thrum-asset/",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/",
+            "scripts/cooked_material_time.py"
+          ],
+          "ask": "1. Does the WP13 evidence record the pre-fix breakdown of wall and processor time and the distinct compiler-relevant input count before choosing the reduction? 2. Does the test run single-threaded with no .config/nextest.toml, .config/long-tests.txt or crates/thrum-render edits, still pull the live cooked_simulation_seconds() example from material.rs rustdoc alongside the three-argument CookedSurfacePoint legacy hook, and verify every hook-bearing composed scene source (primary and secondary, detail off and on, mapped and traced VertexOutput) through a sound equivalence mapping rather than sampling an unverified subset of scenes?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "Solid and cutout plants share the rigid material clock",
       "status": "not_started",
