@@ -180,6 +180,10 @@
 
 [Design](DESIGN.md#what-thrum-can-cook-and-inspect-wp120)
 
+## WP148 Unconfirmed-reload hang fixed
+
+[Design](DESIGN.md#the-unconfirmed-reload-hang-wp148)
+
 ## WP106 Screen numbers and colours
 
 ## WP99 A 2D camera keeps to its level

@@ -2560,6 +2560,25 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP148",
+      "name": "Starting and reloading a game after an unconfirmed load never hangs in the product or in its test harness, and a deterministic test reproduces the event order that hung",
+      "status": "not_started",
+      "quality_bar": "Cargo and Nextest's own process tests: every wait has a cause or a clean exit, a peer or subprocess failure fails promptly instead of hanging, and a race once seen on main is reproduced deterministically on every run without sleeping for luck, raising a timeout or retrying.",
+      "items": [
+        {
+          "id": "WP148.1",
+          "statement": "With no device, in `thrum-cli`'s change-and-see path and its CPU test suite. (1) The work package's evidence establishes from the `workspace-tests` failure logs (`fcf334e3d`, `dc8b7adfd`, `df8b17c77` and `2978451d7`) and the source whether the wait that never ends behind `change_and_see::an_unconfirmed_load_cannot_make_a_revert_look_fresh` is in the change-and-see path a game maker or agent runs (`thrum run` or `thrum mcp` startup, cook watcher, dev link or reload), in the test's stand-in host, compiler and peer, or in both, naming the exact order of events that blocks past 30 s on a quiet Mac. (2) Where the product can enter that wait, the fix is in the product; where only the stand-in can enter it, the fix is in the stand-in and the evidence points to the product code that prevents the same wait in real use. No time limit is raised and no retry is added to hide the wait. (3) A deterministic test under `change_and_see::hang` forces that exact order of events on every run without sleeping for a race to happen by chance, fails or hangs with the fix reverted, and finishes within the merge tier's 10 s bound with the fix in place. (4) `change_and_see::an_unconfirmed_load_cannot_make_a_revert_look_fresh` keeps every assertion of the unconfirmed load, the compiler error and the revert to the initial bytes, and every `change_and_see` and `thrum-cli` library test passes. Guard: CPU tests of `thrum-cli`.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^change_and_see::hang/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^change_and_see::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --lib",
+          "ask": "Read the work package's diagnosis in `.orchestrate/evidence/GAME-SDK/WP148/` and the diff in `tools/thrum-cli` (and `crates/thrum` if touched). 1. Does the diagnosis establish from the logs and code whether the unending wait is in the change-and-see path a game maker uses, in the test's stand-in host/compiler/peer, or in both, explaining both why `host-address` was not observed within 8 s on a quiet Mac and why the run then stayed blocked past 30 s? 2. If the product path can hang or wait indefinitely on a failed peer or subprocess, does the fix repair the product rather than only the fixture; and if only the stand-in can hang, does the diagnosis cite the exact product mechanism that prevents it in real use? 3. Does the new `change_and_see::hang` test deterministically force that order of events on every run (verified failing/hanging before the fix), without fixing the issue by raising a timeout, adding a retry or weakening `an_unconfirmed_load_cannot_make_a_revert_look_fresh`? Every answer must be yes.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP106",
       "name": "A frame function draws with a rule's numbers, and a colour is written as an art tool gives it",
       "status": "not_started",
