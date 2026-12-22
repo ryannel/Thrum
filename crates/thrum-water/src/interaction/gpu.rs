@@ -323,6 +323,14 @@ impl Interaction {
         })
     }
 
+    pub(crate) fn lens_source(enabled: bool) -> &'static str {
+        if enabled {
+            include_str!("lens.wgsl")
+        } else {
+            "fn wake_lens_bias(_point: vec2f, _radius: f32) -> f32 { return 0.0; }"
+        }
+    }
+
     pub(crate) fn history_source(enabled: bool) -> &'static str {
         if enabled {
             include_str!("history.wgsl")

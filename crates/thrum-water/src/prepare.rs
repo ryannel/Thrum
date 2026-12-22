@@ -1946,7 +1946,9 @@ fn shader_source(
             )
         },
         concat!(include_str!("field.wgsl"), include_str!("surface/footprint.wgsl")),
-        Interaction::sample_source(3, 7, 8, wake) + Interaction::history_source(wake && track_history),
+        Interaction::sample_source(3, 7, 8, wake)
+            + Interaction::history_source(wake && track_history)
+            + if has_rivers { Interaction::lens_source(wake) } else { "" },
         crate::flow::carriage_source(flow).into_owned()
             + include_str!("surface/field_math.wgsl")
             + &if waves {

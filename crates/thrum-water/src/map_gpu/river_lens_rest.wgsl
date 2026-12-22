@@ -1,6 +1,7 @@
     // The lens is narrower than one inland cell. Concentrate existing
     // nodes there before sampling waves, sharing this lattice with the
     // underwater cut. A surf cache already owns its rest positions.
+    var lens_near = 0.0;
     if RIVER_LENS && !sea && !SURF_CACHE_ENABLED && water.long_covariance[1].w >= 0.0 {
         let eye = view.camera_xyz_time.xyz;
         let plane = river_near_plane();
@@ -18,6 +19,7 @@
             let cells = length(offset) / vertex.z;
             let above = abs(row.level + swell.y - eye.y);
             let scale = clamp(near / ((limit - 1.0) * vertex.z), 0.02, 1.0);
+            lens_near = near;
             // Round the corner of min(cells, limit) over one cell
             // either side. The radial map stays increasing and never
             // pulls a vertex farther than the CPU's support allowance.

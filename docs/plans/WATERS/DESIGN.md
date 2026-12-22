@@ -3105,6 +3105,11 @@ underwater shading. Lens history also depends on the last accepted submission.
   both readers concentrate the same lattice around the rest place that will reach the centre of the
   near plane. They estimate it from the swell and the carried waves, then displace the new nodes as
   usual. Admission, tile bounds and chart compaction allow for the shift of up to four cells.
+  At these nodes a single interaction cell can span the view. For the sheet and cut alike, average
+  the displayed bilinear wake over two focused spacings either side of the node, at most half a
+  wake cell each way. Where a grid line crosses that footprint the average rounds off the sudden
+  change of slope. Planar stretches keep their exact height. The correction fades out between
+  1.35 and 2.5 near-plane distances from the eye. The simulation and point queries are unchanged.
   The meniscus shares one grazing reflection across the wet and dry edges.
 - **Admission.** The current lens cut and underwater composition run unless the CPU can place the whole
   lens above a height that no surface shown over its footprint can pass.

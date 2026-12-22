@@ -21,6 +21,11 @@ fn interaction_records_match_the_shader_layout() {
     validate(&ladder);
     records::named("current ladder", &ladder, &[record!(CellCarriage, weights)]);
     validate(&sample);
+    for enabled in [false, true] {
+        validate(
+            &(Interaction::sample_source(0, 0, 1, enabled) + Interaction::lens_source(enabled)),
+        );
+    }
     records::named(
         "interaction step",
         &step,
