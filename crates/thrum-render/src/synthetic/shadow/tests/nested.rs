@@ -213,6 +213,59 @@ fn sun_cascades_gpu_far_penumbra_and_near_contact_use_different_maps() {
     assert!((visibility[17] - control[0]).abs() <= 0.05);
 
     solid_wall_across_search_split(&device, &queue);
+    contact_beside_distant_penumbra(&device, &queue);
+}
+
+fn contact_beside_distant_penumbra(device: &wgpu::Device, queue: &wgpu::Queue) {
+    let mut scene = scene(2);
+    let (y, z) = 23.0_f32.to_radians().sin_cos();
+    let sun = Vec3::new(0.0, y, z);
+    let fit = FitInputs::new(&scene.view, (&[], None), sun)
+        .unwrap()
+        .fit(None)
+        .unwrap();
+    let texel = fit.samples.cascade_metrics[0][1];
+    let split = 8.0 * texel / SUN_ANGULAR_RADIUS.tan();
+    // At 1.5 times the split the solar disc spans twelve texels either
+    // side of its centre. The left panel intercepts part of that disc.
+    scene.instances[0] = box_at(
+        0,
+        1.5 * split * sun - (0.25 + 4.0 * texel) * Vec3::X,
+        Vec3::new(0.5, 0.5, 0.1),
+    );
+    // A close post on the right is at least three texels off the sight
+    // line, where the disc reaches less than one. Its contact shadow is
+    // visible under the post, but must not darken the distant penumbra.
+    let post = box_at(
+        1,
+        0.06 * split * sun + (0.25 + 4.0 * texel) * Vec3::X,
+        Vec3::new(0.5, 0.04 * split, 0.02 * split),
+    );
+    // At the last receiver all eight local texels are under the far
+    // panel, but some of the twelve-texel disc still sees the Sun.
+    let points = [-1.0, 0.0, 1.0, 8.0, -12.5].map(|x| Vec3::X * (texel * x));
+    for wide in [false, true] {
+        let pipeline = observer::mapped_sun_pipeline(device, &visibility_observer(&points), wide);
+        scene.instances[1].deactivate();
+        let control = observe_using(device, queue, &scene, sun, &pipeline, 5);
+        scene.instances[1] = post;
+        let with_post = observe_using(device, queue, &scene, sun, &pipeline, 5);
+        assert!(
+            control[4] > 0.01 && control[4] < 0.3,
+            "distant shadow edge {control:?}"
+        );
+        assert!((0.3..0.95).contains(&control[1]), "penumbra {control:?}");
+        assert!(
+            control[3] > 0.9 && with_post[3] < 0.05,
+            "contact {control:?} {with_post:?}"
+        );
+        for i in 0..3 {
+            assert!(
+                (control[i] - with_post[i]).abs() < 0.005,
+                "contact spread into the penumbra, wide={wide}: {control:?} vs {with_post:?}"
+            );
+        }
+    }
 }
 
 fn solid_wall_across_search_split(device: &wgpu::Device, queue: &wgpu::Queue) {

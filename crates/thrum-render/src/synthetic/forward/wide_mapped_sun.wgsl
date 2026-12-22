@@ -62,16 +62,16 @@ fn distant_visibility(layer: u32, receiver: CascadeReceiver, size: f32, support:
 }
 
 fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceiver, size: f32,
-    lower: f32, upper: f32, remote_gap: f32, fine_centre_gap: f32) -> f32 {
-    let fine_hit = fine_centre_gap > lower && fine_centre_gap <= upper;
-    let nearest = min(remote_gap, select(NO_BLOCKER, fine_centre_gap, fine_hit));
+    lower: f32, upper: f32, remote_gap: f32, fine: BlockerSearch) -> f32 {
+    let fine_hit = fine.centre_gap > lower && fine.centre_gap <= upper;
+    let nearest = min(remote_gap, select(NO_BLOCKER, fine.centre_gap, fine_hit));
     if nearest == NO_BLOCKER { return 1.0; }
     let world_radius = nearest * SUN_TAN_RADIUS;
     let filter_layer = penumbra_layer(index, world_radius);
     let filtered = cascade_receiver(filter_layer, receiver, size);
     let radius = clamp(world_radius / filtered.texel_metres, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
     let visibility = filtered_shadow(filter_layer, filtered, size, radius,
-        far_filter_start(lower, nearest), upper);
+        far_filter_start(lower, nearest, fine), upper);
     if remote_gap == NO_BLOCKER && fine_hit && visibility >= 1.0 {
         // A small caster omitted from the broader search keeps its soft core
         // where the fine map saw it in the receiver's own texel.
@@ -89,9 +89,9 @@ fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceive
             // cascade's eight-texel reach, split the search and comparisons.
             let distant_split = SUN_SEARCH_TEXELS * remote.texel_metres / SUN_TAN_RADIUS;
             let middle_hit = nearest_blocker(search_layer, remote, size, SUN_SEARCH_TEXELS,
-                split, distant_split).x;
+                split, distant_split).nearest;
             let middle = remote_visibility(index, receiver, local, size, split, distant_split,
-                middle_hit, near.y);
+                middle_hit, near);
             var banded = min(near_filtered, middle);
             if banded > 0.0 {
                 banded = min(banded, distant_visibility(search_layer, remote, size, search_radius, distant_split));
@@ -100,12 +100,12 @@ fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceive
             if wide_mix >= 1.0 { return banded; }
             // Both the geometry bound and the raster guard can end the wide
             // path. Fade to the standard comparison as its footprint takes over.
-            let ordinary = nearest_blocker(search_layer, remote, size, SUN_SEARCH_TEXELS, split, NO_BLOCKER).x;
+            let ordinary = nearest_blocker(search_layer, remote, size, SUN_SEARCH_TEXELS, split, NO_BLOCKER).nearest;
             let standard = min(near_filtered, remote_visibility(index, receiver, local, size,
-                split, NO_BLOCKER, ordinary, near.y));
+                split, NO_BLOCKER, ordinary, near));
             return mix(standard, banded, wide_mix);
         }
     }
     let far = nearest_blocker(search_layer, remote, size,
         min(SUN_SEARCH_TEXELS, gap_bound * SUN_TAN_RADIUS / remote.texel_metres), split, NO_BLOCKER);
-    return min(near_filtered, remote_visibility(index, receiver, local, size, split, NO_BLOCKER, far.x, near.y));
+    return min(near_filtered, remote_visibility(index, receiver, local, size, split, NO_BLOCKER, far.nearest, near));

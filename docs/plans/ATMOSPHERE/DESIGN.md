@@ -2073,9 +2073,12 @@ the largest ball that fits inside its mesh, times the instance's smallest axis s
      The nearest far blocker found sets the cascade the far part is filtered in: the one where its penumbra is
      four to eight texels in radius. A tilted wall or overlapping door jamb and porch roof can straddle
      the split inside one footprint. Cutting the shadow in two there lets both filters see the Sun through
-     solid masonry. Keep the searches separate but share comparisons across the two adjoining scales.
-     A near hit admits blockers out to twice the split. A far hit within that distance also counts nearer
-     blockers in its footprint. More distant filters still exclude contact shadows. This adds no samples.
+     solid masonry. Keep the searches separate. Share comparisons only when all nine fine search rays
+     find blockers within twice the split. Then a near hit admits blockers out to that distance. A far
+     hit inside that distance also counts nearer blockers whose penumbra exceeds the minimum filter
+     radius in the adjacent map (twice the texel pitch). This stops a close post beside a distant
+     penumbra from casting a broad shadow onto open ground. A distant edge still takes its width from
+     the far hit, even when it covers the entire fine search. This adds no samples.
    - The receiver's answer is the darker of the two parts. Where the receiver's own cascade already spans the
      widest penumbra, there is one part and one read. Overlapping coverages are never summed.
 

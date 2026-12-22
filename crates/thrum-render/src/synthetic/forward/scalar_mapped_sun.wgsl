@@ -11,21 +11,6 @@ fn caster_gap(index: u32, receiver: CascadeReceiver, texel: vec2<i32>, size: f32
     return gap / receiver.metres_to_depth;
 }
 
-fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
-    upper: f32) -> vec2<f32> {
-    var nearest = NO_BLOCKER;
-    var centre_gap = 0.0;
-    for (var tap = 0u; tap < 9u; tap++) {
-        let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
-        let pixel = receiver.uv * size + offset * radius;
-        if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) { continue; }
-        let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
-        if tap == 0u { centre_gap = gap; }
-        if gap > lower && gap <= upper { nearest = min(nearest, gap); }
-    }
-    return vec2(nearest, centre_gap);
-}
-
 // For the minimum footprint each map texel is integrated once. Fractional
 // footprint coverage keeps the ramp continuous across the snapped raster.
 fn contact_filter(layer: u32, receiver: CascadeReceiver, size: f32, lower: f32, upper: f32,

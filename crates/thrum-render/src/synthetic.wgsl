@@ -300,21 +300,6 @@ fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f3
     return select(vec4(0.0), vec4(1.0), lit);
 }
 
-fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
-    upper: f32) -> vec2<f32> {
-    var nearest = NO_BLOCKER;
-    var centre_gap = 0.0;
-    for (var tap = 0u; tap < 9u; tap++) {
-        let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
-        let pixel = receiver.uv * size + offset * radius;
-        if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) { continue; }
-        let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
-        if tap == 0u { centre_gap = gap; }
-        if gap > lower && gap <= upper { nearest = min(nearest, gap); }
-    }
-    return vec2(nearest, centre_gap);
-}
-
 // For the minimum footprint each map texel is integrated once. Fractional
 // footprint coverage keeps the ramp continuous across the snapped raster.
 fn contact_filter(layer: u32, receiver: CascadeReceiver, size: f32, lower: f32, upper: f32,
@@ -388,6 +373,34 @@ fn filtered_shadow(index: u32, receiver: CascadeReceiver, size: f32, radius: f32
     return visible * 0.25;
 }
 
+struct BlockerSearch {
+    nearest: f32,
+    centre_gap: f32,
+    covered: bool,
+};
+
+// The scalar and gather filters share one search. The fine map can
+// join the two adjacent depth ranges only if all nine rays are blocked.
+fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
+    upper: f32) -> BlockerSearch {
+    var nearest = NO_BLOCKER;
+    var centre_gap = 0.0;
+    var covered = true;
+    for (var tap = 0u; tap < 9u; tap++) {
+        let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
+        let pixel = receiver.uv * size + offset * radius;
+        if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) {
+            covered = false;
+            continue;
+        }
+        let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
+        if tap == 0u { centre_gap = gap; }
+        covered = covered && gap > 0.0 && gap <= 2.0 * upper;
+        if gap > lower && gap <= upper { nearest = min(nearest, gap); }
+    }
+    return BlockerSearch(nearest, centre_gap, covered);
+}
+
 fn penumbra_layer(first: u32, world_radius: f32) -> u32 {
     let last = u32(shadows.profile.x) - 1u;
     var layer = first;
@@ -397,12 +410,13 @@ fn penumbra_layer(first: u32, world_radius: f32) -> u32 {
     return layer;
 }
 
-// The search splits gaps at an eight-texel penumbra. A wall or two
-// overlapping panels can cover the whole Sun across this split. Keep
-// all occluders in the next cascade's footprint. Beyond that, contact
-// shadows stay in the fine map. The answers combine by minimum.
-fn far_filter_start(split: f32, nearest: f32) -> f32 {
-    return select(split, 0.0, nearest < 2.0 * split);
+// The adjacent map has twice the texel pitch. Inside a solid shadow,
+// include the near side only where that map can resolve its penumbra.
+// Smaller contact shadows stay local, even in a wider footprint.
+fn far_filter_start(split: f32, nearest: f32, fine: BlockerSearch) -> f32 {
+    let adjacent = fine.covered && nearest < 2.0 * split;
+    let resolved = split * (2.0 * SUN_MIN_FILTER_RADIUS / SUN_SEARCH_TEXELS);
+    return select(split, resolved, adjacent);
 }
 
 fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
@@ -422,26 +436,28 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     let split = select(NO_BLOCKER, SUN_SEARCH_TEXELS * local.texel_metres / SUN_TAN_RADIUS,
         search_layer != index);
     let near = nearest_blocker(index, local, size, local_radius, 0.0, split);
-    let near_radius = clamp(near.x * SUN_TAN_RADIUS / local.texel_metres, SUN_MIN_FILTER_RADIUS,
+    let near_radius = clamp(near.nearest * SUN_TAN_RADIUS / local.texel_metres, SUN_MIN_FILTER_RADIUS,
         SUN_SEARCH_TEXELS);
-    // At a split the remote search can miss the far side altogether.
-    // Only a real near hit opens the adjacent range to this footprint.
-    let near_end = select(split, 2.0 * split, near.x < NO_BLOCKER);
+    // A solid wall can straddle the split. Share adjacent comparisons
+    // only inside the shadow, where the entire fine search is blocked.
+    // At an open edge the broad filter would spread contact onto bare ground.
+    let covered = near.covered && near.nearest < NO_BLOCKER;
+    let near_end = select(split, 2.0 * split, covered);
     let near_filtered = filtered_shadow(index, local, size,
-        select(near_radius, SUN_MIN_FILTER_RADIUS, near.x == NO_BLOCKER), 0.0, near_end);
+        select(near_radius, SUN_MIN_FILTER_RADIUS, near.nearest == NO_BLOCKER), 0.0, near_end);
     if near_filtered <= 0.0 || search_layer == index { return near_filtered; }
     let remote = cascade_receiver(search_layer, receiver, size);
     let far = nearest_blocker(search_layer, remote, size,
         min(SUN_SEARCH_TEXELS, gap_bound * SUN_TAN_RADIUS / remote.texel_metres), split, NO_BLOCKER);
-    let nearest = min(far.x, select(NO_BLOCKER, near.y, near.y > split));
+    let nearest = min(far.nearest, select(NO_BLOCKER, near.centre_gap, near.centre_gap > split));
     if nearest == NO_BLOCKER { return near_filtered; }
     let world_radius = nearest * SUN_TAN_RADIUS;
     let filter_layer = penumbra_layer(index, world_radius);
     let filtered = cascade_receiver(filter_layer, receiver, size);
     let radius = clamp(world_radius / filtered.texel_metres, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
     let far_filtered = filtered_shadow(filter_layer, filtered, size, radius,
-        far_filter_start(split, nearest), NO_BLOCKER);
-    if far.x == NO_BLOCKER && near.y > split && far_filtered >= 1.0 {
+        far_filter_start(split, nearest, near), NO_BLOCKER);
+    if far.nearest == NO_BLOCKER && near.centre_gap > split && far_filtered >= 1.0 {
         // A small caster omitted from the broader search keeps its soft core
         // where the fine map saw it in the receiver's own texel.
         return min(near_filtered, filtered_shadow(index, local, size, SUN_MIN_FILTER_RADIUS, split, NO_BLOCKER));
