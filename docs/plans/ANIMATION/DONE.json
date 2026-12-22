@@ -792,7 +792,7 @@
     {
       "id": "WP14",
       "name": "A small animated head is cooked with its joints, named shape weights, correctives and clip channels, and evaluates as its source says",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "glTF 2.0's rules for morph targets and skinning, as Khronos's sample viewer evaluates them, with named weights and correctives as an ARKit-style face rig has them. Nothing is drawn here: the cooked head's vertices equal an independent evaluation of its source.",
       "items": [
         {

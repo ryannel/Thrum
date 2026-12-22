@@ -973,6 +973,41 @@
         "by": "plan",
         "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
         "at": "2026-12-20T16:55:29Z"
+      },
+      "ready_for_review": {
+        "commit": "6a710c653ab7e870a593b963efeb9fd704f57823",
+        "checked": "f1b9c2b90e2b043ea9a8c15d2aa80dbc9c3002e0",
+        "at": "2026-12-22T23:01:09Z",
+        "host": "claude",
+        "model": "claude-opus-5-6",
+        "effort": "low",
+        "observed": {
+          "model": "claude-opus-5-6"
+        },
+        "cli": "2.1.354 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 361318,
+          "cached": 15190329,
+          "output": 4748,
+          "incomplete_turns": 2,
+          "turns": 3,
+          "cost_usd": 7.802078
+        },
+        "session_usage": {
+          "input": 361318,
+          "cached": 15190329,
+          "output": 4748,
+          "incomplete_turns": 2,
+          "turns": 3,
+          "cost_usd": 7.802078
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "6a710c653ab7e870a593b963efeb9fd704f57823",
+        "checked": "f1b9c2b90e2b043ea9a8c15d2aa80dbc9c3002e0",
+        "at": "2026-12-22T23:01:09Z"
       }
     },
     "WP22": {
