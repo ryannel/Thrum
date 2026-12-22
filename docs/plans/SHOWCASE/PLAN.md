@@ -28,6 +28,8 @@ hold. WP17 and its item results stay parked and unchanged.
 - Assumption: all three rows share the publication, layout, route and controls. The exit record identifies each row's texture variant, reconstructor and display range. Apply the [row comparison criteria](DESIGN.md#what-the-three-rows-are-held-to-wp75).
 - Assumption: WP8 judges real-time stutter at 1× in the quiet sitting and resolves the identifiable late frames carried from WP7.
 - Assumption: the exit record takes the iPhone simulator's status from the modules that proved it.
+- Assumption: on the Mac the two demos open from this repository with one command, in a window with the control panel beside it. A signed app to download isn't part of this release.
+- Assumption: the boat demo is on the open sea and not the lake, which is too small and shallow to show how a wake changes with speed.
 
 ## WP5 The valley is populated: 10,000 props drawn from cooked meshes, 1,500 of them adrift, on Mac and in Chrome: done
 
@@ -59,16 +61,19 @@ hold. WP17 and its item results stay parked and unchanged.
 
 ## WP19 A visitor learns why a lake changes with the Sun and the mist, and how a hull makes its wake
 
-Put the two pages in a package of their own that uses the water scene's lake and launch, so `examples/water` changes only where it must.
-`PUDDLES` WP10 edits that example: build on it once it lands. Nothing is published. [Design](DESIGN.md#the-first-release-wp19-to-wp21)
+Put both demos in one package of their own. [The design](DESIGN.md#the-two-demos-wp19) names each starting scene, its controls and what the Mac version is.
+Judge the launch's hull in the water first, and measure the drawn wake's angle before writing its words. `PUDDLES` WP10 edits `examples/water` too.
+WP19 doesn't wait for it: take `main` before the takes, and if WP10 lands afterwards, look at both demos again. Nothing is published.
 
 ## WP20 Everything the release publishes has a known source and licence, and what the owner must still decide is named
 
-Start from `docs/provenance/` and its manifest. [Design](DESIGN.md#the-first-release-wp19-to-wp21)
+Start from the compiler's list of files for the demos' Wasm, then `docs/provenance/`. `import-manifest.json` lists imported documents and no assets.
+`crates/thrum-render/src/atmosphere/harvard-1908.provenance.json` shows a good record. `night/earth.rg16f` comes from `scripts/generate_earth_night.c` and has none yet.
+Give the lead the undecided rows as soon as they are known: the owner is asked for the terms by 8 January. [Design](DESIGN.md#licences-wp20)
 
 ## WP21 A short film shows a designer marking a moment of play and an agent finding the same frame
 
-Use `examples/helm-course`. [Design](DESIGN.md#the-first-release-wp19-to-wp21)
+Film the course as `PLAY-REVIEW` WP3's script stages it, because `examples/helm-course` alone has no picture. [Design](DESIGN.md#the-working-loop-film-wp21)
 
 ## WP17 Run the finished forest at display refresh on Mac and Chrome (parked)
 

@@ -2646,6 +2646,54 @@ can fetch, a poster, a film and the list of sizes. Defined in
 
 Proposed: the planner chose the name, 2026-12-22.
 
+### Teaching demo
+
+A small scene for visitors that teaches one thing: two or three controls, a few sentences, and a picture that answers at once. The
+[first release](#first-release) has two, Light on a lake and A boat in the water. Defined in
+[SHOWCASE's design](SHOWCASE/DESIGN.md#the-two-demos-wp19).
+
+- **Not:** a starter or proving scene, which teaches or tests the engine's own makers.
+- **Source** — the north star's "two small teaching demos".
+
+Proposed: the planner chose the entry, 2026-12-22.
+
+### Fallback film
+
+The short silent film a [release page](#release-page) shows where its scene can't run. Each scene's owner supplies its own.
+
+- **Not:** the **[working-loop film](#working-loop-film)**.
+- **Source** — the web's word for what a page shows in place of something a browser can't run.
+
+Proposed: the planner chose the name, 2026-12-22.
+
+### Working-loop film
+
+The [first release](#first-release)'s film for makers: a designer marks a moment of play and an agent finds the same frame. Defined in
+[SHOWCASE's design](SHOWCASE/DESIGN.md#the-working-loop-film-wp21).
+
+- **Not:** a **[fallback film](#fallback-film)**.
+- **Source** — the north star's "short film of the working loop".
+
+Proposed: the planner chose the name, 2026-12-22.
+
+### Source record
+
+One row for one published file: its path and hash, who made it, where it came from, its licence and the notice it requires. Defined in
+[SHOWCASE's design](SHOWCASE/DESIGN.md#licences-wp20).
+
+- **Source** — coined for the release's licence check, from "provenance record".
+
+Proposed: the planner chose the name, 2026-12-22.
+
+### Build list and cook list
+
+What a [release folder](#release-folder) was made from. The build list names every file the compiler read for its Wasm. The cook list names the source files
+of each cooked product. Defined in [SHOWCASE's design](SHOWCASE/DESIGN.md#licences-wp20).
+
+- **Source** — coined for the release's licence check.
+
+Proposed: the planner chose the names, 2026-12-22.
+
 ### Start file
 
 A file of a [release folder](#release-folder) that the scene's first picture waits for: the Wasm, its scripts, the store's files and the data

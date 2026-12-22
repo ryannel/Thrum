@@ -803,8 +803,8 @@
       "items": [
         {
           "id": "WP19.1",
-          "statement": "Light on a lake: the visitor moves the Sun and the mist and sees the picture change under their hand. Each control does what its words say, and one line of text says why. Three moments, first light, noon and mist at dusk, are one press away. Record: a `realtime` take on the Mac and one in Chrome of a visit using every control, at 1440p.",
-          "inspect": "Use the page on the Mac and watch the take. 1. Seen whole, would the lake pass in a shipped high-end game at each of the three moments? 2. Does each control change the picture at once and without a flash? 3. After two minutes, could you tell a friend why mist glows toward the Sun and where the Sun's path on the water comes from? 4. Is any sentence wrong, or longer than it needs to be?",
+          "statement": "Light on a lake: on the lake the weather passages use, the visitor changes the time of day and the mist, looks round, and sees the picture change under their hand. The words beside it say why. Three moments, first light, noon and mist at dusk, are one press away, and each sets the time, the mist and the view. The Mac app and the page offer the same words, moments and controls. Record: a `realtime` take on the Mac and one in Chrome of a visit using every control, at 1440p.",
+          "inspect": "Use the Mac app, with its panel, and watch both takes. 1. Seen whole, would the lake pass in a shipped high-end game at each of the three moments? 2. Does each control start to change the picture at once, settle within about two seconds and never flash? 3. After two minutes, could you tell a friend why mist glows toward the Sun and where the Sun's path on the water comes from? 4. Is every sentence true of what you see, and no longer than it needs to be? 5. Does the Mac app, window and panel together, look finished, with the words easy to read and no developer's rows?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -813,8 +813,8 @@
         },
         {
           "id": "WP19.2",
-          "statement": "A boat in the water: the visitor steers and sets the throttle, and sees the hull push water aside, the bow wave leave at its angle and the foam trail age. A view can be held still beside the hull. Record: the same two takes for this page.",
-          "inspect": "Use the page on the Mac and watch the take. 1. Seen whole, would the boat and its wake pass beside Sea of Thieves? 2. Does the boat answer the helm the way a boat would? 3. Can you see which part of the hull makes which part of the wake? 4. After two minutes, could you explain why the wake's angle hardly changes with speed? 5. Is any sentence wrong, or longer than it needs to be?",
+          "statement": "A boat in the water: on the open sea the visitor turns the boat through a full circle and sets the throttle from 0 to 7 m/s, and sees the hull push water aside, the two arms of the wake leave it and the foam trail age. The words teach that the arms keep nearly the same angle at a slow speed and close in as the throttle opens. A second view keeps the hull still in the picture, at the waterline. The Mac app and the page offer the same words and controls. Record: the same two takes for this demo, and the drawn wake's angle seen from above at 3, 4.5 and 6 m/s.",
+          "inspect": "Use the Mac app and watch both takes. 1. Seen whole, would the boat and its wake pass beside Sea of Thieves, with water rising at the bow and the hull sitting in the sea? 2. Does the boat answer the helm the way a boat would, through a full circle each way? 3. Can you see which part of the hull makes which part of the wake? 4. Open the throttle slowly from 3 to 6 m/s: do the arms of the wake close in, in the picture and in the recorded angles, as the words say? 5. After two minutes, could you tell a friend that? 6. Is every sentence true of what you see, and no longer than it needs to be?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -823,8 +823,8 @@
         },
         {
           "id": "WP19.3",
-          "statement": "Both pages work in hardware Chrome with a mouse and with a keyboard, open in the release page and offer its qualities.",
-          "inspect": "Use both pages in hardware Chrome. 1. Seen whole, does each pass as finished? 2. Can everything be reached by keyboard, with the focus visible? 3. Does the text stay readable over the picture at a desktop and at a phone's width? 4. Beside the Mac's take, is it the same picture?",
+          "statement": "Both demos open from their release folders in the release page, work in hardware Chrome with a mouse and with a keyboard, and offer their qualities. Each folder holds a poster and a silent fallback film of 10 to 20 seconds of its own demo, which the page shows where the scene can't run.",
+          "inspect": "Use both pages in hardware Chrome, then open each once with WebGPU off. 1. Seen whole, does each pass as finished? 2. Can everything be reached by keyboard, with the focus visible? 3. Does the text stay readable over the picture at a desktop's and at a phone's width? 4. Beside the Mac's take, is it the same picture? 5. With WebGPU off, does each page show its own demo's film, and does the film show what the demo teaches? 6. Is each poster a picture of its own demo that you would press start on?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -833,7 +833,7 @@
         },
         {
           "id": "WP19.4",
-          "statement": "Both demos hold the release's speed at the recommended quality: 60 frames a second in steady use and never below 30 in any second, natively and in Chrome. Record: frames completed in the worst second and over a visit with every control used, with the machine's load. A miss under load is named and left to `BENCHMARKS` WP10's quiet record, and is not a claim either way.",
+          "statement": "Both demos hold the release's speed at the recommended quality: 60 frames a second in steady use and never below 30 in any second, natively and in Chrome. Record: frames completed in the worst second and over a visit with every control used, with the machine's load. A miss under load is named and left to a quiet run of `BENCHMARKS` WP10's command, and is not a claim either way.",
           "ask": "Is each demo measured in motion with its controls being used, and is a missing figure shown as missing?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -849,12 +849,14 @@
       "id": "WP20",
       "name": "Everything the release publishes has a known source and licence, and what the owner must still decide is named",
       "status": "not_started",
-      "depends_on": [],
+      "depends_on": [
+        "SHOWCASE:WP19"
+      ],
       "quality_bar": "The notices a shipped game carries: every shipped file, font, sound, data set and library is accounted for, and nothing is published on a guess.",
       "items": [
         {
           "id": "WP20.1",
-          "statement": "Given a folder ready to publish, a command lists every asset, font, sound, picture, video and linked library in it with its source, licence and required notice, and fails on any it can't trace. Share-alike and unknown licences are refused. A file added without a record, and a record whose file changed, each fail. Guard: cases on small made-up folders.",
+          "statement": "Given a release folder, its cook list and its build list, a command lists everything published with its source, licence and required notice: the folder's own files, the sources of its cooked products, the data inside the Wasm and the linked libraries. It is refused, naming the file, in each of these cases: a folder file with no record; a cooked product whose source has no record; an embedded data file with no record; a file changed since its record; a share-alike licence; an unknown licence; a library with no licence; and a list made by another build. A row marked undecided is named, passes `check` and fails `ready`. Guard: these cases on small made-up folders and lists.",
           "check": "python3 scripts/release_notices.py --self-test",
           "target": "mac-metal",
           "builder_result": "open",
@@ -864,9 +866,9 @@
         },
         {
           "id": "WP20.2",
-          "statement": "The two demos' folders pass, and each carries the notices its licences ask for, reachable from its page. Rows whose terms only the owner can set, the cloud volumes copied from Broadsides first among them, are marked undecided, and the command says the folder isn't ready to publish while any is. If the demos use none of those volumes, the record says so.",
+          "statement": "The two demos' release folders are traced in full: `check` passes on each, and each carries the notices its licences ask for, reachable from its page. Rows whose terms only the owner can set are marked undecided, and `ready` names them and fails while any is. The record says whether the demos use any cloud volume copied from Broadsides.",
           "check": "python3 scripts/release_notices.py check --release-demos",
-          "ask": "1. Take five files from the folders at random. Does each trace to a record that is true? 2. Is every linked library's notice in the folder? 3. Is anything marked decided that the owner hasn't decided?",
+          "ask": "1. Take six files at random: two of the folders' own, two sources of cooked products and two embedded in the Wasm, the star catalogue or the night-sky profile being one. Does each trace to a record that is true? 2. Do the build list and the cook list come from the build that made the folder, and is every data file on them in the report? 3. Is every linked library's notice in the folder, and the notice of every copied code file? 4. Is anything marked decided that the owner hasn't decided?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -875,7 +877,7 @@
         },
         {
           "id": "WP20.3",
-          "statement": "The valley project can run the same command on River Bend's folder. The page that describes it says what the project must record for its own assets.",
+          "statement": "The valley project can run the same command on River Bend's folder, with its own cook list, build list and source records. The page that describes it says how to make the two lists and what the project must record for its own assets.",
           "ask": "Follow the page for a folder outside this repository. Does the command work there with no private path?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -892,13 +894,14 @@
       "name": "A short film shows a designer marking a moment of play and an agent finding the same frame",
       "status": "not_started",
       "depends_on": [
-        "PLAY-REVIEW:WP3"
+        "PLAY-REVIEW:WP3",
+        "SHOWCASE:WP20"
       ],
       "quality_bar": "The trailers Valve and Unity cut for a new tool: under ninety seconds, real screens, one idea, no claim that isn't on the screen.",
       "items": [
         {
           "id": "WP21.1",
-          "statement": "The film shows one true working loop on a small 2D game: play, a copied marker, words to an agent, the agent at the same frame, the change, and the two takes side by side. Everything in it was captured from the tools at a named revision and can be repeated from the recorded steps. Record: the film at 1080p with captions, the raw takes, and the steps.",
+          "statement": "The film shows one true working loop on the course game as `PLAY-REVIEW` WP3 stages it: play, a copied marker, words to an agent, the agent at the same frame, the change, and the two takes side by side. Everything in it was captured from the tools at a named revision and can be repeated from the recorded steps. Record: the film at 1080p with captions, the raw takes, and the steps.",
           "inspect": "Watch it once at full size with no introduction, then again with sound off. 1. Would it pass as a finished film for a developer tool? 2. After one viewing, can you say what the marker is for? 3. Is every screen real, with no step skipped that a viewer would believe is instant? 4. Is it under ninety seconds, and readable with the sound off? 5. Does it show no private name, path, address or message?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -908,7 +911,7 @@
         },
         {
           "id": "WP21.2",
-          "statement": "The film and its sound have a known licence and pass WP20's command.",
+          "statement": "The film, its captions and any sound have source records and pass WP20's `check`.",
           "check": "python3 scripts/release_notices.py check --release-film",
           "target": "mac-metal",
           "builder_result": "open",

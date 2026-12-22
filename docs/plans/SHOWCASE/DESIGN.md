@@ -1153,7 +1153,7 @@ keeps the racer on hold.
 
 On acceptance the lead records the dated milestone verdict in [SHOWCASE's log](LOG.md) with the revision pair,
 pins and links to the checks, reviews and both presentation records. That entry authorises the
-[dependency update](PLAN.md#releasing-the-racer). WP15 to WP17 stay parked.
+[dependency update](PLAN.md#releasing-the-racer). WP17 stays parked.
 
 ### Historical Thrum production plan
 
@@ -1213,21 +1213,139 @@ Compare committed inputs at matching ticks across hosts. For the visual comparis
 
 ## The first release (WP19 to WP21)
 
-Added 22 December 2026 for [the north star](../NORTH-STAR.md), which the owner adopted that day. This module owns what Thrum itself puts in front of
-visitors beside River Bend.
+Added 22 December 2026 for [the north star](../NORTH-STAR.md), which the owner adopted that day, and revised the same day after its design
+review. This module owns what Thrum itself puts in front of visitors beside River Bend: two [teaching demos](../GLOSSARY.md#teaching-demo), the
+licences and the [working-loop film](../GLOSSARY.md#working-loop-film). The figures below marked as calculated are in
+[the planning proofs](../../../.orchestrate/evidence/SHOWCASE/design-proof/first-release/README.md).
 
-**The two demos (WP19).** They reuse scenes that already look strong: the lake at first light and the launch, both in `examples/water`.
-Each page teaches one thing with two or three controls and a few sentences. The page around them is
-[`PLATFORM-RUNTIME-WEB` WP5](../PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-page-wp5). Controls bind to settings the scenes already have.
-A control that needs new engine work is left out. A long article with many small scenes was rejected for this release: it would be
-several times the work and each scene its own download.
+### The two demos (WP19)
 
-**Licences (WP20).** `docs/provenance/` already records what each module copied. What's missing is the other direction: from a folder
-about to be published back to its records. The command reads the exported folder and the build's libraries. It decides nothing. Terms
-for the cloud volumes from Broadsides, and the licence Thrum's own pages carry, stay with the owner.
+Each demo teaches one thing with two or three controls and a few sentences. Both are built from scenes of `examples/water`, in one package of
+their own with one program, and a launch parameter names the demo. A long article with many small scenes was rejected for this release: it
+would be several times the work and each scene its own download.
 
-**The film (WP21).** `PLAY-REVIEW` WP1 to WP3 make the marker, the retained take and the side-by-side page, and they work in 2D first.
-The film shows them as they are.
+**Light on a lake** starts on the lake the weather passages use (`?passage=mist`), which has the mountains, the forest and the reflections the visual
+battery reviews. It starts on the shore at first light, with the mist drifting. It isn't a passage: a passage holds or scripts the Sun, the mist and the
+view, and here the visitor has them. The island's `?clouds=dawn-mist` was rejected as the start, because its scenery is plainer and its mist answers to hours of
+cooling. `?walk=lake` is the same shore, but it refuses fog.
 
-**Proof.** The demos are judged by using them, then by takes at 1440p. Speed comes from `BENCHMARKS`. Release rounds of the visual
-battery cover both demos and River Bend.
+| Control | What it drives | Today |
+|---|---|---|
+| Time of day | The Sun's height and bearing together, along the scene's own orbit from low Sun to low Sun (`settings::place_sun`) | The orbit exists. The slider is added to this shore |
+| Mist, from none to thick | The amount of the lake's own fog row, through `GroundState::set_targets` with the cooling response off | The engine call exists and the V1 game uses it. The slider is added |
+| Look round | The view's bearing from where the visitor stands | `?walk=lake` has it. Added here |
+| Moment | One choice of three, below | Added |
+| Quality | `water.quality` | Other water scenes have it. Added here |
+
+The mist slider starts to change the picture on the next tick and settles within two seconds over its whole range (calculated on the CPU model). The amount isn't
+linear in how thick the mist looks, so the demo shapes the slider to feel even.
+
+| Moment | Time of day | Mist | View |
+|---|---|---|---|
+| First light | Low Sun, rising | Thin and drifting | Toward the Sun, over water |
+| Noon | The day's highest Sun, 60° | None | Down into the water and across it |
+| Mist at dusk | Low Sun, setting | Thick | Toward the Sun, over water |
+
+A moment sets the time, the mist and the view together, and the sliders then stand where it put them. The two low Suns are about 166° apart on
+this orbit, so one view can't hold both. The builder turns the day's bearing, and may move where the visitor stands, so that each is seen across water.
+
+The words can say that mist sends most of the light it scatters onward, so it glows toward the Sun, and that the bright path is many small wave faces, each
+mirroring the Sun. The time and the mist are separate controls, so the words never say that the Sun clears the mist.
+
+**A boat in the water** starts on the open, deep sea in a light wind with the launch under way, as the wake route sets it (`?foam=breeze&view=chase&speed=3`),
+buoys included. The launch is driven as the passages drive it (`floating/scene/launch.rs`: its hull loads, bow entry and foam), because that is the one
+the battery has reviewed and the wake route's is simpler. The lake was rejected for this demo. It is about 50 m by 88 m and 5.4 m deep, so at
+6 m/s the boat would cross it in 15 seconds or less, and the boat would be near the speed at which shallow water changes a wake's angle by itself.
+
+| Control | What it drives | Today |
+|---|---|---|
+| Wheel | How fast the launch's course turns, either way and through a full circle | The passages script the course and the wake route turns 90° at most. Added, through the same motor and hull forces |
+| Throttle, 0 to 7 m/s | The speed the motor asks for | `craft.speed` exists on the wake route, to 15 m/s. Narrowed to the range the lesson needs |
+| View: following, or beside the hull | Following stands high enough to show both arms of the wake. Beside the hull moves with it at the waterline, so the hull is still in the picture and the water runs past | Chase and side views exist on the wake route. Both are set again for this demo |
+| Quality | `water.quality` | Exists on the wake route |
+
+**The lesson is the change of angle.** At a slow speed the two arms leave at nearly the same angle however fast the boat goes. Open the throttle and they close
+in. For a hull of this length, 5.3 m, the model gives:
+
+| Speed | Half-angle of each arm (calculated) |
+|---|---:|
+| 3 m/s | 20.6° |
+| 4.5 m/s | 17.9° |
+| 5.5 m/s | 12.4° |
+| 6 m/s | 10.0° |
+| 7 m/s | 8.9° |
+
+The model's source isn't the launch's exact load, so the picture decides the words. Measure the drawn angle from above at 3, 4.5 and 6 m/s before writing
+them. If the drawn wake doesn't close in, that is a fault to report, and the words don't claim it.
+
+**Look at the hull first.** The [shared findings](../../../.orchestrate/evidence/CLOUDS/visual-rounds/FINDINGS.md) say more than once that the launch skims, with
+little water rising at the bow, and `WATERS` WP38's bow spray is outside the release. Judge that before building the page. The launch, its loads and its drawing are
+in `examples/water`, where WP19 may fix them. A fault in the water crates goes to the lead for `WATERS`, under the north star's rule.
+
+**What `examples/water` gains** is a way to build each of those two scenes with the Sun, the mist, the view and the helm supplied by
+the caller. Its own routes, passages and captures draw as before. A control that would need new engine work beyond the tables is left out.
+
+**The same lesson on both hosts.** The demo's words are a read-only row among its typed controls, so the words, the moments and the sliders have one source, and
+the developer's rows (query counts, resolved quality) aren't declared.
+
+| | In Chrome | On the Mac |
+|---|---|---|
+| Opened by | The demo's [release folder](../GLOSSARY.md#release-folder), in the [release page](../PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-page-wp5) | `./dev scene` on the demo's package |
+| The scene | The page's picture | The app's window |
+| Words, moments and controls | Drawn over or beside the picture by a small part WP19 adds to the page, through its page object | The engine's control panel beside the window |
+| Quality | The page's own choice | A row of the panel |
+
+The panel gives a text row a fixed 540 by 500 points today. WP19 makes such a row fit its words, in `crates/thrum-controls/src/macos.rs` only.
+The controls model doesn't change. Drawing the words inside the Mac picture was rejected, because the sky kit draws no interface there yet.
+
+**Where the scene can't run,** the release page shows a poster and a [fallback film](../GLOSSARY.md#fallback-film), which the scene's owner supplies. WP19 makes both for each
+demo, cut from the takes it records: a silent film of 10 to 20 seconds that shows the lesson happening, and one still from it.
+
+**Speed.** WP19 measures its own demos under load. `BENCHMARKS` WP10 may finish before the demos exist and then measures the scenes they come from. In that
+case the lead runs its command again on the pages, in a quiet window, and a miss there takes a kept place.
+
+### Licences (WP20)
+
+`docs/provenance/` records in prose what each module copied. What's missing is the other direction: from a folder about to be published back to the source and
+licence of everything in it. Files a person can see in the folder are the smaller part, so the command reads four things:
+
+| What is published | How it is found | How it reaches its source |
+|---|---|---|
+| Files of the folder: page, scripts, poster, fallback film | The folder itself | A record of that file, or the build step that wrote it |
+| Cooked products, stored as `cas/<hash>` | The folder's store | The **cook list**: for each product its name, its hash and every source file read to make it, with their hashes. The cooker writes it beside the store. Today's manifest has only the name and the hash |
+| Data inside the Wasm, such as the star catalogue, the night-sky profile and terrain meshes | The **build list**: every file the compiler read for this program. Cargo already writes it (the `.d` file beside the binary), and on the Mac build it names all of those | The file's path in the repository |
+| Linked libraries | Cargo's dependency graph for this target and these features, with the vendored ones | The licence and notice files in each library's package |
+
+Both lists are made by the build that made the folder and carry the Wasm's or store's hash, so a list from another build is refused. They stay
+out of the published folder.
+
+**A source record** is one row of `docs/provenance/sources.json`: the file's path and SHA-256, what it is, who made it and where it came from, its licence as an SPDX name, the
+notice it requires, and for a generated file the program and inputs that made it. The prose stays for what a row can't say. A project outside this repository
+keeps its own file of the same shape. REUSE's file headers were rejected, because they hold neither a source nor a hash.
+
+- **Data needs a record; Thrum's own code doesn't.** Every file on the lists that isn't Rust or shader source needs one, embedded or not. Rust and shader source without a
+  record counts as Thrum's own. WP20 reads `docs/provenance/` once and writes a record for each copied or translated code file on the demos' lists, so its notice is carried.
+  Numbers typed into Rust source are code by this rule, and the command can't see where they came from.
+- **Three answers.** *Refused*: something has no record, a file changed since its record, or a licence is share-alike or unknown. *Traced, not ready*:
+  everything has a record, and rows whose terms only the owner can set are named as undecided. *Ready*: nothing is undecided. `check` fails only on the first.
+  `ready` fails on the first two, and is what someone runs before publishing. It is expected to fail until the owner sets the terms.
+- **It decides nothing.** Terms for the cloud volumes from Broadsides, and the licence Thrum's own pages carry, stay with the owner.
+- **Where the item checks look.** The folders, their lists and the working-loop film are kept in `.orchestrate/evidence/SHOWCASE/WP20/` and `WP21/`, because Git doesn't
+  hold them. `--release-demos` and `--release-film` read them there, compare them with the records in Git, and build nothing.
+
+WP20 follows WP19, whose folders it checks. The cook list is a new file from `thrum-cook` and changes no product, key or manifest.
+
+### The working-loop film (WP21)
+
+`PLAY-REVIEW` WP1 to WP3 make the marker, the retained take and the side-by-side page, and they work in 2D first. The film shows them as they are.
+
+- **The game** is the course of `examples/helm-course` as `PLAY-REVIEW` WP3 stages it. The example alone has no picture: WP3 adds a course screen in a scratch copy,
+  with a baseline and a changed take, and WP21 films a copy of that.
+- **How screens are recorded.** Engine capture sees neither a browser page nor an agent's session. The game and the review page run in Chrome and are recorded by the browser's
+  own screencast. The agent's session is recorded as terminal text with its timings and played back in a page, recorded the same way. Neither needs a macOS permission.
+  Filming real windows through macOS instead is an attended step that needs Screen Recording.
+- **Its licence.** The film, its captions and any sound have source records, and it goes through WP20's command, so WP21 follows WP20.
+
+### Proof of the first release
+
+The demos are judged by using them, then by takes at 1440p. Release rounds of the visual battery cover both demos and River Bend.
