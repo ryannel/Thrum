@@ -15,8 +15,8 @@
           "statement": "A scene's camera effects request names the stages it will use and resolves before a candidate allocates. With no stage named the view's graph declares no pass of the chain and the display pass reads the reconstructed image. With bloom named the chain's passes are declared between reconstruction and the display pass, in the design's order, for each presented view and for no secondary view. A value set for a stage the scene did not name is refused with the stage's name, and a view of a 2D scene that names any stage is refused when the scene is prepared. Guard: CPU cases in `thrum-render`, with no device.",
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/camera_chain_selection/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/POST-PROCESS/WP1/EVIDENCE.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md"
         },
@@ -37,8 +37,8 @@
           "statement": "In the lighting example at dusk and in the valley looking toward a low Sun, on the Mac, bright things bloom. Record: paired `fixed` stills with bloom off and on, on an SDR and an EDR surface, of the lamp at dusk, the metal sphere's highlight and the low Sun over the ridge, whole and as native-size crops at each highlight; one `realtime` sequence panning across the lamp and the sphere.",
           "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the picture with bloom pass as a shipped high-end game's, and read as brighter light and not as a filter? Say what reads wrong where not. 2. Does each highlight have a soft glow in its own colour that fades smoothly, with no hard ring or square? 3. Are the white wall and the daylit ground free of any glow, and are the shadows as dark as without bloom? 4. On the EDR surface, is the highlight's core brighter than its glow? 5. Panning, does the glow travel with its highlight, with no flicker as a small highlight crosses pixels?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/POST-PROCESS/WP1/EVIDENCE.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md"
         },
@@ -47,8 +47,8 @@
           "statement": "The same in Chrome. Record: the same SDR stills and sequence from hardware Chrome.",
           "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the picture with bloom pass as a shipped high-end game's? 2. Does each highlight have a soft glow in its own colour, with no hard ring? 3. Are the white wall, the daylit ground and the shadows as they were? 4. Panning, is there no flicker on small highlights? 5. Beside the Mac's SDR stills, is it the same picture?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/POST-PROCESS/WP1/EVIDENCE.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md"
         },
