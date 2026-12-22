@@ -86,7 +86,9 @@
           "ask": "Does the fixture apply the impulse only in the rule and use the same authored particle path for both hits, with no physics or game dependency in thrum-particles?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.2",
@@ -94,7 +96,9 @@
           "check": "python3 scripts/particle_hits.py cpu replay",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.3",
@@ -103,7 +107,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.4",
@@ -111,7 +117,9 @@
           "inspect": "Watch each complete run at 1\u00d7 at native size before stills. 1. Does it read as one convincing shipped-game impact at the Battlefield V bar? Name any giveaway. 2. Does the struck corner catch light immediately and does the nearby floor brighten and recover with it, even with particles hidden, without a screen wash? 3. Do sparks start on the corner, follow the blow on both sides, fan outward on the square hit and separate as the crate spins? 4. Do hot streaks arc, cool and disappear without a repeating stamp, a ghost or a trail through the post? 5. Does the miss stay quiet and the crate motion agree with the unlit control?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.5",
@@ -120,7 +128,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.6",
@@ -128,7 +138,9 @@
           "inspect": "Watch each complete run at 1\u00d7 at native size before stills. 1. Does it read as one convincing shipped-game impact at the Battlefield V bar? Name any giveaway. 2. Does the struck corner catch light immediately and does the nearby floor brighten and recover with it, even with particles hidden, without a screen wash? 3. Do sparks start on the corner, follow the blow on both sides, fan outward on the square hit and separate as the crate spins? 4. Do hot streaks arc, cool and disappear without a repeating stamp, a ghost or a trail through the post? 5. Does the miss stay quiet and the crate motion agree with the unlit control?",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -148,7 +160,9 @@
           "ask": "Do blast layers use WP1's rings, display-time motion and draw, with one admitted scene light shared by opaque shading and smoke and no independent clock, registry or gameplay visibility query?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.2",
@@ -157,7 +171,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.3",
@@ -165,7 +181,9 @@
           "inspect": "Watch the whole approach and retreat at native size and 1\u00d7 before stills. 1. Would this blast and its aftermath pass in Battlefield V at this scale? Name any giveaway. 2. Does the larger strike expand quickly with bright flecks ahead of rolling, thinning smoke that outlives the light? 3. Does the flash pick out nearby surfaces and smoke, then leave the smoke shaped by sky, sunlight and moving shade? 4. Does the post hide only what lies behind it, without a cut line on the floor, leaks, halos or sparks shining through dense smoke? 5. Does smoke surround the eye continuously through entry, turn and exit without a vanishing sheet or sudden full-screen tint? 6. Do overlap, cut and detail changes preserve depth and timing without a layer swap, shimmer, smear or second flash?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.4",
@@ -174,7 +192,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.5",
@@ -182,7 +202,9 @@
           "inspect": "Watch the whole approach and retreat at native size and 1\u00d7 before stills. 1. Would this blast and its aftermath pass in Battlefield V at this scale? Name any giveaway. 2. Does the larger strike expand quickly with bright flecks ahead of rolling, thinning smoke that outlives the light? 3. Does the flash pick out nearby surfaces and smoke, then leave the smoke shaped by sky, sunlight and moving shade? 4. Does the post hide only what lies behind it, without a cut line on the floor, leaks, halos or sparks shining through dense smoke? 5. Does smoke surround the eye continuously through entry, turn and exit without a vanishing sheet or sudden full-screen tint? 6. Do overlap, cut and detail changes preserve depth and timing without a layer swap, shimmer, smear or second flash?",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -261,7 +283,9 @@
           "ask": "Do both the direct hit and stack contact feed the same response path with the rule choosing when to fire, and are the only impulses the rule's original blow and the solver's own response?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.2",
@@ -270,7 +294,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.3",
@@ -278,7 +304,9 @@
           "inspect": "Watch the complete 8 s journey and replay at 1\u00d7 before fixed frames. 1. Does the whole sequence read like a shipped high-end game at the Battlefield V bar? Identify any break. 2. Are both contacts distinct, each anchored to the correct surface with a single response and no new burst from settling? 3. Can the player follow the spinning crate, its shadow and the stack's answer through the sparks and dust? 4. Is the light and smoke convincing through entry and behind cover at each enabled setting, without pops on a budget step? 5. Do the disabled run and replay preserve the same motion and timing?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.4",
@@ -287,7 +315,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.5",
@@ -295,7 +325,9 @@
           "inspect": "Watch the complete 8 s journey and replay at 1\u00d7 before fixed frames. 1. Does the whole sequence read like a shipped high-end game at the Battlefield V bar? Identify any break. 2. Are both contacts distinct, each anchored to the correct surface with a single response and no new burst from settling? 3. Can the player follow the spinning crate, its shadow and the stack's answer through the sparks and dust? 4. Is the light and smoke convincing through entry and behind cover at each enabled setting, without pops on a budget step? 5. Do the disabled run and replay preserve the same motion and timing?",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

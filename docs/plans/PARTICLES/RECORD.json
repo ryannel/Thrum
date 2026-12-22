@@ -44,35 +44,32 @@
       "ends_stretch": true
     },
     "WP3": {
-      "definitions": "21a16c020781421e537405d0c2898912f69b1ee773e66a3e9e34989d94d70232",
+      "definitions": "821c012bf45939cc0c78436975b60e16d83747ef9bbe0b501edcce982aafa87c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the 3D hit response that the owner's visual battery Codex session has asked for and will build itself. The owner, 2",
-        "at": "2026-12-22T18:42:53Z"
-      },
-      "label": "visual-battery"
+        "task": "The design review of PARTICLES at .orchestrate/evidence/PARTICLES/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-22T20:19:14Z"
+      }
     },
     "WP4": {
-      "definitions": "15e91de6657b6edd7c2af68f854ee59bc4c283e2c2b24413d3c2bd9edb48329f",
+      "definitions": "9ce5604065bc41ef96e3eaaed72fefbf57a18e58304ce213d8138c681f33e0ca",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the 3D hit response that the owner's visual battery Codex session has asked for and will build itself. The owner, 2",
-        "at": "2026-12-22T18:42:53Z"
-      },
-      "label": "visual-battery"
+        "task": "The design review of PARTICLES at .orchestrate/evidence/PARTICLES/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-22T20:19:14Z"
+      }
     },
     "WP5": {
-      "definitions": "4d28ab2f14a364bff2510be2887a9dd3c0c1c680994c6942a344c5fbfda554d9",
+      "definitions": "28dbb326794dc34ecdee6f50fa4de5acc54744bdf166aa25431dd0b8a46ad2a0",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the 3D hit response that the owner's visual battery Codex session has asked for and will build itself. The owner, 2",
-        "at": "2026-12-22T18:42:53Z"
+        "task": "The design review of PARTICLES at .orchestrate/evidence/PARTICLES/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-22T20:19:14Z"
       },
-      "ends_stretch": true,
-      "label": "visual-battery"
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -88,11 +85,16 @@
       "task": "Plan the 3D hit response that the owner's visual battery Codex session has asked for and will build itself. The owner, 22 December 2026: \"If it finds any missing features it will ask you to plan them ... and then it should work as the builder its self.\"\n\nThe request is the last section of /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/battery-design.md, and journey 3 in that file is where a player meets it. What they should see: a crate struck in 3D gives a short flash that lights the scene around it and sparks that fly from the actual contact in the direction of the blow. A larger blast leaves smoke that stays correctly lit and hidden by what stands in front of it as the player moves through it and takes cover. The rule owns the hit and the impulse. The effect replays the same on Metal and in Chrome WebGPU, and no quality setting changes damage or motion.\n\nWhat I found, for you to check: ARCHITECTURE.md rows E1, E3 and E5 already give sparks, smoke and debris to PARTICLES, and the firing of an effect from a hit to GAME-SDK-3D WP18. RENDER-2D WP17's authored effects and draw.light are the 2D equivalents. PARTICLES has nothing built.\n\nSettle these:\n- Who owns each part. Build on the planned particle foundation rather than beside it: Thrum should have one 3D particle system. If a small first package can give the battery its hit without a second system, say so.\n- The owner lifted the hold on PARTICLES WP1 on 22 December 2026 (\"Lift it, for Codex\"). That session builds it, from its approved design, and may be doing so while you plan: leave WP1's items as they are, and build on what it provides. WP2 has no hold; say whether the hit response needs it and who should build it.\n- How it compares with the way leading engines handle hit and explosion effects. The bar is a shipped high-end game: plausible over accurate, judged whole and in motion at 1x with an inspection list. Costly quality is a setting.\n\nWrite the design and work packages, with full items for the first ones. Mark each as built by that Codex session, not by orchestrate's builders, and list their IDs in your summary so I can hold them. Change no shared contract; propose one as a decision if it is needed. Leave work packages in progress as they are.",
       "at": "2026-12-22T18:42:53Z",
       "label": "visual-battery"
+    },
+    {
+      "task": "The design review of PARTICLES at .orchestrate/evidence/PARTICLES/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-22T20:19:14Z",
+      "label": "visual-battery"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-22T18:42:53Z"
+    "at": "2026-12-22T20:19:14Z"
   },
   "design_history": [
     {
