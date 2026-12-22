@@ -552,6 +552,10 @@ impl SecondaryImpostorSlot {
 }
 
 /// Production CPU staging state for one [`super::impostor::BoundImpostorBatch`].
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent shadow, buffer-initialization and dirty flags"
+)]
 pub(in crate::draw) struct ImpostorStageState {
     pub(in crate::draw) prepared: Vec<PreparedPlant>,
     pub(in crate::draw) view_table: Arc<CrownViewTable>,
@@ -674,7 +678,9 @@ impl ImpostorStageState {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "mirrors the exact inputs of BoundImpostorBatch::stage"
+        clippy::too_many_lines,
+        clippy::fn_params_excessive_bools,
+        reason = "mirrors the exact inputs and fast/active paths of BoundImpostorBatch::stage"
     )]
     pub(in crate::draw) fn stage_main(
         &mut self,

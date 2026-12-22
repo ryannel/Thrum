@@ -82,6 +82,10 @@ struct SpatialNode {
 }
 
 /// Parameters controlling conservative group rejection during candidate discovery.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "distinct per-view and representation culling flags"
+)]
 #[derive(Clone, Copy, Debug)]
 pub(in crate::draw) struct QueryParams {
     pub(in crate::draw) view: Option<RadialView>,
@@ -277,11 +281,11 @@ fn build_node(
     for e in slice {
         for axis in 0..3 {
             let p = e.pivot[axis];
-            if !p.is_finite() {
-                conservative = true;
-            } else {
+            if p.is_finite() {
                 pivot_min[axis] = pivot_min[axis].min(p);
                 pivot_max[axis] = pivot_max[axis].max(p);
+            } else {
+                conservative = true;
             }
         }
         if let Some(b) = e.rest_box {
@@ -328,7 +332,7 @@ fn build_node(
     } else {
         2
     };
-    let split = 0.5 * (pivot_min[axis] + pivot_max[axis]);
+    let split = f32::midpoint(pivot_min[axis], pivot_max[axis]);
     let mut mid = {
         let slice = &mut entries[start..end];
         let mut i = 0;

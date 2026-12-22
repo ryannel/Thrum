@@ -17,7 +17,7 @@ use wgpu::util::DeviceExt;
 use super::{Pipelines as CookedPipelines, caster_depth, cooked_vertex_source};
 use crate::foliage::{
     Cover, FoliageDetailBand, FoliageInstance, FoliageViewDraws, PlantTier, RadialView, TierIndex,
-    TierSource, plant_phase, wind_displacement_bound,
+    TierSource, wind_displacement_bound,
 };
 use crate::{MeshPlacement, load::GpuMesh};
 
@@ -94,6 +94,7 @@ impl Instance {
 #[cfg(test)]
 mod instance_test_support {
     use super::*;
+    use crate::foliage::plant_phase;
 
     impl Instance {
         pub(super) fn new(
@@ -1378,6 +1379,7 @@ impl Batch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::foliage::plant_phase;
     use std::time::Duration;
 
     /// Clip volume spanning world x in [0, 20].
