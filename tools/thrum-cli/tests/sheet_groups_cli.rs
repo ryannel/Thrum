@@ -1,10 +1,6 @@
 //! CLI tests for SDK sprite-sheet grouping and scene-slot reporting (GAME-SDK WP100).
 
-use std::{
-    fs,
-    path::Path,
-    process::Command,
-};
+use std::{fs, path::Path, process::Command};
 
 use image::{Rgba, RgbaImage};
 
