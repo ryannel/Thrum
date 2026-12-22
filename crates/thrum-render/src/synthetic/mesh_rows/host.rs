@@ -27,13 +27,6 @@ impl PreparedSynthetic {
         Ok(switched)
     }
 
-    /// Sizes of the vertex and index buffers this scene created.
-    #[cfg(test)]
-    pub(crate) fn mesh_buffer_bytes(&self) -> Option<[u64; 2]> {
-        let gpu = self.mesh_arena.buffers()?;
-        Some([gpu.vertices.size(), gpu.indices.size()])
-    }
-
     fn refresh_mesh_rows(&mut self, queue: &wgpu::Queue) -> Result<(), RenderError> {
         Self::refresh_mesh_records(
             &self.mesh_arena,

@@ -4,8 +4,17 @@ use super::{LiveRows, MeshRowError, MeshRowGeometry, MeshRowStatus, MeshRows};
 use crate::synthetic::mesh_arena::{ArenaLimits, MeshArena, MeshId, MeshRow};
 use crate::synthetic::mesh_route::admit_meshes;
 use crate::synthetic::{
-    SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes, SyntheticScene, SyntheticVertex,
+    PreparedSynthetic, SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes, SyntheticScene,
+    SyntheticVertex,
 };
+
+impl PreparedSynthetic {
+    /// Sizes of the vertex and index buffers this scene created.
+    pub(crate) fn mesh_buffer_bytes(&self) -> Option<[u64; 2]> {
+        let gpu = self.mesh_arena.buffers()?;
+        Some([gpu.vertices.size(), gpu.indices.size()])
+    }
+}
 
 const VERTEX: u64 = size_of::<SyntheticVertex>() as u64;
 /// The arena's built-in cube rows, which every selection may draw.
