@@ -386,6 +386,10 @@ fn roof_underside_scene(floor_color: [f32; 4]) -> SyntheticScene {
 /// WP2.2: closed box dark, doorway brighter than back wall and closed box,
 /// off-screen red wall tint, roof underside over white vs black floor,
 /// moving Sun convergence, and absent-probes ray hit byte equality.
+#[expect(
+    clippy::too_many_lines,
+    reason = "end-to-end WP2.2 Metal probe-volume verification"
+)]
 pub(super) fn verify_volume() {
     let Some(base) = portable_device("probe volume WP2.2") else {
         return;
@@ -646,6 +650,10 @@ pub(super) fn verify_volume() {
 /// Screen with reason, preparation failure drops candidate and prepares at Screen, camera cut /
 /// teleport / replaced device never read black, discarded frame commits nothing, and two fixed
 /// runs produce identical bytes.
+#[expect(
+    clippy::too_many_lines,
+    reason = "end-to-end WP2.3 Metal probe-volume lifecycle verification"
+)]
 pub(super) fn verify_lifecycle() {
     let Some(portable) = portable_device("probe volume WP2.3") else {
         return;
@@ -807,7 +815,7 @@ pub(super) fn verify_lifecycle() {
         // must reset via >20 m grid overflow and match a freshly prepared scene at x = 40.
         let mut tp_scene = box_scene(false, true);
         tp_scene.ambient_occlusion = AmbientOcclusionRequest::Off;
-        let next_id = tp_scene.instances.len() as u32;
+        let next_id = u32::try_from(tp_scene.instances.len()).expect("instance id fits in u32");
         tp_scene.instances.push(cube(
             next_id,
             0,
