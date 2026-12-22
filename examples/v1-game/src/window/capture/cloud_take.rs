@@ -209,6 +209,10 @@ impl Take {
         clippy::cast_possible_truncation,
         reason = "bounded capture interpolation narrows to engine coordinates"
     )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatches all capture cloud and vegetation takes"
+    )]
     pub(super) fn apply(
         &self,
         driver: &mut Offscreen<HostedGame<WindowGame>>,

@@ -62,13 +62,13 @@ fn test_crown_table() -> Arc<CrownViewTable> {
         [-1.0, -1.0, 0.0],
         [0.0, -1.0, -1.0],
     ];
-    for (i, d) in raw.into_iter().enumerate() {
+    for (i, d) in (0_u32..).zip(raw) {
         let dir = Vec3::from_array(d).normalize();
         let up_ref = if dir.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };
         let right = up_ref.cross(dir).normalize();
         let up = dir.cross(right).normalize();
-        let gx = (i % 6) as u32;
-        let gy = (i / 6) as u32;
+        let gx = i % 6;
+        let gy = i / 6;
         dirs.push(CrownView {
             direction: dir.to_array(),
             right: right.to_array(),
@@ -188,6 +188,11 @@ impl ReferenceOracle {
         }
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to [0, 1] before rounding to unorm16"
+    )]
     fn geom_instance(
         plant: &FoliageInstance,
         corresponds: bool,
@@ -203,6 +208,11 @@ impl ReferenceOracle {
         }
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to [0, 1] before rounding to unorm16"
+    )]
     fn imp_instance(
         &self,
         plant: &FoliageInstance,
@@ -232,7 +242,8 @@ impl ReferenceOracle {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "reference oracle mirrors staging inputs"
+        clippy::type_complexity,
+        reason = "reference oracle mirrors staging inputs and returns all staged lists"
     )]
     fn stage_main(
         &mut self,
@@ -296,7 +307,7 @@ impl ReferenceOracle {
                 g_sun_c.push(caster);
             }
         }
-        let g_vis_count = g_vis.len() as u32;
+        let g_vis_count = u32::try_from(g_vis.len()).expect("visible count");
         g_vis.extend(g_sun);
         g_vis_c.extend(g_sun_c);
 
@@ -424,6 +435,11 @@ impl ReferenceOracle {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    clippy::items_after_statements,
+    reason = "single end-to-end 9-step staging sequence test"
+)]
 fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placements() {
     let table = test_crown_table();
     let thresholds = DetailThresholds {
@@ -1014,11 +1030,15 @@ fn foliage_staging_discarded_frame_restores_buffer_on_next_draw() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "full 126k-site / 378k-entry generated forest staging oracle"
+)]
 fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_oracle() {
     // WP5.3: 126,041+ distinct sites, 355,630+ tier entries split below 65,536 per batch,
     // comparing reduced (local only) vs full (local + remote wholly-rejectable noncasting cover)
     // across held, travelling, off-trail (actual near detail) and return frames.
-    let local_cover: Vec<FoliageInstance> = (0..200)
+    let local_cover: Vec<FoliageInstance> = (0_u64..200)
         .map(|i| {
             let off_trail = i >= 100;
             let k = i % 100;
@@ -1031,7 +1051,7 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
             };
             let z = -14.0 + gz * 1.5;
             FoliageInstance {
-                id: 0x0510_0000 + i as u64,
+                id: 0x0510_0000 + i,
                 root: [x, 0.0, z],
                 scale: 1.0,
                 yaw_degrees: ((i * 37) % 360) as f32,
@@ -1042,9 +1062,9 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
     let make_remote_chunk = |chunk: usize| -> Vec<FoliageInstance> {
         let base_id = 0x0520_0000 + (chunk * 42_000) as u64;
         let x0 = 500.0 + (chunk as f32) * 180.0;
-        (0..42_000)
+        (0_u64..42_000)
             .map(|i| FoliageInstance {
-                id: base_id + i as u64,
+                id: base_id + i,
                 root: [
                     x0 + (i % 200) as f32 * 0.85,
                     0.0,
@@ -1239,7 +1259,7 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
                 full_stats.plants_tested, red_stats.plants_tested
             );
             assert!(
-                (full_stats.distinct_entries_visited as usize) < full_entries,
+                full_stats.distinct_entries_visited < full_entries as u64,
                 "{label}: visited more entries than stand contains"
             );
         }
