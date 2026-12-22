@@ -53,19 +53,27 @@ rules ([seam ruling 9 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15)
 
 | Area | `GAME-SDK` owns | `GAME-SDK-3D` owns |
 |---|---|---|
-| `crates/thrum/src/` | Core runtime, world, rules profile, queries, prefabs, scenes/phases, input/pads/touch, 2D looks/cameras/backdrops, UI, saves/recordings/input-trace base (`WP13`, `WP48`, `WP91`, `WP104`, `WP109`), multiplayer/lobby (`WP5`, `WP26`, `WP114`, `WP116`), external terrain/river/valley sequence (`WP57`–`WP96`), first-release 3D base (`WP4`, `WP14`, `WP16`, `WP17`: `Model`, orbiting/pitching `Camera3d`, `Collider3d`/`Space3d`/`Level3d`/`Move3d`, `Aim`), game-AI base (`WP35`–`WP41`, `WP44`), camera effects (`WP118`) | Additive submodules for its own capabilities: save asset/content rename migration (`src/save/rename.rs`, `WP2`), first-person eye framing and 3D follow-camera shoulder/doorway rig (`src/frame/camera3d_follow.rs`, `WP3`–`WP4`), programmatic camera rails and cuts (`src/frame/camera3d_sequence.rs`, `WP5`), patch/path helpers (`WP8`, `WP10`), speech captions, preset selection, traversal, event-once effects and ragdoll recovery (`WP13`–`WP20`) |
-| `tools/thrum-cli/` | Shared CLI parser, command table (`WP119`), cooker inspection (`WP120`), launch/reload/dev-link/MCP core (`WP23`, `WP28`–`WP32`, `WP90`, `WP92`, `WP148`), exports (`WP27`), `2d`, `platformer`, `top-down`, `multiplayer` and `3d` (`WP4`) templates | Genre starter templates in dedicated folders under `tools/thrum-cli/templates/<starter>/` (`first-person`, `architecture`, `strategy`, `outdoor`, `open-world`, `vehicle`, `third-person`) and additive template-list registration |
-| `docs/sdk/` | Book structure, guard (`scripts/test_sdk_guides.py`), site (`WP97`), whole-book audit (`WP8`), and chapters for `GAME-SDK`'s surface | Dedicated 3D/starter/camera chapters (`first-person.md`, `cameras-3d.md`, and later starter chapters) plus targeted additive sections in an existing chapter (`saves.md` in `WP2`) only when extending that chapter's own topic |
+| `crates/thrum/src/` | Core runtime, world, rules profile, queries, prefabs, scenes/phases, input/pads/touch, 2D looks/cameras/backdrops, UI, saves/recordings/input-trace/off-tick-writer base (`WP13`, `WP48`, `WP50`, `WP91`, `WP104`, `WP109`), multiplayer/lobby (`WP5`, `WP26`, `WP114`, `WP116`), external terrain/river/valley sequence (`WP57`–`WP96`), first-release 3D base (`WP4`, `WP14`, `WP16`, `WP17`: `Model`, orbiting/pitching `Camera3d`, `Collider3d`/`Space3d`/`Level3d`/`Move3d`, `Aim`), game-AI base (`WP35`–`WP41`, `WP44`), camera effects (`WP118`) | Additive submodules for its own implementation bodies (`src/save/rename.rs` in `WP2`, `src/frame/camera3d_follow.rs` in `WP3`–`WP4`, `src/frame/camera3d_sequence.rs` in `WP5`, patch/path helpers in `WP8`/`WP10`, speech captions, preset selection, traversal, event-once effects and ragdoll recovery in `WP13`–`WP20`), plus narrow, non-breaking integration hooks in `src/save.rs` and `src/content.rs` (only after `GAME-SDK:WP13`, `WP48` and `WP50` are `Done`) and in `Camera3d` / hosted view-cut settlement under `src/frame/` and `src/game/` (only after `GAME-SDK:WP17` is `Done`) |
+| `tools/thrum-cli/` | Shared CLI parser, command table (`WP119`), cooker inspection (`WP120`), launch/reload/dev-link/MCP core (`WP23`, `WP28`–`WP32`, `WP90`, `WP92`, `WP148`), exports (`WP27`), `2d`, `platformer`, `top-down`, `multiplayer` and `3d` (`WP4`) templates | Genre starter templates in dedicated folders under `tools/thrum-cli/templates/<starter>/` (`first-person`, `architecture`, `strategy`, `outdoor`, `open-world`, `vehicle`, `third-person`) and narrow additive `NAMES` and `create` dispatch arms in `tools/thrum-cli/src/template.rs` (only after `GAME-SDK:WP4` is `Done`) |
+| `docs/sdk/` | Book structure, guard (`scripts/test_sdk_guides.py`), site (`WP97`), whole-book audit (`WP8`), and chapters for `GAME-SDK`'s surface | Dedicated 3D/starter/camera chapters (`first-person.md`, `cameras-3d.md`, and later starter chapters) appended to `docs/sdk/README.md`, plus targeted additive sections in an existing chapter (`saves.md` in `WP2`) only when extending that chapter's own topic |
 | `examples/` and scratch fixtures | `crowd-sdk`, kit migrations (`WP4`), and sibling `v1-game` migration (`WP9`, `WP10`) | Standalone scratch proof games in `tmp/` or `.orchestrate/evidence/GAME-SDK-3D/` pinned to the local checkout, and tracked proving scenes (`WP23`–`WP27`) in dedicated `examples/` folders only when a work package delivers one |
 
 ### Where the two modules could collide, and the five rules
 
-1. **`crates/thrum/src/lib.rs`, `pub mod prelude` and `crates/thrum/Cargo.toml`.** Both modules export
-   public items here. `GAME-SDK-3D` puts implementation code in its own submodule files and edits
-   `lib.rs`, `prelude` and `Cargo.toml` with narrow, additive `mod` and `pub use` lines only. It never
-   renames, removes or alters a signature `GAME-SDK` owns, and never reformats unrelated exports. Every
-   new public item carries a runnable doctest and exposes only `core`/`alloc`/`std` (and `thrum_derive`)
-   types so `scripts/sdk_surface.py check` passes on both `--no-default-features` and default features.
+1. **Shared SDK and CLI files (`crates/thrum/src/`, `Cargo.toml` and `tools/thrum-cli/src/template.rs`).**
+   `GAME-SDK-3D` places new implementation bodies in its own submodule files and template directories,
+   and edits `crates/thrum/src/lib.rs`, `pub mod prelude` and `crates/thrum/Cargo.toml` with narrow,
+   additive `mod` and `pub use` lines only — never renaming, removing or altering any signature
+   `GAME-SDK` owns or reformatting unrelated exports. Where an extension requires a narrow, non-breaking
+   integration hook in an existing file, `GAME-SDK-3D` touches that file **only after the `GAME-SDK`
+   work package that settles it is `Done`**: `crates/thrum/src/save.rs` (`SlotBytes::read_at` and the
+   native writer fault-injection seam) and `crates/thrum/src/content.rs` (a pure, `Mutex`-free retired
+   `Id<T>` remap hook usable inside `src/rules.rs`) after `GAME-SDK:WP13`, `WP48` and `WP50`;
+   `Camera3d` and hosted view/cut settlement (`crates/thrum/src/frame/` and `crates/thrum/src/game/`)
+   after `GAME-SDK:WP17` (and `GAME-SDK:WP62` for `WP5`); and `tools/thrum-cli/src/template.rs`
+   (`NAMES` and `create` dispatch arms) after `GAME-SDK:WP4`. Every new public item carries a runnable
+   doctest and exposes only `core`/`alloc`/`std` (and `thrum_derive`) types so
+   `scripts/sdk_surface.py check` passes on both `--no-default-features` and default features.
 2. **`crates/thrum/tests/it.rs`, `tools/thrum-cli/tests/it.rs` and `.config/device-tests.tsv`.** Both
    modules add integration tests to the single `it` binary per package (`ORCHESTRATE.md` forbids
    unplanned test binaries). Each `GAME-SDK-3D` work package puts its tests in its own file
@@ -80,7 +88,10 @@ rules ([seam ruling 9 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15)
    chapter and the rendered rustdoc reference, `llms.txt` and `llms-full.txt` are the primary merge
    collision point between concurrent `GAME-SDK` and `GAME-SDK-3D` builders.** Rules:
    - Teach new public names and templates in `GAME-SDK-3D`'s own chapters in the same landing (never hide
-     game-maker APIs in `docs/sdk/reference-only.toml`).
+     game-maker APIs in `docs/sdk/reference-only.toml`), and append new numbered chapter entries at the
+     end of `docs/sdk/README.md` without rewriting `GAME-SDK`'s core-template count prose in
+     `docs/sdk/README.md` or `docs/sdk/new.md` (if `new.md` is updated for genre starters, add a separate
+     "Genre starters" table below the core templates).
    - Never edit `docs/sdk/llms.txt` or `docs/sdk/llms-full.txt` by hand; always regenerate them with
      `python3 scripts/sdk_book.py write` immediately before `./dev check`, and rerun
      `python3 scripts/sdk_book.py write` after rebasing onto `main` whenever `GAME-SDK` landed meanwhile.
@@ -106,40 +117,58 @@ Before 3D starters land, `WP1` closes the physics-and-review loop on a small SDK
 fixture (staged outside `examples/bodies-sdk` so `SIM-2D`'s retained conformance vectors stay untouched):
 
 - Under low floor and crate friction, a lateral impact slides and topples the stack past an authored
-  support threshold at a deterministic failure tick; the session retains the take and copies a plain-text
-  marker for that failure frame.
+  support threshold at a deterministic failure tick `T_fail` (emitting `Contact2d`
+  `ContactKind::Began` and `ContactKind::Pressed` events); the session retains the take
+  (`PLAY-REVIEW` WP1), captures committed-tick stills and a paused step-by-step T2 `fixed` sequence
+  through `thrum mcp` (`experiment` / `picture`, without waiting on `PLAY-REVIEW` WP3's `thrum takes`),
+  and copies a plain-text marker (`PLAY-REVIEW` WP2) for `T_fail`.
 - A fresh process resolves the marker offline to its exact take, capture session, submission, tick pair,
-  drawn publication and view, and replays the retained recording under the original rules with every tick
-  digest matching bit for bit.
-- Changing friction in the game's rules or settings changes the rule-set or start configuration, so full
-  digest-checked `play_recording` refuses a mismatched rule set while rerunning the same recorded input
-  plan from the compatible start state in a separate run keeps the stack standing, records the first tick
-  of digest divergence and retains matched stills for side-by-side inspection on `mac-metal` and
-  `chrome-webgpu`.
+  fraction, drawn publication and view, and replays the retained `Recording` under the original rules
+  (`Game::play_recording` / `thrum run --replay`) with every tick digest matching bit for bit.
+- Changing friction in the game's rules changes the rule-set identity, following `GAME-SDK`'s replay
+  split: strict original-rule replay and inspection (`thrum run --replay`, `Game::trace_input` /
+  `thrum trace`, and `PLAY-REVIEW` take restore) refuse the mismatched `rule_set` up front by naming
+  both rule-set identities (`T0902`), while `Game::play_recording` / `Game::play_run` replays the
+  compatible recorded inputs at their committed ticks under the higher-friction rules without enforcing
+  the baseline's digests — keeping the stack standing, comparing per-tick world digests against
+  `Recording::digests()` (and a paired higher-friction take) to report the exact first tick `<= T_fail`
+  of digest divergence, and retaining matched stills and `fixed` sequences for side-by-side inspection
+  on `mac-metal` and `chrome-webgpu`.
 
 ### 2. Save migration across an asset rename and unreadable-save safety (WP2, brief U3)
 
 `GAME-SDK` WP13 built `#[derive(Save)]` with `#[save(version = n, from = Prior)]` and `Kept::renamed`,
-and `GAME-SDK` WP48 preserves corrupt, unreadable and `Loaded::Newer` slot bytes with `SaveStatus::Failed`
-and a set-aside backup copy. One gap remains when a game renames an asset, a content record or a kept
-prefab between releases: `SlotBytes::read_at` currently validates content `Id`s while decoding the old
-version's bytes (`DataReader::checking`), before `From<Prior>` can map the retired name to the current
-one.
+`GAME-SDK` WP48 preserves corrupt, unreadable and `Loaded::Newer` slot bytes with `SaveStatus::Failed`
+(keeping `Loaded::Newer` and unreadable slots untouched in place with writes refused, and setting damaged
+slot bytes aside into a sibling backup copy before the next committed write), and `GAME-SDK` WP50 moves
+native slot writes (`temp` file, `sync_all`, atomic `rename`) onto an off-tick background writer. One gap
+remains when a game renames an asset, a content record or a kept prefab between releases:
+`SlotBytes::read_at` currently validates content `Id`s while decoding the old version's bytes
+(`DataReader::checking`), before `From<Prior>` can map the retired name to the current one.
 
 - **Decode old layout first, validate converted current value after `From`.** Decoding a prior save
-  version checks structural bounds and checksums on the stored bytes, runs the chain of `From` conversions
-  into the current `SaveType` (giving the migration access to a raw/retired content or asset identifier
-  remap helper alongside `Kept::renamed`), and then runs `__validate()` and `SaveCheck` against the
-  receiving game's live content and prefab catalogs. Thus a v1 save referencing a renamed asset, content
-   ID or prefab migrates cleanly to v2 when mapped, while an unmapped retired ID in the converted v2
-  value is still refused by `SaveCheck`.
-- **Interrupted writes and corrupt/newer slots.** Native slot writes write to a sibling temporary file,
-  sync and atomically rename; if a write fails mid-flight, the previous valid `.save` bytes remain intact
-  and a retry completes cleanly. Corrupt and newer saves keep their original bytes untouched and surface
-  an actionable reason naming the slot and cause on both Mac and Chrome storage.
-- **Replay compatibility stays distinct.** Save migration converts persisted `Save` slots across game
-  versions; `Recording` replay (`play_recording`, `--replay`) remains pinned to the exact rule-set and
-  content identity that recorded the run and refuses mismatches explicitly.
+  version checks structural bounds and checksums on the stored bytes, runs the chain of `From`
+  conversions into the current `SaveType` (giving `From<Prior>` a pure, `Mutex`-free retired content
+  `Id<T>` and asset-name remap helper usable inside `src/rules.rs` under `sim2d_profile.py` without
+  registering a startup `T0602` catalog check, alongside `Kept::renamed`), and then runs `__validate()`
+  and `SaveCheck` against the receiving game's live content and prefab catalogs. Thus a v1 save
+  referencing a renamed asset, content ID or prefab migrates cleanly to v2 when mapped, while an
+  unmapped retired ID in the converted v2 value is still refused by `SaveCheck`.
+- **Interrupted writes and corrupt/newer slots.** On `WP50`'s background native writer, slot writes
+  write to a sibling temporary file, sync and atomically rename; if a write fails mid-flight before
+  rename, the previous valid `.save` bytes remain byte-for-byte intact and a retry completes cleanly.
+  `Loaded::Newer` slots refuse writes and keep their live slot bytes untouched, while corrupt/damaged
+  slots preserve their exact original bytes (untouched while unwritten, or in `WP48`'s sibling set-aside
+  backup copy when an auto-persisted slot next writes), both surfacing an actionable reason naming the
+  slot and cause on Mac and Chrome storage.
+- **Replay compatibility stays distinct from save migration.** Save migration converts persisted `Save`
+  slots (`SlotBytes`) across game versions. Strict original-rule replay and inspection
+  (`thrum run --replay`, `Game::trace_input` / `thrum trace`, and `PLAY-REVIEW` take restore) remain
+  pinned to the recording's `rule_set` identity and refuse mismatches up front by naming both rule-set
+  identities (`T0902`), while permissive changed-rule `Game::play_recording` / `Game::play_run` decodes
+  non-save scene entries, commands and settings through `restart::decode` against live catalogs without
+  running `Save` migrations (refusing a retired content `Id` directly in recorded inputs, while
+  `Backend::Replay` never writes live save slots).
 
 ### 3. 3D starters from the public book alone (WP3, WP6, WP7, WP9, WP11, WP12, WP17; briefs G1–G7)
 
@@ -175,8 +204,9 @@ Each starter is a small, complete game template or example written solely agains
 - **Obstructed follow camera (`WP4`, `K1`).** Extends `GAME-SDK` WP17's pitching boom into a full
   third-person follow rig: left/right over-shoulder framing on slopes, doorway traversal and wall
   pull-in using swept sphere/whisker clearance against `Level3d` so the near plane never clips inside
-  walls or hillsides, smooth damped recovery once clear, explicit camera-cut history reset, and
-  view-local trauma/shake in `Screen<Camera3d>` that cannot steer the player or perturb authoritative
+  walls or hillsides, smooth damped recovery once clear, explicit camera-cut history reset (`C07`,
+  staying latched across any dropped/unsubmitted picture and clearing on the first submitted picture),
+  and view-local trauma/shake in `Screen<Camera3d>` that cannot steer the player or perturb authoritative
   `Transform3d` or `Moved3d` contacts.
 - **Programmatic camera sequencing (`WP5`, `K2`).** Extends `GAME-SDK` WP62's named views and `WP4`'s rig
   with code-driven camera shots: a spline/keyed rail, look target, depth-of-field/focus handoff, hard cut
@@ -244,10 +274,10 @@ cost records ([VISION.md](../VISION.md#creative-development-after-v1) step 7):
 4. **The Workshop (`WP26`, `Q4`)** — carried crate on a hung platform, load swung on a rope through a
    breakable wall, fast ball at the stack and marker reopen with edited joint limit (`DYNAMICS-3D`
    WP8/WP9, `DEFORMABLES` WP2, `WP20`, `PLAYTEST` WP9).
-5. **The Battlefield (`WP27`, `Q5`)** — hundreds of agents through a choke point under fire with a
-   delayed peer, knocked barricade, ragdolls, priority voices and confirmed physical correction (`WP7`,
-   `PLAYTEST` WP7, `WP18`, `AUDIO` WP10, `NPC` WP6, `GAME-SDK` WP14, `ANIMATION` WP16, `WP20`,
-   `SESSION` WP11).
+5. **The Battlefield (`WP27`, `Q5`)** — hundreds of non-player characters through a choke point under
+   fire with a delayed peer, knocked barricade, ragdolls, priority voices and confirmed physical
+   correction (`WP7`, `PLAYTEST` WP7, `WP18`, `AUDIO` WP10, `NPC` WP6, `GAME-SDK` WP14, `ANIMATION`
+   WP16, `WP20`, `SESSION` WP11).
 
 ## Work package map (former `GAME-SDK` `WP121` to `WP147`)
 
@@ -257,7 +287,7 @@ every within-module dependency points earlier in the list, and the five proving 
 | `GAME-SDK-3D` | Brief | Former `GAME-SDK` | Outcome | Prerequisites |
 |---|---|---|---|---|
 | `WP1` | H1 | `WP124` | A marked failure of the 2D stack is replayed with the friction changed | `SIM-2D:WP13`, `PLAY-REVIEW:WP2` |
-| `WP2` | U3 | `WP137` | An old save loads after an asset was renamed, and a save that cannot load is kept | `GAME-SDK:WP13`, `GAME-SDK:WP48` |
+| `WP2` | U3 | `WP137` | An old save loads after an asset was renamed, and a save that cannot load is kept | `GAME-SDK:WP13`, `GAME-SDK:WP48`, `GAME-SDK:WP50` |
 | `WP3` | G1 | `WP122` | An agent starts a first-person walk from the public docs alone | `GAME-SDK:WP4`, `GAME-SDK:WP16`, `GAME-SDK:WP17` |
 | `WP4` | K1 | `WP127` | A follow camera gets through a doorway, shortens at a wall and recovers | `GAME-SDK:WP17`, `SIM-3D:WP4` |
 | `WP5` | K2 | `WP128` | A game sequences a camera rail, a focus change, a cut and the return to the player | `WP4`, `GAME-SDK:WP62` |

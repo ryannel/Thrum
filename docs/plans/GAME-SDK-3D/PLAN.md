@@ -11,19 +11,19 @@
 
 ## WP1 A marked failure of the 2D stack is replayed with the friction changed
 
-Brief label H1 (was `GAME-SDK` WP124). Leave `examples/bodies-sdk` (`SIM-2D`) and `crates/thrum-review` (`PLAY-REVIEW`) untouched: put the CPU test in `crates/thrum/tests/stack_friction_replay.rs` and run the marker-and-friction trial in a scratch SDK game pinned to this checkout via `THRUM_SOURCE_URL`.
+Brief label H1 (was `GAME-SDK` WP124). Leave `examples/bodies-sdk` (`SIM-2D`) and `crates/thrum-review` (`PLAY-REVIEW`) untouched: put the CPU test in `crates/thrum/tests/stack_friction_replay.rs` (testing strict `T0902` refusal on `Game::trace_input` alongside permissive changed-rule replay on `Game::play_recording`), and run the Mac (`WP1.2`) and Chrome (`WP1.3`) marker-and-friction trials in a scratch SDK game pinned via `THRUM_SOURCE_URL`, capturing paused step-by-step T2 `fixed` sequences through `thrum mcp` (`experiment` / `picture`) without waiting on `PLAY-REVIEW` WP3.
 
 ## WP2 An old save loads after an asset was renamed, and a save that cannot load is kept
 
-Brief label U3 (was `GAME-SDK` WP137). Extend `crates/thrum/src/save/` additively in `src/save/rename.rs` on top of `GAME-SDK` WP48, update `docs/sdk/saves.md`, and run `python3 scripts/sdk_book.py write` right before `./dev check` (and after any rebase).
+Brief label U3 (was `GAME-SDK` WP137). After `GAME-SDK` WP13, WP48 and WP50. Put new rename-migration helpers in `crates/thrum/src/save/rename.rs` with narrow hooks in `src/save.rs` (`SlotBytes::read_at` and fault-injected background writer seam) and `src/content.rs` (a pure, `Mutex`-free retired `Id<T>` remap usable in `src/rules.rs`), update `docs/sdk/saves.md`, and run `python3 scripts/sdk_book.py write` right before `./dev check` (and after any rebase).
 
 ## WP3 An agent starts a first-person walk from the public docs alone
 
-Brief label G1 (was `GAME-SDK` WP122). Add first-person eye framing in `crates/thrum/src/frame/camera3d_follow.rs`, the `first-person` template under `tools/thrum-cli/templates/first-person/` and `docs/sdk/first-person.md`, then commission a fresh subagent outside the checkout with only the installed `thrum` binary.
+Brief label G1 (was `GAME-SDK` WP122). Add first-person eye framing in `crates/thrum/src/frame/camera3d_follow.rs` (hooking `Camera3d` after `GAME-SDK` WP17), the `first-person` template under `tools/thrum-cli/templates/first-person/` with `NAMES` / `create` dispatch in `tools/thrum-cli/src/template.rs` (after `GAME-SDK` WP4) and `tools/thrum-cli/tests/first_person_template.rs`, and `docs/sdk/first-person.md` appended to `docs/sdk/README.md` without altering `GAME-SDK`'s core-template count prose; then commission a fresh subagent outside the checkout with only the installed `thrum` binary.
 
 ## WP4 A follow camera gets through a doorway, shortens at a wall and recovers
 
-Brief label K1 (was `GAME-SDK` WP127). Extend `crates/thrum/src/frame/camera3d_follow.rs` and `docs/sdk/cameras-3d.md` on `GAME-SDK` WP17's `Camera3d`, regenerating `llms.txt` and `llms-full.txt` via `scripts/sdk_book.py write`.
+Brief label K1 (was `GAME-SDK` WP127). Extend `crates/thrum/src/frame/camera3d_follow.rs` and `docs/sdk/cameras-3d.md` on `GAME-SDK` WP17's `Camera3d` (keeping pending camera cuts latched across unsubmitted pictures until the first submitted picture under `C07`), regenerating `llms.txt` and `llms-full.txt` via `scripts/sdk_book.py write`.
 
 ## WP5 A game sequences a camera rail, a focus change, a cut and the return to the player
 

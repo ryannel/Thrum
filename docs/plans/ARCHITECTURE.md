@@ -86,7 +86,7 @@ still consume WP10. Their own schedules are unchanged.
 | 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course |
 | 59 | PLAYTEST | A game is played thousands of times with no window, variants are compared on the same seeds, and any result opens in the playable game | Nothing to start; PLAY-REVIEW WP2 to open a run |
 | 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared | Nothing to start; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, GAME-SDK-3D WP3 and PLAY-REVIEW WP5 for WP4, GAME-SDK-3D WP9 and APPLE-PRESENTATION WP11 for WP6, PLAYTEST WP9 and SESSION WP11 for WP8 |
-| 61 | GAME-SDK-3D | Starters, follow and sequenced cameras, workflow trials and the five proving scenes for 3D games on the public SDK | SIM-2D WP13 and PLAY-REVIEW WP2 to start; GAME-SDK WP13 and WP48 for WP2; GAME-SDK WP4, WP16 and WP17 for WP3; GAME-SDK WP17 and SIM-3D WP4 for WP4; further inputs per heading in [track 15](#where-each-candidate-goes-track-15) |
+| 61 | GAME-SDK-3D | Starters, follow and sequenced cameras, workflow trials and the five proving scenes for 3D games on the public SDK | SIM-2D WP13 and PLAY-REVIEW WP2 to start; GAME-SDK WP13, WP48 and WP50 for WP2; GAME-SDK WP4, WP16 and WP17 for WP3; GAME-SDK WP17 and SIM-3D WP4 for WP4; further inputs per heading in [track 15](#where-each-candidate-goes-track-15) |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
 are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Rows 42 to 46 deliver [the forest valley showcase](#the-forest-valley-showcase). Row 47 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). Rows 48 to 50 are [track 10](#track-10-game-ai), game AI, every work package parked until the owner approves its design. Rows 53 and 54 are [track 14](#track-14-lighting-and-the-camera-as-one-design), lighting and the camera, planned on 20 December 2026 when the owner said V1 was behind us and asked for global illumination now. Rows 55 to 61 are [track 15](#track-15-creative-development-and-first-class-3d-physics), 3D physics, the tools a designer and an agent iterate with, and the 3D SDK starters, cameras and proving scenes. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
@@ -5279,7 +5279,7 @@ queue sets the order. When adding items, put cross-module prerequisites in `depe
 |---|---|---|---|---|
 | U1 | One layout resolves language, font fallback, right-to-left and scalable text | `GAME-UI` WP10 | Heading | `GAME-UI` WP2, `GAME-UI` WP4 |
 | U2 | A controller is rebound, pulled out mid-choice and plugged back in on another seat | `GAME-SDK-3D` WP14 | Heading | `GAME-UI` WP10, `GAME-SDK` WP15, `GAME-SDK` WP49 |
-| U3 | An old save loads after an asset was renamed, and a save that cannot load is kept | `GAME-SDK-3D` WP2 | Items | `GAME-SDK` WP13, `GAME-SDK` WP48 |
+| U3 | An old save loads after an asset was renamed, and a save that cannot load is kept | `GAME-SDK-3D` WP2 | Items | `GAME-SDK` WP13, `GAME-SDK` WP48, `GAME-SDK` WP50 |
 | U4 | An optional content pack updates by what changed, survives an interrupted transfer and rolls back | `CONTENT-LOOP` WP28 | Heading | `CONTENT-LOOP` WP12, `CONTENT-LOOP` WP27 |
 | U5 | A crash or a lost device leaves a local report with the last committed tick | `HOST` WP6 | Heading | `PLAY-REVIEW` WP1 |
 | U6 | One route is compared on Apple tile, portable Metal and Chrome, through heat and low memory | `BENCHMARKS` WP6 | Heading | `GAME-SDK-3D` WP9, `APPLE-PRESENTATION` WP11 |
@@ -5389,7 +5389,11 @@ agent's bake commands) is `LIGHT-BAKING`'s, in its own folder of the tool.
    `mod <topic>;` inserted alphabetically in `tests/it.rs`), dedicated starter template folders
    (`tools/thrum-cli/templates/<starter>/`) and dedicated book chapters (`docs/sdk/first-person.md`,
    `cameras-3d.md`, and later starter chapters), touching `crates/thrum/src/lib.rs`, `prelude` and
-   `Cargo.toml` only with narrow additive `mod` / `pub use` lines and changing no existing signature.
+   `Cargo.toml` only with narrow additive `mod` / `pub use` lines (changing no existing signature) and
+   making narrow integration hooks in `crates/thrum/src/{save,content}.rs` (after `GAME-SDK` WP48 and
+   WP50), `Camera3d` / hosted view settlement (after `GAME-SDK` WP17) and
+   `tools/thrum-cli/src/template.rs` (after `GAME-SDK` WP4) only once those `GAME-SDK` prerequisites are
+   Done.
    Because `docs/sdk/llms.txt` and `docs/sdk/llms-full.txt` concatenate every chapter and the rendered
    rustdoc reference, both modules regenerate them with `python3 scripts/sdk_book.py write` immediately
    before `./dev check` and rerun that command after rebasing onto `main`.

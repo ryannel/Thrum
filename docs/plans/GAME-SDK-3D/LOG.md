@@ -1,3 +1,8 @@
 # GAME-SDK-3D log
 
 - 2026-12-22 User, asked whether `GAME-SDK` WP121 to WP147 (3D starters, cameras and the five proving scenes) should go into a second module or stay in `GAME-SDK`'s queue: "Second module". Created `GAME-SDK-3D` (row 61) with all 27 work packages as `WP1` to `WP27`, full items for `WP1` (`H1`), `WP2` (`U3`), `WP3` (`G1`) and `WP4` (`K1`), headings for `WP5` to `WP27`, and ownership and collision rules with `GAME-SDK` over `crates/thrum`, `tools/thrum-cli` and `docs/sdk/`.
+- 2026-12-22 Design review at `b595e2bf6` asked for changes, three Must Fix findings ([review](../../../.orchestrate/evidence/GAME-SDK-3D/design-review.md)). Revised `DESIGN.md`, `PLAN.md`, `DONE.json` and `ARCHITECTURE.md` row 61 / ruling 9:
+  1. Aligned Mechanisms 1–2, `WP1.1(3)` and `WP2.1(4)` with the SDK replay split (`T0902` strict refusal on `Game::trace_input` / `--replay` / take restore versus permissive changed-rule input replay on `Game::play_recording`, with `restart::decode` checking live catalogs on non-save recording inputs).
+  2. Added `first_person_template` (`thrum-cli::it`) and a generated-template `thrum check` / `cargo test` run to `WP3.1.check`.
+  3. Added `GAME-SDK:WP50` to `WP2.depends_on` and allowed dependency-gated hooks in `save.rs` / `content.rs` (after `WP48`, `WP50`), `Camera3d` / view settlement (after `WP17`) and `template.rs` (after `WP4`).
+  4. Took all five suggestions: `WP48` set-aside backup wording (`WP2.1(3)`, `WP2.2`), `C07` cut latching across dropped pictures (`WP4.1(3)`), split `WP1.2`/`WP1.3` with `thrum mcp` `fixed` capture, chapter-append rule in Collision Rule 3, and `ContactKind::Began` / "non-player characters" naming.
