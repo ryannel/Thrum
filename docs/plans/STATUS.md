@@ -343,7 +343,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - FAUNA assumes: the herd's fast gait is a gallop, asked of FOREST-ASSETS with a trot, because a herd that bolts at a trot would not read as startled. ([plan](FAUNA/PLAN.md))
 - FAUNA assumes: the visitor the herd startles at is a walker in the world that a view can ride, never a camera, so two screens see the same herd. ([plan](FAUNA/PLAN.md))
 - FAUNA assumes: the hawk flaps and glides by activities its rule writes. ANIMATION WP5, which would choose them from the flight itself and add the bank, stays on request. ([plan](FAUNA/PLAN.md))
-- FAUNA assumes: the herd and the flock are built and judged in the proving ground's forest scene, which has no trees. The external showcase keeps WP2's deer and hawk until SHOWCASE chooses otherwise (owner decision 55). ([plan](FAUNA/PLAN.md))
+- FAUNA assumes: the herd and the flock are built and judged in the proving ground's forest scene, which has no trees. River Bend's own project brings them into the showcase. ([plan](FAUNA/PLAN.md))
 - SPLIT-SCREEN assumes: the engine fixture uses 100 m/s cruise and 200 m/s boost at 60 ticks/s. The game sets its speeds in its own design. ([plan](SPLIT-SCREEN/PLAN.md))
 - SPLIT-SCREEN assumes: on a shared output, the screen selected as listener supplies the shown volume and pitch for every entity sound. ([plan](SPLIT-SCREEN/PLAN.md))
 - NAVIGATION assumes: navigation is for bodies that walk. Flyers and swimmers steer without a mesh, through NPC. ([plan](NAVIGATION/PLAN.md))
