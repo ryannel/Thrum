@@ -641,6 +641,9 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Lighting revision (the planner chose the name)
 - A name in the glossary waits for your agreement: Lightmap layout (the planner chose "layout" for the product, which holds the atlas as well as the coordinates)
 - A name in the glossary waits for your agreement: Benchmark record (the planner chose the name)
+- A name in the glossary waits for your agreement: Contact manifold (the planner chose the field's term ("manifold" where collision is already the subject))
+- A name in the glossary waits for your agreement: Compound shape (the planner chose the field's term ("compound" or "compound body" for a body carrying one))
+- A name in the glossary waits for your agreement: Contact event (the planner chose the name)
 
 ### Now and next
 
