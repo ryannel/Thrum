@@ -461,12 +461,12 @@
       }
     },
     "WP19": {
-      "definitions": "6a01cf4515fc4fb64a317cc62a0e2081c10a8f12e35f22f0567f5c41031c290e",
+      "definitions": "8085ae2da4897a366cc982a1cc161f8dbd6c53bc29b438058edb46f2893771d4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fix one flaw in three release packages that nobody has started: LIGHTING WP18 and WP19, and POST-PROCESS WP7. Ruling 6 f",
-        "at": "2026-12-22T22:44:55Z"
+        "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-22T23:40:45Z"
       }
     }
   },
@@ -494,11 +494,15 @@
     {
       "task": "Fix one flaw in three release packages that nobody has started: LIGHTING WP18 and WP19, and POST-PROCESS WP7. Ruling 6 for the first release says an honest \"no gain\" finishes a trial package. In these three it can't. Their items say later items \"pass on that finding\", or that `main` keeps its parent, but the `check` of WP18.1, WP19.2, WP7.2 and WP7.3 selects tests that wouldn't exist then, with --no-tests=fail. The script runs every check on main's tip after a merge, so the package would stay open. The design reviews of CULLING, COOKED-DRAW and V1-FRAME-COST on 22 December found the same flaw in theirs (.orchestrate/evidence/CULLING/design-review.md, finding 1, and the V1-FRAME-COST one). Other planners are revising those, so leave them alone.\n\nWhat must be true: each package can finish on either outcome, each item's check passes on either, the cheap trial comes before work it could discard, and one decision rule is used throughout. A guard that is worth having on main whichever way the trial goes is one way. Also check that each fragment or cost measurement they name doesn't change what it measures, as CULLING's finding 2 describes, and that a package which changes Chrome's drawing looks at Chrome.\n\nChange nothing else in those packages, and plan no other work.\n\nIn this session do only LIGHTING's part; another session does the other module's.",
       "at": "2026-12-22T22:44:55Z"
+    },
+    {
+      "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-22T23:40:45Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-22T22:44:55Z"
+    "at": "2026-12-22T23:40:45Z"
   },
   "design_history": [
     {
