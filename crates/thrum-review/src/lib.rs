@@ -1,0 +1,29 @@
+//! Content-addressed takes, integrity verification and storage budgets for `PLAY-REVIEW`.
+//!
+//! A [`Take`] is the durable record of one turn an agent or designer tried. Its identity
+//! ([`TakeId`]) is the BLAKE3-256 hash of its canonical manifest, and every part it references is
+//! stored by its own content hash so shared parts are stored and charged once.
+//!
+//! This crate has no GPU dependency and introduces no second save, recording or trace format:
+//! - Start states hold raw SDK save bytes or world-image / reload-handoff bytes.
+//! - Timed actions hold the SDK's own [`thrum::Recording`] bytes, opened through
+//!   [`thrum::Recording::read`].
+//! - Rule-set identities use [`thrum_core::sim::RuleSetIdentity`].
+//! - Content identities use [`thrum_asset::ContentHash`] and [`thrum_asset::Head`].
+//! - Capture references keep `T2-CAPTURE`'s session, submission and time fields separately from
+//!   picture bytes so a missing picture leaves the take readable with that reference unavailable.
+
+mod error;
+mod identity;
+mod store;
+mod take;
+
+pub use error::ReviewError;
+pub use identity::{
+    BuildIdentity, ContentIdentity, ProjectId, TakeId, rule_set_from_hex, rule_set_to_hex,
+};
+pub use store::{DEFAULT_BUDGET_BYTES, TakeStore};
+pub use take::{
+    CaptureRef, FrameInput, FrameRecord, PartKind, PictureRef, PictureStatus, StartState,
+    StartStateKind, Take, TakeEvent, TakeInput, TakeManifest, TakeReading, TakeSummary,
+};

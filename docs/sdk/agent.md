@@ -24,6 +24,7 @@ They are not part of an exported game.
 | `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
 | `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
+| `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
@@ -121,6 +122,19 @@ Save another speed and send `experiment` with `{}` to see only the new pictures.
 chosen value in source. A pin keeps one comparison in this connection
 and never rewrites a file. Verify the winner with `stop`, `start` and the
 same step and plan.
+
+Each completed experiment also writes a content-addressed **take** into the
+project's ignored `.thrum/takes/` store. A pinned experiment (`"pin": true`)
+is protected from storage-budget expiry, while an unpinned experiment stays
+eligible for FIFO expiry. From a fresh session or the command line, use
+`takes` (MCP) or `thrum takes` to inspect and replay retained turns under
+their recorded rules:
+
+```sh
+thrum takes --label stock --message-format json
+thrum takes --open stock --message-format json
+thrum takes --replay stock --target offscreen --message-format json
+```
 
 For a UI, shader or art adjustment, send `experiment` `{"frames":[0]}` once
 and `experiment` `{}` after each save. With a watched `thrum run`, attach from the game folder, pause

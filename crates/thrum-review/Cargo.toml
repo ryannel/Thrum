@@ -1,0 +1,26 @@
+[package]
+name = "thrum-review"
+description = "Content-addressed takes, integrity verification, storage budgets and markers for PLAY-REVIEW"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository = "https://github.com/ryannel/Thrum"
+exclude = ["/tests/"]
+autotests = false
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[dependencies]
+getrandom = "0.4.3"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+thrum = { package = "thrum-engine", version = "=0.1.0", path = "../thrum", default-features = false }
+thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+
+[lints]
+workspace = true

@@ -3686,6 +3686,7 @@ dependencies = [
  "thrum-cook",
  "thrum-engine",
  "thrum-render",
+ "thrum-review",
  "thrum-test-support",
 ]
 
@@ -3966,6 +3967,19 @@ dependencies = [
  "wgpu",
  "wgpu-core",
  "wgpu-hal",
+]
+
+[[package]]
+name = "thrum-review"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thrum-asset",
+ "thrum-core",
+ "thrum-engine",
 ]
 
 [[package]]

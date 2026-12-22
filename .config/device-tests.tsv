@@ -4566,3 +4566,9 @@ thrum-lightbake::it	eligibility::no_mode_claims_highlights_or_reflections	cpu	wo
 thrum-lightbake::it	room::moving_lamp_blocker_and_all_lights_off_cases	cpu	workspace	crates/thrum-lightbake/tests/room.rs
 thrum-lightbake::it	room::overlapping_lamps_sum_to_joint_and_disabled_is_zero	cpu	workspace	crates/thrum-lightbake/tests/room.rs
 thrum-lightbake::it	room::regenerated_reference_matches_tracked_shared_fixture	cpu	workspace	crates/thrum-lightbake/tests/room.rs
+thrum-review::it	take::reopen_child_process	cpu	workspace	crates/thrum-review/tests/take.rs
+thrum-review::it	take::populated_and_empty_take_round_trip_across_processes	cpu	workspace	crates/thrum-review/tests/take.rs
+thrum-review::it	take::corrupt_part_and_edited_manifest_are_refused	cpu	workspace	crates/thrum-review/tests/take.rs
+thrum-review::it	take::pinned_takes_outlive_budget_and_overbudget_pin_is_refused	cpu	workspace	crates/thrum-review/tests/take.rs
+thrum-review::it	take::removing_picture_leaves_take_readable_with_unavailable_reference	cpu	workspace	crates/thrum-review/tests/take.rs
+thrum-review::it	take::opening_foreign_take_refuses_with_both_project_identities	cpu	workspace	crates/thrum-review/tests/take.rs

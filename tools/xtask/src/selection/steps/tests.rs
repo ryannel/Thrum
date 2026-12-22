@@ -233,8 +233,9 @@ fn assert_dev_dep_reach(graph: &Graph) {
 
     // A coarse bound on top of the named exclusions below: each kit example built on `thrum`
     // and each crate whose tests use `thrum-test-support` is a dependant of thrum-render and
-    // adds one (45 with LIGHT-BAKING WP1's thrum-lightbake). The exclusions carry the narrowing;
-    // this catches a selection gone whole.
+    // adds one (46 with LIGHT-BAKING WP1's thrum-lightbake and PLAY-REVIEW WP1's thrum-review,
+    // which depends on thrum-engine with default-features = false). The exclusions carry the
+    // narrowing; this catches a selection gone whole.
     let render_pkgs = rust_packages("crates/thrum-render/src/atmosphere/model.rs");
     assert!(
         render_pkgs.len() < 50,

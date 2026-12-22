@@ -376,6 +376,11 @@ manifest = "crates/thrum-playtest/Cargo.toml"
 # Headless seeded trial orchestration and worker protocol; no graphics, audio-device or network-host dependencies.
 allowed_workspace_dependencies = []
 
+[packages.thrum-review]
+manifest = "crates/thrum-review/Cargo.toml"
+# Content-addressed take storage, verification, budget expiry and markers for PLAY-REVIEW; CPU-only, no GPU dependency.
+allowed_workspace_dependencies = ["thrum-asset", "thrum-core", "thrum-engine"]
+
 [packages.thrum-transport]
 manifest = "crates/thrum-transport/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-test-support"]
@@ -386,7 +391,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-render", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-render", "thrum-review", "thrum-test-support"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"

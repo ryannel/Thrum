@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GAME-SDK:WP119"
       ],
@@ -26,8 +26,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP1/wp1-1-cpu-tests.log",
           "verdict": "",
           "review": ""
         },
@@ -37,8 +37,8 @@
           "check": "python3 .orchestrate/evidence/PLAY-REVIEW/WP1/retain.py offscreen",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP1/summary.json",
           "verdict": "",
           "review": ""
         }

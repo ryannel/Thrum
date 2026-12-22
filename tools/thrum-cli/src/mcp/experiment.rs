@@ -2,6 +2,7 @@
 //! is TestGame's undo window. This client retains a plan and one comparison.
 mod plan;
 mod recorded;
+mod retain;
 pub(super) use recorded::recorded_plan;
 #[cfg(test)]
 mod tests;
@@ -9,7 +10,7 @@ use self::plan::Plan;
 use super::{Connection, Result, Session, Value, json};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use sha2::{Digest, Sha256};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const MAX_RESULT: usize = 8 * 1024 * 1024;
 
@@ -51,6 +52,7 @@ impl Session<'_> {
         let start = Instant::now();
         let mut receipt = Value::Null;
         let mut observing = None;
+        let mut retained_take: Option<Value> = None;
         let result = (|| -> Result<Option<Comparison>> {
             let plan = Plan::parse(input, self.experiments.last.as_ref())?;
             receipt = self.saved_edits(&mut observing)?;
@@ -103,8 +105,38 @@ impl Session<'_> {
             {
                 return Err("last sample is beyond this game's rewind window".into());
             }
+
+            // Capture read-only metadata before stepping only when live recording inspection is
+            // active (so minimal mock dev-link hosts that do not advertise recording.inspect are
+            // not sent extra requests).
+            let (status_snapshot, settings_snapshot, start_bytes) = if self.inspect_live {
+                let (status_snapshot, settings_snapshot) = if advancing {
+                    let mut meta = self.batch(vec![
+                        json!({"request":"status"}),
+                        json!({"request":"settings"}),
+                    ])?;
+                    let settings_reply = meta.pop().unwrap_or(Value::Null);
+                    let status_reply = meta.pop().unwrap_or(Value::Null);
+                    (status_reply, settings_reply["result"].clone())
+                } else {
+                    let settings_reply = self.wire("settings", json!({})).unwrap_or(Value::Null);
+                    (mark.clone(), settings_reply["result"].clone())
+                };
+                let start_bytes = self.capture_start_handoff();
+                (status_snapshot, settings_snapshot, start_bytes)
+            } else {
+                (Value::Null, Value::Null, Vec::new())
+            };
+            let events_before = self.events.len();
+
             // Even a refused action, read or picture must return to the mark.
             let sampled = self.sample(&plan, start, tick, first);
+            let end_tick = tick.saturating_add(*plan.frames.last().expect("frame"));
+            let recording_bytes = if sampled.is_ok() && self.inspect_live {
+                self.export_recording_bytes(end_tick).ok()
+            } else {
+                None
+            };
             if advancing {
                 let restored = self.wire("rewind", json!({"mark":mark["result"]["mark"]}))?;
                 if restored["tick"] != tick
@@ -118,11 +150,38 @@ impl Session<'_> {
                     );
                 }
             }
+            let samples = sampled?;
+            if let Some(recording_bytes) = recording_bytes {
+                let start_digest = anchor["digest"]
+                    .as_str()
+                    .and_then(|hex| u64::from_str_radix(hex, 16).ok())
+                    .unwrap_or(0);
+                let turn_events: Vec<Value> =
+                    self.events.iter().skip(events_before).cloned().collect();
+                let pinned = input["pin"].as_bool().unwrap_or(false);
+                let take_summary = retain::persist_take(
+                    self.game,
+                    &plan,
+                    input["label"].as_str(),
+                    pinned,
+                    &samples,
+                    retain::RetainedContext {
+                        status: status_snapshot,
+                        settings: settings_snapshot,
+                        start_tick: tick,
+                        start_digest,
+                        start_bytes,
+                        recording_bytes,
+                        events: turn_events,
+                    },
+                )?;
+                retained_take = Some(take_summary);
+            }
             Ok(Some(Comparison {
                 plan,
                 label: input["label"].clone(),
                 start: anchor,
-                samples: sampled?,
+                samples,
             }))
         })();
         // Release even on a refusal or a bad read. Never replace a known
@@ -136,7 +195,13 @@ impl Session<'_> {
         let mut result = match result {
             Ok(None) => receipt.take(),
             Ok(Some(turn)) => match confirmed {
-                Ok(_) => self.experiments.compare(turn, input),
+                Ok(_) => {
+                    let mut compared = self.experiments.compare(turn, input);
+                    if let Some(take_summary) = retained_take {
+                        compared["take"] = take_summary;
+                    }
+                    compared
+                }
                 Err(why) => error(&why.to_string()),
             },
             Err(why) => error(&why.to_string()),
@@ -147,6 +212,46 @@ impl Session<'_> {
         result["session"] = self.generation.into();
         result["elapsed_ms"] = elapsed(start).into();
         result
+    }
+
+    fn capture_start_handoff(&self) -> Vec<u8> {
+        let Some(Connection::Owned(game)) = &self.running else {
+            return Vec::new();
+        };
+        let Ok(reply) = game.tools.bridge.reload_request(
+            json!({"request":"take_reload_handoff"}),
+            Duration::from_secs(20),
+        ) else {
+            return Vec::new();
+        };
+        reply["result"]["handoff"]
+            .as_str()
+            .map_or_default(|text| text.as_bytes().to_vec())
+    }
+
+    fn export_recording_bytes(&mut self, tick: u64) -> Result<Vec<u8>> {
+        let mut out = Vec::new();
+        let mut offset = 0;
+        loop {
+            let reply = self.wire("trace_recording", json!({"offset":offset,"tick":tick}))?;
+            if reply.get("error").is_some() {
+                return Err(reply.to_string().into());
+            }
+            let fragment = reply["result"]["fragment"]
+                .as_str()
+                .ok_or("missing recording fragment")?;
+            out.extend_from_slice(fragment.as_bytes());
+            offset += fragment.len();
+            if offset > 128 * 1024 * 1024 {
+                return Err("recording exceeds 128 MiB".into());
+            }
+            if reply["result"]["complete"] == true {
+                return Ok(out);
+            }
+            if fragment.is_empty() {
+                return Err("incomplete recording transfer".into());
+            }
+        }
     }
 
     fn saved_edits(&mut self, observing: &mut Option<u64>) -> Result<Value> {
