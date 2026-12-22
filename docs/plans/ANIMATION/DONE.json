@@ -792,7 +792,7 @@
     {
       "id": "WP14",
       "name": "A small animated head is cooked with its joints, named shape weights, correctives and clip channels, and evaluates as its source says",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "glTF 2.0's rules for morph targets and skinning, as Khronos's sample viewer evaluates them, with named weights and correctives as an ARKit-style face rig has them. Nothing is drawn here: the cooked head's vertices equal an independent evaluation of its source.",
       "items": [
         {
@@ -812,8 +812,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP14/WP14.1.log (11/11 pass at a375c1b1c)"
         },
         {
           "id": "WP14.2",
@@ -832,8 +832,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP14/WP14.2.log (4/4 pass at a375c1b1c)"
         }
       ],
       "failed_reviews": 0,
