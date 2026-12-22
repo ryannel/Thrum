@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "GAME-SDK:WP119"
       ],
