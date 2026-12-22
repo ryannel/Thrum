@@ -1112,7 +1112,7 @@ try {
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
   // A tab switch otherwise sends wall time to the ordinary visibility
   // listener in the middle of a fixed-clock recording.
-  if(passage&&!measuring){
+  if((passage&&!measuring)||bankCheck){
     await cdp.call('Emulation.setFocusEmulationEnabled',{enabled:true},sid);
     result.emulatedFocus=true;
   }
@@ -1248,10 +1248,13 @@ try {
   } else if(bankCheck){
     // One callback reads the two reports for this submitted image before the clock moves.
     const start=now;
+    const stepNs=16_666_667;
     const checkpoints=JSON.parse(await fs.readFile(new URL('../examples/water/tests/fixtures/slanted-shelter.json',import.meta.url),'utf8'));
     for(const tick of checkpoints){
-      const image=await capture('bank-'+tick,start+tick*16.666667-now);
+      const image=await capture('bank-'+tick,start+tick*stepNs/1e6-now);
       assert(image.tick===tick,`bank requested tick ${tick}, got ${image.tick}`);
+      assert(Math.round(image.observation*1e9)===tick*stepNs && image.alpha<1e-6,
+        `bank clock changed at tick ${tick}: ${image.frame}`);
       const [x,y,quality,eyeRain,cloudStreaks,uploaded,parcels,streaks,splashes,rings,fine,coarse,
         incident,roofs,walls,puddles,lake,balance]=await evaluate('waterBankFrame()');
       assert(x>0 && y>0 && parcels>0 && uploaded>0 && cloudStreaks===0,'front must yield the streak pass');
