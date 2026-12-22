@@ -740,3 +740,9 @@
   `BurstDraw` overrides, `Scene::max_particles`, `Particles` setting, and `TestScreen::particles()`.
   Verified WP17.1–WP17.5 on Metal, Chrome WebGPU, outside game, SDK guide guard and `night-street`
   `Effects` scene (960 frames, 22.09 s realtime 1920×1080). Evidence: `.orchestrate/evidence/RENDER-2D/WP17/`.
+- 2026-12-22 WP17.4's check timed out on the script's checkout: at a load of about 140 its cold tool build took
+  15 minutes and the outside game's first `thrum check` took 7, all under the `gpu` lock. No assertion failed. The
+  outside game's script now keeps its builds in `$TMPDIR/thrum-wp17-builds`, and its `warm` command fills that
+  folder with no lock held. A run reuses the installed tool only at the same revision, and always makes the
+  game, its cooked store and its pictures afresh. Engine code is unchanged. Log:
+  `.orchestrate/evidence/RENDER-2D/WP17/warm.log`.
