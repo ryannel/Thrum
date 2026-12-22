@@ -6764,3 +6764,74 @@ pipeline closure:
    samples ambient runnable-thread load on the shared 14-processor Mac alongside a
    `./dev gpu-tests -p thrum-clouds` run in the WP53 evidence note, and verifies that every selected case
    passes on its first attempt inside the 60 s guard with no timeout, retry or `UNJUDGED` verdict.
+
+## Two trials before more cloud work (WP56)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), bet E. The fair-weather march costs 7 to 11 ms on a working Mac, and the storm front's about 1 ms.
+WP54 and WP55 would make the present march cheaper. The review asks first whether it should be replaced: its shapes are
+generated while drawing, and the library's accepted volumes already look better in stills.
+
+- **Shape.** Put two accepted volumes through the present renderer with `far_cloud_mip`. The renderer, the camera and the light
+  stay the same, so only the shape differs. Not plainly better ends the idea.
+- **Cost.** Strip the march to its reads. If that isn't three times as fast, the reads are the cost, and no simpler program
+  helps.
+- **What the release does meanwhile.** River Bend draws this renderer at lean settings. `BENCHMARKS` WP10 times it with clouds on and
+  off. If clouds keep it below 60 frames a second, either WP54 and WP55 or what this trial recommends takes a kept place in
+  [the north star](../NORTH-STAR.md). The trial builds no replacement.
+
+### Whole-scene timing replaces the separate records
+
+On 22 December 2026 the owner dropped seven work packages that only recorded cloud timing: WP25, WP30, WP31 and WP33 to WP36. WP17 and
+WP27 time the whole scene, with clouds on and off taking turns. Where an earlier section of this page asks one of the seven for a
+bracket, a window or full-screen trace, or a wind series, read it as history. Full-screen 120 Hz with clouds is WP12's.
+
+## What to compare across water, air and light
+
+Moved here from the plan on 22 December 2026.
+
+The first
+[pressure comparison](../../../.orchestrate/evidence/CLOUDS/crossing-light/research/README.md)
+reduced the median gap between the stripe and the water at the transom
+from 77 to 7 cm at the same speed. Calibrating [displacement](../../../.orchestrate/evidence/CLOUDS/crossing-light/hydro/README.md)
+against the immersed triangles then put that gap near 10 cm with at
+least 68 cm over the stern keel in the measured turn.
+
+The sky and the lake now follow the incoming air's [particle growth](../../../.orchestrate/evidence/CLOUDS/crossing-light/humidity/README.md).
+Check the [wind shift](../../../.orchestrate/evidence/CLOUDS/crossing-light/renewal/README.md)
+against its damp control and keep `crossing.pair.solar` for direct glare.
+
+Review the [display response](../../../.orchestrate/evidence/CLOUDS/crossing-light/filmic/README.md),
+[near mist](../../../.orchestrate/evidence/CLOUDS/crossing-light/intervals/README.md)
+and [receiver light](../../../.orchestrate/evidence/CLOUDS/crossing-light/contact/README.md)
+separately. Check the moving shore and a dry hull against the same sky. Keep
+the coast in the Chrome run because it exercises a different lighting variant.
+
+1. Reproduce `crossing.pair` and its air control on Metal and Chrome.
+   Follow seconds 5–8 from the bow through the turn. Keep a second
+   run with `.solar`. Measure [play](../../CAPTURE.md#weather-in-play)
+   from the fixed `crossing.across` view with capture off. Separate
+   submission, completion and GPU passes. Keep the [water cost
+   tripwire](../WATERS/PLAN.md#current-delivery-and-remaining-work).
+2. At the same tick compare the six incident-wave stations, hull pose
+   and visible water beside the transom. Separate self pressure, the
+   travelling wake and trim before changing the coupling. Keep replay
+   independent of render cadence. Check foam, reflection and refraction
+   at contact from both boats.
+3. Follow the [returning light](#light-returning-from-water)
+   from sky through mist to water. Check the reflected path near the
+   Sun, then linear radiance, metering and display highlights separately.
+   Preserve dusk, cloud shade and the moonless walk. Repeat at play speed
+   in `hollow.at47000.walk` and on the coast in `squall.at1270.walk`.
+
+Keep the [ground checks](#rolling-ground-mist-and-passing-bodies).
+Compare damp and dry inflow at 15, 32 and 55 m, cloud shadow and full
+heating at the hollow, and rolling mist after days of wind. Watch the
+[low deck](#resolving-the-shallow-cloud-above-the-bank) for
+repeated spacing. Keep the fixed-clock films separate from play cadence.
+
+Use the [paired player](../../CAPTURE.md#weather-passages) for all eight
+passages and the lighting controls on one revision. Follow the [motion
+and cause checks](#what-counts-as-a-pass) with the surveys.
+Check shower onset, the receding anvil, the two winds above the pass,
+the moisture edge, the ridge lens and the structure of the marine deck.
+Follow twilight light through foreground air, star gaps and water reflections.

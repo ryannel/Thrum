@@ -250,7 +250,6 @@
         "HOST:WP5",
         "TEST-SUPPORT:WP4",
         "GAME-SPLIT:WP3",
-        "GATE-TIME:WP5",
         "DEAD-TOOLS:WP4",
         "DEAD-CODE:WP6"
       ],

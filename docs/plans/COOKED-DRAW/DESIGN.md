@@ -730,6 +730,21 @@ control comparison showing fewer submitted main-view triangles with no lost cast
 frustum-crossing pans on Mac Metal and hardware Chrome WebGPU across `Indirect` and `Direct`,
 with T2 `fixed` and `realtime` captures and paired capture-off cost records.
 
+## Sun shadow casters by pass (WP14)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 4. Rigid casters reach all 20 Sun shadow passes, and on the showcase valley 6 to 7% of the
+triangles they submit are needed. Plants and terrain already pass a volume.
+
+- **Culling.** Each pass gives its volume, stretched toward the Sun so that a caster outside the view still darkens what is in it.
+  A caster is tested by its placement bounds. A single large mesh is still drawn whole: culling its meshlets by pass is
+  later work, and no scene of the first release draws one.
+- **Skipping the near layers.** Twelve of the layers serve only what lies within 16 m of the eye. Which receivers are that near is known
+  on the processor before the passes are recorded. By [the ruling](../ARCHITECTURE.md#rulings-for-the-first-release) `ATMOSPHERE`
+  keeps the cascades and their contents, and this work package edits `crates/thrum-render/src/synthetic/shadow.rs` only to skip a
+  layer that no receiver reads.
+- **Trial.** The count of triangles by pass on the forest walk. It needs no change to the picture and takes minutes.
+- **Rejected:** a GPU culling pass for each shadow layer. The lists are short, and processor tests need no new buffers.
+
 ## Material occlusion on cooked surfaces (CREATOR WP7 seam)
 
 Under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),

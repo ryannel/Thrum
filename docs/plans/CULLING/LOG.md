@@ -426,3 +426,6 @@
 - 2026-12-20 Planned WP5 against COOKED-DRAW WP10 and the [track 15 observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
   The device records check which mode ran and which instances it rejected because the first WP3
   review found comparisons that ran Direct twice. Tile and plant decisions remain with their owners.
+
+- 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
+  WP6 (the review's item 1) goes ahead of WP5, trial first. WP5 is unchanged and is marked later.

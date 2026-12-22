@@ -154,8 +154,7 @@
     {
       "id": "WP3",
       "name": "A deer herd finds its own way to the river, takes turns at the bank, startles at the viewer and stands on the ground it walks, and a flock circles above",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "NAVIGATION:WP7",
         "NPC:WP5",

@@ -417,6 +417,22 @@ the kind of client GAME-SDK will write, so what is awkward for them is a finding
 The arms are WP4.2's list. Feature removal on a replacement uses the recipe's restriction, which
 only removes features. Software adapters and missing draws fail the run.
 
+## The release page (WP5)
+
+Added 22 December 2026 for [the north star](../NORTH-STAR.md). The shell's `crates/thrum-app/web/index.html` is a developer's page: a grey canvas, one line of status
+and the control panel. The first release puts three scenes in front of visitors.
+
+- **One page.** It sits beside the developer's page in `crates/thrum-app/web/` and drives the same shell. It holds a poster picture, the
+  size, progress, the scene, a quality choice and the film.
+- **The states.** Asking, too small to try, loading, running, changed quality, failed and film. They are a small state machine with no
+  browser in it, tested natively as `web_clock` is.
+- **Sizes.** Read from the cooked store's manifest and the folder's file list, so the page and the download can't disagree.
+- **Quality.** The scene gives its named settings and a recommended one. The page never invents a setting. `WATERS`' presets and the
+  governor are the usual source.
+- **The film.** A file the scene's owner supplies. The page checks for a usable device before it fetches the scene.
+- **Rejected:** a service worker for caching. Content-addressed file names already let the browser cache them for good. A graphics-library
+  fallback for browsers without WebGPU was rejected too: the engine has no such recipe.
+
 ## Follow-ups
 
 Neither is planned; each needs its own commission.

@@ -313,6 +313,49 @@
       ]
     },
     {
+      "id": "WP6",
+      "name": "A near tree or rock stops the ground behind it from being shaded on the Mac",
+      "status": "not_started",
+      "depends_on": [
+        "BENCHMARKS:WP9"
+      ],
+      "quality_bar": "The hidden surface removal Apple describes for its GPUs: with opaque things in any order, each pixel is shaded about once. The unmarked frame is the picture reference.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "The trial comes first. With only the sample mask output removed, the forest walk and the river walk are timed in turns against `main` on both Mac recipes, and the count of shaded fragments per covered pixel is read before and after. The record says whether the output stops hidden surfaces from being skipped, and by how much. If neither walk is faster beyond what the command can resolve, the work package ends here with `main` unchanged and WP6.2 and WP6.3 pass on that finding. Record: `BENCHMARKS` WP9's reports.",
+          "ask": "1. Was the removal the only change between the versions? 2. Does the finding rest on a scene where opaque things overlap many times, and not on the bare valley alone? 3. If the work stopped, is `main` unchanged?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "Opaque shaders on Metal no longer write a sample mask, and the images it was added to steady stay steady. Repeated fixed frames under the loaded campaign of WP3 match pixel for pixel in Direct, Frustum and Occlusion, with the replacement that keeps two compilations of one shader in step. WebGPU's shader text is byte for byte what it was. Guard: the shader text cases in `thrum-render` and the mixed-mesh field comparison.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/opaque_coverage/)' --no-tests=fail",
+          "ask": "1. Was WP3's loaded campaign rerun in full on this change, and did every frame match? 2. Did no registered reference, tolerance or comparison change?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "The gain is on record. In turns against its parent, the landed build is faster on the forest walk on the Apple tile recipe by more than the command can resolve, and no slower on the river walk and on the portable recipe. Record: the reports of both walks on both recipes.",
+          "ask": "Do the reports identify the landed build and its parent, and do both orders agree?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "Read visible and rejected counts by kind and culling path",
       "status": "not_started",

@@ -533,3 +533,8 @@
 - 2026-12-13 Planner, design review Must Fix 1. Defined how the lead verifies and records external forest
   acceptance using the four WP17 criteria. The lead then commissions removal of the eight racer dependencies
   on WP17. All holds remain in place pending acceptance. WP15 to WP17 remain parked.
+
+- 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
+  WP12 to WP16 are dropped by the owner. WP17 stays parked with its items unchanged.
+  WP19 (the two teaching demos), WP20 (licences, the draft's fifth unplanned job) and WP21 (the film) are new.
+  Hosting, spending and licence terms are not approved and stay with the owner.

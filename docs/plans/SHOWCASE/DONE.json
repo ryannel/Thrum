@@ -793,109 +793,126 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP15",
-      "name": "Explore a forest river at sunset",
-      "status": "parked",
-      "park_reason": "The owner and another agent are building the forest valley showcase in /Users/ryannel/Workspace/valley-showcase using Thrum's SDK. Reopen only if the owner brings this work back to Thrum.",
+      "id": "WP19",
+      "name": "A visitor learns why a lake changes with the Sun and the mist, and how a hull makes its wake",
+      "status": "not_started",
       "depends_on": [
-        "GAME-SPLIT:WP4",
-        "VEGETATION:WP2",
-        "TERRAIN:WP2",
-        "TERRAIN:WP3",
-        "VEGETATION:WP4",
-        "FOREST-ASSETS:WP8"
+        "PLATFORM-RUNTIME-WEB:WP5"
       ],
-      "quality_bar": "The sunset walk has the natural light of Red Dead Redemption 2's mountain forests and the layered slopes of Horizon Forbidden West. Flowing water, stable crowns and ridges seen through mist hold together at walking speed.",
+      "quality_bar": "Bartosz Ciechanowski's interactive explanations for teaching by touching one thing at a time, and Red Dead Redemption 2's lakes and Sea of Thieves' wakes for the picture.",
       "items": [
         {
-          "id": "WP15.1",
-          "statement": "Launch the external forest selection, walk from the tree-lined bank past the riffle and climb to the overlook as mist catches the setting Sun.",
+          "id": "WP19.1",
+          "statement": "Light on a lake: the visitor moves the Sun and the mist and sees the picture change under their hand. Each control does what its words say, and one line of text says why. Three moments, first light, noon and mist at dusk, are one press away. Record: a `realtime` take on the Mac and one in Chrome of a visit using every control, at 1440p.",
+          "inspect": "Use the page on the Mac and watch the take. 1. Seen whole, would the lake pass in a shipped high-end game at each of the three moments? 2. Does each control change the picture at once and without a flash? 3. After two minutes, could you tell a friend why mist glows toward the Sun and where the Sun's path on the water comes from? 4. Is any sentence wrong, or longer than it needs to be?",
           "target": "mac-metal",
-          "inspect": "Walk the route on Mac. Inspect T2 fixed views at the bank and overlook and the realtime walk at normal size and speed. 1. Would the whole walk from the shaded bank to the sunlit ridge pass as a forest in a shipped high-end game? 2. From the bank, can you follow the current around the bend, broken over the riffle and smoother in the pool, with rock and deadwood grounded at the water's edge? 3. As the canopy opens on the climb, do distant crowns keep their silhouettes in motion? 4. From the overlook, do the near canopy and successive slopes remain distinct through the sunset mist?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         },
         {
-          "id": "WP15.2",
-          "statement": "Launch the external forest selection, walk from the tree-lined bank past the riffle and climb to the overlook as mist catches the setting Sun.",
+          "id": "WP19.2",
+          "statement": "A boat in the water: the visitor steers and sets the throttle, and sees the hull push water aside, the bow wave leave at its angle and the foam trail age. A view can be held still beside the hull. Record: the same two takes for this page.",
+          "inspect": "Use the page on the Mac and watch the take. 1. Seen whole, would the boat and its wake pass beside Sea of Thieves? 2. Does the boat answer the helm the way a boat would? 3. Can you see which part of the hull makes which part of the wake? 4. After two minutes, could you explain why the wake's angle hardly changes with speed? 5. Is any sentence wrong, or longer than it needs to be?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP19.3",
+          "statement": "Both pages work in hardware Chrome with a mouse and with a keyboard, open in the release page and offer its qualities.",
+          "inspect": "Use both pages in hardware Chrome. 1. Seen whole, does each pass as finished? 2. Can everything be reached by keyboard, with the focus visible? 3. Does the text stay readable over the picture at a desktop and at a phone's width? 4. Beside the Mac's take, is it the same picture?",
           "target": "chrome-webgpu",
-          "inspect": "Walk the route on hardware Chrome. Inspect T2 fixed views at the bank and overlook and the realtime walk at normal size and speed. 1. Would the whole walk from the shaded bank to the sunlit ridge pass as a forest in a shipped high-end game? 2. From the bank, can you follow the current around the bend, broken over the riffle and smoother in the pool, with rock and deadwood grounded at the water's edge? 3. As the canopy opens on the climb, do distant crowns keep their silhouettes in motion? 4. From the overlook, do the near canopy and successive slopes remain distinct through the sunset mist?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         },
         {
-          "id": "WP15.3",
-          "statement": "The clean native Mac and hardware Chrome packages load the same pinned forest manifest through public engine APIs and use its cooked products for the sunset walk.",
+          "id": "WP19.4",
+          "statement": "Both demos hold the release's speed at the recommended quality: 60 frames a second in steady use and never below 30 in any second, natively and in Chrome. Record: frames completed in the worst second and over a visit with every control used, with the machine's load. A miss under load is named and left to `BENCHMARKS` WP10's quiet record, and is not a claim either way.",
+          "ask": "Is each demo measured in motion with its controls being used, and is a missing figure shown as missing?",
           "target": "mac-metal",
-          "ask": "Launch both local packages at the recorded engine and game revisions without the authoring library, a private URL or a paid service. Trace each external forest selection through the public loading API. Does the manifest content hash resolved by each viewer match the forest pin at that game revision? Compare the identities and verified content hashes of the products loaded on each walk with that manifest's closure for the target. Does each run match its pins, with every product difference between targets accounted for by a variant declared in that manifest?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      ]
     },
     {
-      "id": "WP16",
-      "name": "Watch weather and wildlife change through a day in the forest",
-      "status": "parked",
-      "park_reason": "The owner and another agent are building the forest valley showcase in /Users/ryannel/Workspace/valley-showcase using Thrum's SDK. Reopen only if the owner brings this work back to Thrum.",
-      "depends_on": [
-        "FAUNA:WP2",
-        "CREATOR:WP6",
-        "CLOUDS:WP27"
-      ],
-      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "id": "WP20",
+      "name": "Everything the release publishes has a known source and licence, and what the owner must still decide is named",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The notices a shipped game carries: every shipped file, font, sound, data set and library is accounted for, and nothing is published on a guess.",
       "items": [
         {
-          "id": "WP16.1",
-          "statement": "Travel from the deer at water level to birds above the canopy. Enter fog, make it rain, clear it and time-lapse from daylight through night to dawn.",
+          "id": "WP20.1",
+          "statement": "Given a folder ready to publish, a command lists every asset, font, sound, picture, video and linked library in it with its source, licence and required notice, and fails on any it can't trace. Share-alike and unknown licences are refused. A file added without a record, and a record whose file changed, each fail. Guard: cases on small made-up folders.",
+          "check": "python3 scripts/release_notices.py --self-test",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the moving scene as a whole meet the shipped-game bar at the bank, in the trees and from the ridge? 2. Do drifting cloud shade, sun shafts, wind, reflections, rain and lingering wetness agree as weather changes? 3. Can the viewer follow the animals and river at normal speed and see light, mist and life change under time-lapse?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         },
         {
-          "id": "WP16.2",
-          "statement": "Travel from the deer at water level to birds above the canopy. Enter fog, make it rain, clear it and time-lapse from daylight through night to dawn.",
-          "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the moving scene as a whole meet the shipped-game bar at the bank, in the trees and from the ridge? 2. Do drifting cloud shade, sun shafts, wind, reflections, rain and lingering wetness agree as weather changes? 3. Can the viewer follow the animals and river at normal speed and see light, mist and life change under time-lapse?",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP16.3",
-          "statement": "The native riverbank run traces held sunset, rain-off and the jump to dawn from viewer edits to the committed inputs used by the forest.",
+          "id": "WP20.2",
+          "statement": "The two demos' folders pass, and each carries the notices its licences ask for, reachable from its page. Rows whose terms only the owner can set, the cloud volumes copied from Broadsides first among them, are marked undecided, and the command says the folder isn't ready to publish while any is. If the demos use none of those volumes, the record says so.",
+          "check": "python3 scripts/release_notices.py check --release-demos",
+          "ask": "1. Take five files from the folders at random. Does each trace to a record that is true? 2. Is every linked library's notice in the folder? 3. Is anything marked decided that the owner hasn't decided?",
           "target": "mac-metal",
-          "ask": "At the held sunset, do light, cloud and reflected water sample the same phase as the main view? At rain-off, does the first zero-input interval stop new rain while the bank drains? Across the jump to dawn, do the bank store and animal root advance only by elapsed world ticks? Follow each answer from the recorded edit and committed tick to its consumer in the running native scene.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         },
         {
-          "id": "WP16.4",
-          "statement": "Hardware Chrome reproduces the riverbank weather and time-lapse sequence from the same scene pins, initial world state and effective edit ticks.",
-          "target": "chrome-webgpu",
-          "ask": "Compare the native and browser runs at held sunset, the first source-off rain interval and the jump to dawn. Do the committed phase, rain input and activity cue agree at each matching tick? Trace Chrome's main and reflected lighting, wet bank and animal response to the endpoints it actually submitted while the viewer changed the time.",
+          "id": "WP20.3",
+          "statement": "The valley project can run the same command on River Bend's folder. The page that describes it says what the project must record for its own assets.",
+          "ask": "Follow the page for a folder outside this repository. Does the command work there with no private path?",
+          "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
+      ]
+    },
+    {
+      "id": "WP21",
+      "name": "A short film shows a designer marking a moment of play and an agent finding the same frame",
+      "status": "not_started",
+      "depends_on": [
+        "PLAY-REVIEW:WP3"
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "quality_bar": "The trailers Valve and Unity cut for a new tool: under ninety seconds, real screens, one idea, no claim that isn't on the screen.",
+      "items": [
+        {
+          "id": "WP21.1",
+          "statement": "The film shows one true working loop on a small 2D game: play, a copied marker, words to an agent, the agent at the same frame, the change, and the two takes side by side. Everything in it was captured from the tools at a named revision and can be repeated from the recorded steps. Record: the film at 1080p with captions, the raw takes, and the steps.",
+          "inspect": "Watch it once at full size with no introduction, then again with sound off. 1. Would it pass as a finished film for a developer tool? 2. After one viewing, can you say what the marker is for? 3. Is every screen real, with no step skipped that a viewer would believe is instant? 4. Is it under ninety seconds, and readable with the sound off? 5. Does it show no private name, path, address or message?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP21.2",
+          "statement": "The film and its sound have a known licence and pass WP20's command.",
+          "check": "python3 scripts/release_notices.py check --release-film",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP17",
@@ -949,160 +966,6 @@
         }
       ],
       "closes": "forest-valley-showcase",
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP12",
-      "name": "From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk",
-      "status": "parked",
-      "park_reason": "The owner, 2 December 2026: \"Let's push the cloud, rivers, puddles, water, etc. till last. the hard visual stuff. Let's get the engine setup.\" Under those words the lead stopped work on this look after WP11's third failed review. Reopen it when the lead takes up the hard visual work, after the V1 exit (WP8). If the showcase game has left this repository by then, a planner first points the items' commands at where it lives.",
-      "depends_on": [
-        "ATMOSPHERE:WP18"
-      ],
-      "quality_bar": "The view west from a ledge in Red Dead Redemption 2's New Austin, by day and at dusk: weathered rock at the ledge, whose top breaks into its face through a shoulder with thickness, faces broken along beds and joints, the ground dropping away under it, and mesas and dunes stepping back to the skyline with outlines unlike the rock's. It is the reference for the rock's form at ordinary player distance at noon and at 17.4 h, at the west heading and 20\u00b0 either side, and, after the Sun has gone behind the far ridge, for the outlines of the banks and the dunes at the west heading and of the ledge's broken edge 20\u00b0 either side of it. Judged in words from the running game, never against a target image. The colour, exposure and haze are `ATMOSPHERE`'s and are not judged.",
-      "items": [
-        {
-          "id": "WP12.1",
-          "statement": "A research record compares three or more techniques that shipped games or published terrain research use to give desert cliffs, banks and dunes their detail. Each is read from a primary source, and one or more of them is a simulated or layered process, such as erosion or strata. For each technique the record says what it would change in the two faults WP11's third review found, the thin plate caps at the oblique headings and the banks that repeat the dunes' slopes at dusk, and what it costs in generator time, triangles and cook size. It selects the technique this work package builds, with the reason, and shows one trial frame of the rim made with it at `sunset-clear-sun`, yaw -70.",
-          "ask": "Read the research record in the module's evidence folder and the generator's code for the land west of the lookout. 1. Does the record compare three or more techniques, each with a link to a talk, paper or breakdown the builder read, and is one or more of them a simulated or layered process? 2. For each technique, does it say what the technique would change in each of the two faults, and give its cost? 3. Is the selected technique a rule the generator applies along the whole rim and both banks, so that turning the camera shows more rock of the same kind, and not blocks, caps or slopes placed and tuned by hand for the judged views? 4. Does the generator build the rim and the banks by the selected technique? 5. Is the trial frame a fixed engine capture of the exit scene at `sunset-clear-sun`, yaw -70?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP12.2",
-          "statement": "On the Mac, in daylight, the rock west of the lookout reads as weathered desert rock at ordinary player distance, at the west heading, 20\u00b0 either side of it and the headings between. Where a cliff's top meets its face the rock has thickness, and the faces are broken as weathered rock is. The view keeps what WP11 gave it: a broken ledge edge, ground falling away below it, landforms at three or more distances and relief on the far floor. The four authored stops show what the stop table gives them.",
-          "inspect": "Capture the exit scene with the Mac's fixed engine capture, on either recipe: the `sunset-clear-sun` preset, the same again at yaw -70 and at yaw -110, the west view (yaw -90, pitch 0) at 12 h, a pan at 12 h from yaw -70 to yaw -110 in steps of 2\u00b0 or less, and the `sunrise`, `noon`, `twilight` and `night-upslope` presets. Judge each frame whole at player size before any crop, and the pan as a sequence. 1. Seen whole, do the west frames at 12 h and 17.4 h read as the view from a weathered rock ledge over a desert valley, as a ledge view in Red Dead Redemption 2's New Austin does, with nothing that gives away how the rock was made? 2. At yaw -70 and at yaw -110, follow each cliff top to its exposed face. Does the rock have thickness there, breaking or rounding into the face, with no thin plate, lid or lip standing out from it? 3. In the same two frames, do the cliff faces read as weathered rock, broken along beds or joints, and not as flat streaked walls or blocks with long straight edges? 4. Through the pan, is every heading between the stills free of a thin plate, a lid and a straight-edged block? 5. In the four west stills, does the ledge's far edge vary in distance and height across the frame, with no straight level line running the frame's width? 6. At 12 h and at `sunset-clear-sun`, is ground seen falling away below the ledge somewhere in the frame, nearer than the far floor? 7. At 12 h, do landforms at three or more distances overlap in the frame between the ledge and the west ridge? Name them. 8. At 12 h or at `sunset-clear-sun`, does the far floor show crests with a lit side and a shaded side? 9. At `sunrise`, `noon`, `twilight` and `night-upslope`, are the sphere, the rock, their shadows and the ridge line as the design's stop table says, with no new landform in front of them?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP12.3",
-          "statement": "At the `sunset-sun` stop, on each Mac recipe, the land west of the lookout reads as rock banks above a wash with dunes beyond. The outlines of the two banks differ from each other and from the dune crests behind them, and the ground falling away below the ledge and the dune relief can both be read at player size. At the same hour, turned 20\u00b0 to either side on either Mac recipe, the ledge's far edge reads as a broken edge against the shadowed land beyond it.",
-          "inspect": "Take your own frames with the Mac's fixed engine capture: the `sunset-sun` preset on the Apple recipe and on the portable recipe, and on either recipe the same preset again at yaw -70 and at yaw -110. Judge each frame whole at the size the game window shows it, before any crop or enlargement. The Sun is behind the west ridge and the land is in its shadow, so look for outline, overlap and tone, not for lit and shaded sides. The colour, exposure and haze of the dusk are `ATMOSPHERE`'s and are not judged. Points 1 to 6 are of the two frames at the preset's own heading, one per recipe. 1. Seen whole, does each frame read as the view from a rock ledge onto a desert valley after sunset, as a ledge view in Red Dead Redemption 2's New Austin does at dusk, with nothing that gives away how the land was made? 2. Follow the outline of the bank on each side of the wash from its top down to the wash. Is each broken by steps, ledges or fallen rock, so that neither is one smooth descent, and do the two differ from each other? 3. Do the banks' outlines differ in kind from the dune crests behind them, so that the banks read as rock and the crests as sand? 4. Without enlarging, is ground seen falling away below the ledge's edge, nearer than the far floor? Say where in the frame. 5. Without enlarging, can dune crests on the land beyond the drop be told from the ground between them? Say where in the frame. 6. Does no straight level line run the frame's width? Point 7 is of the two frames at yaw -70 and yaw -110. 7. In each, where the ledge's far edge is in view, can it be told from the shadowed land beyond it, and does it vary in distance and height across the frame, with no straight level line running the frame's width?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP12.4",
-          "statement": "On the reshaped land the exit's data holds as WP11 left it. Running the generator reproduces the exit's terrain, each landform the exit ships, the layout and the surface field byte for byte. Each of the 8,500 still props stands on exposed ground on the root this work package ships: it rests on a surface the exit draws, and the point it stands on is not inside the rock of any landform the exit ships, whether this work package added that landform, reshaped it or left it as WP11 built it. No still prop stands inside the lookout or the camera's swept path, and every balloon's loop stays clear of the ground and of each shipped landform. The exit's terrain keeps the valley's heights on the ground the design protects. The surface field holds the exit's terrain heights within 1 cm, and Ground weather reads it when the exit scene is selected. From the lookout's eye, at every 0.01 h from 17.2 h to 17.9 h, each of nine sight lines to the Sun's disk is blocked exactly when the valley's terrain blocks it. The valley's source folder is as it was.",
-          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"' && python3 -c 'import hashlib; from pathlib import Path; assert hashlib.sha256(Path(\"examples/v1-game/assets/showcase/surface-field.bin\").read_bytes()).hexdigest()==\"1015a55a13ff6c8b8e9a998920cb244aa3d562a3090f551d568dc43a2ae2f441\", \"the valley surface field changed\"' && python3 scripts/run_v1_showcase.py layout && cargo test --locked --offline -p v1-game --lib exit_ground_field 2>&1 | tee /dev/stderr | grep -qE \"test result: ok\\. [1-9][0-9]* passed\"",
-          "ask": "1. Does `git diff` from the commit this work package started from show no change to the valley's terrain, scene file, textures or surface field, and no change to the six stop presets? 2. List each landform the exit ships apart from the terrain's own surface, whether WP11 shipped it or this work package added or reshaped it. For each, does the layout command regenerate it byte for byte and read its drawn triangles for balloon clearance, for the Sun's sight lines and for footing, so that a still prop whose standing point is inside that landform's rock fails the command? If the exit ships none, answer yes. 3. Does the layout command fail each of its controls: a changed vertex in the checked-in terrain, a balloon loop through a shipped landform, a vertex raised into the 17.5 h sight line, and a still prop moved to a point on the terrain's surface that lies inside a shipped landform's rock? The second and the last apply only if the exit ships such a landform. 4. Does the layout command compare the exit's terrain with the valley's over the protected ground, and fail on a difference?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP12.5",
-          "statement": "On the root the three exit routes pin, the Mac's Apple row and its portable row each run the six stops and the exit flythrough to the end, and each row's report names that root.",
-          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"' && python3 scripts/run_v1_showcase.py exit --row mac-apple && python3 scripts/run_v1_showcase.py exit --row mac-portable",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP12.6",
-          "statement": "On the root the three exit routes pin, the Chrome row runs the six stops and the exit flythrough to the end, and its report names that root.",
-          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"' && python3 scripts/run_v1_showcase.py exit --row chrome",
-          "lock": "chrome",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP13",
-      "name": "The exit's row comparisons and culling receipts are retaken on the reshaped rock's root",
-      "status": "parked",
-      "park_reason": "It follows WP12 and waits with it. Reopen it when WP12 is reopened.",
-      "quality_bar": "The three rows show the same scene on the root WP12 ships, held to the thresholds the existing calibration rule gives, and culling changes no pixel. No threshold is tuned and no comparison is widened.",
-      "items": [
-        {
-          "id": "WP13.1",
-          "statement": "The three exit routes and both exit comparisons name the root WP12 shipped. On it the six stops pass the bare-default exit comparison and the three configured rows' comparisons with their controls, and the bare valley's comparison passes at the identity and thresholds it had.",
-          "check": "python3 -c 'import json; from pathlib import Path; g=Path(\"examples/v1-game\"); data=lambda path: json.loads(path.read_text()); root=data(g/\"routes/exit-flythrough.json\")[\"cooked_root\"]; baseline=data(g/\"tests/fixtures/showcase/exit-baseline.json\"); assert all(data(g/\"routes\"/name)[\"cooked_root\"]==root for name in (\"exit-fast-yaw.json\",\"exit-held.json\")), \"the three exit routes pin different roots\"; assert baseline[\"identity\"][\"source_root\"]==baseline[\"exit_comparison\"][\"identity\"][\"source_root\"]==root, \"the exit comparisons name another root\"'",
-          "ask": "1. Did the bare-default and configured-row comparisons pass on the publication the game reported drawing? 2. Do the staging and repeat records, the six stop cues, and the diagnostic, retinted and no-entities controls follow the existing calibration rule, with the old and new baseline hashes in the log? 3. Does the bare valley's comparison still pass at its existing identity and thresholds?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP13.2",
-          "statement": "On each Mac recipe, Frustum, Occlusion and DirectControl match bucket-ordered Direct on every submitted exit flythrough frame, and each arm draws the manifest hash and generation the flythrough pins. The receipt keeps each arm's observed pair with the equality result, the build and the route identity.",
-          "check": "python3 scripts/run_v1_showcase.py culling --exit --target mac-metal",
-          "ask": "For Direct, Frustum, Occlusion and DirectControl on each recipe, does the command take the retained pair from that arm's draw residency report and fail if either value is missing or differs from the exit flythrough's cooked_root or cooked_generation, even when the pixels agree?",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP13.3",
-          "statement": "In hardware Chrome, default, Frustum and Occlusion match Direct at all six exit flythrough checkpoints, and each arm draws the manifest hash and generation the flythrough pins. The receipt keeps each arm's observed pair with the equality result, the build and the route identity.",
-          "check": "python3 scripts/run_v1_showcase.py culling --exit --target chrome-webgpu",
-          "ask": "For Direct, default, Frustum and Occlusion, does the command take the retained pair from that arm's page-reported draw residency and fail if either value is missing or differs from the exit flythrough's cooked_root or cooked_generation, even when the pixels agree?",
-          "lock": "chrome",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP14",
-      "name": "The near slope reads as stony desert ground throughout the ordinary departure on both Mac recipes and in hardware Chrome",
-      "status": "parked",
-      "park_reason": "The final soil trial failed whole-departure review on Portable Metal. Reopen after WP8 when the lead takes up the parked visual work.",
-      "quality_bar": "Desert scatter readable at the player's distance as in Red Dead Redemption 2, and hot-air balloons with the silhouettes, spacing and sense of drift seen over Mexico in Forza Horizon 5. On each exit row, judge the whole ordinary departure first, then its matched material-off/on takes. At playback size, the foreground stones and scrub should belong to stony soil that grades into open sand down the lower slope. Judge the entire moving departure as a plausible shipped desert scene. In the full fast-yaw frames at player size, the exposed face of slot 1504 at tick 180 and of slot 1506 at tick 210 should each show weathering at the scale of Forza Horizon 5\u2019s canyon and living desert. WP12 judges the cliff caps west of the lookout at the headings 20\u00b0 either side of west and the wash banks at dusk.",
-      "items": [
-        {
-          "id": "WP14.1",
-          "statement": "On each Mac recipe, the ordinary departure shows weathered stone among cactus, scrub and open ground. Each standing rock reads as weathered stone in its fast-yaw frame. The six stop cues, patch spacing, balloon silhouettes and visible drift hold on the selected cook.",
-          "inspect": "On each Mac recipe, judge the selected publication in fixed submitted captures. 1. Watch the whole ordinary departure first at 1\u00d7 and playback size through ticks 144\u2013216. Would the stone visible at the left edge, cactus, scrub and open ground pass together as a shipped desert scene? 2. Compare the matched material-off/on takes of that departure. With only the base colour changed, is weathering visible on the exposed stone at player distance? 3. In the full fast-yaw frame at tick 180, does the exposed face of slot 1504 beside the cactus read as weathered desert stone at player size? At tick 210, does the exposed face of slot 1506 on the opposite shoulder also pass at player size? Judge the bedding and chipped edges on each face. Use native-size crops to diagnose soft shelves or stretched detail. 4. Across the six stops and fixed flythrough, do the original cues hold, with legible plants and open ground between patches into the middle distance? 5. In the 20-second fixed-pose stretch of exit-held.json after the pitch settles, can you follow distinct groups drifting smoothly against an identifiable terrain landmark at 1\u00d7? Name the groups and landmark. Do the nearby envelopes taper to hanging baskets?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP14.2",
-          "statement": "In hardware Chrome, the ordinary departure shows weathered stone among cactus, scrub and open ground. Each standing rock reads as weathered stone in its fast-yaw frame. The six stop cues, patch spacing, balloon silhouettes and visible drift hold on the selected cook.",
-          "inspect": "In hardware Chrome, judge the selected publication in fixed submitted captures. 1. Watch the whole ordinary departure first at 1\u00d7 and playback size through ticks 144\u2013216. Would the stone visible at the left edge, cactus, scrub and open ground pass together as a shipped desert scene? 2. Compare the matched material-off/on takes of that departure. With only the base colour changed, is weathering visible on the exposed stone at player distance? 3. In the full fast-yaw frame at tick 180, does the exposed face of slot 1504 beside the cactus read as weathered desert stone at player size? At tick 210, does the exposed face of slot 1506 on the opposite shoulder also pass at player size? Judge the bedding and chipped edges on each face. Use native-size crops to diagnose soft shelves or stretched detail. 4. Across the six stops and fixed flythrough, do the original cues hold, with legible plants and open ground between patches into the middle distance? 5. In the 20-second fixed-pose stretch of exit-held.json after the pitch settles, can you follow distinct groups drifting smoothly against an identifiable terrain landmark at 1\u00d7? Name the groups and landmark. Do the nearby envelopes taper to hanging baskets?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
     }

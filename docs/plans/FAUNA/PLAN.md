@@ -3,8 +3,8 @@
 The forest's wildlife. [Design](DESIGN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#faunas-boundary-revised)
 
-WP3 is parked until the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai)'s design. The rewritten
-design then goes through independent design review before WP3. Each work package ends in the running scene on
+The owner approved [track 10](../ARCHITECTURE.md#track-10-game-ai)'s design on 10 December and reopened WP3 for the first release on
+22 December 2026. The rewritten design goes through independent design review before WP3. Each work package ends in the running scene on
 native Mac and hardware Chrome.
 
 ## Open for the user
@@ -25,6 +25,9 @@ native Mac and hardware Chrome.
 [review](../../../.orchestrate/evidence/FAUNA/WP2-review.md)
 
 ## WP3 A deer herd finds its own way to the river, takes turns at the bank, startles at the viewer and stands on the ground it walks, and a flock circles above
+
+**The limit is two failed reviews.** After the second, stop and tell the lead: the release shows WP2's deer and hawk, kept across the
+river. River Bend's project puts the herd in its scene, so hand it the public calls and the pins.
 
 It replaces WP2's one deer and one hawk in `examples/v1-game/src/fauna.rs` and `fauna/`, where the seeded scene
 rule, the waypoint walk, the hoof pins applied through `LimbReach` and `FaunaFeed` live, with

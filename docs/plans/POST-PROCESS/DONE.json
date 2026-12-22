@@ -115,6 +115,133 @@
       ]
     },
     {
+      "id": "WP7",
+      "name": "The picture keeps its contrast and its whites on an ordinary screen and on a brighter one",
+      "status": "not_started",
+      "depends_on": [
+        "LIGHTING:WP19",
+        "ATMOSPHERE:WP33"
+      ],
+      "quality_bar": "Red Dead Redemption 2 at noon and at sunset on an SDR and an HDR display: a sunlit white wall looks white, cloud keeps its shape, deep shade holds colour, and the two displays show one picture with more light in the brighter.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "The trial comes first and runs offline. Retained linear frames of the lake crossing, the storm, the strand and the forest go through the two curves of today and three candidates from one family. The pick keeps cloud shape and the Sun's edge in the crossing's mist, and puts a sunlit white wall near white. If none beats both of today's curves, the work package ends here with `main` unchanged and the items below pass on that finding.",
+          "inspect": "Compare the frames whole and unlabelled. 1. Which would pass in a shipped high-end game at noon, in mist, in storm light and under trees? 2. Does the pick hold the bright cloud's form and the low Sun's edge in the mist? 3. Does a sunlit white wall look white without the cloud beside it going flat?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "One family of curves takes the display's headroom as its input. It rises without a turn, puts middle grey where today's filmic curve does at every headroom, and changes smoothly as the headroom does. Below white the ordinary and the brighter picture agree. Highlights above white use the headroom and stay below the display's limit. Guard: CPU cases in `thrum-render`.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/display_curve/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "On Metal the shader's curve matches the processor's at headrooms of 1, 2, 4 and the panel's highest. A new 3D scene gets it with nothing asked. A scene that names today's filmic or neutral response draws the bytes it drew, and every registered exact scene names one. The browser page and an SDR capture of a scene drawn for a brighter screen use the same curve at a headroom of 1. Guard: Metal cases in `thrum-render`. Only a device runs the display pass.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/display_curve_gpu/)' --no-tests=fail",
+          "ask": "1. Is the filmic response no longer dropped when the display has headroom? 2. Can a reviewer produce the picture the bright panel shows beside the SDR one? 3. Did no registered reference move?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.4",
+          "statement": "The four picture changes of this release hold together on the Mac: this curve, `LIGHTING` WP19's ground and leaves, and `ATMOSPHERE` WP33's ground colour and air. Record: `realtime` takes at 2560 \u00d7 1440, SDR and at a headroom of 2, of the river bend, the forest walk, the lake at first light and the launches, at noon, low Sun and dusk, with all four on, each one alone off, and all off. River Bend is judged the same way from the valley project's build if it has one on this revision, and is named as still to judge if not.",
+          "inspect": "Watch each scene whole at 1x with all four on, then beside all off. 1. Seen whole, would each scene pass beside Red Dead Redemption 2 at that hour? 2. With all four on, is any scene darker, flatter or milkier than with all off? 3. In the crossing, are the mist's depth and the Sun's edge at least as good as before? 4. Where one change alone makes a scene worse, is it named? 5. Does the brighter picture show the same scene as the SDR one?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.5",
+          "statement": "The same scenes hold together in hardware Chrome with all four on.",
+          "inspect": "Watch the same scenes in hardware Chrome. 1. Seen whole, would each pass in a shipped high-end game? 2. Is no scene darker, flatter or milkier than with all four off? 3. Beside the Mac's SDR takes, is it the same picture?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP4",
+      "name": "Walking from sunlight into a room the picture is dark at first and comes up, and walking out it is dazzling and settles, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Eye adaptation as Red Dead Redemption 2 shows it stepping in and out of a cabin: the picture takes a moment to open up indoors and settles faster outdoors, and at rest the exposure never drifts or pumps.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "The meter's arithmetic holds on the CPU. A histogram of a picture that is one luminance gives that luminance as the key; a tenth of the picture a thousand times brighter moves the key by less than the bound the test states, because the brightest share is cut; the same bright patch moves it more at the centre than at the edge. The target puts the key at middle grey plus the compensation and stays inside absolute bounds, and inside bounds given as stops about an incident answer. The adapted value moves toward the target at the brightening rate when the scene brightens and the slower rate when it darkens, by the presented time, the same for one long frame as for several short ones. Guard: CPU cases in `thrum-render`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/scene_meter/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "On Metal, a view on the fixed or the incident meter writes the exposure sample it wrote before this work package, byte for byte, and creates nothing of the scene meter. With the scene meter: a uniform grey scene settles with that grey at the display's middle grey within a tenth of a stop; the scene dimmed by four stops settles to the same picture within the request's bounds, and to the bound where four stops exceeds it; the first frame after a cut takes the target at once; a frame whose reading is invalid uses the prepared fixed fallback and flags it; a discarded frame commits no adaptation; and two `fixed` runs of the same frames give the same samples. Guard: Metal cases in `thrum-render`. Only a device resolves exposure.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/scene_meter_gpu/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Does the scene meter write the one exposure sample of the view, in the exposure resolve, with no texture or buffer read back to the CPU? 2. Is the meter's input the reconstructed image before any camera effect? 3. Are the incident meter, the low-light response and the overcast adaptation unchanged in text and in result?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "In the lighting example on the Mac, with the scene meter bounded from the incident meter's answer to four stops above it, the picture adapts through the door. Record: `realtime` sequences at 1x walking from the noon courtyard into the room, standing, and walking out; the same at dusk; one standing in the courtyard while the mover crosses the centre of the view; each with the incident meter alone beside it; and stills at the moments of entering, two seconds after, leaving and two seconds after.",
+          "inspect": "Watch each sequence at 1x beside its pair, then look at the stills. 1. Seen whole, would walking in and out pass as a shipped high-end game's camera adapting, and never as a brightness slider being moved? Say what gives it away where not. 2. On entering, is the room dark at first and readable within about two seconds, with detail on the back wall? 3. On leaving, is the courtyard too bright at first and right within about a second? 4. Standing still, inside or out, is the exposure dead steady? 5. With the mover crossing the view, does the picture not pump? 6. In the noon courtyard, is the picture never darker than with the incident meter alone, the white wall still white and not pulled down to grey? 7. From inside, is the doorway bright but not a flat white hole on the EDR surface?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "The same in Chrome. Record: the same sequences and stills from hardware Chrome.",
+          "inspect": "Watch each sequence at 1x beside its pair, then look at the stills. 1. Seen whole, would walking in and out pass as a shipped high-end game's camera adapting? 2. Does the room come up within about two seconds? 3. Does the courtyard settle within about a second? 4. Standing still, is the exposure steady? 5. Does the mover crossing not pump the picture? 6. Beside the Mac's sequences, is it the same?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "In the forest and at the river bend the scene meter opens the picture up under trees, on the Mac and with the same settings in Chrome, while the open bank keeps the look it has. Record: `realtime` takes at 2560 \u00d7 1440 walking from the open bank under the trees and back at noon and at low Sun, beside the incident meter alone.",
+          "inspect": "Watch each walk whole at 1x beside its pair. 1. Seen whole, would the forest pass beside Red Dead Redemption 2 under trees? 2. Are the trunks and the floor readable within about two seconds of walking in? 3. Does the forest still look shaded, and not lifted to daylight? 4. Is the open bank as it was, with the sunset's colour kept? 5. Does sunlight flickering through leaves leave the exposure steady?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP2",
       "name": "The subject is sharp and what is far behind or close in front of it is soft, from a lens's focus distance and aperture, on the Mac and in Chrome",
       "status": "not_started",
@@ -256,64 +383,10 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP4",
-      "name": "Walking from sunlight into a room the picture is dark at first and comes up, and walking out it is dazzling and settles, on the Mac and in Chrome",
-      "status": "parked",
-      "park_reason": "Held for the Codex session working on water, air and weather (branches codex/crossing-*), which asked that file overlap be agreed before building. This work package edits the exposure resolve (`synthetic/exposure.wgsl`, `exposure.rs`) and the sky kit, which the session's weather exposure and filmic work read and change. The lead lifts the hold, by reopening this work package, once the session's work in those files is on main and it has agreed the overlap.",
-      "depends_on": [],
-      "quality_bar": "Eye adaptation as Red Dead Redemption 2 shows it stepping in and out of a cabin: the picture takes a moment to open up indoors and settles faster outdoors, and at rest the exposure never drifts or pumps.",
-      "items": [
-        {
-          "id": "WP4.1",
-          "statement": "The meter's arithmetic holds on the CPU. A histogram of a picture that is one luminance gives that luminance as the key; a tenth of the picture a thousand times brighter moves the key by less than the bound the test states, because the brightest share is cut; the same bright patch moves it more at the centre than at the edge. The target puts the key at middle grey plus the compensation and stays inside absolute bounds, and inside bounds given as stops about an incident answer. The adapted value moves toward the target at the brightening rate when the scene brightens and the slower rate when it darkens, by the presented time, the same for one long frame as for several short ones. Guard: CPU cases in `thrum-render`, with no device.",
-          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/scene_meter/) - test(/_gpu/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.2",
-          "statement": "On Metal, a view on the fixed or the incident meter writes the exposure sample it wrote before this work package, byte for byte, and creates nothing of the scene meter. With the scene meter: a uniform grey scene settles with that grey at the display's middle grey within a tenth of a stop; the scene dimmed by four stops settles to the same picture within the request's bounds, and to the bound where four stops exceeds it; the first frame after a cut takes the target at once; a frame whose reading is invalid uses the prepared fixed fallback and flags it; a discarded frame commits no adaptation; and two `fixed` runs of the same frames give the same samples. Guard: Metal cases in `thrum-render`. Only a device resolves exposure.",
-          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/scene_meter_gpu/)' --no-tests=fail",
-          "ask": "Each needs a yes. 1. Does the scene meter write the one exposure sample of the view, in the exposure resolve, with no texture or buffer read back to the CPU? 2. Is the meter's input the reconstructed image before any camera effect? 3. Are the incident meter, the low-light response and the overcast adaptation unchanged in text and in result?",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.3",
-          "statement": "In the lighting example on the Mac, with the scene meter bounded from the incident meter's answer to four stops above it, the picture adapts through the door. Record: `realtime` sequences at 1x walking from the noon courtyard into the room, standing, and walking out; the same at dusk; one standing in the courtyard while the mover crosses the centre of the view; each with the incident meter alone beside it; and stills at the moments of entering, two seconds after, leaving and two seconds after.",
-          "inspect": "Watch each sequence at 1x beside its pair, then look at the stills. 1. Seen whole, would walking in and out pass as a shipped high-end game's camera adapting, and never as a brightness slider being moved? Say what gives it away where not. 2. On entering, is the room dark at first and readable within about two seconds, with detail on the back wall? 3. On leaving, is the courtyard too bright at first and right within about a second? 4. Standing still, inside or out, is the exposure dead steady? 5. With the mover crossing the view, does the picture not pump? 6. In the noon courtyard, is the picture never darker than with the incident meter alone, the white wall still white and not pulled down to grey? 7. From inside, is the doorway bright but not a flat white hole on the EDR surface?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.4",
-          "statement": "The same in Chrome. Record: the same sequences and stills from hardware Chrome.",
-          "inspect": "Watch each sequence at 1x beside its pair, then look at the stills. 1. Seen whole, would walking in and out pass as a shipped high-end game's camera adapting? 2. Does the room come up within about two seconds? 3. Does the courtyard settle within about a second? 4. Standing still, is the exposure steady? 5. Does the mover crossing not pump the picture? 6. Beside the Mac's sequences, is it the same?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
       "id": "WP5",
       "name": "A game gives its picture a colour grade, a vignette and a trace of colour fringing, and with none of them the picture is byte for byte what it was",
       "status": "parked",
-      "park_reason": "Held for the Codex session working on water, air and weather (branches codex/crossing-*), which asked that file overlap be agreed before building. This work package composes text into the display pass (`synthetic/display.rs`, `synthetic_display.wgsl`), where the session's filmic response is landing. The lead lifts the hold, by reopening this work package, once the session's work in those files is on main and it has agreed the overlap.",
+      "park_reason": "Not needed for the first release. No package of the release asks for a grade, a vignette or colour fringing, and River Bend carries its own grade. The wait for the Codex session's filmic response is over: it is on main since 20 December 2026. Reopen after the release.",
       "depends_on": [],
       "quality_bar": "A colour grade as The Last of Us Part II gives its places, cool and drained in one and warm in another: the whole picture takes the look, land, sky and skin tones stay believable, highlights and shadows keep their detail, and the vignette and fringing are felt before they are seen.",
       "items": [
@@ -367,7 +440,7 @@
       "id": "WP6",
       "name": "A person turns blur and bloom down or off for their machine, the whole camera is seen together, and what it costs is on record",
       "status": "parked",
-      "park_reason": "It closes the module after WP4 and WP5 and waits with them. Reopen it when they are reopened.",
+      "park_reason": "Follows WP2, WP3 and WP5, which are later than the first release. Reopen with them.",
       "depends_on": [
         "LIGHTING:WP2"
       ],

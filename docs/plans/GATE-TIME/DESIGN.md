@@ -135,6 +135,8 @@ missed. Push `8e8a9c5a1` reserves the remaining slot. Preserve the marker, bindi
 and gap at their original boundary. The reader reports incomplete until the gap can be attributed.
 [Activation](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP26/activation.json)
 
+**WP5 was dropped by the owner on 22 December 2026.** The window below is the record of how it would have been scored.
+
 **WP5 acceptance window.** WP32 prepares retention for `WP5/post-WP32` before switching the defaults.
 The live collector pins the first main push, singleton or batch, that enables GPU-free verification for both
 ordinary entry points. Record its tip, UTC push time and configured command in `post-WP32/activation.json`.

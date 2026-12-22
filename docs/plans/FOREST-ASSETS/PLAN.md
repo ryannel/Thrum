@@ -1,8 +1,8 @@
 # FOREST-ASSETS plan
 
 The owner and another agent are building the forest valley showcase in `/Users/ryannel/Workspace/valley-showcase` using Thrum's SDK.
-The [standing queue](DESIGN.md#a-standing-queue) is closed. WP7 and WP8 are parked and WP6 stays parked.
-Do not assign these packages to Thrum builders. The notes below preserve the handoffs.
+The [standing queue](DESIGN.md#a-standing-queue) is closed. The owner reopened WP6 for the first release on 22 December 2026 and
+dropped WP7 and WP8. An ordinary builder takes WP6.
 
 ## WP4 See a close spruce and a distinct mid-distance crown from the forest floor
 
@@ -20,21 +20,10 @@ Deliver one versioned walking publication per target containing the accepted WP4
 
 ## WP3 See a deer and bird move under the valley light
 
-## WP7 Look down at a forest floor of litter, moss, grass and seedlings
-
-Parked during review. [Ground kit](DESIGN.md#ground-kit-wp7) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)
-
-The kit was built on `build/forest-assets-ff03e040` at `0bf625184481`. The round 12 root
-(`3401b176f2f4`, commit `7f05e0dc1`) restored strictly on both targets. The revised WP7.1 and WP7.2
-questions cover the kit alone. The original inspection and [WP7 handoff](../../../.orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md) remain on file.
-
-## WP8 Pass under a spruce and a fir on the climb and see boughs, not cards
-
-Parked before work started. The climb frames in the [WP15 takes](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md), ticks 800 to 1350, show the defect. [Close crowns on the climb](DESIGN.md#close-crowns-on-the-climb-wp8)
-
 ## WP6 See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light
 
-Still parked. The proposed delivery extends
+**The limit is two failed reviews.** After the second, stop: the release uses the deer and hawk WP3 already passed, kept across the
+river, and the lead parks this package and `FAUNA` WP3. The delivery extends
 WP3's recipes in `examples/v1-game/assets/forest-fauna-source/`: `build_deer.py`, `build_bird.py`,
 `verify_fauna.py`, `restore.py` and `fauna.json`. ANIMATION WP1, WP2 and WP8 left the cooker for a rig, the
 clearing's pace, ground and activity takes, and the fixture animal whose generator shows how a trot, a lying

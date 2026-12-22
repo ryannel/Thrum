@@ -3026,3 +3026,9 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   twenty cold first runs (fresh binary copies), taking 1.2 to 52 s under other builders' load. Probably true, not yet seen: main's hourly check stops
   reporting `cooked island did not draw`.
   [Evidence](../../../.orchestrate/evidence/WATERS/WP54/summary.md)
+
+- 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
+  The lead's hold is lifted for WP36, WP53, WP49, WP50 and the new WP55 (the waterline), in that order. WP36's items are unchanged.
+  Checked against main: WP53's per-pixel distances and WP49's graded mirrors are built, so both need captures and review. WP50's and
+  WP51's mechanisms are built and share one record, so WP51's items join WP50. WP43, WP47 and WP48 are on main with their tests:
+  the release has their gain, and their closing proof is later. The plan's water comparisons moved to the design.

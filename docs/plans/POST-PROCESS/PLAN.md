@@ -12,7 +12,7 @@ stage's request and values to the sky kit by ruling 6, and its records set them 
 
 ## Open for the user
 
-- Assumption: nothing here is on by default. A scene names the stages it will use and a game sets their values, and whether the showcase turns any on is decided after WP6's record.
+- Assumption: nothing here is on by default but the curve, which WP7 makes every new 3D scene's. A scene names the stages it will use and a game sets their values, and whether the showcase turns any on is decided after WP6's record.
 - Assumption: every camera effect runs after MetalFX or TAAU, on the full-size picture, as Unreal and Unity run theirs. It costs more than blurring the smaller picture and keeps reconstruction clean.
 - Assumption: aperture and shutter shape blur and never brightness. Exposure stays the meter's.
 - Assumption: a game chooses what is in focus and blends its own looks between places. The engine has no post-process volumes and no autofocus.
@@ -23,9 +23,20 @@ stage's request and values to the sky kit by ruling 6, and its records set them 
 ## WP1 Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome
 
 Puts the chain in the frame. The display pass changes only in which image it reads: its shader text is held for
-WP5. Build on a `main` that has the Codex session's filmic response, which changes `synthetic/display.rs` and
+WP7. Build on a `main` that has the Codex session's filmic response, which changes `synthetic/display.rs` and
 `crates/thrum-app/src/sky.rs`. [The lighting example](../LIGHTING/DESIGN.md#proof-and-builder-handoff) is
 `LIGHTING` WP1's; add the lamp to it if it has none.
+
+## WP7 The picture keeps its contrast and its whites on an ordinary screen and on a brighter one
+
+For the first release. Trial before code. It carries the joint judgement of the release's four picture changes, so build it once
+`LIGHTING` WP19 and `ATMOSPHERE` WP33 are on `main`. [Design](DESIGN.md#one-curve-for-every-display-wp7)
+
+## WP4 Walking from sunlight into a room the picture is dark at first and comes up, and walking out it is dazzling and settles, on the Mac and in Chrome
+
+Reopened 22 December 2026 for the first release, where the forest goes nearly black under an open sky. After WP7.
+`ATMOSPHERE`'s [overcast adaptation](../ATMOSPHERE/DESIGN.md#adapting-to-an-overcast-sky) is the incident
+meter's and must come through unchanged.
 
 ## WP2 The subject is sharp and what is far behind or close in front of it is soft, from a lens's focus distance and aperture, on the Mac and in Chrome
 
@@ -36,17 +47,11 @@ as new objects, move nothing the example has, and take `main` before the capture
 
 ## WP3 Fast things streak along their path and what the camera follows stays sharp, on the Mac and in Chrome
 
-## WP4 Walking from sunlight into a room the picture is dark at first and comes up, and walking out it is dazzling and settles, on the Mac and in Chrome
-
-Held: [the reason](DESIGN.md#shared-files-and-exact-baselines). The lead reopens it.
-`ATMOSPHERE`'s [overcast adaptation](../ATMOSPHERE/DESIGN.md#adapting-to-an-overcast-sky) is the incident
-meter's and must come through unchanged.
-
 ## WP5 A game gives its picture a colour grade, a vignette and a trace of colour fringing, and with none of them the picture is byte for byte what it was
 
-Held: [the reason](DESIGN.md#shared-files-and-exact-baselines). The lead reopens it. The display's two device
+Parked: later than the first release. The display's two device
 cases that compare the attachment with an f64 implementation show how a tone response is held; extend them.
 
 ## WP6 A person turns blur and bloom down or off for their machine, the whole camera is seen together, and what it costs is on record
 
-Held with WP4 and WP5, which it follows.
+Parked with WP5, which it follows.

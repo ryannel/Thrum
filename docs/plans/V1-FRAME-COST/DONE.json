@@ -487,6 +487,39 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP11",
+      "name": "The Sun shadow search either lands with its saving or is dropped",
+      "status": "not_started",
+      "depends_on": [
+        "BENCHMARKS:WP9"
+      ],
+      "quality_bar": "The unmarked parent frame for the picture, and a paired report for the speed. A finished change is on `main` or in the log as dropped, never waiting.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "The candidate at `474f1d82a` is rebuilt on today's `main`, over the distant-shadow bound that landed on 20 December, and draws what its parent draws. On both routes, at dawn, noon and low Sun, main view and mirror match pixel for pixel at fixed frames, or each difference is shown to be the comparison's own noise. Guard: the seam cases of the mapped Sun lookup.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/mapped_sun_depth_bound/)' --no-tests=fail",
+          "ask": "Which part of the candidate did `2a54df887` already deliver, and is only the rest carried over?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "In turns against its parent, by `BENCHMARKS` WP9's command, the candidate is timed on the valley at dawn, the exit route and the forest walk on both Mac recipes. It is on `main` if it is faster on the valley at dawn by more than the command can resolve and slower nowhere. Otherwise it is dropped, `main` is unchanged, and the log keeps the figures. Either answer passes. Record: the six reports and the decision.",
+          "ask": "1. Does the decision follow from the reports by the rule above? 2. If it was dropped, does WP10's note in the plan say that its candidate is gone? 3. Did nothing wait for a sitting on the built-in display?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP10",
       "name": "An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output",
       "status": "blocked",

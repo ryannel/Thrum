@@ -785,23 +785,31 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP16",
-      "name": "A game can register a surveyed river and tell why its flow bands are inactive",
+      "id": "WP18",
+      "name": "Two valley walks show where mapped water and mist spend a frame, and a game can tell why its river isn't moving",
       "status": "not_started",
-      "depends_on": [
-        "WATERS:WP41",
-        "CLOUDS:WP48",
-        "CONTENT-LOOP:WP12",
-        "MESH-SHADING:WP4",
-        "MATCH-HOSTING:WP8",
-        "GATE-TIME:WP47",
-        "GAME-SDK:WP46"
-      ],
-      "quality_bar": "A game author can run one documented public SDK example with supplied survey data and identify a missing registration from the engine's own report.",
+      "depends_on": [],
+      "quality_bar": "A matched replay isolates one variable per arm. Every measured submission has an identifiable camera, simulation time, workload and outcome. A game author can run one documented public SDK example with supplied survey data and identify a missing registration from the engine's own report.",
       "items": [
         {
-          "id": "WP16.1",
-          "statement": "A runnable example takes a small surveyed bed, sloping levels and X/Z velocities through Map::add_river and Water::mapped. It shows the two wet probes, their input and depth-limited gains, advancing water times and actual band evaluation. The same scene runs with registration omitted and reports how to correct it. Record: documented command, inputs and both runs on Metal.",
+          "id": "WP18.1",
+          "statement": "The generated bend and gorge each yield a repeatable 191-pose sequence. The comparator accepts an intact four-arm replay with overlapping passes and rejects a missing pose, a duplicate, a shifted tick, a changed eye or internal extent, unequal diagnostic flags or queue limits, and a substituted submission. An absent timer differs from measured zero. Guard: small CPU cases in the normal suite.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py guard replay"
+        },
+        {
+          "id": "WP18.2",
+          "statement": "Run both engine reaches on Portable Metal at 1280 \u00d7 720 with equal pipelined diagnostics, zero omissions, the four water/weather combinations and repeated controls. Report paired deltas by view and interaction, then isolate chart bounds, registration, gains, field cadence, refined depth, mirror, Ground, trace stride and sky refresh as in the design. Show the live band updates, mist and sky work in the full arm. Identify the largest repeatable changes and unresolved overlap. Record: paired runs and validated submission records under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify RIVERS WP18 mac-metal"
+        },
+        {
+          "id": "WP18.3",
+          "statement": "A runnable example, documented in `docs/sdk/water.md`, takes a small surveyed bed, sloping levels and X/Z velocities through Map::add_river and Water::mapped. It shows the two wet probes, their input and depth-limited gains, advancing water times and actual band evaluation. The same scene runs with registration omitted and reports how to correct it. Record: documented command, inputs and both runs on Metal.",
           "ask": "Can a game reproduce both runs using only public APIs and substitute its own bed, levels and currents without invoking a solver or duplicating the band's spectrum? Trace both probes from the survey through the registered sample to the submitted water report.",
           "target": "mac-metal",
           "builder_result": "open",
@@ -810,7 +818,7 @@
           "review": ""
         },
         {
-          "id": "WP16.2",
+          "id": "WP18.4",
           "statement": "The public flow diagnostic identifies a current-only Chart with no River, bands installed without a River, a registered reach with bands disabled, zero gains, held time and active flow after resume. Two reaches sharing a frame report missing registration on one even while the other runs. A scheduled skip and a dry probe give no false registration failure. Registration preserves surveyed wet levels and velocities and dry support. A mismatched first sample is refused without changing the map. Guard: surveyed_flow CPU cases on a small map in the merge tier.",
           "check": "cargo nextest run --locked --offline -p thrum-water --lib -E 'test(/surveyed_flow/)' --no-tests=fail",
           "target": "mac-metal",
@@ -857,46 +865,20 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP18",
-      "name": "Two valley walks show where mapped water and mist spend a frame",
-      "status": "not_started",
-      "depends_on": [],
-      "quality_bar": "A matched replay isolates one variable per arm. Every measured submission has an identifiable camera, simulation time, workload and outcome.",
-      "items": [
-        {
-          "id": "WP18.1",
-          "statement": "The generated bend and gorge each yield a repeatable 191-pose sequence. The comparator accepts an intact four-arm replay with overlapping passes and rejects a missing pose, a duplicate, a shifted tick, a changed eye or internal extent, unequal diagnostic flags or queue limits, and a substituted submission. An absent timer differs from measured zero. Guard: small CPU cases in the normal suite.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "check": "python3 scripts/valley_cost.py guard replay"
-        },
-        {
-          "id": "WP18.2",
-          "statement": "Run both engine reaches on Portable Metal at 1280 \u00d7 720 with equal pipelined diagnostics, zero omissions, the four water/weather combinations and repeated controls. Report paired deltas by view and interaction, then isolate chart bounds, registration, gains, field cadence, refined depth, mirror, Ground, trace stride and sky refresh as in the design. Show the live band updates, mist and sky work in the full arm. Identify the largest repeatable changes and unresolved overlap. Record: paired runs and validated submission records under load.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "check": "python3 scripts/valley_cost.py verify RIVERS WP18 mac-metal"
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
       "id": "WP19",
       "name": "A player can walk both valleys with flowing water and drifting mist",
       "status": "not_started",
       "depends_on": [
-        "WATERS:WP51",
+        "WATERS:WP50",
         "ATMOSPHERE:WP24",
+        "ATMOSPHERE:WP28",
         "CLOUDS:WP51"
       ],
       "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
       "items": [
         {
           "id": "WP19.1",
-          "statement": "On Portable and Apple Metal replay both governed walks with visible flow and mist, at full and proposed play settings. Reconcile submissions, elapsed cadence, tail intervals, scale, omissions and misses against 120 Hz and the 30 fps floor. Reject missing measurements and collapsed runs. For a floor miss, show the next visible setting tried and assign an unresolved miss for repair without claiming qualification. Verify the documented controls restore full quality. Record: paired runs and validated submission records under load.",
+          "statement": "On Portable and Apple Metal replay both governed walks with visible flow and mist, at full and proposed play settings. Reconcile submissions, elapsed cadence, tail intervals, scale, omissions and misses against a steady 60 frames a second and the floor of 30. Reject missing measurements and collapsed runs. For a floor miss, show the next visible setting tried and assign an unresolved miss for repair without claiming qualification. Verify the documented controls restore full quality. Record: paired runs and validated submission records under load.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -904,7 +886,7 @@
         },
         {
           "id": "WP19.2",
-          "statement": "On hardware Chrome WebGPU replay both governed walks with visible flow and mist, at full and proposed play settings. Reconcile submissions, elapsed cadence, tail intervals, scale, omissions and misses against 120 Hz and the 30 fps floor. Reject missing measurements and collapsed runs. For a floor miss, show the next visible setting tried and assign an unresolved miss for repair without claiming qualification. Verify the documented controls restore full quality. Record: paired runs and validated submission records under load.",
+          "statement": "On hardware Chrome WebGPU replay both governed walks with visible flow and mist, at full and proposed play settings. Reconcile submissions, elapsed cadence, tail intervals, scale, omissions and misses against a steady 60 frames a second and the floor of 30. Reject missing measurements and collapsed runs. For a floor miss, show the next visible setting tried and assign an unresolved miss for repair without claiming qualification. Verify the documented controls restore full quality. Record: paired runs and validated submission records under load.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -927,264 +909,6 @@
           "builder_result": "open",
           "evidence": "",
           "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Can you follow ripples downstream past a fixed rock while the mist drifts independently? 3. Are the bank and shadow stable as scale changes? 4. Is motion free of repeated visible stalls or jumps through the walk?",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP6",
-      "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
-      "status": "parked",
-      "park_reason": "The post-WP13 shared-transition, rock-occluded candidate (15ddd6fcc) and its one authorized bounded repair round (9ec30d6ac) were both rejected by clean-context WP6.14 evaluation on M3 Max Metal and hardware Chrome, and the forest valley showcase goal asks for a small flowing river rather than a waterfall. Reopen with a fresh approach after the forest valley showcase ships, resuming from park/rivers-wp6-post-wp13 (and build/rivers-d8) and .orchestrate/evidence/RIVERS/WP6-handoff.md.",
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "diagnoses": 1,
-      "depends_on": [],
-      "quality_bar": "Plausible shipped-game waterfall at island-stream scale, judged in words as a whole moving feature against Horizon Forbidden West\u2019s broad, shaded descents and broken foam over a wider pale plunge pool and Ghost of Tsushima\u2019s rock-framed banks, never as an exact match to reference images or a physical path. Prerequisite transect and spray-lull diagnostics and a clean-context evaluator judge the middle fall across the bank-to-flank move on Metal and hardware Chrome before station views, contract checks and the cost comparison.",
-      "items": [
-        {
-          "id": "WP6.14",
-          "statement": "At middle gauge one shared 3D transition carries the admitted chart-material approach over the curved lip into the airborne sheet, with opaque bank or flank rock hiding both outer edges along the five-second bank-to-flank move and eroded whitewater tongues disappearing into flow-broken boil without a horizontal shelf. Prerequisite flank transects on Metal (3.726 s, submission 34) and hardware Chrome (3.183 s, submission 31) and spray-lull contact captures pass before evaluation, and a clean-context evaluator passes the uninstrumented five-second takes at the plausible shipped-game bar on both hosts within one candidate build and at most one bounded repair round. Record: Metal and Chrome shelf and side transects, separate spray-lull airborne and pool-foam contact captures, both uninstrumented five-second T2 realtime takes and receipts, and the clean-context evaluator's verdicts and viewing method.",
-          "inspect": "1. Review both uninstrumented five-second T2 realtime bank-to-flank takes of the same candidate revision at 1\u00d7 playback, or across every submitted frame in presentation-timestamp order before examining crops, and record the viewing method and its limits: as a whole moving feature at island-stream scale, does the fall read as a plausible waterfall in a shipped game of Horizon Forbidden West\u2019s and Ghost of Tsushima\u2019s class? 2. Follow a moving streak across the wet approach and translucent lip into uneven tongues that stretch, accelerate and whiten downhill; from the flank, does water roll continuously over the turn with no dry rock strip, overhanging lip plate or vertical seam, and does opaque rock hide both lateral edges of the sheet throughout the move? 3. From the bank and through a spray lull, do the lower tongues submerge at staggered depths inside flow-broken white boil without a rounded hem, dark gap, straight horizontal cut or stationary circular foam shelf, while spray and mist occupy distinct depths and a foreground wisp partially veiling visible pool foam crosses in front? Verify the clean-context evaluator's retained yes verdict for both hosts on this exact revision within at most one bounded repair round; a no on either host ends WP6 unmerged.",
-          "ask": "Do the post-gather chart-material approach (with the vertex-geometry approach marker active) and the pre-gather airborne sheet sample one shared 3D transition surface rather than a flat plan-view approach strip and a separate airborne curve, keeping the existing map, solved hydraulic bed, river keys, tick births and impulses unchanged? On the retained Metal (3.726 s, submission 34) and hardware Chrome (3.183 s, submission 31) transects, do the last admitted approach sample and first admitted airborne sample step smoothly in world position, camera depth and geometric tangent without a dry rock gap or overhanging lip plate, and does opaque rock win the depth test in front of the water mesh before pre-discard water raster coverage ends on both flanks? Do the separate spray-lull contact captures isolate airborne sheet coverage from receiving-pool foam and confirm that neither draw forms a horizontal cut or stationary circular shelf?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.1",
-          "statement": "On the small Metal fall at both receiving stages, the dry lip draws no sheet. At trickle and flood, opaque sheet or foam coverage writes the depth of its nearest drawn face and nearer rock shows its own colour and depth. An opening between trickle strands keeps the background depth. The gather receives colour from both solid and translucent airborne sheet. At middle gauge, a shallow chart pixel on each side of the upstream mesh boundary shows the bed through ordinary river refraction and writes the displayed river surface depth. With falls omitted, the sheet and plunge contribute zero shader text, passes or storage. Relative to the same map and profile before WP6, the only differences are ruling 1's GPU map calculation where a brink needs it and ruling 5's weighted interaction shader, carriage solves and per-cell carriage storage where interaction is on and currents vary within one wet region. Where neither applies, shader text, pass lists and storage match exactly.",
-          "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu",
-          "ask": "Does falls_gpu select opaque water and an opening from visible coverage independently of the depth under test, compare covered depth with an independent projection of the nearest submitted opaque face, opening depth with the falls-off frame, and colour and depth with the foreground rock? Does the gather contain both solid and translucent airborne sheet colour? At one clear chart pixel on the grid and one just inside the connected approach, does falls_gpu distinguish the ordinary chart's refracted bed marking from the straight-through view and compare submitted depth with the independently projected river surface? With falls omitted, do prepared shader text, pass lists and storage allocations and sizes match pre-WP6 exactly on the still and uniform sampled charts, differ only by carriage on WP6.10's pool and riffle, and differ only by the brink map calculation on WP6.12's one-cell cliff with a receiving reach and interaction off? On that cliff at both receiving stages, do GPU body and depth agree with WP6.12's CPU answers at the lip, down the rock and on its flanks? Would these comparisons catch sheet or plunge work inside an existing shader, pass or allocation?",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.2",
-          "statement": "The sheet writes the frame contract. Tracked across submitted frames, its streaks move down the fall, faster at the foot than at the lip. Its motion output is that movement, from unjittered positions. It writes depth where its presence passes one half and reactive coverage where it is white. A pause holds it, and a capture shows it at the capture's time.",
-          "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.3",
-          "statement": "Ruling 4 is built for a plunge. With the interaction windows on the plunge pool, foam and submerged air are born along the plunge line and carried downstream, and rings leave it. With the gauge at a sample that leaves the lip dry there are no births and no rings. Every existing interaction test of `WATERS` passes unchanged.",
-          "check": "cargo test --locked --offline -p water-scene --test plunge_gpu && cargo test --locked --offline -p thrum-water --test interaction_gpu",
-          "ask": "Do the rings and births stop when the lip is dry, and not merely fade?",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.4",
-          "statement": "On Metal the low and middle falls roll over wet rock and accelerate. Broad folds of whitewater have depth from the flank and enter the moving pool. All three crests and the middle flow in daylight and low sun meet the waterfall inspection.",
-          "inspect": "1. Review the WP6.14 whole Metal take at 1\u00d7 playback, or across every submitted frame in presentation-timestamp order before crops (recording the method and its limits), and judge point 1 of DESIGN.md\u2019s Waterfall inspection first. 2. In points 2\u20134, does the thin crest roll into shaded whitewater that gains speed toward the foot? Do near and far tongues hold their depth as the camera moves, with opaque rock concealing both sides of the sheet? Check the trickle gaps, low-sun lighting and the outline at distance. Give the view and time of a failure.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": "",
-          "ask": "Does the displayed sheet join the wet upper reach to the displayed receiver across the gauge range, with the authoritative map still supplying query answers, tick births and impulses? Do the native scene and browser package load the same island and river keys?"
-        },
-        {
-          "id": "WP6.5",
-          "statement": "On Metal the middle fall disappears into the moving boil as local spray rises and falls at different depths. At middle and high flow the boil grades into pale water, broken foam trails and calmer reflective water. Rings travel to the banks. When the lip closes the pool calms against the rock.",
-          "inspect": "1. Across this revision's middle-gauge bank-to-side take (at 1\u00d7 playback or across every submitted frame in presentation-timestamp order before crops, recording the method and its limits), answer the whole-fall question in DESIGN.md \u00a7 Waterfall inspection, point 1. A no fails this item. 2. From the 2 m bank and 15 m overhead views judge the middle-gauge contact by point 5, including the interval between plumes. 3. Follow the middle and high receiving pools and the waterline through closure by point 6. Record a view and time for each failed cue.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.6",
-          "statement": "The sheet's spacing along its path is a named runtime value in `EFFECT-GRAPH`'s list with a declared invalidation, and changing it changes no query answer, birth or impulse.",
-          "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.7",
-          "statement": "In hardware Chrome the low and middle falls, all three crests, and the middle and high receiving pools meet the same waterfall inspection as on the Mac. Guard: the fall case reads submitted WebGPU motion and pool foam.",
-          "check": "node scripts/check_water_browser.mjs --case fall",
-          "inspect": "1. Review the WP6.14 hardware Chrome T2 realtime take at 1\u00d7 playback, or across every submitted frame in presentation-timestamp order before crops (recording the method and its limits), and judge point 1 of DESIGN.md\u2019s Waterfall inspection first. 2. At the flank, does accelerating whitewater enter a churning receiver even when spray clears, with opaque rock hiding both outer edges? 3. Inspect points 2\u20136 at the Metal gauges, distances and light, including the low-sun side and the drying pool. Cite the browser sequence and time of a failure.",
-          "lock": "chrome",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.8",
-          "statement": "The revision that passes WP6.14 meets the middle-fall geometry limits and earns a conclusive frame-budget pass for tick and intervening frames on Metal and hardware Chrome. The unloaded, capture-off 67% A/B and B/A pairs use the Cost account's paired-median rule. A failure attributed to Chrome submission-to-completion latency requires a reproducible candidate-caused deadline miss. The matched untimed spray-overlap replays and historical 2560\u00d71440 WP5 comparison accompany the measurements.",
-          "check": "python3 scripts/water_cost.py check --scene fall",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": "",
-          "ask": "Do both arms identify the sheet, textures, mist and pool material drawn on the matched island? Do the draws show one core, one foam overlay, at most 128 spray and mist quads per visible middle fall and zero added full-screen passes? Does each untimed replay report total and distinct pixel counts? For both frame classes, does the checker pass the on-time two-frame Chrome schedule in the Cost account, fail the Chrome GPU and Metal completion-interval regressions independently, and return inconclusive for the unresolved paced Chrome case?"
-        },
-        {
-          "id": "WP6.10",
-          "statement": "Ruling 5 is built: the interaction step has a current ladder, and a ring travels with the water under it. In a window that holds a pool at 0.2 m/s and a riffle at 1.5 m/s in one wet region, a stone is dropped in the pool while a source runs in the riffle. After 5 s each ring set's centre is within 0.5 m, two cells of the window, of where its own water's current carries it, in steps of 1 and of 8 ticks, and the pool's centre moves by under 0.1 m when the riffle's source is five times stronger. A ring raised on water the step carries as a blend, at a current that is no carriage current, survives the blend, on a straight stretch between two carriage currents and on a bend between three: after 5 s in steps of 1 tick it has at least half the energy of the same ring raised there with the scene's currents set to nothing, it never gains energy, and its centre has moved downstream with that water, within 0.5 m of it on the straight stretch.",
-          "check": "cargo test --locked --offline -p water-scene --test current_ladder_gpu",
-          "ask": "Does the Metal run record both five-second tests with falls omitted? Are both ring sets raised at once in one region, and does the test show one mean current, plain or weighted, failing both centres there? Is the surviving ring raised where the step's own weights are split between carriage currents, on the straight stretch and on the bend, and would a step that damps blended cells to nothing fail it?",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.11",
-          "statement": "The current ladder stays inside the step's count of solves and changes nothing where one current serves. Where a level's solves would pass the profile's count the step drops carriage currents before it rests a region, and reports what it dropped. On still water and on a uniform current the step's output is what it was, to the bit, and every existing interaction test of `WATERS` passes unchanged.",
-          "check": "cargo test --locked --offline -p water-scene --test current_ladder_gpu && cargo test --locked --offline -p thrum-water --test interaction_gpu",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.12",
-          "statement": "Below a fall the map gives the receiving body its water and its shore margin on the rock, and no body above them, and preparation refuses a fall that the receiving water can drown. The map's answers: the test prepares four maps, each with a fall whose receiving water stands above the foot of the rock: the receiver is a basin in two and the reach below in two, under a rock one bed cell wide and under a rock four cells wide. At points a quarter of a cell apart from the lip to the foot, at each end of the receiving water's range of level in that map, `thrum-water-model` answers the upper reach on the lip, with its own row and no mix, and below the lip by the bed's height against the level the receiving body has at the foot: no body where the bed stands more than the profile's margin height above that level; the receiving body, on its shore margin as `WATERS` WP1.13 names one, where the bed stands above that level by no more than the margin height; and the receiving body where the bed lies below that level. Wherever the receiving body is named its depth is that level less the bed, so it runs from negative on the margin through nothing at the waterline to the foot's with no step. Both maps with the wide rock hold points of all three kinds. The GPU's map gives the same body and depth at those points, at the tolerance `WATERS` WP4.1's test states. The refusal: preparation refuses by name a fall whose foot the map gives a level as high as the lip's bed at any stage or gauge in the declared ranges, and prepares one whose lip stands above that level throughout them. Four falls are refused, each beside a twin that prepares. Three are drowned only at the top of a range, and the twin's range stops short of the lip: into a basin, at its highest stage; into the reach below, at the top of that reach's own range of level; and into a short reach below that drains to a lake, at the lake's highest stage, which backs the reach up to the lip. The fourth falls into a short reach that drains to a lake, and the map's level at its foot is as high as the lip only at a lake stage inside the lake's range and lies below the lip at the lake's lowest stage and at its highest; its twin has the same reach, lake and range and a lip that stands above the map's level at the foot at every stage, and prepares. The test shows the fourth fall's three levels at the foot, at the lowest stage, the drowning stage and the highest. Guard: CPU tests on small beds of the map's answers and of the four refusals with their twins, and one GPU test of the same points; only Metal shows that the map the shaders sample names the same body and depth down the rock.",
-          "check": "cargo nextest run --locked --offline -p thrum-river-model --test it -E 'test(/^brink_receiver::/)' --no-tests=fail && cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu",
-          "ask": "Does preparation decide a drowned fall for a sea, a basin and a reach alike by one comparison of the lip's bed with the highest level the map itself gives at the foot over the whole of the declared ranges, the stages and gauges between their ends included, and not by a rule written for one kind of receiver or by the levels at the ends of the ranges alone?",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP6.13",
-          "statement": "The water-scene river_gpu test target type-checks for x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc. Guard: the existing main-branch cross-target check covers both targets.",
-          "check": "bash scripts/check_cross_target.sh",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "diagnosed_for_planner_finding": true,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "The post-WP13 shared-transition, rock-occluded waterfall candidate (15ddd6fcc) and its one authorized bounded repair round (9ec30d6ac, retained unmerged on park/rivers-wp6-post-wp13) were rejected by clean-context WP6.14 evaluation on both M3 Max Metal and hardware Chrome; should we park waterfalls (RIVERS WP6 and WP11) so the forest valley showcase ships on WP4\u2013WP5's delivered stream, or authorize a different direction?",
-        "work": {
-          "commit": "9ec30d6ac3590b671317622311fa165e71e8482e",
-          "branch": "build/rivers-d8",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/RIVERS/WP6-handoff.md"
-      }
-    },
-    {
-      "id": "WP11",
-      "name": "With the stream in flood the waterfall reads as heavy falling water from the side and the bank, with no curtain and no strand that ends hard at the pool, drawn the way shipped games draw a heavy fall today",
-      "status": "parked",
-      "park_reason": "The flood waterfall builds on WP6's parked waterfall, and the forest valley showcase goal asks for a small flowing river rather than a waterfall. Reopen after the forest valley showcase ships, once WP6 reopens with a fresh approach from park/rivers-wp6-post-wp13 and .orchestrate/evidence/RIVERS/WP6-handoff.md and delivers an accepted base waterfall.",
-      "depends_on": [],
-      "quality_bar": "A heavy waterfall as a high-end game shipped in 2020 or later draws one, Horizon Forbidden West's falls first: a mass of white falling water with depth to it from the side, glassy at the lip, grained with fine streaks and never draped like cloth, whose foot is buried in spray and white water and never shows where a strand ends. It has that game's spray at the foot and not its mist: nothing drifts off the fall or hangs in the air. The bar is the same in Chrome for the curtain and the strand ends. Its light in a gorge's shade and at dusk is judged in WP7.",
-      "items": [
-        {
-          "id": "WP11.1",
-          "statement": "At the highest gauge the island's fall is drawn as the design's layered fall with spray at its foot, and not as the one sheet tuned again: falling water on more than one surface in depth, white water lit as foam, no end cut or thinned above the pool, and spray along the plunge line whose amount follows the fall's power. Where a segment's path meets the receiving water is found by one calculation, from the fall record and the level the water map has under the path, which the drawing and the plunge's sources share. Each reader makes it on the reading of the map its own time is. The foot of the drawn fall, which is the fade at the receiving level and the spray's origin, drop and amount, takes it at the display's time, from the stage and gauge the frame shows. The births and impulses take it at the committed tick, as WP6 built them. The motion written on a continuing clump takes the clump's place at the last presentation, from the plunge line as that presentation had it. Where two of these readings are the same the result may be used for both. The drawing has no second way of finding where the water lands and fixes no place or level on the stored path. Everything drawn is made from the fall record, the display's time and the plunge line. The fall steps no state of its own from one frame to the next, and keeps from the last presentation only what motion needs. It is drawn by ruling 7's pass with that pass's outputs. Below the profile's threshold of discharge for each metre of lip a fall is WP6's sheet alone. The log gives the island profile's threshold, stand-off, spray reach and amount of spray, with the reason for each.",
-          "ask": "Is where the falling water meets the receiving water found by one calculation that the drawing and the births and impulses share, with no second way of finding it in the drawing and no place or level fixed on the stored path? Do the fade at the receiving level and the spray's origin, drop and amount take it from the water map at the display's time, and do the births and impulses take it from the map at the committed tick? Is a continuing clump's earlier place, for the motion written on it, worked out at the last presentation's time from the plunge line of that presentation? Is everything drawn for the fall at the highest gauge computed from the fall record, the display's time and the plunge line, with no state of the fall's own stepped between frames? Is it drawn by ruling 7's pass, before the water's gather? Does it differ from WP6's sheet in mechanism as the design selects, with more than one surface in depth and spray along the plunge line whose amount follows the fall's power, and not by new values for the one sheet? Does the log give the island profile's four values with a reason for each?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP11.2",
-          "statement": "At the highest gauge the island's fall reads as heavy falling water and not as a curtain. From beside it the falling water has depth, with nearer water passing over farther, and an uneven outline that changes as it falls, with no comb of tongues or ribbons. From in front it is a mass of white water grained with fine streaks, with no broad smooth fold or sheen down it as on draped cloth and no hem of ends hanging above the pool; nothing holds its place or shape through a sequence and nothing repeats at a regular spacing. It is whiter and fuller than at the middle gauge, and faster at the foot than at the lip. At the lip it is still a smooth tongue that shows the rock behind it. Raised from the middle gauge to the highest in one take, the fall thickens with no jump. At the lowest and middle gauges the fall still shows what WP6.4's review passed.",
-          "inspect": "`realtime` sequences of the fall at the gauge's highest, at noon, from 2 m and 5 m in front, from beside it, from behind it and from 60 m and 200 m off, with stills cropped at native size of the lip, the middle and the foot; one take from 5 m in front as the gauge rises from the middle to the highest; and sequences at the lowest and middle gauges from 5 m in front and from beside, set beside WP6.4's reviewed captures. 1. From beside, the falling water has depth: nearer water passes over farther water, and its outline is uneven and changes as it falls. It is not a flat sheet, and no comb of long tongues or ribbons hangs from it. 2. From 2 m and 5 m in front it is a mass of white water grained with fine streaks. No broad smooth fold with a sheen runs down it as on draped cloth. 3. From in front no scallop, ribbon or gap holds its place or shape through the sequence, nothing repeats at a regular spacing across the fall, and no hem of rounded or pointed ends hangs above the pool. 4. The fall is whiter and fuller than at the middle gauge. 5. Followed through a sequence, the water moves faster near the foot than near the lip. 6. At the lip it is a smooth tongue, and in the still of the lip the rock behind shows through it, as in WP6.4's reviewed still of the lip at this gauge. 7. From behind and from 60 m and 200 m it reads as the same fall, with no card, edge or separate layer showing. 8. As the gauge rises from the middle to the highest the fall thickens with no jump or swap that can be seen. 9. At the lowest and middle gauges the fall shows each point WP6.4's review passed.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP11.3",
-          "statement": "At the highest gauge the falling water meets the pool in white water and spray. No strand or sheet shows a cut, flat or pointed end above the boil or through it, and no hard line runs where the water lands, from the bank, along the foot of the cliff, from beside the fall or from above. Spray stands along the foot in front of where the water lands; it rises and falls back, no higher than about half the fall's height, and none drifts away or hangs in the air. No clump shows as a card or a disc, and with the camera still the spray does not sparkle or crawl. As the gauge falls from its highest to a dry lip the spray thins and is gone with the fall. The pool keeps the boil, the foam, the rings and the waterline on the rock that WP6.5's review passed.",
-          "inspect": "`realtime` sequences of the plunge pool at the gauge's highest, with the interaction windows on the pool, from its bank at 2 m, looking along the foot of the cliff, from beside the fall and from 15 m above, each holding the camera still for at least 3 s; one from the bank as the gauge falls from its highest to a dry lip; and stills cropped at native size where the falling water lands. 1. No strand or sheet shows a cut, flat or pointed end above the boil or through it. 2. No hard line runs along where the falling water meets the pool. 3. The white of the falling water runs into the white of the boil, with no dark gap or step between them. 4. Spray stands along the foot, in front of where the water lands in each view. Its clumps rise and fall back, none rises above about half the fall's height, and none drifts away from the fall or hangs in the air. 5. With the camera still, no clump of spray shows as a card or a disc with a hard edge, and no single pixels sparkle or crawl in it. 6. As the gauge falls to a dry lip the spray thins, and it is gone when the lip is dry. 7. The pool's boil, its foam streaks, its rings and its waterline on the rock are there as in WP6.5's reviewed captures.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP11.4",
-          "statement": "With the heavy fall in place, the frame and the pool receive what the design holds for any recipe. The frame cases run at the highest gauge on WP6's small fall, with a profile of the test's own, on the recipe the registry selects on the Mac and on the portable fallback where the two differ. Where the test reads: it takes its places from that recipe's own coverage in the submitted frame, near the lip, at the middle and at the foot, and at an opening in the fall where the frame has one, and takes none from a path fixed in the test. The places where spray is drawn are those the frame covers nearer the camera than the same frame drawn with the profile's amount of spray set to nothing. Depth: at each covered place the depth written is nearer than the scene behind it, and at a point within the distance of the fall record's paths that the recipe declares. At an opening the depth is the scene's, as in the same frame drawn without falls. The scene orders against the water as it is seen, which two test surfaces show. Water is never drawn in front of the depth it wrote: with an opaque test surface stood 0.05 m nearer the camera than the depth read at a covered place, the frame drawn shows the surface there, with the surface's depth written and the place outside the recipe's coverage. Where the profile gives at least 0.2 m of outer stand-off above the spray, a second opaque ledge sits halfway in camera depth between the overlapping displaced outer and core faces on a sampled ray. Require a sampled ray whose pixel shows the ledge's colour and depth with only the outer layers suppressed, then shows outer water and writes depth nearer than the ledge with those layers drawn. Camera, display time and core geometry match across both draws. Motion is written from unjittered positions. On the falling water, read above the spray reach, it is faster low on the fall than near the lip. On the spray it is the clump's own: for a clump the frame shows apart from the others in two successive submitted frames, whose coverage rose at least 2 pixels between them, the mean motion written on its places equals the shift of its coverage, which the test measures from the two frames, within 1 pixel. Reactive coverage is written where the water is white. A pause holds the frame, and a capture shows it at the capture's time. The spray follows the receiving water, with the gauge held at its highest. Over settled water: the fixture's receiving pool is raised through its stage range, from 0 m to 0.33 m; spray is drawn at both levels, and the highest place it is drawn, taken over the same run of ticks at each level, a run as long as a clump's flight, rises by at least 0.11 m. Between two ticks: the pool is raised from 0 m to 0.33 m in one tick and a frame is presented halfway through that tick, which shows the pool at 0.165 m; the highest place spray is drawn in that frame is within 0.03 m of the highest in a frame of the same tick and time drawn over a pool held at 0.165 m. WP6.1's opaque-face, opening and foreground-rock cases also pass on the profile without a heavy threshold. The pool, at the highest gauge over the same ticks: the plunge sources and impulse records the engine submits, each segment's place, footprint, births of foam and submerged air and impulse, are the same to the bit under three cameras, two that hold the foot of the fall in view from different places and one turned away from the fall, and under each of those recipes; and they are the ones recorded from the same fixture, gauge and ticks before this work package's first change to how the fall is drawn, which the test holds as test data: the same segments, each place within 0.01 mm and each amount within one part in a million. They follow the committed tick and not the frame's place within it: over the tick that raises the pool from 0 m to 0.33 m, a run that presents that tick's frame a quarter of the way through it and a run that presents it three quarters of the way through submit the same plunge sources and impulse records, to the bit. A scene whose profile does not name falls, or names them and gives no heavy threshold, compiles to the shader text, passes and storage it had before this work package. Guard: cases in WP6's two test files on their small fall, run in the package's one test binary with a GPU required; only Metal shows what a recipe's shaders write to the frame and how the scene's depth orders against it, and the sources are read as the engine submits them in those runs, because the camera and the recipe exist only in a drawn scene.",
-          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --test it -E 'test(/^falls_gpu::/) | test(/^plunge_gpu::/)' --no-tests=fail",
-          "ask": "Does the frame case run on each recipe that draws the fall at the highest gauge and take every place it reads from that recipe's own coverage in the frame it reads, with none fixed from the sheet's path? Does it stand its first test surface from the depth it read at each covered place, on each of those recipes, and tell that the surface shows from the frame drawn with it? Is the second ledge placed from the displaced faces independently of the frame depth under test? At the same pixel, does the control show the ledge over the core and the full draw show outer water in front in both colour and depth? Does it compare the spray's motion with a shift it measures from the spray's coverage in two frames, so that a clump that writes no motion, or the motion of the falling water behind it, fails? Does the case between two ticks compare the frame that shows the pool halfway up with a frame of the same tick and time over a pool held at that level, so that spray placed from the tick's level fails? Does the pool case present the frame of the rising tick at two places within the tick and compare what is submitted to the bit, so that sources placed from the level shown fail? Were the sources the pool case compares against recorded before this work package's first change to how the fall is drawn, and do two of its cameras hold the foot of the fall in view from different places?",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP11.5",
-          "statement": "In Chrome at the highest gauge the fall is drawn as the layered fall with spray at its foot, by the Mac's recipe or by the lighter portable fallback that recipe names, and it clears the two cues there as on the Mac: from beside it the falling water has depth and an uneven outline, with no comb of tongues or ribbons, and from the pool's bank no strand or sheet shows a cut, flat or pointed end above the boil or through it and no hard line runs where the water lands. The fall draws from lip to pool, the water moves faster at the foot than at the lip, and the pool below it foams. Guard: the `fall-flood` case of the browser script.",
-          "check": "node scripts/check_water_browser.mjs --case fall-flood",
-          "inspect": "Chrome T2 `realtime` sequences of the fall at the gauge's highest, at noon, from beside it and from the plunge pool's bank at 2 m looking along the foot of the cliff, with the interaction windows on the pool, and a still of each cropped at native size. 1. The receipts show submitted engine time advancing through each take. 2. From beside, the falling water has depth and an uneven outline that changes as it falls; it is not a flat sheet, and no comb of long tongues or ribbons hangs from it. 3. From the bank, no strand or sheet shows a cut, flat or pointed end above the boil or through it, and no hard line runs along where the falling water meets the pool. Only these two views are judged in Chrome. A difference from the Mac's takes that leaves points 2 and 3 true is recorded and does not decide the item.",
-          "lock": "chrome",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP11.6",
-          "statement": "With the fall at the highest gauge filling a third of the view the paired cost record is taken again at 2560\u00d71440, beside WP6's. Each tripwire it trips has its investigation beside it. No figure in the record decides this item.",
-          "check": "python3 scripts/water_cost.py check --scene fall-flood",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP11.7",
-          "statement": "The ledger's `E1.rivers` row, the provenance file and the log are current. The ledger says the fall's look at the highest gauge was judged on the island's fall, names what draws it there on the Mac and in Chrome, says its light in shade is unjudged until WP7, and still says that falls of other heights are unjudged by eye. The log names each thing the design's heavy fall asks for that was not built.",
-          "ask": "Does the ledger claim no more than this work package's items proved, with visuals and device apart, and say the heavy fall's light in shade is unjudged? Does the log name each thing the design's heavy fall asks for that was not built?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
           "verdict": "",
           "review": ""
         }

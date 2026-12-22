@@ -182,9 +182,3 @@ the short rule to add to `thrum-engineering`. Raising time limits, adding `.conf
 retrying is not a fix. Leave `tools/thrum-cli/` to `GAME-SDK` WP148 and `crates/thrum-lightbake/` to
 `LIGHT-BAKING` WP1.
 
-## WP5 The first 20 Rust landings after the GPU-free default meet the five-minute target
-
-Resume the [contributor guide](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP25/contributor-guide.md)
-from `a17c1f9d3d78` and reconcile it with WP32. Use the [acceptance window](DESIGN.md#the-goal)
-to compare the bundled and live audits through slot 20. When all 20 ordinary Rust landings are bound,
-update the guide with the measured times. On a miss, preserve the window and return the dominant cost to planning.

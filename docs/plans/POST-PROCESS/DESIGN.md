@@ -235,6 +235,27 @@ the meter are the game's picture and have no quality level. No level changes wha
 display's. A replaced device rebuilds the chain and re-uploads the grade before the first ready frame. A
 discarded frame commits no adaptation. While a game is paused the meter holds.
 
+## One curve for every display (WP7)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 6. Today there are two responses. The filmic one shows a sunlit white wall at sRGB
+164 and is dropped when the display has a stop or more of headroom. The neutral one has no contrast and squeezes everything from 3 to
+10 stops above grey into 236 to 243. A review of SDR captures therefore never sees what the built-in panel shows.
+
+- **The family.** One curve with the headroom as an input. At a headroom of 1 its toe and middle follow today's filmic curve
+  and its shoulder reaches further, so sunlit white lands near sRGB 225 to 240, judged by eye. With more headroom only the
+  shoulder moves up.
+- **Who gets it.** Every new 3D scene. Today's two stay selectable by name, and the registered exact scenes name theirs.
+- **Ownership.** `APPLE-TILE` keeps the display pass and `APPLE-PRESENTATION` the headroom it reports. This module owns the curve's
+  text from WP7 on, by [the ruling](../ARCHITECTURE.md#rulings-for-the-first-release).
+- **The joint judgement.** Four changes move the balance of light and contrast: this one, `LIGHTING` WP19, and `ATMOSPHERE` WP33's two.
+  Each can look right alone and wrong together, so WP7.4 shows them together at 1440p and each one alone off. A change that
+  spoils the set returns to its owner before this work package closes.
+- **Compared.** Unreal's ACES-derived output transforms and Unity's neutral and ACES modes switch curve by display. Gran Turismo's published
+  curve takes the peak as a parameter, which is the shape wanted here. Local tone mapping was rejected for this release: it can hide
+  the lighting errors the other three changes fix.
+- **What the release needs of the older packages.** WP1 (bloom, in review) and WP4 (the meter). The meter matters because the
+  incident meter reads the open sky and leaves a forest nearly black. WP2, WP3, WP5 and WP6 are later.
+
 ## Shared files and exact baselines
 
 `synthetic/display.rs`, `synthetic_display.wgsl`, `synthetic/exposure.wgsl` and `crates/thrum-app/src/sky.rs`
@@ -244,10 +265,11 @@ resolve. So:
 
 - WP1 to WP3 add passes ahead of the display pass and change only which image it reads. They build on a `main`
   that has the filmic response.
-- **WP4 and WP5 are held**, with WP6, which closes the module after them. WP4 edits the exposure resolve and
-  WP5 the display shader. The lead lifts the hold once the session has agreed the overlap.
+- **WP4's hold ended on 22 December 2026.** The session's filmic response and weather exposure are on `main`, and its open
+  branch touches neither the display nor the exposure files. WP7 changes the display shader, then WP4 the exposure
+  resolve. WP5 and WP6 are parked as later than the first release.
 
-No registered exact baseline moves: every registered scene asks for no camera effect, and each work package's
+No registered exact baseline moves: every registered scene asks for no camera effect and, from WP7, names its response, and each work package's
 absent test compares bytes.
 
 ## Cost account

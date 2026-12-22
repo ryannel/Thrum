@@ -135,6 +135,9 @@ route, extent and load. A denser colour chart per tile would multiply bytes acro
 
 ## WP3 Stand on a bank of litter, moss and weathered rock beside a riffle that breaks white
 
+**Dropped by the owner on 22 December 2026.** It dressed Thrum's own copy of the valley, which the external valley replaced. Kept as
+the record of the design.
+
 SHOWCASE WP15 walked the WP2 valley three times and stopped on what only this module can change: the riffle never
 whitens, the bank soil is one flat orange-brown, and the cliffs are flat grey with stretched horizontal bands.
 [Its run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md) has the takes. WP3 changes the bed in the riffle reach and the ground's

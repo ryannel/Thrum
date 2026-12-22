@@ -10,7 +10,7 @@ accepted on 8 November 2026, before Orchestrate tracked this module.
 and reviews, and the done-when file starts at WP2. It has no heading below, because the script reads a
 work package heading with no entry in the done-when file as one still waiting for its items.
 
-Every work package below is Done and none is named after WP4. The design's
+WP5 is the release's page. The design's
 [follow-ups](DESIGN.md#follow-ups) each wait for their own commission.
 
 ## Open for the user
@@ -25,3 +25,8 @@ Every work package below is Done and none is named after WP4. The design's
 
 ## WP4 A Chrome game on the engine's shell opts into compressed textures and learns its profile choice at start and after every restore: done
 [review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP4-review.md)
+
+## WP5 A visitor's page says how big it is, shows it loading, offers a quality and plays a film where the scene can't run
+
+For [the north star](../NORTH-STAR.md). Build the page any scene can use, and leave the demos' words and scenes to `SHOWCASE` WP19. Nothing here is put on a
+public host: that is the owner's decision. [Design](DESIGN.md#the-release-page-wp5)

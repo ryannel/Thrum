@@ -61,6 +61,15 @@ Wet the ground through the renderer's existing wetness provider, read only. Noth
 or `examples/water` is edited: those files are held by the Codex session. A reflection hit takes no occlusion
 loss.
 
+## WP18 A surface turned away from the Sun costs nothing in Sun shadow
+
+For the first release, ahead of WP5, once WP4's review ends. [Design](DESIGN.md#fragments-that-face-away-wp18)
+
+## WP19 Grass, soil and leaves keep their own colour when you look toward a low Sun
+
+For the first release. Trial before code. The joint judgement with the curve, the ground colour and the air is `POST-PROCESS`
+WP7's: hand it the setting that restores the old reflection. [Design](DESIGN.md#porous-ground-and-leaves-wp19)
+
 ## WP5 The room is lit through its door in Chrome too
 
 ## WP6 A person picks a lighting quality from Low to Ultra for their machine, the governor can ease it, and the record shows how the valley looks and what it costs at each

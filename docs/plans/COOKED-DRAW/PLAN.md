@@ -31,6 +31,11 @@ Cooked draw paths and surface materials belong to G5 under
 ## WP6 Solid and cutout plants share the rigid material clock: done
 [summary](../../../.orchestrate/evidence/COOKED-DRAW/WP6/summary.md)
 
+## WP14 A rock or wall is drawn only into the Sun shadow maps it can darken
+
+Ahead of WP10. `Pipelines::draw_shadow` in `crates/thrum-asset-gpu/src/draw.rs` passes no volume for rigid casters. Count first: if
+the pass volumes would reject few triangles on the forest walk, stop and report. [Design](DESIGN.md#sun-shadow-casters-by-pass-wp14)
+
 ## WP10 Trace a submitted primitive to one placement and count shared geometry once
 
 Brief label D2 ([submitted placements](DESIGN.md#submitted-placements-wp10)). Take this ahead of WP4: it waits only on `T2-CAPTURE` WP6 (`APPLE-TILE` WP20's four-target `SceneSurface::forward_identity`, demand/grant and `draw_with_identity` hooks are already live in `crates/thrum-render/src/contribution.rs` and `synthetic/forward_observation.rs`) and needs neither `CONTENT-LOOP` WP23 nor WP4. Leave `crates/thrum-render`, `crates/thrum-asset`'s cooked manifest container format and `crates/thrum-cook`'s ordinary cook bytes untouched. Validate four-target WGSL variants over WP13's reduced scene-seam classes in `crates/thrum-asset-gpu/src/material/clock_tests.rs` so single-threaded merge tests stay under 3.0 s, register only `cpu` `workspace` rows in `.config/device-tests.tsv` without raising the workspace device-test ceiling or stacking extra `FrameHost` builds onto existing `cooked_view_gpu` cases, and register any new example package in `.config/architecture.toml`.

@@ -25,3 +25,7 @@
   - Chosen: nine deer (a buck, six hinds, two fawns) at three drinking spots, five hawks with eight perches, a gallop to flee, a visitor that is a walker in the world, and the proving ground's forest scene, which has no trees. Each is an assumption in the plan.
   - WP3 depends on NAVIGATION WP7, NPC WP5, ANIMATION WP8 and the new FOREST-ASSETS WP6. ANIMATION WP5 stays on request, so the hawk flies on activities its rule writes.
   - No earlier answer to plan against: the settings name no `References:` folder and the record holds no User Feedback.
+
+- 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
+  WP3 is reopened with its items and dependencies unchanged and a limit of two failed reviews. The approval it waited for came on
+  10 December.

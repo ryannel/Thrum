@@ -612,6 +612,19 @@ with [the module list](../ARCHITECTURE.md#who-judges-frame-cadence).
 | Which of the five registered reference sets does the coverage output move? | WP3.10's record |
 | What does the coverage output cost on the valley? | WP3.13's paired rows, and its investigation if a tripwire is crossed |
 
+## Opaque shaders and hidden surfaces (WP6)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 1. WP3 made every opaque fragment write an all-ones `sample_mask`
+(`crates/thrum-render/src/synthetic/forward/opaque_output.wgsl`) to stop two compilations of one shader from differing at edges
+when the GPU is loaded. An Apple engineer's [WebKit change of October 2026](https://github.com/WebKit/WebKit/pull/77501) says that
+this output "disables hidden surface removal, so opaque layers behind other layers are shaded".
+
+- **Trial.** Delete the line, time the forest walk in turns and count shaded fragments. The bare valley changes by under 0.2 ms, so
+  it can't decide. No gain in the forest ends the work.
+- **Replacement.** That change reads a barycentric coordinate in place of the mask, which `wgpu` 30 exposes on Metal. It holds
+  the compiler to one form with no output. If it doesn't hold the images steady, keep the mask and record why.
+- **Order.** The steady images are this module's oracle and outrank the gain. Chrome compiles its own Metal text and keeps today's.
+
 ## Decisions by kind (WP5)
 
 Track 15 D10 supplies the culling part of [GAME-SDK WP96](../GAME-SDK/DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96).

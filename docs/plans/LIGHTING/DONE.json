@@ -323,6 +323,90 @@
       ]
     },
     {
+      "id": "WP18",
+      "name": "A surface turned away from the Sun costs nothing in Sun shadow",
+      "status": "not_started",
+      "depends_on": [
+        "BENCHMARKS:WP9"
+      ],
+      "quality_bar": "The unmarked parent frame, byte for byte. The gain is what the paired report shows.",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "A fragment that faces away from the Sun looks up no Sun shadow, on every Sun path: the default, the mapped, the wet and the ray-traced one, and both sides of a thin leaf, whose far side still finds the Sun it passes on. Fixed frames of the forest, the river bend and the lighting example compare equal by byte with their parent at noon and at low Sun, in the main view and the mirror. Guard: Metal cases in `thrum-render`.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/unlit_side_gpu/)' --no-tests=fail",
+          "ask": "1. Does each composed variant skip the lookup, rather than multiply its answer by zero? 2. Is the test on the same normal the light is computed with, so no lit pixel is skipped? 3. Does WebGPU accept the shader, with any derivative or implicit mip read kept out of the new branch?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP18.2",
+          "statement": "The saving is on record. In turns against its parent, by `BENCHMARKS` WP9's command, the forest walk and the river walk are timed at noon and at low Sun on both Mac recipes, and none is slower. If no walk is faster beyond what the command can resolve, `main` keeps its parent and the record says so. Record: the eight reports.",
+          "ask": "Do the reports identify both builds, and does the decision follow from them?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP19",
+      "name": "Grass, soil and leaves keep their own colour when you look toward a low Sun",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2's hills and pine slopes with the Sun low ahead: green stays green and litter stays brown, with gloss only where the ground is wet or the leaf is waxy.",
+      "items": [
+        {
+          "id": "WP19.1",
+          "statement": "The trial comes first. With direct reflection switched off for ground and leaves, the two launches and the rain yard are retaken at the ticks the battery used. The pair shows whether that reflection is what turns green hills to sand and pines to white. If the hills stay pale without it, the work package ends here with `main` unchanged, the log names what is left, and the items below pass on that finding.",
+          "inspect": "Compare each pair at full size, looking toward the Sun and away from it. 1. Seen whole, do the hills and pines keep their colour in the trial as the camera turns toward the Sun? 2. Is the change in the ground and leaves, and not in the water, the mist or the exposure?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP19.2",
+          "statement": "A surface may say how porous it is. Direct Sun and lamp reflection from porous ground and leaves is weakened by the shadow its own small parts cast, more at a grazing angle, and sky reflection and the shading of a ray's hit use the same factor. Wetting the surface gives its gloss back. A surface that says nothing, and one that says zero, draws the bytes it drew before. Diffuse colour is unchanged and no surface gains light. Guard: CPU cases for the factor and Metal cases for the composed variants in `thrum-render`.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/porous_surface/)' --no-tests=fail",
+          "ask": "1. Is there one factor, read by direct light, sky reflection and ray hits alike? 2. Do the engine's own ground and foliage helpers ask for it by default, with a named way to turn it off? 3. Do the registered exact scenes name the old value, so that no reference moved?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP19.3",
+          "statement": "On the Mac the forest walk, the river bend, the two launches and the rain yard keep their ground and leaf colour into a low Sun. Record: `realtime` takes at 2560 \u00d7 1440 through a slow turn toward the Sun and away, beside the parent, dry and after rain, with each scene's frame time.",
+          "inspect": "Watch each take whole at 1x beside its parent. 1. Seen whole, would the hills and trees pass beside Red Dead Redemption 2 with the Sun low ahead? 2. Do grass, soil and litter keep their hue as the camera turns? 3. Do wet ground, wet leaves and waxy leaves still glint, and does the glint fade as they dry? 4. Do backlit leaves still glow? 5. Has nothing gone flat or chalky with the Sun behind you?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP19.4",
+          "statement": "The same in hardware Chrome.",
+          "inspect": "Watch the same takes in hardware Chrome. 1. Seen whole, do the hills and trees keep their colour toward a low Sun? 2. Do wet surfaces still glint? 3. Beside the Mac's takes, is it the same picture?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "The room is lit through its door in Chrome too",
       "status": "not_started",

@@ -68,24 +68,9 @@ on both grids in `haze_scale_gpu` and the short paths in moving ground mist.
 
 ## WP21 The moonless exit shows depth from the near ground to the ridge
 
-Use the generation-1 exit on `build/showcase-29afac37` at release `6212c6c7f46a` for both packages.
-Start with its night crops, then trace the near and far receivers through the shared light and air.
-Keep each repair independently selectable until APPLE-TILE WP18 promotes the defaults.
-[Night lighting](DESIGN.md#depth-in-the-moonless-exit-valley-wp21) · [Reference ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
-
 ## WP22 The ridge at dawn and the foreground at dusk change light continuously at the authored rate
 
-Use the integrated release and its full-rate route from the [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md).
-Keep separate controls for the two transitions. Hand the night and low-Sun selections to APPLE-TILE WP18.
-[Full-rate comparison](DESIGN.md#dawn-and-dusk-on-the-full-rate-exit-sweep-wp22)
-
 ## WP23 A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed
-
-After track 12 round one, take the owner's valley findings in order WP23, WP25, WP26, WP27 and WP28, then resume with WP24.
-WP23 also closes GAP2-2. Move WATERS' mapping off 30 and leave every other number in place.
-Name the CPU tests `light_group_binding…` and the device test `sky_overlay_with_sun_path…`, which the checks
-select. `sun_path.rs` is `WATERS`' and `wetness.rs` is `PUDDLES`': change only where each gets its number.
-[Binding table](DESIGN.md#one-table-for-the-forward-light-groups-bindings-wp23)
 
 ## WP25 Ground fog softens a wooded ridge without showing a second Sun in front of it
 
@@ -97,39 +82,21 @@ WP26 working folder so the reviewer can match the original warning to the repair
 
 ## WP29 The wooded-ridge fog example compiles in the cross-target check
 
-Wait for `APPLE-PRESENTATION` WP30 so `scripts/check_cross_target.sh` passes end to end. Compile `ridge.rs`'s
-`thrum_app` offscreen Metal harness on macOS and give other targets a non-macOS `main` stub, as `examples/v1-game`'s
-other macOS-only harnesses do.
-[Cross-target compilation](DESIGN.md#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)
-
 ## WP31 Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest
-
-Unblocks `APPLE-PRESENTATION` WP29 (`archive-faults`). Create `ReflectionPrepared::prepare`'s group-0 bind group
-layout through `DeviceSite::create_bind_group_layout` so `"atmosphere governed specular prefilter"` gets a keyed
-`PipelineLayout` alongside the reference prefilter and shares that layout with `cube_groups`. Extend the single
-existing `atmosphere::reflection::tests` GPU case on its already-opened device, updating its existing row in
-`.config/device-tests.tsv` without opening a second device or raising the workspace GPU test count, and gate
-`Preparation::harvest` assertions inside the test with `#[cfg(native_pinned_metal)]` so cross-target checks and
-`--lib --features creation-counters` without `pinned-metal` stay clean.
-[Metal stage-keyed layout](DESIGN.md#metal-stage-keyed-layout-for-the-governed-reflection-prefilter-wp31)
 
 ## WP30 A trunk or ridge in mist hides the Sun across the whole crossing while moving and held still, while an opening stays bright
 
-Prove on a Thrum-owned crossing in the proving ground with a near/mid trunk and branch inside live ground fog,
-a distant ridge and an open gap in the same view, at both stationary held poses spanning near depth-slice
-boundaries and moving walks with temporal upscaling active. Extend `ground_fog_sun_visibility` rather than adding
-a new GPU test case so the workspace device-test count does not rise, and stay within WebGPU's 16 sampled-texture
-stage and 256 array-layer limits. Keep all private diagnostic notes, scenes, assets and captures out of tests,
-qualification and Git. For side lighting, compare the moving bank
-in `drift.across` with the wind control and an increased number of
-shadow samples. Check the sunward branch of the [shallow mist
-resolve](DESIGN.md#sunlight-across-shallow-mist) in the ridge crossing.
-[Hidden Sun across thin blockers](DESIGN.md#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30)
+## WP24 Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome
 
-## WP27 A maker can lower cloud tracing and Sun refresh cost while mist still moves
+Code-review finding R5b-1. Retain the old counts as a selectable full-quality setting on both
+targets. Compare the settings in WP24.2–4 and keep the full choice as default unless the lower
+cost path wins with the same look.
+[Reflection prefilter](DESIGN.md#the-reflection-prefilter-wp24)
 
-Use [cloud light at play speed](DESIGN.md#cloud-light-at-play-speed-wp27) after RIVERS WP18.
-Extend the replay checks. Keep trace and Sun scheduling with CLOUDS.
+## WP33 Shade takes the colour of the scene's own ground, and distant ridges fade as they do in ordinary air
+
+Trial before code. The haze lid of the review's item 9 is later work.
+[Design](DESIGN.md#the-ground-below-the-horizon-and-ordinary-air-wp33)
 
 ## WP28 A player can see mist drift through light and shadow at play speed
 
@@ -143,12 +110,10 @@ and moving hollow in sunlight. Keep the empty, dry grid and the forward
 shadow check. Count the maximum samples down a full column at each setting
 and time the change on moving views.
 
-## WP24 Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome
+## WP27 A maker can lower cloud tracing and Sun refresh cost while mist still moves
 
-Code-review finding R5b-1. Retain the old counts as a selectable full-quality setting on both
-targets. Compare the settings in WP24.2–4 and keep the full choice as default unless the lower
-cost path wins with the same look.
-[Reflection prefilter](DESIGN.md#the-reflection-prefilter-wp24)
+Use [cloud light at play speed](DESIGN.md#cloud-light-at-play-speed-wp27) after RIVERS WP18.
+Extend the replay checks. Keep trace and Sun scheduling with CLOUDS.
 
 ## WP32 Mist in a room is lit by the room and not by the open sky
 

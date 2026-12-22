@@ -134,3 +134,7 @@
   lead's task ("Plan one small work package that makes the main-branch check `exact-images` give the same verdict
   every run for the Chrome sets, so main stops going red on a capture that is correct"). Proofs now run once on
   main, and `HOST` WP7 plans the fix under [the amended ruling](../ARCHITECTURE.md#a-fixed-capture-that-stalls).
+
+- 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
+  WP3 no longer depends on GATE-TIME WP5, which the owner dropped. Its items never read that record, so none changed.
+  WP3 updates the contributor guide's paths itself, as WP3.6 says.

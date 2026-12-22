@@ -1749,3 +1749,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   | `chrome-day-scene-linear` | `4b42e6477ba5ea22411531d934f0561ac459e7f5b4fcaf88a6d1c67c38102e5a` | `6a5605f5abcb768162bce1d525b096e8bfc7573ab5b9c0909fd837b4e4132105` |
   | `chrome-night-sdr` | `5b5d0368efadeb84e1f71a3151f83818ae1e56a57023990761ae921c6c17df8f` | `bf8771f06cc0dac7a8bf621c99b0ba3455b8d3dcfc18b9b118c21cc648d6366d` |
   | `chrome-night-scene-linear` | `26faa57d5885ec2ecf817ccb247a1fddd83e3c7be3a26f1e50ef1f8b28fe549c` | `deec2261d8c2adffb7bbd86792df374d2dacc7b92731116af2af1d859b7dd448` |
+
+- 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
+  The lead's hold is lifted for WP24, WP28 and WP33. WP33 (the review's items 8 and 9) is new, trial first.
+  Checked against main: WP24's counts and WP28's three visibility taps are unchanged there, so both are ready as written.
+  WP24 goes first because it touches none of the battery session's files. WP27 is marked later, behind the two cloud trials
+  of `CLOUDS` WP56: it tunes the trace those trials may replace, and the settings it adds already exist in `ShadeConfig`.

@@ -505,6 +505,49 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP14",
+      "name": "A rock or wall is drawn only into the Sun shadow maps it can darken",
+      "status": "not_started",
+      "depends_on": [
+        "BENCHMARKS:WP9"
+      ],
+      "quality_bar": "Unreal's and Unity's shadow passes, which draw a caster only into the cascades it reaches. The unculled shadow maps are the reference for the picture.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "Each Sun shadow pass draws the rigid casters whose bounds reach its volume and no others. Casters behind the camera, above the view and between the Sun and the volume still reach it. On small scenes the kept set equals an exhaustive test of every caster against every pass, through a camera turn, a moving Sun, a caster crossing a cascade edge and a pass that is refreshed on a later frame. Guard: CPU cases in `thrum-asset-gpu`.",
+          "check": "cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/shadow_volume/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.2",
+          "statement": "On Metal the shadow maps are the same as without the culling. Every layer of a fixed walk, near, middle and far, outline copies included, compares equal by depth, and the lit frames compare equal by byte. A view with no receiver within 16 m of the eye draws none of the near layers, and the first frame in which one appears has them complete. Guard: Metal cases in `thrum-render`. Only a device draws the layers.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/caster_volume_gpu/)' --no-tests=fail",
+          "ask": "1. When the near layers were skipped and a receiver then arrives, can any frame read a layer from before? 2. Do plants, skinned models and terrain keep the caster lists they had?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.3",
+          "statement": "The saving is on record. In turns against its parent, by `BENCHMARKS` WP9's command, on the valley route and the forest walk on both Mac recipes, the record gives shadow triangles submitted before and after for each pass, GPU and processor time, and what the culling itself costs. In hardware Chrome the counts fall as they do on the Mac. Record: the four reports and Chrome's counts.",
+          "ask": "Do the reports show no scene that became slower, and if one did, is the cause named with its owner?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP10",
       "name": "Trace a submitted primitive to one placement and count shared geometry once",
       "status": "not_started",

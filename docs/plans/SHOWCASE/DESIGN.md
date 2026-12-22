@@ -314,6 +314,8 @@ from the dunes at dusk. [Exit lighting ruling](../ARCHITECTURE.md#ruling-on-the-
 
 ### The west view's rock (WP12 and WP13)
 
+**Dropped by the owner on 22 December 2026**, with WP14. Kept as the record of the design.
+
 Added 2 December 2026, after [WP11's third review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md).
 
 **What three reviews found.** Every review passed the structure of the view: the ledge's edge is broken, the
@@ -1136,7 +1138,7 @@ before it trusts any frame.
 
 ## The forest valley after the V1 exit (WP15 to WP17)
 
-**Parked on 13 December 2026.** The owner and another agent now build the forest valley showcase in
+**WP15 and WP16 were dropped by the owner on 22 December 2026. WP17 stays parked.** Parked on 13 December 2026. The owner and another agent now build the forest valley showcase in
 `/Users/ryannel/Workspace/valley-showcase` using Thrum's SDK.
 
 ### Accepting the external forest
@@ -1208,3 +1210,24 @@ In WP16 start at the riffle with a sheltered bank, an exposed patch and the cano
 | Accelerate across midnight, jump to dawn, then resume ordinary time. | The sky, mist and forest lighting change together. Animals keep their positions across the jump and move into the next activity. The riffle keeps flowing. | Trace the day phase, the animal's root and the bank's water store immediately across the jump. The edit changes the phase once. Root motion and drainage advance only by the elapsed world ticks. |
 
 Compare committed inputs at matching ticks across hosts. For the visual comparison use each host's submitted frame and interpolation endpoints. This lets a reviewer distinguish a stale weather input from a difference in how Metal and WebGPU draw the same state.
+
+## The first release (WP19 to WP21)
+
+Added 22 December 2026 for [the north star](../NORTH-STAR.md), which the owner adopted that day. This module owns what Thrum itself puts in front of
+visitors beside River Bend.
+
+**The two demos (WP19).** They reuse scenes that already look strong: the lake at first light and the launch, both in `examples/water`.
+Each page teaches one thing with two or three controls and a few sentences. The page around them is
+[`PLATFORM-RUNTIME-WEB` WP5](../PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-page-wp5). Controls bind to settings the scenes already have.
+A control that needs new engine work is left out. A long article with many small scenes was rejected for this release: it would be
+several times the work and each scene its own download.
+
+**Licences (WP20).** `docs/provenance/` already records what each module copied. What's missing is the other direction: from a folder
+about to be published back to its records. The command reads the exported folder and the build's libraries. It decides nothing. Terms
+for the cloud volumes from Broadsides, and the licence Thrum's own pages carry, stay with the owner.
+
+**The film (WP21).** `PLAY-REVIEW` WP1 to WP3 make the marker, the retained take and the side-by-side page, and they work in 2D first.
+The film shows them as they are.
+
+**Proof.** The demos are judged by using them, then by takes at 1440p. Speed comes from `BENCHMARKS`. Release rounds of the visual
+battery cover both demos and River Bend.

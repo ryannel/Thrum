@@ -1568,94 +1568,6 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP27",
-      "name": "A maker can lower cloud tracing and Sun refresh cost while mist still moves",
-      "status": "not_started",
-      "depends_on": [
-        "RIVERS:WP18"
-      ],
-      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
-      "items": [
-        {
-          "id": "WP27.1",
-          "statement": "On both routes compare trace stride one and two, then change Sun row ages alone with the same weather, mist, observer settings and resolution. Report actual rays, resets, row ages, refresh work, bytes, trace, resolve, Sun, reflection and whole-frame times against repeats. Offer the tested choices through public settings, verify restoration of full quality and keep the prior default without a measured win. Record: matched Metal submissions under load.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "check": "python3 scripts/valley_cost.py verify ATMOSPHERE WP27 mac-metal"
-        },
-        {
-          "id": "WP27.2",
-          "statement": "The sky and its moving shadows stay together above the mist at both settings. Record: full-quality and play takes on Metal with settings and frame times.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Do cloud contours remain continuous as the gorge reveals sky? 3. Do moving cloud shadows track the bank without a jump or lag? 4. Does the mist still drift over flowing water at the cheaper setting?",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP27.3",
-          "statement": "The sky and its moving shadows stay together above the mist at both settings. Record: full-quality and play takes on hardware Chrome with settings and frame times.",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Do cloud contours remain continuous as the gorge reveals sky? 3. Do moving cloud shadows track the bank without a jump or lag? 4. Does the mist still drift over flowing water at the cheaper setting?",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP28",
-      "name": "A player can see mist drift through light and shadow at play speed",
-      "status": "not_started",
-      "depends_on": [],
-      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
-      "items": [
-        {
-          "id": "WP28.1",
-          "statement": "Guard the volume coordinates and history for clear air, a uniform bank, a shadow edge, a cut and device replacement. If play visibility ships, validate both shaders and reject incompatible history on a round trip through the setting. Guard: small CPU cases in the normal suite.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "check": "python3 scripts/valley_cost.py guard mist"
-        },
-        {
-          "id": "WP28.2",
-          "statement": "With cloud settings fixed on both routes, isolate Ground and bound the cost of three visibility taps against a diagnostic bypass with identical observers. If above repeat variation, compare full and play at the same medium coverage and show fewer taps in smooth mist. Otherwise retain full visibility and report the bound. Include active cells, volume and history bytes, aerial time, GPU span and the WP25 hidden-Sun case. Record: matched submissions under load.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "check": "python3 scripts/valley_cost.py verify ATMOSPHERE WP28 mac-metal"
-        },
-        {
-          "id": "WP28.3",
-          "statement": "The moving mist keeps depth and occlusion with the selected visibility. Record: full and selected takes on Metal with settings and frame times.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Does mist drift across the current with a distinct near bank and receding ridge? 3. Does the rim hide the disk without a second Sun? 4. Do shadows and mist remain continuous after the turn without trails or bands?",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP28.4",
-          "statement": "The moving mist keeps depth and occlusion with the selected visibility. Record: full and selected takes on hardware Chrome with settings and frame times.",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Does mist drift across the current with a distinct near bank and receding ridge? 3. Does the rim hide the disk without a second Sun? 4. Do shadows and mist remain continuous after the turn without trails or bands?",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
       "id": "WP24",
       "name": "Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome",
       "status": "not_started",
@@ -1709,6 +1621,155 @@
           "check": "python3 scripts/valley_cost.py guard reflection-quality",
           "builder_result": "open",
           "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP33",
+      "name": "Shade takes the colour of the scene's own ground, and distant ridges fade as they do in ordinary air",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2's ridges on a clear day, each paler than the one before it, and shaded slopes warmed by sunlit grass. The parent frame is the control, not the bar.",
+      "items": [
+        {
+          "id": "WP33.1",
+          "statement": "The air trial comes first. Five retained views, the valley, the lake, the river bend, the forest and the launches, are captured with a visual range of 244, 100, 60 and 30 km and nothing else changed. A reviewer who doesn't know which is which ranks each set for depth and natural distance. If 244 km ranks first or second overall, the default air stays as it is and only the ground colour is built.",
+          "inspect": "Rank each set of four whole pictures without their labels. 1. Which would pass as a clear day in Red Dead Redemption 2, and in what order? 2. Is each far ridge still separate from the sky in your first choice? 3. Was the order written down before the labels were read?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP33.2",
+          "statement": "A scene names its ground colour, and light from below the horizon follows it: the sky's lower half, the ambient light, the sky reflection and what a ray that hits nothing returns. A white ground gives more light from below than a dark one by the ratio of their colours. Beneath solid cloud the ground is as dark as the light that reaches it. A probe ray that misses adds light that has not been blurred already. The old grey has a name, and a scene that names it draws the bytes it drew. Guard: CPU cases in `thrum-render`.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/scene_ground/) - test(/_gpu/)' --no-tests=fail",
+          "ask": "1. Is there one ground colour a scene, read by every user of light from below? 2. Does no user count the ground twice, once in the sky and once in its own bounce? 3. Do the registered exact scenes name the old ground and the old air, so that no reference moved?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP33.3",
+          "statement": "Air has names a game can choose from, from crystal clear to murky, and the one the trial chose is what a new scene gets. Choosing one needs no fog provider and builds no volume. Changing it rebuilds the sky's charts once and leaks nothing into a scene that names its own air. Guard: Metal cases in `thrum-render`. Only a device builds the charts.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/scene_air_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP33.4",
+          "statement": "On the Mac the five views show warm light from below in shade and ridges that recede, from noon to low Sun and under solid cloud. Record: `realtime` takes at 2560 \u00d7 1440 beside the parent, with the frame time of each.",
+          "inspect": "Watch each take whole at 1x, then beside its parent. 1. Seen whole, would the distance pass beside Red Dead Redemption 2 on a clear day? 2. Are shaded slopes over sunlit grass warmer than before, and not tinted? 3. Is shade beneath solid cloud no brighter than before? 4. Does each ridge stand apart from the next and from the sky? 5. Is the horizon over water free of a line or a band?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP33.5",
+          "statement": "The same in hardware Chrome.",
+          "inspect": "Watch the same takes in hardware Chrome. 1. Seen whole, does the distance pass as a clear day? 2. Is shade warmed by the ground? 3. Beside the Mac's takes, is it the same picture?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP28",
+      "name": "A player can see mist drift through light and shadow at play speed",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "items": [
+        {
+          "id": "WP28.1",
+          "statement": "Guard the volume coordinates and history for clear air, a uniform bank, a shadow edge, a cut and device replacement. If play visibility ships, validate both shaders and reject incompatible history on a round trip through the setting. Guard: small CPU cases in the normal suite.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py guard mist"
+        },
+        {
+          "id": "WP28.2",
+          "statement": "With cloud settings fixed on both routes, isolate Ground and bound the cost of three visibility taps against a diagnostic bypass with identical observers. If above repeat variation, compare full and play at the same medium coverage and show fewer taps in smooth mist. Otherwise retain full visibility and report the bound. Include active cells, volume and history bytes, aerial time, GPU span and the WP25 hidden-Sun case. Record: matched submissions under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify ATMOSPHERE WP28 mac-metal"
+        },
+        {
+          "id": "WP28.3",
+          "statement": "The moving mist keeps depth and occlusion with the selected visibility. Record: full and selected takes on Metal with settings and frame times.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Does mist drift across the current with a distinct near bank and receding ridge? 3. Does the rim hide the disk without a second Sun? 4. Do shadows and mist remain continuous after the turn without trails or bands?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP28.4",
+          "statement": "The moving mist keeps depth and occlusion with the selected visibility. Record: full and selected takes on hardware Chrome with settings and frame times.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Does mist drift across the current with a distinct near bank and receding ridge? 3. Does the rim hide the disk without a second Sun? 4. Do shadows and mist remain continuous after the turn without trails or bands?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP27",
+      "name": "A maker can lower cloud tracing and Sun refresh cost while mist still moves",
+      "status": "not_started",
+      "depends_on": [
+        "RIVERS:WP18"
+      ],
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "items": [
+        {
+          "id": "WP27.1",
+          "statement": "On both routes compare trace stride one and two, then change Sun row ages alone with the same weather, mist, observer settings and resolution. Report actual rays, resets, row ages, refresh work, bytes, trace, resolve, Sun, reflection and whole-frame times against repeats. Offer the tested choices through public settings, verify restoration of full quality and keep the prior default without a measured win. Record: matched Metal submissions under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify ATMOSPHERE WP27 mac-metal"
+        },
+        {
+          "id": "WP27.2",
+          "statement": "The sky and its moving shadows stay together above the mist at both settings. Record: full-quality and play takes on Metal with settings and frame times.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Do cloud contours remain continuous as the gorge reveals sky? 3. Do moving cloud shadows track the bank without a jump or lag? 4. Does the mist still drift over flowing water at the cheaper setting?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP27.3",
+          "statement": "The sky and its moving shadows stay together above the mist at both settings. Record: full-quality and play takes on hardware Chrome with settings and frame times.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Do cloud contours remain continuous as the gorge reveals sky? 3. Do moving cloud shadows track the bank without a jump or lag? 4. Does the mist still drift over flowing water at the cheaper setting?",
           "verdict": "",
           "review": ""
         }

@@ -2567,3 +2567,47 @@ kept for undo. Defined in [COOKED-DRAW's design](COOKED-DRAW/DESIGN.md#editing-a
 - **Source** — the field's term (Unreal Engine's Material Layers stack, Substance's layer stack).
 
 Proposed: the planner chose "material stack" to keep procedural per-material layers apart from terrain's world-scale surface layers, 2026-12-22.
+
+### First release
+
+What Thrum shows the public first: River Bend, two teaching demos and a short film. Its list, order and date are in
+[the north star](NORTH-STAR.md).
+
+- **Source** — the owner's decision of 22 December 2026.
+
+### Kept place
+
+One of the [first release](#first-release)'s 40 places held for a fix nobody can name yet, such as the largest cost a measurement finds.
+
+- **Source** — the north star draft the owner adopted on 22 December 2026.
+
+### Paired timing
+
+Timing two versions of a scene by letting them take turns, frame by frame, so that the machine's other work slows both alike.
+The answer is the median of the paired differences, or "cannot tell" when that is smaller than a version differs from
+itself. It says which draws faster, and never how steadily frames reach a display. Defined in
+[BENCHMARKS' design](BENCHMARKS/DESIGN.md#6-two-versions-in-turns-wp9).
+
+- **Not:** a **[Paired comparison](#paired-comparison)**, which lines up pictures of two takes.
+- **Source** — the field's term for a matched-pairs measurement.
+
+Proposed: the planner chose the name, 2026-12-22.
+
+### Porosity
+
+How far a surface's own small parts, such as blades, needles or grains, shadow its reflection. 0 is a closed surface and 1 is loose litter or
+grass. Water fills the gaps, so wetting a surface lowers it. Defined in
+[LIGHTING's design](LIGHTING/DESIGN.md#porous-ground-and-leaves-wp19).
+
+- **Source** — the soil and rendering literature's word for open space in a material.
+
+Proposed: the planner chose the name, 2026-12-22.
+
+### Ground colour
+
+The one colour a scene gives the land it doesn't draw, which lights shade from below the horizon. Defined in
+[ATMOSPHERE's design](ATMOSPHERE/DESIGN.md#the-ground-below-the-horizon-and-ordinary-air-wp33).
+
+- **Source** — the field's term (Unreal's ground albedo on its sky atmosphere).
+
+Proposed: the planner chose the name, 2026-12-22.

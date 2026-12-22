@@ -40,8 +40,8 @@ runs the public tool as a game maker would, and this module's folder in the tool
 - **No budget and no gate.** A figure here is a baseline or a tripwire for a collapse. The questions the
   brief lists (a parameter change within 100 ms, a rule within a second, 1,000 times realtime) are
   questions, and a record answers them with hardware and work named.
-- **No quiet-machine sitting.** Runs are taken while builders work and record the load, as the settings
-  say.
+- **One quiet-machine sitting.** [WP10](#7-the-release-scenes-on-a-quiet-mac-wp10) measures the first release's scenes with
+  nobody else working. Every other run is taken while builders work and records the load, as the settings say.
 - **No ranking of engines.** A comparison is restricted to the task tested, with empty cells where a peer
   lacks support.
 - **No instrumentation of its own inside another module.** A stage that has no stamp is reported as not
@@ -275,6 +275,39 @@ One portable scene, lighting intent, route, capture points, quality setting and 
 Thrum and one available peer first, native with native and browser with browser. Then the same task
 (the steering correction and one scene edit) given to fresh agents with the same model, effort, context
 and budget, recording attempts, first success, regressions and unfinished runs.
+
+### 6. Two versions in turns (WP9)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 19. Two separate runs of one build differ by 5 to 7 ms on the river walk on a
+working Mac, which is more than most of the fixes in the first release are worth. Taking turns resolved about 0.6 ms on the
+same machine, because both versions meet the same load.
+
+- **Turns.** Two prepared versions draw the same pose in alternating order, first one leading and then the other. The GPU
+  finishes one before the next starts. The answer is the median of the paired differences and its spread.
+- **What it can resolve.** Each run includes a version against itself. Its spread is the smallest gap the run may report.
+  Anything smaller is "cannot tell".
+- **In one program or two.** Two settings can live in one program. Two builds cannot, so the driver also runs two programs and
+  passes the turn between them by a small documented exchange on standard input and output: prepare, draw frame N,
+  finished, stop. A game in another repository can follow it with no engine type of this module.
+- **What it doesn't say.** It holds two scenes, so its memory figure is not a game's, and it says nothing about how steadily
+  frames reach a display. Chrome isn't timed this way, because a page can't wait for its GPU without changing the result.
+  Chrome is measured by completed frames, as WP10 does.
+- **Rejected:** more repeats of separate runs. The review's own pairs shows that load drifts between runs by more than
+  the effect. A quiet machine for each comparison would stop every other builder many times a day.
+
+It is a tool and not a gate: no result fails another module's check. `PLAY-REVIEW`'s
+[paired comparison](../GLOSSARY.md#paired-comparison) is about pictures and is a different thing. This is
+[paired timing](../GLOSSARY.md#paired-timing).
+
+### 7. The release scenes on a quiet Mac (WP10)
+
+The first release promises a steady 60 frames a second and never below 30, on this Mac and in Chrome. The last figures for
+River Bend, about 10 to 16, are from a busy machine and an older engine. WP10 is the sitting this design names for
+`"alone": true`. It measures and ranks. The fixes are work packages of the modules that own the costs, in the kept places of
+[the north star](../NORTH-STAR.md).
+
+Frames are counted in the worst rolling second of each walk, as `RIVERS` WP19 counts them. The clouds-off pair is
+the evidence for whether `CLOUDS` WP54, WP55 or what follows WP56 returns to the release.
 
 ## Range and proof
 

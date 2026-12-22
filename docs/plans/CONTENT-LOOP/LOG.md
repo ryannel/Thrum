@@ -399,8 +399,12 @@
   multi-atlas scene), unchanged material UV bytes, at most one chart per texel including padding,
   minimum 2×2 interiors, 25% density bound, and level-1 checkerboard averaging plus multi-level chart
   isolation. WP26.2 passed key invalidation for identity replacement and edge doubling (cached vs empty
+
   cache), identical ordinary cook bytes/action keys/input scans before, after and after deleting the
   layout product, and repo-wide audit confirming no ordinary cook, watcher, dev server or tool command
   calls the layout step. Proof is in
   [.orchestrate/evidence/CONTENT-LOOP/WP26](../../../.orchestrate/evidence/CONTENT-LOOP/WP26/).
   LIGHT-BAKING reads the layout; no baking or GPU work runs here.
+
+- 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
+  WP13 moves ahead of WP23, which waits for GAME-SDK WP86. The release needs WP13 in a visitor's browser. No item changed.

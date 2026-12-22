@@ -97,6 +97,12 @@ That is the build plan's purpose, as it stood on 10 November 2026. Later stateme
   Let's just have a plan for how to birng this together. Let's not do any work on environements for
   now if we don't have to. It sounds like we've got more than enough to do in the engine."
 
+- **22 December 2026, the first release.** The owner was shown a draft of the first release and a whole-engine review, and
+  answered "Adopt both". The task that followed was to adopt "the north star, including the five points from my earlier
+  message, and have a planner add these speed and lighting fixes". The release is River Bend with two small teaching
+  demos and a short film, aimed at 22 January 2027. [The north star](NORTH-STAR.md) holds its list, order, date and rule.
+  Publishing, hosting, spending and licence terms were not approved with it.
+
 ## Why
 
 A reusable engine that shows what AI-driven engineering can do: performance that uses each device's hardware fully,
@@ -177,6 +183,14 @@ Each is carried from the build plan unless it names another source.
     generation and repository moves out of current delivery. Engine work must run with all three
     external checkouts absent. This leaves Thrum's runtime weather, vegetation, streaming, terrain
     and scene authoring work in scope.
+
+14. **One release first, with a fixed list.** The first release is River Bend, two teaching demos, a lake's light and a boat's
+    wake, and a short film of the working loop. The racer is next. It may ship before the 3D game SDK. It aims for a steady 60
+    frames a second on this Mac, natively and in Chrome, and never below 30, at a quality the owner accepts. Full-screen
+    120 Hz stays a later goal, so the forest milestone stays open. The list has 40 places. Something new comes in only when
+    something of the same size moves to later and the owner approves the swap. A crash, or a visual finding of impact 4 or 5
+    in a release scene, needs no swap. Release work gets builders, reviews and the graphics lock first. The owner, 22 December 2026;
+    [the north star](NORTH-STAR.md) has the list.
 
 ### Lighting without waiting
 
@@ -357,6 +371,10 @@ before the build began. For the others, [the status page](STATUS.md) reports pro
 
 - **Forest valley showcase** (`milestone/forest-valley-showcase`, after V1). A misty mountain forest at sunset, a small flowing river and moving animals, built from high-end assets. The viewer controls weather, time of day and time-lapse. The whole running scene meets the shipped-game bar at display refresh on native Mac and Chrome. [Owner’s goal](../design/NEXT-GOAL-FOREST-SHOWCASE.md).
 
+- **First release** (`milestone/first-release`, next). Visitors walk River Bend, change a lake's Sun and mist, steer a boat and watch a short film, in
+  Chrome on the website and on the Mac, at a steady 60 frames a second and never below 30. Two release rounds of the visual battery in a
+  row, each with two independent reviewers, find nothing of impact 3 or more. The owner approves publishing. [The north star](NORTH-STAR.md).
+
 Engine capture for all of them is `T2-CAPTURE`.
 
 ## Not part of this
@@ -365,7 +383,9 @@ Engine capture for all of them is `T2-CAPTURE`.
   there is space (the owner, 15 November 2026); sea and clouds; physical iPhone qualification; Android and
   desktop-high recipes; numeric performance tuning, which belongs to a dedicated AI performance phase that profiles
   whole frames, derives targets, and revisits retained commands, mapped uploads and complete native recording.
-- **After the game:** teaching demos, chosen one at a time: cloud formation, water and others under
+- **Not in the first release:** the racer, people, crowds, furnished interiors, 3D physics, baked lighting, online play and a finished
+  3D game SDK ([what waits, and why](NORTH-STAR.md#appendix-everything-marked-later)).
+- **After the first release:** more teaching demos, chosen one at a time: cloud formation, water and others under
   [the port decision](../design/decisions/SEA-AND-CLOUD-PORT.md).
 
 <a id="parked-retained-in-git-history"></a>
@@ -409,6 +429,9 @@ work meanwhile.
 
 ## Still open
 
+- **Publishing the first release:** where the pages are hosted, what may be spent and on what licence terms. The north star asks for the terms by
+  8 January 2027 ([its open decisions](NORTH-STAR.md#decisions-still-open)).
+- **Whether the first release is enough to start the racer's engine work,** which waits for the forest milestone.
 - **The licence for code and data lifted from Broadsides.** Not decided yet; nothing is lifted until it is.
 - **The purpose line still says "3D engine"**, and the 10 November goal adds 2D. Rewording it is the owner's.
 - The rest of the owner's open decisions are listed in [the module list](ARCHITECTURE.md#owner-decisions).

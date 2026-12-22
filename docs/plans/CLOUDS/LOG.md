@@ -1854,8 +1854,14 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
   Feeding the projected pressure head into all six stations brought the
   transom down. Median speed through the turn stayed at 4.75 m/s.
   During seconds 5–7.5 the absolute difference from the wake at the stations
+
   reached 4.5 cm on the first hull and 7 cm on the second. The projection
   assumes still deep water. A trial taking the depth under each source
   improved the following hull but increased the lead hull error. Keep bank
   and current response open. The next comparison needs the work shed into
   foam, spray and the roughness of the trail.
+
+- 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
+  Dropped by the owner: WP25, WP30, WP31 and WP33 to WP36. WP17, WP27, WP29 and WP32 now time the whole scene.
+  WP56 (the review's two cloud trials) is new and the only release package here. WP54 and WP55 are unchanged and are marked
+  later until it reports. Checked against main: no commit since 16 December touched the fair-weather march they improve.

@@ -92,10 +92,6 @@ Brief label I3. [Lightmap layout](DESIGN.md#lightmap-layout-wp26). The step is a
 nothing else: WP12's cache identity and the cook's record of scanned inputs are how WP26.2 shows the
 ordinary cook is untouched. xatlas (MIT) is the field's reference for chart packing and may be read.
 
-## WP23 Tiles share filtered maps and repeating layers within one texture budget
-
-[Design](DESIGN.md#resident-surface-layers). Use the WP11 placement path and WP12 cache identity. Replay simulated events through production admission and retirement on CPU before streaming. Use a small model only for expected totals.
-
 ## WP13 A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows
 
 [The design](DESIGN.md#the-live-arenas-reservation-wp13) gives the rule and what it rules out. The arena and
@@ -105,6 +101,10 @@ the reserved bytes the exit scene reports on the Mac's default profile before an
 reservation paragraph of `docs/COOKED-MESH-ROWS.md` with the rule. The showcase game in `thrum-games` calls the
 same `CookedRows` constructors, so keep their signatures unless the design cannot be met with them; if they
 must change, say so in the log for the lead.
+
+## WP23 Tiles share filtered maps and repeating layers within one texture budget
+
+[Design](DESIGN.md#resident-surface-layers). Use the WP11 placement path and WP12 cache identity. Replay simulated events through production admission and retirement on CPU before streaming. Use a small model only for expected totals.
 
 ## WP20 Cook custom glTF attributes and paired cutout and linear textures
 

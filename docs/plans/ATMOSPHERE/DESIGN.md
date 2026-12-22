@@ -3978,3 +3978,27 @@ direction, so mist in a room is lit as if outdoors. Reading `LIGHTING`'s far fie
 volume's integration would answer it. It is this module's work, in `atmosphere/view_volume`, and it waits on
 two things: `LIGHTING` WP2, and the hold on air and weather files that the Codex session working on them asked
 for on 20 December 2026, which the lead lifts. It has no items until both are met.
+
+## The ground below the horizon and ordinary air (WP33)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), items 8 and 9. They are one work package because both change the sky's
+charts and one set of takes judges both.
+
+**The ground.** `ground_radiance` in `atmosphere/lut_sky_transport.wgsl` gives every scene a 10% grey plane below the horizon.
+Shaded slopes over grass come out blue. The scene's ground colour replaces the constant. Its effect on ambient light is a linear
+change to coefficients the engine already has, so changing the colour rebuilds no chart but the lower half of the sky view. Beneath
+cloud the plane is lit by what the cloud lets through, which `CLOUDS` already lends. In the same change, a ray
+that misses (`synthetic/raytrace/batch.wgsl`) returns the sky's radiance. It returns blurred light today, which the probes blur
+again.
+
+**The air.** `Aerosol::default()` has 4.4e-6 extinction a metre, a visual range of 244 km. A ridge 5 km off keeps 91% of its light,
+against 57 to 72% in ordinary air. The trial picks between 244, 100, 60 and 30 km. The starting guess is 60 km with an Ångström
+exponent of 1.3. `ENVIRONMENT` and a game set their own air as they do now.
+
+**Seams.** `sky.rs` in `thrum-app` holds the default for a new scene. The registered exact scenes name the old ground and the old air.
+River Bend sets its own haze today, and its project removes that when it moves to these defaults. `LIGHTING`'s probes own the
+bounce near the camera: a direction they answer takes nothing from the plane, by
+[each direction answered once](../LIGHTING/DESIGN.md#the-indirect-light-query-and-each-direction-answered-once).
+
+**Rejected:** reading the ground colour from the terrain under the camera. It would change as the player walks. That is the review's
+bet on light that knows where it is, which is outside this release.

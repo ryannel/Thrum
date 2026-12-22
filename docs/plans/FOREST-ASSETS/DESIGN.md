@@ -28,6 +28,8 @@ In the retained grove the same shallow tiers appeared in opaque geometry and cut
 
 ## Ground kit (WP7)
 
+**Dropped by the owner on 22 December 2026.** The valley project makes its own ground and trees. Kept as the record of the design.
+
 SHOWCASE WP15's forest floor is one orange soil with two plant forms standing apart on it
 ([run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md)). WP7 delivers what the ground and its cover are made of, as one kit authored
 together so that a plant's colour at its root is the colour of the material under it. TERRAIN WP3 draws the
@@ -64,6 +66,8 @@ WP15's walk. The bar is the same there. When that judgement names something the 
 material's contrast at distance or small debris geometry, the lead commissions it as the next numbered package here.
 
 ## Close crowns on the climb (WP8)
+
+**Dropped by the owner on 22 December 2026.** The valley project makes its own ground and trees. Kept as the record of the design.
 
 The WP2 family's near representation is the cutout pair, one clipped shoot to a card. From the walking stand's
 distance it passed. On SHOWCASE WP15's climb the camera passes within a few metres of a crown and looks along the

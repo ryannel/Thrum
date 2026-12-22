@@ -2904,7 +2904,7 @@
       "name": "A sloping river keeps the trees and banks in its reflection as they leave the screen",
       "status": "not_started",
       "depends_on": [
-        "RIVERS:WP16"
+        "RIVERS:WP18"
       ],
       "quality_bar": "Red Dead Redemption 2 for running water seen at player speed. Match the first four seconds of the owner's Godot river-bend.mp4 for changing ripple breakup with dark forest and warm light still readable. The clip sets no wind calibration. Keep player-speed videos and the full view. Before crops or diagnostics, compare the complete takes and Godot opening at game size by 1\u00d7 playback or by reviewing every submitted frame and every reference frame in presentation timestamp order. Record the method and its limits. Sampled frames cannot establish motion.",
       "items": [
@@ -2944,7 +2944,7 @@
     },
     {
       "id": "WP50",
-      "name": "A player can spend less time refining river depth and still see the current",
+      "name": "A river costs less to draw, by refining less depth and skipping dry ground, and you still see the current",
       "status": "not_started",
       "depends_on": [
         "RIVERS:WP18"
@@ -2986,20 +2986,9 @@
           "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Is downstream clear during the hold? 3. Are shallow contacts continuous through the pan without sparkling gaps or double edges? 4. Does the pool retain its quieter reflection?",
           "verdict": "",
           "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP51",
-      "name": "The bend draws less dry ground without cutting into its banks",
-      "status": "not_started",
-      "depends_on": [],
-      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
-      "items": [
+        },
         {
-          "id": "WP51.1",
+          "id": "WP50.5",
           "statement": "Against exhaustive triangles on small straight, bent and joined charts, retain every potentially wet triangle at low, intermediate and high gauge, including a newly wetted edge, a displaced bank and an unknown displacement bound. Keep the receiver and underwater lookup intact. A sparse bend submits fewer indices than its rectangle and a camera move rebuilds none. Guard: small CPU cases in the normal suite.",
           "target": "mac-metal",
           "builder_result": "open",
@@ -3007,15 +2996,15 @@
           "check": "python3 scripts/valley_cost.py guard chart-support"
         },
         {
-          "id": "WP51.2",
+          "id": "WP50.6",
           "statement": "Compare full and compact draws at the same poses. Match colour, depth and motion for the culling-only change on the bend and gorge, including a bank crossing. Report prepared bytes, submitted indices, coverage and span with unchanged reflection selection. Record: paired runs and validated submission records under load.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "check": "python3 scripts/valley_cost.py verify WATERS WP51 mac-metal"
+          "check": "python3 scripts/valley_cost.py verify WATERS WP50 mac-metal"
         },
         {
-          "id": "WP51.3",
+          "id": "WP50.7",
           "statement": "The compact draw keeps the full river silhouette and moving reflection. Record: full-quality and play takes on Metal with settings and frame times.",
           "target": "mac-metal",
           "builder_result": "open",
@@ -3025,7 +3014,7 @@
           "review": ""
         },
         {
-          "id": "WP51.4",
+          "id": "WP50.8",
           "statement": "The compact draw keeps the full river silhouette and moving reflection. Record: full-quality and play takes on hardware Chrome with settings and frame times.",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -3033,10 +3022,63 @@
           "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Is the wet edge continuous through both turns? 3. Do reflected banks stay attached without holes or flashes?",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP50.9",
+          "statement": "The change to how a river is drawn leaves the older waterfall drawing alone. The waterfall scene's Metal cases pass with what they assert unchanged: its sheet still draws before the submerged view is gathered, and its lip still feeds the pool. Guard: the existing Metal cases of the water scene. The waterfall's own work was dropped on 22 December 2026, and its code is still in the engine.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu --test plunge_gpu --test-threads 1 --no-tests=fail",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP55",
+      "name": "The river no longer shows a straight cut when your eye dips to the surface",
+      "status": "not_started",
+      "depends_on": [
+        "PUDDLES:WP10"
+      ],
+      "quality_bar": "Red Dead Redemption 2 and Subnautica as the camera sinks through the surface: one curved, moving line between air and water, with the bank and the bed meeting it and no straight edge, gap or flash.",
+      "items": [
+        {
+          "id": "WP55.1",
+          "statement": "For an eye at any height through the surface, every pixel is drawn from one side of it only, and the line between the two follows the water's own surface, waves and current included. No straight line, uncovered strip or double-drawn strip appears at the bed's far edge, at a chart's edge, beside a body in the water or where the bed leaves the view. Guard: CPU cases on a small river and a small lake, over a sweep of eye heights and pitches.",
+          "check": "cargo nextest run --locked --offline -p thrum-water --lib -E 'test(/lens_waterline/)' --no-tests=fail",
+          "ask": "1. Do the cases fail on the revision before this work package, at the poses the battery found? 2. Is one rule shared by the water drawn from above and the water drawn from below?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP55.2",
+          "statement": "On the Mac the river ford and the breaking wave no longer show the cut. Record: `realtime` takes of the battery's `player.ford` at ticks 302, 482 and 722 and `player.break` at tick 364 with ten seconds round each, a slow sink and rise at the river bend and at the lake's edge, at 2560 \u00d7 1440.",
+          "inspect": "Watch each take whole at 1x, then step through the crossings. 1. Seen whole, would the crossing pass beside Red Dead Redemption 2 or Subnautica? 2. Is there no straight edge across the river at any height of the eye? 3. Does the line move with the waves? 4. Do the bank, the bed and a leg in the water meet it with no gap or second edge? 5. Is there no flash or jump as the eye passes through?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP55.3",
+          "statement": "The same in hardware Chrome.",
+          "inspect": "Watch the same takes in hardware Chrome. 1. Seen whole, would the crossing pass in a shipped high-end game? 2. Is there no straight edge, gap or flash? 3. Beside the Mac's takes, is it the same crossing?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP42",

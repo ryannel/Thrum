@@ -56,6 +56,12 @@ spreads when host conditions allow. The 1 December sitting used WP4. WP9 takes u
 
 Begin immediately after `SHOWCASE:WP8` closes V1. Start with the 1 December per-submission joins and WP8’s stopping record. Profile the repeated valley tail against matched in-budget work, check the exit, and isolate the first cost worth removing. [Tail attribution](DESIGN.md#the-1-december-gpu-tail-wp9)
 
+## WP11 The Sun shadow search either lands with its saving or is dropped
+
+Ahead of WP10, which stays blocked for full-screen 120 Hz. Fetch `474f1d82a` from
+`/Users/ryannel/Workspace/thrum/tmp/branch-archive/worktree-branches-2026-12-12.bundle` or `origin/build/v1-frame-cost-wp9`.
+Expect conflicts in `wide_mapped_sun.wgsl` and `shadow.rs`. [Design](DESIGN.md#settling-the-9-december-candidate-wp11)
+
 ## WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output
 
 Implement the measured repair, reprofile the integrated release and follow the remaining bottleneck until both complete routes serve every interval at the floor. Give WP17 the qualified revision, build and receipts for its fresh sitting. [Repair and candidate proof](DESIGN.md#the-candidate-for-the-next-sitting-wp10)

@@ -38,6 +38,20 @@ beside other builders and are a tripwire; the counts are what the check holds. I
 control in the baseline before changing admission. Keep the off-trail sites resident in
 both. Return the visit counts and costs by target to the lead.
 
+## WP13 Plants in one batch keep individual colours across detail changes
+
+Take the [instance multiplier](DESIGN.md#instance-colour-wp13) first among features after WP5.
+Use its staging counters and the unchanged ridge route. Return the public example, measured
+cost and retest revision to the lead for the valley handoff, as for WP12's supported hook paths.
+
+## WP15 Sunlight shows through thin leaves as the player walks past
+
+Take [leaf transmission](DESIGN.md#leaf-transmission-wp15) immediately after WP13 in the
+valley group, behind round one and the existing repairs, ahead of the bank work. Try the
+public calls before settling the binding. Send the lead the examples, diagnostic output,
+retest revision and costs for the valley handoff. Leave tint correction to the game and
+stem visibility to WP11.
+
 ## WP23 Foliage material and caster GPU checks build only the pipelines their claims need
 
 Measure where wall and processor time go, how many `DeviceSite` pipelines (`--features draw-probe`)
@@ -65,20 +79,6 @@ limit, timeout or retry.
 
 - Assumption: foliage detail bands measure angular projected height against a 720-pixel reference vertical view by default so dynamic render scale and display pixel density do not move plant boundaries, while an explicit quality setting or scene configuration can still scale foliage detail range.
 
-## WP13 Plants in one batch keep individual colours across detail changes
-
-Take the [instance multiplier](DESIGN.md#instance-colour-wp13) first among features after WP5.
-Use its staging counters and the unchanged ridge route. Return the public example, measured
-cost and retest revision to the lead for the valley handoff, as for WP12's supported hook paths.
-
-## WP15 Sunlight shows through thin leaves as the player walks past
-
-Take [leaf transmission](DESIGN.md#leaf-transmission-wp15) immediately after WP13 in the
-valley group, behind round one and the existing repairs, ahead of the bank work. Try the
-public calls before settling the binding. Send the lead the examples, diagnostic output,
-retest revision and costs for the valley handoff. Leave tint correction to the game and
-stem visibility to WP11.
-
 ## WP16 Two clients try placing a twig and a cluster on a bank
 
 Use the [trial](DESIGN.md#try-the-calls-wp16) before committing to a shipping interface. Log any proposed changes for planning before WP17.
@@ -93,7 +93,7 @@ Run the [crossing](DESIGN.md#edge-crossing-and-forest-cost-wp18) with independen
 
 ## WP6 Try the bank inputs from two glTF consumers
 
-After WP5, track 12 round one and GAME-SDK WP64 (which includes WP46), take V07 before WP4.
+After WP5, track 12 round one and GAME-SDK WP64 (which includes WP46), take V07.
 Use the [bank inputs](DESIGN.md#external-bank-inputs-wp6wp8) in a trial outside the shipping API.
 Return any changes to planning before providers commit to the format.
 
@@ -111,9 +111,5 @@ to build. Publish the combined example, channel convention and fallback report f
 
 Link CONTENT-LOOP’s validated COLOR_0 delivery before release. Use the
 [tint comparison](DESIGN.md#stem-and-petal-tint-wp10) independently of the wind selection.
-
-## WP4 Walk an unbroken forest floor that thins away without an edge
-
-SHOWCASE WP15 is blocked on this. [A continuous forest floor](DESIGN.md#a-continuous-forest-floor-wp4) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)
 
 ## WP22 Pin a windblown plant and follow the primitive and detail actually drawn

@@ -5683,3 +5683,60 @@ diagnosis measured at up to six times the second run's time to `Drawn`. The fail
 in 69 runs on the unchanged tests, so these runs show that the wait still works and how long a new
 binary takes, and the reviewer's reading of the wait shows that no frame count is left to race. Main's
 hourly `gpu-tests` check is where the fix is confirmed, and no item waits on it.
+
+## What to compare on the water
+
+Moved here from the plan on 22 December 2026. Use [Water in play](#water-in-play-16-december-2026).
+
+1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
+   [Trim](../CLOUDS/PLAN.md#next-session-on-water-air-and-light) follows dynamic pressure.
+   The immersed triangles set the displacement and the [turning contact](../../../.orchestrate/evidence/CLOUDS/crossing-light/turn/README.md).
+   Thrust carries and aerates the [wake](#optics). The pressure trough now
+   turns surface water back toward a wetted transom. Compare its foam, bubble scatter
+   and spray in sun and shadow and when the transom clears the water. [Short wind waves](#wind-and-light-on-the-walks)
+   now lose energy when wind input falls below viscous dissipation. Check
+   the reflection during a change of wind and where the launch cuts through it.
+   The surface now integrates the same attenuation on the way down and back
+   as the submerged lens. Compare the transition at the waterline and
+   check the reflected mist under an off-camera
+   caster and at first light when the ridge hides the Sun. Keep speed, straight, moored and dry-hub controls.
+2. Compare tap flight and drain stops at several heights on both devices.
+   Check asymmetric flooding through bottom contact, exposed ports, wake, moving
+   reflection and submerged pilings during a slow pan.
+3. Inspect the walks through contact, cloud shadows and recession. WP53 covers rocks,
+   WP49 graded reflections. For WP20 vary physical inputs independently and follow
+   approach, overturn, contact and spray from shore and inside. Compare both optical
+   modes at chart edges, on bright crests and through the viewport boundary.
+   The sea walk continues the resolved plunge onto the surveyed beach. Recheck
+   [run-up and return](../../../.orchestrate/evidence/CLOUDS/crossing-light/runup/README.md)
+   with variable trains and oblique approach. The final four cycles now use
+   [finer spacing](../../../.orchestrate/evidence/CLOUDS/crossing-light/spacing/README.md)
+   before publication. The [rolling face](../../../.orchestrate/evidence/CLOUDS/crossing-light/roll/README.md)
+   carries the crest over the returning flow. Check its coherence along the
+   crest and the lifetime of the foam behind it. Keep the still-water,
+   pulse, five shore gauges and device query checks. Follow the film from fresh
+   swash through gravity drainage. Sediment moisture remains open.
+4. Qualify WP42–48 and WP50 with matched device controls. The valley recorder
+   separates depth counts from timing. Compare compact depth, colour and motion
+   with the rectangle through a crossing. WP37 needs the settings matrix, real-time takes,
+   tails and dispositions. Keep the expensive settings. Report every miss below 30 fps.
+
+## The eye passing through a river (WP55)
+
+Added 22 December 2026, the first release's waterline job. The battery's round `player-02` scores a straight cut across the river 4 out of 5 when
+the eye dips to the surface: `player.ford` at ticks 302, 482 and 722, and `player.break` at tick 364. It was the worst defect in round 1.
+
+- **What is there.** Water seen from above and the lens seen from below each decide by the surface's height at the eye. The battery
+  session landed a narrower river lens and a bed that fades toward the horizon on 22 December (`914071927`, `712b28d9e`, `8f2a38a1b`). This
+  work package retakes the four ticks on that result first. If no cut is left, WP55.2 and WP55.3 judge the takes and no rule changes.
+- **The rule to reach.** One height decides both sides: the drawn surface at the pixel, not a level plane at the eye. Where the
+  two disagree today the plane's edge shows as the cut.
+- **Trial.** Draw which side each pixel took, at the four ticks. It shows whether the cut is the lens's edge, the bed's far edge or the
+  chart's before any rule changes.
+- **Not here.** Rain on the surface is `PUDDLES`'. Splashes and drops on the lens are later.
+
+**Checks for WP38's spray, moved from the plan.** The current [contact pass](#thrown-water-spray-and-splashes-wp38) keeps the attached
+sheet and free drops in the existing water bank. [Powered wash and surface film](#whitewater)
+use the same hull dimensions and motion. The handoff to PARTICLES and the separate inspection of its
+crest spray remain open. Check a sustained run as well as a turn, from the deck and astern. Preserve
+the held-field, flat-water and rising-wave energy checks and the integrated source checks in `foam_gpu`.

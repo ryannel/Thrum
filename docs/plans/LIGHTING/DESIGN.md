@@ -462,6 +462,32 @@ Each work package records its cost under load as a tripwire. No budget is invent
 - Whether hardware rays or the compute tracer lights probes on a Mac recipe without ray effects is the
   registry's, by WP5's measurement.
 
+## Fragments that face away (WP18)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 2. The forward step searches the Sun's shadow maps and then multiplies the
+answer by the cosine, which is zero on a surface that faces away. One more lookup on backlit leaves took forward time from 4.11
+to 7.23 ms. The estimate is 1 to 3 ms in the forest and 0.3 to 0.8 ms at low Sun. A skipped branch and a multiplied zero give
+the same bytes, so the parent frame is the oracle.
+
+A thin leaf reads the Sun on its far side (WP3), so each side is skipped on its own. The branch must leave derivatives and
+implicit mip reads outside it, or WebGPU refuses the shader.
+
+## Porous ground and leaves (WP19)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 5. Every dielectric reflects 4% at normal incidence and far more at a grazing
+angle. On dark rough ground looking toward a low Sun that is 4 to 13 times stronger than the ground's own colour, by the
+review's calculation. Real litter and grass hide most of it among their own parts.
+
+- **The factor.** One number from 0 to 1 on the material says how porous it is. It lowers the specular term by a fitted
+  self-shadowing curve of the Sun's and the eye's angles. Zero is today's arithmetic. Wetness (`PUDDLES`) scales it toward zero,
+  because water fills the gaps.
+- **One place.** Direct light, sky reflection and the shading at a ray's hit read the same function, or a hill would match its
+  own colour and not its reflection.
+- **Who asks for it.** The engine's ground and foliage helpers ask by default. The registered exact scenes name zero.
+- **Compared.** Unreal's foliage and landscape materials lower the specular input by hand, and Frostbite and Unity's HDRP offer specular
+  occlusion from ambient occlusion. A named porosity gives the same control with one meaning. Lowering roughness or the 4% base
+  in each asset was rejected: it can't return when the surface is wet.
+
 ## Baked and hybrid lighting (WP10 to WP13)
 
 20 December 2026. The owner, in chat: "Yes, let's get baked and hybrid lighting into the plan as well.

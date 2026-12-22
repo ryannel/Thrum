@@ -36,19 +36,6 @@ saw no culling artifact in WP3.7's or WP3.8's captures and left both unjudged fo
 re-plan of 17 November 2026 settles that cadence is not this module's, and rewrote WP3.7, WP3.8 and the quality
 bar to say so. Nothing else is asked.
 
-Because the definitions changed, the script cleared every item's claim and verdict. No proof changed, so claim
-each item again from the evidence it had:
-[the list](../../../.orchestrate/evidence/CULLING/WP3-replan/claims-before-2026-11-17.md). WP3.7 and WP3.8 are claimed from your
-merged-build capture pass, `.orchestrate/evidence/CULLING/WP3/replan/motion.md`. Take no new capture, campaign, cost
-row or reference run, unless the script says a check failed or you have merged a change under `crates/` or
-`examples/v1-game/` since that proof.
-
-No item needs an awake panel, a capture-off run or paused builders, so ask for none. Commit `83165972e` on
-`build/culling`, unmerged, holds a handoff, a log entry and `WP3/motion-followup/` that ask the lead for a
-cadence sitting. That request is withdrawn: rewrite the handoff and keep the follow-up page only as history
-that says so. Its finding that Chrome's recorder runs on a headless 60 Hz timer is right and is now in the
-item.
-
 If you do merge code again: [the design](DESIGN.md#how-it-lands) names what a rebase that moves a registered
 reference repeats, and a merge of yours under `crates/` or `examples/v1-game/` costs WP3.11's campaign again.
 WP3.13's rows never stop the work package or the merge. The registry is `BASELINE-GUARD`'s: change only the `pin`
@@ -78,6 +65,10 @@ THRUM_REQUIRE_GPU=1 cargo test --locked --offline --release -p v1-game --test fi
 
 Record both named passes, the pixel-comparison and draw-count summaries, and the concurrent workload.
 This is the existing long test. The reviewer can use this run alongside the change to the wait.
+
+## WP6 A near tree or rock stops the ground behind it from being shaded on the Mac
+
+Ahead of WP5. Run the trial before writing the replacement. [Design](DESIGN.md#opaque-shaders-and-hidden-surfaces-wp6)
 
 ## WP5 Read visible and rejected counts by kind and culling path
 

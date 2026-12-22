@@ -10,12 +10,24 @@ Before any work package, read [Mechanisms](DESIGN.md#mechanisms) and the "Not bu
 ## Open for the user
 
 - Assumption: no figure here is a target or a gate. The brief's timings (a parameter within 100 ms, a rule within a second, 1,000 times realtime) are questions a record answers.
-- Assumption: runs are taken while builders work and record the load. Nobody is paused for one.
+- Assumption: runs are taken while builders work and record the load. WP10 is the one exception: it pauses the others for one short sitting, because a release's speed can't be read off a busy Mac.
 - Assumption: a comparison with another engine is published only by the owner.
 
 ## WP1 The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset
 
 Brief label B1. `tools/thrum-cli/tests/dev_cost.rs` and `change_and_see.rs` show the promotion stamps `reload` and `experiment` already report, and `GATE-TIME`'s load measure is in `tools/xtask`. Build `thrum-cli` with `THRUM_SOURCE_URL` pointing at this checkout's Git repository so `thrum new` pins scratch games to the local revision offline; drive `mac-metal` through `thrum mcp` `start` `{"target": "offscreen"}` (live `Metal` adapter with `fallback` false, taking no background display lease so fresh cold Cargo builds never run inside a lease or `lease_build` shim) and `chrome-webgpu` through `thrum mcp` `start` `{"target": "chrome-webgpu"}` so a live headless WebGPU tab always submits frames. Every completed cold, warm and loop row measures its outer elapsed wait to the verified submitted `picture` (or structured diagnostic for `diagnosis`, or verified playable export for `presentation`); intermediate sub-stages the public tool does not stamp stay `not_measured` with a reason (and the owning module named in `LOG.md`), adding no stamp to another module's code here. `scripts/iteration_bench.py` is the driver and stays as the module's tooling.
+
+## WP9 One command says which of two versions draws faster, or that it cannot tell
+
+First, ahead of everything else in [the north star](../NORTH-STAR.md)'s list. [Design](DESIGN.md#6-two-versions-in-turns-wp9). The method that
+worked is kept in `.orchestrate/evidence/CLOUDS/crossing-light/lab/pairs/README.md` with its two archives. Rebuild it as a
+tool the other modules can run, and leave `scripts/valley_cost.py` and `scripts/water_cost.py` reading as they do.
+
+## WP10 What the first release costs to draw is on record from a quiet Mac, with its largest costs named
+
+The one quiet run the design allows. [Design](DESIGN.md#7-the-release-scenes-on-a-quiet-mac-wp10). Prepare every binary, page
+and script while others work, then measure in one short sitting. Run River Bend from the valley project's own build and
+change nothing in its repository. If that project has moved to a newer engine by then, measure the newer build. The lake and the boat are the walks of `examples/water` that `SHOWCASE` WP19 turns into pages.
 
 ## WP2 Restore, capture and simulation speed are measured, and the largest avoidable wait is named with its owner
 

@@ -419,3 +419,13 @@ warm-up crossing when every measured interval contains one call. Reject an omitt
 an interval with multiple calls, curtailed bounds, wrong settings or mismatched builds. Keep bulk traces in
 the evidence folder. WP17 then runs fresh selection and unforced closing takes under its own rules and owns
 registry promotion.
+
+## Settling the 9 December candidate (WP11)
+
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 3. WP10's commit `474f1d82a` skips parts of the mapped Sun lookup with a pyramid of
+farthest depths. It reported 8.77 to 7.08 ms on the valley from runs that didn't take turns, and has waited since 9 December
+for a cadence sitting. `2a54df887` has since landed an analytic bound for distant shadow that may already hold part of the gain.
+
+The sitting decides whether full-screen 120 Hz holds. It never decided whether this change is worth having, so WP11 separates
+the two. The trial is the rebase and the pairs. No gain at dawn, where the lookup is longest, drops it. WP10 keeps its items for
+the 120 Hz goal and takes whichever lookup is on `main`.

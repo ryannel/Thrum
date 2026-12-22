@@ -146,6 +146,56 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP5",
+      "name": "A visitor's page says how big it is, shows it loading, offers a quality and plays a film where the scene can't run",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The web players of Unity and PlayCanvas and the product pages of a high-end game: a picture at once, honest progress, one clear choice, and never a blank rectangle.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "The page tells the visitor the truth in every state. It gives the download's size before anything large is fetched, progress in bytes that never runs backwards, then the scene's first picture. A failed fetch, a page without WebGPU, a refused or software adapter and a lost device each show the film with a sentence that says why, and a way to try again where trying can help. Nothing large downloads for a visitor who gets the film. Guard: page logic cases with no browser.",
+          "check": "cargo nextest run --locked --offline -p thrum-app -E 'test(/release_page/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "A game made with the SDK and a game that uses the engine's own crates both open in this page with one line each and no copied script. The page takes the scene's own list of qualities, shows them by name, starts at the one the scene recommends, changes without a reload and is remembered on the next visit. An address can name the quality. Existing pages keep the page they have.",
+          "ask": "1. Is there one page and one script for both kinds of game? 2. Does the choice reach the scene by the governor's and the presets' public settings, with no second list? 3. Does every address inside the folder stay relative, so any static host can serve it?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "In hardware Chrome the starter scene and the water scene open in the page. Record: a take of the page from first load to first picture on a slowed connection, a quality change, each refused state, at a desktop and at a phone's width, with the bytes fetched in each.",
+          "inspect": "Watch each take as a visitor would. 1. Would the page pass as part of a finished product, and not a developer's tool? 2. Is there a picture within a second, before the scene is ready? 3. Is it clear how much will download and how far it is? 4. Can you find and change the quality without help? 5. When the scene can't run, do you still see what it looks like and why?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.4",
+          "statement": "The two pages load again from the browser's cache with only the changed files fetched, and the bytes fetched before the first picture and in total are on record for each.",
+          "check": "node scripts/check_release_page.mjs",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

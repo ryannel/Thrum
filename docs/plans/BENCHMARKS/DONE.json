@@ -54,6 +54,92 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP9",
+      "name": "One command says which of two versions draws faster, or that it cannot tell",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Criterion's paired comparisons and Unreal's CSV profiler comparisons: two versions take turns, the machine's load falls on both, a version timed against itself shows no difference, and a gap smaller than that is called undecided.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "The arithmetic is right on known frame times. Two series that take turns give the median of their paired differences with its spread. The same series against itself gives no winner. A gap below the spread of the self-comparison is reported as cannot tell, and never as zero or as a win. Runs with a missing frame, a different pose, a different size or a different count of draws are refused by name. Guard: CPU tests of `thrum-bench` in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-bench --test it -E 'test(/^paired::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "On Mac Metal the command times the engine's river walk and its forest walk on the Apple tile and portable recipes. A version against itself is reported as cannot tell on all four. A version given a known extra cost, one more full-size pass, is reported slower on all four by about what that pass costs alone. Swapping which version goes first changes no answer. Record: the four self-comparisons, the four known-cost comparisons, both orders, the spread each could resolve, the machine's load and the peak memory of holding two scenes.",
+          "check": "python3 scripts/paired_timing.py prove --target mac-metal",
+          "ask": "1. Do both versions stay prepared at once and take turns frame by frame, with the GPU finished with one before the other starts? 2. Is every frame that was recorded counted, with none dropped for being slow? 3. Does the report say that it times drawing and not how steadily frames reach a display?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.3",
+          "statement": "The command compares two builds, not only two settings. Two separate programs that follow the documented exchange take turns, so a change that needs its own build, or a game in another repository, can be timed against its parent. A small program that uses no engine code from this module proves the exchange. The page in `docs/` that describes it says what to run, what the answer means and what it cannot tell.",
+          "check": "cargo nextest run --locked --offline -p thrum-bench --test it -E 'test(/^paired_exchange::/)' --no-tests=fail",
+          "ask": "Follow the page as the author of a game outside this repository would. 1. Could you add the exchange to a game from the page alone, with no private type? 2. Does a program that stops answering, or answers for the wrong frame, end the run with its name instead of a figure?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP10",
+      "name": "What the first release costs to draw is on record from a quiet Mac, with its largest costs named",
+      "status": "not_started",
+      "depends_on": [
+        "CULLING:WP6",
+        "COOKED-DRAW:WP14"
+      ],
+      "quality_bar": "A platform holder's performance review before a release: the real scenes, the real size, the slowest stretch and not the average, and an owner for each cost.",
+      "alone": true,
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "On a quiet Mac, River Bend, the lake at first light and the boat with its wake each have a native record at 2560 \u00d7 1440 output on the recipe the release will use: frames completed in the worst second and over the whole walk, GPU and processor time, resident memory, and the time to the first picture. Each scene is walked at play speed with its weather and water moving. The record says for each whether it holds 60 frames a second, and whether it ever falls below 30.",
+          "check": "python3 scripts/release_cost.py verify mac-metal",
+          "ask": "1. Is each figure from the scene in motion with capture off, and is the engine revision of each named, River Bend's own pin included? 2. Did the load record show no other builder, check or capture during the runs? 3. Is a missing figure shown as missing?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "The same three scenes have the same record in hardware Chrome, with the bytes each page downloads before its first picture and in total.",
+          "check": "python3 scripts/release_cost.py verify chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "The largest costs are named. In River Bend one part at a time is switched off or lowered, in turns with the full scene: clouds, water, air and mist, plants, shadows and the camera's effects. The record ranks what each saves, gives each its owning module, and answers in a sentence whether the release still needs cheaper clouds. A cost that keeps a scene below 60 has a proposed fix small enough for one work package.",
+          "ask": "1. Is each saving from versions that took turns, by WP9's command or its exchange? 2. Where parts overlap on the GPU, does the record avoid adding their savings together? 3. Does the clouds answer rest on the clouds-off pair and not on a pass timer? 4. Does each proposed fix name its owner and stay a proposal, with no other module's code changed here?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP2",
       "name": "Restore, capture and simulation speed are measured, and the largest avoidable wait is named with its owner",
       "status": "not_started",

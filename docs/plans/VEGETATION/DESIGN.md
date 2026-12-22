@@ -718,6 +718,8 @@ For C07 motion, use the sample belonging to the image that view retained. Preser
 
 ## A continuous forest floor (WP4)
 
+**Dropped by the owner on 22 December 2026.** The external valley makes its own ground cover. Kept as the record of the design.
+
 WP2's ground cover is one stored instance per plant at metre spacing, which is right for ferns and leaves the
 ground between them bare. SHOWCASE WP15 took the spacing to 0.8 m, 33,259 plants, and the floor still read as two
 forms standing on soil ([run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md)). A carpet needs tens of plants a square metre near the eye
