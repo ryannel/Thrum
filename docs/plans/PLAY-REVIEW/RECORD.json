@@ -21,7 +21,10 @@
       "output": 1670,
       "turns": 1
     },
-    "at": "2026-12-20T20:01:06Z"
+    "at": "2026-12-20T20:01:06Z",
+    "items_owed": [
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -42,6 +45,16 @@
         "at": "2026-12-20T19:58:55Z"
       },
       "ends_stretch": true
+    },
+    "WP3": {
+      "definitions": "ed1bbfeb4561719e7425678dc455982559c3e650fc77bb5a8dbe1b2bed96ce72",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module PLAY-REVIEW, up to WP3: write their items in its done-when file. Its plan names th",
+        "at": "2026-12-22T04:40:33Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -52,11 +65,15 @@
     {
       "task": "The design review of PLAY-REVIEW at .orchestrate/evidence/PLAY-REVIEW/design-review.md asked for changes, with its 4 Must Fix findings.",
       "at": "2026-12-20T19:58:55Z"
+    },
+    {
+      "task": "Plan the next work packages of module PLAY-REVIEW, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-22T04:40:33Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-20T19:58:55Z"
+    "host": "antigravity",
+    "at": "2026-12-22T04:40:33Z"
   },
   "design_history": [
     {
