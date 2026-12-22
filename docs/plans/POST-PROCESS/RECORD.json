@@ -172,12 +172,12 @@
       "ends_stretch": true
     },
     "WP7": {
-      "definitions": "8762acc38e8c7d10184fa5cea767af2565acc43c46763691b64ec69134b4befe",
+      "definitions": "0883b41b8de9c64d6bf7a0d6f62fea207b382656123d4b874834ff0f79bb072c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
-        "at": "2026-12-22T19:58:07Z"
+        "task": "Fix one flaw in three release packages that nobody has started: LIGHTING WP18 and WP19, and POST-PROCESS WP7. Ruling 6 f",
+        "at": "2026-12-22T22:16:46Z"
       }
     }
   },
@@ -193,11 +193,15 @@
     {
       "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the plan. Their words, 22 December 2026: \"Adopt both\", answering \"adopt the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes\".\n\nWhat they agreed to:\n- The first release is River Bend, two teaching demos and a short film, aiming for 22 January 2027, with the racer next. It may ship before the 3D game SDK. The speed target is a steady 60 frames a second on this Mac, natively and in Chrome, never below 30.\n- Lifting the holds the draft's section 4 names, for ordinary builders, except where a point below changes that. Reopening FOREST-ASSETS WP6 and FAUNA WP3, with the draft's limit of two failed reviews.\n- Dropping the 19 packages the draft lists, with the rewording it says CLOUDS WP17 and WP27 and REPO-RULES WP3 need.\n- The rule for new requests: 40 places, and something new comes in only when something of its size moves to later.\n\nChanged since the draft: the owner lifted the hold on PARTICLES WP1 for their visual battery Codex session, which builds it beside the release. Publishing is not approved: hosting, spending and licence terms stay open decisions for the owner.\n\nThe review is at /Users/ryannel/Workspace/thrum/tmp/leverage-review-2026-12-22/ASSESSMENT.md, with evidence in notes/ beside it. Add these from it:\n- Item 19 first: a standard command that times two versions in pairs. Measuring River Bend needs it too.\n- Items 1 to 4, the speed fixes.\n- Items 5, 6, 8 and 9, the lighting and picture fixes, judged together on River Bend at 1440p because they move the same balance. Item 6 touches the POST-PROCESS packages; settle what the release needs of them.\n- CLOUDS WP54 and WP55 leave the release until the review's two cloud trials (its bet E) report. Plan those trials small. Say whether the release still needs the clouds to be cheaper.\nThe review's savings are mostly estimates from a loaded machine, and they overlap. Where it names a cheap trial that can kill an item, make that trial the first item. The review's other items and larger bets stay out of the release, unless a short trial shows River Bend can't reach its look or speed without one; name any such trial. Items 21 and waterfall mist touch the owner's own rulings and are not approved.\n\nBefore confirming a RIVERS, WATERS, CLOUDS or ATMOSPHERE package, check it against main, including what Codex has landed since it was written. Say for each: ready to start as written, changed (and make the change), or no longer needed. I lift the holds from that list, so give it plainly in your summary, with the order in which they can start and which touch files the battery session is working on. Its list is /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/player-files.md, about 130 files on local branches codex/player-experiences and codex/puddles-wp10 that aren't on main. Read those branches as well as main, since they may already have done part of a package. Mark each package, the review's additions included, as safe to start beside that work or better after it lands.\n\nDeliver:\n1. The adopted north star as docs/plans/NORTH-STAR.md in place of the draft: the release's named places and kept places, their order, the date rechecked, and the decisions still open. The additions don't fit in the eight kept places, so choose what moves to later and give a reason for each move. If the date moves, say so plainly and why.\n2. The vision document, module list and affected plans brought into line, so release work comes first and dropped and reopened packages show as such.\n3. Work packages with full items for the additions, in the modules that own them, and for the draft's five unplanned jobs that Thrum owns. River Bend itself lives in /Users/ryannel/Workspace/valley-showcase, which the owner and their agent build: list what it needs to do there and plan nothing in that repository.\n\nLeave packages that are being built or reviewed as they are. Plan no later work. Don't re-order more than the release needs.",
       "at": "2026-12-22T19:58:07Z"
+    },
+    {
+      "task": "Fix one flaw in three release packages that nobody has started: LIGHTING WP18 and WP19, and POST-PROCESS WP7. Ruling 6 for the first release says an honest \"no gain\" finishes a trial package. In these three it can't. Their items say later items \"pass on that finding\", or that `main` keeps its parent, but the `check` of WP18.1, WP19.2, WP7.2 and WP7.3 selects tests that wouldn't exist then, with --no-tests=fail. The script runs every check on main's tip after a merge, so the package would stay open. The design reviews of CULLING, COOKED-DRAW and V1-FRAME-COST on 22 December found the same flaw in theirs (.orchestrate/evidence/CULLING/design-review.md, finding 1, and the V1-FRAME-COST one). Other planners are revising those, so leave them alone.\n\nWhat must be true: each package can finish on either outcome, each item's check passes on either, the cheap trial comes before work it could discard, and one decision rule is used throughout. A guard that is worth having on main whichever way the trial goes is one way. Also check that each fragment or cost measurement they name doesn't change what it measures, as CULLING's finding 2 describes, and that a package which changes Chrome's drawing looks at Chrome.\n\nChange nothing else in those packages, and plan no other work.\n\nIn this session do only POST-PROCESS's part; another session does the other module's.",
+      "at": "2026-12-22T22:16:46Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-22T19:58:07Z"
+    "at": "2026-12-22T22:16:46Z"
   },
   "design_history": [
     {
