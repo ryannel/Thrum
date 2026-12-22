@@ -4988,7 +4988,32 @@
     },
     "WP52": {
       "definitions": "62b427d77c04450e90f367864aab83e7424682d9e6e6dcbca27b2a4c143603fb",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "2947747b97dd3ed695c07e5f4cbc26c7b2b653d2",
+          "review": ".orchestrate/evidence/GATE-TIME/WP52-review.md",
+          "items": {
+            "WP52.1": "pass",
+            "WP52.2": "pass",
+            "WP52.3": "pass"
+          },
+          "summary": "WP52 passes all three items. The builder confirmed from the 22 December merge logs and paired Mac measurements that `xtask`'s `retrace::tests` and `since_pass::tests` timed out from sequential `git` child-process spawn volume (~400\u2013840 spawns per test plus `F_FULLFSYNC`) and `check_schedule::tests` from repeated `ps -A` and per-PID `ps` spawns rather than `syspolicyd` scans, then trimmed those spawns without raising any timeout, exemption or retry so all 33 cases pass in `<= 2.514 s` under 12-way (and `<= 2.605 s` under 24-way) fresh-executable scan contention. Across `crates/`, `examples/`, `tools/` and `scripts/` outside `tools/thrum-cli/` and `crates/thrum-lightbake/`, every test starting a child program now invokes an already-scanned interpreter or symlinks/hard-links to a tracked or once-built executable, and `thrum-engineering` documents the `#starting-child-programs` rule.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 8333583,
+            "output": 57903,
+            "turns": 1
+          },
+          "at": "2026-12-22T07:34:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan one small work package, ahead of GATE-TIME's parked work, so that tests which start child programs no longer wait o",
@@ -5018,6 +5043,13 @@
           "output": 274360,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2947747b97dd3ed695c07e5f4cbc26c7b2b653d2",
+        "review": ".orchestrate/evidence/GATE-TIME/WP52-review.md",
+        "checked": "b2e6fb7b512358ee8cb757c0adedde7d88f71b40",
+        "at": "2026-12-22T07:34:31Z"
       }
     }
   },
