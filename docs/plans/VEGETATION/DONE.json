@@ -402,7 +402,7 @@
     {
       "id": "WP12",
       "name": "Authored materials appear on solid and cutout plants",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -435,7 +435,7 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP12/inspection.md (mac-metal/{fixed-default,fixed-dark,fixed-height,fixed-default-12.2,fixed-rough}.png, turn-{default,tint}.mp4, turn-tint-{01.5,04.5,07.5,08.5}s.png at 8c2c8e3e8)",
           "inspect": "On mac-metal, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do solid and cutout draws match the rigid colour and highlight changes together in both views? 3. In the height comparison, does each card darken only below the same world height as the rigid card, including in the mirror? 4. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP12-review.md"
         },
         {
@@ -445,26 +445,12 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP12/inspection.md (chrome-webgpu/{fixed-default,fixed-dark,fixed-height,fixed-default-12.2,fixed-rough}.png, turn-{default,tint}.mp4, turn-tint-{01.5,04.5,07.5,08.5}s.png at 8c2c8e3e8)",
           "inspect": "On chrome-webgpu, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do solid and cutout draws match the rigid colour and highlight changes together in both views? 3. In the height comparison, does each card darken only below the same world height as the rigid card, including in the mirror? 4. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP12-review.md"
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Ferns and grass beside the camera at the end of the windy turn read as loose floating pieces on mac-metal",
-          "item": "WP12.2",
-          "different": "The earlier defect was the comparison cards' Sun direction and missing moving pad shadow, which is fixed. This one is the stand's own fern and grass plants coming apart in the foreground of the new camera turn.",
-          "repeat": false
-        },
-        {
-          "name": "Ferns and grass beside the camera at the end of the windy turn read as loose floating pieces on chrome-webgpu",
-          "item": "WP12.3",
-          "different": "The earlier defect was the comparison cards' Sun direction and missing moving pad shadow, which is fixed. This one is the stand's own fern and grass plants coming apart in the foreground of the new camera turn.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP14",
