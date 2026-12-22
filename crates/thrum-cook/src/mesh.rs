@@ -360,7 +360,7 @@ fn gather(
     Ok(())
 }
 
-fn smooth_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
+pub(crate) fn smooth_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
     let mut normals = vec![[0.0_f32; 3]; positions.len()];
     for triangle in indices.as_chunks::<3>().0 {
         let [a, b, c] = [0, 1, 2].map(|corner| positions[triangle[corner] as usize]);

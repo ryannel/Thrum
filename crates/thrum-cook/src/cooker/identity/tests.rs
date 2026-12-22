@@ -49,6 +49,16 @@ fn cooker_identity_invalidates_exactly_the_affected_keys() {
 
 // Each row lists the published profiles in Profile::ALL order.
 fn golden(kind: ProductKind, name: &str, fixture: impl FnOnce(&Path), pins: &[&str]) {
+    golden_products(kind, &[(kind, name)], fixture, pins);
+}
+
+// Pins every product of a source whose importer has one version for all of them.
+fn golden_products(
+    kind: ProductKind,
+    names: &[(ProductKind, &str)],
+    fixture: impl FnOnce(&Path),
+    pins: &[&str],
+) {
     let version = COOKER_IDENTITY.versions.get(kind);
     assert_eq!(
         version,
@@ -78,17 +88,20 @@ fn golden(kind: ProductKind, name: &str, fixture: impl FnOnce(&Path), pins: &[&s
 
     let mut products = manifest
         .entries()
-        .filter(|entry| entry.name == name)
+        .filter_map(|entry| {
+            let place = names.iter().position(|(_, name)| entry.name == *name)?;
+            assert_eq!(entry.kind, names[place].0);
+            Some((place, entry))
+        })
         .collect::<Vec<_>>();
-    products.sort_by_key(|entry| entry.profile.code());
-    for entry in &products {
-        assert_eq!(entry.kind, kind);
+    products.sort_by_key(|(place, entry)| (*place, entry.profile.code()));
+    for (_, entry) in &products {
         let bytes = store.map(&entry.product).expect("published product");
         assert_eq!(ContentHash::of(&bytes), entry.product);
     }
     let actual = products
         .iter()
-        .map(|entry| entry.product.to_hex())
+        .map(|(_, entry)| entry.product.to_hex())
         .collect::<Vec<_>>();
     assert_eq!(actual, pins, "{kind:?} version {version}");
 }
@@ -312,6 +325,53 @@ fn cooker_identity_golden_ragdoll_rig() {
             .expect("one ragdoll body");
         },
         &["98247edc808c42269e35a18060a4c735228d2a7c1a562122535370f93f92040e"],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_face_rig() {
+    golden_products(
+        ProductKind::FaceRig,
+        &[
+            (ProductKind::Skeleton, "rig/skeleton"),
+            (ProductKind::Skin, "rig/skin"),
+            (ProductKind::FaceRig, "rig/face"),
+        ],
+        |source| {
+            // One triangle on one joint, with a shape, a corrective and a weight channel. The
+            // buffer is three positions (offset 0, also the normals and the shapes), three
+            // influences (36) and two keys: their times (96) and weights (104).
+            let floats: [f32; 30] = [
+                0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+                0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.5, 0.25,
+            ];
+            let bytes: Vec<u8> = floats.iter().flat_map(|v| v.to_le_bytes()).collect();
+            fs::write(source.join("rig.bin"), bytes).expect("buffer");
+            fs::write(
+                source.join("rig.face.gltf"),
+                br#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1]}],
+        "nodes":[{"name":"head"},{"name":"face","mesh":0,"skin":0}],"skins":[{"joints":[0]}],
+        "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":0,"JOINTS_0":2,"WEIGHTS_0":1},
+            "targets":[{"POSITION":0},{"POSITION":0}]}],
+            "extras":{"targetNames":["smile","fix"],"correctives":[{"shape":"fix","drivers":["smile"]}]}}],
+        "animations":[{"name":"act","channels":[{"sampler":0,"target":{"node":1,"path":"weights"}}],
+            "samplers":[{"input":3,"output":4}]}],
+        "accessors":[
+            {"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,1],"max":[1,1,1]},
+            {"bufferView":0,"byteOffset":36,"componentType":5126,"count":3,"type":"VEC4"},
+            {"bufferView":0,"byteOffset":84,"componentType":5121,"count":3,"type":"VEC4"},
+            {"bufferView":0,"byteOffset":96,"componentType":5126,"count":2,"type":"SCALAR","min":[0],"max":[1]},
+            {"bufferView":0,"byteOffset":104,"componentType":5126,"count":4,"type":"SCALAR"}],
+        "bufferViews":[{"buffer":0,"byteLength":120}],
+        "buffers":[{"byteLength":120,"uri":"rig.bin"}]}"#,
+            )
+            .expect("one-triangle head");
+        },
+        &[
+            "52777b72eceac78620521965ec0a77bcc6c44750910edb8877f836fee8862b7b",
+            "08de7539b7e44396d3e7223b8929d50abb9b49e27d1053673552cf3f7e70394e",
+            "da5d25cc37cc6ea48b8377cc786eef4954bd0e0c697c0d8cb69b4a25461aa06e",
+        ],
     );
 }
 

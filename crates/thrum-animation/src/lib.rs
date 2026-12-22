@@ -22,6 +22,7 @@
 //! offsets the entity's committed transform.
 
 mod body;
+mod face;
 mod ground;
 mod inertial;
 mod leg;
@@ -29,6 +30,7 @@ mod look;
 mod ragdoll;
 mod sample;
 mod tiers;
+pub use face::{Face, FaceError, FacePose, FaceSurface};
 pub use ragdoll::{JointFrame, LimitViolation, RagdollError, RagdollMap, ShapePose};
 pub use tiers::{MidPose, Tier, TierState};
 

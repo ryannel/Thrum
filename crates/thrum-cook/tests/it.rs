@@ -7,6 +7,7 @@ mod breakable_absent;
 mod cook_loop;
 mod decode_once;
 mod edit_to_visible;
+mod face_cook;
 mod hostile_products;
 mod leg_geometry;
 mod lightmap_absent;

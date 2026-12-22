@@ -17,7 +17,7 @@ pub(crate) const KINDS: [(ProductKind, &str); 3] = [
     (ProductKind::AnimationClip, "clip"),
 ];
 
-/// Diagnostics recorded when cooking a `.thanim` rig source.
+/// Diagnostics recorded when cooking a `.thanim` rig or a `.face.gltf` head.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AnimationCookReport {
     /// Logical asset stem (e.g. `"human"`).
@@ -174,6 +174,52 @@ impl Cooked {
     }
 }
 
+/// A vertex's four largest influences with weights summing to one, unused slots zero. `report`
+/// counts what is dropped beyond four.
+pub(crate) fn influences(
+    joints: &[u32],
+    weights: &[f32],
+    palette: usize,
+    report: &mut AnimationCookReport,
+) -> Result<([u32; 4], [f32; 4]), &'static str> {
+    if joints.len() != weights.len() || weights.is_empty() {
+        return Err("vertex joint and weight counts differ or are empty");
+    }
+    if weights
+        .iter()
+        .zip(joints)
+        .any(|(&w, &j)| !w.is_finite() || w < 0.0 || (w > 0.0 && j as usize >= palette))
+    {
+        return Err("invalid weight or influence outside the palette");
+    }
+    let mut pairs: Vec<(u32, f32)> = joints
+        .iter()
+        .copied()
+        .zip(weights.iter().copied())
+        .collect();
+    if pairs.len() > 4 {
+        pairs.retain(|&(_, w)| w > 0.0);
+    }
+    if pairs.len() > 4 {
+        pairs.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        for (_, w) in pairs.drain(4..) {
+            report.dropped_skin_influences += 1;
+            report.max_dropped_skin_weight = report.max_dropped_skin_weight.max(w);
+        }
+    }
+    let sum = pairs.iter().map(|&(_, w)| w).sum::<f32>();
+    if !sum.is_finite() || sum <= 0.0 {
+        return Err("invalid weight or influence outside the palette");
+    }
+    let mut kept = ([0; 4], [0.0; 4]);
+    for (slot, (joint, weight)) in pairs.into_iter().enumerate() {
+        kept.1[slot] = weight / sum;
+        // A share too small to hold is an unused slot, which names no joint.
+        kept.0[slot] = if kept.1[slot] > 0.0 { joint } else { 0 };
+    }
+    Ok(kept)
+}
+
 pub(crate) fn cook(bytes: &[u8]) -> Result<Cooked, CookError> {
     let source: Source = serde_json::from_slice(bytes)
         .map_err(|error| CookError::Source(format!("animation: {error}")))?;
@@ -187,67 +233,23 @@ pub(crate) fn cook(bytes: &[u8]) -> Result<Cooked, CookError> {
         return Err(reject("palette and clip frame lengths differ"));
     }
     let joints = joints(&source.joints, axis)?;
-    let mut dropped_skin_influences = 0_usize;
-    let mut max_dropped_skin_weight = 0.0_f32;
+    let mut report = AnimationCookReport {
+        axis_conversion: axis.label().map(str::to_owned),
+        ..AnimationCookReport::default()
+    };
     let vertices = source
         .vertices
         .iter()
         .map(|vertex| {
-            if vertex.joints.len() != vertex.weights.len() || vertex.weights.is_empty() {
-                return Err(reject("vertex joint and weight counts differ or are empty"));
-            }
-            if vertex.weights.iter().any(|&w| !w.is_finite() || w < 0.0)
-                || vertex
-                    .weights
-                    .iter()
-                    .zip(&vertex.joints)
-                    .any(|(&w, &j)| w > 0.0 && j as usize >= count)
-            {
-                return Err(reject("invalid weight or influence outside the palette"));
-            }
-            let (kept_joints, kept_weights) = if vertex.weights.len() <= 4 {
-                let mut js = [0_u32; 4];
-                let mut ws = [0.0_f32; 4];
-                let n = vertex.weights.len();
-                js[..n].copy_from_slice(&vertex.joints);
-                ws[..n].copy_from_slice(&vertex.weights);
-                (js, ws)
-            } else {
-                let mut pairs: Vec<(u32, f32)> = vertex
-                    .joints
-                    .iter()
-                    .copied()
-                    .zip(vertex.weights.iter().copied())
-                    .filter(|&(_, w)| w > 0.0)
-                    .collect();
-                if pairs.len() > 4 {
-                    pairs.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-                    for &(_, w) in &pairs[4..] {
-                        dropped_skin_influences += 1;
-                        max_dropped_skin_weight = max_dropped_skin_weight.max(w);
-                    }
-                    pairs.truncate(4);
-                }
-                let mut js = [0_u32; 4];
-                let mut ws = [0.0_f32; 4];
-                for (i, (j, w)) in pairs.into_iter().enumerate() {
-                    js[i] = j;
-                    ws[i] = w;
-                }
-                (js, ws)
-            };
-            let sum = kept_weights.iter().sum::<f32>();
-            if !sum.is_finite() || sum <= 0.0 {
-                return Err(reject("invalid weight or influence outside the palette"));
-            }
-            let weights = kept_weights.map(|w| w / sum);
-            Ok(SkinVertex {
+            let (joints, weights) =
+                influences(&vertex.joints, &vertex.weights, count, &mut report).map_err(reject)?;
+            Ok::<_, CookError>(SkinVertex {
                 position: axis.vec3(vertex.position),
                 normal: Vec3::from(axis.vec3(vertex.normal))
                     .normalize_or(Vec3::Y)
                     .to_array(),
                 uv: vertex.uv,
-                joints: std::array::from_fn(|i| if weights[i] > 0.0 { kept_joints[i] } else { 0 }),
+                joints,
                 weights,
             })
         })
@@ -279,12 +281,6 @@ pub(crate) fn cook(bytes: &[u8]) -> Result<Cooked, CookError> {
         Skin::open(ProductBytes::copy_from(&skin))?,
         Clip::open(ProductBytes::copy_from(&clip))?,
     )?;
-    let report = AnimationCookReport {
-        asset: String::new(),
-        dropped_skin_influences,
-        max_dropped_skin_weight,
-        axis_conversion: axis.label().map(str::to_owned),
-    };
     Ok(Cooked {
         skeleton,
         skin,

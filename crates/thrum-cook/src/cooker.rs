@@ -41,7 +41,7 @@ pub struct ProductSpec {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SourceSpec {
     /// Stable source kind identifier (`mesh`, `texture`, `volume`, `sprite_sheet`, `font`,
-    /// `sound`, `music`, `animation_rig`, `locomotion_set`, `ragdoll_rig`).
+    /// `sound`, `music`, `animation_rig`, `locomotion_set`, `ragdoll_rig`, `face`).
     pub kind: &'static str,
     /// File extensions or filename patterns matched by the cooker.
     pub patterns: &'static [&'static str],
@@ -76,6 +76,7 @@ fn product_spec(kind: ProductKind) -> ProductSpec {
         ProductKind::AnimationClip => "animation_clip",
         ProductKind::LocomotionSet => "locomotion_set",
         ProductKind::RagdollRig => "ragdoll_rig",
+        ProductKind::FaceRig => "face_rig",
         ProductKind::NavTile => "nav_tile",
     };
     ProductSpec {
@@ -142,6 +143,14 @@ pub fn supported_sources() -> Vec<SourceSpec> {
             patterns: &["*.thragdoll"],
             produces: vec![product_spec(ProductKind::RagdollRig)],
         },
+        SourceSpec {
+            kind: "face",
+            patterns: &["*.face.gltf", "*.face.glb"],
+            produces: crate::face::KINDS
+                .into_iter()
+                .map(|(kind, _)| product_spec(kind))
+                .collect(),
+        },
     ]
 }
 
@@ -165,6 +174,8 @@ pub fn classify_source(path: &Path) -> Option<SourceSpec> {
         Some("sprite_sheet")
     } else if font::is_description(path) {
         Some("font")
+    } else if crate::face::is_source(path) {
+        Some("face")
     } else {
         let extension = path.extension()?.to_str()?.to_ascii_lowercase();
         if extension == ANIMATION_EXTENSION {
@@ -220,8 +231,8 @@ pub struct CookReport {
     pub texture_preparations: usize,
     /// Volume sources parsed and mipmapped for the products cooked this cycle.
     pub volume_preparations: usize,
-    /// Animation rig diagnostics (dropped skin weights, axis conversions) for `.thanim` sources
-    /// cooked this cycle.
+    /// Rig diagnostics (dropped skin weights, axis conversions) for the `.thanim` and
+    /// `.face.gltf` sources cooked this cycle.
     pub animations: Vec<crate::AnimationCookReport>,
     /// Assets that failed, with the reason; their previous product (if any) stays published.
     pub failed: Vec<(String, String)>,
@@ -285,6 +296,7 @@ struct Job {
 
 enum PreparedSource {
     Animation(crate::animation::Cooked),
+    Face(crate::face::Cooked),
     Mesh(Vec<u8>),
     Texture(texture::TextureMips),
     Volume(texture::VolumeMips),
@@ -659,16 +671,18 @@ impl Cooker {
             .into_par_iter()
             .map(|jobs| {
                 let prepared = self.prepare(&jobs[0]);
-                let animation_report = prepared.as_ref().ok().and_then(|source| match source {
-                    PreparedSource::Animation(cooked) => {
-                        let mut anim = cooked.report.clone();
-                        anim.asset = jobs[0]
-                            .name
-                            .split_once('/')
-                            .map_or_else(|| jobs[0].name.clone(), |(stem, _)| stem.to_owned());
-                        Some(anim)
-                    }
+                let animation_report = match &prepared {
+                    Ok(PreparedSource::Animation(cooked)) => Some(&cooked.report),
+                    Ok(PreparedSource::Face(cooked)) => Some(&cooked.report),
                     _ => None,
+                }
+                .map(|report| {
+                    let mut report = report.clone();
+                    report.asset = jobs[0]
+                        .name
+                        .split_once('/')
+                        .map_or_else(|| jobs[0].name.clone(), |(stem, _)| stem.to_owned());
+                    report
                 });
                 let products = prepared.map(|prepared| {
                     jobs.par_iter()
@@ -872,12 +886,20 @@ impl Cooker {
                 }
                 continue;
             }
-            if path
+            let family = if path
                 .extension()
                 .is_some_and(|ext| ext == ANIMATION_EXTENSION)
             {
-                let base = logical_name(&path.with_extension(""));
-                let family = crate::animation::KINDS.map(|(kind, suffix)| {
+                Some((path.with_extension(""), crate::animation::KINDS))
+            } else if crate::face::is_source(path) {
+                let stem = path.with_extension("").with_extension("");
+                Some((stem, crate::face::KINDS))
+            } else {
+                None
+            };
+            if let Some((stem, kinds)) = family {
+                let base = logical_name(&stem);
+                let family = kinds.map(|(kind, suffix)| {
                     let name = format!("{base}/{suffix}");
                     sources
                         .entry(name.clone())
@@ -1016,7 +1038,7 @@ impl Cooker {
                     }
                 }
             }
-            if kind == ProductKind::Mesh {
+            if kind == ProductKind::Mesh || crate::face::is_source(path) {
                 match self.mesh_buffers(path, hash) {
                     Ok(buffers) => {
                         let mut missing = None;
@@ -1049,6 +1071,7 @@ impl Cooker {
                     | ProductKind::AnimationClip
                     | ProductKind::LocomotionSet
                     | ProductKind::RagdollRig
+                    | ProductKind::FaceRig
             ) {
                 vec![Profile::Portable]
             } else {
@@ -1279,6 +1302,18 @@ impl Cooker {
                 Err(changed())
             }
         };
+        let import = |cook: &dyn Fn(&Path) -> Result<PreparedSource, CookError>| {
+            let prepared = cook(&job.source);
+            for (path, hash) in &job.inputs {
+                if ContentHash::of(&std::fs::read(self.config.source.join(path))?) != *hash {
+                    return Err(changed());
+                }
+            }
+            prepared
+        };
+        if crate::face::is_source(&job.source) {
+            return import(&|path| crate::face::cook(path).map(PreparedSource::Face));
+        }
         match job.kind {
             ProductKind::NavTile => Err(CookError::Source(
                 "a nav tile has no source file; the nav cook writes it".into(),
@@ -1304,15 +1339,10 @@ impl Cooker {
                 }
                 crate::ragdoll::cook(&source, &rig).map(PreparedSource::Mesh)
             }
-            ProductKind::Mesh => {
-                let bytes = mesh::cook(&job.source)?;
-                for (path, hash) in &job.inputs {
-                    if ContentHash::of(&std::fs::read(self.config.source.join(path))?) != *hash {
-                        return Err(changed());
-                    }
-                }
-                Ok(PreparedSource::Mesh(bytes))
-            }
+            ProductKind::FaceRig => Err(CookError::Source(
+                "a face rig is cooked from a `.face.gltf` or `.face.glb` source".into(),
+            )),
+            ProductKind::Mesh => import(&|path| mesh::cook(path).map(PreparedSource::Mesh)),
             ProductKind::Texture => {
                 let linear = classify(&job.source).is_some_and(|(_, _, linear)| linear);
                 texture::prepare_texture(&read_verified()?, linear, is_cutout(&job.source))
@@ -1392,6 +1422,7 @@ impl Cooker {
         let encoded;
         let bytes = match prepared {
             PreparedSource::Animation(animation) => animation.product(job.kind),
+            PreparedSource::Face(face) => face.product(job.kind),
             PreparedSource::Mesh(bytes)
             | PreparedSource::Font(bytes)
             | PreparedSource::Audio(bytes) => bytes.as_slice(),
@@ -1545,6 +1576,9 @@ fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
         }
         ProductKind::RagdollRig => {
             thrum_asset::animation::RagdollRig::open(owned())?;
+        }
+        ProductKind::FaceRig => {
+            thrum_asset::animation::FaceRig::open(owned())?;
         }
         ProductKind::Mesh => thrum_asset::MeshProduct::open(owned())?.validate_references()?,
         ProductKind::SpriteSheet => {

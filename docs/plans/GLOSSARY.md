@@ -2282,6 +2282,16 @@ such as a smile with an open jaw.
 
 Proposed: the planner chose the name.
 
+### Face rig
+
+A cooked product beside a head's skeleton and skin: its joint names, its shape weights with the vertices each
+moves, its correctives with the weights that drive them, and its clips' channels. Defined in
+[ANIMATION's design](ANIMATION/DESIGN.md#12-faces-wp14-and-wp15).
+
+- **Source** — the field's term (ARKit's and Maya's face rigs).
+
+Proposed: the builder of ANIMATION WP14 chose "face rig", beside "ragdoll rig".
+
 ### Take
 
 The kept record of one turn of play: its build, rules, content, settings, start state, seed, timed actions,

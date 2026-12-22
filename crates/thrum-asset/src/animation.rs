@@ -645,9 +645,15 @@ fn clip_frame_cursor(
 }
 
 mod bounds;
+mod face;
 mod locomotion;
 mod ragdoll;
 mod reach;
+
+pub use face::{
+    Channel, ChannelParts, ChannelTarget, ClipParts, FACE_MAGIC, FaceClip, FaceParts, FaceRig,
+    Interpolation, MAX_SHAPES, MIN_JOINT_SCALE, Shape, ShapeOffset, ShapeParts,
+};
 
 pub use locomotion::{
     ActivityRecord, Bend, Contact, LOCOMOTION_MAGIC, Leg, LocomotionParts, LocomotionSet,

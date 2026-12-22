@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use thrum_asset::{ContentHash, ProductKind, Profile, layout::CONTAINER_FORMAT};
 
-use crate::{mesh, texture::Quality};
+use crate::{face, mesh, texture::Quality};
 
 #[derive(Clone, Copy)]
 struct KindVersions {
@@ -20,6 +20,8 @@ struct KindVersions {
     animation_clip: &'static str,
     locomotion_set: &'static str,
     ragdoll_rig: &'static str,
+    /// Covers all three products of a head source.
+    face_rig: &'static str,
 }
 
 impl KindVersions {
@@ -37,6 +39,7 @@ impl KindVersions {
             ProductKind::AnimationClip => self.animation_clip,
             ProductKind::LocomotionSet => self.locomotion_set,
             ProductKind::RagdollRig => self.ragdoll_rig,
+            ProductKind::FaceRig => self.face_rig,
             // No source action. The tile identity already includes the builder version.
             ProductKind::NavTile => "nav-tile-by-identity",
         }
@@ -66,6 +69,7 @@ const COOKER_IDENTITY: CookerIdentity<'static> = CookerIdentity {
         animation_clip: "7368b27f5eb8155b9556357b321c72e6e874b23068410895e0b2eb6e49f08a91",
         locomotion_set: "3c1dfd5965824c8f7e09c7dbe358b82cd371210c8f2b878a1dc85730d39f917e",
         ragdoll_rig: "1a2b708ee0da7b69baba7749a1ce53193c5d87f4a239fd096b2b4a11510dd484",
+        face_rig: "df21b72ad1168fc85c2a4ea69ae93419aebd5945cb937b7f5997cb7bd2258ae4",
     },
 };
 
@@ -85,6 +89,13 @@ impl CookerIdentity<'_> {
         hasher.update(b"\0");
         hasher.update(&self.container_format.to_le_bytes());
         hasher.update(self.versions.get(kind).as_bytes());
+        // A head's skeleton and skin come from its importer, not the `.thanim` one.
+        if inputs
+            .first()
+            .is_some_and(|(path, _)| face::is_source(path))
+        {
+            hasher.update(self.versions.face_rig.as_bytes());
+        }
         if kind == ProductKind::Mesh {
             hasher.update(&(mesh::MESHLET_VERTICES as u64).to_le_bytes());
             hasher.update(&(mesh::MESHLET_TRIANGLES as u64).to_le_bytes());

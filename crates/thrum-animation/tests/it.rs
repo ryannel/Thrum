@@ -2,6 +2,7 @@
 
 mod activity;
 mod admission;
+mod face_eval;
 mod footing;
 mod ground;
 mod hostile_set;

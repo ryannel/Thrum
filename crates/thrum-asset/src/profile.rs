@@ -28,6 +28,8 @@ pub enum ProductKind {
     NavTile,
     /// One skeleton's ragdoll shapes, masses, limited joints and non-colliding pairs.
     RagdollRig,
+    /// One head's joint names, named shape weights, correctives and clip channels.
+    FaceRig,
 }
 
 impl ProductKind {
@@ -47,6 +49,7 @@ impl ProductKind {
             Self::LocomotionSet => 11,
             Self::NavTile => 12,
             Self::RagdollRig => 13,
+            Self::FaceRig => 14,
         }
     }
 
@@ -66,6 +69,7 @@ impl ProductKind {
             11 => Some(Self::LocomotionSet),
             12 => Some(Self::NavTile),
             13 => Some(Self::RagdollRig),
+            14 => Some(Self::FaceRig),
             _ => None,
         }
     }

@@ -51,6 +51,11 @@ turn angles and contacts, which the cook tests compare with the cooker's finding
 `python3 examples/clearing/check_footing.py` to check the soles of the authored clip timeline.
 [Provenance](../../docs/provenance/FAUNA.md).
 
+`head.face.gltf` beside the asset folder is a small animated head from `head.py`, drawn from
+formulas, with named shape weights, one corrective and a clip. The example does not draw it yet.
+`eval_head.py` reads it with no engine code and writes `head-samples.json`, which the cooker's and
+`thrum-animation`'s tests compare with.
+
 The cooker produces `roe/skeleton`, `roe/skin` and `roe/clip` from `roe.thanim`, and
 `roe/locomotion` from `roe.thloco` with its sibling `roe.thanim`. It finds each travelling gait's
 stride and each foot's contact, each turn's angle and side, the speed bands and the matching

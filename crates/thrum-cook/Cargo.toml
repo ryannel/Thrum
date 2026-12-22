@@ -22,7 +22,7 @@ glam = { version = "0.33.12", default-features = false, features = ["std", "f64"
 astcenc-rs = "0.2.0"
 blake3 = { version = "1.8.7", default-features = false, features = ["std", "rayon"] }
 bytemuck = { version = "1.25.2", features = ["derive"] }
-gltf = { version = "1.4.1", default-features = false, features = ["import", "names", "utils"] }
+gltf = { version = "1.4.1", default-features = false, features = ["extras", "import", "names", "utils"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 intel_tex_2 = "0.5.0"
 meshopt = "0.7.0"

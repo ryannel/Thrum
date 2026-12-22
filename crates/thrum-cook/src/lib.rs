@@ -17,6 +17,7 @@ pub mod breakable;
 mod cas;
 mod cooker;
 pub mod demo;
+mod face;
 mod font;
 pub mod inspect;
 pub mod lightmap;

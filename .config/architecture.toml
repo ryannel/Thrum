@@ -753,7 +753,7 @@ target_cost = "Builds astc-encoder C++ and bindgen bindings (needs libclang) for
 [external_dependencies.gltf]
 requirement = "=1.4.1"
 license = "MIT OR Apache-2.0"
-purpose = "glTF 2.0 and GLB import for the mesh cooker and tracked SIM-3D cost meshes"
+purpose = "glTF 2.0 and GLB import for the mesh and head cookers and tracked SIM-3D cost meshes"
 target_cost = "Cooker: JSON and buffer import plus its image dependency. SIM-3D cost runner only: geometry reader without image import."
 
 [external_dependencies.image]

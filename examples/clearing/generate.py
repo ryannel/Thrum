@@ -741,6 +741,10 @@ if __name__ == "__main__":
     human.write(ROOT, Path(__file__).parent)
     import eval_native_rig
     eval_native_rig.evaluate()
+    import head
+    head.write()
+    import eval_head
+    eval_head.evaluate()
     png(ROOT/"coat.png",64,32,lambda x,y: tuple(max(0,min(255,c + round(1.6*math.sin(y*.97+x*.19)))) for c in COAT[x//8]))
     png(ROOT/"white.png",4,4,lambda *_:(240,240,240))
     png(ROOT/"soil.png",128,128,soil)
