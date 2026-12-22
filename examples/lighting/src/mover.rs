@@ -196,7 +196,7 @@ fn sun_pipeline(
             module: &module,
             entry_point: Some("cargo_shadow"),
             buffers: &[],
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: Some(wgpu::DepthStencilState {
