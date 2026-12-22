@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,31 @@ use super::{
     Description, Frame, PreparedSheet, Sampling, default_page_size, frame_rect, invalid, pages,
 };
 use crate::CookError;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+pub(crate) enum Kind {
+    #[default]
+    #[serde(alias = "pixel")]
+    Pixel,
+    #[serde(alias = "smooth")]
+    Smooth,
+}
+
+impl Kind {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pixel => "pixel",
+            Self::Smooth => "smooth",
+        }
+    }
+
+    pub(super) const fn sampling(self) -> Sampling {
+        match self {
+            Self::Pixel => Sampling::Pixel,
+            Self::Smooth => Sampling::Smooth,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Default, Deserialize)]
 enum Origin {
@@ -40,6 +65,8 @@ struct Sheet {
     grid: (u32, u32),
     #[serde(default, deserialize_with = "read_unit")]
     unit: Option<f32>,
+    #[serde(default)]
+    kind: Kind,
     #[serde(default)]
     origin: Origin,
     #[serde(default)]
@@ -124,10 +151,115 @@ impl Sheet {
 struct Record {
     metrics: ([f32; 2], [f32; 2], f32),
     sheet: String,
+    product: String,
+    kind: &'static str,
+    unit: f32,
     frames: Vec<String>,
     clips: BTreeMap<String, Clip>,
     tiles: BTreeMap<String, Tile>,
     cells: BTreeMap<u32, String>,
+}
+
+/// One validated SDK sheet ready to be grouped and planned by the cooker.
+pub(crate) struct ParsedSheet {
+    pub(crate) name: String,
+    pub(crate) ron_path: PathBuf,
+    pub(crate) png_path: PathBuf,
+    sheet: Sheet,
+}
+
+impl ParsedSheet {
+    pub(crate) fn kind(&self) -> Kind {
+        self.sheet.kind
+    }
+
+    pub(crate) fn unit(&self) -> f32 {
+        self.sheet.metrics().2
+    }
+
+    fn frame_sizes(&self) -> Vec<[u32; 2]> {
+        let count = self.sheet.frame_names().len();
+        vec![[self.sheet.grid.0, self.sheet.grid.1]; count]
+    }
+}
+
+/// One cooked sheet product shared by SDK sheets of the same sampling kind and unit.
+pub(crate) struct PlannedGroup<'a> {
+    pub(crate) product: String,
+    pub(crate) sheets: Vec<&'a ParsedSheet>,
+}
+
+/// Parse one SDK `.sheet.ron` file for planning.
+pub(crate) fn parse_for_plan(
+    name: String,
+    ron_path: PathBuf,
+    bytes: &[u8],
+) -> Result<ParsedSheet, String> {
+    let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+    let sheet = load(&ron_path, text).map_err(|error| error.to_string())?;
+    let image_name = Sheet::image_name(&ron_path)
+        .ok_or_else(|| format!("{}: expected a *.sheet.ron description", ron_path.display()))?;
+    let png_path = ron_path.parent().map_or_else(
+        || PathBuf::from(&image_name),
+        |parent| parent.join(&image_name),
+    );
+    Ok(ParsedSheet {
+        name,
+        ron_path,
+        png_path,
+        sheet,
+    })
+}
+
+/// Partition validated SDK sheets into cooked products by `(kind, unit)`, splitting any bucket
+/// whose packed pages would pass `byte_limit`.
+pub(crate) fn plan_groups<'a>(sheets: &'a [ParsedSheet], byte_limit: u64) -> Vec<PlannedGroup<'a>> {
+    let mut buckets = BTreeMap::<(Kind, u32), Vec<&'a ParsedSheet>>::new();
+    for sheet in sheets {
+        buckets
+            .entry((sheet.kind(), sheet.unit().to_bits()))
+            .or_default()
+            .push(sheet);
+    }
+    let page_size = default_page_size();
+    let mut groups = Vec::new();
+    for ((kind, unit_bits), mut members) in buckets {
+        members.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+        let mut part = 0_u32;
+        let mut current: Vec<&'a ParsedSheet> = Vec::new();
+        let mut current_sizes: Vec<[u32; 2]> = Vec::new();
+        for member in members {
+            let member_sizes = member.frame_sizes();
+            let candidate_overflows = !current.is_empty()
+                && pages::measure_mip0_bytes(
+                    kind.sampling(),
+                    page_size,
+                    current_sizes.iter().chain(&member_sizes).copied(),
+                )
+                .is_some_and(|bytes| bytes > byte_limit);
+            if candidate_overflows {
+                groups.push(PlannedGroup {
+                    product: group_product_name(kind, unit_bits, part),
+                    sheets: std::mem::take(&mut current),
+                });
+                part += 1;
+                current_sizes.clear();
+            }
+            current.push(member);
+            current_sizes.extend(member_sizes);
+        }
+        if !current.is_empty() {
+            groups.push(PlannedGroup {
+                product: group_product_name(kind, unit_bits, part),
+                sheets: current,
+            });
+        }
+    }
+    groups
+}
+
+fn group_product_name(kind: Kind, unit_bits: u32, part: u32) -> String {
+    format!("__sdk_sheets/{}_{unit_bits:08x}_{part}", kind.as_str())
 }
 
 #[derive(Debug, Serialize)]
@@ -312,7 +444,7 @@ pub(super) fn prepare<'a>(
     let names = sheet.frame_names();
     let (_, pivot, density) = sheet.metrics();
     let description = Description {
-        kind: Sampling::Pixel,
+        kind: sheet.kind.sampling(),
         density,
         page_size: default_page_size(),
         grids: BTreeMap::new(),
@@ -348,8 +480,155 @@ pub(super) fn prepare<'a>(
     pages::pack(&description, frames, &[image])
 }
 
+/// Pack one group of SDK sheets (sharing sampling kind and unit) into one sheet product.
+/// Each frame is named `<sheet>/<frame>` inside the product, keeping its own sheet's grid cell,
+/// origin pivot, gutter and tile mark.
+pub(crate) fn prepare_group(
+    inputs: &[(PathBuf, Vec<u8>)],
+    byte_limit: u64,
+) -> Result<PreparedSheet, CookError> {
+    let mut rons = Vec::new();
+    let mut pngs = BTreeMap::new();
+    for (path, bytes) in inputs {
+        if super::is_sdk_description(path) {
+            rons.push((path.as_path(), bytes.as_slice()));
+        } else if super::is_png(path) {
+            pngs.insert(path.as_path(), bytes.as_slice());
+        }
+    }
+    if rons.is_empty() {
+        return Err(invalid("sheet group has no descriptions"));
+    }
+    let mut kind = None;
+    let mut density = None;
+    let mut description = Description {
+        kind: Sampling::Pixel,
+        density: 1.0,
+        page_size: default_page_size(),
+        grids: BTreeMap::new(),
+        pivots: BTreeMap::new(),
+        tiles: BTreeSet::new(),
+    };
+    struct PendingSheet {
+        sheet_name: String,
+        image_name: String,
+        sheet: Sheet,
+        image: image::RgbaImage,
+    }
+    let mut pending = Vec::with_capacity(rons.len());
+    for (ron_path, bytes) in rons {
+        let text = std::str::from_utf8(bytes).map_err(|error| invalid(error.to_string()))?;
+        let sheet = load(ron_path, text).map_err(|error| invalid(error.to_string()))?;
+        let image_name = Sheet::image_name(ron_path).expect("SDK description extension");
+        let png_path = ron_path.parent().map_or_else(
+            || PathBuf::from(&image_name),
+            |parent| parent.join(&image_name),
+        );
+        let png_bytes = pngs.get(png_path.as_path()).ok_or_else(|| {
+            invalid(format!(
+                "{}: missing image {image_name}",
+                ron_path.display()
+            ))
+        })?;
+        let image = image::load_from_memory_with_format(png_bytes, image::ImageFormat::Png)
+            .map_err(|error| invalid(format!("{image_name}: {error}")))?
+            .into_rgba8();
+        let (_, pivot, unit) = sheet.metrics();
+        if let Some(expected) = kind {
+            if expected != sheet.kind {
+                return Err(invalid("sheet group mixes sampling kinds"));
+            }
+        } else {
+            kind = Some(sheet.kind);
+            description.kind = sheet.kind.sampling();
+        }
+        if let Some(expected) = density {
+            if expected != unit.to_bits() {
+                return Err(invalid("sheet group mixes sheet units"));
+            }
+        } else {
+            density = Some(unit.to_bits());
+            description.density = unit;
+        }
+        let sheet_name = ron_path
+            .parent()
+            .unwrap_or_else(|| Path::new(""))
+            .to_string_lossy()
+            .replace(std::path::MAIN_SEPARATOR, "/");
+        let names = sheet.frame_names();
+        for name in names.values() {
+            description
+                .pivots
+                .insert(format!("{sheet_name}/{name}"), pivot);
+        }
+        for tile in sheet.tiles.values() {
+            for index in [Some(tile.fill), tile.top].into_iter().flatten() {
+                if let Some(name) = names.get(&index) {
+                    description.tiles.insert(format!("{sheet_name}/{name}"));
+                }
+            }
+        }
+        pending.push(PendingSheet {
+            sheet_name,
+            image_name,
+            sheet,
+            image,
+        });
+    }
+    let mut images = Vec::with_capacity(pending.len());
+    let mut frames = Vec::new();
+    for entry in pending {
+        let image_index = images.len();
+        let size = [entry.sheet.grid.0, entry.sheet.grid.1];
+        if !entry.image.width().is_multiple_of(size[0])
+            || !entry.image.height().is_multiple_of(size[1])
+        {
+            return Err(invalid(format!(
+                "{}: grid cells must divide the image",
+                entry.image_name
+            )));
+        }
+        let cols = entry.image.width() / size[0];
+        let cells = cols * (entry.image.height() / size[1]);
+        let names = entry.sheet.frame_names();
+        if names.is_empty() {
+            return Err(invalid(format!(
+                "{}: no frames are named",
+                entry.image_name
+            )));
+        }
+        for (index, name) in names {
+            if index >= cells {
+                return Err(invalid(format!(
+                    "{}: frame {name:?} is outside the grid",
+                    entry.image_name
+                )));
+            }
+            let qualified = format!("{}/{name}", entry.sheet_name);
+            let cell = [(index % cols) * size[0], (index / cols) * size[1]];
+            let rect = frame_rect(&description, &qualified, &entry.image, cell, size)?;
+            frames.push(Frame {
+                name: qualified,
+                image: image_index,
+                cell,
+                rect,
+            });
+        }
+        images.push(entry.image);
+    }
+    frames.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    pages::pack_with_limit(&description, frames, &images, byte_limit)
+}
+
 pub(crate) fn catalog(root: &Path) -> Result<(String, bool), Box<dyn std::error::Error>> {
-    let mut records = Vec::new();
+    catalog_with_limit(root, pages::PAGE_BYTE_LIMIT)
+}
+
+pub(crate) fn catalog_with_limit(
+    root: &Path,
+    byte_limit: u64,
+) -> Result<(String, bool), Box<dyn std::error::Error>> {
+    let mut parsed_sheets = Vec::new();
     let mut directories = vec![root.to_path_buf()];
     let mut audio = Vec::new();
     while let Some(folder) = directories.pop() {
@@ -367,20 +646,49 @@ pub(crate) fn catalog(root: &Path) -> Result<(String, bool), Box<dyn std::error:
                     Err(error) => return Ok((serde_json::to_string(&error)?, false)),
                 };
                 let folder = path.parent().expect("asset folder").strip_prefix(root)?;
-                let cells = sheet.frame_names();
-                records.push(Record {
-                    metrics: sheet.metrics(),
-                    sheet: folder
-                        .to_string_lossy()
-                        .replace(std::path::MAIN_SEPARATOR, "/"),
-                    cells,
-                    frames: sheet.frames,
-                    clips: sheet.clips,
-                    tiles: sheet.tiles,
+                let sheet_name = folder
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                let rel_ron = path.strip_prefix(root)?.to_path_buf();
+                let image_name = Sheet::image_name(&path).expect("SDK description extension");
+                let rel_png = folder.join(image_name);
+                parsed_sheets.push(ParsedSheet {
+                    name: sheet_name,
+                    ron_path: rel_ron,
+                    png_path: rel_png,
+                    sheet,
                 });
             }
         }
     }
+    let groups = plan_groups(&parsed_sheets, byte_limit);
+    let mut product_by_sheet = BTreeMap::new();
+    for group in groups {
+        for member in group.sheets {
+            product_by_sheet.insert(member.name.clone(), group.product.clone());
+        }
+    }
+    let mut records: Vec<Record> = parsed_sheets
+        .into_iter()
+        .map(|entry| {
+            let metrics = entry.sheet.metrics();
+            let cells = entry.sheet.frame_names();
+            let product = product_by_sheet
+                .remove(&entry.name)
+                .unwrap_or_else(|| entry.name.clone());
+            Record {
+                metrics,
+                kind: entry.sheet.kind.as_str(),
+                unit: metrics.2,
+                sheet: entry.name,
+                product,
+                cells,
+                frames: entry.sheet.frames,
+                clips: entry.sheet.clips,
+                tiles: entry.sheet.tiles,
+            }
+        })
+        .collect();
     records.sort_unstable_by(|a, b| a.sheet.cmp(&b.sheet));
     let sounds = match sound::records(root, audio)? {
         Ok(sounds) => sounds,
@@ -621,5 +929,33 @@ mod sound {
         }
         records.extend(sounds.into_keys().map(|name| json!({ "sound": name })));
         Ok(Ok(records))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sheet_groups_default_512_mib_limit_splits_large_sheets_into_two() {
+        // 34 sheets each with one 2000x2000 tile frame (2008x2008 padded = 16,128,256 bytes/page):
+        // 33 pages = 532,232,448 bytes (<= 512 MiB), 34 pages = 548,360,704 bytes (> 512 MiB),
+        // so plan_groups splits into 2 products.
+        let sheets: Vec<ParsedSheet> = (0..34)
+            .map(|i| {
+                let name = format!("page{i:02}");
+                let ron = "Sheet(grid: (2000, 2000), unit: 16.0, tiles: {\"fill\": Tile(fill: 0)})";
+                parse_for_plan(
+                    name.clone(),
+                    PathBuf::from(format!("{name}/{name}.sheet.ron")),
+                    ron.as_bytes(),
+                )
+                .expect("parse virtual sheet")
+            })
+            .collect();
+        let groups = plan_groups(&sheets, pages::PAGE_BYTE_LIMIT);
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0].sheets.len(), 33);
+        assert_eq!(groups[1].sheets.len(), 1);
     }
 }

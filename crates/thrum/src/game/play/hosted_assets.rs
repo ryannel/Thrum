@@ -72,7 +72,7 @@ impl AssetReader {
         let sheet = self.sheets.get(frame.sheet)?;
         Some(SpriteFrameSelection {
             sheet: sheet.slot(),
-            frame: sheet.frame(&frame.name),
+            frame: sheet.frame(&frame.cooked_name),
         })
     }
 

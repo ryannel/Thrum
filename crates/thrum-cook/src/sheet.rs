@@ -17,6 +17,8 @@ use crate::write::{ContainerWriter, ktx2_layers};
 mod pages;
 pub(crate) mod sdk;
 
+pub(crate) use pages::PAGE_BYTE_LIMIT;
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Sampling {

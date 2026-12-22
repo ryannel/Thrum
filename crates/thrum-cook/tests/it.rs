@@ -24,6 +24,7 @@ mod preview_saves;
 mod ragdoll_rig;
 mod rig_activities;
 mod serve_and_watch;
+mod sheet_groups;
 mod sound_codec;
 mod sound_hostile;
 mod sound_source;

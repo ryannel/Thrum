@@ -251,7 +251,7 @@ pub fn entry_with_table(
                                 .map(|value| value.to_string_lossy().into_owned()),
                         );
                     }
-                    dispatch(&directory, &game, legacy, environment)
+                    dispatch(&directory, &game, legacy, environment, stdout)
                 })
                 .map(|()| ExitCode::SUCCESS)
         }
@@ -291,6 +291,7 @@ fn dispatch(
     command: &GameCommand,
     legacy: Option<&Path>,
     environment: &ProcessEnvironment,
+    stdout: &mut dyn Write,
 ) -> Result<()> {
     prepared_game(
         directory,
@@ -301,12 +302,19 @@ fn dispatch(
             if command.mode == Mode::Check {
                 let digest = rules::check(cargo, output)?;
                 if command.json {
-                    let response = serde_json::json!({"reason": "rules-check", "digest": digest, "success": true, "backend": backend});
-                    writeln!(io::stdout().lock(), "{response}")?;
+                    let response = serde_json::json!({
+                        "reason": "rules-check",
+                        "digest": digest,
+                        "success": true,
+                        "backend": backend,
+                        "sheet_slots": cargo.assets.sheet_slots_json(),
+                    });
+                    writeln!(stdout, "{response}")?;
                 } else {
                     writeln!(
-                        io::stdout().lock(),
-                        "Checked rules {digest} ({backend} backend)"
+                        stdout,
+                        "Checked rules {digest} ({backend} backend)\n{}",
+                        cargo.assets.sheet_slots_summary()
                     )?;
                 }
                 Ok(())

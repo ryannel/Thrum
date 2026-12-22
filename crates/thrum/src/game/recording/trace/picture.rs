@@ -180,7 +180,7 @@ impl Screen {
                     .or_else(|| self.assets.frames.get(&sprite.asset.id));
                 let flip = dressing.is_some_and(|d| d.flip);
                 let metrics =
-                    frame.and_then(|f| self.assets.metrics.get(f.sheet).copied().flatten());
+                    frame.and_then(|f| self.assets.metrics.get(f.metrics_sheet).copied().flatten());
                 let bounds = metrics.map(|(size, mut pivot, unit)| {
                     if flip {
                         pivot[0] = size[0] - pivot[0];

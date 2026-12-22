@@ -555,7 +555,12 @@ impl<'a> Session<'a> {
             self.environment,
             |cargo, output, _| {
                 let digest = crate::rules::check(cargo, output)?;
-                Ok(json!({"success": true, "digest": digest, "findings": []}))
+                Ok(json!({
+                    "success": true,
+                    "digest": digest,
+                    "findings": [],
+                    "sheet_slots": cargo.assets.sheet_slots_json(),
+                }))
             },
         ) {
             Ok(result) => result,

@@ -60,6 +60,8 @@ Sheet(
   right and then top to bottom.
 - `unit` is how many pixels make one world unit. It defaults to the cell width,
   so a cell is one unit wide.
+- `kind` is how the sheet is sampled: `Pixel` (the default, sharp pixel art) or
+  `Smooth` (filtered painted art).
 - `origin` is the point of the cell that sits at the entity's position:
   `Center` (the default), `BottomCenter` for feet on the ground, or `TopLeft`.
 - `frames` names the cells in order. Each name becomes a sprite asset.
@@ -84,6 +86,23 @@ Sheet(
 The cooker refuses a field it does not know and a frame name a clip uses but
 `frames` lacks, naming the file and line. Run `thrum check` to see refusals
 without opening a window.
+
+### How sheets share a scene's slots
+
+A scene has seven sprite-sheet slots for a game's art (the engine's shapes take
+the eighth), and a game can use as many `.sheet.ron` sheets as it needs. The
+cooker packs every sheet with the same sampling `kind` and `unit` into one
+cooked product and one slot, keeping each sheet's folder, `origin`, gutter,
+tiles and `src/art.rs` constants as authored. Sheets with different `kind` or
+`unit` values take separate slots, and a group whose packed pages grow past the
+cooker's size limit splits into another slot of the same `kind` and `unit`.
+
+`thrum check` reports how many of the seven scene slots your sheets fill, in
+both plain text and `--message-format json`. If your sheets need more than
+seven slots, `thrum check`, `thrum run`, `thrum shot` and `thrum export` stop
+before launching with `T0618`, naming each group by its `kind`, `unit` and
+sheets and telling you which sheets to give one `unit` to bring the count
+under the limit.
 
 ## Turn, squash, mirror and fade a sprite
 

@@ -89,7 +89,19 @@ impl Record {
 #[derive(Clone)]
 pub(super) struct Frame {
     pub(super) sheet: usize,
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(super) metrics_sheet: usize,
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(super) name: String,
+    pub(super) cooked_name: String,
 }
 
 pub(super) struct Clip {
@@ -130,6 +142,8 @@ struct SheetDescription {
     ))]
     metrics: Option<FrameMetrics>,
     sheet: String,
+    #[serde(default)]
+    product: Option<String>,
     frames: Vec<String>,
     clips: BTreeMap<String, ClipDescription>,
     tiles: BTreeMap<String, TileDescription>,
@@ -218,12 +232,49 @@ impl Assets {
                 feature = "ui",
                 any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
             ))]
-            assets.metrics.push(description.metrics);
-            let ordinal = assets.sheets.len();
+            let metrics_ordinal = {
+                let index = assets.metrics.len();
+                assets.metrics.push(description.metrics);
+                index
+            };
             let sheet = description.sheet;
-            let frame = |name: String| Frame {
-                sheet: ordinal,
-                name,
+            let (product_name, grouped) = match description.product {
+                Some(product) => (product, true),
+                None => (sheet.clone(), false),
+            };
+            let ordinal = if let Some(existing) = assets
+                .sheets
+                .iter()
+                .position(|existing| existing == &product_name)
+            {
+                existing
+            } else {
+                let index = assets.sheets.len();
+                assets.sheets.push(product_name);
+                index
+            };
+            let frame = |name: String| {
+                let cooked_name = if grouped {
+                    format!("{sheet}/{name}")
+                } else {
+                    name.clone()
+                };
+                Frame {
+                    sheet: ordinal,
+                    #[cfg(all(
+                        feature = "dev",
+                        feature = "ui",
+                        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+                    ))]
+                    metrics_sheet: metrics_ordinal,
+                    #[cfg(all(
+                        feature = "dev",
+                        feature = "ui",
+                        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+                    ))]
+                    name,
+                    cooked_name,
+                }
             };
             let id = |name: &str| schema_id(&format!("{sheet}/{name}"), &[]);
             for name in description.frames {
@@ -256,8 +307,7 @@ impl Assets {
                     },
                 );
             }
-            assets.tiles.insert(sheet.clone(), tiles);
-            assets.sheets.push(sheet);
+            assets.tiles.insert(sheet, tiles);
         }
         Ok(assets)
     }
@@ -486,7 +536,19 @@ mod tests {
         let mut next = make();
         let frame = Frame {
             sheet: 1,
+            #[cfg(all(
+                feature = "dev",
+                feature = "ui",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
+            metrics_sheet: 1,
+            #[cfg(all(
+                feature = "dev",
+                feature = "ui",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
             name: "flag".into(),
+            cooked_name: "flag".into(),
         };
         next.frames.insert(1, frame.clone());
         assert!(!old.matches_prepared(&next));

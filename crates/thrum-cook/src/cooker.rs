@@ -15,7 +15,7 @@ use crate::write::ContainerWriter;
 use crate::{AudioKind, CookError, audio, cook_audio, font, mesh, sheet, texture};
 
 mod identity;
-use identity::action_key;
+use identity::{action_key, action_key_sdk_sheet_group};
 
 const MESH_EXTENSIONS: &[&str] = &["gltf", "glb"];
 const TEXTURE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
@@ -311,6 +311,7 @@ pub struct Cooker {
     verified: HashSet<ContentHash>,
     generation: u64,
     retry: bool,
+    sheet_byte_limit: u64,
 }
 
 impl Cooker {
@@ -341,9 +342,16 @@ impl Cooker {
             verified: HashSet::new(),
             generation: 0,
             retry: false,
+            sheet_byte_limit: sheet::PAGE_BYTE_LIMIT,
         };
         cooker.recover();
         Ok(cooker)
+    }
+
+    /// Override the uncompressed mip-0 byte limit used when splitting grouped SDK sprite sheets.
+    #[doc(hidden)]
+    pub fn set_sheet_byte_limit(&mut self, limit: u64) {
+        self.sheet_byte_limit = limit;
     }
 
     fn recover(&mut self) {
@@ -853,7 +861,17 @@ impl Cooker {
         }
         let layers = self.layered_music_sources(&files, &mut plan.retry);
         let mut sources = BTreeMap::<String, Vec<_>>::new();
+        let mut sdk_sheet_sources = BTreeMap::<String, Vec<(&PathBuf, &ContentHash)>>::new();
         for (path, hash) in &files {
+            if sheet::is_sdk_description(path) {
+                if let Some(parent) = path.parent() {
+                    sdk_sheet_sources
+                        .entry(logical_name(parent))
+                        .or_default()
+                        .push((path, hash));
+                }
+                continue;
+            }
             if path
                 .extension()
                 .is_some_and(|ext| ext == ANIMATION_EXTENSION)
@@ -1044,6 +1062,61 @@ impl Cooker {
                     profile,
                     key,
                     source: self.config.source.join(path),
+                    inputs: inputs.clone(),
+                });
+            }
+        }
+        let mut parsed_sdk_sheets = Vec::new();
+        for (name, paths) in sdk_sheet_sources {
+            let [(path, hash)] = paths.as_slice() else {
+                let list: Vec<String> = paths
+                    .iter()
+                    .map(|(path, _)| path.display().to_string())
+                    .collect();
+                plan.failed.push((
+                    name,
+                    format!(
+                        "several sources map to one logical name: {}",
+                        list.join(", ")
+                    ),
+                ));
+                continue;
+            };
+            let bytes = match std::fs::read(self.config.source.join(path)) {
+                Ok(bytes) if ContentHash::of(&bytes) == **hash => bytes,
+                _ => {
+                    plan.retry = true;
+                    continue;
+                }
+            };
+            match sheet::sdk::parse_for_plan(name.clone(), (*path).clone(), &bytes) {
+                Ok(parsed) => parsed_sdk_sheets.push(parsed),
+                Err(error) => plan.failed.push((name, error)),
+            }
+        }
+        for group in sheet::sdk::plan_groups(&parsed_sdk_sheets, self.sheet_byte_limit) {
+            let mut inputs = Vec::with_capacity(group.sheets.len() * 2);
+            for member in &group.sheets {
+                if let Some(hash) = files.get(&member.ron_path) {
+                    inputs.push((member.ron_path.clone(), *hash));
+                }
+                if let Some(hash) = files.get(&member.png_path) {
+                    inputs.push((member.png_path.clone(), *hash));
+                }
+            }
+            for profile in &self.config.profiles {
+                let key = action_key_sdk_sheet_group(
+                    *profile,
+                    self.config.quality,
+                    &group.product,
+                    &inputs,
+                );
+                plan.jobs.push(Job {
+                    name: group.product.clone(),
+                    kind: ProductKind::SpriteSheet,
+                    profile: *profile,
+                    key,
+                    source: self.config.source.join(&group.product),
                     inputs: inputs.clone(),
                 });
             }
@@ -1278,6 +1351,26 @@ impl Cooker {
                 cook_audio(&job.inputs[0].0, &read_verified()?, mode).map(PreparedSource::Audio)
             }
             ProductKind::SpriteSheet | ProductKind::Font => {
+                if job.kind == ProductKind::SpriteSheet
+                    && job
+                        .inputs
+                        .first()
+                        .is_some_and(|(path, _)| sheet::is_sdk_description(path))
+                {
+                    let loaded = job
+                        .inputs
+                        .iter()
+                        .map(|(path, hash)| {
+                            let bytes = std::fs::read(self.config.source.join(path))?;
+                            if ContentHash::of(&bytes) != *hash {
+                                return Err(changed());
+                            }
+                            Ok((path.clone(), bytes))
+                        })
+                        .collect::<Result<Vec<_>, CookError>>()?;
+                    return sheet::sdk::prepare_group(&loaded, self.sheet_byte_limit)
+                        .map(PreparedSource::Sheet);
+                }
                 let description = read_verified()?;
                 let images = job.inputs[1..].iter().map(|(path, hash)| {
                     let bytes = std::fs::read(self.config.source.join(path))?;

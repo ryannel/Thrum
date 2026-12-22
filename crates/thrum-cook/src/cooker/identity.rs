@@ -116,6 +116,39 @@ pub(super) fn action_key(
     COOKER_IDENTITY.key(kind, profile, quality, linear, inputs)
 }
 
+pub(super) fn action_key_sdk_sheet_group(
+    profile: Profile,
+    quality: Quality,
+    group_name: &str,
+    inputs: &[(PathBuf, ContentHash)],
+) -> ContentHash {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"thrum-cook sdk sheet group v1\0");
+    hasher.update(COOKER_IDENTITY.libraries.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(&COOKER_IDENTITY.container_format.to_le_bytes());
+    hasher.update(
+        COOKER_IDENTITY
+            .versions
+            .get(ProductKind::SpriteSheet)
+            .as_bytes(),
+    );
+    hasher.update(&[
+        ProductKind::SpriteSheet.code(),
+        profile.code(),
+        u8::from(quality == Quality::Final),
+    ]);
+    hasher.update(&(group_name.len() as u64).to_le_bytes());
+    hasher.update(group_name.as_bytes());
+    for (path, hash) in inputs {
+        let text = path.to_string_lossy();
+        hasher.update(&(text.len() as u64).to_le_bytes());
+        hasher.update(text.as_bytes());
+        hasher.update(hash.as_bytes());
+    }
+    ContentHash::from_bytes(*hasher.finalize().as_bytes())
+}
+
 /// Recipe version hash for a cooked product kind, from the cooker's action identity.
 pub(crate) fn recipe_version(kind: ProductKind) -> &'static str {
     COOKER_IDENTITY.versions.get(kind)

@@ -75,11 +75,21 @@ pub(crate) fn run(
         legacy.and(environment.fixture.clone()),
         false,
     )
-    .map_err(|error| {
-        format!(
-            "thrum export refused: {error}\nThe game's generated asset catalog, src/art.rs, is stale. Run `thrum run` to write it, then export again."
-        )
-    })?;
+    .map_err(|error| -> Result<catalog::Assets> {
+        let text = error.to_string();
+        if text.contains("T0612") {
+            Err(format!(
+                "thrum export refused: {text}\nThe game's generated asset catalog, src/art.rs, is stale. Run `thrum run` to write it, then export again."
+            )
+            .into())
+        } else {
+            Err(error)
+        }
+    });
+    let assets = match assets {
+        Ok(assets) => assets,
+        Err(result) => result?,
+    };
     let cargo = Cargo {
         directory,
         game,

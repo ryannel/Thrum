@@ -6,18 +6,65 @@ use thrum_asset::layout::SheetMeta;
 use super::{Description, Frame, GUTTER, PreparedSheet, SHEET_MAX_MIP, Sampling, invalid};
 use crate::{CookError, texture};
 
-pub(super) fn pack(
-    description: &Description,
-    mut frames: Vec<Frame>,
-    images: &[RgbaImage],
-) -> Result<PreparedSheet, CookError> {
-    let page_size = description.page_size;
+/// Maximum uncompressed mip-0 byte size for one cooked sheet product.
+pub(crate) const PAGE_BYTE_LIMIT: u64 = 512 * 1024 * 1024;
+
+pub(super) fn alignment(kind: Sampling) -> u32 {
     // A compressed 4×4 block at the smallest mip must belong to just one frame.
-    let alignment = if matches!(description.kind, Sampling::Smooth) {
+    if matches!(kind, Sampling::Smooth) {
         GUTTER * 4
     } else {
         GUTTER
-    };
+    }
+}
+
+/// Compute the mip-0 byte size of packing `frame_sizes` in order with shelf packing.
+/// Returns `None` if any frame is larger than `page_size`.
+pub(super) fn measure_mip0_bytes(
+    kind: Sampling,
+    page_size: u32,
+    frame_sizes: impl IntoIterator<Item = [u32; 2]>,
+) -> Option<u64> {
+    let alignment = alignment(kind);
+    let (mut x, mut y, mut shelf, mut page) = (0_u32, 0_u32, 0_u32, 0_u32);
+    let (mut width, mut height) = (0_u32, 0_u32);
+    for size in frame_sizes {
+        let [w, h] = size.map(|side| padded(side, alignment));
+        if w.max(h) > page_size {
+            return None;
+        }
+        if x + w > page_size {
+            (x, y, shelf) = (0, y + shelf, 0);
+        }
+        if y + h > page_size {
+            (x, y, shelf) = (0, 0, 0);
+            page += 1;
+        }
+        x += w;
+        shelf = shelf.max(h);
+        width = width.max(x);
+        height = height.max(y + shelf);
+    }
+    let pages = page + 1;
+    Some(u64::from(width) * u64::from(height) * u64::from(pages) * 4)
+}
+
+pub(super) fn pack(
+    description: &Description,
+    frames: Vec<Frame>,
+    images: &[RgbaImage],
+) -> Result<PreparedSheet, CookError> {
+    pack_with_limit(description, frames, images, PAGE_BYTE_LIMIT)
+}
+
+pub(super) fn pack_with_limit(
+    description: &Description,
+    mut frames: Vec<Frame>,
+    images: &[RgbaImage],
+    byte_limit: u64,
+) -> Result<PreparedSheet, CookError> {
+    let page_size = description.page_size;
+    let alignment = alignment(description.kind);
     let (mut x, mut y, mut shelf, mut page) = (0, 0, 0, 0);
     let (mut width, mut height) = (0, 0);
     for frame in &mut frames {
@@ -44,7 +91,7 @@ pub(super) fn pack(
     }
     let pages = page + 1;
     let mip_len = |mip| u64::from(width >> mip) * u64::from(height >> mip) * u64::from(pages) * 4;
-    if mip_len(0) > 512 * 1024 * 1024 {
+    if mip_len(0) > byte_limit {
         return Err(invalid("sheet pages exceed the cooker size limit"));
     }
     let mut sheet = PreparedSheet {
