@@ -1598,37 +1598,8 @@ async fn record(
         }
         if let Some(take) = &cloud_take {
             let mut edit_val = json!(cloud_edit);
-            if report.submitted
-                && matches!(
-                    take,
-                    cloud_take::Take::VegetationHold
-                        | cloud_take::Take::VegetationRidgeWalk
-                        | cloud_take::Take::VegetationStagingForest
-                )
-            {
-                let staging = driver
-                    .game()
-                    .0
-                    .vegetation_content
-                    .as_ref()
-                    .and_then(|stats| {
-                        Some(crate::vegetation::staging_forest::summary(
-                            stats.lock().ok()?.foliage_draws.as_ref()?,
-                        ))
-                    });
-                if let Some(obj) = edit_val.as_object_mut() {
-                    obj.insert("staging".to_owned(), json!(staging));
-                    if matches!(take, cloud_take::Take::VegetationStagingForest) {
-                        let step = cloud_edit_done;
-                        obj.insert(
-                            "pinned_step".to_owned(),
-                            json!((step < 240).then_some(step)),
-                        );
-                        if step < 240 {
-                            cloud_edit_done = step.saturating_add(1);
-                        }
-                    }
-                }
+            if report.submitted {
+                take.record_submitted_staging(&driver, &mut edit_val, &mut cloud_edit_done);
             }
             record["cloud_edit"] = edit_val;
             if report.submitted {

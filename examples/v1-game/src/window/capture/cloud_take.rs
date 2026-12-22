@@ -449,6 +449,43 @@ impl Take {
         }
     }
 
+    pub(super) fn record_submitted_staging(
+        &self,
+        driver: &Offscreen<HostedGame<WindowGame>>,
+        edit_val: &mut Value,
+        discrete_stage: &mut u8,
+    ) {
+        if !matches!(
+            self,
+            Self::VegetationHold | Self::VegetationRidgeWalk | Self::VegetationStagingForest
+        ) {
+            return;
+        }
+        let staging = driver
+            .game()
+            .0
+            .vegetation_content
+            .as_ref()
+            .and_then(|stats| {
+                Some(crate::vegetation::staging_forest::summary(
+                    stats.lock().ok()?.foliage_draws.as_ref()?,
+                ))
+            });
+        if let Some(obj) = edit_val.as_object_mut() {
+            obj.insert("staging".to_owned(), json!(staging));
+            if matches!(self, Self::VegetationStagingForest) {
+                let step = *discrete_stage;
+                obj.insert(
+                    "pinned_step".to_owned(),
+                    json!((step < 240).then_some(step)),
+                );
+                if step < 240 {
+                    *discrete_stage = step.saturating_add(1);
+                }
+            }
+        }
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "bounded solar-hour interpolation narrows to f32 for DayCycle"
