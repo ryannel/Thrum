@@ -381,6 +381,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - PARTICLES assumes: the iPhone simulator is not a target, as it is not for `WATERS`. ([plan](PARTICLES/PLAN.md))
 - PLATFORM-RUNTIME-WEB assumes: no page opts into compressed textures in WP4. The V1 page, the proving ground's existing scenes and SDK games keep today's uncompressed Chrome request until GAME-SDK exposes the option, so no Chrome picture changes. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
 - PLATFORM-RUNTIME-WEB assumes: the owner's "a device replacement may change that choice, and the game finds out" is planned for Chrome only. The Mac and iPhone shells always request compression and give no notice in WP4. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
+- PLATFORM-RUNTIME-WEB assumes: the release page opens scenes built on the engine's own crates, as all three release scenes are. A game made with the SDK keeps the page `thrum export --web` writes, with no stated size, quality choice or film around it. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
+- PLATFORM-RUNTIME-WEB assumes: nothing large downloads until the visitor presses start, and a phone that can run the scene may try it. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
 - LIGHTING assumes: nothing here is on by default. A scene asks for each capability, as it asks for ambient occlusion, and whether the showcase turns any on is decided after WP6's record. ([plan](LIGHTING/PLAN.md))
 - LIGHTING assumes: Chrome gets probe lighting after the Mac, through a compute tracer (WP5). Until then Chrome has the screen-space bounce over the sky's light. ([plan](LIGHTING/PLAN.md))
 - LIGHTING assumes: lighting is dynamic by default and never waits for a bake. Probes are lit while the game runs, so a generated, streamed or edited scene needs no extra step. Baked and hybrid lighting are optional products of `LIGHT-BAKING` that a scene asks for (WP10 to WP13), from the owner's decision of 20 December 2026. WP1 to WP6 do not depend on them. ([plan](LIGHTING/PLAN.md))
@@ -655,6 +657,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Paired timing (the planner chose the name, 2026-12-22)
 - A name in the glossary waits for your agreement: Porosity (the planner chose the name, 2026-12-22)
 - A name in the glossary waits for your agreement: Ground colour (the planner chose the name, 2026-12-22)
+- A name in the glossary waits for your agreement: Release page (the planner chose the name, 2026-12-22)
+- A name in the glossary waits for your agreement: Release folder (the planner chose the name, 2026-12-22)
 
 ### Now and next
 
@@ -680,7 +684,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went (DYNAMICS-3D WP4): In Progress · [plan](DYNAMICS-3D/PLAN.md) · [latest review](../../.orchestrate/evidence/DYNAMICS-3D/WP4-review.md)
 - A coloured corner and a glowing panel are baked into directional lightmaps without seams or leaks (LIGHT-BAKING WP3): In Progress · [plan](LIGHT-BAKING/PLAN.md) · [latest review](../../.orchestrate/evidence/LIGHT-BAKING/WP3-review.md)
 - A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget (PLAY-REVIEW WP1): In Progress · [plan](PLAY-REVIEW/PLAN.md) · [latest review](../../.orchestrate/evidence/PLAY-REVIEW/WP1-review.md)
-- BENCHMARKS's design: Design Changes Requested · [design](BENCHMARKS/DESIGN.md) · [plan](BENCHMARKS/PLAN.md)
 - GAME-SDK-3D's design: Design Ready for Review · [design](GAME-SDK-3D/DESIGN.md) · [plan](GAME-SDK-3D/PLAN.md)
 
 ### Recently done
@@ -696,7 +699,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed (PLAYTEST WP2), 22 Dec · [review](../../.orchestrate/evidence/PLAYTEST/WP2-review.md)
 - A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits (LIGHT-BAKING WP1), 22 Dec · [review](../../.orchestrate/evidence/LIGHT-BAKING/WP1-review.md)
 - A frame function draws with a rule's numbers, and a colour is written as an art tool gives it (GAME-SDK WP106), 22 Dec
-- The hooked material compile test finishes well within the merge processor-time bound (COOKED-DRAW WP13), 22 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP13-review.md)
+- The hooked material compile test finishes well within the merge processor-time bound (COOKED-DRAW WP13), 22 Dec · review `.orchestrate/evidence/COOKED-DRAW/WP13-review.md` (cleared)
 - Tests that start child programs no longer wait on macOS's scan of new executables (GATE-TIME WP52), 22 Dec · review `.orchestrate/evidence/GATE-TIME/WP52-review.md` (cleared)
 - A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac (LIGHTING WP2), 22 Dec · [review](../../.orchestrate/evidence/LIGHTING/WP2-review.md)
 - Two small programs try the proposed 3D body calls (DYNAMICS-3D WP2), 22 Dec · [review](../../.orchestrate/evidence/DYNAMICS-3D/WP2-review.md)
@@ -754,17 +757,17 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The iPhone build lints clean again with SkyGame's ambient occlusion in the tree (CREATOR WP8), 19 Dec · review `.orchestrate/evidence/CREATOR/WP8-review.md` (cleared)
 - The book is a website with Rockfall and Skylark playable in their chapters (GAME-SDK WP97), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP97-review.md)
 - An agent with no Thrum history builds a 2D game from one book that matches today's SDK, read through llms.txt from the installed tool (GAME-SDK WP25), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP25-review.md)
-- The water example's floats draw again after a cooked island (COOKED-DRAW WP9), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP9-review.md)
+- The water example's floats draw again after a cooked island (COOKED-DRAW WP9), 19 Dec · review `.orchestrate/evidence/COOKED-DRAW/WP9-review.md` (cleared)
 - A game maker turns, squashes, mirrors and fades a sprite from a frame function, and draws sprites that are no entity, with one call each on the Mac and in Chrome (RENDER-2D WP9), 19 Dec · review `.orchestrate/evidence/RENDER-2D/WP9-review.md` (cleared)
 - The owner's pointer stays on their own screens while leased runs go on (PLATFORM-RUNTIME-MAC WP19), 19 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md` (cleared)
 - SkyGame scenes request ambient occlusion, inspect its method and cost, and ground cooked surfaces with material occlusion on Mac and Chrome (CREATOR WP7), 19 Dec · review `.orchestrate/evidence/CREATOR/WP7-review.md` (cleared)
-- Rigid material hooks scroll with world time (COOKED-DRAW WP5), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP5-review.md)
+- Rigid material hooks scroll with world time (COOKED-DRAW WP5), 19 Dec · review `.orchestrate/evidence/COOKED-DRAW/WP5-review.md` (cleared)
 - A picture can turn, mirror, squash and fade a gliding sprite, and ten thousand sprites that are no entity are drawn among the crowd in the one draw, at the crowd's cost (RENDER-2D WP8), 19 Dec · review `.orchestrate/evidence/RENDER-2D/WP8-review.md` (cleared)
 - A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake (PLATFORM-RUNTIME-MAC WP21), 19 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21-review.md` (cleared)
 - A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link (MATCH-HOSTING WP3), 19 Dec · review `.orchestrate/evidence/MATCH-HOSTING/WP3-review.md` (cleared)
-- A game can read one sampled texture total across cooked draws (COOKED-DRAW WP7), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP7-review.md)
+- A game can read one sampled texture total across cooked draws (COOKED-DRAW WP7), 19 Dec · review `.orchestrate/evidence/COOKED-DRAW/WP7-review.md` (cleared)
 - The display goes back to sleep as soon as no run needs it and the owner is away (PLATFORM-RUNTIME-MAC WP20), 19 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-review.md` (cleared)
-- Static meshes outside the camera cost no main-view work while keeping shadows and reflections (COOKED-DRAW WP8), 19 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP8-review.md)
+- Static meshes outside the camera cost no main-view work while keeping shadows and reflections (COOKED-DRAW WP8), 19 Dec · review `.orchestrate/evidence/COOKED-DRAW/WP8-review.md` (cleared)
 - A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps (RAY-TRACING WP6), 19 Dec · review `.orchestrate/evidence/RAY-TRACING/WP6-review.md` (cleared)
 - A game is exported as a Mac app, a website folder, an Xcode project and a Linux host (GAME-SDK WP27), 19 Dec
 - Friends play one match found by an invite code, and a player who drops comes back to their seat (GAME-SDK WP26), 19 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP26-review.md)
@@ -869,5 +872,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 57 | LIGHT-BAKING | An agent bakes the lighting that does not change, apart from the game, and nothing a person does waits for it | CONTENT-LOOP WP12 to start; CONTENT-LOOP WP26 and RAY-TRACING WP11 for lightmaps; GAME-SDK WP119 for its commands | WP3 of 6 · In Progress |
 | 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course | WP1 of 8 · In Progress |
 | 59 | PLAYTEST | A game is played thousands of times with no window, variants are compared on the same seeds, and any result opens in the playable game | Nothing to start; PLAY-REVIEW WP2 to open a run | Waiting: On Dependency, PLAY-REVIEW:WP2 |
-| 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared, and one command says which of two versions draws faster | Nothing to start; CULLING WP6 and COOKED-DRAW WP14 for WP10; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, GAME-SDK-3D WP3 and PLAY-REVIEW WP5 for WP4, GAME-SDK-3D WP9 and APPLE-PRESENTATION WP11 for WP6, PLAYTEST WP9 and SESSION WP11 for WP8 | Design Changes Requested |
+| 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared, and one command says which of two versions draws faster | Nothing to start; CULLING WP6 and COOKED-DRAW WP14 for WP10; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, GAME-SDK-3D WP3 and PLAY-REVIEW WP5 for WP4, GAME-SDK-3D WP9 and APPLE-PRESENTATION WP11 for WP6, PLAYTEST WP9 and SESSION WP11 for WP8 | WP9 of 10 · Invalid |
 | 61 | GAME-SDK-3D | Starters, follow and sequenced cameras, workflow trials and the five proving scenes for 3D games on the public SDK | SIM-2D WP13 and PLAY-REVIEW WP2 to start; GAME-SDK WP13, WP48 and WP50 for WP2; GAME-SDK WP4, WP16 and WP17 for WP3; GAME-SDK WP17 and SIM-3D WP4 for WP4; further inputs per heading in [track 15](ARCHITECTURE.md#where-each-candidate-goes-track-15) | Design Ready for Review |
