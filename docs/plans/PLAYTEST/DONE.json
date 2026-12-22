@@ -62,7 +62,7 @@
     {
       "id": "WP2",
       "name": "Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "A report an engineer would trust from an A/B test: paired samples, the size of the difference with its uncertainty and the method named, the sample count, and failures shown and not hidden. The designer judges fun. The report never does.",
       "items": [
         {
@@ -86,8 +86,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAYTEST/WP2/wp2-1-sweep.txt",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLAYTEST/WP2-review.md"
         },
         {
           "id": "WP2.2",
@@ -109,8 +109,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAYTEST/WP2/wp2-2-storage.txt",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLAYTEST/WP2-review.md"
         },
         {
           "id": "WP2.3",
@@ -133,8 +133,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAYTEST/WP2/wp2-3-scale.txt",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLAYTEST/WP2-review.md"
         }
       ],
       "failed_reviews": 0,

@@ -89,7 +89,32 @@
     },
     "WP2": {
       "definitions": "919b9da916c374e23ed7321d9845046fae3b46dfd4e9a70e56c2967807fde46e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "191563bee047337602ca5b03f18042dc2b1dfb24",
+          "review": ".orchestrate/evidence/PLAYTEST/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass"
+          },
+          "summary": "WP2 passes. `thrum-playtest` runs paired-seed parameter sweeps across headless worker processes, computes per-setting distributions and seed-matched `candidate - baseline` paired 95% Student-t intervals while keeping missed goals and worker failures explicit and unranked where intervals include zero or lack pairs, and retains `<= 256`-byte compact trial records with full traces only for each setting's median run, worst missed goal and farthest outlier. Across both the merge-tier course guards and the 2,100-trial main-tier sweep, every scenario receives its exact planned controls tick by tick, every retained trace and reconstructed compact record replays to its worker digest, and `thrum-playtest` remains completely free of game-specific rules and device dependencies.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 4397578,
+            "output": 75149,
+            "turns": 1
+          },
+          "at": "2026-12-22T11:51:46Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLAYTEST at .orchestrate/evidence/PLAYTEST/design-review.md asked for changes, with its 3 Must Fix ",
@@ -117,6 +142,13 @@
           "output": 188142,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "191563bee047337602ca5b03f18042dc2b1dfb24",
+        "review": ".orchestrate/evidence/PLAYTEST/WP2-review.md",
+        "checked": "b22174af47bba0a80728da4ac889fb7ea0d26703",
+        "at": "2026-12-22T11:51:46Z"
       }
     },
     "WP3": {
