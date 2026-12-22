@@ -1,4 +1,5 @@
 #!/bin/sh
+[ "$THRUM_WARM_LAUNCH" = 1 ] && exit 0
 if [ "$THRUM_COUNT_CARGO" = 1 ]; then
     printf '%s\n' "$*" >> "$THRUM_FIXTURE/commands"
     case "$1" in

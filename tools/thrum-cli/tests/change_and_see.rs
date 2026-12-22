@@ -34,11 +34,20 @@ impl Agent {
             .spawn()
             .expect("MCP process");
         let stdout = BufReader::new(child.stdout.take().expect("MCP stdout"));
-        Self {
+        let mut agent = Self {
             game,
             child,
             stdout,
-        }
+        };
+        // Wait for the child to finish execve/startup before any test starts a
+        // time-bounded peer thread against it.
+        let ping = json!({"jsonrpc":"2.0","id":0,"method":"ping"});
+        writeln!(agent.child.stdin.as_mut().expect("MCP stdin"), "{ping}").expect("write MCP ping");
+        let mut line = String::new();
+        agent.stdout.read_line(&mut line).expect("read MCP ping");
+        let reply: Value = serde_json::from_str(&line).expect("JSON ping response");
+        assert_eq!(reply["id"], 0, "unexpected ping reply: {reply}");
+        agent
     }
     fn response(&mut self, tool: &str, args: &Value) -> Value {
         let request = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":tool,"arguments":args}});
@@ -437,14 +446,39 @@ fn refused_chart_leaves_the_authority_available_for_a_corrected_record() -> thru
 // The device receipts exercise the real game host and submitted frames.
 #[cfg(target_os = "macos")]
 fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
+    cpu_peer_with_limit(base, std::time::Duration::from_secs(8))
+}
+
+#[cfg(target_os = "macos")]
+fn cpu_peer_with_limit(
+    base: &Path,
+    wait_limit: std::time::Duration,
+) -> std::thread::JoinHandle<()> {
     use std::{
         net::TcpStream,
         thread,
         time::{Duration, Instant},
     };
     use thrum_asset::AssetStore;
+
+    struct PeerGuard {
+        base: std::path::PathBuf,
+        connected: bool,
+    }
+    impl Drop for PeerGuard {
+        fn drop(&mut self) {
+            if !self.connected {
+                drop(fs::write(self.base.join("peer-gone"), ""));
+            }
+        }
+    }
+
     let base = base.to_owned();
     thread::spawn(move || {
+        let mut guard = PeerGuard {
+            base: base.clone(),
+            connected: false,
+        };
         let start = Instant::now();
         let address = loop {
             if let Ok(value) = fs::read_to_string(base.join("host-address"))
@@ -452,14 +486,13 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
             {
                 break value;
             }
-            assert!(
-                start.elapsed() < Duration::from_secs(8),
-                "the test host did not start"
-            );
+            assert!(start.elapsed() < wait_limit, "the test host did not start");
             thread::sleep(Duration::from_millis(5));
         };
         let mut game =
             BufReader::new(TcpStream::connect(address.trim()).expect("connect CPU test host"));
+        guard.connected = true;
+        fs::write(base.join("peer-connected"), "").expect("mark CPU peer connected");
         let mut line = String::new();
         let mut visible = None;
         let mut recording = "start";
@@ -604,6 +637,8 @@ fn inspect_accepted(agent: &mut Agent, generation: u64, promoted_hook: bool) {
     let tools = fs::read(&marker).expect("read live tools marker");
     let commands = fs::read(dir.join("commands")).expect("read launch commands");
     fs::remove_file(dir.join("host-address")).expect("retire the first address before the replay");
+    drop(fs::remove_file(dir.join("peer-connected")));
+    drop(fs::remove_file(dir.join("peer-gone")));
     let private = cpu_peer(&dir);
     let response = agent.call(
         "trace_input",
@@ -1078,4 +1113,38 @@ fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
     assert_eq!(agent.count("build"), initial_builds + 4);
     agent.call("stop", &json!({}));
     peer.join().unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn start_fails_promptly_when_the_cpu_peer_exits_before_the_host_launches() {
+    let mut agent = Agent::new();
+    let dir = agent.game.0.clone();
+    use_test_host(&dir);
+    // Reproduce the logged order of events deterministically: the CPU peer's
+    // host-address wait expires before `start` launches `test-host`. Without
+    // notifying `test-host` that its peer is gone, `test-host` sleeps for
+    // 120 s and `AgentGame::wait_for_link` blocks past the 10 s / 30 s limit.
+    let peer = cpu_peer_with_limit(&dir, std::time::Duration::ZERO);
+    let panic = peer
+        .join()
+        .expect_err("peer with zero wait must panic before host launch");
+    let panic_text = panic
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or_default();
+    assert!(
+        panic_text.contains("the test host did not start"),
+        "unexpected peer panic: {panic_text}"
+    );
+    let reply = agent.response("start", &json!({"target":"offscreen"}));
+    assert_eq!(reply["isError"], true, "{reply}");
+    assert!(
+        reply["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("game exited before attaching"),
+        "{reply}"
+    );
 }

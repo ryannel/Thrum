@@ -78,6 +78,15 @@ command = ["python3", "tools/thrum-cli/tests/build_sdk_serve_fixture.py"]
 filter = 'package(thrum-cli) & test(/^serve_contract::/)'
 setup = "sdk-serve-fixture"
 
+# Warm macOS first-launch scanning for the uplifted `thrum` binary and static CLI fixture scripts
+# before `thrum-cli::it` case timers start (WP148).
+[scripts.setup.thrum-cli-warm-launch]
+command = ["python3", "tools/thrum-cli/tests/warm_cli_launch.py"]
+
+[[profile.default.scripts]]
+filter = 'package(thrum-cli) & binary(=it)'
+setup = "thrum-cli-warm-launch"
+
 # The SDK's sound check runs one prediction case of that rehearsal.
 [[profile.default.scripts]]
 filter = 'package(thrum-engine) & test(/^sound_mix::a_predicted_/)'

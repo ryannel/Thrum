@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$THRUM_WARM_LAUNCH" = 1 ] && exit 0
+printf 'crate::rules\n'
+/bin/cat "$THRUM_FIXTURE"/target/checked-rules/isolated/*

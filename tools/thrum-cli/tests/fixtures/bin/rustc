@@ -1,4 +1,5 @@
 #!/bin/sh
+[ "$THRUM_WARM_LAUNCH" = 1 ] && exit 0
 if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
     previous=
     kind=
@@ -11,13 +12,9 @@ if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
     case "$output" in
         */rules-entry)
             /bin/cat >/dev/null
-            /bin/cat >"$output" <<'PROBE'
-#!/bin/sh
-printf 'crate::rules\n'
-/bin/cat "$THRUM_FIXTURE"/target/checked-rules/isolated/*
-PROBE
-            /bin/chmod +x "$output"
-            exit 0 ;;
+            # Reuse one stable tracked probe script instead of writing a fresh
+            # shell executable on every check or reload (WP148).
+            exec /bin/ln -sf "${0%/*}/rules-entry" "$output" ;;
         */host-*)
             # The CPU peer exercises one fixed host. Reuse its executable
             # for every link instead of writing a new shell program before
