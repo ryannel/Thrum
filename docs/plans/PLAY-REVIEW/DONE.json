@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "GAME-SDK:WP119"
       ],
@@ -26,10 +26,10 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP1/wp1-1-cpu-tests.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -37,14 +37,39 @@
           "check": "python3 .orchestrate/evidence/PLAY-REVIEW/WP1/retain.py offscreen",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP1/summary.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Replay never uses the retained start, so a take made after a save cannot be replayed",
+          "item": "WP1.2",
+          "repeat": false
+        },
+        {
+          "name": "A take from an attached session is stored with an empty start state",
+          "item": "WP1.1",
+          "repeat": false
+        },
+        {
+          "name": "Every frame record stores the timeline as \"main\", not the engine's timeline number",
+          "item": "WP1.1",
+          "repeat": false
+        },
+        {
+          "name": "A pinned experiment right after a save can keep no take and still report pinned",
+          "repeat": false
+        },
+        {
+          "name": "A turn's events are lost once the session's event buffer is full",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",

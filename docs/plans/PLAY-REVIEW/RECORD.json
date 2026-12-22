@@ -23,7 +23,59 @@
   "work_packages": {
     "WP1": {
       "definitions": "13f5ec13837207099fea97d3ecdfab7e4a6abb6210b4a7b937ee319aaf82731f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "8255f09ef8116b73cd3abff667eab08f113c6cc7",
+          "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Replay never uses the retained start, so a take made after a save cannot be replayed",
+              "item": "WP1.2",
+              "repeat": false
+            },
+            {
+              "name": "A take from an attached session is stored with an empty start state",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Every frame record stores the timeline as \"main\", not the engine's timeline number",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "A pinned experiment right after a save can keep no take and still report pinned",
+              "repeat": false
+            },
+            {
+              "name": "A turn's events are lost once the session's event buffer is full",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails. The store itself is sound, and the book's first turn is kept and replays exactly from a new process. But replay never uses the start state a take retains, so the turn an agent makes right after saving an edit, the book's own next step, cannot be replayed. What the tool puts into a take is also not always what happened: an attached session stores an empty start state, every frame stores a made-up timeline, a full event buffer loses the turn's events, and a pinned still after a save keeps no take while reporting `pinned: true`.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 235339,
+            "cached": 5369680,
+            "output": 33227,
+            "cost_usd": 3.620956,
+            "turns": 1
+          },
+          "at": "2026-12-22T18:30:48Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLAY-REVIEW at .orchestrate/evidence/PLAY-REVIEW/design-review.md asked for changes, with its 4 Mus",
