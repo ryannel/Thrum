@@ -21,7 +21,12 @@
       "cost_usd": 1.037159,
       "turns": 1
     },
-    "at": "2026-12-12T08:50:33Z"
+    "at": "2026-12-12T08:50:33Z",
+    "items_owed": [
+      "WP3",
+      "WP4",
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -42,6 +47,37 @@
         "at": "2026-12-12T07:41:04Z"
       },
       "ends_stretch": true
+    },
+    "WP3": {
+      "definitions": "21a16c020781421e537405d0c2898912f69b1ee773e66a3e9e34989d94d70232",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the 3D hit response that the owner's visual battery Codex session has asked for and will build itself. The owner, 2",
+        "at": "2026-12-22T18:42:53Z"
+      },
+      "label": "visual-battery"
+    },
+    "WP4": {
+      "definitions": "15e91de6657b6edd7c2af68f854ee59bc4c283e2c2b24413d3c2bd9edb48329f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the 3D hit response that the owner's visual battery Codex session has asked for and will build itself. The owner, 2",
+        "at": "2026-12-22T18:42:53Z"
+      },
+      "label": "visual-battery"
+    },
+    "WP5": {
+      "definitions": "4d28ab2f14a364bff2510be2887a9dd3c0c1c680994c6942a344c5fbfda554d9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the 3D hit response that the owner's visual battery Codex session has asked for and will build itself. The owner, 2",
+        "at": "2026-12-22T18:42:53Z"
+      },
+      "ends_stretch": true,
+      "label": "visual-battery"
     }
   },
   "tasks": [
@@ -52,10 +88,15 @@
     {
       "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-review.md) asked for changes with 2 Must Fix findings, and the RAY-TRACING design review found Must Fix findings too; a WATERS-only planner could not settle them because they need both modules' files (WATERS DESIGN 'Where it runs', WP39.1 and the radiance-at-a-hit interface; RAY-TRACING's plan). Resolve both reviews' findings together so WATERS and RAY-TRACING designs pass review. The owner's 12 Dec decisions still stand: 120 Hz target, 30 fps floor, expensive quality kept as settings not deleted, ray-traced water reflections tried under that rule, particles placed where the planner judges best. Do not run anything that opens windows or creates virtual displays.",
       "at": "2026-12-12T08:45:05Z"
+    },
+    {
+      "task": "Plan the 3D hit response that the owner's visual battery Codex session has asked for and will build itself. The owner, 22 December 2026: \"If it finds any missing features it will ask you to plan them ... and then it should work as the builder its self.\"\n\nThe request is the last section of /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/battery-design.md, and journey 3 in that file is where a player meets it. What they should see: a crate struck in 3D gives a short flash that lights the scene around it and sparks that fly from the actual contact in the direction of the blow. A larger blast leaves smoke that stays correctly lit and hidden by what stands in front of it as the player moves through it and takes cover. The rule owns the hit and the impulse. The effect replays the same on Metal and in Chrome WebGPU, and no quality setting changes damage or motion.\n\nWhat I found, for you to check: ARCHITECTURE.md rows E1, E3 and E5 already give sparks, smoke and debris to PARTICLES, and the firing of an effect from a hit to GAME-SDK-3D WP18. RENDER-2D WP17's authored effects and draw.light are the 2D equivalents. PARTICLES has nothing built.\n\nSettle these:\n- Who owns each part. Build on the planned particle foundation rather than beside it: Thrum should have one 3D particle system. If a small first package can give the battery its hit without a second system, say so.\n- The owner lifted the hold on PARTICLES WP1 on 22 December 2026 (\"Lift it, for Codex\"). That session builds it, from its approved design, and may be doing so while you plan: leave WP1's items as they are, and build on what it provides. WP2 has no hold; say whether the hit response needs it and who should build it.\n- How it compares with the way leading engines handle hit and explosion effects. The bar is a shipped high-end game: plausible over accurate, judged whole and in motion at 1x with an inspection list. Costly quality is a setting.\n\nWrite the design and work packages, with full items for the first ones. Mark each as built by that Codex session, not by orchestrate's builders, and list their IDs in your summary so I can hold them. Change no shared contract; propose one as a decision if it is needed. Leave work packages in progress as they are.",
+      "at": "2026-12-22T18:42:53Z",
+      "label": "visual-battery"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-12T08:45:05Z"
+    "host": "codex",
+    "at": "2026-12-22T18:42:53Z"
   }
 }

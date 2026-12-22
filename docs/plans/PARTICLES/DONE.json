@@ -77,7 +77,7 @@
       "depends_on": [
         "DYNAMICS-3D:WP3"
       ],
-      "quality_bar": "Battlefield V at player speed, scaled to a crate. Match the short bright strikes in Sector Artillery and the local wash of light on the vehicle in Tiger Smoke. The hit must explain where the crate was struck and which way it was driven. See the Sector Artillery and Tiger Smoke clips linked in the design. Judge the whole at 1× first. A failure there fails the inspection even if individual cues pass.",
+      "quality_bar": "Battlefield V at player speed, scaled to a crate. Match the short bright strikes in Sector Artillery and the local wash of light on the vehicle in Tiger Smoke. The hit must explain where the crate was struck and which way it was driven. See the Sector Artillery and Tiger Smoke clips linked in the design. Judge the whole at 1\u00d7 first. A failure there fails the inspection even if individual cues pass.",
       "items": [
         {
           "id": "WP3.1",
@@ -108,7 +108,7 @@
         {
           "id": "WP3.4",
           "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, the player strafes past the moving crate and follows its spin past the lip. Show the opposed grazing blows, the square strike and a miss at noon and low Sun. Include the corner, a nearby lit floor, a distant receiver, a post crossing the core and a pass with core and sparks hidden but the lamp enabled. Include onset, peak and extinction. Retain T2 realtime sequences and fixed checkpoints at the named moments, with matched inputs and time records.",
-          "inspect": "Watch each complete run at 1× at native size before stills. 1. Does it read as one convincing shipped-game impact at the Battlefield V bar? Name any giveaway. 2. Does the struck corner catch light immediately and does the nearby floor brighten and recover with it, even with particles hidden, without a screen wash? 3. Do sparks start on the corner, follow the blow on both sides, fan outward on the square hit and separate as the crate spins? 4. Do hot streaks arc, cool and disappear without a repeating stamp, a ghost or a trail through the post? 5. Does the miss stay quiet and the crate motion agree with the unlit control?",
+          "inspect": "Watch each complete run at 1\u00d7 at native size before stills. 1. Does it read as one convincing shipped-game impact at the Battlefield V bar? Name any giveaway. 2. Does the struck corner catch light immediately and does the nearby floor brighten and recover with it, even with particles hidden, without a screen wash? 3. Do sparks start on the corner, follow the blow on both sides, fan outward on the square hit and separate as the crate spins? 4. Do hot streaks arc, cool and disappear without a repeating stamp, a ghost or a trail through the post? 5. Does the miss stay quiet and the crate motion agree with the unlit control?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
@@ -125,19 +125,21 @@
         {
           "id": "WP3.6",
           "statement": "On hardware Chrome WebGPU with TAAU, the player strafes past the moving crate and follows its spin past the lip. Show the opposed grazing blows, the square strike and a miss at noon and low Sun. Include the corner, a nearby lit floor, a distant receiver, a post crossing the core and a pass with core and sparks hidden but the lamp enabled. Include onset, peak and extinction. Retain T2 realtime sequences and fixed checkpoints at the named moments, with matched inputs and time records.",
-          "inspect": "Watch each complete run at 1× at native size before stills. 1. Does it read as one convincing shipped-game impact at the Battlefield V bar? Name any giveaway. 2. Does the struck corner catch light immediately and does the nearby floor brighten and recover with it, even with particles hidden, without a screen wash? 3. Do sparks start on the corner, follow the blow on both sides, fan outward on the square hit and separate as the crate spins? 4. Do hot streaks arc, cool and disappear without a repeating stamp, a ghost or a trail through the post? 5. Does the miss stay quiet and the crate motion agree with the unlit control?",
+          "inspect": "Watch each complete run at 1\u00d7 at native size before stills. 1. Does it read as one convincing shipped-game impact at the Battlefield V bar? Name any giveaway. 2. Does the struck corner catch light immediately and does the nearby floor brighten and recover with it, even with particles hidden, without a screen wash? 3. Do sparks start on the corner, follow the blow on both sides, fan outward on the square hit and separate as the crate spins? 4. Do hot streaks arc, cool and disappear without a repeating stamp, a ghost or a trail through the post? 5. Does the miss stay quiet and the crate motion agree with the unlit control?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
       "name": "A larger blast leaves lit smoke that the player can enter and see from cover",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "Battlefield V at player speed, scaled to a crate. Match the light travelling across the Tiger Smoke cloud and the layered fast ejecta and slower hanging dust in Sector Artillery. Preserve volume at eye level, through the cloud and past cover. See the Sector Artillery and Tiger Smoke clips linked in the design. Judge the whole at 1× first. A failure there fails the inspection even if individual cues pass.",
+      "quality_bar": "Battlefield V at player speed, scaled to a crate. Match the light travelling across the Tiger Smoke cloud and the layered fast ejecta and slower hanging dust in Sector Artillery. Preserve volume at eye level, through the cloud and past cover. See the Sector Artillery and Tiger Smoke clips linked in the design. Judge the whole at 1\u00d7 first. A failure there fails the inspection even if individual cues pass.",
       "items": [
         {
           "id": "WP4.1",
@@ -160,7 +162,7 @@
         {
           "id": "WP4.3",
           "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, follow the larger hit in crosswind from several metres to inside the smoke, turn, emerge and duck behind a post. Show the post before, inside and behind the cloud, two overlapping blasts and a camera cut. Include low backlight, a noon wall shadow and dusk with the flash enabled and suppressed, full and reduced detail and a live switch. Keep checkpoints at expansion, entry, interior, exit, cover and clearing. Retain T2 realtime sequences and fixed checkpoints at the named moments, with matched inputs and time records.",
-          "inspect": "Watch the whole approach and retreat at native size and 1× before stills. 1. Would this blast and its aftermath pass in Battlefield V at this scale? Name any giveaway. 2. Does the larger strike expand quickly with bright flecks ahead of rolling, thinning smoke that outlives the light? 3. Does the flash pick out nearby surfaces and smoke, then leave the smoke shaped by sky, sunlight and moving shade? 4. Does the post hide only what lies behind it, without a cut line on the floor, leaks, halos or sparks shining through dense smoke? 5. Does smoke surround the eye continuously through entry, turn and exit without a vanishing sheet or sudden full-screen tint? 6. Do overlap, cut and detail changes preserve depth and timing without a layer swap, shimmer, smear or second flash?",
+          "inspect": "Watch the whole approach and retreat at native size and 1\u00d7 before stills. 1. Would this blast and its aftermath pass in Battlefield V at this scale? Name any giveaway. 2. Does the larger strike expand quickly with bright flecks ahead of rolling, thinning smoke that outlives the light? 3. Does the flash pick out nearby surfaces and smoke, then leave the smoke shaped by sky, sunlight and moving shade? 4. Does the post hide only what lies behind it, without a cut line on the floor, leaks, halos or sparks shining through dense smoke? 5. Does smoke surround the eye continuously through entry, turn and exit without a vanishing sheet or sudden full-screen tint? 6. Do overlap, cut and detail changes preserve depth and timing without a layer swap, shimmer, smear or second flash?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
@@ -177,12 +179,14 @@
         {
           "id": "WP4.5",
           "statement": "On hardware Chrome WebGPU with TAAU, follow the larger hit in crosswind from several metres to inside the smoke, turn, emerge and duck behind a post. Show the post before, inside and behind the cloud, two overlapping blasts and a camera cut. Include low backlight, a noon wall shadow and dusk with the flash enabled and suppressed, full and reduced detail and a live switch. Keep checkpoints at expansion, entry, interior, exit, cover and clearing. Retain T2 realtime sequences and fixed checkpoints at the named moments, with matched inputs and time records.",
-          "inspect": "Watch the whole approach and retreat at native size and 1× before stills. 1. Would this blast and its aftermath pass in Battlefield V at this scale? Name any giveaway. 2. Does the larger strike expand quickly with bright flecks ahead of rolling, thinning smoke that outlives the light? 3. Does the flash pick out nearby surfaces and smoke, then leave the smoke shaped by sky, sunlight and moving shade? 4. Does the post hide only what lies behind it, without a cut line on the floor, leaks, halos or sparks shining through dense smoke? 5. Does smoke surround the eye continuously through entry, turn and exit without a vanishing sheet or sudden full-screen tint? 6. Do overlap, cut and detail changes preserve depth and timing without a layer swap, shimmer, smear or second flash?",
+          "inspect": "Watch the whole approach and retreat at native size and 1\u00d7 before stills. 1. Would this blast and its aftermath pass in Battlefield V at this scale? Name any giveaway. 2. Does the larger strike expand quickly with bright flecks ahead of rolling, thinning smoke that outlives the light? 3. Does the flash pick out nearby surfaces and smoke, then leave the smoke shaped by sky, sunlight and moving shade? 4. Does the post hide only what lies behind it, without a cut line on the floor, leaks, halos or sparks shining through dense smoke? 5. Does smoke surround the eye continuously through entry, turn and exit without a vanishing sheet or sudden full-screen tint? 6. Do overlap, cut and detail changes preserve depth and timing without a layer swap, shimmer, smear or second flash?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
@@ -248,7 +252,7 @@
         "DYNAMICS-3D:WP4",
         "DYNAMICS-3D:WP5"
       ],
-      "quality_bar": "Battlefield V at player speed, scaled to a crate. Match the distinct strikes amid smoke in Sector Artillery and the flash lighting the scene in Tiger Smoke. The crate's flight and the stack's reaction must remain legible as a single chain of events. See the Sector Artillery and Tiger Smoke clips linked in the design. Judge the whole at 1× first. A failure there fails the inspection even if individual cues pass.",
+      "quality_bar": "Battlefield V at player speed, scaled to a crate. Match the distinct strikes amid smoke in Sector Artillery and the flash lighting the scene in Tiger Smoke. The crate's flight and the stack's reaction must remain legible as a single chain of events. See the Sector Artillery and Tiger Smoke clips linked in the design. Judge the whole at 1\u00d7 first. A failure there fails the inspection even if individual cues pass.",
       "items": [
         {
           "id": "WP5.1",
@@ -271,7 +275,7 @@
         {
           "id": "WP5.3",
           "statement": "On offscreen Metal on Apple tile with MetalFX and Portable with TAAU, journey 3 follows the off-centre strike, spin past the lip, first stack impact, blast and move through smoke to cover. Keep the free-flight control and a new route identity for the stack. Show full, lowest nonzero, none and a live budget change, including the instant of each strike and the view back from cover. Retain T2 realtime sequences and fixed checkpoints at the named moments, with matched inputs and time records.",
-          "inspect": "Watch the complete 8 s journey and replay at 1× before fixed frames. 1. Does the whole sequence read like a shipped high-end game at the Battlefield V bar? Identify any break. 2. Are both contacts distinct, each anchored to the correct surface with a single response and no new burst from settling? 3. Can the player follow the spinning crate, its shadow and the stack's answer through the sparks and dust? 4. Is the light and smoke convincing through entry and behind cover at each enabled setting, without pops on a budget step? 5. Do the disabled run and replay preserve the same motion and timing?",
+          "inspect": "Watch the complete 8 s journey and replay at 1\u00d7 before fixed frames. 1. Does the whole sequence read like a shipped high-end game at the Battlefield V bar? Identify any break. 2. Are both contacts distinct, each anchored to the correct surface with a single response and no new burst from settling? 3. Can the player follow the spinning crate, its shadow and the stack's answer through the sparks and dust? 4. Is the light and smoke convincing through entry and behind cover at each enabled setting, without pops on a budget step? 5. Do the disabled run and replay preserve the same motion and timing?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
@@ -288,12 +292,14 @@
         {
           "id": "WP5.5",
           "statement": "On hardware Chrome WebGPU with TAAU, journey 3 follows the off-centre strike, spin past the lip, first stack impact, blast and move through smoke to cover. Keep the free-flight control and a new route identity for the stack. Show full, lowest nonzero, none and a live budget change, including the instant of each strike and the view back from cover. Retain T2 realtime sequences and fixed checkpoints at the named moments, with matched inputs and time records.",
-          "inspect": "Watch the complete 8 s journey and replay at 1× before fixed frames. 1. Does the whole sequence read like a shipped high-end game at the Battlefield V bar? Identify any break. 2. Are both contacts distinct, each anchored to the correct surface with a single response and no new burst from settling? 3. Can the player follow the spinning crate, its shadow and the stack's answer through the sparks and dust? 4. Is the light and smoke convincing through entry and behind cover at each enabled setting, without pops on a budget step? 5. Do the disabled run and replay preserve the same motion and timing?",
+          "inspect": "Watch the complete 8 s journey and replay at 1\u00d7 before fixed frames. 1. Does the whole sequence read like a shipped high-end game at the Battlefield V bar? Identify any break. 2. Are both contacts distinct, each anchored to the correct surface with a single response and no new burst from settling? 3. Can the player follow the spinning crate, its shadow and the stack's answer through the sparks and dust? 4. Is the light and smoke convincing through entry and behind cover at each enabled setting, without pops on a budget step? 5. Do the disabled run and replay preserve the same motion and timing?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
