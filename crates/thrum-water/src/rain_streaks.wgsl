@@ -12,6 +12,7 @@ struct RainStreakVertex {
     @location(0) local: vec2<f32>,
     @location(1) alpha: f32,
     @location(2) world: vec3<f32>,
+    // Zero for a streak, negative for a bead, positive for the sheet's seed.
     @location(3) @interpolate(flat) lip: f32,
 }
 
@@ -65,47 +66,61 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let segments = u32(rain.events.w);
     let record = rain_events[count + (index - count) / segments];
     let part = f32((index - count) % segments);
-    let size = clamp(record.head_size.w / 3.0, 0.0, 1.0);
     let age = record.phase.x;
     let origin_bits = bitcast<vec3<u32>>(record.head_size.xyz);
     let key = origin_bits.x ^ (origin_bits.y * 1597u) ^ (origin_bits.z * 8663u);
     let seed = streak_hash(key);
     let normal = record.tail_weight.xyz;
-    // Keep a fraction of the incoming tangent momentum. Both the lip
-    // and ejecta inherit this motion, even after a change of wind.
-    let direction = normalize(vec3(record.phase.y, -1.0, record.phase.w));
-    let carry = (direction - normal * dot(direction, normal)) * mix(0.18, 0.35, size);
+    let incident = normalize(vec3(record.phase.y, -1.0, record.phase.w));
+    // Only the normal impulse raises a sheet. The incoming tangent
+    // motion survives a change of wind, including for a vertical face.
+    let cosine = clamp(-dot(incident, normal), 0.0, 1.0);
+    let size = clamp((record.head_size.w - 1.7) / 2.3, 0.0, 1.0);
+    let carry = (incident + normal * cosine) * mix(0.20, 0.39, size);
+    let wet = smoothstep(0.0, 0.003, record.phase.z);
+    let impulse = (0.32 + 0.68 * cosine) * mix(0.55, 1.0, size);
     let axis = select(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), abs(normal.y) > 0.9);
     let x = normalize(cross(axis, normal));
     let z = cross(normal, x);
-    let base = record.head_size.xyz + normal * 0.0015;
+    let base = record.head_size.xyz + normal * 0.0007;
     if part == 0.0 {
-        // The small sheet ejected at contact rises out of the receiver's
-        // tangent plane and breaks up before the secondary drops fall back.
-        let water = smoothstep(0.0, 0.004, record.phase.z);
-        let life = mix(0.034, 0.065, water);
+        // A thin rising sheet catches the sky on the far rim. Its
+        // footprint widens early, then breaks up before the spray falls.
+        let life = mix(0.031, 0.052, wet) * mix(0.75, 1.14, seed);
         let t = clamp(age / life, 0.0, 1.0);
-        let lift = (4.0 * t * (1.0 - t)) * mix(0.003, 0.010, water);
-        let radius = mix(0.62, 1.0, size) * (0.004 + 0.023 * t);
+        let lift = impulse * (4.0 * t * (1.0 - t)) * mix(0.002, 0.010, wet);
+        let radius = impulse * (0.003 + mix(0.019, 0.029, wet) * sqrt(t));
         let corner = array(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
             vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0))[vertex];
+        let eye = view.camera_xyz_time.xyz - base;
+        let towards = vec2(dot(eye, x), dot(eye, z));
+        let facing = towards / max(0.01, length(towards));
+        let azimuth = seed * 6.2831853;
+        let scatter = vec2(cos(azimuth), sin(azimuth));
+        let tilted = facing + vec2(dot(carry, x), dot(carry, z)) + 0.41 * scatter;
+        let v = select(scatter, tilted / max(0.01, length(tilted)), length(tilted) > 0.01);
         let p = base + normal * lift + carry * (age * 0.55) + radius * (corner.x * x + corner.y * z);
-        let opacity = record.tail_weight.w * mix(0.25, 0.74, water) * (1.0 - smoothstep(0.27, 1.0, t));
-        return RainStreakVertex(view.view_proj * vec4(p, 1.0), corner, opacity, p, 1.0 + seed);
+        let uv = vec2(dot(corner, v), dot(corner, vec2(-v.y, v.x)));
+        let opacity = record.tail_weight.w * impulse * mix(0.36, 0.69, wet) * (1.0 - smoothstep(0.16, 1.0, t));
+        return RainStreakVertex(view.view_proj * vec4(p, 1.0), uv, opacity, p, 1.0 + seed);
     }
-    let bead = key + u32(part) * 5u;
-    let theta = 6.2831853 * ((part + 0.72 * streak_hash(bead)) / (rain.events.w - 1.0) + seed);
+    let bead = key + u32(part) * 7u;
+    let theta = 6.2831853 * streak_hash(bead);
     let lateral = cos(theta) * x + sin(theta) * z;
-    let height = mix(0.42, 0.90, streak_hash(bead + 1u)) * mix(0.72, 1.0, size);
-    let spread = mix(0.55, 1.32, streak_hash(bead + 2u)) * mix(0.10, 0.28, size);
+    let height = mix(0.38, 1.03, streak_hash(bead + 1u)) * mix(0.67, 1.0, wet) * impulse;
+    let spread = mix(0.11, 0.46, streak_hash(bead + 2u)) * mix(0.68, 1.0, impulse);
     let launch = normal * height + lateral * spread + carry;
-    let t0 = max(0.0, age - 0.012);
+    let t0 = max(0.0, age - 0.009);
     let g = vec3(0.0, -4.905, 0.0);
     let tip = base + (launch + g * age) * age;
     let tail = base + (launch + g * t0) * t0;
-    let fade = (1.0 - smoothstep(0.065, 0.12, age)) * smoothstep(0.0, 0.002, dot(tip - base, normal));
-    return streak_segment(rain.weather_size.zw, vertex, tip, tail, fade * record.tail_weight.w * mix(0.43, 0.94, size),
-        mix(0.002, 0.004, size), rain.wind.w * 0.6);
+    let fade = (1.0 - smoothstep(0.057, 0.12, age)) * smoothstep(0.0, 0.002, dot(tip - base, normal));
+    let fraction = streak_hash(bead + 3u);
+    let opacity = mix(0.13, 0.78, fraction) * mix(0.72, 1.0, wet);
+    var bead_vertex = streak_segment(rain.weather_size.zw, vertex, tip, tail, fade * record.tail_weight.w * opacity,
+        mix(0.0012, 0.0029, fraction) * mix(0.40, 1.0, impulse), rain.wind.w * 0.48);
+    bead_vertex.lip = -1.0;
+    return bead_vertex;
 }
 
 @vertex fn rain_streak_vertex(
@@ -193,16 +208,17 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let across = 1.0 - smoothstep(0.0, 1.0, abs(input.local.y));
     var cover = input.alpha * along * across;
     if input.lip > 0.0 {
-        let r = length(input.local);
-        let theta = atan2(input.local.y, input.local.x + 0.00001);
-        let offset = input.lip * 6.2831853;
-        let lobes = floor(5.0 + 5.0 * fract(input.lip * 23.0));
-        let scallop = sin(theta * lobes + offset);
-        let wave = sin(theta * 3.0 - offset * 2.0);
-        let crest = sin(theta * (lobes + 4.0) - offset);
-        let rim = abs(r - 0.66 - 0.046 * scallop - 0.064 * wave - 0.029 * crest);
-        let strength = clamp(0.63 + 0.32 * scallop + 0.26 * crest - 0.27 * wave, 0.12, 1.0);
-        cover = input.alpha * (1.0 - smoothstep(0.04, 0.27, rim)) * strength;
+        let p = input.local;
+        let r = length(p);
+        let u = p / max(r, 0.01);
+        let distortion = (input.lip - 1.5) * 0.18 * (u.y * u.y - u.x * u.x);
+        let edge = abs(r - 0.68 - distortion);
+        let near = mix(0.14, 0.60, fract(input.lip * 17.0));
+        let arc = clamp(max(0.0, -u.x) + near * max(0.0, u.x) + distortion, 0.0, 1.0);
+        cover = input.alpha * (1.0 - smoothstep(0.0, 0.21, edge)) * arc * arc;
+    } else if input.lip < 0.0 {
+        let cap = vec2(2.0 * input.local.x - 1.0, input.local.y);
+        cover = input.alpha * (1.0 - smoothstep(0.0, 1.0, dot(cap, cap)));
     }
     if cover < 0.008 {
         discard;
