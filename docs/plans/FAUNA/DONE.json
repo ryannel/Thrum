@@ -189,7 +189,9 @@
           "check": "rg -q 'mod fauna_herd;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^fauna_herd::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.4",
@@ -208,7 +210,9 @@
           "check": "python3 .orchestrate/evidence/FAUNA/animation_cost.py check WP3",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
