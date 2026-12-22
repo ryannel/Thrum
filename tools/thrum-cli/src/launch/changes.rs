@@ -211,6 +211,10 @@ pub(super) struct Edition {
 }
 
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "four independent reload lanes: code, content, shaders, effects"
+)]
 pub(super) struct Plan {
     pub(super) code: bool,
     pub(super) content: bool,

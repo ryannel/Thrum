@@ -247,7 +247,7 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
     let files = [
         (
             "burst8.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 8,
     life: (1.0, 1.0),
     speed: (2.5, 4.5),
@@ -259,7 +259,7 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
         (1.0, (0.1, 0.3, 1.0, 1.0)),
     ],
     layer: 2,
-)"#,
+)",
         ),
         (
             "sheet_frame.effect.ron",
@@ -275,7 +275,7 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
         ),
         (
             "glow_dot.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 1,
     life: (2.0, 2.0),
     speed: (0.0, 0.0),
@@ -283,11 +283,11 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
     color: [(0.0, (0.3, 0.2, 0.1, 1.0))],
     glow: 1.0,
     layer: 2,
-)"#,
+)",
         ),
         (
             "alpha_dot.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 1,
     life: (2.0, 2.0),
     speed: (0.0, 0.0),
@@ -295,22 +295,22 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
     color: [(0.0, (0.0, 0.8, 0.2, 0.5))],
     glow: 0.0,
     layer: 2,
-)"#,
+)",
         ),
         (
             "layer1_dot.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 1,
     life: (2.0, 2.0),
     speed: (0.0, 0.0),
     size: [(0.0, 0.8), (1.0, 0.8)],
     color: [(0.0, (0.1, 0.9, 0.1, 1.0))],
     layer: 1,
-)"#,
+)",
         ),
         (
             "lit_dot.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 1,
     life: (2.0, 2.0),
     speed: (0.0, 0.0),
@@ -318,11 +318,11 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
     color: [(0.0, (0.8, 0.6, 0.4, 1.0))],
     unlit: false,
     layer: 2,
-)"#,
+)",
         ),
         (
             "unlit_dot.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 1,
     life: (2.0, 2.0),
     speed: (0.0, 0.0),
@@ -330,11 +330,11 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
     color: [(0.0, (0.8, 0.6, 0.4, 1.0))],
     unlit: true,
     layer: 2,
-)"#,
+)",
         ),
         (
             "bench_1k.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 1000,
     life: (10.0, 10.0),
     from: Rect(16.0, 12.0),
@@ -344,11 +344,11 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
     drag: 0.5,
     size: [(0.0, 0.15), (1.0, 0.05)],
     color: [(0.0, (1.0, 0.8, 0.3, 1.0)), (1.0, (1.0, 0.2, 0.1, 0.0))],
-)"#,
+)",
         ),
         (
             "bench_4k.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 4096,
     life: (10.0, 10.0),
     from: Rect(16.0, 12.0),
@@ -358,11 +358,11 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
     drag: 0.5,
     size: [(0.0, 0.15), (1.0, 0.05)],
     color: [(0.0, (1.0, 0.8, 0.3, 1.0)), (1.0, (1.0, 0.2, 0.1, 0.0))],
-)"#,
+)",
         ),
         (
             "bench_16k.effect.ron",
-            r#"Effect(
+            r"Effect(
     count: 16384,
     life: (10.0, 10.0),
     from: Rect(16.0, 12.0),
@@ -372,7 +372,7 @@ pub fn write_effects(assets_dir: &std::path::Path) -> std::io::Result<()> {
     drag: 0.5,
     size: [(0.0, 0.15), (1.0, 0.05)],
     color: [(0.0, (1.0, 0.8, 0.3, 1.0)), (1.0, (1.0, 0.2, 0.1, 0.0))],
-)"#,
+)",
         ),
     ];
     for (name, body) in files {

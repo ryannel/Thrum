@@ -69,13 +69,13 @@ fn valid_effect_files_are_named_in_catalog_as_effect_assets() {
     );
     scratch.write(
         "effects/rain.effect.ron",
-        r#"Effect(
+        r"Effect(
             rate: 60.0,
             from: Rect(20.0, 1.0),
             life: (0.8, 1.2),
             speed: (12.0, 14.0),
             direction: (-1.7, -1.7),
-        )"#,
+        )",
     );
 
     let catalog = scratch

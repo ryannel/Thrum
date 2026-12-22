@@ -85,18 +85,18 @@ fn make_standard_dir() -> EffectDir {
     let dir = EffectDir::new();
     dir.write(
         "burst24",
-        r#"Effect(
+        r"Effect(
             count: 24,
             life: (0.2, 0.5),
             speed: (1.0, 3.0),
             direction: (0.0, 6.2831855),
             size: [(0.0, 0.2), (1.0, 0.05)],
             color: [(0.0, (1.0, 0.8, 0.2, 1.0)), (1.0, (1.0, 0.2, 0.0, 0.0))],
-        )"#,
+        )",
     );
     dir.write(
         "ballistic",
-        r#"Effect(
+        r"Effect(
             count: 1,
             life: (1.0, 1.0),
             speed: (4.0, 4.0),
@@ -110,11 +110,11 @@ fn make_standard_dir() -> EffectDir {
                 (0.5, (0.0, 1.0, 0.0, 0.5)),
                 (1.0, (0.0, 0.0, 1.0, 0.0)),
             ],
-        )"#,
+        )",
     );
     dir.write(
         "dragged",
-        r#"Effect(
+        r"Effect(
             count: 1,
             life: (1.0, 1.0),
             speed: (10.0, 10.0),
@@ -124,25 +124,27 @@ fn make_standard_dir() -> EffectDir {
             drag: 2.0,
             size: [(0.0, 0.2), (1.0, 0.2)],
             color: [(0.0, (1.0, 1.0, 1.0, 1.0))],
-        )"#,
+        )",
     );
     dir.write(
         "stream60",
-        r#"Effect(
+        r"Effect(
             rate: 60.0,
             life: (2.0, 2.0),
             speed: (0.0, 0.0),
             direction: (0.0, 0.0),
             size: [(0.0, 0.1), (1.0, 0.1)],
             color: [(0.0, (1.0, 1.0, 1.0, 1.0))],
-        )"#,
+        )",
     );
     dir
 }
 
 #[test]
 fn burst_reports_24_until_longest_life_passes_and_none_after() -> Result {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = make_standard_dir();
     *MODE.lock().unwrap() = Mode::default();
     let mut game = Game::new("Particles")
@@ -169,13 +171,15 @@ fn burst_reports_24_until_longest_life_passes_and_none_after() -> Result {
 
     // Past longest life (0.5 s) -> none remain.
     game.screen().advance(seconds(0.2))?;
-    assert!(game.screen().particles().is_empty());
+    assert_eq!(game.screen().particles(), []);
     Ok(())
 }
 
 #[test]
 fn closed_form_ballistic_drag_and_keys_match_within_tolerance() -> Result {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = make_standard_dir();
     *MODE.lock().unwrap() = Mode::default();
     let mut game = Game::new("Physics")
@@ -212,19 +216,18 @@ fn closed_form_ballistic_drag_and_keys_match_within_tolerance() -> Result {
             "size at t={t}: got {}, expected {expected_size}",
             p.size
         );
-        for c in 0..4 {
+        for (c, expected) in expected_color.iter().enumerate() {
             assert!(
-                (p.color[c] - expected_color[c]).abs() < 1e-4,
-                "color[{c}] at t={t}: got {}, expected {}",
+                (p.color[c] - expected).abs() < 1e-4,
+                "color[{c}] at t={t}: got {}, expected {expected}",
                 p.color[c],
-                expected_color[c]
             );
         }
     }
 
     // Now test with drag = 2.0, v0 = (10, 0), g = (0, -9.8).
     game.screen().advance(seconds(0.1))?; // expire ballistic
-    assert!(game.screen().particles().is_empty());
+    assert_eq!(game.screen().particles(), []);
 
     MODE.lock().unwrap().burst = Some((DRAGGED, origin));
     game.screen().picture(true)?;
@@ -253,11 +256,13 @@ fn closed_form_ballistic_drag_and_keys_match_within_tolerance() -> Result {
 
 #[test]
 fn frame_rate_independence_120hz_vs_15hz_with_dropped_picture() -> Result {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = make_standard_dir();
     dir.write(
         "burst_long",
-        r#"Effect(
+        r"Effect(
             count: 16,
             life: (1.0, 1.0),
             speed: (2.0, 6.0),
@@ -266,7 +271,7 @@ fn frame_rate_independence_120hz_vs_15hz_with_dropped_picture() -> Result {
             drag: 1.2,
             size: [(0.0, 0.2), (1.0, 0.0)],
             color: [(0.0, (1.0, 0.8, 0.3, 1.0)), (1.0, (0.2, 0.1, 0.9, 0.0))],
-        )"#,
+        )",
     );
     let burst_long = EffectAsset::new("effects/burst_long");
 
@@ -312,7 +317,9 @@ fn frame_rate_independence_120hz_vs_15hz_with_dropped_picture() -> Result {
 
 #[test]
 fn stream_rate_path_spacing_and_stop_behaviour() -> Result {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = make_standard_dir();
 
     for (label, steps) in [
@@ -342,7 +349,9 @@ fn stream_rate_path_spacing_and_stop_behaviour() -> Result {
         let mut elapsed = 0.0_f64;
         for &dt in &steps {
             elapsed += dt;
-            MODE.lock().unwrap().stream_pos = [(60.0 * elapsed) as f32, 0.0];
+            #[expect(clippy::cast_possible_truncation, reason = "test path coordinate")]
+            let x = (60.0 * elapsed) as f32;
+            MODE.lock().unwrap().stream_pos = [x, 0.0];
             game.screen().advance(seconds(dt))?;
         }
         let ps = game.screen().particles();
@@ -369,14 +378,16 @@ fn stream_rate_path_spacing_and_stop_behaviour() -> Result {
         game.screen().advance(seconds(0.5))?;
         assert_eq!(game.screen().particles().len(), count_at_stop);
         game.screen().advance(seconds(2.1))?;
-        assert!(game.screen().particles().is_empty());
+        assert_eq!(game.screen().particles(), []);
     }
     Ok(())
 }
 
 #[test]
 fn keyed_streams_stay_separate_and_deterministic_across_runs() -> Result {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = make_standard_dir();
     let run = || -> Result<Vec<thrum::DrawnParticle>> {
         *MODE.lock().unwrap() = Mode {
@@ -416,7 +427,9 @@ fn keyed_streams_stay_separate_and_deterministic_across_runs() -> Result {
 
 #[test]
 fn max_particles_skips_births_without_removing_live_ones() -> Result {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = make_standard_dir();
     *MODE.lock().unwrap() = Mode::default();
     let mut game = Game::new("Cap")
@@ -451,7 +464,9 @@ fn max_particles_skips_births_without_removing_live_ones() -> Result {
 
 #[test]
 fn particle_amount_scales_bursts_and_streams() -> Result {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = make_standard_dir();
     *MODE.lock().unwrap() = Mode::default();
     let mut game = Game::new("Amount")
@@ -470,7 +485,7 @@ fn particle_amount_scales_bursts_and_streams() -> Result {
 
     // Expire burst, then run a 60/s stream for 1 second -> 30 births within 1.
     game.screen().advance(seconds(0.6))?;
-    assert!(game.screen().particles().is_empty());
+    assert_eq!(game.screen().particles(), []);
 
     MODE.lock().unwrap().stream = true;
     game.screen().picture(true)?;
@@ -487,9 +502,6 @@ fn particle_amount_scales_bursts_and_streams() -> Result {
 
 #[test]
 fn unused_particles_allocate_no_storage_and_world_digest_is_unchanged() -> Result {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = make_standard_dir();
-
     #[derive(Component)]
     struct Mover;
 
@@ -501,6 +513,11 @@ fn unused_particles_allocate_no_storage_and_world_digest_is_unchanged() -> Resul
             at.position.x += num(0.1);
         }
     }
+
+    let _guard = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = make_standard_dir();
 
     // Plain game with no effects.
     let mut plain = Game::new("Plain")
@@ -542,7 +559,7 @@ fn unused_particles_allocate_no_storage_and_world_digest_is_unchanged() -> Resul
         with_fx.step()?;
         with_fx.screen().advance(seconds(1.0 / 60.0))?;
     }
-    assert!(!with_fx.screen().particles().is_empty());
+    assert_ne!(with_fx.screen().particles(), []);
     assert_eq!(
         plain.digest(),
         with_fx.digest(),

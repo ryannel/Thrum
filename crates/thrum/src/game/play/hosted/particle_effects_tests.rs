@@ -71,8 +71,6 @@ impl Image {
     }
 
     #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
         clippy::cast_precision_loss,
         reason = "proof coordinates lie inside the picture"
     )]
@@ -190,8 +188,12 @@ fn check_burst8(
         let mut best_dist = f32::MAX;
         for dy in -6..=6 {
             for dx in -6..=6 {
-                let x = (cx + dx).clamp(0, EXTENT[0] as i32 - 1) as u32;
-                let y = (cy + dy).clamp(0, EXTENT[1] as i32 - 1) as u32;
+                let x = (cx + dx)
+                    .clamp(0, EXTENT[0].cast_signed() - 1)
+                    .cast_unsigned();
+                let y = (cy + dy)
+                    .clamp(0, EXTENT[1].cast_signed() - 1)
+                    .cast_unsigned();
                 let rgb = img.px(x, y);
                 let lum = i32::from(rgb[0]) + i32::from(rgb[1]) + i32::from(rgb[2]);
                 #[expect(clippy::cast_precision_loss, reason = "small pixel coordinates")]

@@ -108,6 +108,10 @@ fn effects(scene: &mut Scene<Effects>) {
     scene.each_frame(weather_and_impacts);
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK frame hooks receive Screen and Events by value"
+)]
 fn weather_and_impacts(
     frame: Frame,
     camera: Screen<'_, Camera2d>,
