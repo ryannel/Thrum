@@ -2486,3 +2486,53 @@ parameters are absent, or one take lacks that moment. Defined in
 - **Source** — the brief's "compare matched stills" and "Keep mismatched cameras visibly unpaired" (R3).
 
 Proposed: the planner chose the names (`Paired` and `Unpaired`).
+
+### Canopy drip
+
+Water that an intercepting shelter (such as a tree crown or roof eave) holds in its interception store from
+incoming rain and releases onto the receiver below during and after a shower, distinct from unintercepted
+throughfall that passes straight through canopy gaps. Defined in
+[PUDDLES' design](PUDDLES/DESIGN.md#canopy-and-eave-interception-and-post-shower-drips-wp13).
+
+- **Not:**
+  - **Throughfall**: rain that passes directly through gaps in a crown during the shower without being held.
+- **Source** — hydrology's canopy interception and leaf drip (Rutter 1971).
+
+Proposed: the planner chose the name for connected weather in PUDDLES, 2026-12-22.
+
+### Overland runoff
+
+Surface water exceeding a patch's infiltration and micro-relief capacity that travels downslope along the
+bed's drainage paths at finite overland speed before entering a hollow, water body or boundary sink,
+concentrating into swales and rills by drainage area. Defined in
+[PUDDLES' design](PUDDLES/DESIGN.md#overland-runoff-down-a-slope-into-pools-wp12).
+
+- **Not:**
+  - **River flow**: a solved channel or waterfall chart owned by `RIVERS`.
+- **Source** — hydrology's kinematic overland flow (sheet and rill runoff).
+
+Proposed: the planner chose the name for connected weather in PUDDLES, 2026-12-22.
+
+### Moving receiver
+
+A rigid body or vessel (such as a motor launch's deck and cabin) that carries a body-local shelter grid and
+surface wetness stores through a world-space precipitation and wind field, evaluating exposure, wetting,
+overboard drainage and impacts along the rain's velocity relative to the body while casting a slanted rain
+shadow onto water beneath it. Defined in
+[PUDDLES' design](PUDDLES/DESIGN.md#moving-receivers-boat-decks-and-open-water-impacts-wp11).
+
+- **Source** — coined for connected weather exchange on moving craft and platforms in PUDDLES.
+
+Proposed: the planner chose the name for connected weather in PUDDLES, 2026-12-22.
+
+### Wet footfall
+
+A bounded, world- or [moving receiver](#moving-receiver)-anchored surface wetness and micro-relief record
+stamped where a walker's sole plants, transferring water picked up from pools, [overland runoff](#overland-runoff)
+or wet ground onto drier receptive surfaces, or displacing film and pressing tread relief on wet ones, and
+evolving under the same local rain and drying step as the surrounding surface. Defined in
+[PUDDLES' design](PUDDLES/DESIGN.md#sole-moisture-and-evolving-wet-footfalls-wp14).
+
+- **Source** — game rendering's dynamic footprint and surface-track systems.
+
+Proposed: the planner chose the name for connected weather in PUDDLES, 2026-12-22.

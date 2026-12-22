@@ -1,10 +1,12 @@
 # Puddles: rain, puddles and wet ground in the one water
 
 14 November 2026; the rule for ground a puddle rises over and leaves, 16 November 2026; rain on held ground,
-17 November 2026; the rain's share of a query, 26 November 2026.
+17 November 2026; the rain's share of a query, 26 November 2026; connected wind-driven weather, impacts,
+runoff, canopy drips, moving decks and wet footfalls, 22 December 2026.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
-[the water system, `WATERS`](../WATERS/DESIGN.md) · [rivers, `RIVERS`](../RIVERS/DESIGN.md). C02, C04, C07, C08,
-C09 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all water; C09 gives rain its units
+[the water system, `WATERS`](../WATERS/DESIGN.md) · [rivers, `RIVERS`](../RIVERS/DESIGN.md) ·
+[clouds, `CLOUDS`](../CLOUDS/DESIGN.md). C02, C04, C05, C07, C08,
+C09, C10 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all water; C09 gives rain its units
 and its one wetness authority. [The module list's brief](../ARCHITECTURE.md#rivers-and-puddles) and
 [what `WATERS` leaves to this module](../WATERS/DESIGN.md#what-the-later-modules-build-on) are where this design
 started. Where it differs from either, [the rulings](../ARCHITECTURE.md#seam-rulings-for-puddles) hold.
@@ -16,47 +18,69 @@ The owner, 14 November 2026:
 > Please make sure the sea work is actually thinking about water as a whole. So puddles, rivers, water falls,
 > streams, lakes, and more. We want something that's built cohesively.
 
-The lead's task for this plan: "puddles and wet ground as part of the one water system, at the quality of shipped
-high-end games". The module list's brief says what finished means: rain that wets the ground it can reach and
-leaves shelter dry; puddles that form in the ground's hollows as it rains, join when they overflow, ripple under
-drops and feet, reflect the sky and what stands in them, and dry out; sand that darkens where waves have run;
-and the same on the island and in the V1 valley behind a selection, in Chrome too.
+The owner, 22 December 2026, commissioning connected weather for the visual test battery's Codex session:
+
+> the visual test session on Codex ... [is] designing a visual battery of tests that it needs to develop to
+> test the engine. If it finds any missing features it will ask you to plan them ... and then it should work
+> as the builder its self. ... And yes plan the rain work.
+
+From [the visual battery request](../../../.orchestrate/evidence/CLOUDS/player-battery/requirements.md): a player
+walks from shelter through wind-driven rain, follows [overland runoff](../GLOSSARY.md#overland-runoff) down a
+slope and steps in a pool; a tree keeps releasing [canopy drips](../GLOSSARY.md#canopy-drip) as the shower
+passes; on a boat ([a moving receiver](../GLOSSARY.md#moving-receiver)), the same rain moves through the wind
+and hits the deck and the lake; what falls, splashes, darkens a material, soaks in, flows, pools and drains
+agrees in space and time; and looking back, the player sees [wet footfalls](../GLOSSARY.md#wet-footfall) on a
+receptive surface that change as the surface wets or dries, reviewed on `mac-metal` and `chrome-webgpu`.
 
 ## Purpose and scope
 
 | User | Needs | What that requires of the design |
 |---|---|---|
 | A teaching demo, often in Chrome: a shower over a yard, puddles that grow and join, rings from the rain, the ground drying afterward | Rain water that looks right, with only the parts the demo shows | Mechanisms with an oracle; every part optional, at no cost when left out |
-| A game | Wet ground, puddles and their depth the same on every machine and whatever the camera does | Water held as game state on the CPU, stepped with the tick; one query for all water |
-| `WATERS` | Rain water that needs no second surface, optics, foam or query | A puddle is data in the map; rings are wave layers and interaction waves; a film is the film it already draws |
-| The forward pass | Wet surfaces without a second lighting model | One function a surface reads before it is lit, composed as the cloud factor is |
+| A game and the connected visual battery: walks from shelter through wind-driven showers, down running slopes, under dripping trees and aboard moving boats | Wet ground, runoff, drips, puddles, deck wetting and wet footfalls that agree in space and time across machines and camera moves | Spatial and body-local surface water stepped on the CPU tick; stateless streaks, splashes and advected runoff evaluated at display time |
+| `WATERS` and `CLOUDS` | One precipitation handoff from the committed weather field to shelter, open water, ground and moving craft | `FrontFrame` and uniform rain share one C09 flux and drop-velocity sample; puddles, rings and films reuse `WATERS`' map, layers and optics |
+| The forward pass | Spatial wetness, runoff sheen, deck wetting and footfalls inside Chrome's 16-texture portable limit | One `wetness_field` data texture packing shelter intervals, spatial tiles, runoff, moving slices and binned footfalls with zero added texture bindings |
 
-**Commissioned:** the rain a game sets and what shelters from it; puddles in the ground's hollows; rings from
-the rain on every body of water; rings from a footfall in a puddle; wet ground, its film and its drying; wet
-sand on a shore. Cues P1 to P9 below, on `mac-metal` and `chrome-webgpu`, on the water example's island and in the
-V1 valley, each behind a selection.
+**Commissioned:** the uniform rain a game sets (`WP1`–`WP9`) and spatial wind-driven rain from `CLOUDS`'s
+convective front (`WP10`); vertical and wind-slanted 2.5D shelter from roofs, overhangs, walls and crowns
+(`WP1` and `WP10`); unified sheltered rain streaks and stateless surface drop-impact splashes thinned by a
+quality knob (`WP10`); puddles in the ground's hollows, rain rings on every exposed water body, and footfall
+rings (`WP1`–`WP8`, spatial front coupling in `WP10`); [moving receivers](../GLOSSARY.md#moving-receiver)
+such as motor-launch decks and cabins wetting, draining overboard and shadowing the lake (`WP11`);
+[overland runoff](../GLOSSARY.md#overland-runoff) travelling down slopes in drainage-concentrated threads to
+feed hollows (`WP12`); [canopy drips](../GLOSSARY.md#canopy-drip) from crown and eave interception stores that
+outlive a passing shower (`WP13`); and [wet footfalls](../GLOSSARY.md#wet-footfall) from sole moisture transfer
+and film displacement on receptive world and deck surfaces (`WP14`), followed by preset/SDK closure (`WP15`).
+Cues P1 to P14 below, on `mac-metal` and `chrome-webgpu`, each opt-in and built for `WP10`–`WP15` by the
+owner's visual battery Codex session.
 
 **Not built**, with the reason:
 
-- **Rain seen falling: streaks in the air, splashes and their crowns, drops on the lens, and the sound of rain.**
-  Water in the air is a medium or particles; the engine's owner of the first is the weather (`CLOUDS`, which
-  does not plan rain) and it has no owner of the second, nor audio. This is the largest thing a shipped rainy
-  scene has that this plan does not ([plan](PLAN.md#open-for-the-human)). The rain record and the exposure
-  field hold what a later rain in the air would read.
-- **Rain that wind slants, and rain that varies across a scene.** Rain falls straight and at one rate over a
-  scene, the rain profile C09 selects.
-- **Runoff seen running:** sheets and rivulets down a slope, drips from eaves, streaks down walls. Runoff
-  reaches its hollow at once.
-- **Rain that feeds lakes and rivers, and pools the tide leaves.** Water that spills over a hollows body's edge
-  is a named sink. A hollows body may not touch another body of water.
-- **Tracks:** footprints and tyre marks in wet ground or mud, and a dry patch under a thing that has moved.
-  Wetness holds no state at a point.
-- **Sun and shade in drying.** Drying is one rate a game sets; shaded ground dries as fast as sunlit.
+- **Drops on the camera lens and the sound of rain.** Lens drops belong to a camera/water post-surface pass
+  ([decision 18](../ARCHITECTURE.md#owner-decisions)); rain audio belongs to `AUDIO` reading weather causes.
+- **Particles that bounce multiple times after impact.** `PARTICLES` WP1 remains on an owner creative hold;
+  falling streaks, single-impact surface splash crowns and falling canopy drips are stateless hash-scheduled
+  draws here ([decision 102](../ARCHITECTURE.md#owner-decisions)).
+- **Rain or hillside runoff that raises a prescribed lake's or river's stage.** Prescribed lakes, seas and
+  surveyed rivers record received rain and boundary runoff in C09's `external-reservoir` ledger while showing
+  full rings and splashes; coupling a hollows spill to raise a finite `Basin` or `Chart` stage would overturn
+  [decision 29](../ARCHITECTURE.md#owner-decisions) and touch held `WATERS`/`RIVERS` ([decision 103](../ARCHITECTURE.md#owner-decisions)).
+- **Tyre ruts, deep mud geometry deformation, and dry patches left under parked props that move.** Only
+  walker footfalls (`WP14`) carry localized contact moisture and micro-relief impression.
+- **Sun and shade in drying.** Drying uses the committed weather/game drying rate; shaded ground dries at the
+  same rate as sunlit ground, while post-shower canopy drips (`WP13`) keep the ground under a wet crown damp
+  longer through real water delivery.
 - **Snow and ice**, as in `WATERS`.
 
-**What exists.** `WATERS` WP1 builds the map and WP8 its optics; WP6 raises rings on water 0.25 m deep and WP7
-draws the film on sand the waves wash. Thrum has no rain, no wetness and no puddles. The forward shader composes
-a cloud factor into its direct Sun and has no notion of a wet surface.
+**What exists on `main` before `WP10` (and what the two draft Metal pilots show).** `WP1` to `WP9` are Done:
+`yard-pilot.mp4` shows ruts filling, paving pools merging and mirroring the post, rain rings stopping at the
+vertical roof edge and ground darkening — all under clear air with uniform vertical rain, instantaneous runoff
+and no drips or tracks. `ENVIRONMENT` WP2 added `RainExchange` (`authored-vertical-rain-v1`) and a uniform
+`rain_streaks.wgsl` pass in `thrum-water` with fixed wind `[1.4, 0.3]`. `CLOUDS` added `Front` / `FrontFrame`
+and an open-air `shower.wgsl` streak pass in `thrum-clouds`: `launch-pilot.mp4` (`tower.pair.at1450`) submits
+14,616+ slanted streaks per frame over two launches in an 11 m/s wind, while the wooden boat decks stay dry
+(`hull.wgsl` wets only by lake immersion `wet_line`) and no rain rings or splashes reach the lake (`shore.rs`
+leaves `map.rain()` unset and `FrontFrame` supplies no C09 surface flux).
 
 ## Cues
 
@@ -75,6 +99,11 @@ display's full refresh.
 | **P7** It dries in order: the sheen goes first, from slopes before level ground and from high relief before low; darkness lingers and lifts last; a shrinking puddle leaves a dark margin | Drying rates of 0.1 to 600 mm/h; each ground | One fade of everything at once. Rejected by the order of the three |
 | **P8** A wet shore: sand is dark where the waves have run, under the sheen and foam `WATERS` draws there | Calm to gale; the tide through its range | Darkness painted along the still waterline. Rejected by its edge in a calm against a gale, and by a tide that ebbs and leaves a dark band |
 | **P9** One water: a puddle has the lake's light, optics, query, mirror and controls, and the rain rings the lake and the sea as it rings a puddle | Every body in one view | A puddle drawn by the ground's material. Rejected by the query, and by one rain on three waters |
+| **P10** Wind-driven rain, slanted shelter and impacts agree: streaks slant with the wind, blow under a windward eave, cut off behind roofs and walls, wet windward faces and exposed ground as the front arrives, and raise splashes and water rings only where drops hit | Wind from calm to 20 m/s; rain 1 to 100 mm/h and moving `CLOUDS` fronts; open-sided roofs, walls and overhangs; walking from shelter into the squall | Vertical shelter under slanted streaks, or streaks drawn inside a roofed space, or global ground darkening ahead of an arriving rain shaft. Rejected by the windward wet strip under a roof, the dry leeward shadow behind a wall, and dry ground ahead of the shaft |
+| **P11** Moving boat decks and the lake share the storm: aboard a launch, rain slants by its velocity relative to the boat, darkens exposed planks, films caulk lines, sheds overboard, leaves a dry lee behind the cabin that shifts through a turn, and splashes and rings the lake round the hull | Boat speeds from moored to 15 m/s with, across and against 0 to 15 m/s wind; turning craft under a passing front | Immersion-only hull wetting, or world-static shelter on a moving boat, or streaks over a dry deck and an unringed lake (`launch-pilot.mp4`). Rejected by deck darkening within seconds in rain, cabin lee shifting through a 180° turn, and rings plus splashes on the lake |
+| **P12** Overland runoff travels down a slope into a pool: after a slope's pores and micro-relief fill, gleaming threads and sheets gather along its swales, travel visibly downhill and swell the pool when they arrive, continuing to feed it briefly after the shower passes | Slopes of 3% to 45%, 4 to 30 m long; soil, rock and ruts above a hollow; during onset, steady rain and post-shower drainage | Instantaneous runoff teleported to the pit while the slope looks static, or a scrolling texture unrelated to water arrival. Rejected by the measured lag between upslope saturation and pool rise, and by threads whose motion matches downhill flow and holds still when time is held |
+| **P13** Trees and eaves keep dripping after the shower passes: crowns and eaves intercept rain during the shower and release falling drops afterward that splash on the ground, ring pools beneath and keep a damp drip-zone while open ground begins drying | Passing showers and discrete rain stops; conifers, broad crowns and roof eaves over dryable ground and puddles | Instant cutoff of all drops under a tree when open-air rain stops, or perpetual dripping that ignores how much rain fell. Rejected by visible falling drops, splashes and puddle rings under a crown 5 to 30 s after open-air streaks clear, tapering to zero as the crown empties |
+| **P14** Wet footfalls trail on receptive surfaces and evolve with weather: stepping through a pool, runoff or wet ground leaves oriented left/right wet prints on drier stone, wood or soil that fade step by step, squeegee or impress wet ground, wash out when rain saturates the slab, and dry sheen-first, darkness-last | Walking out of a pool onto sheltered paving or a boat deck, across damp soil, and standing back while rain resumes or dries | Permanent decals or fixed-timer prints that ignore rain and drying. Rejected by step-by-step sole depletion onto dry shelter, rapid wash-out when heavy rain resumes on the slab, and sheen disappearing before dark prints when drying |
 
 ## Research and selection
 
@@ -121,10 +150,31 @@ What each source was read for, and how far.
   enters storage even when it is too small to make whitewater, which holds here: rain adds water and no foam.
   Its ledgers and receipts are not selected, for
   [the reasons `WATERS` gives](../WATERS/DESIGN.md#judged-from-first-principles).
-- **Not found or not read:** any talk on the rain, puddles or wet ground of The Last of Us Part II, Red Dead
+- **Not found or not read (14 November):** any talk on the rain, puddles or wet ground of The Last of Us Part II, Red Dead
   Redemption 2, Forza Horizon, Marvel's Spider-Man, Alan Wake 2 or Cyberpunk 2077; two searches, one of them
   extended, returned tutorials and Lagarde. Their bar is taken from the games. Marshall and Palmer's drop sizes
   and Atlas's fall speed are from memory.
+- **Read for connected weather (22 December 2026):**
+  - **Weick and Zhou, Far Cry 6** (GDC 2022 breakdown): directional rain occlusion aligned with the slanted
+    drop direction keeps roofs, balconies and leeward walls dry without hand-painted masks; short-lived surface
+    splash bursts spawn at receiver surfaces near the camera; moving vehicles track exposure in local/ray space
+    while progressive surface shaders build wetness and downhill rivulets before drying. Taken: slanted rain
+    occlusion, near-camera surface splash bursts, moving-craft relative exposure, and progressive rivulets.
+    Not taken: a camera-frustum orthographic rain depth map for physical state, which would make puddle fill
+    and ground wetness depend on the view (violating C05 and C09).
+  - **The Last of Us Part II, Red Dead Redemption 2 and Death Stranding** (SIGGRAPH real-time rendering notes
+    and shipped inspection): storm fronts darken terrain progressively under the moving shaft; slope runoff
+    braids along micro-gullies and ruts with advected specular ripples rather than coating hillsides as one
+    flat mirror; wet boots stepping out of water onto dry stone or planks leave dark, glossy prints that lose
+    water step by step, while prints on wet mud or filmed stone displace surface sheen and wash out under rain.
+  - **Rutter (1971) canopy interception and Manning kinematic overland routing** (standard hydrology): a
+    canopy holds a bounded interception depth `C_max` (`0.5` to `2.0 mm`) that drains after rainfall ceases,
+    producing delayed leaf drip; excess hillside water moves down steepest descent at `v = k S^(1/2) h^(2/3)`,
+    concentrating by upslope drainage area. Taken as deterministic `f64` tick steps closing C09's mass balance.
+  - **Stateless GPU schedules vs. `PARTICLES` WP1**: `PARTICLES` WP1 is on an owner creative hold and models
+    discrete posted birth records. Open-air streaks, thousands of per-second drop-impact splashes and scheduled
+    canopy drips are evaluated directly from `(display_time, committed_field, shelter)` as stateless hashed
+    quads, matching `RainBands` and requiring no `PARTICLES` dependency.
 
 ### Judged from first principles
 
@@ -449,8 +499,161 @@ It is still a declared residual and not water: it writes no depth, the query ans
 ground shows through it as the forward pass drew it, darkened. The pattern a class names is the one its
 ground's material uses for its own relief, which is the game's to keep true, as the bed is.
 
-Declared approximations: wetness holds no state at a point, so nothing leaves a track and a thing that has
-moved leaves no dry patch; ground under part shelter is read between three stores; drying knows no shade.
+Declared approximations (for the baseline uniform profile, `WP1`–`WP9`): without the connected capabilities
+below, wetness holds no state at a point, ground under part shelter is read between three stores, runoff
+arrives without travel time, and drying knows no shade. `WP10` to `WP14` lift the uniform-rain, vertical-shelter,
+instantaneous-runoff, zero-drip, static-receiver and trackless limits when a scene enables them, while keeping
+every scene on the baseline profile bit-identical.
+
+### Connected wind-driven weather, slanted shelter and impacts (`WP10`)
+
+**One spatial precipitation sample.** Whether rain comes from an authored control or from `CLOUDS`'s convective
+front (`FrontFrame`), `thrum-rain-model` consumes one committed tick sample at a world point or cell:
+horizontal liquid flux `F_horiz` in `kg / (m² · world s)`, 3D drop velocity `v_drop = [v_x, -v_y, v_z]` in
+`m / world s` (`v_y > 0`), drying flux in `kg / (m² · world s)`, and typed C09 domain/validity status
+(`Valid`, `Outside`, `Unavailable`, `Stale`, `Unsupported`), never turning a missing provider into calm dry air.
+For `CLOUDS`'s `FrontFrame`, `concentrations(world)[2]` supplies the dimensionless airborne rain concentration
+`c_rain ∈ [0, 1]` at the receiver's world position; `F_horiz = c_rain · Front::RAIN_WATER · v_y` with `v_y`
+from `Front::RAIN_FALL_SPEED` (scaled only by the profile's declared world-rate mapping under C02) and
+horizontal velocity `[v_x, v_z]` from the committed low-level wind and shaft descent shear. When `v_x = v_z = 0`
+and `F_horiz` is spatially constant, the profile reduces exactly to `authored-vertical-rain-v1`.
+
+**True-patch vector flux and 2.5D slanted shelter.** The 3D precipitation flux vector in open air is
+`J = F_horiz · (v_x / v_y, -1, v_z / v_y)`. On an unoccluded patch of true area `A_true` and unit outward
+normal `n = [n_x, n_y, n_z]`, the incident flux per true square metre is
+
+`f_true = max(0, -J · n) = F_horiz · max(0, n_y - (n_x v_x + n_z v_z) / v_y)`.
+
+On flat horizontal ground (`n = [0, 1, 0]`), `f_true = F_horiz` for every wind speed. Windward slopes and
+windward vertical walls (`n · v_drop < 0`) catch proportional slanted rain; leeward faces steeper than the
+rain slant (`-J · n <= 0`) self-shelter to zero. Preparation rasterises static shelter geometry — roofs,
+overhangs, tree crowns and vertical walls — into a **2.5D shelter interval grid**: up to two height intervals
+`[y_low, y_high, share, shelter_id]` per column (dense or sparse). Exposure at `p = [x, y, z]` marches a
+bounded ray upwind along `(-v_x / v_y, +1, -v_z / v_y)` up to the grid's ceiling, multiplying `(share)` at
+most once per `shelter_id` whose `[y_low, y_high]` interval the slanted ray crosses, softened across
+`edge_width`. At zero horizontal wind the march inspects only the point's own column and reproduces `Canopy`'s
+vertical exposure to the bit; when wind shifts live, no shelter grid is rebuilt. Over a closed domain every
+incoming rain streamtube hits at most one first-hit shelter, wall, water cell or ground cell, closing the C09
+mass ledger to `1e-9`.
+
+**Spatial ground wetness tiles.** Outside or across large scenes where a storm front moves overhead, one global
+`[Store; 3]` per class cannot keep sunlit ground ahead of the rain shaft dry while ground under the shaft
+soaks. A scene with spatial rain steps a bounded world-space **spatial wetness grid** of coarse tiles (for
+example 1 to 4 m cells, each holding the compact stores for its class and local exposure or bilinearly sampled
+stores) on the CPU world tick. Ground darkens and films progressively underneath the advancing slanted shaft
+and dries behind it in the order P6 and P7 require.
+
+**Unified sheltered streaks, surface splashes and spatial water rings.** When `PUDDLES` and `CLOUDS` run
+together, one open-air streak pass draws falling rain (`CLOUDS`'s unsheltered `shower` streak draw yields or
+applies the committed slanted shelter cut under [ruling 9](../ARCHITECTURE.md#seam-rulings-for-puddles)):
+streaks slant along `v_drop` (with camera/receiver motion included in shutter streak length), clip cleanly
+under roofs, leeward walls and cabins, and terminate at receiver depth. Near the camera, a stateless
+`after_opaque` **rain-impact splash** pass draws short-lived (~80–140 ms) hash-scheduled crown/droplet glints
+on exposed solid surfaces, decks and water in a world-anchored lattice evaluated at `display_time` from the
+committed rain and drip rate history, lit by `ATMOSPHERE`'s lent Sun, sky diffuse, Sun visibility, cloud
+optical depth and aerial `(T, S)`. On puddles, lakes and the sea, `RainBands` scales its local birth rate and
+slope-variance moments by the spatial, slanted-shelter rain gain (recording prescribed-lake and sea receipts in
+C09's `external-reservoir` ledger). Expensive streak and splash instance budgets are controlled by a quality
+knob (`Off`, `Low`, `Medium`, `High`, `Ultra`) under C04: `Off` records no splash pass and alters no C09 store.
+
+### Moving receivers: boat decks and open-water impacts (`WP11`)
+
+A [moving receiver](../GLOSSARY.md#moving-receiver) is a rigid body or craft with committed tick pose
+`(p_body[n], R_body[n])` and velocity `(v_body[n], ω_body[n])`, such as the launches in `examples/water`.
+It owns a compact **body-local 2.5D shelter grid and surface wetness slice** in `thrum-rain-model`, stepped on
+the world tick:
+
+- Sample the committed world precipitation `(F_horiz, v_drop, drying)` at the craft's world position.
+- Transform drop velocity into the body's local frame at each deck/cabin patch `q`:
+  `v_rel_local = R_body[n]^T · (v_drop - v_body_at(q))`.
+  Even when a launch runs *with* an 11 m/s horizontal wind (`v_body_horiz ≈ v_wind`), `v_rel` retains full
+  downward speed `-v_y`, so rain wets the horizontal foredeck and aft deck within seconds; when the launch
+  turns across or into the wind, `v_rel_local` slants across the deck, wetting the windward cabin bulkhead and
+  shifting the dry lee behind the wheelhouse and overhang.
+- Step the deck's local stores (porous wood planks darken by Lekner–Dorf porosity, plank caulk lines and
+  scupper margins fill first with gleaming specular sheen, metal fittings and glass drop roughness without
+  darkening, and cambered/pitched deck runoff exports overboard into the water body's C09 `external-reservoir`
+  ledger).
+- Pack the moving receiver's local transform and wetness slice into `wetness_field` so both custom craft draws
+  (`examples/water` launches) and cooked entity draws shade from the same wetness authority, spawn deck and
+  cabin-roof impact splashes in body-carried coordinates without swimming, and project the craft's wind-slanted
+  shadow footprint onto the water beneath so `RainBands` and water splashes ring the lake everywhere around the
+  boats and calm inside their lee.
+
+### Overland runoff down a slope into pools (`WP12`)
+
+Where a hollows body or sloped catchment enables [overland runoff](../GLOSSARY.md#overland-runoff), excess
+water on open or held ground after pore infiltration and static micro-relief (`class.relief`) no longer
+teleports to its pit hollow on the same tick:
+
+- **Topological kinematic routing on the CPU (`f64`).** Preparation sorts cells from highest bed elevation to
+  lowest, computes each cell's steepest downslope receiver weights (D8 or D-infinity toward its pit or boundary
+  edge) and accumulates topological upslope drainage area `A_drain`. Each tick, a sloped cell holds an explicit
+  in-transit overland depth `h_runoff >= 0`. Excess surface water joins `h_runoff` and advances downslope at
+  Manning sheet/rill speed `v_runoff = clamp(k · S^(1/2) · h_eff^(2/3), v_min, v_max)` (with `h_eff` weighted
+  by rill concentration from `A_drain` and sub-stepped or Courant-bounded so `v_runoff · dt <= Δx` or split
+  conservatively across downslope receivers). Water reaches and swells the receiving puddle only as the
+  downslope front arrives, and keeps feeding the puddle while the slope drains after rain stops. The C09
+  account includes `∑ h_runoff · A_cell` as in-transit overland storage and closes to `1e-9`.
+- **Visible flowing threads and sheets on the GPU.** Preparation and upload pack per-cell or per-tile runoff
+  cover, downslope direction `d_flow` and speed `v_runoff` into `wetness_field`. Where `h_runoff > 0`, drainage
+  concentration gathers the standing film into natural swales, ruts and micro-gullies (`cover` rising with
+  `h_runoff · f(A_drain)`), while `wet_film` and `wet_material` advect multi-scale downhill ripple normals
+  along `d_flow` by integrated travel phase evaluated at `display_time` (holding completely still when time is
+  held and fading smoothly from upslope to downslope as drainage tails off).
+
+### Canopy and eave interception and post-shower drips (`WP13`)
+
+An intercepting shelter (a tree crown with `0 < share < 1`, or a roof whose intercepted water drains to its
+downslope eave columns) may declare a positive **interception capacity** `C_max` (`kg/m²`, typically `0.4` to
+`2.0 mm` on crowns and `0.2` to `0.6 mm` along eaves) and drainage timescale `τ_drip` (`10` to `60 s`):
+
+- **Conserving interception reservoir.** Each intercepting shelter column (or coarse crown/eave cell) holds
+  stored liquid `C >= 0` in `thrum-rain-model`. During `[n, n+1)`, the intercepted share `(1 - share)` of
+  slanted incoming rain enters `C` up to `C_max` (any overflow above `C_max` drips immediately alongside
+  drainage `q_drip = (C / τ_drip) · (C / C_max)^p` and evaporation at `drying`). Nothing vanishes into an
+  untracked canopy sink when `C_max > 0`: `incident = throughfall + ΔC + dripped + canopy_dried`, surviving
+  pause, retry and save/replay under C09 and C10.
+- **What happens underneath after the shower passes.** Committed `q_drip(x, z)` is delivered on the tick as
+  vertical sub-canopy precipitation to the ground or puddle directly below `y_underside` (drifted slightly over
+  `y_underside - y_ground` by sub-canopy wind), keeping a dark, gleaming drip-zone under the crown and along
+  roof drip-lines after open ground nearby starts drying. On the GPU, the same deterministic hash schedule
+  draws individual drops detaching at `y_underside`, accelerating under gravity to `y_ground`, flashing a
+  surface splash at the exact impact tick/phase and raising sparse capillary rings on any pool beneath until
+  `C` drains dry.
+
+### Sole moisture and evolving wet footfalls (`WP14`)
+
+A walker carries deterministic left- and right-foot **sole moisture stores** `w_sole ∈ [0, w_max]` in
+`thrum-rain-model`. When a foot plants at tick `n` with unique C09 contact `event_id` on world ground or on a
+[moving receiver](../GLOSSARY.md#moving-receiver):
+
+- **Pickup and deposition.** Sampling committed surface state `X[n]` at the sole: stepping in a puddle
+  (`depth > 0`) or overland runoff charges `w_sole` to `w_max`; stepping on wet ground charges `w_sole` toward
+  the surface's free moisture; stepping onto a drier receptive surface (`ambient < w_sole`) transfers a
+  fixed fraction of `w_sole` into a new [wet footfall](../GLOSSARY.md#wet-footfall) record in a bounded ring
+  (for example 256 active prints, ~150 m of trail), depleting `w_sole` step by step so prints fade naturally
+  over 6 to 14 paces on dry shelter.
+- **Squeegee and tread impression on already-wet ground.** Planting on a surface that already carries a thin
+  film (`ambient.surface > 0`) displaces film from the tread centre toward the print's rim (`squeegee`), while
+  planting on soft porous soil or sand (`class` receptivity > 0) records a shallow micro-relief depression
+  `Δrelief` and rim normal perturbation.
+- **Evolving with wetting and drying.** Each active `FootfallRecord` (anchored by `(receiver_id, local_xz,
+  local_y, yaw, side)`) holds its own local `Store { surface, fill }` and decays `squeegee` / `Δrelief` under
+  the **same local rain and drying interval** (`step_store`) as the receiving `GroundClass`. When rain falls on
+  the surface, ambient `Store` rises to match the print's `Store` and refills `squeegee`, washing the track out
+  smoothly as the slab saturates; when the surface dries, the print loses its thin specular sheen first and its
+  dark porous mark last, while soft-soil tread impressions hold a brief glint in their deeper micro-relief
+  before lifting. Records whose contrast against ambient falls below threshold retire automatically.
+
+### Single-texture GPU packing inside Chrome's 16-texture limit
+
+`PUDDLES` WP5 proved that the forward surface stage and `wet_film` run at Chrome WebGPU's portable 16-sampled-
+textures-per-stage ceiling alongside `TERRAIN`, `WATERS` caustics and `CLOUDS` ground bands. Therefore `WP10`
+to `WP14` add **zero** new sampled texture bindings to the forward shader or `wet_film`: the 2.5D shelter
+intervals, spatial wetness tiles, overland runoff vectors, moving-receiver transforms/slices and tile-binned
+active footfall records are all packed into addressed sections of the existing `RGBA32Float` `wetness_field`
+data texture (`textureLoad`), growing only its row count within validated device texture dimensions.
 
 ### Rain rings
 
@@ -649,20 +852,28 @@ What that delivers, from part 7, from 0.3 m, 1.7 m and 15 m up:
   | Capability | What it adds | Needs |
   |---|---|---|
   | Hollows | Hollows bodies in the map, on the CPU and the GPU | A bed for each |
-  | Rain bands | The two bands and their gain on every body | A rain record |
+  | Rain bands | The two bands and their gain on every body | A rain record or spatial weather |
   | Fine rings | The fine interaction level | Interaction waves |
-  | Wet ground | The wetness function on forward surfaces | A rain state |
-  | Standing film | The film over a hollows body's ground | Hollows; wet ground |
+  | Wet ground | The wetness function on forward surfaces (uniform or spatial tiles) | A rain state |
+  | Standing film | The film over a hollows body's ground, including advected overland runoff | Hollows; wet ground |
+  | Slanted shelter and impacts | 2.5D wind-slanted exposure, unified sheltered streaks and stateless surface drop splashes | A rain record or `CLOUDS` front |
+  | Moving receivers | Body-local slanted shelter, deck wetness/sheen and water rain-shadow on moving craft | Wet ground; slanted shelter |
+  | Overland runoff | Finite-speed downslope kinematic routing and drainage-concentrated flowing film threads | Hollows; standing film |
+  | Canopy drips | Crown/eave interception reservoirs, post-shower drip delivery, falling drips and drip rings | Slanted shelter and impacts |
+  | Wet footfalls | Walker sole moisture transfer and world/deck-anchored evolving footprints | Wet ground |
 
-- **The physical profile**, never a quality setting (C04): the tree, the fill step and the point test; the
-  stores, their two rates and the wetness function; the ring tables and their footprint ladder, the drop
-  schedule, its count and the rate history; the fine level and its ladder; the canopy's layers; the
-  mirror's band tolerance.
-- **Limits are inputs.** The labels, the fine bed and the canopy grid are textures, the levels and the stores
-  small tables, and the rain bands layers of the cascades' arrays, all counted against the capability record
-  at preparation. The forward stage gains one texture, the canopy grid, with both layers in it.
-- **Knobs**, in `EFFECT-GRAPH`'s list with a declared invalidation: the rain bands' cadence. It changes no
-  query answer.
+- **The physical profile**, never a quality setting (C04): the tree, the fill step, kinematic overland routing
+  and the point test; the stores, spatial tile spacing, canopy interception capacity/drainage and the wetness
+  function; moving-receiver local grids; sole pickup/transfer and footfall store decay; the ring tables and
+  their footprint ladder, the drop schedule, its count and the rate history; the fine level and its ladder; the
+  2.5D shelter intervals; the mirror's band tolerance.
+- **Limits are inputs.** The labels, the fine bed and the `wetness_field` table are textures, the levels and
+  the stores small tables, and the rain bands layers of the cascades' arrays, all counted against the
+  capability record at preparation. The forward stage keeps its single `wetness_field` texture binding, adding
+  zero new sampled textures across `WP10` to `WP14`.
+- **Knobs**, in `EFFECT-GRAPH`'s list with a declared invalidation: the rain bands' cadence, and the **rain
+  impacts quality** knob (`Off`, `Low`, `Medium`, `High`, `Ultra`) scaling open-air streak density, surface
+  splash density/reach and visible falling drip budgets. Neither changes any C09 store or query answer.
 
 ### Check that it can work
 
@@ -696,12 +907,13 @@ What that delivers, from part 7, from 0.3 m, 1.7 m and 15 m up:
 
 | State | Owner |
 |---|---|
-| The tree of hollows and its preparation, the fill step and its account, the canopy grid and exposure, the ground's stores and the wetness function, the ring response and its tables, the rain state | `thrum-rain-model` (this module), on `thrum-water-model`, no GPU dependency |
+| The tree of hollows and its preparation, the fill step and kinematic overland routing (`WP12`), the 2.5D slanted shelter grid, canopy/eave interception reservoirs (`WP13`) and exposure, the ground's uniform and spatial tile stores, moving-receiver local slices (`WP11`), walker sole moisture and evolving wet footfalls (`WP14`), the wetness function, the ring response and its tables, the rain state | `thrum-rain-model` (this module), on `thrum-water-model`, no GPU dependency |
 | The hollows kind in the map's function; the rain bands in the surface model's sum | Files this module adds to `thrum-water-model`, and its changes there under [rulings 1 to 3](../ARCHITECTURE.md#seam-rulings-for-puddles) |
-| Hollows in the map on the GPU and their tiles; the rain bands' passes; the fine level; the film over standing water; the mirror's bands; the wetness provider and its tables | Files this module adds to `thrum-water` and `thrum-sea`, and its changes there under rulings 1 to 4 and 8 |
-| The wetness read in the forward surface | The scene's shader and the cooked material, under ruling 5 |
+| Hollows in the map on the GPU and their tiles; the rain bands' passes and spatial/slanted gain; the fine level; the film over standing water and advected overland runoff; the mirror's bands; the single `wetness_field` provider packing and stateless sheltered streaks, surface splashes and canopy drips | Files this module adds to `thrum-water` and `thrum-sea`, and its changes there under rulings 1 to 4, 8 and 10 to 13 |
+| Spatial precipitation flux and drop velocity from convective storm fronts; unified streak handoff under shelter | `thrum-cloud-model` and `thrum-clouds`, under ruling 9 (`WP10`) |
+| The wetness read in the forward surface | The scene's shader and the cooked material, under rulings 5, 10, 11 and 13 |
 | The map, the surface, optics, the query, interaction waves, the film, mirror views and their lookup | `WATERS`, `SCENE-VIEWS`; the bands of a hollows body under ruling 8 |
-| The rain record, the ground classes and their patterns, the yard and its roof, the rain selection and its controls, footfalls | The games: `examples/water` and `examples/v1-game` |
+| The rain record or front binding, the ground classes and their patterns, the yard, sloped runoff reach, canopy trees, moving launches and walker footfalls | The games: `examples/water` and `examples/v1-game` |
 | Sky, Sun, air, the cloud factor, the lent Sun visibility | `ATMOSPHERE` |
 
 `thrum-water` takes the rain as data in `upload` and does not link `thrum-rain-model`; the game does.
@@ -747,13 +959,43 @@ it the same answers to the bit.
 6. A rain selection in `examples/water` (WP3) and in `examples/v1-game` (WP6).
 7. The film's Sun lobe takes the lent Sun visibility, with the surface's (WP7).
 8. A hollows body gives the mirror its levels in bands, each cut at its lowest water (WP7).
+9. `CLOUDS`'s `FrontFrame` exposes spatial surface/point precipitation flux and drop velocity with typed C09
+   validity, and when `PUDDLES` shelter/impacts are active in a front scene, one sheltered streak pass draws
+   open-air rain without duplicating streaks inside roofs or cabins (WP10).
+10. `WetGround`'s single `wetness_field` texture packs 2.5D slanted shelter intervals, spatial wetness tiles,
+    runoff vectors, moving-receiver slices and binned footfalls with zero added forward/film texture bindings,
+    `RainBands` accepts spatial/slanted gain, and a stateless `after_opaque` splash/drip pass draws lit impact
+    crowns and drips thinned by a quality knob without `PARTICLES` WP1 (WP10).
+11. Moving rigid receivers (starting with `examples/water`'s launches and exposed on `WetnessProvider`) step
+    body-local slanted shelter and deck wetness on the tick and cast a wind-slanted rain shadow onto the water's
+    `RainBands` and splashes beneath them, leaving open `WATERS` and `RIVERS` items untouched (WP11).
+12. Kinematic overland slope runoff (`Tree` / `RainState` and advected `wet_film` threads, WP12) and conserving
+    canopy/eave interception reservoirs with post-shower drips and rings (WP13), using static cooked crown/roof
+    shelters without touching `VEGETATION` WP5.
+13. Walker sole moisture and a bounded world/receiver-anchored ring of evolving wet footfalls read in
+    `wet_material` and `wet_film` (WP14).
 
-Four of these replace what [`WATERS`' design](../WATERS/DESIGN.md#what-the-later-modules-build-on) expected: a
+### Build order, independence and visual-battery ownership (`WP10` to `WP15`)
+
+Every work package from `WP10` onward is **built by the owner's visual battery Codex session, not by
+orchestrate's builders**, and held by the lead for that session ([decision 101](../ARCHITECTURE.md#owner-decisions)).
+Each delivers a player-visible walk or boat passage on `mac-metal` and `chrome-webgpu`:
+
+| Work package | What a player sees in the battery | Depends on | Can proceed independently of |
+|---|---|---|---|
+| `WP10` | Walk from open-sided shelter into wind-driven front rain: slanted streaks blow under windward eaves, cut off behind roofs and walls, darken ground as the shaft arrives, splash on surfaces and ring puddles and lakes | `ENVIRONMENT:WP2` (Done); `WP1`–`WP9` (Done) | Foundation that `WP11`–`WP14` read |
+| `WP11` | Ride a moving launch through wind-driven front rain: deck planks darken, caulk films, cabin lee stays dry and shifts through a turn, and rain visibly splashes and rings the lake around the boats | `WP10` | `WP12`, `WP13`, `WP14` (touches moving-receiver slices, launch hull/deck shading and hull water-shadow mask) |
+| `WP12` | Walk down a wet slope in rain: soil darkens, gleaming runoff threads braid down swales at overland speed and swell the pool at the bottom on arrival | `WP10` | `WP11`, `WP13`, `WP14` (touches `Tree`/`fill` overland routing and `wet_film` runoff advection) |
+| `WP13` | Stand and walk past trees and eaves as a shower clears: open-air streaks stop while crowns keep dripping, splashing ground, ringing pools below and holding a damp drip-ring | `WP10` | `WP11`, `WP12`, `WP14` (touches shelter interception reservoirs and the drip sub-schedule) |
+| `WP14` | Step through a pool, runoff or wet trail onto drier stone, soil or a deck and look back: left/right wet footfalls trail and fade by pace, wash out under fresh rain and dry sheen-first, darkness-last | `WP10` | `WP11`, `WP12`, `WP13` for its mechanism (touches sole state, footfall ring and `wet_material`/`wet_film` footprint read); combines with landed siblings in the full walk |
+| `WP15` | Connected land-and-boat weather presets (`Low` to `Ultra`) and 3D SDK weather surface across the whole battery | `WP10`–`WP14`, `WATERS:WP36`, `GAME-SDK-3D:WP9` | Waits for `WATERS:WP36` (in progress) and `GAME-SDK-3D:WP9`; heading only until they land |
+
+Four of the original rulings replace what [`WATERS`' design](../WATERS/DESIGN.md#what-the-later-modules-build-on) expected: a
 puddle is not a basin with a seed, a drop is not an impulse record, the film is drawn off the shore, and a
 hollows body is not one mirror level. Used as built: the bed's builder, the surface, the optics, the gather,
 a mirror view's draw and its depth correction, the query, impulse records,
-the film, the lease of a pattern, the typed controls. Nothing is asked of `EFFECT-GRAPH`, `CONTENT-LOOP`,
-`SCENE-VIEWS` or `CLOUDS`.
+the film, the lease of a pattern, the typed controls, and `CLOUDS`'s `Front` / `FrontFrame`. Nothing is asked
+of `EFFECT-GRAPH`, `CONTENT-LOOP`, `SCENE-VIEWS` or `PARTICLES`.
 
 ## Cost account
 
@@ -770,7 +1012,9 @@ Estimates, unmeasured, but for the rain's share of a query, which part 12 times 
 | The fine level | Tick, while a source is in the window | 256²; one solve for each region and ladder depth in use, up to the profile's count | A few tenths of a millisecond; WP8 records it with the count of solves |
 | The wetness function | Frame, every forward fragment in a scene with wet ground | One read of the canopy grid's two layers and arithmetic on a small table | One texture more in the forward stage, the second with `WATERS`' caustics; WP5 records the pair |
 | The mirror's bands | Per frame, with band membership reused across camera movement | 32 × 18 screen samples rank the bands. WP9 can refine those samples with opaque depth when bands compete. | The profile caps the number of views. WP7.8 records their draw and filter costs. |
-| The film | Frame, over a hollows body's ground with surface water | The film's pixels: the function, a pattern read, the reflection | Of the order of the surface on those pixels; WP5 records it |
+| The film and advected runoff | Frame, over a hollows body's ground or sloped runoff reach with surface water | The film's pixels: the function, pattern and runoff vector read from `wetness_field`, advected ripple normal, reflection | Same pass as the standing film; zero extra textures; WP12 records paired cost |
+| 2.5D slanted shelter, spatial tiles, moving slices and footfalls | Tick on CPU; frame in `wetness_field` | Bounded upwind column march (8–16 steps at high slant, 1 at calm), coarse spatial tiles, per-craft local slice, up to 256 active footfalls binned per tile | Sub-millisecond CPU step; one `wetness_field` upload of dirty rows; WP10–WP14 record CPU and GPU spans |
+| Sheltered streaks, surface splashes and canopy drips | Frame, `after_opaque`, while rain or canopy drip is active | Stateless hashed instanced quads (for example 0 / 2k / 6k / 16k / 32k across `Off`..`Ultra`), depth-rejected early | Scales directly with the quality knob; zero cost when dry or `Off`; WP10 and WP13 record each level |
 
 Records and tripwires are [`WATERS`'](../WATERS/DESIGN.md#cost-account): `scripts/water_cost.py`, with scenes
 this module adds, and `scripts/rain_cost.py` for preparation, the fill step and the valley. No timing figure
@@ -805,8 +1049,11 @@ where it starts, before it is a stall. It is investigated as any wire is and dec
 9. **`WATERS` and `RIVERS` move under this module's changes**, since three builders edit the same crates.
    Each ruling keeps its change behind a declaration that existing scenes do not make, and each work package
    runs their tests.
-10. **A puddle without falling rain looks unexplained.** Early sign: WP4's review. Rain in the air is the
-    remedy this plan does not have ([plan](PLAN.md#open-for-the-human)).
+10. **A puddle without falling rain looks unexplained.** Early sign: WP4's review and the clear-air yard
+    pilot. Unified sheltered streaks and surface splashes
+    ([connected weather](#connected-wind-driven-weather-slanted-shelter-and-impacts-wp10), `WP10`) are the
+    remedy when the capability is enabled; a scene that turns the quality knob `Off` or leaves the capability
+    out keeps surface-only rain ([plan](PLAN.md#open-for-the-user)).
 11. **Exposure's edge is a ruled line.** Early sign: WP5's captures under the roof. The soft edge's width is
     the remedy.
 12. **Mirror bands swap as the camera moves, or a puddle's reflection breaks behind a post.** Early sign:
@@ -826,6 +1073,22 @@ where it starts, before it is a stall. It is investigated as any wire is and dec
     list a tick, the prepared footprint and its bound. The wrong fixes are a share read from the bands'
     textures, which follows the display; a footprint that is dropped or prepared from a ring the bands do
     not draw; a drain ahead of the tick's commit, to save the step; and rain left out of the answer.
+16. **Two streak passes draw at once, or streaks appear inside a boat cabin or under a roof.** Early sign:
+    `WP10`'s shelter walk and `WP11`'s cabin view. Remedy: one active streak pass per scene (`ruling 9`),
+    evaluating the same slanted 2.5D world and moving-receiver shelter as the surface stores.
+17. **Splash or drip quads swim with the camera or blow frame time in heavy storms.** Early sign: `WP10`'s
+    moving-camera captures and cost record. Remedy: anchor splash and drip cells in world space (or
+    `MovingReceiver`-local space on a boat deck), never camera space, and keep soft small footprints scaled by
+    the `Off`..`Ultra` quality knob.
+18. **Slope runoff reads as a scrolling wallpaper rather than water travelling to a pool.** Early sign:
+    `WP12`'s slope walk. Remedy: concentrate `cover` by topological drainage area `A_drain` into swales and
+    ruts, gate ripple advection strictly by committed in-transit `h_runoff > 0`, and drive the hollow's inflow
+    from the arriving bottom-of-slope flux.
+19. **Adding GPU tests trips the workspace `device-tests` ratchet.** Early sign: `./dev check` failing
+    `shape_rules.py` on `.config/shape-baseline.json`. Remedy: prove math, mass closure, slanted rays, routing,
+    interception, moving-frame transforms and footfall evolution in fast CPU tests (`--test it`), and extend
+    existing Metal test cases (`wetness_gpu`, `rain_bands_gpu`, `standing_film_gpu`, `wet_look_gpu`,
+    `floating_gpu`) without adding new `device` test functions.
 
 ## Proof and builder handoff
 
@@ -876,4 +1139,5 @@ dependencies. In addition:
 | What `p` reads right for each ground, and does the film carry wet paving? | WP5; [risk 6](#risks) |
 | How many sampled textures do the surface and the forward stage need with rain, in Chrome? | WP3 and WP5 count against the record |
 | Do two mirror views serve a yard whose water stands at several heights, and is 5 cm the right band? | WP7.2, the [reviewed band geometry](../../../.orchestrate/evidence/PUDDLES/WP7-review/f263693/metal-mirror.log) and WP9.1's wall case ([risk 12](#risks)) |
-| Does a rainy scene need rain in the air to meet its bar? | WP4's and WP7's reviews; the owner ([plan](PLAN.md#open-for-the-human)) |
+| What splash density and overland Manning roughness read best at walking and launch speeds without hurting refresh? | `WP10`, `WP11` and `WP12` inspections and quality-knob records |
+| How do connected rain quality levels map onto `WATERS`' `Low`–`Ultra` presets and the 3D outdoor SDK starter? | `WP15`, after `WATERS:WP36` and `GAME-SDK-3D:WP9` |

@@ -943,6 +943,422 @@
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1
+    },
+    {
+      "id": "WP10",
+      "name": "Walk from shelter into wind-driven rain: slanted streaks, splashes, rings and darkening ground agree with the passing front, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [
+        "ENVIRONMENT:WP2"
+      ],
+      "quality_bar": "Walking out from shelter into wind-driven rain at the quality of a shipped high-end game: The Last of Us Part II's Seattle downpours for slanted streaks, roof and wall dry shadows and dark soaking ground, and Red Dead Redemption 2's passing storm fronts for surface drop splashes, water rings and lighting coherence.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "In `thrum-rain-model`, spatial precipitation samples from authored rain and from `CLOUDS`'s `FrontFrame` (`F_horiz = c_rain * Front::RAIN_WATER * v_y`, 3D drop velocity `v_drop = [v_x, -v_y, v_z]` and typed C09 validity `Valid`, `Outside`, `Unavailable`, `Stale`, `Unsupported`) never silently treat missing weather as calm dry air. True-patch vector flux `f_true = F_horiz * max(0, n_y - (n_x v_x + n_z v_z) / v_y)` equals `F_horiz` on horizontal ground for every wind, wets windward walls and slopes, and self-shelters leeward faces steeper than the rain slant to zero. Upwind 2.5D shelter marching reproduces `Canopy`'s vertical exposure bit-for-bit at zero horizontal wind, blows rain under windward eaves and casts a leeward dry shadow behind roofs and vertical walls when wind changes without rebuilding the shelter grid, advances spatial ground tiles under a moving front shaft, and closes the C09 mass balance across shelter, walls, spatial ground tiles, puddles and external-reservoir water bodies to `1e-9` through pause, failed-tick retry and save/replay. Guard: CPU cases in `thrum-rain-model`, with no device.",
+          "check": "rg -q 'mod slanted_weather;' crates/thrum-rain-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-rain-model --test it -E 'test(/^slanted_weather::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-cloud-model/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "Rulings 9 and 10 hold on Metal. Across 4,096 scattered points spanning an open-sided roof, a vertical wall, windward and leeward slopes and spatial front tiles, GPU `wetness_field` pore fill and surface water agree with `thrum-rain-model` at a stated tolerance that vertical-only shelter and spatially uniform stores both miss. `RainBands` birth rates and moments follow the spatial, slanted-shelter rain gain on puddles and the lake. When `PUDDLES` shelter/impacts and `CLOUDS`'s front run together, one open-air streak pass draws slanted rain and cuts off under roofs and behind leeward walls; setting the rain impacts quality knob to `Off` records no splash pass and leaves every C09 store and water-query answer identical. The forward stage and `wet_film` add zero sampled texture bindings beyond `wetness_field`. Guard: extends existing Metal cases in `wetness_gpu`, `rain_bands_gpu` and `rain_capabilities_gpu` without adding a device-test function; only a device compiles and runs the shaders.",
+          "check": "rg -q 'slanted_shelter_wetness' crates/thrum-water/tests/wetness_gpu.rs && rg -q 'spatial_slanted_rain_bands' examples/water/tests/rain_bands_gpu.rs && rg -q 'rain_impacts_quality' examples/water/tests/rain_capabilities_gpu.rs && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p thrum-water --test wetness_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_bands_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_capabilities_gpu",
+          "ask": "Each needs a yes. 1. Do open-air streaks, surface splashes, spatial ground wetness and water rain bands all read the same committed tick precipitation and 2.5D slanted shelter, with one active streak pass when `CLOUDS` and `PUDDLES` run together? 2. Did the forward stage and `wet_film` add zero sampled texture bindings beyond `wetness_field`, and was zero new `device` test function added to the workspace? 3. Does changing the rain impacts quality knob between `Off` and `Ultra` leave every C09 store and water-query answer identical?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-cloud-model/",
+            "crates/thrum-clouds/",
+            "crates/thrum-water/",
+            "crates/thrum-render/",
+            "crates/thrum-asset-gpu/",
+            "examples/water/"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "On Mac Metal, walking from open-sided shelter into a passing wind-driven storm front shows slanted streaks, surface drop splashes, darkening ground and water rings that agree in space and time. Record: a T2 `realtime` walk at normal viewing size from beneath the roof out across paving, earth and the lake margin as the front arrives, peaks and passes, plus T2 `fixed` stills and native-size crops at the windward eave, the leeward wall shadow, open paving and the lake edge.",
+          "inspect": "Watch the T2 `realtime` walk at 1x normal speed first, then inspect the `fixed` stills and native-size crops. 1. Seen whole as a player walks out from shelter, does the rain in the air, on the ground and on the water read together as one plausible wind-driven shower at the level of The Last of Us Part II and Red Dead Redemption 2? Say what gives it away where not. 2. Do falling streaks slant consistently with the wind, blow partway under the windward open eave while keeping the leeward shelter and wall lee dry, and never draw through solid roofs? 3. Do short-lived impact splashes appear on exposed ground and solid surfaces where the slanted shaft hits, stay anchored in world space as the camera walks and turns, and stay absent in dry leeward shelter? 4. Do ground darkening, sheen and water rings advance across the yard and lake with the arriving rain shaft rather than wetting sunlit ground far ahead of the front? 5. Are streaks and splashes lit by the scene's sky, Sun shadow and aerial haze without glowing darkly or neon-white in shade or low light?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.4",
+          "statement": "The same shelter-to-rain walk runs and holds the same visual agreement in hardware Chrome WebGPU. Record: the browser verification run and matching T2 `realtime` and `fixed` captures from hardware Chrome.",
+          "check": "rg -q 'rain-slanted-shelter' scripts/check_water_browser.mjs && node scripts/check_water_browser.mjs --case rain-slanted-shelter",
+          "inspect": "Watch the Chrome T2 `realtime` walk at 1x normal speed first, then inspect the `fixed` stills beside Mac Metal's. 1. Seen whole, does the Chrome walk read as the same wind-driven shower at shipped high-end game quality? 2. Do slanted streaks, windward blow-in, leeward dry shadow, world-anchored surface splashes, progressive ground wetting and lake/puddle rings agree in place and timing as on Metal, with no WebGPU binding error, grid repeat or camera-locked particle swim?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-cloud-model/",
+            "crates/thrum-clouds/",
+            "crates/thrum-water/",
+            "crates/thrum-render/",
+            "crates/thrum-asset-gpu/",
+            "examples/water/",
+            "scripts/check_water_browser.mjs"
+          ],
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.5",
+          "statement": "Paired CPU and Metal cost records at 2560x1440 under load cover the wind-driven front walk with rain impacts quality at `Off`, `Medium` and `Ultra`, alongside sampled-texture counts against the capability record. Each tripped wire has its investigation beside it, and no timing figure decides this item. Record: paired timings and binding counts under load.",
+          "check": "rg -q 'rain-slanted-shelter' scripts/water_cost.py && python3 scripts/water_cost.py check --scene rain-slanted-shelter",
+          "reads": [
+            "crates/thrum-water/",
+            "examples/water/",
+            "scripts/water_cost.py"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP11",
+      "name": "On a moving boat, wind-driven rain wets the deck, leaves a lee behind the cabin that shifts through a turn, and splashes and rings the lake, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Riding an open-decked craft through wind-driven rain at shipped high-end game quality: Sea of Thieves' rain-swept decks and wheelhouse shelter combined with The Last of Us Part II's wet wood, caulk sheen and rain-roughened open water.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "In `thrum-rain-model`, a `MovingReceiver` transforms world drop velocity into body-local relative velocity `v_rel_local = R_body^T * (v_drop - v_body_at(q))`. Even when a boat runs downwind at the horizontal wind speed (`v_body_horiz == v_wind`), horizontal deck planks receive full vertical flux `F_horiz` and begin wetting on the first wet tick; when the boat turns beam-on or into the wind, windward cabin bulkheads wet and the cabin's dry lee shifts across the deck without rebuilding the local shelter grid. Deck wood porosity, caulk micro-relief sheen and overboard runoff into the water body's C09 `external-reservoir` account close mass to `1e-9`, and the projected wind-slanted water shadow follows pose and drop slant. Guard: CPU cases in `thrum-rain-model`, with no device.",
+          "check": "rg -q 'mod moving_receiver;' crates/thrum-rain-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-rain-model --test it -E 'test(/^moving_receiver::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-rain-model/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "Ruling 11 holds on Metal. On the moving launches in `examples/water` under a passing storm front, exposed wood deck planks darken and caulk lines gather specular sheen while the leeward deck behind the cabin stays drier and shifts when the hull turns; no rain streaks or splashes draw inside the covered cabin; and the lake around the launches receives `RainBands` rings and water splashes outside the slanted hull shadow and calms inside it. Guard: extends the existing Metal binary `floating_gpu` without adding a device-test function; only a device shades the moving launches and lake.",
+          "check": "rg -q 'moving_deck_rain_wetness' examples/water/tests/floating_gpu.rs && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --test floating_gpu",
+          "ask": "Each needs a yes. 1. Do custom launch draws and cooked entity draws read the same `MovingReceiver` slice packed in `wetness_field` with zero added sampled texture bindings? 2. Are deck impact splashes anchored in the craft's local frame so they ride with the moving deck rather than swimming backward in world space? 3. Were all open `WATERS` and `RIVERS` work packages and items left untouched, and zero new `device` test function added?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "crates/thrum-render/",
+            "examples/water/"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "On Mac Metal, riding and watching the two launches under the wind-driven rain front shows rain slanting across the boats, wetting the decks, sparing the cabin lee as it turns, and visibly hitting and ringing the lake. Record: T2 `realtime` onboard and quartering boat passages at normal viewing size through downwind run and a turn across the wind, plus T2 `fixed` stills and native-size crops of the foredeck planks and caulk, cabin bulkhead and leeward shadow, and the surrounding lake surface.",
+          "inspect": "Watch both T2 `realtime` boat takes at 1x normal speed first, then inspect the `fixed` stills and native-size crops. 1. Seen whole, do the rain in the air, the wet moving boat decks and the rain-swept lake read together as one plausible stormy boat passage at shipped high-end game quality? Say what gives it away where not. 2. Within the first few seconds under the rain shaft, do exposed deck planks visibly darken and caulk seams pick up sheen even while a boat runs downwind, fixing the dry-deck look of the draft pilot? 3. Are raindrops visibly hitting the lake around the boats as rings, splashes and roughened reflections rather than vanishing above the water? 4. Does the cabin cast a clear leeward dry/drier patch on the deck and water that shifts smoothly across the deck as the boat turns across the wind, with no rain streaks or splashes inside the cabin? 5. Do deck splashes and wetness stay locked to the moving planks with no world-space swimming or temporal ghosting?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.4",
+          "statement": "The same moving-boat rain passage runs and holds the same visual agreement in hardware Chrome WebGPU. Record: the browser verification run and matching T2 `realtime` and `fixed` boat captures from hardware Chrome.",
+          "check": "rg -q 'rain-moving-boat' scripts/check_water_browser.mjs && node scripts/check_water_browser.mjs --case rain-moving-boat",
+          "inspect": "Watch the Chrome T2 `realtime` boat passage at 1x normal speed first, then compare the `fixed` stills beside Mac Metal's. 1. Seen whole, does the Chrome boat passage read at the same shipped high-end game quality? 2. Do deck darkening, caulk sheen, turning cabin lee, deck-locked splashes and lake rain impacts agree with Metal without binding errors or swimming?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "crates/thrum-render/",
+            "examples/water/",
+            "scripts/check_water_browser.mjs"
+          ],
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.5",
+          "statement": "Paired CPU and Metal cost records at 2560x1440 under load cover the two moving launches under front rain alongside the dry-front baseline. Each tripped wire has its investigation beside it, and no timing figure decides this item. Record: paired timings under load.",
+          "check": "rg -q 'rain-moving-boat' scripts/water_cost.py && python3 scripts/water_cost.py check --scene rain-moving-boat",
+          "reads": [
+            "crates/thrum-water/",
+            "examples/water/",
+            "scripts/water_cost.py"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP12",
+      "name": "Runoff gathers down a wet slope in visible threads and swells the pool at its foot when it arrives, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Water gathering and running down a wet slope into a pool at shipped high-end game quality: Red Dead Redemption 2's rainy trail ruts and Death Stranding's hillside drainage threads feeding pools from upslope catchment.",
+      "items": [
+        {
+          "id": "WP12.1",
+          "statement": "In `thrum-rain-model`, topological elevation routing and Manning kinematic overland speed step explicit in-transit runoff depth `h_runoff >= 0` across sloped catchment cells. Excess water after pore soak and static relief advances downslope with a measurable travel lag before swelling the receiving pit hollow (where instantaneous routing swells the pit on the first excess tick), concentrates deeper `h_runoff` in high-drainage-area swales and ruts than on planar shoulders, continues feeding the pool while the slope drains after rain stops, and closes the C09 mass balance (including in-transit `sum(h_runoff * A_cell)`) to `1e-9` across merges, spills and drying. Guard: CPU cases in `thrum-rain-model`, with no device.",
+          "check": "rg -q 'mod overland_runoff;' crates/thrum-rain-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-rain-model --test it -E 'test(/^overland_runoff::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-rain-model/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP12.2",
+          "statement": "Ruling 12's overland-runoff path holds on Metal. On a sloped catchment feeding a hollow, `wet_film` reads packed runoff cover and downslope vector `(d_flow, v_runoff)` from `wetness_field` with zero extra sampled textures, gathers stronger film cover in high-drainage swales than adjacent ridges, advects downhill ripples along `d_flow` only while `h_runoff > 0`, holds bit-still when display time is paused, and settles back to static micro-relief film once `h_runoff` drains dry. Guard: extends the existing Metal binary `standing_film_gpu` without adding a device-test function; only a device runs the film pass.",
+          "check": "rg -q 'overland_runoff_film' examples/water/tests/standing_film_gpu.rs && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --test standing_film_gpu",
+          "ask": "Each needs a yes. 1. Does the receiving pool's water level swell from the arriving bottom-of-slope overland flux rather than an uncoupled visual timer? 2. Is downhill ripple advection gated strictly by committed in-transit `h_runoff > 0` and frozen when display time is held? 3. Were zero sampled texture bindings and zero new `device` test functions added?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "examples/water/"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.3",
+          "statement": "On Mac Metal, walking down a wet slope in rain shows soil darkening first, gleaming runoff threads gathering down ruts and swales, and the pool at the foot swelling as the flow arrives and continuing to take water briefly after the shower eases. Record: a T2 `realtime` walk at normal viewing size following runoff from upslope down into the receiving pool across onset, peak flow and post-shower drainage, plus T2 `fixed` stills and native-size crops of a swale thread, an adjacent ridge shoulder and the pool's inflow margin.",
+          "inspect": "Watch the T2 `realtime` slope walk at 1x normal speed first, then inspect the `fixed` stills and native-size crops. 1. Seen whole as a player follows the slope down into the pool, do the soaking soil, flowing threads and filling pool read as real hillside runoff at the quality of Red Dead Redemption 2 and Death Stranding? Say what gives it away where not. 2. Does runoff gather visibly into natural ruts, joints and swales rather than looking like a uniform scrolling texture across flat ground? 3. Does flow run strictly downhill along the bed gradient and meet the pool's waterline cleanly without floating or z-fighting? 4. Does the pool at the bottom swell noticeably as the runoff front arrives and continue receiving dwindling threads for a few moments after open-air rain stops, before the threads thin out upslope-first?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.4",
+          "statement": "The same slope-runoff walk runs and holds the same visual agreement in hardware Chrome WebGPU. Record: the browser verification run and matching T2 `realtime` and `fixed` slope captures from hardware Chrome.",
+          "check": "rg -q 'rain-overland-runoff' scripts/check_water_browser.mjs && node scripts/check_water_browser.mjs --case rain-overland-runoff",
+          "inspect": "Watch the Chrome T2 `realtime` slope walk at 1x normal speed first, then compare the `fixed` stills beside Mac Metal's. 1. Seen whole, does the Chrome runoff walk read at the same shipped high-end game quality? 2. Do swale concentration, downhill flow motion, arrival swelling at the pool and post-shower tail-off agree with Metal?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "examples/water/",
+            "scripts/check_water_browser.mjs"
+          ],
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.5",
+          "statement": "Paired CPU fill/routing and Metal film cost records at 2560x1440 under load cover active overland runoff beside static puddles. Each tripped wire has its investigation beside it, and no timing figure decides this item. Record: paired timings under load.",
+          "check": "rg -q 'rain-overland-runoff' scripts/water_cost.py && python3 scripts/water_cost.py check --scene rain-overland-runoff",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "examples/water/",
+            "scripts/water_cost.py"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP13",
+      "name": "Trees and eaves hold rain and keep dripping onto ground and pools after the shower passes, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "A tree canopy and roof eave holding rain and dripping after a shower passes, at shipped high-end game quality: The Last of Us Part II's Seattle foliage and eave drip-lines over dark ground and quiet pools.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "In `thrum-rain-model`, intercepting tree-crown and roof-eave shelter columns with `C_max > 0` store intercepted slanted rain `(1 - share)` in reservoir `C in [0, C_max]`, overflow at saturation, drain at `q_drip = (C / tau_drip) * (C / C_max)^p` while evaporating at `drying`, and deliver `q_drip` as sub-canopy precipitation to the ground and hollows beneath `y_underside`. After open-air rain stops, `q_drip` stays positive and decays monotonically to zero as `C` empties, keeping the sub-canopy drip zone and eave drip-line wetter than adjacent dry shelter and longer-wet than open ground. Exact C09 mass balance `incident == throughfall + delta_C + dripped + canopy_dried` closes to `1e-9` across pause, retry and save/replay, and `C_max == 0` reproduces baseline shelter bit-for-bit. Guard: CPU cases in `thrum-rain-model`, with no device.",
+          "check": "rg -q 'mod canopy_drip;' crates/thrum-rain-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-rain-model --test it -E 'test(/^canopy_drip::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-rain-model/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP13.2",
+          "statement": "Ruling 12's canopy-drip path holds on Metal. Two seconds after open-air rain stops (`F_horiz == 0`, open-air streaks absent and open-water `RainBands` decayed to rest), ground and a pool beneath a loaded tree crown and roof eave continue receiving committed `q_drip`: falling sub-canopy drip glints, ground impact splashes and sparse drip rings on the pool below remain active, and all three stop once `C` drains dry. Guard: extends existing Metal binaries `wetness_gpu` and `rain_bands_gpu` without adding a device-test function; only a device runs the drip and band passes.",
+          "check": "rg -q 'canopy_drip_after_shower' crates/thrum-water/tests/wetness_gpu.rs && rg -q 'canopy_drip_rings' examples/water/tests/rain_bands_gpu.rs && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p thrum-water --test wetness_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_bands_gpu",
+          "ask": "Each needs a yes. 1. Do falling drip glints, ground splashes and pool drip rings all read the same committed `q_drip` history from `thrum-rain-model`, keeping `PARTICLES` WP1 untouched on its hold? 2. Were static cooked crown and roof triangles used without editing `VEGETATION` WP5 or `COOKED-DRAW` WP6? 3. Were zero sampled texture bindings and zero new `device` test functions added?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "examples/water/"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.3",
+          "statement": "On Mac Metal, as a passing shower clears from the sky, open-air streaks cease while a tree crown and a roof eave keep dripping onto soil, paving and a quiet pool below, raising sparse rings and holding a dark damp drip-zone until the canopy drains. Record: a T2 `realtime` walk at normal viewing size across shower end and post-shower dripping past the tree and eave pool, plus T2 `fixed` stills and native-size crops of falling crown drips, pool drip rings and the eave drip-line as surrounding open paving begins to dry.",
+          "inspect": "Watch the T2 `realtime` post-shower walk at 1x normal speed first, then inspect the `fixed` stills and native-size crops. 1. Seen whole as the shower passes, does the lingering dripping from the tree and eave over quieting pools read as a believable clearing shower at the level of The Last of Us Part II? Say what gives it away where not. 2. Do open-air rain streaks and open-lake rings clear out while individual drops keep detaching from the tree crown's underside and roof eave, accelerating downward to the ground and water below? 3. Does each drip landing on a pool or ground patch line up with sparse capillary rings or tiny surface splashes beneath the canopy footprint rather than across open sky? 4. Does the drip-zone beneath the crown and along the eave stay noticeably darker and gleaming longer as open ground nearby loses its sheen, then taper smoothly to still as the reservoir empties?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.4",
+          "statement": "The same post-shower canopy and eave drip walk runs and holds the same visual agreement in hardware Chrome WebGPU. Record: the browser verification run and matching T2 `realtime` and `fixed` post-shower captures from hardware Chrome.",
+          "check": "rg -q 'rain-canopy-drip' scripts/check_water_browser.mjs && node scripts/check_water_browser.mjs --case rain-canopy-drip",
+          "inspect": "Watch the Chrome T2 `realtime` post-shower walk at 1x normal speed first, then compare the `fixed` stills beside Mac Metal's. 1. Seen whole, does the Chrome clearing-shower drip sequence read at the same shipped high-end game quality? 2. Do open-air cessation, lingering falling crown/eave drips, sparse pool rings and persistent drip-zone wetness agree with Metal?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "examples/water/",
+            "scripts/check_water_browser.mjs"
+          ],
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.5",
+          "statement": "Paired CPU and Metal cost records at 2560x1440 under load cover active shower and post-shower canopy dripping across `Off`, `Medium` and `Ultra` impact quality. Each tripped wire has its investigation beside it, and no timing figure decides this item. Record: paired timings under load.",
+          "check": "rg -q 'rain-canopy-drip' scripts/water_cost.py && python3 scripts/water_cost.py check --scene rain-canopy-drip",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "examples/water/",
+            "scripts/water_cost.py"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP14",
+      "name": "Wet footfalls trail behind a walker on stone, wood and soil and change as the surface wets or dries, on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Wet footfalls trailing behind a walker across stone, wood and soil at shipped high-end game quality: The Last of Us Part II's wet boot prints fading step by step onto shelter and Red Dead Redemption 2's wet trail impressions evolving as rain wets or dries the ground.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "In `thrum-rain-model`, left and right walker sole stores `w_sole` charge on stepping in a puddle, runoff or wet ground, deposit monotonically decreasing moisture over successive dry paces, record film squeegee displacement on already-filmed ground and shallow tread micro-relief on soft soil, and deduplicate by C09 contact `event_id` across pause, retry and save/replay. Each active `FootfallRecord` advances its local `Store` under the receiving `GroundClass`'s own `step_store`: fresh rain raises ambient ground moisture to match the print and refills squeegee film so tracks wash out smoothly without a timer pop, drying removes a print's specular sheen before its dark porous mark, moving-receiver prints stay locked to deck-local coordinates as a craft translates and yaws, and low-contrast prints retire inside the bounded ring. Guard: CPU cases in `thrum-rain-model`, with no device.",
+          "check": "rg -q 'mod wet_footfalls;' crates/thrum-rain-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-rain-model --test it -E 'test(/^wet_footfalls::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-rain-model/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP14.2",
+          "statement": "Ruling 13 holds on Metal. Reading tile-binned `FootfallRecord`s from `wetness_field` with zero added sampled texture bindings darkens and lowers roughness along left/right prints on dry stone and wood in decreasing pace order, displaces thin film in `wet_film` on filmed paving, shades soft-soil tread relief on earth, converges to ambient pixel values when rain saturates the surface, and dries sheen-first and darkness-last. Guard: extends existing Metal binaries `wet_look_gpu` and `standing_film_gpu` without adding a device-test function; only a device shades the forward surface and film.",
+          "check": "rg -q 'wet_footfall_trail' examples/water/tests/wet_look_gpu.rs && rg -q 'wet_footfall_squeegee' examples/water/tests/standing_film_gpu.rs && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --test wet_look_gpu && THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p water-scene --test standing_film_gpu",
+          "ask": "Each needs a yes. 1. Do each footfall's `Store` and the ambient surface around it advance under the same `step_store` law so rain wash-out and sheen-first drying emerge without separate ad-hoc timers? 2. Are footfalls packed and tile-binned inside `wetness_field` with zero added sampled texture bindings and bounded per-fragment reads? 3. Were zero new `device` test functions added, and is `E1.rain` in `docs/design/maturity.json` updated in place by the five rules?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "crates/thrum-render/",
+            "crates/thrum-asset-gpu/",
+            "examples/water/",
+            "docs/design/maturity.json"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.3",
+          "statement": "On Mac Metal, stepping through a puddle or wet soil onto drier stone, wood and earth and looking back shows alternating left/right wet footfalls that fade pace by pace, displace sheen on already-wet slabs, wash out smoothly when rain wets the surface, and dry sheen-first and darkness-last. Record: T2 `realtime` look-back walks at normal viewing size across puddle-to-shelter stone/wood, damp soft soil, onset of rain over an existing dry-shelter trail and accelerated drying of a fresh trail, plus T2 `fixed` stills and native-size crops of prints at three pace distances and four wetting/drying stages.",
+          "inspect": "Watch the T2 `realtime` look-back walks at 1x normal speed first, then inspect the `fixed` stills and native-size crops. 1. Seen whole when looking back along the walked path, do the wet footfalls and their evolution as the ground wets and dries read as natural footsteps at the level of The Last of Us Part II and Red Dead Redemption 2? Say what gives it away where not. 2. After stepping through water onto drier stone or wood, are left and right prints oriented with stride yaw, sharpest and glossiest on the first paces out of the pool, and progressively fainter over subsequent dry steps without popping off? 3. On already-wet filmed paving and soft damp earth, do footsteps read through subtle film displacement and shallow tread glint rather than dark paint stamped on already-saturated ground, while stepping in a puddle still raises `WP8`'s depth-speed water rings? 4. As rain wets a surface holding wet prints, does surrounding ground darken and film up to meet the prints until they blend seamlessly away? 5. As a surface dries, do prints lose their thin specular sheen first and linger as soft dark porous marks before lifting?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.4",
+          "statement": "The same wet-footfall look-back walks run and hold the same visual agreement in hardware Chrome WebGPU. Record: the browser verification run and matching T2 `realtime` and `fixed` footfall captures from hardware Chrome.",
+          "check": "rg -q 'rain-wet-footfalls' scripts/check_water_browser.mjs && node scripts/check_water_browser.mjs --case rain-wet-footfalls",
+          "inspect": "Watch the Chrome T2 `realtime` look-back walks at 1x normal speed first, then compare the `fixed` stills beside Mac Metal's. 1. Seen whole, do the Chrome wet footfalls and their wetting/drying transitions read at the same shipped high-end game quality? 2. Do step-by-step sole depletion, soft-soil/film response, rain wash-out and sheen-first drying agree with Metal?",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "crates/thrum-render/",
+            "crates/thrum-asset-gpu/",
+            "examples/water/",
+            "scripts/check_water_browser.mjs"
+          ],
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.5",
+          "statement": "Paired CPU and Metal cost records at 2560x1440 under load cover an active trail filling the footfall ring in view beside the trackless baseline. Each tripped wire has its investigation beside it, and no timing figure decides this item. Record: paired timings under load.",
+          "check": "rg -q 'rain-wet-footfalls' scripts/water_cost.py && python3 scripts/water_cost.py check --scene rain-wet-footfalls",
+          "reads": [
+            "crates/thrum-rain-model/",
+            "crates/thrum-water/",
+            "examples/water/",
+            "scripts/water_cost.py"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

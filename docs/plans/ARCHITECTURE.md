@@ -45,7 +45,7 @@ still consume WP10. Their own schedules are unchanged.
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3; T2-CAPTURE WP6 for WP6 |
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close the original slice, WP41 before surveyed registration and WP49 for River Bend, WATERS WP51, ATMOSPHERE WP24 after WP27–28 and CLOUDS WP51 for WP19, after [round one](ARCHITECTURE.md#river-bend-priority) |
-| 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close |
+| 19 | PUDDLES | Wind-driven rain slants past shelter, splashes, darkens ground and moving boat decks, runs down slopes into rippling puddles, drips from trees and eaves after a shower, and leaves wet footfalls that change as surfaces wet or dry | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close the first slice; ENVIRONMENT WP2 for connected weather in WP10; WATERS WP36 and GAME-SDK-3D WP9 for WP15 |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; 2D rigid bodies fall, collide, stack and rest | NPC WP13 for WP8’s bank replay |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser | |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth |
@@ -143,7 +143,7 @@ track 1 lays. They are finished here, not in Broadsides; [the reasons](#where-se
 Track 2 adds two foundation modules, `EFFECT-GRAPH` and, for water's mirrored scenery, `SCENE-VIEWS`
 ([design](SCENE-VIEWS/DESIGN.md)), and asks track 1 for three things it was already going to build. `SEA`, `WATERS` and `CLOUDS` are planned and start under their plans' assumptions on the owner's words of 13
 November ([SEA](SEA/PLAN.md#open-for-the-human), [WATERS](WATERS/PLAN.md#open-for-the-human),
-[CLOUDS](CLOUDS/PLAN.md#open-for-the-human)); `RIVERS` and `PUDDLES` are planned too ([RIVERS](RIVERS/PLAN.md#open-for-the-human), [PUDDLES](PUDDLES/PLAN.md#open-for-the-human)).
+[CLOUDS](CLOUDS/PLAN.md#open-for-the-human)); `RIVERS` and `PUDDLES` are planned too ([RIVERS](RIVERS/PLAN.md#open-for-the-human), [PUDDLES](PUDDLES/PLAN.md#open-for-the-user)).
 
 **Track 3, 2D and online play.** Five modules provide reusable simulation, sprite rendering, interface,
 transport and sessions. They build beside V1. [Track 3](#track-3-2d-and-online-play) records their interfaces
@@ -172,7 +172,7 @@ and the boundary with the external swarm-survival game.
 | `WATERS` | track 2 | The water map and its one sampling function, gains, the shore transform and the breaker section, the f64 surface model, the interaction, foam and caustic references and the light factor at a camera (`thrum-water-model`); the map on the GPU, the surface from both sides and its frame contract, optics and the gather, the mirror lookup, the view from under water, the caustic field and its Sun-path factor, shafts, interaction waves, foam stocks, the body-query ring (`thrum-water`); the water example scene (`examples/water`) | [Design](WATERS/DESIGN.md) |
 | `SCENE-VIEWS` | track 2 | Secondary views of the scene: slots and requests, a view's record, its pass and fragment entry, its targets, and which contributions draw in it; a view's culling, Sun cascades, cluster table and aerial volume, built in their owners' files by [ruling](#seam-rulings-for-scene-views); the mirror example (`examples/mirror`) | [Design](SCENE-VIEWS/DESIGN.md) |
 | `RIVERS` | track 2 | The flow solver, its brink rule and energy account, and the river file's writer (`thrum-river-model`); a river's flow samples and gauge, brink ends, fall records and the sheet's reference, the plunge's births and impulses, the flow bands and their gains, as files of its own and [ruled changes](#seam-rulings-for-rivers) in `thrum-water-model`, `thrum-water` and `thrum-sea`; the river selection and its ground in `examples/water` | [Design](RIVERS/DESIGN.md) |
-| `PUDDLES` | track 2 | The tree of hollows, the fill step and its account, the canopy grid and exposure, the ground's stores and the wetness function, the ring response, and the rain state a game keeps (`thrum-rain-model`); the hollows kind in the map, the rain bands, the fine interaction level, the film over standing rain water and the wetness provider, as files of its own and [ruled changes](#seam-rulings-for-puddles) in `thrum-water-model`, `thrum-water`, `thrum-sea` and the forward shader; the rain selection and its ground in `examples/water` and `examples/v1-game` | [Design](PUDDLES/DESIGN.md) |
+| `PUDDLES` | track 2 | The tree of hollows, the fill step, kinematic overland slope routing (`WP12`) and its account, the 2.5D slanted shelter grid, conserving canopy and eave interception reservoirs (`WP13`) and exposure, the ground's uniform and spatial tile stores (`WP10`), moving-receiver local deck slices (`WP11`), walker sole moisture and evolving wet footfalls (`WP14`), the wetness function, the ring response, and the rain state a game keeps (`thrum-rain-model`); the hollows kind in the map, spatial/slanted rain bands, the fine interaction level, the film over standing rain water and overland runoff, stateless sheltered streaks, surface drop splashes and falling canopy drips, and the single-`wetness_field` wetness provider, as files of its own and [ruled changes](#seam-rulings-for-puddles) in `thrum-water-model`, `thrum-water`, `thrum-sea`, `thrum-cloud-model`, `thrum-clouds` and the forward shader; the rain selection, yard, sloped runoff reach, canopy trees, moving launches and walker footfalls in `examples/water` and `examples/v1-game` | [Design](PUDDLES/DESIGN.md) |
 | `CLOUDS` | track 2 | The weather field, its state's step and the f64 references (`thrum-cloud-model`): every condensate from the cloud tops to mist, fog and low cloud on the ground, and how much haze the air holds; the weather map, cloud density and noise, the Sun-path optical-depth product in its cloud and ground bands, the cloud layer and its history, the sky overlay, placed-volume sampling, the medium coefficients it writes for the view volume (`thrum-clouds`); the cloud selection in `examples/v1-game` and `examples/water` | [Design](CLOUDS/DESIGN.md); [Module brief](CLOUDS/BRIEF.md) |
 
 State that no module above owns stays where it is: committed world state and the tick page in `thrum-core`
@@ -336,8 +336,8 @@ interface by itself: a builder writes a proposal in its module's log and a plann
 | **River**: everything one steady solve of the map's bed writes, as a stored file with a key: one chart for each reach, each holding one or more flow samples (level, current, loss and flow gains) and the gauge level of each; brink ends where the ground drops away; and a fall record for each fall. A chart's loss is the power that breaks the surface, in watts a square metre. A game declares a river's rectangle, sources, bodies and flow samples; a build step or a native game's preparation solves it, and a page only loads it. A surveyed reach can instead supply one prepared sample directly through the same map registration, with a public flow diagnostic | `RIVERS:WP1` (one sample), `RIVERS:WP2` (falls), `RIVERS:WP3` (samples and gains), `RIVERS:WP16` (surveyed reach) → games, and `WATERS`' map through [rulings 1 to 3](#seam-rulings-for-rivers) | [RIVERS](RIVERS/DESIGN.md#what-a-solve-writes) |
 | **Fall record**: along a fall's lip, for each flow sample, the water's path with the time it takes, its discharge for each metre of lip and its launch speed; the reach above and the body below; stable IDs for its segments; and so the fall's power, which a later mist may read | `RIVERS:WP2` → `WATERS`' pass (the sheet, by ruling 7), games | [RIVERS](RIVERS/DESIGN.md#the-falls-sheet) |
 | **Impulse records**: a place, a vertical impulse, a radius, a tick and a stable ID, which raise interaction waves on any water; refused over capacity in ID order and counted. A footfall in a puddle is one; a raindrop is not, since rain's rings are [wave layers](PUDDLES/DESIGN.md#rain-rings) | games, `RIVERS` (a fall's plunge) → `WATERS` | [WATERS](WATERS/DESIGN.md#interaction-waves) |
-| **Rain record**: the rain's flux and the drying rate, in kilograms a square metre a second, uniform over a scene and held over a tick, which a game sets in its tick page, and the flux of each tick of the last second, which the rain state keeps and the rain bands read; with it a game's shelters, each a set of triangles with the share of rain it lets through, as prepared content, up to two in a column. `CLOUDS` may set the record once it has rain | games → `PUDDLES`, and through it `WATERS`' rain bands | C09, [PUDDLES](PUDDLES/DESIGN.md#rain-and-what-it-reaches) |
-| **Ground wetness**: the pores' fill and the surface water with its cover at a world point, one function in f64 and in WGSL of prepared fields (exposure, slope, relief) and the rain state a game steps, reading no camera. A forward surface reads it before it is lit, composed as the cloud factor is; with no provider a scene compiles the shader text and draws the bytes it does today | `PUDDLES:WP2` (the function), `PUDDLES:WP5` (the provider) → the scene's shader and the cooked material, `WATERS`' film, games | C09, [PUDDLES](PUDDLES/DESIGN.md#wet-ground), [ruling 5](#seam-rulings-for-puddles) |
+| **Rain record**: the rain's flux and the drying rate, in kilograms a square metre a second, held over a tick (uniform over a scene or sampled spatially with 3D drop velocity `v_drop` and typed C09 validity from `CLOUDS`'s `FrontFrame` under [ruling 9](#seam-rulings-for-puddles)), and the flux and sub-canopy drip history of the last second, which the rain state keeps and the rain bands, streaks, splashes and drips read; with it a game's static and moving-receiver shelters, rasterised up to two 2.5D intervals in a column with optional conserving crown/eave interception reservoirs (`WP13`) | games, `CLOUDS` (`FrontFrame` from `PUDDLES:WP10`) → `PUDDLES`, and through it `WATERS`' rain bands | C09, [PUDDLES](PUDDLES/DESIGN.md#rain-and-what-it-reaches), [rulings 9 to 12](#seam-rulings-for-puddles) |
+| **Ground wetness**: the pores' fill and the surface water with its cover (plus overland flow vector and footfall modulation when enabled) at a world or moving-receiver point, one function in f64 and in WGSL of prepared fields (2.5D slanted exposure, slope, relief, drainage area) and the rain state a game steps (uniform stores, spatial tiles, moving-receiver slices and tile-binned wet footfalls packed into the single `wetness_field` data texture), reading no camera. A forward surface reads it before it is lit, composed as the cloud factor is, with zero added sampled texture bindings across `WP10` to `WP14`; with no provider a scene compiles the shader text and draws the bytes it does today | `PUDDLES:WP2` (the function), `PUDDLES:WP5` (the provider), `PUDDLES:WP10`–`WP14` (slanted shelter, moving receivers, overland runoff, canopy drips, wet footfalls) → the scene's shader and the cooked material, `WATERS`' film, games | C09, [PUDDLES](PUDDLES/DESIGN.md#wet-ground), [rulings 5 and 10 to 13](#seam-rulings-for-puddles) |
 | **Quality knobs**: each cadence and step budget is a runtime value with a declared history invalidation. None changes a physical profile or what a query returns. From `ATMOSPHERE:WP12` a knob may hold one value with the governor off and another at the governor's first tier; a knob that declares no such value is as `APPLE-PRESENTATION:WP7` built it | `WATERS`, `CLOUDS`, `ATMOSPHERE` → the governor in `APPLE-PRESENTATION:WP7` | C04, port decision, [WATERS](WATERS/DESIGN.md#capabilities-recipes-limits-and-knobs), [APPLE-PRESENTATION](APPLE-PRESENTATION/DESIGN.md#the-governors-knobs-and-state-wp7) |
 | **Output scale**: on the Mac a generation's output extent is the window's backing extent times an output scale, one of 100, 85, 75, 67 and 50%, and the display's layer scales the drawable to the window. It is 100% except at full screen on a display faster than 60 Hz, where a 3D scene resolves the capability registry's value for the device, and a launch setting forces any step. The frame record and the display record a game reads name the backing extent, the output scale, the output extent and whether a setting forced it. Engine capture's frames have the output extent. A 2D scene, the iPhone shell and Chrome always resolve 100% | `APPLE-PRESENTATION:WP18` (the value for this Mac from its WP17) → games, `SHOWCASE`, `T2-CAPTURE`'s tap, `PLATFORM-RUNTIME-MAC`'s render actor | [APPLE-PRESENTATION](APPLE-PRESENTATION/DESIGN.md#the-output-scale-wp18), [the hardware-native decision](../design/decisions/HARDWARE-NATIVE-ENGINE.md) |
 | Typed controls, parameter files, the scene shell on Mac and web | `CREATOR` → `SHOWCASE`, demo scenes for `WATERS` and `CLOUDS` | C11, [G6 decision](../design/decisions/G6-CREATOR-EXPERIENCE.md), [CREATOR](CREATOR/DESIGN.md) |
@@ -840,10 +840,49 @@ gives the reasons.
    from the surface point's own height and refuses a sample that lies below it. Rain water in no band
    with a view takes the screen's reflection, as `WATERS`' third level does. `WATERS`' rule for its own
    bodies, its items and its tests are unchanged.
+9. **Spatial weather and unified sheltered streaks** (`PUDDLES` WP10; `thrum-cloud-model`, `thrum-clouds`
+   and `thrum-water`). `FrontFrame` exposes spatial surface/point horizontal precipitation flux `F_horiz`,
+   3D drop velocity `v_drop` and typed C09 domain/validity status (`Valid`, `Outside`, `Unavailable`,
+   `Stale`, `Unsupported`), never silently turning a missing source into dry calm air. When `PUDDLES`
+   shelter and impacts run in a front scene, one open-air streak pass draws slanted rain and cuts off under
+   2.5D world and moving-receiver shelters without duplicating `CLOUDS`'s unsheltered `shower` streaks inside
+   roofs or boat cabins. `CLOUDS`'s approved design and open items are unchanged.
+10. **Single-texture packing, spatial rain bands and stateless splashes** (`PUDDLES` WP10; `thrum-water`,
+    `thrum-render`, `thrum-asset-gpu`). To stay inside Chrome WebGPU's 16-sampled-textures-per-stage ceiling,
+    2.5D shelter intervals, spatial wetness tiles, overland runoff vectors, moving-receiver transforms/slices
+    and tile-binned wet footfalls all pack into addressed rows of the existing `RGBA32Float` `wetness_field`
+    data texture (`textureLoad`), adding zero new sampled texture bindings to the forward shader or `wet_film`.
+    `RainBands` accepts spatial and slanted-shelter gain (recording prescribed-lake and sea receipts in C09's
+    `external-reservoir` account), and a stateless `after_opaque` pass draws world- or receiver-anchored
+    surface drop splashes and falling drips lit by `ATMOSPHERE` and thinned by a quality knob (`Off` to
+    `Ultra`) without `PARTICLES` WP1.
+11. **Moving rigid receivers and boat decks** (`PUDDLES` WP11; `thrum-rain-model`, `thrum-water`,
+    `thrum-render` and `examples/water`). A moving rigid craft steps a body-local 2.5D shelter grid and
+    deck wetness slice on the world tick using relative drop velocity `v_rel = v_drop - v_body_at(q)`, shades
+    both custom craft draws (`examples/water`'s launches) and cooked entity draws from `wetness_field`, anchors
+    deck splashes in body-local space, and projects a wind-slanted rain shadow onto the water body's
+    `RainBands` and splashes beneath it. All open `WATERS` and `RIVERS` work packages and items stay untouched.
+12. **Kinematic overland slope runoff and canopy/eave post-shower drips** (`PUDDLES` WP12 and WP13;
+    `thrum-rain-model` and `thrum-water`). `Tree` and `RainState` gain optional topological downslope routing
+    with finite Manning travel speed (`h_runoff >= 0`) driving advected drainage-concentrated `wet_film`
+    threads into receiving hollows on arrival (`WP12`), and optional conserving crown/eave interception
+    reservoirs `C(x, z)` that continue delivering sub-canopy `q_drip`, falling drip glints, splashes and pool
+    rings after open-air rain ends (`WP13`). Static cooked crown and roof triangles are read without touching
+    `VEGETATION` WP5 or `COOKED-DRAW` WP6.
+13. **Walker sole moisture and evolving wet footfalls** (`PUDDLES` WP14; `thrum-rain-model`, `thrum-water`,
+    `thrum-render`, `thrum-asset-gpu` and `examples/water`). `thrum-rain-model` steps left/right walker sole
+    moisture and a bounded world- or moving-receiver-anchored ring of `FootfallRecord`s under the receiving
+    `GroundClass`'s own `step_store` (depleting by pace, displacing thin film, impressing soft soil, washing
+    out under fresh rain and drying sheen-first, darkness-last), read from tile-binned rows of `wetness_field`
+    in `wet_material` and `wet_film`.
 
-Once built, rulings 1 to 4 and 8 belong to `WATERS`, ruling 5 to the owners of the files it is in (`ATMOSPHERE` for
-the scene's composed shader, `COOKED-DRAW` for the cooked material) and ruling 6 to each game's owner: later
-work there keeps their tests passing. The files `PUDDLES` adds stay its own.
+Once built, rulings 1 to 4, 8 and 10 to 13 belong to `WATERS`, ruling 5 to the owners of the files it is in
+(`ATMOSPHERE` for the scene's composed shader, `COOKED-DRAW` for the cooked material), ruling 6 to each game's
+owner and ruling 9 to `CLOUDS`: later work there keeps their tests passing. The files `PUDDLES` adds stay its
+own. Every work package from `PUDDLES` WP10 to WP15 is built by the owner's visual battery Codex session, not
+by orchestrate's builders, and held by the lead for that session ([decision 101](#owner-decisions)): `WP10`
+lands first, `WP11`, `WP12`, `WP13` and `WP14` depend only on `WP10` and can proceed independently, and `WP15`
+waits as a heading on `WP10`–`WP14`, `WATERS:WP36` and `GAME-SDK-3D:WP9`.
 
 ### Seam rulings for SCENE-VIEWS
 
@@ -2090,7 +2129,8 @@ run, under the sheen and foam `WATERS` draws there as [its film](WATERS/DESIGN.m
 and the same on the island and in the V1 valley behind a selection, in Chrome too. Its planner settled the
 planning notes' open mechanisms, the first of them how puddles merge and part, and
 [eight rulings](#seam-rulings-for-puddles) say what that asks of `WATERS`, the forward shader and the two
-games. Rain seen falling is not planned and is [the owner's](#owner-decisions).
+games. Rain seen falling was left out of the November slice and added on 22 December 2026 in `PUDDLES` WP10
+to WP15 under rulings 9 to 13 ([decisions 27 to 29 and 101 to 103](#owner-decisions)).
 
 <a id="track-3-the-swarm-survival-game-after-v1"></a>
 
@@ -4471,7 +4511,7 @@ Waiting, each with the module that will own it:
 
 | Piece | Owner when it is planned |
 |---|---|
-| Rain falling in the air and its splashes | `PUDDLES`, as a kind and births on `PARTICLES`, with a seam to `CLOUDS` ([decision 27](#owner-decisions)) |
+| Rain falling in the air and its splashes | Planned in `PUDDLES` `WP10` to `WP13` as stateless sheltered streaks, surface splashes and post-shower canopy drips thinned by a quality knob, keeping `PARTICLES` WP1 on hold ([decisions 27 and 102](#owner-decisions)) |
 | The spray at a waterfall's foot moved onto `PARTICLES`, and mist drifting off a fall | `RIVERS` for the foot; the mist is the weather's ([decision 24](#owner-decisions)) |
 | Dust, sparks and tyre or skid spray | The racer's plan, on `PARTICLES` |
 | Reeds parted by a hull, as an airboat does | `VEGETATION`, reading water's body records |
@@ -5588,17 +5628,25 @@ For `RIVERS`, each recorded as an assumption in [its plan](RIVERS/PLAN.md#open-f
 26. **Rivers behind a selection.** The island shows the solved rivers only when the selection is on, until
     `WATERS` closes, so `WATERS`' reviews see the island they were written for.
 
-For `PUDDLES`, each recorded as an assumption in [its plan](PUDDLES/PLAN.md#open-for-the-human):
+For `PUDDLES`, each recorded as an assumption in [its plan](PUDDLES/PLAN.md#open-for-the-user):
 
-27. **No rain in the air.** Rain is seen by what it does to the ground and the water: no streaks, splashes,
-    drops on the lens or sound. Those need an owner for particles and a seam with the weather, which `CLOUDS`
-    does not plan. The owner can ask for it; the rain record and the exposure field hold what it would read.
-    From 12 December 2026 particles have an owner, `PARTICLES`, so rain in the air would be a kind and a
-    source of births planned in `PUDDLES` on that module. It is still not planned.
-28. **Rain and drying are the game's two rates**, uniform over a scene, falling straight, and tied to neither
-    the clouds nor the Sun.
-29. **Puddles only where a game marks ground for them.** Elsewhere ground wets and shines and holds no puddle.
-    Rain feeds no lake or river, and wet ground keeps no tracks.
+27. **Rain in the air, splashes and canopy drips: commissioned by the owner on 22 December 2026.** It first
+    left out streaks, splashes, drops on the lens and sound. On 22 December 2026 ("And yes plan the rain work",
+    for the visual battery Codex session), `PUDDLES` `WP10` to `WP13` plan unified wind-slanted sheltered
+    streaks, surface drop splashes and post-shower canopy and eave drips through stateless schedules thinned
+    by a quality knob (`Off` to `Ultra`), keeping `PARTICLES` WP1 on its creative hold ([decision 102](#owner-decisions)).
+    Drops on the camera lens and rain sound stay out of `PUDDLES`.
+28. **Connected wind-driven weather: overturned in part on 22 December 2026.** Rain is no longer restricted
+    to one uniform vertical rate: `PUDDLES` `WP10` and `WP11` link spatial precipitation flux and 3D drop
+    velocity from `CLOUDS`'s convective `FrontFrame` (alongside authored rain) to 2.5D wind-slanted world and
+    moving-boat shelter and spatial ground tiles. Drying remains one game- or weather-set rate outside canopy
+    and eave drip zones.
+29. **Puddles, overland runoff and wet footfalls: overturned in part on 22 December 2026.** Puddles still stand
+    only where a game marks ground with a hollows body, and rain still does not raise the water stage of
+    prescribed lakes or rivers (whose rain, overland outflow and overboard deck runoff record receipts in C09's
+    `external-reservoir` account; [decision 103](#owner-decisions)). Within marked and wet ground, `PUDDLES`
+    `WP12` adds visible overland slope runoff feeding pools with travel lag, and `WP14` adds evolving wet
+    footfalls on stone, wood, soil and boat decks; deep mud deformation and vehicle tyre ruts stay out.
 30. **Rain behind a selection in the V1 valley**, off by default, so the exit scene is unchanged.
 
 For [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), each recorded as an assumption in
@@ -5893,6 +5941,30 @@ For [track 15](#track-15-creative-development-and-first-class-3d-physics), each 
      `GAME-SDK`'s queue, the owner answered on 22 December 2026: "Second module". Built in
      [`GAME-SDK-3D`](GAME-SDK-3D/DESIGN.md) (`WP1` to `WP27`, row 61) alongside `GAME-SDK` under
      [ruling 9](#seam-rulings-for-track-15), with the V1 game still first.
+101. **Connected rain work packages built by the visual battery Codex session: decided.** On 22 December 2026
+     the owner commissioned connected weather for the visual test battery ("the visual test session on Codex
+     ... [is] designing a visual battery of tests that it needs to develop to test the engine. If it finds any
+     missing features it will ask you to plan them ... and then it should work as the builder its self. ... And
+     yes plan the rain work."). Planned in [`PUDDLES`](PUDDLES/DESIGN.md) as `PUDDLES:WP10` to `PUDDLES:WP14`
+     (with full items; `WP11` to `WP14` proceed independently once `WP10` lands) plus heading `PUDDLES:WP15`
+     (waiting on `WATERS:WP36` and `GAME-SDK-3D:WP9`). All six IDs (`PUDDLES:WP10`, `PUDDLES:WP11`,
+     `PUDDLES:WP12`, `PUDDLES:WP13`, `PUDDLES:WP14`, `PUDDLES:WP15`) are built by the owner's visual battery
+     Codex session, not by orchestrate's builders, and held by the lead for that session.
+102. **`PARTICLES` WP1 creative hold stands for rain streaks, splashes and drips.** Open-air rain streaks,
+     surface drop splashes and falling post-shower canopy/eave drips in `PUDDLES` `WP10` to `WP13` run on
+     deterministic world- and moving-receiver-anchored stateless hash schedules thinned by a quality knob
+     (`Off` to `Ultra`), requiring nothing from `PARTICLES`. Only if the owner later wants persistent
+     wind-drifted collision mist or multi-bounce splash spray on `PARTICLES` would lifting the creative hold
+     on `PARTICLES` WP1 be requested.
+103. **No shared contract change (C02, C08, C09) for connected rain; finite lake and river stage rise stays a
+     separate owner call.** True-patch vector flux, 2.5D slanted world and moving-receiver shelter, overland
+     kinematic routing (`h_runoff`), conserving canopy interception (`C`) and `step_store`-driven wet footfalls
+     fit C02, C04, C05, C07, C08, C09 and C10 as written, recording rain, overland outflow and overboard deck
+     runoff onto prescribed lakes, rivers and the sea in C09's `external-reservoir` ledger while leaving open
+     `WATERS` and `RIVERS` items untouched. If the owner later overturns decision 29 so rainfall and catchment
+     runoff raise finite lake stage and swell downstream rivers, C09 would gain an additive conservative
+     heterogeneous domain-edge profile co-planned with `WATERS` and `RIVERS`; no work package in `PUDDLES`
+     `WP10` to `WP15` waits on it.
 
 For [track 3](#track-3-2d-and-online-play):
 
@@ -5918,7 +5990,7 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - The sea's assumptions have moved to [SEA's](SEA/PLAN.md#open-for-the-human) and
   [WATERS'](WATERS/PLAN.md#open-for-the-human) plans.
 - The `RIVERS` assumptions have moved to [its plan](RIVERS/PLAN.md#open-for-the-human).
-- The `PUDDLES` assumptions have moved to [its plan](PUDDLES/PLAN.md#open-for-the-human).
+- The `PUDDLES` assumptions have moved to [its plan](PUDDLES/PLAN.md#open-for-the-user).
 - The clouds' assumption has moved to [CLOUDS's plan](CLOUDS/PLAN.md#open-for-the-human).
 - The `SCENE-VIEWS` assumptions have moved to [its plan](SCENE-VIEWS/PLAN.md#open-for-the-human).
 - The track 3 assumptions on 2D engine support are in the [renderer](RENDER-2D/PLAN.md),
@@ -6583,3 +6655,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-20 Continued [track 15](#where-each-candidate-goes-track-15) for “Ok fold this all into the orchestrator plan”. Of 24 labels left, 17 gained IDs in twelve modules. AUDIO WP7 and CREATOR WP9 have items. Fifteen gained headings. Seven await clearance under ruling 6. No earlier work package, hold or creation trial changed.
 - 2026-12-21 [Exact baselines](#a-fixed-capture-that-stalls) amended on the lead's task after `exact-images` failed on `df8b17c77` with `chrome-day-scene-linear` ordinal 443 recording tick 562, alpha 1 in place of tick 563, alpha 0 on identical pixels. `HOST` gains WP7 ahead of WP6 ([its design](HOST/DESIGN.md#a-fixed-capture-commits-every-due-tick-wp7)) so a `mode=fixed` Chrome capture commits every due tick in the call without the 2 ms real-time slice, editing the shared capture page and browser bindings only for that selection, and `REPO-RULES`' deferral assumption is removed. No reference, pin, comparison or running work package changed.
 - 2026-12-22 On the owner's answer "Second module", moved `GAME-SDK`'s twenty-seven later 3D starters, cameras, workflow trials and five proving scenes (former `GAME-SDK` WP121 to WP147) into [`GAME-SDK-3D`](GAME-SDK-3D/DESIGN.md) (row 61, `WP1` to `WP27`), with full items for `WP1` (`H1`), `WP2` (`U3`), `WP3` (`G1`) and `WP4` (`K1`), headings for `WP5` to `WP27`, updated cross-module references in `BENCHMARKS`, `CONTENT-LOOP`, `AUDIO`, `GAME-UI`, `ANIMATION` and track 15's tables, and [seam ruling 9](#seam-rulings-for-track-15) for concurrent `GAME-SDK` and `GAME-SDK-3D` builders sharing `crates/thrum`, `tools/thrum-cli` and `docs/sdk/`. Gave `GAME-SDK` WP35 its items (`WP35.1` to `WP35.7`) in place after WP82, including `Shown<Model>`'s clip-mark words for `ANIMATION` WP7. Ready-for-review `GAME-SDK` WP106, every running builder's work package (`COOKED-DRAW` WP6, `DYNAMICS-3D` WP3, `GAME-SDK` WP99, `LIGHT-BAKING` WP1, `LIGHTING` WP3, `PLAY-REVIEW` WP1, `POST-PROCESS` WP1, `VEGETATION` WP5) and the V1 game's priority are unchanged.
+- 2026-12-22 Planned connected wind-driven weather, moving-boat deck wetting, overland slope runoff, post-shower canopy/eave drips and evolving wet footfalls in [`PUDDLES`](PUDDLES/DESIGN.md) (`WP10` to `WP14` with items, `WP15` as a heading waiting on `WATERS:WP36` and `GAME-SDK-3D:WP9`) from the owner's 22 December commission ("And yes plan the rain work") for the visual test battery's Codex session. All six new work packages (`PUDDLES:WP10` to `PUDDLES:WP15`) are built by that Codex session and held out of orchestrate's builders ([decision 101](#owner-decisions)); `WP11` to `WP14` proceed independently once `WP10` lands. Added [seam rulings 9 to 13 for `PUDDLES`](#seam-rulings-for-puddles), four proposed glossary terms (`canopy drip`, `overland runoff`, `moving receiver`, `wet footfall`), amended owner decisions 27 to 29 and added decisions 101 to 103. Zero shared contracts (`C02`, `C08`, `C09`), zero held modules (`PARTICLES` WP1, `WATERS`, `RIVERS`) and zero running work packages (`COOKED-DRAW` WP6, `DYNAMICS-3D` WP3, `GAME-SDK` WP47, `LIGHT-BAKING` WP2, `LIGHTING` WP3, `PLAY-REVIEW` WP1, `PLAYTEST` WP2, `POST-PROCESS` WP1, `TEST-SUPPORT` WP10, `VEGETATION` WP5, `WATERS` WP36) changed.
