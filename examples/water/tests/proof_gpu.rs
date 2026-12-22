@@ -402,6 +402,14 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         .expect("fixed record");
         return;
     }
+    if mode == "rain-slanted-shelter-cost" {
+        std::fs::write(
+            directory.join("rain-slanted-shelter-cost.json"),
+            serde_json::to_vec_pretty(&rain_storm::cost(gpu)).expect("storm cost"),
+        )
+        .expect("storm cost record");
+        return;
+    }
     if mode == "rain-rings-inspection" {
         rain_inspection::sequences(gpu, &directory);
         return;

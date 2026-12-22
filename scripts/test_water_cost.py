@@ -18,6 +18,42 @@ import valley_fragments as fragments
 from rain_valley_cost import check_resources, resource_rows
 
 
+class StormCosts(unittest.TestCase):
+    @staticmethod
+    def take():
+        arms = []
+        for arm, level in [('Off', 0), ('Medium', 2), ('Ultra', 4)]:
+            views = []
+            for view in ['eave', 'peak', 'paving', 'lake']:
+                passes = {'rain bands': 0.3, 'water surface': 2.0, 'shore film': 0.1}
+                if level:
+                    passes['rain streaks'] = 1.0
+                frames = [dict(tick=i // 2, alpha=(i % 2) / 2, tick_frame=i % 2 == 0,
+                               gpu_ms=4.0, whole_timed_gpu_ms=3.0, passes_ms=passes,
+                               render_cpu_ms=2.0 + level / 4, tick_cpu_ms=float(i % 2 == 0),
+                               upload_cpu_ms=0.1, cpu_wall_ms=4, completion_upper_ms=6,
+                               events=[level] * 3, cloud_streaks=0, bands=[20, 40]) for i in range(24)]
+                views.append(dict(view=view, start=0, frames=frames, incident=1, puddles=0.1,
+                                  lake=0.5, balance=0))
+            arms.append(dict(arm=arm, level=level, views=views, sampled_texture_limit=16,
+                             forward_sampled_textures=12, surface_sampled_textures=15))
+        return dict(target='mac-metal', scene='rain-slanted-shelter', extent=[2560, 1440],
+                    capture=False, arms=arms)
+
+    def test_comparison_tracks_tick_and_repeat_costs_and_requires_paired_storms(self):
+        take = self.take()
+        water_cost.storm_cost_pairs(take)
+        flags = list(water_review.flags(take, 'storm'))
+        self.assertEqual(len(flags), 8)
+        self.assertTrue(all('render_cpu_ms' in f and 'Ultra' in f for f in flags))
+        for key, value in [('bands', [3, 10]), ('tick', 99), ('cloud_streaks', 1), ('tick_cpu_ms', 0)]:
+            bad = self.take()
+            for frame in bad['arms'][1]['views'][0]['frames']:
+                frame[key] = value
+            with self.assertRaises(AssertionError):
+                water_cost.storm_cost_pairs(bad)
+
+
 class ValleyReplay(unittest.TestCase):
     @staticmethod
     def take(name, impact):

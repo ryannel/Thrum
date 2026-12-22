@@ -2,11 +2,94 @@
 use super::{ground_inspection, support::Fixture};
 use serde_json::{Value, json};
 use std::path::Path;
+use std::time::Duration;
 use thrum_test_support::Gpu;
 use water_scene::island::{Storm, build_slanted_shelter};
 
 const EXTENT: [u32; 2] = [2560, 1440];
 const STEP: f64 = 0.016_666_667;
+
+pub(super) fn cost(gpu: &Gpu) -> Value {
+    let arms =
+        [("Off", 0), ("Medium", 2), ("Ultra", 4)].map(|(name, level)| measure(gpu, name, level));
+    json!({"target":"mac-metal", "extent":EXTENT, "scene":"rain-slanted-shelter",
+        "capture":false, "arms":arms})
+}
+
+fn measure(gpu: &Gpu, name: &str, level: u32) -> Value {
+    let Storm {
+        game,
+        report,
+        weather,
+        tiles,
+        ..
+    } = build_slanted_shelter(true).expect("storm");
+    let mut f = Fixture::from_game(gpu, EXTENT, game, report);
+    f.warm_cooked_with_clock(|_| 0.0);
+    let knob = f
+        .host
+        .quality_knobs()
+        .into_iter()
+        .find(|k| k.name.ends_with("water.rain_impacts"))
+        .expect("impacts");
+    f.host.set_quality_knob(&knob.name, level).expect("impacts");
+    let mut views = Vec::new();
+    let mut tick = 0;
+    for (view, start) in [
+        ("eave", 372_u32),
+        ("peak", 900),
+        ("paving", 1200),
+        ("lake", 1632),
+    ] {
+        // Keep the entire front and all stores live between windows.
+        // Give every tier the same history and six warm submissions.
+        while tick < start - 3 {
+            tick = (tick + 3).min(start - 3);
+            f.host
+                .advance_without_rendering(Duration::from_secs_f64(f64::from(tick) * STEP))
+                .expect("advance committed rain");
+        }
+        let mut frames = Vec::new();
+        for half in 1..=30 {
+            let sample = f.frame((f64::from(tick) + 0.5 * f64::from(half)) * STEP);
+            if half <= 6 {
+                continue;
+            }
+            assert_eq!(sample.render_extent, EXTENT);
+            assert_eq!(sample.queued_ticks, 0);
+            let mut row = super::sample_json(&sample);
+            row["tick_cpu_ms"] = json!(sample.tick_cpu.as_secs_f64() * 1000.0);
+            row["upload_cpu_ms"] = json!(sample.upload_cpu.as_secs_f64() * 1000.0);
+            row["completion_upper_ms"] = json!(f.last_elapsed.as_secs_f64() * 1000.0);
+            let front = weather.front_report().expect("front frame");
+            let report = f.report.lock().expect("submitted water");
+            let rain = report.rain_impacts.expect("contact schedule");
+            row["cloud_streaks"] = json!(front.streaks);
+            row["bands"] = json!(report.rain_drops);
+            row["events"] = json!([rain.streaks, rain.splashes, rain.rings]);
+            frames.push(row);
+        }
+        tick += 15;
+        let field = tiles.lock().expect("bank stores");
+        let receipt = field.receipt();
+        views.push(json!({"view":view,"start":start,"frames":frames,
+            "incident":receipt.incident,"balance":receipt.balance_error(),
+            "puddles":receipt.puddles, "lake":receipt.external_reservoir}));
+    }
+    let active = f
+        .host
+        .quality_knobs()
+        .into_iter()
+        .find(|k| k.name == knob.name)
+        .expect("committed quality");
+    assert_eq!(active.value, level);
+    let water = f.report.lock().expect("water");
+    let source = f.host.scene_shader_source().expect("forward shader");
+    json!({"arm":name,"level":level, "views":views, "resources":water.resources,
+        "forward_sampled_textures":ground_inspection::fragment_textures(source,"shadowed_fragment"),
+        "surface_sampled_textures":water.surface_sampled_textures,
+        "sampled_texture_limit":f.caps.limits().max_sampled_textures_per_shader_stage})
+}
 
 pub(super) fn fixed(gpu: &Gpu, directory: &Path) -> Value {
     let ticks: Vec<u32> = serde_json::from_str(include_str!(

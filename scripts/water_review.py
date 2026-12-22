@@ -15,6 +15,9 @@ def source_state(root, scene, showcase):
         paths.extend(['crates/thrum-river-model', 'tests/fixtures/rivers'])
     if scene.startswith('rain-'):
         paths.extend(['crates/thrum-rain-model', 'tests/fixtures/puddles'])
+    if scene == 'rain-slanted-shelter':
+        paths.extend(['crates/thrum-app', 'crates/thrum-cloud-model', 'crates/thrum-clouds',
+                      'crates/thrum-render', 'crates/thrum-asset-gpu'])
     if showcase:
         paths.extend(f'examples/v1-game/routes/{route}.json'
                      for route in ('exit-flythrough', 'exit-held', 'exit-fast-yaw'))
