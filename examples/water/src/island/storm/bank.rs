@@ -166,11 +166,12 @@ pub(super) fn prepare(dt: f64) -> Result<(Map, RainTiles, WetGround), Box<dyn Er
         state.pour(&tree, hollow, tree.capacity(hollow) * 0.72)?;
     }
     let mut materials = rain_yard::film_classes();
-    // Sealed slabs and timber show a film early in a short shower.
+    // The thin finish takes a few micrometres of water before it saturates.
+    // Keep the deeper track dry enough to absorb the same short shower.
     materials[1].relief = 0.000_045;
-    materials[1].pores = 0.000_055;
+    materials[1].pores = 0.000_004;
     materials[2].relief = 0.00004;
-    materials[2].pores = 0.00005;
+    materials[2].pores = 0.000_009;
     let mut finishes = rain_yard::wet_classes(&materials);
     finishes[1].pattern.elevation = [13.77, 13.84];
     let terrain = RainTerrain {
