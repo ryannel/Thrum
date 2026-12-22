@@ -19,7 +19,11 @@
       "output": 64135,
       "turns": 1
     },
-    "at": "2026-12-22T07:23:01Z"
+    "at": "2026-12-22T07:23:01Z",
+    "items_owed": [
+      "WP10",
+      "WP11"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -695,6 +699,25 @@
         "checked": "5f261a069d2197756665e72901fb1f9cc2243f95",
         "at": "2026-12-22T08:29:18Z"
       }
+    },
+    "WP10": {
+      "definitions": "ac8d9d796dafda5074411fe3e8ca56bfd5252c6c0db5ea07275a8806dc140f8f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module COOKED-DRAW, up to WP11: write their items in its done-when file. Its plan names t",
+        "at": "2026-12-22T15:59:42Z"
+      }
+    },
+    "WP11": {
+      "definitions": "8c4161a7ce20274394a3e374ce221d025b5b349990bcd7d79564df3dbeb6c9c4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module COOKED-DRAW, up to WP11: write their items in its done-when file. Its plan names t",
+        "at": "2026-12-22T15:59:42Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -749,11 +772,15 @@
     {
       "task": "Plan one small work package in COOKED-DRAW, ahead of WP6, that makes thrum-asset-gpu's `material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant` cheap enough for the merge check. WP5 added it.\n\nIt fails merges. The merge check stops a test at 10 s and retries it once, alone, and the retry may use 10 s of processor time. In the check of 22 December at 07:00 CET its retry passed in 5.8 s of wall time but used 13.6 s of processor time across its threads, so the check refused it. It compiles 2,144 hooked variants of 536 scene sources. Whenever a busy Mac sends it to the retry, the merge fails, whichever branch is merging. It also failed the check of 05:58.\n\nHave the builder measure where the time goes before choosing a fix, for example how many of those sources reach the compiler as distinct text for what this test proves. What the test protects must stay protected: the documented scroll and a legacy hook compile in every hooked variant. Raising a limit or moving the test out of the merge check is not a fix. If WP6 would add to this test, say in WP6 how it stays within the time.\n\nA planner is separately writing work for thrum-render's `wgsl_records` and `wgsl_single_declaration` tests in TEST-SUPPORT; leave those to it. Keep this to one work package that a low-effort builder can finish in one session.",
       "at": "2026-12-22T07:09:33Z"
+    },
+    {
+      "task": "Plan the next work packages of module COOKED-DRAW, up to WP11: write their items in its done-when file. Its plan names them already. WP4 waits on CONTENT-LOOP WP23, so say which of the new ones can start without it, and put those first. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-22T15:59:42Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-22T07:09:33Z"
+    "at": "2026-12-22T15:59:42Z"
   },
   "design_history": [
     {
