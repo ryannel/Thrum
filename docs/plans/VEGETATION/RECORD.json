@@ -1220,11 +1220,15 @@
     {
       "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its Must Fix findings.",
       "at": "2026-12-22T21:56:50Z"
+    },
+    {
+      "task": "Move WP23 ahead of WP13 in the module's build order, so WP23 is the next work package to build. Change nothing else: no item, check, dependency or design text beyond what states the order. Why: WP23 repairs the one repeatable failure in main's gpu-tests check (thrum-asset-gpu material_reload, a_hook_that_writes_non_finite_factors with translucent closure, which spends its time building pipelines the claim doesn't need). Main can't be green until it lands, and it depends on nothing. WP13 is a release package and follows straight after it.",
+      "at": "2026-12-22T23:32:04Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-22T21:56:50Z"
+    "at": "2026-12-22T23:32:04Z"
   },
   "design_history": [
     {
