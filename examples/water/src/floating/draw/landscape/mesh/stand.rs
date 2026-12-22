@@ -1,16 +1,23 @@
-//! One mesh per growth habit and detail level, one static transform per
-//! tree. Cluster neighbours for independent frustum and Sun rejection.
+//! One mesh per growth habit and detail level, one transform per
+//! plant. Cluster neighbours for independent frustum and Sun rejection.
 use super::super::{ShadowBounds, ShorePose, groups::Group};
 use super::{Mesh, Seed, Vec3};
 
 #[derive(Clone)]
-pub(super) struct Tree {
+pub(super) struct Plant {
     position: Vec3,
-    height: f32,
-    style: u32,
+    scale: f32,
+    style: (Habit, u32),
     rotation: f32,
     warmth: f32,
     light: f32,
+}
+
+// Keep the moving records together at the front of the stand.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Habit {
+    Sedge,
+    Pine { fine: bool },
 }
 
 const VARIANTS: u32 = 6;
@@ -18,16 +25,27 @@ const UNIT: f32 = 8.;
 /// Radius reserved by the walking corridor per metre of tree height.
 pub(super) const CROWN_REACH: f32 = 0.28;
 
-impl Tree {
-    pub(super) fn new(position: Vec3, height: f32, seed: &mut Seed, fine: bool) -> Self {
-        let style = (seed.0 >> 12) % VARIANTS + u32::from(fine) * VARIANTS;
+impl Plant {
+    pub(super) fn pine(position: Vec3, height: f32, seed: &mut Seed, fine: bool) -> Self {
+        let style = (Habit::Pine { fine }, (seed.0 >> 12) % VARIANTS);
         Self {
             position,
-            height,
+            scale: height / UNIT,
             style,
             rotation: seed.angle(),
             warmth: seed.between(0.82, 1.24),
             light: seed.between(0.72, 1.23),
+        }
+    }
+
+    pub(super) fn sedge(position: Vec3, scale: f32, seed: &mut Seed) -> Self {
+        Self {
+            position: position - Vec3::Y * 0.04,
+            scale,
+            style: (Habit::Sedge, (seed.0 >> 12) % VARIANTS),
+            rotation: seed.angle(),
+            warmth: seed.between(0.82, 1.18),
+            light: seed.between(0.77, 1.13),
         }
     }
 
@@ -36,35 +54,32 @@ impl Tree {
         let (s, c) = self.rotation.sin_cos();
         let p = self.position;
         data[..8].copy_from_slice(
-            &[
-                p.x,
-                p.y,
-                p.z,
-                self.height / UNIT,
-                c,
-                s,
-                self.warmth,
-                self.light,
-            ]
-            .map(f32::to_bits),
+            &[p.x, p.y, p.z, self.scale, c, s, self.warmth, self.light].map(f32::to_bits),
         );
         ShorePose {
             words: data,
-            valid: 5,
+            valid: 5 | if self.style.0 == Habit::Sedge {
+                super::super::sedge::SEDGE
+            } else {
+                0
+            },
         }
     }
 }
 
 impl Mesh {
     pub(super) fn append_stand(&mut self, records: &mut Vec<ShorePose>, groups: &mut Vec<Group>) {
-        let mut trees = std::mem::take(&mut self.trees);
-        trees.sort_unstable_by_key(|tree| tree.style);
-        for batch in trees.chunk_by_mut(|a, b| a.style == b.style) {
-            let style = batch[0].style;
+        let mut plants = std::mem::take(&mut self.plants);
+        plants.sort_unstable_by_key(|plant| plant.style);
+        for batch in plants.chunk_by_mut(|a, b| a.style == b.style) {
+            let (habit, variant) = batch[0].style;
             let first = self.vertices.len();
             let start = self.indices.len() as u32;
-            let mut growth = Seed(77003 + (style % VARIANTS) * 113);
-            self.pine(&mut growth, Vec3::ZERO, UNIT, style >= VARIANTS);
+            let mut growth = Seed(77003 + variant * 113);
+            match habit {
+                Habit::Pine { fine } => self.pine(&mut growth, Vec3::ZERO, UNIT, fine),
+                Habit::Sedge => self.sedge(&mut growth),
+            }
             let end = self.indices.len() as u32;
             // Cylinder encloses the same crown for every yaw.
             let mut r = 0_f32;
@@ -75,6 +90,10 @@ impl Mesh {
                 r = r.max(x.hypot(z));
                 base = base.min(y);
                 top = top.max(y);
+            }
+            if habit == Habit::Sedge {
+                // Reach of the tip under the largest bend in shore_transform.
+                r += 0.5 * super::super::sedge::MAX_BEND * top * top;
             }
             cluster(
                 batch,
@@ -88,7 +107,7 @@ impl Mesh {
 }
 
 fn cluster(
-    trees: &mut [Tree],
+    plants: &mut [Plant],
     records: &mut Vec<ShorePose>,
     groups: &mut Vec<Group>,
     geometry: std::ops::Range<u32>,
@@ -96,14 +115,14 @@ fn cluster(
 ) {
     let mut lo = Vec3::splat(f32::INFINITY);
     let mut hi = Vec3::splat(f32::NEG_INFINITY);
-    for tree in trees.iter() {
-        let scale = tree.height / UNIT;
-        lo = lo.min(tree.position + crown[0] * scale);
-        hi = hi.max(tree.position + crown[1] * scale);
+    for plant in plants.iter() {
+        let scale = plant.scale;
+        lo = lo.min(plant.position + crown[0] * scale);
+        hi = hi.max(plant.position + crown[1] * scale);
     }
-    if trees.len() <= 8 {
+    if plants.len() <= 8 {
         let start = records.len() as u32;
-        records.extend(trees.iter().map(Tree::pose));
+        records.extend(plants.iter().map(Plant::pose));
         let bounds = ShadowBounds::new(lo.to_array(), hi.to_array()).expect("finite crown");
         groups.push(Group {
             geometry,
@@ -114,9 +133,9 @@ fn cluster(
     } else {
         let extent = hi - lo;
         let axis = if extent.x > extent.z { 0 } else { 2 };
-        let split = trees.len() / 2;
-        trees.select_nth_unstable_by(split, |a, b| a.position[axis].total_cmp(&b.position[axis]));
-        let (a, b) = trees.split_at_mut(split);
+        let split = plants.len() / 2;
+        plants.select_nth_unstable_by(split, |a, b| a.position[axis].total_cmp(&b.position[axis]));
+        let (a, b) = plants.split_at_mut(split);
         cluster(a, records, groups, geometry.clone(), crown);
         cluster(b, records, groups, geometry, crown);
     }
@@ -137,7 +156,8 @@ mod tests {
                 seed.between(-100., 100.),
             );
             let h = seed.between(1., 13.);
-            mesh.trees.push(Tree::new(root, h, &mut seed, i % 3 == 0));
+            mesh.plants
+                .push(Plant::pine(root, h, &mut seed, i % 3 == 0));
         }
         let bank = ShorePose {
             words: [0; 32],

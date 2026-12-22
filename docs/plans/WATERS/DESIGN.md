@@ -3038,6 +3038,12 @@ underwater shading. Lens history also depends on the last accepted submission.
   ([WP15's reading](../../../.orchestrate/evidence/WATERS/WP15/residual-line/README.md#whole-crossings-and-the-trade-sea-gap)).
   A millimetre of surface is several rows at the near plane, so the lens agrees with the drawn sheet by
   being cut from it, never by a second function tuned to match.
+
+  On a sampled river the whole lens can fit inside a single triangle. As the eye crosses the surface,
+  both readers concentrate the same lattice around the rest place that will reach the centre of the
+  near plane. They estimate it from the swell and the carried waves, then displace the new nodes as
+  usual. Admission, tile bounds and chart compaction allow for the shift of up to four cells.
+  The meniscus shares one grazing reflection across the wet and dry edges.
 - **Admission.** The current lens cut and underwater composition run unless the CPU can place the whole
   lens above a height that no surface shown over its footprint can pass.
 
@@ -3541,13 +3547,19 @@ water spends the same amount arresting the descent. Adding signed speeds had int
 a cross term, so a crest meeting the stem could throw an unreasonably high sheet across
 a nearby observer. Test the sum of the three squared components at a rising wave crossing
 and again in still water. This model leaves the pressure load, boat, surface and foam stocks
-unchanged. The extra work is one product and a square root per wet sheet station.
+unchanged.
 
-Join neighbours from the same emission in six flight intervals. The height starts on the sampled
-wave plus wake. Horizontal attachment follows the presented hull on held frames. The last measurement
-of elevation and exit speed lasts at most 120 ms, and a dry station, bank discontinuity or missing
-source interrupts the strip. A release-time texture breaks it into droplets. Hardware clips the
-connected triangles at the eye plane. Replacing just the hidden vertices with a blank vertex would
+Join neighbours from one emission in two arcs of three flight intervals each. One follows the
+high edge. The other turns 40% of the vertical kinetic energy outwards so the water rolls away
+from the flared hull. Both have the same speed and share the optical depth equally. Two ripples
+carry the launch angle along the entry. The wet sheet reflects the sky and breaks up with time
+since release. The free bow parcels follow the same waterplane and energy bound. They separate
+partway up the arc, then drift with the wind according to drop size.
+
+Height starts on the sampled wave plus wake. Horizontal attachment follows the presented hull on
+held frames. The last measurement of elevation and exit speed lasts at most 120 ms. A dry station,
+bank discontinuity or missing source interrupts the strip. Hardware clips the connected triangles
+at the eye plane. Replacing just the hidden vertices with a blank vertex would
 stretch a triangle across the lens. The Thrown water selection, parcel allocation and draw count
 are unchanged. This bounded solution is independent of the proposed shared particle budget.
 

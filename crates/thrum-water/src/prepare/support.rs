@@ -136,7 +136,7 @@ impl WaterDraw {
         view: &View,
         mut submit: impl FnMut(Range<u32>),
     ) {
-        let reach = view.reach;
+        let reach = view.reach + self.lens_reach;
         let reduced = self.reduced_indices.as_ref() == Some(&triangles);
         let spans = &self.spans[usize::from(reduced)];
         if spans.is_empty() || !reach.is_finite() || reach < 0.0 {
@@ -224,7 +224,7 @@ mod tests {
     fn tiled_indices_keep_the_rest_grid_seams_and_each_diagonal() {
         for surf in [false, true] {
             let mut geometry = Geometry::default();
-            geometry.grid([-18, -15], [13, 17], 0.5, 0.0, 6, surf);
+            geometry.grid([[-18, -15], [13, 17]], 0.5, 0.0, 6, surf, 0.0);
             // Non-aligned hole and partial tiles. Vertex identity is also
             // used to reconstruct the nearest branch of an overturning sea.
             assert_eq!(geometry.vertices.len(), 32 * 33);

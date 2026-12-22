@@ -54,7 +54,7 @@ pub(super) struct Mesh {
     pub(super) weather_trail: bool,
     vertices: Vec<Vertex>,
     cover: Vec<super::Obstacle>,
-    trees: Vec<stand::Tree>,
+    plants: Vec<stand::Plant>,
     indices: Vec<u32>,
 }
 impl Mesh {

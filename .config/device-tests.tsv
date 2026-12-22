@@ -4201,6 +4201,7 @@ thrum-water	prepare::support::chart::tests::uncertain_reach_and_joins_keep_the_r
 water-scene	shore::valley::tests::valley_replay_has_identical_wet_support_and_flux_in_each_arm	cpu	workspace	examples/water/src/shore/valley/tests.rs
 water-scene	floating::draw::landscape::mesh::hills::tests::the_survey_spurs_stay_below_freezing_height_and_use_the_measured_vertices	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/hills.rs
 water-scene	floating::draw::landscape::mesh::stand::tests::clustered_trees_retain_every_caster_and_its_rotated_crown	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/stand.rs
+water-scene	floating::draw::landscape::sedge::tests::river_sedge_follows_the_wet_part_and_keeps_only_submitted_bends	cpu	workspace	examples/water/src/floating/draw/landscape/sedge.rs
 thrum-npc::it	mover::moved_by_game_gets_no_intent_and_passer_takes_whole_responsibility	cpu	workspace	crates/thrum-npc/tests/mover.rs
 thrum-npc::it	mover::control_function_body_gets_intent_and_is_not_walked	cpu	workspace	crates/thrum-npc/tests/mover.rs
 thrum-npc::it	mover::moving_body_step_sets_moved_by_game_and_restores_want_on_all_four_endings	cpu	workspace	crates/thrum-npc/tests/mover.rs

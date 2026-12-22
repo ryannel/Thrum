@@ -49,4 +49,4 @@ fn displaced_water_vertex(vertex: vec4<f32>, index: u32, track_history: bool) ->
     let sea=vertex.w==0.0;
     let body=u32(vertex.w);
     let anchor=select(vec2(0.0),floor(view.camera_xyz_time.xz),sea);
-    let rest=anchor+vertex.xy;
+    var rest=anchor+vertex.xy;

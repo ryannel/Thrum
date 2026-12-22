@@ -14,8 +14,14 @@ struct Grid {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Vertices {
-    Indexed { first: u32, surf_diagonal: bool },
-    Hollows { first: u32 },
+    Indexed {
+        first: u32,
+        surf_diagonal: bool,
+        lens_reach: f32,
+    },
+    Hollows {
+        first: u32,
+    },
 }
 
 #[derive(Default)]
@@ -167,6 +173,7 @@ impl Grid {
             Vertices::Indexed {
                 first,
                 surf_diagonal,
+                ..
             } => {
                 let stride = width + 1;
                 let a = first + row * stride + column;
@@ -191,6 +198,10 @@ impl Grid {
 
     fn cell_bounds(self, [low, high]: [[f64; 2]; 2], anchor: [f64; 2]) -> Option<[[f64; 2]; 2]> {
         let origin = self.world_origin(anchor);
+        let reach = match self.vertices {
+            Vertices::Indexed { lens_reach, .. } => f64::from(lens_reach),
+            Vertices::Hollows { .. } => 0.0,
+        };
         let mut first = [0.0; 2];
         let mut last = [0.0; 2];
         for axis in 0..2 {
@@ -203,8 +214,8 @@ impl Grid {
                     .max(low[axis].abs())
                     .max(high[axis].abs())
                     .max(1.0);
-            let lo = (low[axis] - rounding - origin[axis]) / self.spacing;
-            let hi = (high[axis] + rounding - origin[axis]) / self.spacing;
+            let lo = (low[axis] - reach - rounding - origin[axis]) / self.spacing;
+            let hi = (high[axis] + reach + rounding - origin[axis]) / self.spacing;
             let limit_lo = f64::from(self.first[axis].max(-self.radius));
             let limit_hi = f64::from(self.last[axis].min(self.radius));
             if lo > limit_hi || hi < limit_lo {
@@ -263,6 +274,7 @@ mod tests {
         let indexed = |first| Vertices::Indexed {
             first,
             surf_diagonal: true,
+            lens_reach: 0.0,
         };
         mesh.grid([-half; 2], [half; 2], 0.5, 32, true, indexed(0));
         mesh.grid(
@@ -298,6 +310,7 @@ mod tests {
         let vertices = Vertices::Indexed {
             first: 0,
             surf_diagonal: false,
+            lens_reach: 0.0,
         };
         mesh.grid([-32; 2], [32; 2], 0.25, 0, true, vertices);
         mesh.grid([-32; 2], [32; 2], 0.5, 16, true, vertices);
@@ -310,5 +323,30 @@ mod tests {
             mesh.bounds([[108.9, -44.1], [109.1, -43.9]], [101.0, -44.0]),
             Some([[108.75, -44.5], [109.5, -43.5]])
         );
+
+        // A river can pull otherwise distant rest vertices into the cut.
+        // Admission and the uploaded list must include the same cells.
+        let mut river = RestMesh::default();
+        river.grid(
+            [-8; 2],
+            [8; 2],
+            0.5,
+            0,
+            false,
+            Vertices::Indexed {
+                first: 0,
+                surf_diagonal: false,
+                lens_reach: 2.0,
+            },
+        );
+        let lens = [[0.1, -0.3], [0.2, -0.2]];
+        assert_eq!(
+            river.bounds(lens, [0.0; 2]),
+            Some([[-2.0, -2.5], [2.5, 2.0]])
+        );
+        let cells = river.cells(lens, [0.0; 2], None).collect::<Vec<_>>();
+        assert_eq!(cells.len(), 9 * 9);
+        assert_eq!(cells[0][0], 3 * 17 + 4);
+        assert_eq!(cells[80][3], 12 * 17 + 13);
     }
 }

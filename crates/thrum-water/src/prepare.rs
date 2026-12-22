@@ -1422,6 +1422,9 @@ fn pattern_entry(view: &wgpu::TextureView) -> wgpu::BindGroupEntry<'_> {
     }
 }
 
+// The sampled river grid moves at most this many cells towards the lens.
+// Keep the boundary, span support and rest-cell admission conservative.
+const RIVER_LENS_CELLS: i32 = 4;
 const UNUSED_UNDERSIDE: &str = "
     const RIVER_LENS = false;
     fn river_submerged(_pixel: vec2<i32>) -> bool {return false;}
@@ -1552,7 +1555,7 @@ fn surface_pipelines(
         let sea_receives_river = map.is_some_and(MapGpu::sea_receives_river);
         writeln!(
             &mut suffix,
-            "\nconst SEA_RECEIVES_RIVER: bool = {sea_receives_river};"
+            "\nconst SEA_RECEIVES_RIVER: bool = {sea_receives_river};\nconst RIVER_LENS_CELLS = {RIVER_LENS_CELLS}.0;"
         )
         .expect("write shader source");
         suffix.push_str(concat!(
@@ -1970,6 +1973,7 @@ fn shader_source(
             + varying
             + include_str!("surface_vertex_entry.wgsl")
             + vertex_route
+            + if has_rivers { include_str!("map_gpu/river_lens_rest.wgsl") } else { "" }
             + include_str!("surface_vertex_geometry.wgsl")
             + if has_rivers { include_str!("map_gpu/river_lens_vertex.wgsl") } else { "" }
             + "    return VertexOut(clip,world,rest,"
@@ -2229,6 +2233,7 @@ pub(super) struct WaterDraw {
     reduced_indices: Option<Range<u32>>,
     pub(super) river: bool,
     pub(super) is_river_body: bool,
+    lens_reach: f32,
     offshore: Option<OffshoreRing>,
 }
 
@@ -2413,16 +2418,28 @@ fn surface_mesh(
             // the unresolved part of each layer separately.
             let (start, end, spacing) = inland_grid([min, max]);
             let first_index = geometry.indices.len() as u32;
-            geometry.grid(start, end, spacing, (body + 1) as f32, 0, surf);
+            let sampled = map_gpu::sampled_river(map, body);
+            let extra = if sampled && retain_rest_mesh && !surf {
+                RIVER_LENS_CELLS
+            } else {
+                0
+            };
+            let lens_reach = extra as f32 * spacing;
+            let grid = [
+                start.map(|n| n.saturating_sub(extra)),
+                end.map(|n| n.saturating_add(extra)),
+            ];
+            geometry.grid(grid, spacing, (body + 1) as f32, 0, surf, lens_reach);
             if let Some(reach) = chart_reach {
-                geometry.compact_chart(map, body, first_index as usize, reach);
+                geometry.compact_chart(map, body, first_index as usize, reach + lens_reach);
             }
             geometry.draws.push(WaterDraw {
                 slot: body as u32 + 1,
                 spans: Default::default(),
                 indices: first_index..geometry.indices.len() as u32,
                 reduced_indices: None,
-                river: map_gpu::sampled_river(map, body) || receiver,
+                river: sampled || receiver,
+                lens_reach,
                 is_river_body: map.river_of(body).is_some(),
                 offshore: None,
             });

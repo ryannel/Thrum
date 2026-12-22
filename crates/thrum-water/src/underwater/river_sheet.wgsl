@@ -1,3 +1,8 @@
+fn river_meniscus(point: vec2<f32>) -> bool {
+    let owner = map_sample(point).body;
+    return owner < map.size_count_sea.z && sampled_river(owner);
+}
+
 fn lens_river_data(a: VertexOut, b: VertexOut, c: VertexOut) -> vec4<f32> {
     return vec4(a.river.x, b.river.x, c.river.x, a.river.y);
 }

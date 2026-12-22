@@ -114,13 +114,21 @@ fn water_to_gather(eye: LensPoint, uv: vec2<f32>) -> vec3<f32> {
     let pixel = vec2<u32>(clip.xy);
     let uv = optics_uv(pixel);
     let eye = read_lens(pixel);
-    let coverage = lens_coverage(eye.signed_depth, fwidth(eye.signed_depth));
+    let pixel_height = max(fwidth(eye.signed_depth), 0.00001);
+    let coverage = lens_coverage(eye.signed_depth, pixel_height);
     if coverage == 0.0 { discard; }
     let medium = water_to_gather(eye, uv);
     let ray = normalize(eye.point - view.camera_xyz_time.xyz);
-    let meniscus = 4.0 * coverage * (1.0 - coverage);
+    // On a river the exposed sheet already grades into the medium
+    // above the cut. Continue that grazing reflection across the wet
+    // side. Grading it again against the unlit bed shows a dotted line
+    // as the first covered pixel changes rows.
+    let river = eye.signed_depth < 3.0 * pixel_height && river_meniscus(eye.point.xz);
+    let meniscus = select(4.0 * coverage * (1.0 - coverage),
+        0.2 * (1.0 - smoothstep(0.0, 3.0 * pixel_height, eye.signed_depth)), river);
     let colour = mix(medium, lens_grazing_light(ray), meniscus * 0.65);
-    return Output(vec4(colour * environment_storage_scale(), coverage), vec2(0.0), meniscus);
+    let alpha = select(coverage, 1.0, river);
+    return Output(vec4(colour * environment_storage_scale(), alpha), vec2(0.0), meniscus);
 }
 
 fn interface_fresnel(cosine: f32, transmitted: f32) -> f32 {
@@ -279,11 +287,11 @@ fn water_underside(input: VertexOut, n: vec3<f32>, v: vec3<f32>, variance: f32, 
         // Blend into the submerged view over a 3 mm meniscus, bounded
         // in screen space. Only the visible sheet carries this rim.
         let width = min(0.003, 16.0 * pixel_depth);
-        if !RIVER_LENS || input.body == 0u || eye.signed_depth <= -width { return vec4(0.0); }
+        if eye.signed_depth <= -width || !river_meniscus(eye.point.xz) { return vec4(0.0); }
         let edge = smoothstep(-width, 0.0, eye.signed_depth);
         let medium = water_to_gather(eye, optics_uv(vec2<u32>(input.clip.xy)));
         let reflection = water_fresnel(clamp(dot(n, v), 0.0, 1.0));
-        let light = mix(medium, lens_grazing_light(-v), reflection * 2.0 * edge * (1.0 - edge));
+        let light = mix(medium, lens_grazing_light(-v), 0.13 * edge + reflection * 1.5 * edge * (1.0 - edge));
         return vec4(light * environment_storage_scale(), edge);
     }
     let light = underside_light(input.world, n, v, variance, footprint, foam, eye);
