@@ -644,6 +644,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Contact manifold (the planner chose the field's term ("manifold" where collision is already the subject))
 - A name in the glossary waits for your agreement: Compound shape (the planner chose the field's term ("compound" or "compound body" for a body carrying one))
 - A name in the glossary waits for your agreement: Contact event (the planner chose the name)
+- A name in the glossary waits for your agreement: Sampled still (the planner chose the name)
+- A name in the glossary waits for your agreement: Fixed playback (the planner took the brief's name and narrowed it to paused one-frame-per-tick turn capture)
+- A name in the glossary waits for your agreement: Realtime capture (the planner carried the name into `PLAY-REVIEW`)
+- A name in the glossary waits for your agreement: Camera descriptor (the planner chose the name)
+- A name in the glossary waits for your agreement: Paired comparison (the planner chose the names (`Paired` and `Unpaired`))
 
 ### Now and next
 
