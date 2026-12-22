@@ -111,8 +111,7 @@ impl RainTiles {
         let pool = self
             .hollows
             .as_ref()
-            .map(RainState::encode)
-            .unwrap_or_default();
+            .map_or_else(Vec::new, RainState::encode);
         integer(&mut out, pool.len() as u64);
         out.extend(pool);
         put(&mut out, [self.history.step()]);
