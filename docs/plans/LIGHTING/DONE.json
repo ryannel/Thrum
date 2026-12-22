@@ -160,7 +160,7 @@
     {
       "id": "WP3",
       "name": "Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "Backlit foliage as Horizon Forbidden West and Ghost of Tsushima show it: a leaf or a blade of grass against the Sun glows in its own colour, a leaf in another's shadow does not, and the lit side looks as it did.",
       "items": [
