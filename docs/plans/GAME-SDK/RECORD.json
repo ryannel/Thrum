@@ -21,7 +21,10 @@
       "cost_usd": 1.344223,
       "turns": 1
     },
-    "at": "2026-12-22T03:14:22Z"
+    "at": "2026-12-22T03:14:22Z",
+    "items_owed": [
+      "WP35"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -6920,6 +6923,15 @@
         "checked": "c328db94e0b37f293da1aa9be583f999f66e7005",
         "at": "2026-12-22T04:47:59Z"
       }
+    },
+    "WP35": {
+      "definitions": "dab640fae3d5784588bb97aec7c95c6a2cb59d18fb7504b326e7a7bcd56c66cf",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Two changes to the plan, both already decided.",
+        "at": "2026-12-22T09:27:50Z"
+      }
     }
   },
   "tasks": [
@@ -7255,11 +7267,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-22T03:06:28Z"
+    },
+    {
+      "task": "Two changes to the plan, both already decided.\n\n1. Move Game SDK's 27 later 3D work packages into a module of their own. The owner was asked whether WP121 to WP147 (3D starters, cameras and the five proving scenes, named in docs/plans/GAME-SDK/DESIGN.md under \"The later work packages\") should go into a second module or stay in Game SDK's queue, and answered: \"Second module\". They have no headings in any PLAN.md today, so nothing can schedule them. Create the module with its folder and its row in the module list, move the 27 and the design text that is theirs, and leave a short pointer behind. Give each one a heading, and full items to the first ones that could start soon; later ones can wait for their inputs as the planner rules allow. Update every reference across the plans that names GAME-SDK WP121 to WP147, including ARCHITECTURE.md's tables and other modules' dependencies, so each dependency still resolves. Both modules write crates/thrum and the SDK book, so say which owns what and where the two could collide, so that a builder in each can work at once.\n\n2. Give GAME-SDK WP35, \"Three games demonstrate navigation, herd movement and foot planting\", its items. It is only a heading today, and ANIMATION WP7 waits on it for the SDK's words for reading marks.\n\nThe rest of the queue keeps its order, and no other work package's items change. GAME-SDK WP106 is built and waiting for its review, so leave it alone. The V1 game still comes first; this makes the 3D work visible and does not move it ahead of anything.",
+      "at": "2026-12-22T09:27:50Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-22T03:06:28Z"
+    "at": "2026-12-22T09:27:50Z"
   },
   "design_history": [
     {
