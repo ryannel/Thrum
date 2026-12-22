@@ -8,7 +8,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ### Needs you now
 
-- PLATFORM-RUNTIME-MAC WP13 A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting: Blocked: Needs Access, WP13.4: A sitting the lead granted still does attended work. Inside one sitting grant of ten minutes, the `granted-sitting` arm of `scripts/check_background_windows.py`, run by the builder, opens a sitting without the quiet window around the release proving-ground game with the built-in panel required. Its retained record shows: an observer outside the run saw the game's window on the built-in panel and on no other display; the game submitted for at least five seconds and exited 0; `pmset -g assertions` listed the sitting's own display-sleep hold while it ran; after it ended no display-sleep or user-activity assertion owned by any process of the run remained; and the sitting log names the grant, the sitting, its command and its end. The arm exits 75 and opens nothing when no grant is open. (The lead gives a sitting grant of ten minutes for this item with scripts/panel_sitting.py, with the built-in panel online. Nobody needs to be at the Mac.). You approve it at the machine, in a visible run the lead starts
+- Nothing.
 
 ### Choices made for you
 
@@ -23,10 +23,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 - PLATFORM-RUNTIME-MAC assumes: "when the lead or owner really means it" means a session the orchestrate script did not start. A ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: the panel watch only reports until the lead turns ending on, and then stops the one process ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: WP14 does not rerun the attended commands whose hold it removes; a reviewer reads each change, ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
-- PLATFORM-RUNTIME-MAC assumes: WP18 judged a covered window by 90% of the built-in screen's refresh rate and of a leased ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: a pointer that reaches the shared display is back on the owner's screen within one second, and ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: the owner is "idle" once their last input is older than the Mac's own display-sleep time, ten ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: the display sleeps 30 seconds after the last hold ends, a lease that has to wake the panel ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
+- PLATFORM-RUNTIME-MAC assumes: a game window the owner opened keeps its raised priority while any of it shows, even behind the app they are ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: "off except while a run needs it" means no stretch over a minute lit with nothing holding the ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - T2-CAPTURE assumes: WP6 identifies opaque samples from participating draws. If a legacy opaque contributor could overwrite a code, the view reports identity unavailable and still supports depth. Cooked draws gain codes in COOKED-DRAW WP10. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: only the realtime arms of the Apple tile matrices wait for the ring by default. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait. ([plan](T2-CAPTURE/PLAN.md))
@@ -676,10 +676,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Source record (the planner chose the name, 2026-12-22)
 - A name in the glossary waits for your agreement: Build list and cook list (the planner chose the names, 2026-12-22)
 - A name in the glossary waits for your agreement: Start file (the planner chose the names, 2026-12-22)
+- A name in the glossary waits for your agreement: Frame thread (the planner chose the name, 2026-12-23)
 
 ### Now and next
 
-- The exact images match the repaired Sun shadow on Mac and in Chrome (APPLE-TILE WP21): Not Started · [plan](APPLE-TILE/PLAN.md)
+- PLATFORM-RUNTIME-MAC's design: Design Ready for Review · [design](PLATFORM-RUNTIME-MAC/DESIGN.md) · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - ATMOSPHERE's design: Design Changes Requested · [design](ATMOSPHERE/DESIGN.md) · [plan](ATMOSPHERE/PLAN.md)
 - A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows (CONTENT-LOOP WP13): Not Started · [plan](CONTENT-LOOP/PLAN.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP36-review.md)
@@ -824,10 +825,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP13 of 22 · Blocked: Needs Access |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | Design Ready for Review |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1, then APPLE-TILE WP20, APPLE-PRESENTATION WP5 and WP18 and CONTENT-LOOP WP6 for WP6 | WP6 of 7 · Waiting: Held On Purpose |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, skip main-view work for off-camera static meshes, and light rock relief and cooked surface occlusion on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2, WP24 for WP7 and WP23 for WP4; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP8 and WP5; VEGETATION WP12 for WP6; T2-CAPTURE WP6 for WP10, GAME-SDK WP76 for WP11, ANIMATION WP15 for WP12; BENCHMARKS WP9 for WP14 | Waiting: On Dependency, BENCHMARKS:WP9 |
-| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18; APPLE-PRESENTATION WP2 and CULLING WP3 for WP20 | WP21 of 16 · Not Started |
+| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18; APPLE-PRESENTATION WP2 and CULLING WP3 for WP20 | WP21 of 16 · Waiting: Held On Purpose |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls, requests ambient and material occlusion on SkyGame, and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6; COOKED-DRAW WP8, GATE-TIME WP47, WATERS WP41 and CLOUDS WP48 for WP7; GAME-SDK WP85 for WP9 | Done 21 Dec |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25; ATMOSPHERE WP31 for WP29; T2-CAPTURE WP6 for WP31 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27; nothing for WP24, WP33 and WP28 | Design Changes Requested |
