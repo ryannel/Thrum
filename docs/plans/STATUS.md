@@ -774,7 +774,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A cloud cost tripwire that trips is answered by what its builder found, and never by the script (CLOUDS WP48), 15 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP48-review.md)
 - Resizing the foam window checks resampled stocks instead of a cleared bank (WATERS WP52), 15 Dec · review `.orchestrate/evidence/WATERS/WP52-review.md` (cleared)
 - The renderer's unit tests compile for Linux and Windows again (APPLE-PRESENTATION WP30), 15 Dec
-- A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes (GATE-TIME WP46), 15 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP46-review.md)
 
 ## All modules
 
