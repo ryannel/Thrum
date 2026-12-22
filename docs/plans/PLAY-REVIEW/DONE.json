@@ -26,8 +26,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP1/wp1-1-cpu-tests.log: 8 of 8 take:: tests on eb0d9f7e2 plus the fixture line committed next, including a take rooted at its start, starts that can't replay refused, and sessions adding at once. .orchestrate/evidence/PLAY-REVIEW/WP1/attach-summary.json: an attached session's take keeps a 56,660-byte world image and replays. Timeline is the engine's number (session1-transcript.jsonl). No second format: thrum-review reads recordings and world images only through thrum::Recording.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md"
         },
@@ -37,8 +37,8 @@
           "check": "python3 .orchestrate/evidence/PLAY-REVIEW/WP1/retain.py offscreen",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP1/retain.py offscreen passed on fea7d4fed (later commits change only a test and generated docs): .orchestrate/evidence/PLAY-REVIEW/WP1/summary.json, session1-transcript.jsonl and session2-transcript.jsonl. Stock, a candidate and a still made after saves, and a turn with a full event buffer each replay in a new process from the retained start, with every tick digest computed afresh and every picture matching. A take is refused under other rules.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md"
         }
