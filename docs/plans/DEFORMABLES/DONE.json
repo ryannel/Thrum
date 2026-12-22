@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-3D:WP3"
       ],
@@ -29,7 +29,7 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DEFORMABLES/WP1/wp1-1-substep-table.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md"
         },
         {
@@ -116,21 +116,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Swept fixed-contact solver welds particles within HalfTolerance, blocking tangential slide and liftoff",
-          "item": "WP1.1",
-          "different": "Review 1's sphere tunneling and tautological triangle penetration test are resolved, but the replacement FixedLevel::sweep loop in resolve_fixed_contacts hits fraction 0 on every primitive within HalfTolerance regardless of motion direction, permanently freezing contacted particles against tangential sliding and upward liftoff.",
-          "repeat": false
-        },
-        {
-          "name": "Retained WP1.1 evidence file omits the 15-row sub-step tick-end peak error table",
-          "item": "WP1.1",
-          "different": "Review 1 retained the numerical sub-step peak table in wp1-1-substep-table.md; rewriting that file in the fix commit replaced the 15-row table across 1, 2, 4, 8 and 16 sub-steps with prose summary bounds.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP2",

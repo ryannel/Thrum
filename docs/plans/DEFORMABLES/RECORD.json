@@ -63,7 +63,7 @@
         {
           "verdict": "fail",
           "commit": "724eda9735d65e2761cfa455241e061c57fbe167",
-          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review-2.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "pass",
@@ -99,6 +99,35 @@
             "turns": 1
           },
           "at": "2026-12-21T19:30:07Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "e69f9cbb04e910b0b3521f37a36923d46f93b536",
+          "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass"
+          },
+          "summary": "WP1 passes. The strand swings and bends, the patch drapes over the sphere and the box edge, and the block squeezes and recovers inside every bound at 1, 2, 4, 8 and 16 sub-steps, and I got the same 1,800 retained digests on the Mac, in Chrome and on the iPhone simulator. All three earlier Must Fixes are resolved: nothing tunnels, contacts slide and lift off, and the 15-row error table is back and matches my own run. The main thing to carry into WP2 is a Suggestion: contact friction depends on the sub-step count and ignores how hard the surface is pressed.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 211326,
+            "cached": 2675088,
+            "output": 31228,
+            "cost_usd": 2.85005,
+            "turns": 1
+          },
+          "at": "2026-12-22T03:29:19Z"
         }
       ],
       "authorised": {
@@ -128,6 +157,13 @@
           "output": 799218,
           "turns": 8
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "e69f9cbb04e910b0b3521f37a36923d46f93b536",
+        "review": ".orchestrate/evidence/DEFORMABLES/WP1-review.md",
+        "checked": "04d9a67684598147860b09bdbcccb8fdc080e4fd",
+        "at": "2026-12-22T03:29:19Z"
       }
     },
     "WP2": {
