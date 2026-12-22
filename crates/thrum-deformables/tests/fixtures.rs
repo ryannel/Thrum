@@ -166,12 +166,22 @@ fn sphere_polyhedron_planes(level: &FixedLevel, sphere_center: V) -> Vec<(V, N)>
 
 /// True sphere-vs-convex-polyhedron penetration depth `max(0, radius - max_f(dot(n_f, p) - d_f))`.
 /// Unlike zero-thickness triangle `depth()`, this grows unboundedly if a particle tunnels inside.
-fn max_polyhedron_penetration(world: &DeformableWorld, planes: &[(V, N)]) -> N {
+fn max_polyhedron_penetration(
+    world: &DeformableWorld,
+    planes: &[(V, N)],
+    sphere_center: V,
+    sphere_radius: N,
+) -> N {
     let mut worst = N::ZERO;
     for particle in world.particles() {
+        let bound = sphere_radius + particle.radius;
+        let offset = particle.position - sphere_center;
+        if offset.dot(offset) >= bound * bound {
+            continue;
+        }
         let mut signed_outside = n(-1_000_000);
-        for &(normal, offset) in planes {
-            let s = normal.dot(particle.position) - offset;
+        for &(normal, plane_offset) in planes {
+            let s = normal.dot(particle.position) - plane_offset;
             if s > signed_outside {
                 signed_outside = s;
             }
@@ -219,7 +229,8 @@ fn run_patch_substeps(substeps_list: &[u32]) {
             if m.max_penetration > peak_pen {
                 peak_pen = m.max_penetration;
             }
-            let sphere_pen = max_polyhedron_penetration(&world, &sphere_planes);
+            let sphere_pen =
+                max_polyhedron_penetration(&world, &sphere_planes, sphere_center, N::literal(0.7));
             if sphere_pen > peak_sphere_pen {
                 peak_sphere_pen = sphere_pen;
             }
@@ -292,8 +303,13 @@ fn run_patch_substeps(substeps_list: &[u32]) {
 }
 
 #[test]
-fn patch_substeps_1_to_8() {
-    run_patch_substeps(&[1, 2, 4, 8]);
+fn patch_substeps_1_to_4() {
+    run_patch_substeps(&[1, 2, 4]);
+}
+
+#[test]
+fn patch_substep_8() {
+    run_patch_substeps(&[8]);
 }
 
 #[test]

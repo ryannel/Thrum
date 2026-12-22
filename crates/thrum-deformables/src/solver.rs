@@ -388,6 +388,10 @@ fn solve_strand_bend(
     let p2 = particles[idx[2]].position;
     let u = p1 - p0;
     let v = p2 - p1;
+    if max_cos == Number::ZERO && u.dot(v) >= Number::ZERO {
+        *lambda = Number::ZERO;
+        return;
+    }
     let lu = u.length();
     let lv = v.length();
     if lu <= Number::ZERO || lv <= Number::ZERO {
@@ -442,6 +446,10 @@ fn solve_dihedral_bend(
     let e3 = p3 - p0;
     let n1 = e1.cross(e2);
     let n2 = e3.cross(e1);
+    if max_cos == Number::ZERO && n1.dot(n2) >= Number::ZERO {
+        *lambda = Number::ZERO;
+        return;
+    }
     let l1 = n1.length();
     let l2 = n2.length();
     if l1 <= Number::ZERO || l2 <= Number::ZERO {
@@ -544,6 +552,7 @@ fn resolve_fixed_contacts(
         // 1. Continuous unilateral swept-sphere resolution prevents tunneling through thin
         //    two-sided triangles and heightfield cells while allowing free tangential sliding
         //    and upward/outward liftoff from resting surfaces within HalfTolerance.
+        let mut swept_tested = false;
         if remaining != Vector3::ZERO {
             for _ in 0..4 {
                 let sphere = Shape::Sphere {
@@ -559,6 +568,9 @@ fn resolve_fixed_contacts(
                     sweep_hits,
                 )?;
                 metrics.contacts_visited += counts.pair_tests;
+                if counts.pair_tests > 0 {
+                    swept_tested = true;
+                }
                 let blocking = sweep_hits.iter().copied().find(|entry| {
                     let h = entry.hit;
                     h.fraction > Number::ZERO
@@ -592,6 +604,10 @@ fn resolve_fixed_contacts(
                     current = current + remaining;
                     break;
                 }
+            }
+            if !swept_tested {
+                particle.position = current;
+                continue;
             }
         }
 

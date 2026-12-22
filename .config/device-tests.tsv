@@ -1145,7 +1145,8 @@ thrum-deformables::it	fixtures::block_substep_16	cpu	workspace	crates/thrum-defo
 thrum-deformables::it	fixtures::block_substeps_1_to_8	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::construction_rejections_and_empty_world	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::patch_substep_16	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
-thrum-deformables::it	fixtures::patch_substeps_1_to_8	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::patch_substep_8	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-deformables::it	fixtures::patch_substeps_1_to_4	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::strand_substep_sweep_and_default	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::thin_surface_swept_contact_prevents_tunneling	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::unilateral_contact_liftoff_ramp_slide_and_wall	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
