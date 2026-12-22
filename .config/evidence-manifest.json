@@ -5883,6 +5883,22 @@
     },
     {
       "kind": "local",
+      "path": "docs/evidence/PUDDLES/WP10/e6d6d2f7b/chrome.mp4",
+      "size": 11831054,
+      "sha256": "163aacabd07144caf86b19129cbb239f0a194bc442c1d552682f772920731d45",
+      "date": "2026-12-22T21:57:08.482668+00:00",
+      "store": "/Users/ryannel/Workspace/thrum/.git/orchestrate/evidence/PUDDLES/WP10/movie-store"
+    },
+    {
+      "kind": "local",
+      "path": "docs/evidence/PUDDLES/WP10/e6d6d2f7b/metal.mp4",
+      "size": 12435575,
+      "sha256": "ab2ac08fb2cabc39d96cde5b146cad2af69d443d846549881dd0c438f0a7cede",
+      "date": "2026-12-22T21:57:08.397510+00:00",
+      "store": "/Users/ryannel/Workspace/thrum/.git/orchestrate/evidence/PUDDLES/WP10/movie-store"
+    },
+    {
+      "kind": "local",
       "path": "docs/evidence/PUDDLES/WP3/fixed-png.tar",
       "size": 81823744,
       "sha256": "313a2240dfa50e2d09dc6d7887a10201fed782a36bd9dfabfedb071ec02e28f8",

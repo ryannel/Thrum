@@ -2918,8 +2918,8 @@ thrum-water	query::gpu::tests::held_answer::held_answer_carries_from_use_tick_on
 thrum-water	query::gpu::tests::query_records_match_the_shader_layout	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
 thrum-water	query::gpu::tests::river_query_records_extend_the_plain_layout	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
 thrum-water	query::gpu::tests::surf_query_passes_parse_with_all_shared_bindings	cpu	workspace	crates/thrum-water/src/query/gpu/tests.rs
-thrum-water	rain::spatial::air_bins_cover_the_peak_once_from_onset_to_saturation	cpu	workspace	crates/thrum-water/src/rain/spatial.rs
 thrum-water	rain::spatial::contact_vertices_read_the_submitted_event_layout	cpu	workspace	crates/thrum-water/src/rain/spatial.rs
+thrum-water	rain::spatial::rain_bins_cover_air_and_surface_from_onset_to_saturation	cpu	workspace	crates/thrum-water/src/rain/spatial.rs
 thrum-water	rain::tests::surface_settings_match_the_shader_layout	cpu	workspace	crates/thrum-water/src/rain.rs
 thrum-water	records::ripples::tests::short_waves_follow_the_presentation_clock_and_return_unresolved_energy	cpu	workspace	crates/thrum-water/src/records/ripples.rs
 thrum-water	records::tests::gpu_parameter_size_and_member_offsets_match_the_actual_shader	cpu	workspace	crates/thrum-water/src/records/tests.rs
