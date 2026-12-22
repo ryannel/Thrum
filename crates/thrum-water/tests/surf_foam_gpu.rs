@@ -1,7 +1,7 @@
 //! The rates handed to the Metal foam stocks on a small plane beach.
 use crate::interaction_fixture::Fixture;
 use std::f64::consts::TAU;
-use thrum_sea_model::{Component, LongWaves};
+use thrum_sea_model::{Cascade, Component, LongWaves};
 use thrum_water_model::{
     Bed, Body, BodyKind, BreakerSection, Field, Map, Sheet, Stage, SurfProfile, shoaling,
 };
@@ -165,7 +165,7 @@ fn breaking_face_receives_a_share_of_the_wet_loss() {
 }
 
 #[test]
-fn resolved_lip_receives_submerged_air() {
+fn resolved_lip_releases_air_below_and_spray_above_the_water() {
     let section = BreakerSection::first();
     let (indices, rows) = section
         .rows()
@@ -241,17 +241,19 @@ fn collapsing_pocket() {
         .max_by(|a, b| a.1[0].total_cmp(&b.1[0]))
         .expect("cavity vents");
     let at = (f64::from(u32::try_from(row).expect("valid row")) + 0.5) * interval;
-    assert!(at > run.strike().expect("contact")[0] && expected > 1.);
-    wave.phase = -wave.wave_vector[0] * (run.grid().0 - 100.0) - wave.frequency() * (at - dt);
+    let impact = run.strike().expect("contact");
+    assert!(at > impact[0] && expected > 1.);
+    let entry = -wave.wave_vector[0] * (run.grid().0 - 100.0);
+    wave.phase = entry - wave.frequency() * (at - dt);
     let map = from_bed(
         bed,
-        [1., 0., 0., 0.],
+        [1., 1., 0., 0.],
         SurfProfile {
             section,
             ..Default::default()
         },
     );
-    let mut fixture = Fixture::new_foam(map, Some(wave), [0.0; 2]).expect("same device");
+    let mut fixture = Fixture::new_foam(map.clone(), Some(wave), [0.0; 2]).expect("same device");
     fixture.draw(0);
     fixture.draw(1);
     let (witness, parcels) = fixture.foam_parcels();
@@ -289,6 +291,55 @@ fn collapsing_pocket() {
         moment / rate
     );
     roller_releases(&mut fixture);
+    drop(fixture);
+    wave.phase = entry - wave.frequency() * (impact[0] - 2. * dt);
+    impact_spray(map, wave, impact);
+}
+
+// One oblique short wave crosses the contact line. Its rising faces
+// intercept the jet more steeply. No new energy enters that collision.
+fn impact_spray(map: Map, wave: Component, impact: [f64; 6]) {
+    let mut spectrum = Fixture::spectrum(Some(wave));
+    spectrum.cascades[0] = Cascade::new(160., &[(16, 18, 0.01, 0.75)]).expect("crossing wave");
+    let ripple = spectrum.cascades[0].components()[0];
+    let mut fixture = Fixture::foam_with_spectrum(map, spectrum, [0.; 2]).expect("same device");
+    fixture.draw(0);
+    // The first presented frame after contact arrives several ticks late.
+    fixture.draw(6);
+    let parcels = |fixture: &Fixture| {
+        let (witness, rows) = fixture.foam();
+        let cells = (witness.side * witness.side) as usize;
+        rows[4 * cells + 2 + cells / 2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .filter(|s| s[1][2] > 0. && (384.0..448.0).contains(&s[1][3]))
+            .collect::<Vec<_>>()
+    };
+    let first = parcels(&fixture);
+    assert!(first.len() > 100, "only {} contact parcels", first.len());
+    let speed = impact[3].hypot(impact[4]);
+    let [kx, kz] = ripple.wave_vector;
+    let k = kx.hypot(kz);
+    let mut error = 0.;
+    for &[position, launch] in &first {
+        let [x, _, z, birth] = position.map(f64::from);
+        let [u, v, _, code] = launch.map(f64::from);
+        let kick = (code.floor() - 384.) * 0.25;
+        assert!((u.hypot(v).hypot(kick) - speed).abs() < 1e-4);
+        let (s, c) = ripple.anchored_phase([x, z], birth).sin_cos();
+        let slope = -ripple.amplitude * s / (1. - ripple.amplitude * k * c);
+        let normal = (impact[4] + impact[3] * slope * kx) / (slope * k).hypot(1.);
+        error += (kick - normal).abs();
+    }
+    // Allow half a 0.25 m/s launch bin on average, including the
+    // difference between the analytic wave and its sampled slope.
+    let mean = error / f64::from(u32::try_from(first.len()).expect("contact slots"));
+    assert!(mean < 0.125, "normal speed error {mean} m/s");
+    // A missed presentation must not steer an already airborne parcel.
+    fixture.draw(10);
+    assert_eq!(first, parcels(&fixture));
 }
 
 fn roller_releases(fixture: &mut Fixture) {

@@ -1,4 +1,6 @@
 mod carried;
+#[cfg(test)]
+pub(crate) mod frame_tests;
 pub(crate) mod hollow_tiles;
 mod mesh;
 mod pipeline;
@@ -38,6 +40,7 @@ use thrum_render::{
 };
 
 const WET_GROUND_BINDING: u32 = 26;
+const SURFACE_FRAME: &str = include_str!("surface_frame.wgsl");
 
 pub(crate) const SEA_RING_HALF_WIDTH: i32 = 32;
 // A joined chart uses the same half-metre lattice as the sea throughout
@@ -700,7 +703,7 @@ pub(super) fn new(
                 (device, surface.queue),
                 map_gpu.as_ref().expect("mapped surf"),
                 (surf, section),
-                &mesh,
+                (&mesh, geometry.plunge_centre.map(|n| n as f32 * 0.25)),
                 count,
                 (whitewater.is_some() || field_overlay.is_some())
                     .then(|| (map.bed().lattice().2, whitewater.is_some())),
@@ -1966,6 +1969,7 @@ fn shader_source(
             + "}\n"
             + include_str!("crest_map.wgsl")
             + include_str!("crest.wgsl")
+            + SURFACE_FRAME
             + "struct VertexOut {\n    "
             // Mixed maps and sea depth draw the same geometry through
             // distinct pipelines. Keep raster positions invariant on Metal.
@@ -2296,8 +2300,25 @@ impl WaterDraw {
     }
 }
 
+/// A square of cells owned by the next finer ring, in this grid's coordinates.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct RingHole {
+    pub(crate) centre: [i32; 2],
+    pub(crate) radius: i32,
+}
+impl RingHole {
+    pub(crate) fn centred(radius: i32) -> Self {
+        Self {
+            centre: [0; 2],
+            radius,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Geometry {
+    // Offset from the snapped eye, in cells of the quarter-metre grid.
+    plunge_centre: [i32; 2],
     vertices: Vec<[f32; 4]>,
     indices: Vec<u32>,
     reduced_indices: Vec<u32>,
@@ -2380,12 +2401,16 @@ fn surface_mesh(
             // Inside an open tube the lip crosses the sky within metres
             // of the eye. Resolve the same sheet for all passes and the
             // oriented lens cut, with two small rings inside the 25 cm grid.
-            let plunging = surf
-                && map
-                    .surf_profile()
-                    .and_then(|p| p.section.breaker())
-                    .is_some_and(|run| run.runup().is_none() && run.strike().is_some());
-            let first_level = if plunging { -2 } else { i32::from(tidal_grid) };
+            let first_level = if surf
+                && let Some(run) = map.surf_profile().and_then(|p| p.section.breaker())
+                && run.runup().is_none()
+                && run.strike().is_some()
+            {
+                geometry.plunge_centre = mesh::plunge_centre(run.reach(), run.transect().1);
+                -2
+            } else {
+                i32::from(tidal_grid)
+            };
             for level in first_level..17 {
                 let half_width = match (surf, level) {
                     (true, ..0) => PLUNGE_RING_HALF_WIDTH,
@@ -2403,7 +2428,14 @@ fn surface_mesh(
                     _ => SEA_RING_HALF_WIDTH,
                 };
                 let spacing = 0.25 * 2.0_f32.powi(level);
-                let radius = half_width as f32 * spacing;
+                // Include the shifted patch when proving the ring is fully off the bed.
+                let extra = if level < 0 {
+                    let [x, z] = geometry.plunge_centre;
+                    x.abs().max(z.abs()) as f32 * 0.25
+                } else {
+                    0.0
+                };
+                let radius = half_width as f32 * spacing + extra;
                 geometry.sea_ring(
                     level,
                     half_width,
@@ -2439,7 +2471,14 @@ fn surface_mesh(
                 start.map(|n| n.saturating_sub(extra)),
                 end.map(|n| n.saturating_add(extra)),
             ];
-            geometry.grid(grid, spacing, (body + 1) as f32, 0, surf, lens_reach);
+            geometry.grid(
+                grid,
+                spacing,
+                (body + 1) as f32,
+                RingHole::default(),
+                surf,
+                lens_reach,
+            );
             if let Some(reach) = chart_reach {
                 geometry.compact_chart(map, body, first_index as usize, reach + lens_reach);
             }

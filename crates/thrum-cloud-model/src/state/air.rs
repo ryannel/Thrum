@@ -40,7 +40,8 @@ pub struct AirWake {
     pub across: [f64; 2],
     /// Circulation displacement near the ground, metres.
     pub overturn: f64,
-    /// Integrated rate of replacement by outside air at the core.
+    /// Integrated replacement rate from core expansion alone. Near
+    /// the surface the roll also exchanges air across its width.
     /// Sum over overlapping wake sections before taking the exponential.
     pub renewal: f64,
 }
@@ -108,7 +109,12 @@ impl AirWake {
         v[0] += self.across[0] * side;
         v[2] += self.across[1] * side;
         v[1] -= down * (f + 2. * df * t * t);
-        (v, self.renewal * f)
+        // A roll draws air through the wake even at constant width.
+        // Count one exchange per width of downward travel. The shear
+        // reaches farther out than the core, so use the cubic -2 df.
+        // Its line integral is the same as f's (256/105).
+        let turns = down / self.width;
+        (v, self.renewal * f - 2. * df * turns)
     }
 }
 
@@ -152,8 +158,9 @@ impl Sample {
         let age = self.age;
         let speed = self.speed;
         // Core spreading under an effective eddy diffusivity (m²/s).
-        // The extra turbulent diffusivity scales with length and speed.
-        let diffusion = 0.008 + 0.020 * r * speed;
+        // The turbulent term scales with length and speed. For a fast
+        // sweep the core grows to one radius in about four radii of travel.
+        let diffusion = 0.008 + 0.032 * r * speed;
         let initial = 0.70 * r;
         let width = (initial.powi(2) + 4. * diffusion * age).sqrt();
         let develops = -(-0.6 * age * speed / r).exp_m1();

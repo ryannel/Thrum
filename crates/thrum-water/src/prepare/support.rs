@@ -224,7 +224,14 @@ mod tests {
     fn tiled_indices_keep_the_rest_grid_seams_and_each_diagonal() {
         for surf in [false, true] {
             let mut geometry = Geometry::default();
-            geometry.grid([[-18, -15], [13, 17]], 0.5, 0.0, 6, surf, 0.0);
+            geometry.grid(
+                [[-18, -15], [13, 17]],
+                0.5,
+                0.0,
+                crate::prepare::RingHole::centred(6),
+                surf,
+                0.0,
+            );
             // Non-aligned hole and partial tiles. Vertex identity is also
             // used to reconstruct the nearest branch of an overturning sea.
             assert_eq!(geometry.vertices.len(), 32 * 33);

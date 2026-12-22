@@ -53,6 +53,9 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
 
 ## Walk the visual test battery
 
+The battery tests Thrum. Rank engine defects by their impact on the player. Improve a test asset only
+when it helps expose or verify engine behaviour. Keep art feedback separate from the engine ranking.
+
 When asked to “walk the test battery” or rank visual issues, follow the
 [visual battery procedure](docs/CAPTURE.md#visual-battery). Use the requested round or the latest complete
 one in `.orchestrate/evidence/CLOUDS/visual-rounds/` ([round 01 player](.orchestrate/evidence/CLOUDS/visual-rounds/01/watch.html)).
@@ -67,9 +70,9 @@ Report the recorded revision. If the requested build has no matching round, capt
    to the [shared findings and reproduction steps](.orchestrate/evidence/CLOUDS/visual-rounds/FINDINGS.md).
    Group synonyms after independent review and rerank. Priority follows median visual impact, independent
    reviewer count, then scenes affected.
-3. Replay the top three in `ranked.html`. Report each with a timestamped evidence link, affected backends and
-   a visible test for success. For a ranking request, stop there. When asked to fix them, capture a new round,
-   compare the same moments with `--previous`, then walk the full battery again and rerank.
+3. Replay the top three engine issues in `ranked.html`. Report each with a timestamped evidence link,
+   affected backends and a visible test for success. For a ranking request, stop there. When asked to fix them,
+   capture a new round, compare the same moments with `--previous`, then walk the full battery again and rerank.
 
 ## Engine rules
 

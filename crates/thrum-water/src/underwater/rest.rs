@@ -1,12 +1,14 @@
 //! Rest-lattice bounds shared by admission and the surface mesh.
 
+use crate::prepare::RingHole;
+
 #[derive(Clone, Copy)]
 struct Grid {
     origin: [f64; 2],
     first: [i32; 2],
     last: [i32; 2],
     spacing: f64,
-    inner: i32,
+    hole: RingHole,
     radius: i32,
     camera_relative: bool,
     vertices: Vertices,
@@ -35,7 +37,7 @@ impl RestMesh {
                 let [width, height] = std::array::from_fn(|i| {
                     u64::try_from(grid.last[i] - grid.first[i]).expect("ordered water grid")
                 });
-                let hole = 2 * u64::try_from(grid.inner).expect("nonnegative ring hole");
+                let hole = 2 * u64::try_from(grid.hole.radius).expect("nonnegative ring hole");
                 width * height - hole * hole
             })
             .sum()
@@ -46,7 +48,7 @@ impl RestMesh {
         first: [i32; 2],
         last: [i32; 2],
         spacing: f32,
-        inner: i32,
+        hole: RingHole,
         camera_relative: bool,
         vertices: Vertices,
     ) {
@@ -58,7 +60,7 @@ impl RestMesh {
             first,
             last,
             spacing: f64::from(spacing),
-            inner,
+            hole,
             radius: i32::MAX,
             camera_relative,
             vertices,
@@ -71,7 +73,7 @@ impl RestMesh {
             first: [0; 2],
             last: size.map(|size| i32::try_from(size).expect("bounded hollows")),
             spacing,
-            inner: 0,
+            hole: RingHole::default(),
             radius: i32::MAX,
             camera_relative: false,
             vertices: Vertices::Hollows { first },
@@ -99,7 +101,7 @@ impl RestMesh {
             {
                 match grid.spacing {
                     0.5 => grid.radius = edge,
-                    1.0 => grid.inner = edge / 2,
+                    1.0 => grid.hole.radius = edge / 2,
                     _ => {}
                 }
             }
@@ -136,7 +138,7 @@ impl RestMesh {
         clippy::cast_possible_truncation,
         reason = "grid sections contain integral i32 cell coordinates"
     )]
-    pub(super) fn cells<'a>(
+    pub(crate) fn cells<'a>(
         &'a self,
         footprint: [[f64; 2]; 2],
         anchor: [f64; 2],
@@ -231,10 +233,10 @@ impl Grid {
         self,
         [[left, bottom], [right, top]]: [[f64; 2]; 2],
     ) -> impl Iterator<Item = [[f64; 2]; 2]> {
-        let inner = f64::from(self.inner);
+        let inner = f64::from(self.hole.radius);
         // A sea ring is four nonoverlapping strips. Keep the shared edge
         // vertices when joining the inner and outer ring's candidates.
-        let sections = if self.inner == 0 {
+        let sections = if self.hole.radius == 0 {
             [
                 [[left, bottom], [right, top]],
                 [[0.0; 2]; 2],
@@ -242,13 +244,14 @@ impl Grid {
                 [[0.0; 2]; 2],
             ]
         } else {
-            let mid_left = left.max(-inner);
-            let mid_right = right.min(inner);
+            let [x, z] = self.hole.centre.map(f64::from);
+            let mid_left = left.max(x - inner);
+            let mid_right = right.min(x + inner);
             [
-                [[left, bottom], [right.min(-inner), top]],
-                [[left.max(inner), bottom], [right, top]],
-                [[mid_left, bottom], [mid_right, top.min(-inner)]],
-                [[mid_left, bottom.max(inner)], [mid_right, top]],
+                [[left, bottom], [right.min(x - inner), top]],
+                [[left.max(x + inner), bottom], [right, top]],
+                [[mid_left, bottom], [mid_right, top.min(z - inner)]],
+                [[mid_left, bottom.max(z + inner)], [mid_right, top]],
             ]
         };
         sections
@@ -259,7 +262,7 @@ impl Grid {
 
 #[cfg(test)]
 mod tests {
-    use super::{RestMesh, Vertices};
+    use super::{RestMesh, RingHole, Vertices};
 
     #[test]
     fn lens_cells_change_ring_with_the_raster_and_keep_the_row_stride() {
@@ -276,12 +279,19 @@ mod tests {
             surf_diagonal: true,
             lens_reach: 0.0,
         };
-        mesh.grid([-half; 2], [half; 2], 0.5, 32, true, indexed(0));
+        mesh.grid(
+            [-half; 2],
+            [half; 2],
+            0.5,
+            RingHole::centred(32),
+            true,
+            indexed(0),
+        );
         mesh.grid(
             [-metre; 2],
             [metre; 2],
             1.0,
-            half / 2,
+            RingHole::centred(half / 2),
             true,
             indexed(boundary),
         );
@@ -312,9 +322,23 @@ mod tests {
             surf_diagonal: false,
             lens_reach: 0.0,
         };
-        mesh.grid([-32; 2], [32; 2], 0.25, 0, true, vertices);
-        mesh.grid([-32; 2], [32; 2], 0.5, 16, true, vertices);
-        mesh.grid([0; 2], [16; 2], 4.0, 0, false, vertices);
+        mesh.grid(
+            [-32; 2],
+            [32; 2],
+            0.25,
+            RingHole::centred(0),
+            true,
+            vertices,
+        );
+        mesh.grid(
+            [-32; 2],
+            [32; 2],
+            0.5,
+            RingHole::centred(16),
+            true,
+            vertices,
+        );
+        mesh.grid([0; 2], [16; 2], 4.0, RingHole::default(), false, vertices);
         assert_eq!(
             mesh.bounds([[101.14, -44.0], [101.20, -43.94]], [101.0, -44.0]),
             Some([[101.0, -44.25], [101.25, -43.75]])
@@ -331,7 +355,7 @@ mod tests {
             [-8; 2],
             [8; 2],
             0.5,
-            0,
+            RingHole::default(),
             false,
             Vertices::Indexed {
                 first: 0,

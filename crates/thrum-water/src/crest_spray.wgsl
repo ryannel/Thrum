@@ -26,7 +26,8 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     // NASA 19790017494. A constant effective drag matches the fall speed
     // of each class. It approximates the drag just after ejection.
     let bin=min(fan,5u);
-    let drops=bin>=3u;
+    let mist_classes = 3u;
+    let drops = bin >= mist_classes;
     let terminal=array(0.256,0.710,1.60,3.25,5.17,7.27)[bin];
     let radial = 2.0 * h.xy - 1.0;
     let wind=foam_settings.time_wind.zw;
@@ -136,11 +137,23 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
         minor = sqrt(minor * minor + mix_fraction * room);
         major = area / max(minor, 1.e-10);
     }
+    // A long streak has the same optical cross section as the bundle.
+    var density = select(1.0, minor / max(major, 1.e-6), drops || shore);
+    if strike && !drops {
+        // Each of the three mist classes spans part of the fan. Let
+        // their directions spread for the same flight as their centres,
+        // up to one plume radius. Bound the covered area to twice the
+        // original and dilute the mist to keep its optical cross section.
+        let area = major * minor;
+        let spread_radius = (linked + travel) * (kick / f32(mist_classes)) * lens / clip.w;
+        let grown = length(vec2(minor, min(minor, spread_radius)));
+        major = min(0.32, major + (grown - minor));
+        minor = min(0.32, grown);
+        density = area / max(major * minor, 1.e-10);
+    }
     let ndc=(corner.x*major*axis+corner.y*minor*normal)*vec2(aspect,1.0);
     clip=vec4(clip.xy+ndc*clip.w,clip.zw);
     let kind=select(2.0,4.0,drops);
-    // A long streak has the same optical cross section as the bundle.
-    let density=select(1.0,minor/max(major,1e-6),drops || shore);
     return SprayVertex(clip, corner, density * alpha * smoothstep(0.19, 1.30, clip.w), world, kind + h.z);
 }
 

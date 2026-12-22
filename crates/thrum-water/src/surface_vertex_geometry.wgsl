@@ -10,12 +10,19 @@
     var sheet_plane = vec4(0.0);
     var crest_map = vec3(1.0,0.0,1.0);
     let transformed = surf_current(index);
-    let local=vertex.xy/vertex.z;
+    // Normal taps and edge tests are relative to the ring centre.
+    // Interpolate on the common quarter-metre-aligned lattice below.
+    var local=vertex.xy/vertex.z;
+    if SURF_CACHE_ENABLED && sea && vertex.z < 0.25 {
+        let centre=vec2(water.long_covariance[6].w,water.long_covariance[7].w);
+        local=(vertex.xy-centre)/vertex.z;
+    }
     let use_surf = SURF_CACHE_ENABLED && transformed.w > 0.0;
-    if sea && max(abs(local.x),abs(local.y))>=ring_edge(vertex.z,water.long_covariance[4].w>0.0) {
+    let edge = ring_edge(vertex.z, water.long_covariance[4].w>0.0);
+    if sea && max(abs(local.x),abs(local.y))>=edge {
         let transition = 2.0;
-        let coarse = local / transition;
         let spacing = vertex.z * transition;
+        let coarse = vertex.xy / spacing;
         let p = anchor + floor(coarse) * spacing;
         let q = anchor + ceil(coarse) * spacing;
         let fraction = fract(coarse);
@@ -43,7 +50,7 @@
         before = short.y * before + previous_sample.xyz;
         surf_variance = previous_sample.w;
         if sea {
-            let frame = sea_surf_frame(index, local, vertex.z);
+            let frame = sea_surf_frame(index, local, vertex.xyz, edge);
             surf_normal = frame.basis[1];
             if PLUNGING_SURF {
                 sheet_plane = surf_exit_plane(index);

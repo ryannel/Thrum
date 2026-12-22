@@ -104,6 +104,10 @@ fn the_second_launch_crosses_a_drifting_wake_after_the_lead_turns() {
     let mut track = Vec::new();
     let mut crossed = false;
     let mut peak = 0;
+    let survey = take.survey().unwrap();
+    let (config, field) = survey.mist().unwrap();
+    let mut undisturbed = 0.;
+    let mut stirred = 0.;
     for tick in 1..=960 {
         let sweeps = launch.step(tick, dt, &lake);
         let [a, b] = sweeps.map(Option::unwrap);
@@ -120,6 +124,25 @@ fn the_second_launch_crosses_a_drifting_wake_after_the_lead_turns() {
         for point in track.iter().rev().skip(60).take(120) {
             crossed |= (second - travel).distance(*point) < 0.15;
         }
+        // After the turn, sample a two-second strip of the drifting trail
+        // at cabin height. The streak should open where the first launch
+        // passed, even though the second hull has moved on.
+        if (450..=540).contains(&tick) && tick % 10 == 0 {
+            for p in track.iter().rev().skip(60).take(120).step_by(6) {
+                let at = *p + travel;
+                let density = |s| {
+                    config.fog.density(
+                        &config.surface,
+                        field,
+                        [at.x, a.to[1], at.y],
+                        s,
+                        thrum_cloud_model::Density::Full,
+                    )
+                };
+                undisturbed += density(&quiet);
+                stirred += density(&state);
+            }
+        }
         track.push(lead - travel);
         peak = peak.max(state.air_wakes().len());
         assert_eq!(quiet.air_wakes().len(), 0);
@@ -130,6 +153,10 @@ fn the_second_launch_crosses_a_drifting_wake_after_the_lead_turns() {
         }
     }
     assert!(peak > 60);
+    assert!(
+        undisturbed > 0. && stirred < 0.8 * undisturbed,
+        "{stirred} vs {undisturbed}"
+    );
     assert_eq!(state.displaced_air_wakes(), 0);
     assert_eq!(state.ground(), quiet.ground());
     assert_eq!(start, launch.step(0, dt, &lake));

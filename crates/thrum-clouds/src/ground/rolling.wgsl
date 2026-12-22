@@ -13,7 +13,7 @@ struct MistGrid {
 // The wake and its image have the same horizontal coordinates. Pair
 // their vertical coordinates and evaluate the two curls together.
 fn mist_kernel(d: vec3<f32>, image: f32, drag: vec3<f32>, across: vec2<f32>,
-               down: f32, renewal: f32) -> vec4<f32> {
+               down: f32, renewal: f32, turns: f32) -> vec4<f32> {
     let y = vec2(d.y,image);
     let r2 = dot(d.xz,d.xz) + y*y;
     let extent = MIST_SUPPORT*MIST_SUPPORT;
@@ -28,7 +28,8 @@ fn mist_kernel(d: vec3<f32>, image: f32, drag: vec3<f32>, across: vec2<f32>,
     let axial = drag.xz*(forward.x+forward.y) + d.xz*(radial.x+radial.y);
     let horizontal = axial + across*(2.0*down*t*dot(df,y));
     let vertical = drag.y*forward + radial*y - down*(f + 2.0*t*t*df);
-    return vec4(horizontal.x,vertical.x-vertical.y,horizontal.y,renewal*(f.x+f.y));
+    let exchange = renewal*(f.x+f.y) - 2.0*turns*(df.x+df.y);
+    return vec4(horizontal.x,vertical.x-vertical.y,horizontal.y,exchange);
 }
 
 fn mist_impulse(at: vec3<f32>, surface: f32) -> vec4<f32> {
@@ -51,7 +52,7 @@ fn mist_impulse(at: vec3<f32>, surface: f32) -> vec4<f32> {
             let down = wake.circulation.z * (1.0 - ground_cubic(0.5*(h*inverse - 1.0)));
             let image = (surface - at.y - h) * inverse;
             let roll = mist_kernel(coord,image,wake.drag_inverse.xyz,
-                                   wake.circulation.xy,down,wake.circulation.w);
+                                   wake.circulation.xy,down,wake.circulation.w,down*inverse);
             shift += roll * ground_cubic(1.0 + above);
         }
     }
@@ -162,7 +163,8 @@ fn mist_condensed(at: vec3<f32>, surface: f32, depth: f32, row: GroundRow, coars
     let rank = ground_cubic(0.5 + broad + 0.70710678*a + 0.5*b);
     var wet = ground_cubic(0.5 + 4.0*(rank*rank*rank-level));
     if shift.w > 0.0 {
-        let outside = (1.0-exp(-shift.w))*pow(v,1.0/3.0);
+        let source = min(1.0,0.5*(v+y));
+        let outside = (1.0-exp(-shift.w))*pow(source,1.0/3.0);
         let q = min(1.0,outside/row.rolling.z);
         let retained = (1.0-q)*(1.0+q*(row.rolling.w+q*row.mixing.w));
         wet *= clamp(retained,0.0,1.0);

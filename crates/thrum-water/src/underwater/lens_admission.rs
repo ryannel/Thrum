@@ -202,7 +202,7 @@ fn mesh() -> RestMesh {
         [-128; 2],
         [128; 2],
         0.25,
-        0,
+        crate::prepare::RingHole::default(),
         true,
         Vertices::Indexed {
             first: 0,

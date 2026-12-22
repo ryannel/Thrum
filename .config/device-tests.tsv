@@ -675,6 +675,7 @@ thrum-cloud-model	ground::exchange::tests::the_shear_keeps_its_history_when_the_
 thrum-cloud-model	ground::rolling::tests::rolls_respect_the_surface_and_match_the_unsplit_flow	cpu	workspace	crates/thrum-cloud-model/src/ground/rolling.rs
 thrum-cloud-model	state::air::tests::bounded_history_survives_turns_stops_and_capacity_pressure	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::crossing_wakes_carry_moisture_along_the_combined_path	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
+thrum-cloud-model	state::air::tests::each_core_width_of_overturn_adds_one_exchange_along_the_trail	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::oblique_motion_has_a_continuous_return_flow	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::spreading_replaces_the_core_without_counting_a_pass_again_per_tick	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::still_air_and_a_body_drifting_with_the_air_leave_no_wake	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
@@ -2845,7 +2846,7 @@ thrum-water	records::tests::holding_a_presentation_preserves_its_shutter_until_t
 thrum-water	records::tests::lent_wave_records_match_the_seas_host_layouts	cpu	workspace	crates/thrum-water/src/records/tests.rs
 thrum-water	river_work::tests::play_requires_a_short_owned_crossing_on_one_deep_unjoined_sheet	cpu	workspace	crates/thrum-water/src/river_work/tests.rs
 thrum-water	river_work::tests::registered_and_plain_intersections_validate_with_and_without_observation	cpu	workspace	crates/thrum-water/src/river_work/tests.rs
-thrum-water	sampling_tests::reconstructed_moments_have_no_magnified_texel_lattice	device	workspace	crates/thrum-water/src/sampling_tests.rs
+thrum-water	sampling_tests::surface_slopes_are_continuous_across_magnified_texels_and_plunge_rings	device	workspace	crates/thrum-water/src/sampling_tests.rs
 thrum-water	surf::tests::surf_records_match_the_cache_and_query	cpu	workspace	crates/thrum-water/src/surf/tests.rs
 thrum-water	underwater::rest::tests::bounds_use_the_reachable_cells_and_skip_the_larger_rings_hole	cpu	workspace	crates/thrum-water/src/underwater/rest.rs
 thrum-water	underwater::short::tests::grouped_taps_match_the_full_field_across_spatial_and_time_wraps	cpu	workspace	crates/thrum-water/src/underwater/short.rs
@@ -2946,7 +2947,7 @@ thrum-water::it	query_gpu::tick_stage_carry_uses_the_last_submitted_gale_view	de
 thrum-water::it	query_gpu::tick_stage_world_waits_for_its_view_and_rejects_old_timeline_results	device	workspace	crates/thrum-water/tests/query_gpu.rs
 thrum-water::it	surf_foam_gpu::breaking_face_receives_a_share_of_the_wet_loss	device	workspace	crates/thrum-water/tests/surf_foam_gpu.rs
 thrum-water::it	surf_foam_gpu::calm_and_omitted_waves_make_no_shore_birth	device	workspace	crates/thrum-water/tests/surf_foam_gpu.rs
-thrum-water::it	surf_foam_gpu::resolved_lip_receives_submerged_air	device	workspace	crates/thrum-water/tests/surf_foam_gpu.rs
+thrum-water::it	surf_foam_gpu::resolved_lip_releases_air_below_and_spray_above_the_water	device	workspace	crates/thrum-water/tests/surf_foam_gpu.rs
 thrum-water::it	surf_foam_gpu::subcritical_wet_loss_is_distributed	device	workspace	crates/thrum-water/tests/surf_foam_gpu.rs
 thrum-water::it	surf_gpu::cache_first_frame::cache_first_frame_after_turn_move_stage_and_wind	device	workspace	crates/thrum-water/tests/surf_gpu.rs
 thrum-water::it	surf_gpu::many_component_metal_cut_matches_the_model_with_grouped_or_single_stations	device	workspace	crates/thrum-water/tests/surf_gpu.rs
@@ -4174,6 +4175,7 @@ water-scene::it	lens_admission_gpu::rain_on_lake_skips_and_splits	device	workspa
 water-scene::it	lens_admission_gpu::river_skips_and_splits	device	workspace	examples/water/tests/lens_admission_gpu.rs
 water-scene::it	window_grow_gpu::a_growing_lens_does_not_restart_the_launch_or_its_query_pages	device	workspace	examples/water/tests/window_grow_gpu.rs
 thrum-water	caustics::tests::caustic_projection_requires_support_even_for_an_explicit_request	cpu	workspace	crates/thrum-water/src/caustics.rs
+thrum-water	caustics::tests::caustic_window_tracks_a_tilt_through_the_horizon_from_either_side	cpu	workspace	crates/thrum-water/src/caustics.rs
 water-scene	shore::stride::tests::load_follows_immersed_volume_and_drag_follows_the_current	cpu	workspace	examples/water/src/shore/stride.rs
 water-scene	shore::stride::tests::only_a_real_landing_spends_two_advance_queries	cpu	workspace	examples/water/src/shore/stride.rs
 thrum-water-model	routing::tests::the_closed_spring_carries_no_flow_up_to_the_first_wet_cell	cpu	workspace	crates/thrum-water-model/src/routing.rs
@@ -4191,6 +4193,7 @@ thrum-water	surf::sheet::tests::a_travelling_roof_has_the_oblique_normal_and_sho
 thrum-water	surf::sheet::tests::ejecta_follow_the_turning_point_and_velocity_including_descent	cpu	workspace	crates/thrum-water/src/surf/sheet.rs
 water-scene	floating::dock::ends::tests::closed_ends_displace_their_drawn_volume_and_balance	cpu	workspace	examples/water/src/floating/dock/ends.rs
 thrum-water	prepare::mesh::tests::both_densities_cover_every_ring_cell_once_and_match_on_the_seam	cpu	workspace	crates/thrum-water/src/prepare/mesh.rs
+thrum-water	prepare::mesh::tests::lens_and_draw_share_the_shifted_plunge_cells	cpu	workspace	crates/thrum-water/src/prepare/mesh.rs
 thrum-water	surf::sheet::aperture::tests::the_rolling_lip_shades_the_trough_until_it_opens	cpu	workspace	crates/thrum-water/src/surf/sheet/aperture.rs
 thrum-water	underwater::lens_admission::a_remote_high_lake_does_not_submerge_a_sea_lens	cpu	workspace	crates/thrum-water/src/underwater/lens_admission.rs
 thrum-water	underwater::rest::tests::lens_cells_change_ring_with_the_raster_and_keep_the_row_stride	cpu	workspace	crates/thrum-water/src/underwater/rest.rs

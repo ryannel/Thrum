@@ -2,6 +2,10 @@
 @group(2) @binding(0) var<uniform> cloud:CloudParams;
 @group(2) @binding(4) var<uniform> light:ShowerLight;
 
+// Sky radiance shares for the four fall speeds. The mean is one.
+const FOCUS=vec4(0.5,2.25,0.25,1.0);
+const_assert FOCUS.x+FOCUS.y+FOCUS.z+FOCUS.w==4.0;
+
 struct Streak {
     @builtin(position) clip:vec4<f32>,
     @location(0) @interpolate(linear) local:vec2<f32>,
@@ -57,7 +61,12 @@ fn rain_hash(i:u32)->vec3<f32>{
     let mu=clamp(dot(rel/r,cloud.physical.xyz),-1.0,1.0);
     let d=1.0+0.78*0.78-1.56*mu;
     let phase=0.07957747*(1.0-0.78*0.78)*inverseSqrt(d*d*d);
-    let radiance=light.sky.rgb+light.beam.rgb*phase;
+    // The same sky reaches each group of four representatives. Resolve
+    // some of it in individual glints. Rotate their weights through the
+    // fall speeds so no speed always catches the light. The drop keeps
+    // its weight through camera motion, display jitter and a held tick.
+    let share=FOCUS[(family+(i>>2u))&3u];
+    let radiance=light.sky.rgb*share+light.beam.rgb*phase;
     return Streak(clip,corner,vec4(radiance,min(peak,0.85)));
 }
 
@@ -65,5 +74,8 @@ fn rain_hash(i:u32)->vec3<f32>{
     if p.clip.z<textureLoad(depth,vec2<i32>(p.clip.xy),0) {discard;}
     let along=smoothstep(0.0,0.16,min(p.local.x,1.0-p.local.x));
     let opacity=p.source.a*along*(1.0-smoothstep(0.0,1.0,abs(p.local.y)));
-    return Output(vec4(p.source.rgb*opacity,1.0-opacity),vec4(0.0),min(1.0,4.0*opacity));
+    // Background velocity cannot reproject a passing drop. Keep its
+    // core current and ease back to the surface history at the edges.
+    let reaction=smoothstep(0.0,0.0625,opacity);
+    return Output(vec4(p.source.rgb*opacity,1.0-opacity),vec4(0.0),reaction);
 }

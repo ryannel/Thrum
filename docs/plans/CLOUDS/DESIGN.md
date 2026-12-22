@@ -1104,11 +1104,16 @@ the integral of that window from the continuous rain in the first view
 segment. Other lighting paths retain continuous extinction.
 
 One trace invocation writes sky irradiance divided by π and the attenuated
-solar beam at the eye into 32 bytes. Use this incident light across the box
-with a forward lobe for sunlight. A second draw in the composition pass tests
-each streak against opaque depth and water. Accumulate radiance and transmission
-in the same scene units and increase reactivity while preserving underlying
-motion. The upload uses existing view words. The tick tracks 16 additional
+solar beam at the eye into 32 bytes. Use a forward lobe for sunlight. Approximate
+the glints of refracted skylight by varying its share among the four drops in
+each group. The shares average one and rotate through the four fall speeds
+between groups. A drop retains its share as it falls.
+
+A second draw in the composition pass tests each streak against opaque depth
+and water. Accumulate radiance and transmission in the same scene units.
+The background motion cannot track a falling drop. Ease out its history
+weight over the first 1/16 of opacity while preserving the motion beneath.
+The upload uses existing view words. The tick tracks 16 additional
 bytes for the real-time wind integral. The extra CPU work per view is bounded
 by one model query. There is no particle storage or readback.
 
@@ -4778,12 +4783,20 @@ of this bounded integration. Test the volume change of a small box
 through the core, both rolling shoulders and the contact plane.
 
 As an eddy grows from width `w0` to `w`, the original core occupies
-`(w0/w)²` of its cross section. Accumulate the negative logarithm of
-this fraction across overlapping wake segments with the same compact
-kernel and arc length normalization as motion. Exponentiate once to
-obtain the fraction of original air. Of the replacements only the mean
-clear fraction at that height brings in the outside sounding. Wet air
-keeps the existing liquid. The same heating, evaporation and saturation
+`(w0/w)²` of its cross section. For a fast sweep, take the spread from
+0.7 body radii to one radius over four radii of relative travel. Accumulate
+the negative logarithm of the core fraction with the same compact kernel
+and arc length normalization as motion. The roll beside the surface also
+draws air through the wake. Count one exchange per core width of downward
+travel, weighted by the broader shear profile. For the quartic kernel
+`f` the profile `−2 df/d(r²)` has the same line integral, 256/105.
+
+Sum both rates over the backtrace and exponentiate once to obtain the
+fraction of original air. Estimate the clear fraction of the incoming air
+midway between the two parcel heights. That lets the centre draw from
+drier air above and the sides carry damp air up from the water. Only
+clear air brings in the outside sounding. Wet air keeps the existing
+liquid. The same heating, evaporation and saturation
 calculation as the parent parcel determines how much survives mixing.
 Approximate [droplet mixing](https://acp.copernicus.org/articles/16/9235/2016/)
 at fixed effective radius. The wake redistributes and evaporates

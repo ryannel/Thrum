@@ -17,7 +17,8 @@ struct CacheSettings {
     camera_planes: array<vec4<f32>, 4>,
     vertical_bounds: vec4<f32>,
     component_ends: vec4<u32>,
-    shore_features: vec4<u32>,
+    shore_features: vec2<u32>,
+    plunge_centre: vec2<f32>,
     inlet: array<vec4<f32>,4>,
 }
 struct CacheSample {
@@ -197,9 +198,9 @@ fn cache_shore_face(i: u32) {
         let distance = abs(point - cache_settings.anchor);
         // Four cells to reach the crest, seven along it, one for bilinear interpolation.
         let halo = 12.0 * span / vec2<f32>(size - 1u);
-        let foam = cache_settings.shore_features.x != 0u &&
+        let foam = (cache_settings.shore_features.x & 1u) != 0u &&
             max(distance.x, distance.y) > max(0.0, 80.0 - max(halo.x, halo.y));
-        let show_index = cache_settings.shore_features.y != 0u;
+        let show_index = (cache_settings.shore_features.x & 2u) != 0u;
         // The overlay samples rest positions, the distant film samples
         // displaced points. Keep both supports when both are requested.
         let margin=select(0.0,cache_settings.vertical_bounds.w,show_index);
@@ -242,12 +243,20 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
     var result: CacheSample;
     let local = vertex.xy / vertex.z;
     let spacing = select(0.0, vertex.z, sea);
-    let reduced=cache_settings.shore_features.z!=0u;
+    let reduced=cache_settings.shore_features.y!=0u;
     let plunging = !SURF_RUNUP_ENABLED && surf.jet.x>0.;
     let inner = sea_inner_radius(vertex.z,reduced,plunging);
     let outer = ring_edge(vertex.z,reduced);
-    let radius = max(abs(local.x),abs(local.y));
-    if sea && (radius < inner - 1.0 || radius > outer) {
+    // Only the hole of the quarter-metre ring moves. The two
+    // finer rings follow it, including their outer boundaries.
+    var radius = max(abs(local.x),abs(local.y));
+    var hole_radius = radius;
+    if sea && vertex.z <= 0.25 {
+        let shifted = abs((vertex.xy - cache_settings.plunge_centre) / vertex.z);
+        hole_radius = max(shifted.x, shifted.y);
+        if vertex.z < 0.25 {radius = hole_radius;}
+    }
+    if sea && (hole_radius < inner - 1.0 || radius > outer) {
         cache[i] = result;
         return;
     }

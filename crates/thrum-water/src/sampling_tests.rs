@@ -103,15 +103,16 @@ fn affine_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Texture {
 }
 
 #[test]
-fn reconstructed_moments_have_no_magnified_texel_lattice() {
+fn surface_slopes_are_continuous_across_magnified_texels_and_plunge_rings() {
     let Some(thrum_test_support::Opened { device, queue, .. }) = thrum_test_support::open(
-        "water moment reconstruction",
+        "water surface reconstruction",
         Some(wgpu::Backend::Metal),
         thrum_test_support::Profile::Portable,
         &thrum_test_support::Restriction::default(),
     ) else {
         return;
     };
+    crate::prepare::frame_tests::check_plunge_edges(&device, &queue);
     let texture = affine_texture(&device, &queue);
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         mag_filter: wgpu::FilterMode::Linear,
