@@ -1725,12 +1725,12 @@
       }
     },
     "WP10": {
-      "definitions": "79c35491b88b3f148f8b618c4ae5a05b29998b343ad071b969f22eb2e1ab81e1",
+      "definitions": "838b73e1d83472445d7f86cdd673356c81b8e2bc0f5bed8cf78e14acc5c45979",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of PUDDLES at .orchestrate/evidence/PUDDLES/design-review.md asked for changes, with its 1 Must Fix fi",
-        "at": "2026-12-22T13:37:37Z"
+        "task": "Close one gap in the connected rain design in PUDDLES, raised by the owner's visual battery Codex session, which will bu",
+        "at": "2026-12-22T14:17:44Z"
       }
     },
     "WP11": {
@@ -1853,11 +1853,15 @@
     {
       "task": "The design review of PUDDLES at .orchestrate/evidence/PUDDLES/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-22T13:37:37Z"
+    },
+    {
+      "task": "Close one gap in the connected rain design in PUDDLES, raised by the owner's visual battery Codex session, which will build WP10 to WP14.\n\nThe gap: near the player, where drops are sparse enough to follow by eye, a player can see a streak reach the ground at one place while an unrelated splash appears at another. The design's streaks and its rain-impact splashes are separate hash schedules that share only a rate, and no WP10 item requires them to agree drop by drop.\n\nWhat the player should see: close to them, a streak they can pick out ends where and when its own splash, or its ring on water, begins. That includes the first and last drops at a shelter edge while the edge moves with the wind. Farther away, or in rain too dense to follow a single drop, matching rates are enough.\n\nDecide how the design achieves this, change the design and WP10's items so it is proved on Metal and in Chrome WebGPU, and say how it carries to the moving deck (WP11) and the drips (WP13). Judge it by how it looks in motion at 1x; the bar is a shipped high-end game, not physical accuracy. Keep PARTICLES WP1 on its hold, change no shared contract, and leave work packages in progress as they are. WP10 to WP14 stay marked as built by that Codex session.\n\nA second design review of PUDDLES, at b56a00ad9, is running while you work. It is checking the Chrome binding fix, not this gap. Keep that fix as it stands and fit within its buffer and texture limits.",
+      "at": "2026-12-22T14:17:44Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-22T13:37:37Z"
+    "at": "2026-12-22T14:17:44Z"
   },
   "design_history": [
     {
