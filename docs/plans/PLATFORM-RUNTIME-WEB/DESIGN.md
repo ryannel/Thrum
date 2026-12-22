@@ -419,23 +419,114 @@ only removes features. Software adapters and missing draws fail the run.
 
 ## The release page (WP5)
 
-Added 22 December 2026 for [the north star](../NORTH-STAR.md). The shell's `crates/thrum-app/web/index.html` is a developer's page: a grey canvas, one line of status
-and the control panel. The first release puts three scenes in front of visitors.
+Added 22 December 2026 for [the north star](../NORTH-STAR.md) and revised the same day after its design review. The shell's
+`crates/thrum-app/web/index.html` is a developer's page: a grey canvas, one line of status and the control panel. The first release
+puts three scenes in front of visitors, in a [release page](../GLOSSARY.md#release-page).
 
-- **One page.** It sits beside the developer's page in `crates/thrum-app/web/` and drives the same shell. It holds a poster picture, the
-  size, progress, the scene, a quality choice and the film.
-- **The states.** Asking, too small to try, loading, running, changed quality, failed and film. They are a small state machine with no
-  browser in it, tested natively as `web_clock` is.
-- **Sizes.** Read from the cooked store's manifest and the folder's file list, so the page and the download can't disagree.
-- **Quality.** The scene gives its named settings and a recommended one. The page never invents a setting. `WATERS`' presets and the
-  governor are the usual source.
-- **The film.** A file the scene's owner supplies. The page checks for a usable device before it fetches the scene.
-- **Rejected:** a service worker for caching. Content-addressed file names already let the browser cache them for good. A graphics-library
-  fallback for browsers without WebGPU was rejected too: the engine has no such recipe.
+**Range.** Scenes built on the engine's own crates, which all three release scenes are, in Chrome with hardware WebGPU, at a desktop's
+and at a phone's width. A game made with the SDK keeps the page `thrum export --web` writes, with its sound, pointer lock and joining.
+The first release may ship before the 3D SDK (decision 14), so carrying those into this page isn't part of it. The developer's page
+and `./dev scene <folder> --web` stay as they are.
+
+### What the visitor sees
+
+| State | What is shown | How it is left |
+|---|---|---|
+| Ready | The poster, the download's size and a start button | The visitor presses start |
+| Loading | The poster and progress in bytes | The scene's first picture |
+| Running | The scene, with its quality choice if it has one | A fault |
+| Unavailable | The film and a sentence saying why: no WebGPU, no adapter, a software adapter or a refused device | It isn't. Trying again can't help |
+| Failed | The film, a sentence saying why and a way to try again: a file didn't arrive, the scene didn't start or the device was lost | Trying again |
+
+There is no "too small to try". A phone with a usable device may start the scene.
+
+- **The logic runs before the Wasm.** A scene's Wasm is most of the download (35 MB for the water scene), so nothing inside it can
+  announce it. The states, the sizes, the progress and the choice of quality are one small script with no browser objects in it. The
+  page loads that script first, and the check runs the same file under Node.
+- **The device is checked first.** The page asks for an adapter and a device with WebGPU's default limits, which is what the portable
+  recipe asks for (`DeviceProfile::Portable`), and lets it go again. A visitor whose check fails downloads nothing large.
+- **Progress** is counted by one `fetch` that the page puts in place before the scene's script loads. It counts each listed file's
+  bytes as they arrive. The Wasm, the store client's `BrowserFetch` and a scene's own requests all use the page's global `fetch`, so
+  no scene reports progress itself. The browser loads imported scripts and workers without that `fetch`, so those small files count when
+  their import finishes, or at the latest with the first picture.
+- **The first picture.** The shell's page object gains one answer: whether a frame with the scene's content in it has been presented.
+  The poster stays until then.
+- **Trying again.** After a lost device it is the shell's own recovery. After any other failure it loads the page again, and what had
+  already arrived comes from the browser's cache.
+
+### The release folder
+
+One command turns a built scene into a [release folder](../GLOSSARY.md#release-folder). It takes three things:
+
+- **The scene's bound Wasm and scripts.** For a scene in this repository, `./dev scene` builds them as it does now. A project outside
+  it, such as River Bend, passes the ones its own build made.
+- **Its cooked store,** if it has one.
+- **A description,** a small file its owner writes: the title, the poster, the film, the scene's launch parameters, any file the scene
+  fetches for itself (the water's worker script is one), and the quality control below. It is all a scene writes to open in the page.
+
+**What goes in.** The command runs the store client itself (`thrum_asset::DevClient`) over the cooked store's files, with the
+preferences the page's scene will use, and copies the products the client asks for. So the folder, the size list and the browser's
+requests come from one selection. No release scene opts into compressed textures, so that is the Portable product of each name.
+
+**The size list** is written last, from the finished folder: the path and size of every file fetched after the visitor presses start.
+The stated size is their sum. The page's own scripts, the poster and the film are not in it. Sizes are those of the files as stored, and
+progress counts the same bytes, so the two agree on every host. A host that compresses sends less than the page says.
+
+**Names.** `index.html` is the only file whose content can change under the same name.
+- The Wasm and all the scripts sit together in one folder named by their content, so an old script can't meet a new Wasm, whatever
+  lifetime a host sets. `index.html` makes that folder the base of its relative addresses, so a scene's own addresses, such as the water's worker
+  script, still work.
+- The size list, the store's `head` record, the poster and the film each get a content name outside that folder, and products keep their
+  `cas/<hash>` names. So new assets don't rename the Wasm. `index.html` names the size list, and the list names the `head` record.
+- Every address is relative, so the folder works under any path.
+
+**The store is read once.** `create_scene` keeps asking its store for the next publication, which suits the watcher and would make every
+visitor's page ask a static host without end. The shell gets a second way in for an exported store: it reads the publication once,
+from an address with a path in it, and never asks again. The SDK's `ExportedStore` does the same. The kit exports it for every
+`SkyGame` scene, and the release page uses no other.
+
+**Where it lives.** The page, its script and the once-only store read are in `thrum-app`. The folder command is a new one in
+`thrum-cook`, the authoring tool that River Bend already builds with, over `thrum-asset`'s public client. It changes no command that
+is there, and neither do the scene scripts.
+
+### Quality
+
+A scene offers its [quality presets](../GLOSSARY.md#quality-preset) through one typed text control with choices, of the kind
+`water.quality` already is. The description names that control's key and the choice the scene recommends. It holds no list.
+
+| The page needs | Where it comes from |
+|---|---|
+| The names, in order | The control's `choices` in `controls_json` |
+| The current one | The control's value, and `control_changes` after that |
+| The recommended one | The description. The control's default can't say it, because the water's follows the launch address |
+| To change it | `edit_control` with the key and the name |
+
+- **The first choice** is the one the address names (`quality=`), then the one remembered from the last visit, then the recommended one. The page
+  passes over a name the control doesn't have. It makes the choice before it lifts the poster, and a later one without a reload.
+  The page reads `quality=` itself. The scene starts with the description's launch parameters and not the visitor's address, so a
+  mistyped name can't stop it.
+- **One control may drive several modules.** River Bend sets its water and its clouds from one choice. A scene that wants the governor
+  or a render scale in a preset sets them behind its own control. The page never sees them.
+- **A scene that names no control** shows no quality choice. The starter scene is one. In `examples/water`, the scenes with
+  `water.quality` can offer it. Its presets are `WATERS` WP36's and are already on `main`, so WP5 doesn't wait for that work package.
+- An SDK game has typed controls as well, so this can serve it later unchanged.
+
+**The film** is a file the scene's owner supplies. A demo's words and its other controls are `SHOWCASE` WP19's, through the same page
+object.
+
+**Rejected**
+
+- **Page logic in Rust, tested as `web_clock` is.** It would arrive inside the file it has to announce.
+- **A service worker for caching.** Content names already let a browser keep every file but `index.html`.
+- **A graphics-library fallback for browsers without WebGPU.** The engine has no such recipe.
+
+### Proof
+
+The browser proofs open built release folders from a plain static server, under a path, with no development server running. The
+server sends files and ignores queries, as a static host does.
 
 ## Follow-ups
 
-Neither is planned; each needs its own commission.
+Not planned; it needs its own commission.
 
-- **A second game in Chrome.** Parked by Thrum Core's ruling, not part of this plan. The proof that the shell is reusable is a game other than v1-game drawing in Chrome through `thrum_app::web` alone. The candidate is `examples/starter`, whose macOS build already uses `thrum-app`. It gets its own commission.
 - **One device authority.** Agreed with G3t and not built: when `SceneSurface.device` becomes `&DeviceSite`, the shell drops its raw `wgpu::Device` fields and reads the device through the published capabilities' site. [The log](LOG.md) has the entry.

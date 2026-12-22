@@ -156,9 +156,9 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The page tells the visitor the truth in every state. It gives the download's size before anything large is fetched, progress in bytes that never runs backwards, then the scene's first picture. A failed fetch, a page without WebGPU, a refused or software adapter and a lost device each show the film with a sentence that says why, and a way to try again where trying can help. Nothing large downloads for a visitor who gets the film. Guard: page logic cases with no browser.",
-          "check": "cargo nextest run --locked --offline -p thrum-app -E 'test(/release_page/)' --no-tests=fail",
-          "target": "mac-metal",
+          "statement": "The page's own script decides what a visitor sees, before and after the scene's Wasm is there. The check runs that same file with no browser, through these cases. (1) Ready states the download's size from the size list, and no listed file is requested before the visitor starts. (2) Progress adds up the listed files' bytes as they arrive, never goes down within a load and stands at the stated size when the first picture is shown. (3) No WebGPU, no adapter, a software adapter and a refused device each lead to the film with their own sentence, no listed file requested and no offer to try again. (4) A listed file that doesn't arrive, a scene that doesn't start and a device lost while running each lead to the film with their own sentence and a way to try again. (5) The first quality is the address's, then the remembered one, then the recommended one, passing over a name the scene doesn't have, and a scene that names no quality control offers none.",
+          "check": "node --test scripts/test_release_page.mjs",
+          "target": "stand_in:chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -166,9 +166,10 @@
         },
         {
           "id": "WP5.2",
-          "statement": "A game made with the SDK and a game that uses the engine's own crates both open in this page with one line each and no copied script. The page takes the scene's own list of qualities, shows them by name, starts at the one the scene recommends, changes without a reload and is remembered on the next visit. An address can name the quality. Existing pages keep the page they have.",
-          "ask": "1. Is there one page and one script for both kinds of game? 2. Does the choice reach the scene by the governor's and the presets' public settings, with no second list? 3. Does every address inside the folder stay relative, so any static host can serve it?",
-          "target": "mac-metal",
+          "statement": "One command makes a release folder from a built scene, its cooked store and its description. On a small store that holds a compressed and a Portable product of one name, the folder holds the products the store client asks for and no other. The size list names every file fetched after the visitor starts, each with its size, and nothing else. When a product or the Wasm changes, that file gets a new name and `index.html` is the only file whose content changed under the same name. A missing poster, film or Wasm is refused by name. Guard: native cases with no browser.",
+          "check": "cargo nextest run --locked --offline -p thrum-cook -E 'test(/release_folder/)' --no-tests=fail",
+          "ask": "1. Does the page load the same script that WP5.1's check runs, with no second copy of its states, sizes or quality rule? 2. Do the names of the qualities and the current one come only from the scene's typed control, and does a change go through `edit_control`, with the description holding just the control's key and the recommended name? 3. Does the release page open its store only by the way in that reads it once? 4. Do the starter and the water scene each open in the page with a description and no page script of their own?",
+          "target": "stand_in:chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -176,8 +177,8 @@
         },
         {
           "id": "WP5.3",
-          "statement": "In hardware Chrome the starter scene and the water scene open in the page. Record: a take of the page from first load to first picture on a slowed connection, a quality change, each refused state, at a desktop and at a phone's width, with the bytes fetched in each.",
-          "inspect": "Watch each take as a visitor would. 1. Would the page pass as part of a finished product, and not a developer's tool? 2. Is there a picture within a second, before the scene is ready? 3. Is it clear how much will download and how far it is? 4. Can you find and change the quality without help? 5. When the scene can't run, do you still see what it looks like and why?",
+          "statement": "In hardware Chrome the starter scene and a water scene that has `water.quality` open in the page, each from its built release folder on a plain static server. Record: for each scene, a take from first load to first picture on a slowed connection, at a desktop's and at a phone's width. For the water scene, also a quality change at both widths, and at a desktop's width the seven refusals and failures of WP5.1's cases 3 and 4.",
+          "inspect": "Watch each take as a visitor would. 1. Would the page pass as part of a finished product, and not a developer's tool? 2. Is there a picture within a second of the page opening, before the scene is ready? 3. Is it clear how much will download and how far it is? 4. On the water scene, can you find and change the quality without help, and does the scene stay on screen while it changes? 5. Does the starter scene show no quality choice, and no empty place where one would be? 6. When the scene can't run, do you still see what it looks like and why?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -186,7 +187,7 @@
         },
         {
           "id": "WP5.4",
-          "statement": "The two pages load again from the browser's cache with only the changed files fetched, and the bytes fetched before the first picture and in total are on record for each.",
+          "statement": "In hardware Chrome, the two release folders of WP5.3 behave on a plain static server that ignores queries, under a path, with no development server running. (1) Each reaches its first picture, and the listed files it fetched have the sizes the page stated. (2) From the start of a visit to 30 seconds after the first picture, the store's `head` record is requested once. (3) With WebGPU absent, no listed file is requested. (4) A second visit to an unchanged folder downloads no body of a listed file. (5) After one cooked product changes, a visit downloads that product and the files that name it, and not the Wasm. After the Wasm changes, it downloads the new Wasm with its own scripts and no unchanged product. Cases 4 and 5 hold with a server that sends only `ETag`, and with one that also gives every file but `index.html` a year's lifetime. Record: for each folder, the bytes sent before the first picture and in total.",
           "check": "node scripts/check_release_page.mjs",
           "target": "chrome-webgpu",
           "lock": "chrome",

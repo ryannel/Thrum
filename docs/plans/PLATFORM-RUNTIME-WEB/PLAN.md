@@ -11,11 +11,13 @@ and reviews, and the done-when file starts at WP2. It has no heading below, beca
 work package heading with no entry in the done-when file as one still waiting for its items.
 
 WP5 is the release's page. The design's
-[follow-ups](DESIGN.md#follow-ups) each wait for their own commission.
+[follow-up](DESIGN.md#follow-ups) waits for its own commission.
 
 ## Open for the user
 - Assumption: no page opts into compressed textures in WP4. The V1 page, the proving ground's existing scenes and SDK games keep today's uncompressed Chrome request until GAME-SDK exposes the option, so no Chrome picture changes.
 - Assumption: the owner's "a device replacement may change that choice, and the game finds out" is planned for Chrome only. The Mac and iPhone shells always request compression and give no notice in WP4.
+- Assumption: the release page opens scenes built on the engine's own crates, as all three release scenes are. A game made with the SDK keeps the page `thrum export --web` writes, with no stated size, quality choice or film around it.
+- Assumption: nothing large downloads until the visitor presses start, and a phone that can run the scene may try it.
 
 ## WP2 Chrome submits the next frame as soon as a frame slot is safe to reuse: done
 [review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2-review.md)
@@ -28,5 +30,6 @@ WP5 is the release's page. The design's
 
 ## WP5 A visitor's page says how big it is, shows it loading, offers a quality and plays a film where the scene can't run
 
-For [the north star](../NORTH-STAR.md). Build the page any scene can use, and leave the demos' words and scenes to `SHOWCASE` WP19. Nothing here is put on a
-public host: that is the owner's decision. [Design](DESIGN.md#the-release-page-wp5)
+For [the north star](../NORTH-STAR.md). Build the page and the command that makes its folder, and leave the demos' words and other controls to
+`SHOWCASE` WP19. The posters and films used here are short takes of the two scenes, kept as test data or in the evidence folder. Nothing is
+put on a public host: that is the owner's decision. [Design](DESIGN.md#the-release-page-wp5)

@@ -138,3 +138,9 @@
 
 - 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
   WP5, the page the first release's scenes open in, is new: the draft's fourth unplanned job. It publishes nothing.
+
+- 2026-12-22 Planner: the design review asked for changes, 3 Must Fix, all in WP5. [Design](DESIGN.md#the-release-page-wp5) and WP5.1 to WP5.4 rewritten.
+  - 1: the page's logic is a small script loaded before the Wasm, and the size list is written with the folder.
+  - 2: one typed control holds the qualities. The scene's description names it and the recommended choice.
+  - 3: one command makes a static release folder whose store is read once. SDK games are out of WP5.
+  - All seven suggestions taken. [Detail](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-revision-2026-12-22.md).

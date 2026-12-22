@@ -2611,3 +2611,24 @@ The one colour a scene gives the land it doesn't draw, which lights shade from b
 - **Source** — the field's term (Unreal's ground albedo on its sky atmosphere).
 
 Proposed: the planner chose the name, 2026-12-22.
+
+### Release page
+
+The page a visitor opens to see a scene: a picture at once, the download's size, a start button, progress, the scene with its
+[quality presets](#quality-preset), and a film where the scene can't run. Defined in
+[PLATFORM-RUNTIME-WEB's design](PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-page-wp5).
+
+- **Not:** the developer's page of `./dev scene --web`, or the page of an SDK game's **[Export](#export)**.
+- **Source** — the north star's word for the page of the [first release](#first-release).
+
+Proposed: the planner chose the name, 2026-12-22.
+
+### Release folder
+
+The files of one scene and its [release page](#release-page), ready for any static host: the Wasm, the scripts, the products it will
+fetch, a poster, a film and the list of sizes. Defined in
+[PLATFORM-RUNTIME-WEB's design](PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-folder).
+
+- **Source** — coined for the first release.
+
+Proposed: the planner chose the name, 2026-12-22.
