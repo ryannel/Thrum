@@ -260,12 +260,12 @@ fn realtime_sun(
     device: &wgpu::Device,
     output: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    fs::create_dir_all(output)?;
-    let mut timestamps = ledger(output)?;
     // 6 hours (noon to dusk) at 60x speed = 360 seconds.
     const SWEEP_SECONDS: f32 = 360.0;
     const WINDOWS: [f32; 3] = [0.0, 175.0, 350.0];
     const WINDOW_LEN: f64 = 10.0;
+    fs::create_dir_all(output)?;
+    let mut timestamps = ledger(output)?;
     let at = |t: f32| {
         let u = (t / SWEEP_SECONDS).clamp(0.0, 1.0);
         let elevation = 60.0 - 58.0 * u;
