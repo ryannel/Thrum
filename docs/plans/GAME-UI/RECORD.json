@@ -3,25 +3,22 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GAME-UI/design-review.md",
-    "commit": "9c06053e4404544050a7217b07b90c3a5ab74efc",
-    "hash": "6ca491e1c5809c29278b89763156042efb5473b1528eed7918f1ec4072d0187b",
+    "commit": "5be9647ac980bb1d3e569b4c36da127796c9d870",
+    "hash": "994298eae5576e09cd9af0d689f18790b3dea5e606287d91126c569ff0bd12dd",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
-    "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
+    "effort": "high",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 22817,
-      "cached": 148138,
-      "output": 1350,
+      "input": 0,
+      "cached": 4989120,
+      "output": 34805,
       "turns": 1
     },
-    "at": "2026-12-20T18:31:42Z"
+    "at": "2026-12-22T11:35:01Z"
   },
   "work_packages": {
     "WP1": {
@@ -1494,6 +1491,29 @@
         "turns": 1
       },
       "at": "2026-12-20T18:28:14Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-UI/design-review-4.md",
+      "commit": "9c06053e4404544050a7217b07b90c3a5ab74efc",
+      "hash": "6ca491e1c5809c29278b89763156042efb5473b1528eed7918f1ec4072d0187b",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 22817,
+        "cached": 148138,
+        "output": 1350,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:31:42Z"
     }
   ]
 }
