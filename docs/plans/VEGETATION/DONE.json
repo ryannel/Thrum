@@ -503,8 +503,8 @@
           ],
           "ask": "1. Read the main, secondary and Sun caster stage paths of both batches. After bind, does any of them derive a placement, or allocate a list a plant long on a steady frame? Both answers must be no. 2. Name each input the instance data of each buffer depend on. For each, where does a change to it lead to a write? Is there any path, including a newly bound batch, a publication switch and a secondary slot that changes its view, on which a frame can draw from a buffer that differs from what that frame staged? The answer must be no. 3. Does the reference in the tests derive placements independently of the cached values it is compared with? The answer must be yes.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP5/wp5.1-check.log; .orchestrate/evidence/VEGETATION/WP5/proof.md (4/4 foliage_staging CPU guards pass at 9b598c180: 9-step reference, discarded restore, off-frustum impostor hysteresis + ReceiversKey without environment + discarded-then-absent secondary commit, and 126k-site exhaustive oracle)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP5-review.md"
         },
@@ -513,8 +513,8 @@
           "statement": "Mac Metal and hardware Chrome each record what staging costs before and after this work, on the same cooked family, viewport, wind and light: the four held ridge views (inside the stand, the crossover, the grazing ridge and the reflected basin) and the ridge walk as the moving take. Each of the five takes on each side records, for a frame, the plants tested, the placements derived, the instance buffer writes and instance bytes written, the processor time spent staging, the instances drawn by view and Sun pass, the whole-frame time and the host load. The `before` side is the stage paths as they were with only the counts added, and names its revision. Record: the checker refuses a missing take, side or measurement; an `after` take that derives any placement; an `after` take that writes more instance bytes a frame than its `before`; a held view whose drawn instances differ between the two sides; and a performance collapse of the whole frame under the canopy cost tripwire. The module's log gives the before and after figures for each target and says, from the moving take, what work for each plant remains.",
           "check": "python3 scripts/check_canopy_cost.py staging",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP5/staging.json; .orchestrate/evidence/VEGETATION/WP5/wp5.2-5.3-check.log; .orchestrate/evidence/VEGETATION/WP5/proof.md; docs/plans/VEGETATION/LOG.md (before dc9991658 -> after 9b598c180; all 4 held ridge views max=0 visits/writes across 55-360 settled frames on Mac Metal & Chrome WebGPU with cpu_render_ms populated)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP5-review.md"
         },
@@ -524,8 +524,8 @@
           "check": "python3 scripts/check_canopy_cost.py staging",
           "ask": "Trace candidate discovery, history advance and submission, including the Sun and mirror. Do the counters cover entry visits in clears, copies, comparisons and scans even when no instance is emitted? Can a rejected cell force any of these over its entries after bind?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP5/staging.json; .orchestrate/evidence/VEGETATION/WP5/wp5.2-5.3-check.log; .orchestrate/evidence/VEGETATION/WP5/proof.md; docs/plans/VEGETATION/LOG.md (before dc9991658 -> after 9b598c180; 240 pinned frames with exact 0 diffs & 0 added visits full vs reduced on Mac Metal & Chrome WebGPU, held_settled/return_settled max=0, exhaustive oracle verified)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/VEGETATION/WP5-review.md"
         }
