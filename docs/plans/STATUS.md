@@ -658,13 +658,14 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A small human rig is cooked from its own sources and poses as they say: bind pose, rising from a chair, two planted steps and a gaze (ANIMATION WP13): Not Started · [plan](ANIMATION/PLAN.md) · [latest review](../../.orchestrate/evidence/ANIMATION/WP13-review.md)
 - A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac (LIGHTING WP2): Ready for Review · [plan](LIGHTING/PLAN.md) · [latest review](../../.orchestrate/evidence/LIGHTING/WP2-review.md)
 - Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome (POST-PROCESS WP1): Not Started · [plan](POST-PROCESS/PLAN.md)
-- Two small programs try the proposed 3D body calls (DYNAMICS-3D WP2): Ready for Review · [plan](DYNAMICS-3D/PLAN.md)
+- Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass (DYNAMICS-3D WP3): Not Started · [plan](DYNAMICS-3D/PLAN.md)
 - A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits (LIGHT-BAKING WP1): Not Started · [plan](LIGHT-BAKING/PLAN.md)
 - PLAY-REVIEW's design: Design Ready for Review · [design](PLAY-REVIEW/DESIGN.md) · [plan](PLAY-REVIEW/PLAN.md)
 - Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed (PLAYTEST WP2): Not Started · [plan](PLAYTEST/PLAN.md)
 
 ### Recently done
 
+- Two small programs try the proposed 3D body calls (DYNAMICS-3D WP2), 22 Dec · [review](../../.orchestrate/evidence/DYNAMICS-3D/WP2-review.md)
 - Change-and-see and CLI subprocess tests launch without stalling or hanging after a slow start, with measured proof of the logged workspace-tests waits (GAME-SDK WP148), 22 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP148-review.md)
 - The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset (BENCHMARKS WP1), 22 Dec · [review](../../.orchestrate/evidence/BENCHMARKS/WP1-review.md)
 - A pinned strand, a hanging patch and a squeezed block hold their shape against fixed obstacles, the same on the Mac, in Chrome and on the iPhone simulator (DEFORMABLES WP1), 22 Dec · [review](../../.orchestrate/evidence/DEFORMABLES/WP1-review.md)
@@ -833,7 +834,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority); CONTENT-LOOP WP24 for WP4 | Done 19 Dec |
 | 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17 | WP2 of 17 · Ready for Review |
 | 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; the lead's lifting of the hold for the adapting exposure and the grade (WP4 to WP6); LIGHTING WP2 for WP6 | WP1 of 6 · Not Started |
-| 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking | WP2 of 12 · Ready for Review |
+| 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking | WP3 of 12 · Not Started |
 | 56 | DEFORMABLES | Ropes, cloth and soft bodies deform, meet the world and pull on what they are tied to | SIM-3D WP3 to start; DYNAMICS-3D WP4 and WP8 to pull on bodies | Waiting: On Dependency, DYNAMICS-3D:WP8 |
 | 57 | LIGHT-BAKING | An agent bakes the lighting that does not change, apart from the game, and nothing a person does waits for it | CONTENT-LOOP WP12 to start; CONTENT-LOOP WP26 and RAY-TRACING WP11 for lightmaps; GAME-SDK WP119 for its commands | WP1 of 6 · Not Started |
 | 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course | Design Ready for Review |
