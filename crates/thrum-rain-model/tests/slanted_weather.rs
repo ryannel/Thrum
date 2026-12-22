@@ -809,3 +809,39 @@ fn a_rising_pool_and_a_spreading_film_cannot_retime_old_impacts() {
     assert!(persistent > 10, "{persistent} advancing rings");
     eprintln!("{persistent} water contacts aged in place across a rising puddle");
 }
+
+#[test]
+fn oblique_rays_keep_exact_hits_on_block_corners_and_in_partial_blocks() {
+    // At 12.5 cm a power-of-two grid edge is exactly representable. Aim
+    // through the top plane from every quadrant, including off-grid
+    // endpoints and rays running along grid lines.
+    let shade = ShelterGrid::prepare(
+        [-3.0; 2],
+        [46, 47],
+        &[roof([-2.875, 2.625], 2.0, 0.0)],
+        &Profile {
+            canopy_cell: 0.125,
+            edge_width: 0.0,
+            ..Profile::default()
+        },
+    )
+    .expect("sparse grid with partial edge blocks");
+    let mut hits = Vec::new();
+    for x in [-2.5, -2.0, -1.0, 0.0, 1.0, 2.0, 2.5, 2.6875] {
+        for z in [-2.875, -2.0, 0.0, 1.0, 2.0, 2.75, 2.9375] {
+            for dx in [-8.0, -0.5, 0.0, 0.75, 5.0] {
+                for dz in [-4.25, -1.0, 0.0, 0.5, 7.0] {
+                    let a = [x - dx, 4.0, z - dz];
+                    let b = [x + dx, 0.0, z + dz];
+                    shade.crossings(a, b, &mut hits);
+                    let covered = x < 2.625 && z < 2.875;
+                    assert_eq!(hits.len(), usize::from(covered), "{a:?} to {b:?}");
+                    if covered {
+                        assert_eq!(hits[0].fraction, 0.5);
+                        assert_eq!(hits[0].point, [x, 2.0, z]);
+                    }
+                }
+            }
+        }
+    }
+}

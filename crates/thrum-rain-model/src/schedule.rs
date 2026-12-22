@@ -256,6 +256,16 @@ impl ImpactSchedule {
                             continue;
                         }
                         let anchor = [x as f64 + uniform(h, 3), z as f64 + uniform(h, 4)];
+                        // At any eligible instant the head or point of
+                        // contact lies in this swept box. Exclude only
+                        // boxes wholly outside the radial transition.
+                        let [a, b] = [0, 1].map(|i| {
+                            let d = window.centre[i] - anchor[i];
+                            (lo[i] - d).max(d - hi[i]).max(0.0)
+                        });
+                        if a * a + b * b > (RainWindow::OUTER + 1e-8).powi(2) {
+                            continue;
+                        }
                         if let Some(record) =
                             view.candidate(&mut self.scratch, anchor, drift, time, h, u)
                         {
@@ -312,6 +322,9 @@ impl View<'_> {
             })
             .unwrap_or(table.classes.len() - 1);
         let fall = self.speeds[class];
+        if time + (self.window.top - self.window.bottom) / fall < self.now - LIFE {
+            return None;
+        }
         let release = history.drift(time)?;
         let drop = FallingDrop {
             start: [
@@ -332,7 +345,13 @@ impl View<'_> {
                 receiver: Receiver::Ground,
             }))
         };
-        let impact = drop.trace(history, &self.tiles.terrain().shelters, scratch, base)?;
+        let impact = drop.trace_from(
+            history,
+            release,
+            &self.tiles.terrain().shelters,
+            scratch,
+            base,
+        )?;
         let xz = [impact.point[0], impact.point[2]];
         let weather = if impact.time >= history.end()? {
             history.latest()?.at(xz)?

@@ -75,7 +75,10 @@ pub struct DropPhases {
 impl FallingDrop {
     /// Position along the committed piecewise-linear wind path.
     pub fn point(self, history: &DropHistory, time: f64) -> Option<[f64; 3]> {
-        let a = history.drift(self.time)?;
+        self.point_from(history, history.drift(self.time)?, time)
+    }
+
+    fn point_from(self, history: &DropHistory, a: [f64; 2], time: f64) -> Option<[f64; 3]> {
         let b = history.drift(time)?;
         Some([
             self.start[0] + (b[0] - a[0]),
@@ -90,6 +93,19 @@ impl FallingDrop {
     pub fn trace(
         self,
         history: &DropHistory,
+        grid: &ShelterGrid,
+        scratch: &mut DropScratch,
+        receiver: impl Fn([f64; 2], f64) -> Option<DropSurface>,
+    ) -> Option<Impact> {
+        self.trace_from(history, history.drift(self.time)?, grid, scratch, receiver)
+    }
+
+    // The schedule already read the wind integral at release to place
+    // the anchor. Reuse it for every surface iteration and wind bend.
+    pub(crate) fn trace_from(
+        self,
+        history: &DropHistory,
+        release: [f64; 2],
         grid: &ShelterGrid,
         scratch: &mut DropScratch,
         receiver: impl Fn([f64; 2], f64) -> Option<DropSurface>,
@@ -110,7 +126,7 @@ impl FallingDrop {
             }
             let delta = (time - target).abs();
             time = target;
-            point = self.point(history, time)?;
+            point = self.point_from(history, release, time)?;
             if delta * self.fall < 1e-5 {
                 base = Some(at);
                 break;
@@ -136,7 +152,11 @@ impl FallingDrop {
             if begin >= end {
                 return None;
             }
-            let upper = self.point(history, begin)?;
+            let upper = if begin <= self.time {
+                self.start
+            } else {
+                self.point_from(history, release, begin)?
+            };
             grid.crossings(upper, lower, &mut scratch.segment);
             for &hit in &scratch.segment {
                 let t = begin + (end - begin) * hit.fraction;

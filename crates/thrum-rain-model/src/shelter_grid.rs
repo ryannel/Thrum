@@ -3,6 +3,8 @@
 //! of a thin slab or the side of a wall exactly, even in a boundary cell.
 use crate::{Canopy, Profile, RainError, Shelter};
 
+mod blocks;
+
 type Point = [f64; 3];
 
 /// First intersection of a falling line segment with one prepared shelter.
@@ -79,6 +81,7 @@ pub struct ShelterGrid {
     low: [f64; 2],
     high: [f64; 2],
     partial: bool,
+    blocks: blocks::Blocks,
     columns: Vec<[Interval; 2]>,
     faces: Vec<Face>,
     links: Vec<Link>,
@@ -200,6 +203,7 @@ impl ShelterGrid {
             low: [f64::INFINITY; 2],
             high: [f64::NEG_INFINITY; 2],
             partial: shelters.iter().any(|s| s.share > 0.0 && s.share < 1.0),
+            blocks: blocks::Blocks::new(size),
             columns: vec![[EMPTY; 2]; count],
             faces: Vec::new(),
             links: Vec::new(),
@@ -271,6 +275,7 @@ impl ShelterGrid {
                 }
                 self.ceiling = self.ceiling.max(layer.high);
                 self.floor = self.floor.min(layer.low);
+                self.blocks.add(x, z, layer.low, layer.high);
                 for (i, start) in corner.into_iter().enumerate() {
                     self.low[i] = self.low[i].min(start);
                     self.high[i] = self.high[i].max(start + self.step);
@@ -323,16 +328,13 @@ impl ShelterGrid {
         let local = |p: Point, k: usize| (p[2 * k] - self.origin[k]) / self.step;
         let [x, z] = [local(start, 0), local(start, 1)];
         let [dx, dz] = [delta[0] / self.step, delta[2] / self.step];
-        // Clip the projected segment to each crossed row, then visit only
-        // the columns on the line. A long diagonal costs width + height.
-        for iz in span(z, z + dz, self.size[1]) {
-            let (lo, hi) = slab(z, dz, iz);
-            for ix in span(x + dx * lo, x + dx * hi, self.size[0]) {
-                let (a, b) = slab(x, dx, ix);
+        self.blocks.visit(
+            [x, start[1], z],
+            [dx, delta[1], dz],
+            self.size,
+            |ix, iz, enter, exit| {
                 // A face can extend far outside its prepared columns. Only
                 // the segment inside this column can contribute a hit.
-                let enter = lo.max(a) - 1e-12;
-                let exit = hi.min(b) + 1e-12;
                 let top = start[1] + enter * delta[1];
                 let bottom = start[1] + exit * delta[1];
                 for layer in self.columns[iz * self.size[0] + ix] {
@@ -356,8 +358,8 @@ impl ShelterGrid {
                         link = entry.next;
                     }
                 }
-            }
-        }
+            },
+        );
         hits.sort_unstable_by(|a, b| {
             a.fraction
                 .total_cmp(&b.fraction)
