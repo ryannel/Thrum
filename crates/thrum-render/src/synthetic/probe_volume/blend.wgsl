@@ -30,7 +30,7 @@ var<workgroup> shared_dir: array<vec3<f32>, 64>;
 var<workgroup> shared_rad: array<vec3<f32>, 64>;
 var<workgroup> shared_dist: array<f32, 64>;
 var<workgroup> shared_kind: array<u32, 64>;
-var<workgroup> shared_was_new: u32;
+var<workgroup> shared_hysteresis: f32;
 
 fn oct_decode(oct: vec2<f32>) -> vec3<f32> {
     var v = vec3<f32>(oct.x, oct.y, 1.0 - abs(oct.x) - abs(oct.y));
@@ -76,14 +76,17 @@ fn main(
         shared_dist[tid] = res.distance;
         shared_kind[tid] = res.hit_kind;
     }
-    if tid == 0u {
-        shared_was_new = u32(probe_states[probe_idx].state == PROBE_STATE_NEW);
-    }
     workgroupBarrier();
 
-    // Thread 0: Majercik 2021 probe relocation and active/inactive classification.
+    // Thread 0: Majercik 2021 probe relocation, active/inactive classification,
+    // outer-cascade seeding for newly entered cells, and running-mean warmup
+    // (age 0..32 -> h = age/(age+1) capped at params.w).
     if tid == 0u {
         var st = probe_states[probe_idx];
+        let prev_kind = st.state & 0xffu;
+        let was_new = prev_kind == PROBE_STATE_NEW;
+        let prev_age = select((st.state >> 8u) & 0xffu, 0u, was_new);
+
         var backfaces = 0u;
         var closest_back_dist = 1e9;
         var closest_back_dir = vec3<f32>(0.0);
@@ -136,12 +139,21 @@ fn main(
         }
 
         st.offset = clamp(next_offset, vec3<f32>(-max_offset), vec3<f32>(max_offset));
-        st.state = select(PROBE_STATE_ACTIVE, PROBE_STATE_INACTIVE, backface_ratio > 0.25);
+
+        // Pure running-mean warmup: a newly entered probe averages its first 32 updates
+        // with exact 1/N weights (0.0, 0.5, 0.67, 0.75, ..., 0.97) instead of jumping
+        // straight to 0.97 after its first noisy 64-ray sample.
+        let warmup_h = f32(prev_age) / f32(prev_age + 1u);
+        shared_hysteresis = min(warmup_h, probe_config.params.w);
+
+        let next_kind = select(PROBE_STATE_ACTIVE, PROBE_STATE_INACTIVE, backface_ratio > 0.25);
+        let next_age = min(prev_age + 1u, 32u);
+        st.state = next_kind | (next_age << 8u);
         probe_states[probe_idx] = st;
     }
+    workgroupBarrier();
 
-    let was_new = shared_was_new != 0u;
-    let base_hysteresis = select(probe_config.params.w, 0.0, was_new);
+    let base_hysteresis = shared_hysteresis;
 
     // Threads 0..36: integrate 6x6 interior irradiance texels.
     if tid < IRR_INTERIOR * IRR_INTERIOR {

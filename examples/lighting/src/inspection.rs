@@ -25,7 +25,7 @@ use lighting_scene::Indirect;
 const EXTENT: [u32; 2] = [1920, 1080];
 const WAIT: Duration = Duration::from_secs(15);
 /// Frames each fixed shot runs after its cut so probes, occlusion and bounce settle.
-const SETTLE: usize = 48;
+const SETTLE: usize = 64;
 type Scene = Offscreen<SkyGame>;
 
 /// Named WP2.4 views: eye, yaw right of north, pitch down.
@@ -85,6 +85,7 @@ pub(super) fn run(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
         fixed(&mut scene, &device, &output.join(name))?;
         if indirect == Indirect::Probes {
             realtime_walk(&mut scene, &device, &output.join("walk-door"))?;
+            realtime_walk_noon(&mut scene, &device, &output.join("walk-noon"))?;
             realtime_sun(&mut scene, &device, &output.join("sun-dusk"))?;
             realtime_rest(
                 &mut scene,
@@ -249,6 +250,62 @@ fn realtime_walk(
     }
     if count < 60 {
         return Err(format!("walk-door submitted only {count} frames").into());
+    }
+    Ok(())
+}
+
+/// Walk from the courtyard into the room at noon and stop at `inside-back`, then hold 3 s,
+/// to verify newly entered probes converge cleanly without static blotches.
+fn realtime_walk_noon(
+    scene: &mut Scene,
+    device: &wgpu::Device,
+    output: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    fs::create_dir_all(output)?;
+    let mut timestamps = ledger(output)?;
+    let (_, elevation, azimuth) = HOURS[0];
+    let smooth = |s: f32| s * s * (3.0 - 2.0 * s);
+    let at = |t: f32| {
+        let s = smooth((t / 3.5).clamp(0.0, 1.0));
+        let x = 0.5 * s;
+        let z = -2.0 - 8.2 * s;
+        format!(
+            r#"{{"block.distance":0,"camera.x":{x},"camera.y":1.6,"camera.z":{z},"camera.yaw":0,"camera.pitch":4,"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
+        )
+    };
+    scene.parameters(&at(0.0))?;
+    for _ in 0..SETTLE {
+        scene.step()?;
+        let image = frame(scene, device)?;
+        scene.recycle(image);
+    }
+    let mut clock = OpportunityClock::new(Instant::now(), 30, Timebase::Elapsed)?;
+    let mut count = 0;
+    loop {
+        let next = clock.next_opportunity();
+        let seconds = next.scenario_time.as_secs_f64();
+        #[expect(clippy::cast_possible_truncation, reason = "seconds of a short take")]
+        scene.parameters(&at(seconds as f32))?;
+        if scene.step_for(&next)?.submitted {
+            let image = frame(scene, device)?;
+            save(
+                &image,
+                output,
+                &format!("{count:04}"),
+                &mut timestamps,
+                next.index,
+                next.scenario_time.as_nanos(),
+                next.skipped_before,
+            )?;
+            scene.recycle(image);
+            count += 1;
+        }
+        if seconds >= 6.5 {
+            break;
+        }
+    }
+    if count < 60 {
+        return Err(format!("walk-noon submitted only {count} frames").into());
     }
     Ok(())
 }

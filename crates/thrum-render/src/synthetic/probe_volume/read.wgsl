@@ -95,7 +95,7 @@ fn probe_sample_cascade(
         );
         let probe_idx = cascade_offset + (sc.y * dims.z + sc.z) * dims.x + sc.x;
         let st = probe_states[probe_idx];
-        if st.state != PROBE_STATE_ACTIVE {
+        if (st.state & 0xffu) != PROBE_STATE_ACTIVE {
             continue;
         }
         let probe_pos = (vec3<f32>(wc) + vec3<f32>(0.5)) * spacing + st.offset;
@@ -146,6 +146,12 @@ fn probe_sample_cascade(
             }
         }
 
+        let w = w_tri * w_facing * w_vis;
+        let w_fb = w_tri * w_facing * cheb_linear;
+        if w <= 1e-6 && w_fb <= 0.02 {
+            continue;
+        }
+
         let irr_uv = probe_atlas_uv(sc, dims, normal, PROBE_IRR_INTERIOR, PROBE_IRR_TILE);
         let encoded = max(
             textureSampleLevel(
@@ -158,13 +164,10 @@ fn probe_sample_cascade(
             vec3<f32>(0.0),
         );
 
-        let w_fb = w_tri * w_facing * cheb_linear;
         if w_fb > 1e-6 {
             fallback_irr += encoded * w_fb;
             fallback_w += w_fb;
         }
-
-        let w = w_tri * w_facing * w_vis;
         if w <= 1e-6 {
             continue;
         }

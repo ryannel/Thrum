@@ -127,8 +127,8 @@
           "statement": "In the lighting example's room and courtyard and in the valley on the Mac, indirect light reads as light that came from somewhere. Record: paired `fixed` stills at `Screen` and at `Probes`, at noon, a low Sun and dusk, from outside the door, from inside looking out and from inside looking at the back wall, from the courtyard looking up at the porch roof's underside, and at the valley's ridge shade; one `realtime` sequence walking from the courtyard through the door to the back wall and out again, and one of the Sun moving from noon to dusk at 60 times speed from inside the room.",
           "inspect": "Look at each pair whole first, then watch the sequences at 1x. 1. Seen whole, would the room and the courtyard pass as indoor and outdoor light in a shipped high-end game? Say what gives it away where not. 2. Is the room darker than the courtyard, darkest at the back, with the floor inside the door the brightest part? 3. Is there no light on the room's side of the 0.2 m wall that could only have come through it, and no bright seam where wall meets floor? 4. Outdoors, is ground in open shade still filled by the sky, and no darker than at `Screen` away from walls? 5. Is the underside of the porch roof lit from the sunlit ground below it, brighter than at `Screen`? 6. Walking through the door, does the light change smoothly with no pop as grids scroll? 7. At rest, do the walls hold still, with no slow pulsing or crawling blotches? 8. As the Sun moves, does the room's light follow it within a moment, without lagging far behind or flickering?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP2/mac/inspection.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/LIGHTING/WP2-review.md"
         },

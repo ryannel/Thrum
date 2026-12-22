@@ -221,8 +221,8 @@ impl VolumeSchedule {
         let fill_alpha = (fill_after as f32 / FILL_FRAMES as f32).clamp(0.0, 1.0);
 
         // Keep hysteresis high (0.97) when lighting is steady so dark interiors never
-        // flicker from 64-ray Monte Carlo noise; lower it only when the Sun actually moves
-        // or changes brightness, for one full probe-update cycle.
+        // flicker from 64-ray Monte Carlo noise; lower it when the Sun accumulates a
+        // meaningful change since the last adaptation anchor (frame-rate independent).
         let (mut next_adapt_frames, mut next_adapt_h) = if reset_all {
             (0, 0.97_f32)
         } else {
@@ -230,6 +230,16 @@ impl VolumeSchedule {
                 self.sun_adapt_frames.saturating_sub(1),
                 self.sun_adapt_hysteresis,
             )
+        };
+        let mut next_sun_dir = if reset_all || !self.initialized {
+            sun_dir
+        } else {
+            self.last_sun_dir
+        };
+        let mut next_sun_irr = if reset_all || !self.initialized {
+            sun_irradiance
+        } else {
+            self.last_sun_irradiance
         };
         if !reset_all && self.initialized {
             let dir_delta = (sun_dir - self.last_sun_dir).length();
@@ -240,12 +250,14 @@ impl VolumeSchedule {
                 .max(1.0);
             let irr_delta = (sun_irradiance - self.last_sun_irradiance).length() / irr_scale;
             let sun_change = dir_delta.max(irr_delta);
-            if sun_change > 1e-4 {
+            if sun_change >= 0.0015 {
+                next_sun_dir = sun_dir;
+                next_sun_irr = sun_irradiance;
                 if sun_change >= 0.12 {
                     next_adapt_h = 0.45;
                     next_adapt_frames = UPDATE_STRIDE * 2;
                 } else {
-                    let target_h = (0.95 - sun_change * 2.5).clamp(0.75, 0.92);
+                    let target_h = (0.90 - sun_change * 3.0).clamp(0.65, 0.88);
                     next_adapt_h = if next_adapt_frames > 0 {
                         next_adapt_h.min(target_h)
                     } else {
@@ -280,8 +292,8 @@ impl VolumeSchedule {
             cascades: next_cascades,
             frame_index: next_frame.wrapping_add(1),
             fill_frames: fill_after,
-            last_sun_dir: sun_dir,
-            last_sun_irradiance: sun_irradiance,
+            last_sun_dir: next_sun_dir,
+            last_sun_irradiance: next_sun_irr,
             sun_adapt_frames: next_adapt_frames,
             sun_adapt_hysteresis: next_adapt_h,
         });
