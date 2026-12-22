@@ -1,7 +1,21 @@
 //! Build and upload the indexed surface mesh and its reduced rings.
-use super::{Geometry, OffshoreRing, WaterDraw};
+use super::{Geometry, OffshoreRing, RingHole, WaterDraw};
 use std::ops::Range;
 use wgpu::util::DeviceExt;
+
+// An overhead sheet came from offshore. Centre the two small rest grids
+// halfway to the furthest throw, relative to the middle of the eye's
+// one-metre snap cell. Leave at least half a metre around the whole cell.
+// Round once in the parent grid so every fine boundary meets its nodes.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "rounded and bounded quarter-metre cells"
+)]
+pub(super) fn plunge_centre(reach: f64, axis: [f64; 2]) -> [i32; 2] {
+    let radius = f64::from(super::PLUNGE_RING_HALF_WIDTH) * 0.125;
+    let offset = (0.5 * reach).min(radius - 1.0);
+    axis.map(|d| (4.0 * (0.5 - offset * d)).round() as i32)
+}
 
 impl Geometry {
     pub(super) fn sea_ring(
@@ -16,11 +30,29 @@ impl Geometry {
         let spacing = 0.25 * 2.0_f32.powi(level);
         let first = u32::try_from(self.indices.len()).expect("bounded sea indices");
         let base = u32::try_from(self.vertices.len()).expect("bounded sea vertices");
+        // The quarter-metre grid keeps its outer boundary. Only its
+        // hole moves. The smaller grids use the same offset in metres.
+        let centre = if level < 0 {
+            self.plunge_centre.map(|n| n << -level)
+        } else {
+            [0; 2]
+        };
+        let hole = RingHole {
+            centre: if level == 0 {
+                self.plunge_centre
+            } else {
+                centre
+            },
+            radius: inner_half_width,
+        };
         self.grid(
-            [[-half_width; 2], [half_width; 2]],
+            [
+                centre.map(|c| c - half_width),
+                centre.map(|c| c + half_width),
+            ],
             spacing,
             0.0,
-            inner_half_width,
+            hole,
             surf,
             0.0,
         );
@@ -41,7 +73,12 @@ impl Geometry {
             } else {
                 (half_width, edge / 2)
             };
-            grid.emit(&mut self.reduced_indices, [-limit; 2], [limit; 2], inner);
+            grid.emit(
+                &mut self.reduced_indices,
+                [-limit; 2],
+                [limit; 2],
+                RingHole::centred(inner),
+            );
             Some(at..u32::try_from(self.reduced_indices.len()).expect("bounded sea indices"))
         } else {
             (spacing >= 8.0).then(|| self.reduce_ring(base, half_width, inner_half_width))
@@ -173,7 +210,7 @@ impl Geometry {
         [start, end]: [[i32; 2]; 2],
         spacing: f32,
         body: f32,
-        inner_half_width: i32,
+        hole: RingHole,
         surf: bool,
         lens_reach: f32,
     ) {
@@ -183,7 +220,7 @@ impl Geometry {
                 start,
                 end,
                 spacing,
-                inner_half_width,
+                hole,
                 body == 0.0,
                 crate::underwater::Vertices::Indexed {
                     first: base,
@@ -207,7 +244,7 @@ impl Geometry {
             origin: start,
             surf,
         };
-        tile_grid.emit(&mut self.indices, start, end, inner_half_width);
+        tile_grid.emit(&mut self.indices, start, end, hole);
     }
 }
 
@@ -218,7 +255,7 @@ struct TileGrid {
     surf: bool,
 }
 impl TileGrid {
-    fn emit(&self, indices: &mut Vec<u32>, start: [i32; 2], end: [i32; 2], inner_half_width: i32) {
+    fn emit(&self, indices: &mut Vec<u32>, start: [i32; 2], end: [i32; 2], hole: RingHole) {
         const TILE: i32 = 8;
         let Self {
             base,
@@ -226,13 +263,13 @@ impl TileGrid {
             origin,
             surf,
         } = *self;
-        let inner = -inner_half_width..inner_half_width;
+        let [inner_x, inner_z] = hole.centre.map(|c| c - hole.radius..c + hole.radius);
         for tz in (start[1]..end[1]).step_by(TILE as usize) {
             for tx in (start[0]..end[0]).step_by(TILE as usize) {
                 for z in tz..tz.saturating_add(TILE).min(end[1]) {
                     let row = u32::try_from(z - origin[1]).expect("row");
                     for x in tx..tx.saturating_add(TILE).min(end[0]) {
-                        if inner.contains(&x) && inner.contains(&z) {
+                        if inner_x.contains(&x) && inner_z.contains(&z) {
                             continue;
                         }
                         let column = u32::try_from(x - origin[0]).expect("column");
@@ -258,6 +295,67 @@ mod tests {
         PLUNGE_RING_HALF_WIDTH, REDUCED_SURF_HALF_WIDTH, SURF_FINE_RING_HALF_WIDTH,
         SURF_HALF_METRE_RING_HALF_WIDTH, SURF_METRE_RING_HALF_WIDTH,
     };
+
+    #[test]
+    fn lens_and_draw_share_the_shifted_plunge_cells() {
+        use crate::underwater::RestMesh;
+        let lip = PLUNGE_RING_HALF_WIDTH;
+        let fine = SURF_FINE_RING_HALF_WIDTH;
+        for (reach, axis, centre) in [
+            (7.5, [-1., 0.], [14, 2]),
+            (1.5, [0., 1.], [2, -1]),
+            (12., [0.6, -0.8], [-5, 12]),
+        ] {
+            let mut geometry = Geometry {
+                plunge_centre: plunge_centre(reach, axis),
+                rest_mesh: Some(RestMesh::default()),
+                ..Geometry::default()
+            };
+            assert_eq!(geometry.plunge_centre, centre);
+            geometry.sea_ring(-2, lip, 0, true, false, None);
+            geometry.sea_ring(-1, lip, lip / 2, true, false, None);
+            geometry.sea_ring(0, fine, lip / 2, true, false, None);
+            let mesh = geometry.rest_mesh.as_ref().unwrap();
+            let anchor = [101., -44.];
+            let mut lens: Vec<_> = mesh.cells([[-128.; 2], [128.; 2]], anchor, None).collect();
+            let mut draw: Vec<_> = geometry
+                .indices
+                .as_chunks::<6>()
+                .0
+                .iter()
+                .map(|&[a, c, d, _, _, b]| [b, a, d, c])
+                .collect();
+            assert_eq!(mesh.cell_capacity(), draw.len() as u64);
+            lens.sort_unstable();
+            draw.sort_unstable();
+            assert_eq!(lens, draw);
+            // Probe both sides of each seam away from the transverse grid lines.
+            // There is one owner in a cell and exactly two on a seam.
+            for axis in 0..2 {
+                for sign in [-1., 1.] {
+                    for (radius, fine_step) in [(2., 0.0625), (4., 0.125)] {
+                        for d in [-0.01, 0., 0.01] {
+                            let mut p: [f64; 2] =
+                                std::array::from_fn(|i| anchor[i] + f64::from(centre[i]) * 0.25);
+                            p[axis] += sign * (radius + d);
+                            p[1 - axis] += 0.03;
+                            let steps: Vec<_> = mesh
+                                .cells([p; 2], anchor, None)
+                                .map(|c| geometry.vertices[c[0] as usize][2])
+                                .collect();
+                            assert_eq!(steps.len(), if d == 0. { 2 } else { 1 });
+                            if d <= 0. {
+                                assert!(steps.contains(&fine_step));
+                            }
+                            if d >= 0. {
+                                assert!(steps.contains(&(2. * fine_step)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn both_densities_cover_every_ring_cell_once_and_match_on_the_seam() {

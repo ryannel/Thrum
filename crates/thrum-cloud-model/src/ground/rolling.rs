@@ -142,10 +142,12 @@ pub(super) fn condensed(
     let rank = smooth(0.5 + broad + std::f64::consts::FRAC_1_SQRT_2 * a + 0.5 * b);
     let wet = smooth(0.5 + 4. * (rank.powi(3) - level));
     // The local clear fraction outside a plume follows the same
-    // height law as its mean fill. Broadening wakes mix this air into
-    // the displaced parcel, even where their net displacement cancels.
+    // height law as its mean fill. Estimate it midway between the
+    // release and arrival heights. Sinking air draws from above, while
+    // the shoulders lift wetter air off the surface.
     let retained = if renewal > 0. {
-        parcel.map_or(1., |p| p.retained(-(-renewal).exp_m1() * v.cbrt()))
+        let source = f64::midpoint(v, y).min(1.);
+        parcel.map_or(1., |p| p.retained(-(-renewal).exp_m1() * source.cbrt()))
     } else {
         1.
     };

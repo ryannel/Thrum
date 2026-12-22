@@ -671,6 +671,7 @@ thrum-cloud-model	ground::exchange::tests::the_shear_keeps_its_history_when_the_
 thrum-cloud-model	ground::rolling::tests::rolls_respect_the_surface_and_match_the_unsplit_flow	cpu	workspace	crates/thrum-cloud-model/src/ground/rolling.rs
 thrum-cloud-model	state::air::tests::bounded_history_survives_turns_stops_and_capacity_pressure	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::crossing_wakes_carry_moisture_along_the_combined_path	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
+thrum-cloud-model	state::air::tests::each_core_width_of_overturn_adds_one_exchange_along_the_trail	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::oblique_motion_has_a_continuous_return_flow	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::spreading_replaces_the_core_without_counting_a_pass_again_per_tick	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::still_air_and_a_body_drifting_with_the_air_leave_no_wake	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
@@ -4179,6 +4180,7 @@ thrum-water	surf::sheet::tests::a_travelling_roof_has_the_oblique_normal_and_sho
 thrum-water	surf::sheet::tests::ejecta_follow_the_turning_point_and_velocity_including_descent	cpu	workspace	crates/thrum-water/src/surf/sheet.rs
 water-scene	floating::dock::ends::tests::closed_ends_displace_their_drawn_volume_and_balance	cpu	workspace	examples/water/src/floating/dock/ends.rs
 thrum-water	prepare::mesh::tests::both_densities_cover_every_ring_cell_once_and_match_on_the_seam	cpu	workspace	crates/thrum-water/src/prepare/mesh.rs
+thrum-water	prepare::mesh::tests::lens_and_draw_share_the_shifted_plunge_cells	cpu	workspace	crates/thrum-water/src/prepare/mesh.rs
 thrum-water	surf::sheet::aperture::tests::the_rolling_lip_shades_the_trough_until_it_opens	cpu	workspace	crates/thrum-water/src/surf/sheet/aperture.rs
 thrum-water	underwater::lens_admission::a_remote_high_lake_does_not_submerge_a_sea_lens	cpu	workspace	crates/thrum-water/src/underwater/lens_admission.rs
 thrum-water	underwater::rest::tests::lens_cells_change_ring_with_the_raster_and_keep_the_row_stride	cpu	workspace	crates/thrum-water/src/underwater/rest.rs

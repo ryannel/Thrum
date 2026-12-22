@@ -196,6 +196,26 @@ fn bounded_history_survives_turns_stops_and_capacity_pressure() {
 }
 
 #[test]
+fn each_core_width_of_overturn_adds_one_exchange_along_the_trail() {
+    let wake = pass(60, [0.; 2]).air_wakes().next().unwrap();
+    // Isolate a single straight release from its reflection. Integrate
+    // the kernel along the trail with the same spacing for both terms.
+    let total = |turns| {
+        let n = 120;
+        let step = 2. * AirWake::SUPPORT / f64::from(n);
+        (0..n)
+            .map(|i| {
+                let x = (f64::from(i) + 0.5) * step - AirWake::SUPPORT;
+                wake.kernel(x, 0., 0., turns * wake.width).1 * step
+            })
+            .sum::<f64>()
+    };
+    let integral = 256. / 105.;
+    assert!((total(0.) - integral * wake.renewal).abs() < 1e-6);
+    assert!((total(1.) - total(0.) - integral).abs() < 1e-6);
+}
+
+#[test]
 fn spreading_replaces_the_core_without_counting_a_pass_again_per_tick() {
     let renewal = |sky: &State, at| {
         let rate = sky

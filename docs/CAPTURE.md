@@ -398,9 +398,13 @@ and reject the whole take for any renderer or export omission.
 
 ### Visual battery
 
-Use the short review to choose the next three visual fixes. A round is 90 seconds per
-device plus six endpoint frames. `python3 scripts/visual_battery.py list` gives the
-exact routes and inspection questions. The two time lapses compress weather at 60×.
+Use the scenes to find defects in Thrum and rank them by how much they hurt the
+player's experience. Better test assets can help expose or verify an engine issue.
+Keep feedback about the assets themselves separate from the engine ranking.
+
+A round is 90 seconds per device plus six endpoint frames.
+`python3 scripts/visual_battery.py list` gives the exact routes and inspection
+questions. The two time lapses compress weather at 60×.
 Judge physics and frame continuity in the four normal-speed visits. Judge actual
 throughput separately with [weather in play](#weather-in-play).
 
@@ -477,7 +481,7 @@ only `watch.html` until they export. Use `findings.md` for direct links and
 `ranked.json` for scripts. Each reviewer contributes one peak impact
 per issue. Sort by median impact, then number of independent reviewers, then
 distinct scenes. Repeated frames and backend switches cannot add votes.
-The first three are the proposed fixes. Replay the linked evidence before acting.
+Replay the three highest-ranked engine issues before fixing them.
 After fixes capture both targets in a new directory. Use
 `python3 scripts/visual_battery.py build "$next" --previous "$out"` for a matched
 toggle with the same clock, routes, dimensions and quality. Recheck old issue

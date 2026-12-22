@@ -1969,6 +1969,9 @@ impl SceneContribution for Water {
             .as_ref()
             .map_or(self.recovery, |sample| sample.recovery);
         if let Some(cache) = &p.surf_cache {
+            // The cache and all surface passes use the same rest grid.
+            parameters.long_covariance[6][3] = cache.plunge_centre[0];
+            parameters.long_covariance[7][3] = cache.plunge_centre[1];
             parameters.cavity = cache.cavity(now);
             parameters.inlet = inlet;
         }

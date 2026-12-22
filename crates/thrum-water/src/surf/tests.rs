@@ -46,6 +46,7 @@ fn surf_records_match_the_cache_and_query() {
             vertical_bounds,
             component_ends,
             shore_features,
+            plunge_centre,
             inlet
         )],
     );

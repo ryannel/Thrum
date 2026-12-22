@@ -74,7 +74,8 @@ pub(super) struct CacheSettings {
     pub(super) camera_planes: [[f32; 4]; 4],
     pub(super) vertical_bounds: [f32; 4],
     pub(super) component_ends: [u32; 4],
-    pub(super) shore_features: [u32; 4],
+    pub(super) shore_features: [u32; 2],
+    pub(super) plunge_centre: [f32; 2],
     pub(super) inlet: [[f32; 4]; 4],
 }
 
@@ -100,6 +101,7 @@ pub(crate) struct Cache {
     dispatch_count: u32,
     shore_size: [u32; 2],
     distant_foam: bool,
+    pub(crate) plunge_centre: [f32; 2],
     recorded_anchor: [f32; 2],
 }
 
@@ -108,7 +110,7 @@ impl Cache {
         (device, queue): (&DeviceSite, &wgpu::Queue),
         map: &MapGpu,
         (surf, section): (&SurfGpu, Option<&thrum_water_model::BreakerRun>),
-        mesh: &wgpu::Buffer,
+        (mesh, plunge_centre): (&wgpu::Buffer, [f32; 2]),
         count: u32,
         shore_lattice: Option<([usize; 2], bool)>,
         measure_work: bool,
@@ -261,6 +263,7 @@ impl Cache {
             coating_nodes,
             shore_size,
             distant_foam,
+            plunge_centre,
             recorded_anchor: [0.0; 2],
         })
     }
@@ -385,11 +388,10 @@ impl Cache {
                 component_ends,
                 inlet,
                 shore_features: [
-                    u32::from(self.distant_foam),
-                    u32::from(show_breaking_index),
+                    u32::from(self.distant_foam) | (u32::from(show_breaking_index) << 1),
                     u32::from(reduced),
-                    0,
                 ],
+                plunge_centre: self.plunge_centre,
             }),
         );
         if active != 0 {

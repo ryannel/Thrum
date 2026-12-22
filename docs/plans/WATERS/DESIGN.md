@@ -264,7 +264,11 @@ solution and the broken water keeps its own energy balance.
 
 The support query, drawn sheet and rim release use the same height and vertical speed.
 Two smaller rings resolve the nearby fold in the surface, depth, motion and lens passes.
-The section tables, offshore spacing and spray budget stay the same.
+Water just overhead began offshore. Centre those rings halfway back along the section's
+horizontal reach, measured from the centre of the eye's metre-wide cell. Limit the shift
+so the outer of the two still covers that cell with half a metre to spare. Snap the
+centre to the quarter-metre grid. Its opening and the lens cut follow the same nodes.
+The section tables, triangle count, offshore spacing and spray budget stay the same.
 
 The rim inherits short-wave displacement and speed at its material station. Wind relative to
 the jet drives shear. At contact the sheet throws a fan with the incident speed, whose flight
