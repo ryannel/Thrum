@@ -650,7 +650,33 @@
     },
     "WP14": {
       "definitions": "c9b5dd390b9e799461c216a3a0f410cd5c9de993285a65ff08003cfa596fe643",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "5076055956310443ce3cba1eaabc2f7141e25133",
+          "review": ".orchestrate/evidence/VEGETATION/WP14-review.md",
+          "items": {
+            "WP14.1": "pass"
+          },
+          "summary": "WP14 passes. `CookedAssets::new` refuses any `FoliageBatch` placement that names a `detail_normal`, before a loader, a lease for that texture or any GPU work can exist, and the error tells the caller which placement and texture to fix. With only the batch binding removed, the same set is accepted and the rigid placement keeps its relief.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 128674,
+            "cached": 2147461,
+            "output": 17130,
+            "cost_usd": 1.801316,
+            "turns": 1
+          },
+          "at": "2026-12-22T03:28:06Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Two additions from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round on",
@@ -677,6 +703,13 @@
           "output": 38248,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5076055956310443ce3cba1eaabc2f7141e25133",
+        "review": ".orchestrate/evidence/VEGETATION/WP14-review.md",
+        "checked": "ea890f117694661ea1e80b2585dc6a4cbe365483",
+        "at": "2026-12-22T03:28:06Z"
       }
     },
     "WP15": {
