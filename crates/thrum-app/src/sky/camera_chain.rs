@@ -8,7 +8,7 @@ use thrum_render::capabilities::{CameraChainRequest, CameraChainSelection, Camer
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
 pub(super) fn check_effects(
     request: CameraChainRequest,
-    effects: &CameraEffects,
+    effects: CameraEffects,
 ) -> Result<(), GameError> {
     CameraChainSelection::resolve(request)
         .validate_effects(effects)

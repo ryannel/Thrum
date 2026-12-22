@@ -1725,7 +1725,7 @@ impl PreparedSynthetic {
         } else {
             scene.view
         };
-        self.camera_chain.validate_effects(&view.camera_effects())?;
+        self.camera_chain.validate_effects(view.camera_effects())?;
         if self.atmosphere.is_some() != matches!(lighting, FrameLighting::Atmosphere(_))
             || scene.sky_overlay
                 != self

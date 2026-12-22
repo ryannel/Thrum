@@ -305,8 +305,9 @@ impl BloomResources {
             } else {
                 mips[level - 1].clone()
             };
+            let level_u32 = u32::try_from(level).map_err(|_| RenderError::GraphPassMismatch)?;
             let pass = graph.declare(
-                PassKey::CameraBloom(BloomStage::Downsample(level as u32)),
+                PassKey::CameraBloom(BloomStage::Downsample(level_u32)),
                 PassBody {
                     scope: PassScope::View(1),
                     pipeline: Some(down_key),
@@ -329,8 +330,9 @@ impl BloomResources {
         for level in (0..mips.len().saturating_sub(1)).rev() {
             let src = mips[level + 1].clone();
             let dst = mips[level].clone();
+            let level_u32 = u32::try_from(level).map_err(|_| RenderError::GraphPassMismatch)?;
             let pass = graph.declare(
-                PassKey::CameraBloom(BloomStage::Upsample(level as u32)),
+                PassKey::CameraBloom(BloomStage::Upsample(level_u32)),
                 PassBody {
                     scope: PassScope::View(1),
                     pipeline: Some(up_key),
@@ -626,12 +628,12 @@ mod camera_chain_selection {
         assert!(on.bloom);
 
         // Zero intensity is accepted even when bloom was not named.
-        assert!(off.validate_effects(&CameraEffects::default()).is_ok());
+        assert!(off.validate_effects(CameraEffects::default()).is_ok());
 
         // Non-zero intensity for an unnamed stage is refused with the stage's name.
         let active = CameraEffects::default().with_bloom_intensity(0.06).unwrap();
         let err = off
-            .validate_effects(&active)
+            .validate_effects(active)
             .expect_err("unnamed stage must be refused");
         assert!(matches!(
             err,
@@ -643,7 +645,7 @@ mod camera_chain_selection {
         );
 
         // When bloom is named, valid intensity is accepted.
-        assert!(on.validate_effects(&active).is_ok());
+        assert!(on.validate_effects(active).is_ok());
 
         // Out-of-range and non-finite intensities are refused when set.
         for bad in [-0.01_f32, 1.01, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {

@@ -886,7 +886,7 @@ impl SkyGame {
     /// [`GameError::InvalidScene`] if previously set camera effects name a stage absent here.
     pub fn with_camera_chain(mut self, request: CameraChainRequest) -> Result<Self, GameError> {
         #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
-        camera_chain::check_effects(request, &self.camera_effects)?;
+        camera_chain::check_effects(request, self.camera_effects)?;
         self.camera_chain = request;
         Ok(self)
     }
@@ -909,7 +909,7 @@ impl SkyGame {
     /// [`GameError::InvalidScene`] if any value is out of range or names an unprepared stage.
     pub fn with_camera_effects(mut self, effects: CameraEffects) -> Result<Self, GameError> {
         #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
-        camera_chain::check_effects(self.camera_chain, &effects)?;
+        camera_chain::check_effects(self.camera_chain, effects)?;
         self.camera_effects = effects;
         Ok(self)
     }
@@ -1783,7 +1783,7 @@ impl SkyGame {
         let effects_edit = if let Some(driver) = self.camera_effects_driver.as_mut() {
             let candidate = driver(&self.controls);
             if candidate != self.camera_effects
-                && camera_chain::check_effects(self.camera_chain, &candidate).is_ok()
+                && camera_chain::check_effects(self.camera_chain, candidate).is_ok()
             {
                 self.camera_effects = candidate;
                 Some(candidate)
@@ -1879,7 +1879,7 @@ impl SkyGame {
         scene.ambient_occlusion = self.ambient_occlusion;
         scene.global_illumination = self.global_illumination;
         scene.camera_chain = self.camera_chain;
-        camera_chain::check_effects(self.camera_chain, &self.camera_effects)?;
+        camera_chain::check_effects(self.camera_chain, self.camera_effects)?;
         scene.view = scene
             .view
             .with_camera_effects(self.camera_effects)

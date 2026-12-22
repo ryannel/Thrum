@@ -337,7 +337,7 @@ impl CameraEffects {
     ///
     /// # Errors
     /// Refuses non-finite or out-of-range values.
-    pub fn validate(&self) -> Result<(), crate::error::RenderError> {
+    pub fn validate(self) -> Result<(), crate::error::RenderError> {
         if !self.bloom_intensity.is_finite() || !(0.0..=1.0).contains(&self.bloom_intensity) {
             return Err(crate::error::RenderError::InvalidCameraEffects(
                 "bloom intensity must be finite and in 0.0..=1.0",
@@ -348,7 +348,7 @@ impl CameraEffects {
 
     /// Whether bloom has a non-zero intensity for this picture.
     #[must_use]
-    pub fn bloom_active(&self) -> bool {
+    pub fn bloom_active(self) -> bool {
         self.bloom_intensity > 0.0
     }
 }
@@ -382,10 +382,7 @@ impl CameraChainSelection {
     ///
     /// # Errors
     /// Refuses invalid values or any active value for a stage the scene did not name.
-    pub fn validate_effects(
-        self,
-        effects: &CameraEffects,
-    ) -> Result<(), crate::error::RenderError> {
+    pub fn validate_effects(self, effects: CameraEffects) -> Result<(), crate::error::RenderError> {
         effects.validate()?;
         if effects.bloom_active() && !self.bloom {
             return Err(crate::error::RenderError::UnpreparedCameraStage(
