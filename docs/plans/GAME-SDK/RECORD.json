@@ -6828,7 +6828,33 @@
     },
     "WP148": {
       "definitions": "950fef1d1c7f32f6f72814210fda726533f756b65184574a249fd7e0d8608c6c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "8df21438093868a57c5c73c0cbb8101326c7eb9e",
+          "review": ".orchestrate/evidence/GAME-SDK/WP148-review.md",
+          "items": {
+            "WP148.1": "pass"
+          },
+          "summary": "WP148 passes. I reproduced both diagnosed causes. With a 9 s slow start the old harness hangs past 30 s, as in the logs, and the new one passes. With other fresh executables queued for macOS's first-launch scan, the `thrum-cli` tests that took 4 to 8 s without the warm-up take 0.1 to 1.8 s with it. No time limit was raised, no retry was added and no assertion was weakened. There are no Must Fixes; the five Suggestions below hold nothing up.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 152377,
+            "cached": 1957520,
+            "output": 21937,
+            "cost_usd": 2.049124,
+            "turns": 1
+          },
+          "at": "2026-12-22T04:47:59Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
@@ -6858,6 +6884,13 @@
           "output": 155696,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8df21438093868a57c5c73c0cbb8101326c7eb9e",
+        "review": ".orchestrate/evidence/GAME-SDK/WP148-review.md",
+        "checked": "c328db94e0b37f293da1aa9be583f999f66e7005",
+        "at": "2026-12-22T04:47:59Z"
       }
     }
   },

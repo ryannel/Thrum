@@ -2562,7 +2562,7 @@
     {
       "id": "WP148",
       "name": "Change-and-see and CLI subprocess tests launch without stalling or hanging after a slow start, with measured proof of the logged workspace-tests waits",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Cargo and Nextest's own process tests: every wait is accounted for by measurement, a slow start or failed peer exits cleanly instead of hanging, and each diagnosed cause is proved under the condition or event order that produced it without sleeping for luck, raising a timeout or retrying.",
       "items": [
         {
@@ -2573,8 +2573,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP148/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP148-review.md"
         }
       ],
       "failed_reviews": 0,
