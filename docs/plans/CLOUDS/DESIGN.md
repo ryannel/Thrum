@@ -83,8 +83,7 @@ judges it. No interface with another module changed. Revised that day after the 
 never answered as clear. A heaped cell's [column form](#the-weather-volume) keeps the column's optical depth.
 [The weather map](#the-weather-map) holds the deck's own column apart, and a ray skips only what the texels it
 would have read call empty. The weather volume is [filled a part a tick and read between two keys](#the-weather-volume),
-because a whole fill on each tick of a time-lapse cannot fit a frame. WP36 records and WP25 scores
-[the wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) again on the accepted renderer with requalified fair weather.
+because a whole fill on each tick of a time-lapse cannot fit a frame.
 Revised once more that day after the review of those fixes (five findings, the last round). The volume shows
 [one shown tick](#the-weather-volume), by a weight made from the ticks its keys hold, after a reset and after
 ticks that arrive together. The drawn sky is held to
@@ -2002,11 +2001,11 @@ supplies its voxels. Gameplay queries use committed weather, and the governor pr
 
 With Ground selected, its full-refresh trace is charged even at zero fog, where the view must match Ground off.
 The far-mist toggle is the inspection from inside upper cloud. WP22 covers shafts in mist below broken cloud.
-Fair weather carries the display-refresh requirement: an 8.33 ms GPU frame with clouds on, between fitting
-clouds-absent brackets. Its 1.00 ms cloud allocation is a design target recorded as a tripwire. WP12 investigates broken and overcast cost and finished-sky cadence after
+In fair weather WP29 brings the frame with clouds on to 8.33 ms in its 2 m development screen. WP17 and WP27 time the
+whole scene and record it against 8.33 ms and the 1.00 ms cloud target, and
+[a miss stops neither](#gameplay-cost-wp177). WP12 investigates broken and overcast cost and finished-sky cadence after
 the governor and MetalFX packages. Further tuning belongs to the performance phase. Baseline refresh losses
-belong to PLATFORM-RUNTIME-MAC and that phase. WP25 scores WP36’s quiet wind series in the release game’s
-1920×1080 Apple TAAU window. [Cadence rule](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
+belong to PLATFORM-RUNTIME-MAC and that phase.
 
 ## Cues
 
@@ -3150,8 +3149,7 @@ checkpoint. The held sunsets at that same digest supply the starting comparison 
   compact occupied work and tile-local composition with the portable recipe. Promote a specialization only on
   an equal-look measured win. Record active extents, schedule, bytes, upload/update peaks and time of trace,
   resolve, compose, weather, lighting and shared consumers at each visible milestone. WP29 screens the
-  integrated release and WP30–31 retain their two-height 120 Hz qualification protocol. Neither a
-  reduced-resolution diagnostic nor a slow workstation capture establishes displayed cadence.
+  integrated release and WP17.7 times the whole scene at both heights.
 
 The paused trial counted 1.33 million interval queries over sixteen sampled phases, including 410,630
 revisits to the same bin. The clean lean window bracket measured 2.047 ms for non-view cloud work alone. WP29 therefore needs a
@@ -3221,38 +3219,10 @@ took 16.788 and 16.384 ms at the median. Separately, the weather map and far Sun
 averaged over 1 ms including idle submissions. The weather volume averaged about 0.04 ms.
 Changing its fill cadence would buy little and risk cloud life at 60×. [Attribution and replay controls](../../../.orchestrate/evidence/CLOUDS/WP17/merged-fair/replan-attribution.md)
 
-**Timing windows.** WP28 and WP29 build and screen under recorded shared load. WP17 and WP27
-qualify the player views and fixtures from saved receipts. Shared-load GPU controls use `gpu`.
-A control that needs exclusive device capacity can take `gpu.alone` for that run.
-Only WP30–31 (fair at one eye height each), WP33–35 (one sunset-candidate workload each)
-and WP36 (the eleven-arm wind series) take
-the repository quiet window. Each runs the prepared bracket directly. The preceding ordinary
-package builds and identifies the executable and form digest, cooks the valley, prepares both timing
-modes, verifies the display and rehearses the launch settings. Keep those inputs available by
-checkpoint across worktrees. A timing sitting lasts only the warmed arms and the protocol's bounded
-repeat. WP30–31 and WP33–35 use the GPU receipts to check the budgets and identify window peaks
-that trigger a timing-off bracket.
-
-**Timing-off recording handoff.** For each arm, WP30–31, WP33–35 and WP36 retain the inputs
-the prepared Mac witness uses to recover presented times after the sitting. With the scoped
-Instruments recorder, keep the arm’s `cadence.trace` bundle for signposts and source events,
-its matching recorder-owned `.ktrace` for the OS presented-time table, and its launch and
-marked game records for the release, settings, game process, submissions and measured interval.
-Identify the kernel recording from the recorder’s or its descendants’ open descriptors while
-the recorder is alive. At finalization, verify its device and inode against that observation
-and retain the file with the same arm’s evidence. Before releasing the quiet window, confirm
-the paired files and game records are present for each required arm and available to the
-offline reviewer. WP17.7 (fair), WP27.2 (sunset trial) and WP25.1 (wind) use the retained
-inputs for export, interval coverage and cadence scoring.
-
-A missing input, inconclusive GPU
-baseline or confirmed GPU miss ends the sitting with the available evidence and a `BLOCKED` handoff.
-Diagnosis, code changes, rebuilding, offline trace export, fixture refresh, visual review and
-owner decisions run outside the reservation.
-If WP17 or WP27 finds a contaminated bracket during export, qualification stays open. The lead can schedule the
-protocol's one clean repeat on the same binary if it has not already been used.
-If a repair changes a measured workload, the lead schedules the affected brackets on the new
-prebuilt checkpoint before qualification.
+**Timing.** WP28 and WP29 build and screen under recorded shared load. Shared-load GPU controls use `gpu`.
+A control that needs exclusive device capacity can take `gpu.alone` for that run. WP17 and WP27 time the
+whole scene by [one protocol](#gameplay-cost-wp177), whose turns put the same load on both versions, so
+neither needs the machine quiet.
 
 **Isolate the costs first (WP28).** Resume the saved repair and matched controls on
 `build/clouds-wp26@8a6da097c`. The two warmed update means at `73a4eb29d` were 0.699 and
@@ -3345,8 +3315,7 @@ translating turn past the ridge and cut to the opposite bearing on each target. 
 before the cut and the first displayed frames after it in submission order, with the release identity
 and effective settings. The ridge should stay single through the turn. The new bearing should appear
 on the first frame after the cut, with its own cloud edges and no remnant of the previous bank.
-A frame over 8.33 ms on a repeated screen returns to the builder. The decisive 2 m window receipt comes from
-WP30 on the prebuilt repair and also counts toward WP17.7. WP31 takes the 40 m receipts.
+For WP29, a frame over 8.33 ms on a repeated screen is a miss. WP17.7 then times the prepared release at both heights.
 
 **Qualification (WP17).** Judge the repaired checkpoint against the written forest-valley inspection in the seed-39
 player pans at both heights on Metal and portable Chrome, in real time at 1×. Give the
@@ -3375,9 +3344,9 @@ or opacity saturation. Set the allowance from texture precision and integration 
 on a segment where that allowance is less than one third of the model amount. The measured amount
 must pass and twice that amount must fail the same comparison at each occupied probe.
 Preserve the ordered-air reference, the connected shoulder and low-Sun relief.
-The candidate qualifies only with these controls and
-the cost screen below. A failed screen ends the attempt. Save the checkpoint, clips and available
-receipts locally for replanning. Only a freshly qualified digest advances to WP17.5 and then to WP27.
+The candidate qualifies on the player inspection and these controls. Its
+[whole-scene timing](#gameplay-cost-wp177) is recorded beside them. A failed control ends the attempt. Save the
+checkpoint, clips and available receipts locally for replanning. Only a freshly qualified digest advances to WP17.5 and then to WP27.
 
 #### Gameplay-cost structure (WP43, WP44 and WP29)
 
@@ -3668,11 +3637,15 @@ march is cheap:
   snapshots preserved), so clear-sky and opaque-terrain tiles pay zero fragment execution and zero MRT
   blend traffic; skip pure-sky tiles and on-phase lanes cheaply in `trace_surface`.
 
+Two cases need care. Mark the fine-level columns and nodes a sweep skips, or keep them current while a procedural
+deck may stand there, so a broken or overcast sky never reads light left by an earlier cloud. And draw the full tile
+grid, on the same compiled pipeline, on any frame where `cloud resolve` didn't run, such as a fixed still.
+
 **Order.** WP43–53 are on main. WP54 cuts the sky and land ray-march cost and WP55 cuts the weather-volume
 fill, light-cache sweep, surface-carry and compose cost, each proved by in-run attribution on Metal and an
 unchanged look on Metal and portable Chrome, recording the `8.33 ms` frame and `1.00 ms` cloud target as
 tripwires. WP29 integrates, screens and replays the result against the `8.33 ms` 2 m window limit, and
-prepares the binary for WP30–31.
+prepares the binary for WP17.
 
 #### Cumulus edges and interior detail (WP52)
 
@@ -3720,17 +3693,37 @@ frame limit.
 
 #### Gameplay cost (WP17.7)
 
-**The frame is the limit and 1.00 ms is the target.** The deciding GPU limit at each height and extent
-is the display's refresh: a warmed whole-frame median of at most 8.33 ms with clouds on, between
-clouds-off flanks that fit. The presented-time rule below decides cadence. The cloud cost is the rise of
-the on arm's whole-frame mean over the mean of its two off flanks, across complete refresh cycles.
-Pass intervals overlap on Apple GPUs (the compose interval contains the trace), so the whole-frame rise
-is the cost on record and named pass intervals only attribute it. The design aims the cloud cost at
-1.00 ms. That figure came from the 1.13 ms the plume trial's 7.20 ms clouds-off frame left on
-30 November; the same view measured 6.31 ms with clouds off on 10 December. It is a tripwire, as
-[the project settings](../../../ORCHESTRATE.md#what-is-proved-and-how-hard) require of speed: a record
-over 1.00 ms names the group that dominates and the next reduction in the log, and qualification
-proceeds when the frame and cadence hold. [Plume-trial brackets](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/window-timings.tsv) · [10 December measurements](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
+**The whole scene is timed, and a miss is recorded.** WP17.7 and WP27.2 both follow this section, and it is the
+only place that sets the output size, the arithmetic and what a miss does. Clouds on and clouds off are one
+build with two settings, and they take turns by
+[`BENCHMARKS` WP9's command](../BENCHMARKS/DESIGN.md#6-two-versions-in-turns-wp9).
+
+- **Size.** 1920×1080 output on the Apple recipe, with the scene drawn at 67% on each axis (1286×724) and a
+  643×362 cloud layer. TAAU, WorldLight and cloud shadows are on. Each scene is timed at 2 m and at 40 m.
+- **The two versions.** Camera, seed, wind, Sun, weather progression, output, governor and every setting outside
+  the clouds are the same. The clouds-on version has the digest, recipe and refresh cycle of its player view.
+  WP17.7's camera faces away from the Sun. After warm-up, time whole cycles of the weather keys, the shadows,
+  WorldLight and the view refresh.
+- **The cloud cost** is the gap the command reports: the median of the paired differences in whole-frame GPU
+  time, with its interval and the smallest difference the run could resolve. Pass intervals overlap on Apple
+  GPUs (the compose interval contains the trace), so they explain a cost and never add up to one.
+- **Rays and other work.** Clouds on also takes turns with the same scene without its cloud rays. That gap is
+  the rays' cost, and the rest of the cloud cost is other work. A median hides work done once in several
+  frames, so look at the longest clouds-on frames too when saying what dominates.
+- **A miss stops neither WP17 nor WP27.** The record says whether the clouds-on version's median whole frame
+  holds 8.33 ms, and gives the cloud cost against 1.00 ms. Both are tripwires, as
+  [the project settings](../../../ORCHESTRATE.md#what-is-proved-and-how-hard) require of speed. Over 1.00 ms, the record
+  names what dominates and the next reduction, and the work goes on. A run that can't resolve the
+  cost is repeated once, and then recorded as unable to tell.
+- **Not judged here.** Displayed cadence and full screen. WP12.6 records the finished sky's presented times on
+  the built-in display. Full-screen 120 Hz is `APPLE-PRESENTATION` WP17's, and
+  [decision 14](../VISION.md#decisions) makes it a later goal.
+
+WP29.1 is the one open item that needs the frame to hold 8.33 ms, in its own 2 m screen.
+
+The 1.00 ms target came from the 1.13 ms the plume trial's 7.20 ms clouds-off frame left on
+30 November. The same view measured 6.31 ms with clouds off on 10 December.
+[Plume-trial brackets](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/window-timings.tsv) · [10 December measurements](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
 
 | GPU work per submitted frame | Planning allocation |
 |---|---:|
@@ -3740,61 +3733,7 @@ proceeds when the frame and cadence hold. [Plume-trial brackets](../../../.orche
 The earlier three-way split gave the trace 0.45 ms, reconstruction and compose 0.20 ms and other work
 0.35 ms. Removing compose changed the frame by nothing measurable, and the work outside the trace
 measured 0.65 ms against the 0.55 ms the two smaller groups shared. The two groups above are the ones
-the in-run switch can separate.
-
-For WP17.7, WP30 (2 m) and WP31 (40 m) run the quiet warmed release Apple window at 1920×1080 on the built-in
-120 Hz display, 67% scene render scale on each axis, ordinary TAAU, capture off. At 2 m and
-40 m separately bracket the candidate with clouds off before and after. Hold camera (away from
-the Sun), seed, wind, solar setting, weather progression, output, governor and non-cloud settings
-fixed. Match the timed candidate's active recipe, internal extents, refresh cycle and digest to its
-player view. Compare each window bracket with the same eye and scene in the merged-fair receipts. Record load, exclude
-the first ten completed samples and cover whole weather-key, shadow, WorldLight and view refresh cycles after
-warm-up. Save timestamps by submission, counts of fresh rays, steps, tile updates and resource
-bytes. Record peak refresh frames alongside steady-state results so work cannot disappear between samples.
-
-Report the cloud cost over complete cycles, so that idle phases and refresh peaks both count. Attribute
-it to the two groups from a ray-ablated arm or named GPU intervals, and report each group's mean
-against its planning allocation. Work may move between groups. The deciding GPU limit at each height
-is 8.33 ms for the warmed whole-frame median with clouds on.
-
-Repeat a contaminated bracket or a marginal crossing of the frame limit once under clean conditions. A
-confirmed frame miss stops the trial. When the frame fits, inspect refresh
-submissions over 8.33 ms, including WorldLight. Use the named critical-path intervals and the
-corresponding scene ticks in both off arms to identify a cloud-caused crossing. For a single
-suspect occurrence, repeat its complete cycle in a clean bracket to decide recurrence.
-
-Two warmed occurrences of the same crossing trigger a presented-time measurement at the affected
-height. With two frames in flight, an 8.50 ms submission can still present on its intended refresh.
-Repeat the off/on/off bracket with the same candidate, settings and refresh workload, including
-WorldLight and cloud shadows in the on arm. Use the Mac's capture-off presented-time witness with
-GPU timing off in all three arms. Cover the same warmed scene interval in each arm, including at
-least two occurrences of the suspect update in the on arm. After the sitting, WP17.7 exports the
-fair traces and WP27.2 exports the sunset trial's fresh traces. For each triggered window bracket
-and mandatory full-screen bracket, join OS drawable times to the game's submissions and verify
-coverage of the marked interval in all three arms. From the joined drawable times, apply
-the [existing cadence rule](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
-The candidate may lose at most one more refresh than the worse control, and its longest stall
-may exceed the worse control's longest stall by at most one refresh. A bracket that holds passes
-the peak check. If it fails, use the scene ticks and presented intervals to attribute excess losses
-to the recurring cloud refresh. A confirmed cloud-caused cadence failure at either height ends
-the trial. If the off arms cannot establish a clean fitting baseline, the witness is incomplete or
-attribution remains unresolved, record the reason and leave qualification open. WP25 owns the
-sky-only wind series.
-
-**Full-screen acceptance.** Keep the 1920×1080 window above for a like-for-like comparison
-with the failed run. Also run the same fair off/on/off brackets at 2 m and 40 m in actual
-full-screen mode on the awake built-in M3 Max display at 120 Hz. Launch each arm with
-`THRUM_MAC_FRAME_RATE=120` and record the game's requested rate alongside the panel rate.
-Both must read 120 Hz for qualification. Pin the scene render scale
-at 67% on each axis of the output. Use the normal full-screen output policy and log its
-independent output scale, backing, drawable, scene draw and cloud extents from the running
-game. An offscreen capture override or a window at 1920×1080 cannot establish these settings.
-Use identical output policy in all three arms. Apply the frame limit at each height, record the
-cloud cost and keep the same refresh accounting. Confirm displayed cadence at both
-heights with timing off, using the OS presented-time witness and the same off/on/off rule.
-Record the absolute lost refreshes and longest stall against the 120 Hz period. An off arm
-that cannot sustain the baseline leaves the full-screen result open with the receipts for the
-platform lead. WP25's longer wind series follows the sunset work.
+the in-run switch can separate. Work may move between them.
 
 ### Distant heaped density
 
@@ -3992,39 +3931,27 @@ view and Sun optical depths at the near heap, far shoulder, handover shoulder an
 under [WP17’s qualification rules](#form-selected-from-shipped-skies).
 
 Keep phase evaluation per ray, reuse occupied light tiles for local depth and cache directional
-environment colours across rays. The extra order adds arithmetic on the same depth. Charge all
-new work, including any tile and environment updates, under the [WP17.7 protocol](#gameplay-cost-wp177).
-WP32 prepares the trial and passes its visual inspection on the local trial branch. On that prebuilt
-trial, WP33 times the held sunset, WP34 the descent and WP35 fair noon. On Metal use 1920×1080 output,
-1286×724 draw at 67% and a 643×362 cloud layer. Chrome keeps its portable 960×540 layer at the
-same output. At 2 m and 40 m, bracket each of three workloads with clouds off before and after:
-the held view toward the low Sun, the original WP17 fair view, and the fair showcase descent.
-For the descent, warm each arm before +3°, then replay the WP32.1 trial’s solar trajectory from +3° through
-0° to −6° at the same rate on the same scene ticks in all three arms. Record solar elevation and
-lighting refreshes by submission alongside GPU intervals. Charge the updates the descent triggers,
-including directional tile and environment work, at their observed frequency over the full descent.
-For each workload and height separately, require a clouds-on whole-frame GPU median ≤8.33 ms and record
-the cloud cost against the 1.00 ms target. Apply WP17.7’s refresh-peak and cadence rules to that same workload, replaying
-the descent for a moving-Sun witness.
+environment colours across rays. The extra order adds arithmetic on the same depth.
 
-At the actual Metal full-screen extent, measure the held sunset and the full descent at both
-2 m and 40 m. Apply WP17.7’s full-screen protocol to each of the four cases. Each needs its own
-off/on/off GPU bracket passing both limits and a timing-off presented-time bracket passing cadence.
-Replay the same solar ticks in all descent arms. For each fair height, carry forward its WP17.7
-full-screen receipts if the candidate preserves the qualified fair work and settings. Identify
-the two digests and show from the production changes and active passes that the fair path still
-executes the same work, including shared updates and composition. Where that equivalence cannot
-be shown, repeat both full-screen brackets for the affected fair height on the sunset digest.
-WP27.2 checks coverage, both off flanks and both cadence limits on the fresh timing-off brackets
-and verifies the qualified WP17.7 receipts for any reused fair height. Only a passing trial advances
-to the WP17.5 fixture refresh and the owner's sunset decision.
-WP36 records the accepted build and WP25 scores it against that fixture.
+**What is timed (WP27.2).** WP32 prepares the trial and passes its visual inspection on the local trial branch.
+WP27 times that prebuilt trial by [WP17.7's protocol](#gameplay-cost-wp177), at 2 m and at 40 m, on three scenes:
+the held view toward the low Sun, the fair showcase descent, and the original WP17 fair view.
+
+- For the descent, warm both versions before +3°, then replay the WP32.1 trial's solar trajectory from +3° through
+  0° to −6° at the same rate on the same scene ticks. Time the whole descent, so the clouds-on version pays for
+  the directional tile and environment updates it triggers as often as they happen.
+- For fair noon at each height, WP17.7's record stands if the trial preserves the qualified fair work and
+  settings. Identify the two digests and show from the production changes and active passes that the fair path
+  still does the same work, including shared updates and composition. Where that can't be shown, time that height again.
+
+Then refresh the WP17.5 fixture on this digest and take the sunset to the owner with the record, whatever the record
+says of 8.33 ms.
 
 **Attempt limit and decision.** Allow one initial candidate and one revision addressing a named
 failure. Keep each checkpoint, digest, clips, cost receipts and verdict. Count a changed production
-look as an attempt. After the lead’s whole-look yes, a passing inspection and clean cost
-qualification, show the owner the matched baseline and candidate sunsets at player size and
-record their answer against that candidate. An owner rejection, a confirmed budget miss or a
+look as an attempt. After the lead’s whole-look yes, a passing inspection and the timing
+record, show the owner the matched baseline and candidate sunsets at player size and
+record their answer against that candidate. An owner rejection or a
 second failed look ends this trial for replanning. Pending owner feedback holds WP27 open.
 Merge the verified sunset checkpoint only after the owner accepts its look.
 
@@ -5214,8 +5141,7 @@ The owner's bar of 17 November 2026 ([the request](#the-request), and
 - **Held refresh has one judge.** Whether the player sees a new frame at every refresh while clouds drift is
   decided once, for the weather sky under the fair preset, in WP20, by
   [the wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) and the times the OS
-  reports each frame reached the display. WP25 scores WP36’s series on the fair workload requalified on the WP27 release candidate,
-  because WP20's series ran before the weather volume existed. WP12.6 records the finished sky's presented cadence and investigates
+  reports each frame reached the display. WP12.6 records the finished sky's presented cadence and investigates
   each refresh it misses, and decides nothing. A `realtime` inspection judges where each frame puts the
   clouds, by that frame's display time. A refresh its capture skipped fails no inspected item.
 - **Cloud life and motion (WP17.4 and WP17.8).** WP17 supplies two modes in the Mac T2 game
@@ -5415,11 +5341,8 @@ and not held awake between them. WP19 takes the series beside other work, under 
 it fails on a series that is not a measurement or on a lost refresh with no place, and no count or stall
 decides it.
 WP20 took its deciding series with no other agent working. Its completed review stands.
-WP36 is the named sitting for the accepted renderer under [the project timing rule](../../../ORCHESTRATE.md#targets).
 A GPU lock cannot exclude concurrent builds. Under `gpu.alone`, the 40 m/s run and the turn left 267 and 349 of
-2,412 opportunities unserved. The reviewer reads the recorded series. A failed wind verdict
-ends WP25 with the series, the places of the losses and each stall that stands out. Repairs
-run beside other builders.
+2,412 opportunities unserved. The reviewer reads the recorded series.
 
 **The rule is fixed before the sitting.** WP19 builds the command that applies it, and proves it there on
 scripted presented times with known answers (WP19.4), the three runs above among them, so the one attended
@@ -5461,21 +5384,12 @@ Sun-path refill in one frame is 5 to 17 ms at 2560×1440 under load, more than a
 remedy that lowers a sample count, an extent or a refresh fraction is [risk 1](#risks)'s and brings the stills
 and sequences it changes back for inspection.
 
-**The procedural sky is held again (WP25).** WP25 scores WP36’s recording of the accepted WP27 renderer whose fair workload passed WP27.2. WP20's series ran on `bea780010a58`, before
-[the weather volume](#the-weather-volume). Its result stands for the sky that ran. The volume adds work on
-every tick: the volume's fill, and a read of the volume at each density sample inside its reach. WP24.5's
-and WP17.5's records put that cost beside the old one, and they are tripwires. Neither sees the display, and
-a `realtime` inspection judges where frames put the clouds and not whether each refresh got one.
-WP27 prepares the accepted release binary, cooked content and Instruments witness and verifies
-display access under ordinary load. The existing `hold --scene wind` entry builds and cooks
-in its setup. Provide a capture-only entry to the same eleven-arm protocol with those prepared
-inputs. WP36 takes one series with no other agent working and applies the timing-off recording
-handoff to all eleven arms in order. In WP25 review, match the series to
-the accepted binary and refreshed form digest, export the traces with the existing presented-time
-witness and verify coverage of every marked 20-second interval. Recompute the five comparisons
-from the joined OS times, pairing each wind arm with its two immediate off neighbours. WP19.4's
-scripted cases exercise the scoring rule independently of the recording. A failed
-series is retained for diagnosis and repair under ordinary load. The volume gives the first places to look. A fill that passes over the parts no live cell stands in is smaller
+**The series is not taken again.** WP20's series ran on `bea780010a58`, before
+[the weather volume](#the-weather-volume), and its result stands for the sky that ran. The volume adds work on
+every tick: its fill, and a read at each density sample inside its reach. WP24.5's and WP17.5's records put that
+cost beside the old one, as tripwires. The owner dropped the later series on 22 December, so WP12.6's record of the
+finished sky is the next to see the display. If it misses refreshes, the volume gives the first places to look. A
+fill that passes over the parts no live cell stands in is smaller
 and draws the same. Increasing the presentation delay and its half-delay key spacing reduces regular fill
 work and increases lag. That change brings WP17.4's lives and WP17.8's motion sequences back. A shorter reach or a coarser voxel is [risk 1](#risks)'s kind of remedy and brings WP17's
 stills and sequences back for inspection.
@@ -5960,7 +5874,7 @@ today. Rulings 6 to 8 are `ATMOSPHERE`'s own work, in its WP7 and WP8, and this 
 
 Everything else is used as built: effect stages, histories and cadence; the sea's depth write, which the trace
 treats as geometry; the temporal contribution; leases of volumes; typed controls; and `PLATFORM-RUNTIME-MAC`'s
-presented-time witness, which WP19, WP20, WP25 and WP12.6 read on the built-in display
+presented-time witness, which WP19, WP20 and WP12.6 read on the built-in display
 ([holding the display's refresh](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)).
 
 ## Cost account
@@ -5973,7 +5887,7 @@ there, not here.
 | Weather step | Tick, CPU | One record and at most 16 directed shapes | Microseconds | |
 | Phases | Frame, once a ray; the tables at preparation | One table read and one closed form; a table for each row of the type table, about 4 KiB each at 1,025 entries, with the Sun term's four numbers | None in the march | |
 | Weather map | Half a second of weather, in parts: 2 Hz at 1× | 4 levels × 256², two textures, or three where the deck's own column needs one. A heaped texel integrates its column between the heights the puffs enter and leave it | Under 0.1 ms a frame at 1× under turrets; WP24.5 records it under puffs | 2 ms an update |
-| Weather volume | Spread each shared key's fill across half the presentation delay | Two levels of 512² columns, 96 and 48 voxels deep, 37.7 M voxels plus aprons. Compared with WP24's two keys and 30-tick fill, staging one further byte per voxel costs about 36 MiB before aprons and the 15-tick fill doubles regular write throughput. Entering strips also need all valid key states. Each live voxel evaluates the same puff field. | Record actual allocations, regular fills and the largest fill on recovery. WP17.5 records first-frame cost and WP25 owns cadence. |
+| Weather volume | Spread each shared key's fill across half the presentation delay | Two levels of 512² columns, 96 and 48 voxels deep, 37.7 M voxels plus aprons. Compared with WP24's two keys and 30-tick fill, staging one further byte per voxel costs about 36 MiB before aprons and the 15-tick fill doubles regular write throughput. Entering strips also need all valid key states. Each live voxel evaluates the same puff field. | Record actual allocations, regular fills and the largest fill on recovery. WP17.5 records first-frame cost. |
 | Noise | Preparation | 128³ and 32³ | None in a frame | |
 | Sun's path | At 1×, near level over 8 frames, mid 32, far 128 | 3 × 256² columns (80 m, 320 m and 1.6 km wide, the last reaching the horizon), 48, 32 and 16 slices of the coarse density, which reads the map, the weather volume and the shape noise, and a placed cell's slab where its volume form has weight: 6.3 M stored slices to fill, about 0.5 M a frame. A stored slice is one or more density reads: part H's accuracy figures took four | 0.1–0.2 ms | 2.2 ms shadow |
 | Ground field and far value | With the Sun's path; the far value each frame | 1024², and a mean over the outermost level's ground slice | Under 0.05 ms | |
@@ -5997,8 +5911,8 @@ added. A tripped wire is investigated in the work package that tripped it, and t
 to find the cause and what was fixed or left as a follow-up in the log. Stutter in the clouds' own motion, a
 step that does not match its frame's display time, is judged in the `realtime` inspections.
 
-First-frame timings are tripwires. WP17.7 qualifies the fair form against the
-[clean 67% gameplay GPU screen](#wp17-cloud-form). WP20 and WP25 judge presented cadence by lost
+First-frame timings are tripwires. WP17.7 records the fair form's
+[whole-scene cost at 67%](#gameplay-cost-wp177). WP20 judged presented cadence by lost
 refreshes and the longest stall against the same game without clouds on the built-in display.
 `cloud_cost.py check` measures the scene again and fails only on a missing measurement or a missing
 investigation. It holds the committed record and its own fresh measurement to one list: for the scene named,
@@ -6011,7 +5925,7 @@ a commit goes stale at every merge. `cloud_cost.py refuse` shows the list has te
 record, with every clouds-visible run replaced by its clouds-absent run, through the same validation and
 passes only when that is turned away. WP3.9 runs it, and every later scene goes through the validation it
 proved. Presented cadence on the built-in panel, by the OS-reported presented times, is attended setup: it
-is judged for the weather sky in WP20's wind series, and in WP25's for the fair workload requalified on the WP27 release candidate, and recorded for the
+was judged for the weather sky in WP20's wind series, and is recorded for the
 finished sky in WP12.6.
 
 **A record names what it measured.** A record's validation reads the entries themselves: in each
@@ -6494,8 +6408,7 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
   look in a record's `pass_gpu_ns` and `resources` for names that contain `weather volume`, in each
   clouds-visible run, and read the runs `check` measured from the last line it prints. WP24.5's also reads
   each shade run's `weather_speed`, which the tool already writes, and its
-  `maximum_weather_volume_fill_ns`, which stands beside `maximum_sun_refill_ns`. WP36 writes
-  the wind recordings under `.orchestrate/evidence/CLOUDS/WP36/wind/`. Link the scored series from WP25’s evidence.
+  `maximum_weather_volume_fill_ns`, which stands beside `maximum_sun_refill_ns`.
 - **Maturity.** The ledger's `E1.clouds` row is kept current from WP2, with implementation, correctness, visuals
   and device apart. At WP12.9 link WP17’s fair verdict and WP27’s owner-approved sunset, each with its renderer and cost record.
 - **The bar.** [How the module is proved](#how-the-module-is-proved) governs every work package not yet Done.
@@ -6526,7 +6439,7 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
 | Do puffs hold up from the ground in the engine's own density and noise, as part XX's toy has them? | WP23's stills, before any GPU work ([risk 2](#risks)) |
 | Does a cluster read from 50 m and 100 m voxels keep its heaps, and does the edge of the weather volume show? | WP17.1's crops and WP17.3's horizon |
 | Do the parts of the weather volume, or the faces between them, show through a preset change at 60×? | WP17.6's sequence with the [published pair](#the-weather-volume) |
-| What does filling the weather volume cost a tick, and does the sky still hold the display's refresh with it? | WP24.5 records the pass and its largest fill in one frame at 1×, 8× and 60×; WP25's wind series decides |
+| What does filling the weather volume cost a tick, and does the sky still hold the display's refresh with it? | WP24.5 records the pass and its largest fill in one frame at 1×, 8× and 60×; WP12.6 records the finished sky's presented times |
 | Does heaped cloud keep a single edge as its density evolves between published keys at 60×? | WP17.8's motion sequences |
 | What brings out the creases of a broad lobe under a high Sun, when a finer Sun march, a broader diffuse column and density probes do not? | [The noon-relief follow-up](#the-noon-relief-follow-up), after WP12, finds the cause by a control before any look |
 | Why does a beam below broken cloud stop reading as a shaft where it meets the mist, when the mist's depth, a local bank, the opening's width, the ground band's spacing and the diffuse solar term do not explain it? | [WP22](#the-broken-cloud-shaft-follow-up-wp22) finds the cause by a control before any look ([risk 15](#risks)) |
@@ -6771,23 +6684,57 @@ Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-
 WP54 and WP55 would make the present march cheaper. The review asks first whether it should be replaced: its shapes are
 generated while drawing, and the library's accepted volumes already look better in stills.
 
-- **Shape.** Put two accepted volumes through the present renderer with `far_cloud_mip`. The renderer, the camera and the light
-  stay the same, so only the shape differs. Not plainly better ends the idea.
-- **Cost.** Strip the march to its reads. If that isn't three times as fast, the reads are the cost, and no simpler program
-  helps.
-- **What the release does meanwhile.** River Bend draws this renderer at lean settings. `BENCHMARKS` WP10 times it with clouds on and
-  off. If clouds keep it below 60 frames a second, either WP54 and WP55 or what this trial recommends takes a kept place in
-  [the north star](../NORTH-STAR.md). The trial builds no replacement.
+**Shape.** Put two accepted volumes in place of today's generated shapes and change nothing else. Not plainly better
+ends the idea, so the comparison has to be fair to them:
+
+- *One reader.* Both skies are drawn by the formation walk with `far_cloud_mip` at every distance. Today's default
+  reads voxels of 50 m and more, near and far, which would blur a stored shape before anyone saw it.
+- *Their own light.* The Sun's path and the local light cache see the shapes being drawn.
+- *Their own size.* The volumes keep their accepted size and proportions. Where one of today's banks is wider,
+  overlapping copies at different turns fill its width, so the two skies hold about as much cloud.
+
+**Cost.** Strip the march to its reads and ask whether it is three times as fast. If it isn't, the reads are the cost, and no
+simpler program helps.
+
+- *What is compared* is the two marches' own costs. Each is the rise of the whole frame's GPU time over the same scene with
+  the march skipped (the `MarchSkipped` arm, held for the whole run), taking turns by `BENCHMARKS` WP9's command.
+  Whole frames can't be compared directly: in
+  [WP29's last session](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md) the rest of the frame took half of it, so a march that cost
+  nothing would have been only twice as fast.
+- *The range.* A rise is known to within its interval or the smallest difference its run could resolve, whichever is wider.
+  The lowest ratio is today's smallest rise over the stripped march's largest, and the highest is the reverse. It has no upper
+  limit where the stripped march's smallest rise is zero or less.
+- *The answer* comes from River Bend's settings, because the release draws those. Yes when the whole range is three or more.
+  No when the whole range is below three. If the range spans three, run it once more for longer, and if it still does, the answer
+  is "cannot tell", with the range. That is no case for a rewrite, and it isn't evidence that the reads are the cost.
+- *The engine's defaults* are answered the same way and reported beside it. They don't change the trial's answer. Where they
+  differ, the recommendation on WP54, WP55 and WP29 says so, because those serve the default sky.
+
+**What follows.** WP54, WP55 and WP29 wait for the decision made on WP56.3's recommendation, and not only for WP56 to be Done.
+
+**What the release does meanwhile.** River Bend draws this renderer at lean settings. `BENCHMARKS` WP10 times it with clouds on and
+off. If clouds keep it below 60 frames a second, either WP54 and WP55 or what this trial recommends takes a kept place in
+[the north star](../NORTH-STAR.md). The trial builds no replacement.
 
 ### Whole-scene timing replaces the separate records
 
 On 22 December 2026 the owner dropped seven work packages that only recorded cloud timing: WP25, WP30, WP31 and WP33 to WP36. WP17 and
-WP27 time the whole scene, with clouds on and off taking turns. Where an earlier section of this page asks one of the seven for a
-bracket, a window or full-screen trace, or a wind series, read it as history. Full-screen 120 Hz with clouds is WP12's.
+WP27 time the whole scene, with clouds on and off taking turns, by [one protocol](#gameplay-cost-wp177).
 
 ## What to compare across water, air and light
 
 Moved here from the plan on 22 December 2026.
+
+Judge the waterline, mist, sunlight and cost together in
+[the two-launch crossing](../../CAPTURE.md#weather-passages). The stripe is
+paint. Test immersion against the shell. [Powered wash](../../../.orchestrate/evidence/CLOUDS/crossing-light/drive/README.md)
+carries the film. [Bow entry](../../../.orchestrate/evidence/CLOUDS/crossing-light/entry/README.md)
+now sends shorter waves through it. Check the outside bow in the turn
+and the breakup of the reflected Sun along the trailing ridges. Check
+the window openings in direct and reflected views against the
+[measured foreground light](../../../.orchestrate/evidence/CLOUDS/crossing-light/light/README.md).
+Keep the [moving cost check](../../../.orchestrate/evidence/CLOUDS/crossing-light/map/README.md)
+beside the fixed view. Frame gaps still exceed the 30 Hz budget.
 
 The first
 [pressure comparison](../../../.orchestrate/evidence/CLOUDS/crossing-light/research/README.md)

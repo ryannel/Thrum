@@ -2835,11 +2835,11 @@
       "depends_on": [
         "BENCHMARKS:WP9"
       ],
-      "quality_bar": "Red Dead Redemption 2's fair-weather cumulus for the picture, and the storm front's march, about 1 ms on this Mac, for the cost. A trial succeeds when it gives a clear answer, yes or no.",
+      "quality_bar": "Red Dead Redemption 2's fair-weather cumulus for the picture, and the storm front's march, about 1 ms on this Mac, for the cost. A trial succeeds when it gives a clear answer: yes or no, or for the cost, cannot tell with the range the run reached.",
       "items": [
         {
           "id": "WP56.1",
-          "statement": "The shape trial is answered. Two cloud volumes the owner already accepted go through today's fair-weather renderer at 128 texels a side by the far-atlas read, beside today's fair clouds at the same place, camera and Sun, from the valley floor and from 40 m, at noon and at low Sun. A reviewer who isn't told which is which says whether the stored shapes are plainly better. If they aren't, the answer is no and nothing follows. Record: the paired stills and a turn at 1x.",
+          "statement": "The shape trial is answered. Two cloud volumes the owner already accepted, at their accepted size and 128 texels a side, go through today's fair-weather renderer beside today's fair clouds. Place, camera, Sun and reader are the same for both, and each is lit and shaded by its own shapes. Both are seen from the valley floor and from 40 m, at noon and at low Sun. A reviewer who isn't told which is which says whether the stored shapes are plainly better. If they aren't, the answer is no and nothing follows. Record: the paired stills and a turn at 1x.",
           "inspect": "Look at each pair whole and unlabelled. 1. Which sky would pass beside Red Dead Redemption 2? 2. Is one plainly better in form, crowns and depth, and not only different? 3. Does the better one hold through the turn? 4. Was the choice written down before the labels were read?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2849,8 +2849,8 @@
         },
         {
           "id": "WP56.2",
-          "statement": "The cost trial is answered. A march with nothing but its reads, today's steps and one light model, with no diagnostic branch, takes turns against today's production march on the same rays at River Bend's cloud settings and at the engine's defaults. If it is less than three times as fast, the answer is no: the reads are the cost and a rewrite would not pay. Record: `BENCHMARKS` WP9's reports with reads and steps for each ray.",
-          "ask": "1. Do both marches read the same textures the same number of times? 2. Is the answer from versions that took turns, and is the smallest difference the run could resolve given?",
+          "statement": "The cost trial is answered. A march with nothing but its reads, today's steps and one light model, with no diagnostic branch, is compared with today's production march on the same rays. Each march's cost is the rise in whole-frame GPU time over the same scene with the march skipped, timed by `BENCHMARKS` WP9's command, and the ratio of the two costs is given as the range the runs can resolve. River Bend's cloud settings decide. Yes: the whole range is three times as fast or more. No: the whole range is below three, so the reads are the cost and a rewrite would not pay. Cannot tell: the range still spans three after one longer repeat. The answer at the engine's defaults is reported beside it. Record: WP9's reports, the range at each setting, and reads and steps for each ray.",
+          "ask": "1. Do both marches read the same textures the same number of times? 2. Is each cost the rise over the scene with the march skipped, from versions that took turns, with the smallest difference the run could resolve given? 3. Does the answer follow from the range at River Bend's settings?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2962,8 +2962,8 @@
       "items": [
         {
           "id": "WP29.1",
-          "statement": "The release that WP29.2 inspects holds the 8.33 ms frame with clouds on in the 2 m development screen, has its cloud cost on record, and is prepared for WP17's whole-scene timing at both heights and extents.",
-          "ask": "For the release and effective settings that WP29.2 inspects, with the local light cache, WP52\u2019s billow detail and WP54\u201355\u2019s march, fill and tile-classified compose in production and no diagnostic selection or arm active: does the off/on/off capture-off 2 m screen at 67% in the 1920\u00d71080 Metal window, with WorldLight, ordinary TAAU, shadows and sky refresh stride two, give a clouds-on whole-frame median of at most 8.33 ms between fitting off flanks, with machine load recorded? Does it record the cloud cost as the rise of the on arm\u2019s whole-frame mean over the off flanks\u2019 mean across complete cycles, split between rays and other work, with peak updates, visited spans and bytes? Where the cost is over 1.00 ms, does it name what dominates and the next reduction? Do the receipts identify the executable, cooked content, form digest, launch commands and settings at both heights and extents for WP17? A fitting screen taken under load goes forward to WP17. A frame over 8.33 ms on a repeated screen is a miss.",
+          "statement": "The release that WP29.2 inspects holds the 8.33 ms frame with clouds on in the 2 m development screen, has its cloud cost on record, and is prepared for WP17's whole-scene timing at both heights.",
+          "ask": "For the release and effective settings that WP29.2 inspects, with the local light cache, WP52\u2019s billow detail and WP54\u201355\u2019s march, fill and tile-classified compose in production and no diagnostic selection or arm active: does the off/on/off capture-off 2 m screen at 67% in the 1920\u00d71080 Metal window, with WorldLight, ordinary TAAU, shadows and sky refresh stride two, give a clouds-on whole-frame median of at most 8.33 ms between fitting off flanks, with machine load recorded? Does it record the cloud cost as the rise of the on arm\u2019s whole-frame mean over the off flanks\u2019 mean across complete cycles, split between rays and other work, with peak updates, visited spans and bytes? Where the cost is over 1.00 ms, does it name what dominates and the next reduction? Do the receipts identify the executable, cooked content, form digest, launch commands and settings at both heights for WP17? A fitting screen taken under load goes forward to WP17. A frame over 8.33 ms on a repeated screen is a miss.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

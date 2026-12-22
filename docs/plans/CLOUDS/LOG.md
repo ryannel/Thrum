@@ -1865,3 +1865,8 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
   Dropped by the owner: WP25, WP30, WP31 and WP33 to WP36. WP17, WP27, WP29 and WP32 now time the whole scene.
   WP56 (the review's two cloud trials) is new and the only release package here. WP54 and WP55 are unchanged and are marked
   later until it reports. Checked against main: no commit since 16 December touched the fair-weather march they improve.
+
+- 2026-12-22 Plan: revised after the first design review since `445afe8a031e` (two Must Fix). [Detail](../../../.orchestrate/evidence/CLOUDS/design-revision-2026-12-22.md)
+  1. WP56.2 now compares the two marches' own costs, at River Bend's settings, and may answer "cannot tell".
+  2. WP17 and WP27 share [one timing protocol](DESIGN.md#gameplay-cost-wp177). A miss of 8.33 ms is recorded and stops neither. WP29.1 drops the second extent.
+  Five of the six suggestions were taken. Moving the boat material needs `WATERS`' files. The plan's notes on the crossing moved to the design.

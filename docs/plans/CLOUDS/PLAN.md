@@ -14,19 +14,7 @@ before selecting fixes. Keep independent reviews of the same round separate
 until ranking. Revisit the top three engine defects at the same tick after a change, then
 walk the full battery again and rerank.
 
-Judge the waterline, mist, sunlight and cost together in
-[the two-launch crossing](../../CAPTURE.md#weather-passages). The
-[measured trim](DESIGN.md#what-to-compare-across-water-air-and-light) is in the design. The stripe is
-paint. Test immersion against the shell. [Powered wash](../../../.orchestrate/evidence/CLOUDS/crossing-light/drive/README.md)
-carries the film. [Bow entry](../../../.orchestrate/evidence/CLOUDS/crossing-light/entry/README.md)
-now sends shorter waves through it. Check the outside bow in the turn
-and the breakup of the reflected Sun along the trailing ridges. Check
-the window openings in direct and reflected views against the
-[measured foreground light](../../../.orchestrate/evidence/CLOUDS/crossing-light/light/README.md).
-Keep the [moving cost check](../../../.orchestrate/evidence/CLOUDS/crossing-light/map/README.md)
-beside the fixed view. Frame gaps still exceed the 30 Hz budget.
-
-The rest of the comparisons, across water, air and the weather types, are in
+Then judge the waterline, mist, sunlight and cost together in [the two-launch crossing](../../CAPTURE.md#weather-passages), by
 [what to compare across water, air and light](DESIGN.md#what-to-compare-across-water-air-and-light).
 
 ## Weather-front delivery
@@ -40,9 +28,10 @@ before enabling this rain in sheltered or wettable places.
 
 ## Open for the human
 
-- Assumption: general Mac measurements use 2560×1440 pending the showcase extent. WP17.7 uses the [gameplay qualification protocol](DESIGN.md#gameplay-cost-wp177).
+- Assumption: general Mac measurements use 2560×1440 pending the showcase extent. WP17 and WP27 time the whole scene at 1920×1080 output and 67% scale, by [one protocol](DESIGN.md#gameplay-cost-wp177).
 - Assumption: sunset uses ordinary valley framing, fair or overcast weather and a matching cloud-off control.
-- Assumption: the fair sky qualifies on the 8.33 ms frame and displayed cadence at 67%. The 1.00 ms cloud target is a tripwire only.
+- Assumption: in WP17 and WP27 a frame over 8.33 ms, or clouds over 1.00 ms, is recorded and doesn't stop the sky or the sunset reaching you, because full-screen 120 Hz is a later goal. Only WP29 must hold 8.33 ms, in its own test window.
+- Assumption: River Bend's cloud settings decide WP56's cost trial, because the release draws those. The engine's defaults are reported beside them.
 - Assumption: tripped cost records require the builder’s written finding, regardless of magnitude.
 
 ## WP1 The weather over any place and time is computed on the CPU alone, from a clear sky to overcast, and repeats exactly: done
@@ -128,9 +117,11 @@ before enabling this rain in sheltered or wettable places.
 ## WP56 Two small trials say whether fair clouds should be drawn a different way
 
 The one cloud package of [the north star](../NORTH-STAR.md). Work on a branch, keep the code off `main`, and stop each trial at its first clear answer.
-WP54, WP55 and WP29 wait for the result. [Design](DESIGN.md#two-trials-before-more-cloud-work-wp56)
+WP54, WP55 and WP29 wait for the decision made on its recommendation. [Design](DESIGN.md#two-trials-before-more-cloud-work-wp56)
 
 ## WP54 The cloud march skips eroded-clear air, refines only cloud silhouettes and keeps the sky's detail
+
+First read the decision on WP56.3's recommendation in [the log](LOG.md). If there is none, or it isn't to build this as written, end `BLOCKED` and build nothing.
 
 [Handoff](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md) · [Design](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
 
