@@ -82,7 +82,7 @@
     {
       "id": "WP2",
       "name": "A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "RAY-TRACING:WP8",
         "RAY-TRACING:WP10"
