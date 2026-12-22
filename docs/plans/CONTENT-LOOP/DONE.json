@@ -824,7 +824,7 @@
     {
       "id": "WP13",
       "name": "A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A handful of rocks reserves tens of megabytes on every device profile, not gigabytes. The reservation is a stated function of the scene's content that a test holds on the Mac's default profile, the way a shipped engine sizes a geometry pool from a content budget and never from the device's ceiling.",
       "items": [
         {
@@ -833,8 +833,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/live_reservation/)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP13/summary.md"
         },
         {
           "id": "WP13.2",
@@ -843,8 +843,8 @@
           "ask": "Name each place that sets a live arena's capacity: `CookedRows`, the proving-ground game's Mac and browser hosts, and the tests. Does any of them still hand the device's binding limit to the arena as its capacity? Is the reported reservation read from the buffers that were created, and not worked out again from the limits?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP13/summary.md",
           "verdict": "",
           "review": ""
         }
