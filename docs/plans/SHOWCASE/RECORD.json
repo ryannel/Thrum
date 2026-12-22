@@ -1192,30 +1192,30 @@
       }
     },
     "WP19": {
-      "definitions": "ca5a629eff5c651219b3d9c24c87123dce8a4f2fe047bf43c331489bcbf0ffe9",
+      "definitions": "9503247a6dc54c6e54f50e09de3283f60103a43510e961e5da312a55dce48e2c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
-        "at": "2026-12-22T19:58:08Z"
+        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its Must Fix fi",
+        "at": "2026-12-22T22:31:19Z"
       }
     },
     "WP20": {
-      "definitions": "d6ea5b11f00d4b40fb4523dba6eff921ffec08bd865cec4f56ecf226c7b758f3",
+      "definitions": "b3fbcd4c3989a36dd90b55c5cf83a33d965745d190fb80c538cf4c8deb22a1f8",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
-        "at": "2026-12-22T19:58:08Z"
+        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its Must Fix fi",
+        "at": "2026-12-22T22:31:19Z"
       }
     },
     "WP21": {
-      "definitions": "e41832b886b07bedc5e47cd4547908eef2400886b9b5f2f940e3150c4f029454",
+      "definitions": "2679ae97cc68b2bf376bf6db8edb9467ffae6132982a5acb3de7ee0944bfbcbd",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
-        "at": "2026-12-22T19:58:08Z"
+        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its Must Fix fi",
+        "at": "2026-12-22T22:31:19Z"
       }
     }
   },
@@ -1391,11 +1391,15 @@
     {
       "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the plan. Their words, 22 December 2026: \"Adopt both\", answering \"adopt the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes\".\n\nWhat they agreed to:\n- The first release is River Bend, two teaching demos and a short film, aiming for 22 January 2027, with the racer next. It may ship before the 3D game SDK. The speed target is a steady 60 frames a second on this Mac, natively and in Chrome, never below 30.\n- Lifting the holds the draft's section 4 names, for ordinary builders, except where a point below changes that. Reopening FOREST-ASSETS WP6 and FAUNA WP3, with the draft's limit of two failed reviews.\n- Dropping the 19 packages the draft lists, with the rewording it says CLOUDS WP17 and WP27 and REPO-RULES WP3 need.\n- The rule for new requests: 40 places, and something new comes in only when something of its size moves to later.\n\nChanged since the draft: the owner lifted the hold on PARTICLES WP1 for their visual battery Codex session, which builds it beside the release. Publishing is not approved: hosting, spending and licence terms stay open decisions for the owner.\n\nThe review is at /Users/ryannel/Workspace/thrum/tmp/leverage-review-2026-12-22/ASSESSMENT.md, with evidence in notes/ beside it. Add these from it:\n- Item 19 first: a standard command that times two versions in pairs. Measuring River Bend needs it too.\n- Items 1 to 4, the speed fixes.\n- Items 5, 6, 8 and 9, the lighting and picture fixes, judged together on River Bend at 1440p because they move the same balance. Item 6 touches the POST-PROCESS packages; settle what the release needs of them.\n- CLOUDS WP54 and WP55 leave the release until the review's two cloud trials (its bet E) report. Plan those trials small. Say whether the release still needs the clouds to be cheaper.\nThe review's savings are mostly estimates from a loaded machine, and they overlap. Where it names a cheap trial that can kill an item, make that trial the first item. The review's other items and larger bets stay out of the release, unless a short trial shows River Bend can't reach its look or speed without one; name any such trial. Items 21 and waterfall mist touch the owner's own rulings and are not approved.\n\nBefore confirming a RIVERS, WATERS, CLOUDS or ATMOSPHERE package, check it against main, including what Codex has landed since it was written. Say for each: ready to start as written, changed (and make the change), or no longer needed. I lift the holds from that list, so give it plainly in your summary, with the order in which they can start and which touch files the battery session is working on. Its list is /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/player-files.md, about 130 files on local branches codex/player-experiences and codex/puddles-wp10 that aren't on main. Read those branches as well as main, since they may already have done part of a package. Mark each package, the review's additions included, as safe to start beside that work or better after it lands.\n\nDeliver:\n1. The adopted north star as docs/plans/NORTH-STAR.md in place of the draft: the release's named places and kept places, their order, the date rechecked, and the decisions still open. The additions don't fit in the eight kept places, so choose what moves to later and give a reason for each move. If the date moves, say so plainly and why.\n2. The vision document, module list and affected plans brought into line, so release work comes first and dropped and reopened packages show as such.\n3. Work packages with full items for the additions, in the modules that own them, and for the draft's five unplanned jobs that Thrum owns. River Bend itself lives in /Users/ryannel/Workspace/valley-showcase, which the owner and their agent build: list what it needs to do there and plan nothing in that repository.\n\nLeave packages that are being built or reviewed as they are. Plan no later work. Don't re-order more than the release needs.",
       "at": "2026-12-22T19:58:08Z"
+    },
+    {
+      "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its Must Fix findings.",
+      "at": "2026-12-22T22:31:19Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-22T19:58:08Z"
+    "at": "2026-12-22T22:31:19Z"
   },
   "design_history": [
     {
