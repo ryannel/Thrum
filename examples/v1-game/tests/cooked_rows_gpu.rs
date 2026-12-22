@@ -790,9 +790,7 @@ fn edited_rows_equal_fresh_game(mode: CullMode, coupled: bool) -> Option<u64> {
     let _turn = CASES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(gate) = thrum_test_support::gpu("cooked rows", Some(wgpu::Backend::Metal)) else {
-        return None;
-    };
+    let gate = thrum_test_support::gpu("cooked rows", Some(wgpu::Backend::Metal))?;
     pollster::block_on(async {
         let (device, queue) = gate.device(
             thrum_test_support::Profile::Portable,
