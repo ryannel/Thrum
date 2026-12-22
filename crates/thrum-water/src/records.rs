@@ -57,6 +57,7 @@ pub(super) struct Parameters {
     pub(super) recovery: [[f32; 4]; 3],
     pub(super) cavity: [[f32; 4]; 2],
     pub(super) ripples: [[f32; 4]; 24],
+    pub(super) inlet: [[f32; 4]; 4],
 }
 pub(super) fn long_variances(long: &[Component]) -> [[f32; 4]; 8] {
     std::array::from_fn(|level| {
@@ -136,6 +137,7 @@ impl Parameters {
             crest_before: bytemuck::Zeroable::zeroed(),
             recovery: [[1.0, 0.0, 1.0, 0.0]; 3],
             cavity: [[0.; 4]; 2],
+            inlet: [[0.; 4]; 4],
             ripples: [[0.; 4]; 24],
         }
     }

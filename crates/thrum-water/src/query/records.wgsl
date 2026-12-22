@@ -3,6 +3,7 @@ struct Settings {
     origin: vec2<f32>, count: u32, components: u32,
     lengths_chop: vec4<f32>, heights: vec4<f32>, swash_margin: vec4<f32>,
     coarse_jobs: vec4<u32>,
+    inlet: array<vec4<f32>,4>,
 }
 struct CascadeSample {
     height: f32,

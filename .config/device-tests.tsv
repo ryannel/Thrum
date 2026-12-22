@@ -4126,6 +4126,7 @@ thrum-water-model	section::plunge::tests::a_replayed_train_closes_without_resett
 thrum-water-model	section::plunge::tests::airys_solution_gives_the_normal_speed_of_a_flat_free_boundary	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
 thrum-water-model	section::plunge::tests::dispersion_matches_gravity_and_bad_transects_are_rejected	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
 thrum-water-model	section::plunge::tests::the_airborne_crest_moves_across_the_sheet_with_bounded_energy	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
+thrum-water-model	section::plunge::tests::the_approaching_wind_sea_shifts_but_never_reverses_the_swell	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
 thrum-water-model	section::plunge::tests::the_bed_and_incident_swell_determine_overturning	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
 thrum-water	interaction::regions::schedule::window_labels::window_labels_constant_sea_never_rewrites_the_layer_after_loading	cpu	workspace	crates/thrum-water/src/interaction/regions/schedule/window_labels.rs
 thrum-water	interaction::regions::schedule::window_labels::window_labels_strait_rising	cpu	workspace	crates/thrum-water/src/interaction/regions/schedule/window_labels.rs
@@ -4206,10 +4207,11 @@ thrum-water	surf::drift::tests::bubbles_follow_the_trough_until_the_falling_jet_
 thrum-water	prepare::support::chart::tests::every_owned_hit_keeps_both_triangles_at_all_gauges	cpu	workspace	crates/thrum-water/src/prepare/support/chart/tests.rs
 thrum-water	prepare::support::chart::tests::uncertain_reach_and_joins_keep_the_rectangle	cpu	workspace	crates/thrum-water/src/prepare/support/chart/tests.rs
 water-scene	shore::valley::tests::valley_replay_has_identical_wet_support_and_flux_in_each_arm	cpu	workspace	examples/water/src/shore/valley/tests.rs
+water-scene	floating::draw::landscape::foliage::tests::crowns_sway_with_the_local_wind_and_keep_only_submitted_bends	cpu	workspace	examples/water/src/floating/draw/landscape/foliage.rs
 water-scene	floating::draw::landscape::mesh::hills::tests::the_point_keeps_the_reef_clear_and_the_landward_silhouette_intact	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/hills.rs
 water-scene	floating::draw::landscape::mesh::hills::tests::the_survey_spurs_stay_below_freezing_height_and_use_the_measured_vertices	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/hills.rs
 water-scene	floating::draw::landscape::mesh::stand::tests::clustered_trees_retain_every_caster_and_its_rotated_crown	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/stand.rs
-water-scene	floating::draw::landscape::sedge::tests::river_sedge_follows_the_wet_part_and_keeps_only_submitted_bends	cpu	workspace	examples/water/src/floating/draw/landscape/sedge.rs
+water-scene	floating::draw::landscape::sedge::tests::river_sedge_follows_the_wet_part	cpu	workspace	examples/water/src/floating/draw/landscape/sedge.rs
 thrum-npc::it	mover::moved_by_game_gets_no_intent_and_passer_takes_whole_responsibility	cpu	workspace	crates/thrum-npc/tests/mover.rs
 thrum-npc::it	mover::control_function_body_gets_intent_and_is_not_walked	cpu	workspace	crates/thrum-npc/tests/mover.rs
 thrum-npc::it	mover::moving_body_step_sets_moved_by_game_and_restores_want_on_all_four_endings	cpu	workspace	crates/thrum-npc/tests/mover.rs

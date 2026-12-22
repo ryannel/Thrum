@@ -14,6 +14,7 @@ fn pack_skyline(mask: u32, count: u32) -> vec4<f32> {
 }
 fn skyline_mask(tap: vec4<f32>) -> u32 {
     let parts = vec3<u32>(tap.rgb);
+    if skyline_count(tap.a) <= 8u { return parts.x; }
     return parts.x | (parts.y << 11u) | (parts.z << 22u);
 }
 fn skyline_count(tag: f32) -> u32 {
@@ -30,6 +31,36 @@ fn advance_skyline(tap: vec4<f32>, occupied: bool, limit: u32) -> vec4<f32> {
 }
 fn skyline_fraction(tap: vec4<f32>) -> f32 {
     return f32(countOneBits(skyline_mask(tap)))/f32(skyline_count(tap.a));
+}
+
+// A homogeneous tap also records the last raster test. When a fine
+// twig enters the footprint, keep that one bit so its first hit cannot
+// turn an entire sky pixel opaque. Ignore the previous colour.
+fn skyline_seed(tap: vec4<f32>) -> vec4<f32> {
+    if tap.a < 0.0 { return tap; }
+    let hit = tap.a > 0.0;
+    var seed = pack_skyline(u32(hit),1u);
+    seed.y = f32(hit);
+    return seed;
+}
+
+// A moving silhouette can leave too few raster tests for a stable
+// fraction. While the mask fits in the first lane, use the spare lanes
+// for two recent spatial estimates. Never accumulate resolved colour.
+fn skyline_estimate(state: ptr<function,vec4<f32>>, old: vec4<f32>, spatial: f32, steps: f32) -> f32 {
+    let count = skyline_count((*state).a);
+    let exact = skyline_fraction(*state);
+    if count > 8u { return exact; }
+    let prior = count >= 2u && is_skyline(old.a) && skyline_count(old.a) <= 8u;
+    let samples = select(vec2(spatial),old.yz,prior);
+    (*state).y = spatial;
+    (*state).z = samples.x;
+    let recent = clamp(steps-vec2(1.0,2.0),vec2(0.0),vec2(1.0));
+    let weights = vec2(recent.x,select(0.0,recent.y,count >= 3u));
+    let estimated = (spatial+dot(weights,samples))/(1.0+weights.x+weights.y);
+    // At a nearly still edge keep a sharp silhouette even as an outer
+    // neighbour enters and leaves the footprint between jitter phases.
+    return mix(estimated,exact,smoothstep(0.0,7.0,steps));
 }
 
 // Colour both sides from current samples. If a thin edge disappears
@@ -71,14 +102,11 @@ fn resolve_skyline(p: vec2<i32>, extent: vec2<u32>, occupied: bool, local: bool)
     // Only occupancy survives. Distrust a reactive foreground. Limit
     // history to half a pixel of travel at the fastest observed speed.
     let reset = textureLoad(reactive,selected,0).r >= 1.0;
-    let limit = select(u32(clamp(0.5/max(speed,1e-4),1.0,32.0)),1u,reset);
+    let steps = select(min(31.0,0.5/max(speed,1e-4)),0.0,reset);
+    let limit = 1u+u32(steps);
     if !local && limit < 8u { return none; }
-    let state = advance_skyline(old,occupied,limit);
-    var fraction = skyline_fraction(state);
-    if limit < 8u {
-        let spatial = surface.a/(surface.a+sky.a);
-        let confidence = smoothstep(0.0,8.0,f32(skyline_count(state.a))-1.0);
-        fraction = mix(spatial,fraction,confidence);
-    }
+    let previous = skyline_seed(old);
+    var state = advance_skyline(previous,occupied,limit);
+    let fraction = skyline_estimate(&state,previous,surface.a/(surface.a+sky.a),steps);
     return CoverageMatch(mix(sky.rgb/sky.a,surface.rgb/surface.a,fraction),state);
 }

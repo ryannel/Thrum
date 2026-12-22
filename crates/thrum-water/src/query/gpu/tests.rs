@@ -331,6 +331,7 @@ fn query_records_match_the_shader_layout() {
                 heights,
                 swash_margin,
                 coarse_jobs,
+                inlet,
             ),
             record!(CascadeSample, height, slope, differential, velocity),
             record!(

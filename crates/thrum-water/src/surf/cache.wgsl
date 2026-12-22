@@ -18,6 +18,7 @@ struct CacheSettings {
     vertical_bounds: vec4<f32>,
     component_ends: vec4<u32>,
     shore_features: vec4<u32>,
+    inlet: array<vec4<f32>,4>,
 }
 struct CacheSample {
     current: vec4<f32>,
@@ -30,6 +31,7 @@ struct CacheSample {
 @group(0) @binding(2) var<storage, read> components: array<Component>;
 @group(0) @binding(3) var<storage, read_write> cache: array<CacheSample>;
 
+fn inlet_modes()->array<vec4<f32>,4> { return cache_settings.inlet; }
 fn surf_component(i: u32) -> Component { return components[i]; }
 
 fn cache_column(point: vec2<f32>, body: u32, row: MapRow, previous: bool) -> SurfColumn {
@@ -108,20 +110,20 @@ fn cache_evaluate(column: SurfColumn, point: vec2<f32>, row: MapRow,
     }
     let chop = cache_settings.chop_dt.x;
     var result: CachePair;
-    result.now = surf_column_result(column, point, row, chop, ordinary.now, swash.now);
+    result.now = surf_column_result(column, point, row, chop, ordinary.now, swash.now, select(-dt,0.,current));
     // Only the overturning sheet carries the jet label and roof.
     // The shallow flow is Eulerian. Extending the label to that grid
     // left a jump in the short-wave footprint at the last wet panel.
     result.drift=result.now.runup.z;
     let sheet=result.now.transport.z*(1.-result.now.runup.x);
-    if current && ordinary.now.pulse >= 1.0 && sheet > 0.0 && footprint != CACHE_LATTICE {
-        let opening = exit_plane(point,ordinary.now.pulse);
+    if current && result.now.incident_phase >= 1.0 && sheet > 0.0 && footprint != CACHE_LATTICE {
+        let opening = exit_plane(point,result.now.incident_phase);
         result.roof = opening.plane * sheet;
         result.horizon = opening.horizon * sheet;
         result.drift += opening.drift * sheet;
     }
     if both {
-        result.before = surf_column_result(column, point, row, chop, ordinary.before, swash.before);
+        result.before = surf_column_result(column, point, row, chop, ordinary.before, swash.before, -dt);
     }
     return result;
 }

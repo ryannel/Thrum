@@ -18,7 +18,7 @@ fn cavity_delay(side:f32)->vec2<f32>{
     let i=min(u32(max(0.,row)),u32(layout_info.x)-1u);
     let pair=bitcast<vec2<f32>>(cavity_words(start+1u+i));
     let slope=select(0.,(pair.y-pair.x)/layout_info.y,row>=0. && row<=layout_info.x);
-    return vec2(mix(pair.x,pair.y,clamp(row-f32(i),0.,1.)),slope);
+    return vec2(mix(pair.x,pair.y,clamp(row-f32(i),0.,1.)),slope) + inlet_shift(water.inlet,side,0.).xy;
 }
 
 // Both phase slices of a cell fit in two words. One fetch supplies

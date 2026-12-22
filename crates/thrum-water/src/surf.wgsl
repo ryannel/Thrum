@@ -419,11 +419,18 @@ fn surf_forward(
     if column.inner > 0.0 {
         swash_moments = surf_column_moments(column, point, row, anchor, dt, chop, count, false, 0u, 1u);
     }
-    return surf_column_result(column, point, row, chop, ordinary, swash_moments);
+    return surf_column_result(column, point, row, chop, ordinary, swash_moments, dt);
 }
 
 fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f32,
-    ordinary: SurfMoments, swash_moments: SurfMoments) -> SurfPoint {
+    ordinary: SurfMoments, swash_moments: SurfMoments, dt:f32) -> SurfPoint {
+    var incident=ordinary.pulse;
+    var change=vec3(0.);
+    if SURF_RUNUP_ENABLED && incident>=1. {
+        let side=dot(point-surf.transect.xy,vec2(-surf.transect.w,surf.transect.z));
+        change=inlet_shift(inlet_modes(),side,dt);
+        incident=1.+fract(incident-1.-change.x);
+    }
     let depth = column.depth;
     let floor_depth = column.floor_depth;
     let swash = column.swash;
@@ -470,9 +477,9 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     var transport = vec4(0.0);
     var runup = vec3(0.0);
     var face_index = index;
-    if ordinary.pulse >= 1.0 && abs(row.water.x-surf.reach.x)<0.0001 && depth>0.0 {
+    if incident >= 1.0 && abs(row.water.x-surf.reach.x)<0.0001 && depth>0.0 {
         let axis = surf.transect.zw;
-        let pulse = pulse_at(point,ordinary.pulse-1.0, depth);
+        let pulse = pulse_at(point,incident-1.0, depth);
         let w = column.survey * pulse.weight * smoothstep(0.0,surf.reach.z,depth) * clamp(row.gains.x,0.0,1.0);
         inner *= 1.0-w;
         fade = mix(fade,1.0,w);
@@ -487,8 +494,8 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
         transport = vec4(pulse.field.zw, w*(1.0-inner),0.0);
         face_index = 1.0 + 0.35*pulse.fold*column.survey + jet.w;
     }
-    if SURF_RUNUP_ENABLED && ordinary.pulse>=1.0 && abs(row.water.x-surf.reach.x)<0.0001 {
-        let flow=beach_at(point,ordinary.pulse-1.0);
+    if SURF_RUNUP_ENABLED && incident>=1.0 && abs(row.water.x-surf.reach.x)<0.0001 {
+        let flow=beach_at(point,incident-1.0,change.yz);
         let w=flow.weight*column.survey*clamp(row.gains.x,0.0,1.0);
         if w>0.0 {
             let from_wave=transport.z*(1.0-w);
@@ -542,5 +549,5 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     }
     return SurfPoint(vec3(horizontal.x, height, horizontal.y), face_index, phase,
         variance * (1.0 - scale * scale), variance, direction, fade, lip, short_weight,
-        vec4(slope, height_dt, height_per_depth), section_throw, phase_step,jet,transport,runup,ordinary.pulse,agitation);
+        vec4(slope, height_dt, height_per_depth), section_throw, phase_step,jet,transport,runup,incident,agitation);
 }

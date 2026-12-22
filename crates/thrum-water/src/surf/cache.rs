@@ -75,6 +75,7 @@ pub(super) struct CacheSettings {
     pub(super) vertical_bounds: [f32; 4],
     pub(super) component_ends: [u32; 4],
     pub(super) shore_features: [u32; 4],
+    pub(super) inlet: [[f32; 4]; 4],
 }
 
 #[repr(C)]
@@ -324,7 +325,7 @@ impl Cache {
     pub(crate) fn record(
         &mut self,
         queue: &wgpu::Queue,
-        spectrum: &Spectrum,
+        (spectrum, inlet): (&Spectrum, [[f32; 4]; 4]),
         heights: [f32; 4],
         frame: &ContributionFrame,
         (bounds, reach, show_breaking_index, reduced): (Option<[f32; 3]>, f32, bool, bool),
@@ -382,6 +383,7 @@ impl Cache {
                 camera_planes,
                 vertical_bounds,
                 component_ends,
+                inlet,
                 shore_features: [
                     u32::from(self.distant_foam),
                     u32::from(show_breaking_index),
@@ -489,6 +491,7 @@ impl Cache {
             + &format!(
                 "const CAVITY_NODES: u32 = {tail}u;\nconst CAVITY_FIXED: u32 = {fixed}u;\nconst COATING_NODES: u32 = {coating}u;\n"
             )
+            + include_str!("inlet.wgsl")
             + film
             + &format!("const SURF_SHORE_GRID_ENABLED: bool = {shore};\n")
             + if enabled {

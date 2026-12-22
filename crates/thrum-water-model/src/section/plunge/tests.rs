@@ -202,3 +202,73 @@ fn dispersion_matches_gravity_and_bad_transects_are_rejected() {
     }
     assert!(BreakerSection::from_swell(&bed, 0., [120., 0.], [0., 0.], wave).is_err());
 }
+
+#[test]
+fn the_approaching_wind_sea_shifts_but_never_reverses_the_swell() {
+    let bed = Bed::new(
+        [-24., -6.],
+        1.,
+        [121, 13],
+        (-24..=96)
+            .map(|x| -f64::from(x) / 12.)
+            .collect::<Vec<_>>()
+            .repeat(13),
+    )
+    .unwrap();
+    let k = (TAU / 6.4).powi(2) / G;
+    let swell = Component {
+        wave_vector: [-k, 0.],
+        amplitude: 2.1 / 8.0_f64.sqrt(),
+        phase: 0.,
+    };
+    let section = BreakerSection::from_beach(
+        &bed,
+        0.,
+        [80., 0.],
+        [3., 0.],
+        swell,
+        super::RunupProfile {
+            inland: 20.,
+            half_width: 6.,
+            drag: 0.005,
+        },
+    )
+    .unwrap();
+    let run = section.breaker().unwrap();
+    let approach = Component {
+        wave_vector: [-0.8 * 1.44 * k, 0.6 * 1.44 * k],
+        amplitude: 0.1 * swell.amplitude,
+        phase: 1.4,
+    };
+    let away = Component {
+        wave_vector: [k, 0.],
+        ..approach
+    };
+    let short = Component {
+        wave_vector: [-5. * k, k],
+        ..approach
+    };
+    assert_eq!(run.inlet_modes(&[approach], 0.), [[0.; 4]; 4]);
+    assert_eq!(run.inlet_modes(&[swell, away, short], 0.), [[0.; 4]; 4]);
+    let time = 72_000.;
+    let [along, rate, phase, gain] = run.inlet_modes(&[swell, approach], time)[0];
+    assert!((along + 0.6 * 1.44 * k).abs() < 1e-12);
+    assert!((rate - 0.2 * swell.frequency()).abs() < 1e-12);
+    assert!((gain - 0.8 * 1.2 * 0.1).abs() < 1e-12);
+    let at = [80. - run.grid().0, -3.];
+    let actual = approach.anchored_phase(at, time) - swell.anchored_phase(at, time);
+    assert!(((phase + 3. * along).sin() - actual.sin()).abs() < 1e-9);
+    // Constructive interference in a much stronger sea reaches the
+    // rate limit before it reaches the displacement limit.
+    let mut field = vec![swell];
+    field.extend((0..8).map(|i| Component {
+        wave_vector: [-3.6 * k, f64::from(i) * 0.05 * k],
+        amplitude: f64::from(i + 1) * swell.amplitude,
+        ..approach
+    }));
+    let modes = run.inlet_modes(&field, time);
+    assert!(modes.windows(2).all(|p| p[0][3] > p[1][3]));
+    assert!(2. * modes.iter().map(|m| m[3]).sum::<f64>() < 1.);
+    let max_rate = 2. * modes.iter().map(|m| m[3] * m[1].abs()).sum::<f64>();
+    assert!((max_rate - 0.5 * swell.frequency()).abs() < 1e-10);
+}

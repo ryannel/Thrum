@@ -61,37 +61,55 @@ impl Mesh {
                 mid.lerp(tip, (t - 0.48) / 0.52)
             };
             let lateral = if i % 2 == 0 { side } else { -side };
-            let length = span * (0.72 - t * 0.39) * seed.between(0.74, 1.1);
+            let length = span * (0.74 - t * 0.39) * seed.between(0.74, 1.1);
             let growth = lateral * seed.between(0.4, 0.83)
                 + out * 0.42
                 + Vec3::Y * (seed.between(-0.86, 0.05) + 0.13 * t);
             let normal = (up + lateral * 0.78).normalize();
             let across = growth.cross(normal).normalize_or_zero() * length;
             let leaf = tint * seed.between(0.81, 1.28);
-            let fork = root + (growth - Vec3::Y * 0.13) * length * 0.46;
-            let a = self.point(root, up, leaf * 0.48);
-            self.point(fork - across * 0.19, normal, leaf * 0.71);
-            self.point(fork + across * 0.19, normal, leaf);
-            self.indices.extend([a, a + 1, a + 2]);
-            let ends: &[f32] = if length < 0.4 {
-                &[-1., 1.]
-            } else {
-                &[-1., 0., 1.]
-            };
-            for &sign in ends {
-                let end = root
-                    + growth * length * (seed.between(0.95, 1.16) - 0.17 * sign * sign)
-                    + across * sign * seed.between(0.16, 0.37)
-                    + Vec3::Y * length * seed.between(-0.12, 0.16);
-                let b = self.point(end, normal, leaf * seed.between(1.05, 1.45));
-                self.indices.extend([a + 1, a + 2, b]);
+            let axis = growth * length;
+            let lift = Vec3::Y * length;
+            let start = self.point(root, up, leaf * 0.45);
+            // The pairs of buds share their bases with the spine. Keep a
+            // continuous strip from the wood out to the terminal shoot.
+            let whorls = if length < 0.24 { 1 } else { 2 };
+            let mut previous = start;
+            for j in 0..whorls {
+                let t = (j as f32 + seed.between(0.34, 0.68)) / whorls as f32;
+                let origin =
+                    root + axis * (0.05 + 0.67 * t) - lift * (0.062 - 0.2 * (t - 0.5).powi(2));
+                let reach = 0.65 - 0.33 * t;
+                let edge = (across + lift * seed.between(-0.74, 0.74)) * (0.111 - 0.019 * t);
+                let base = self.point(origin - edge, normal, leaf * (0.54 + 0.38 * t));
+                self.point(origin + edge + axis * 0.042, up, leaf * (0.72 + 0.35 * t));
+                if previous == start {
+                    self.indices.extend([start, base, base + 1]);
+                } else {
+                    self.quad(previous, previous + 1, base + 1, base);
+                }
+                for sign in [-1., 1.] {
+                    let tip = origin
+                        + axis * reach * seed.between(0.72, 1.08)
+                        + across * sign * reach * seed.between(0.29, 0.79)
+                        + lift * reach * seed.between(-0.33, 0.37);
+                    let face =
+                        (normal + lateral * sign * 0.56 + Vec3::Y * seed.between(-0.57, 0.32))
+                            .normalize();
+                    let b = self.point(tip, face, leaf * seed.between(1., 1.4));
+                    self.indices.extend([base, base + 1, b]);
+                }
+                previous = base;
             }
+            let end = root + axis + lift * seed.between(0.02, 0.1);
+            let terminal = self.point(end, normal, leaf * 1.22);
+            self.indices.extend([previous, previous + 1, terminal]);
         }
     }
 
     pub(super) fn pine(&mut self, seed: &mut Seed, p: Vec3, h: f32, fine: bool) {
         let axis = (Vec3::Y + seed.radial() * seed.between(0.005, 0.058)) * h;
-        let width = h * seed.between(0.135, 0.235);
+        let width = h * seed.between(0.135, if fine { 0.23 } else { 0.235 });
         let exposed = seed.between(0.15, 0.43);
         let root = p - Vec3::Y * 0.19;
         self.bole(root, axis, h * seed.between(0.011, 0.019));

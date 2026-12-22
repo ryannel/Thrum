@@ -56,7 +56,7 @@ fn swash_motion(x:vec2<f32>,axis:vec2<f32>,other:vec2<f32>,p:f32,d:f32,power:f32
     return speed*vec4(dx,dot(v,vec4(1.)),dot(cos(angle),inv));
 }
 
-fn beach_at(point:vec2<f32>,phase:f32)->BeachSample {
+fn beach_at(point:vec2<f32>,phase:f32,shift:vec2<f32>)->BeachSample {
     var sample:BeachSample;
     let axis=surf.transect.zw;
     let other=vec2(-axis.y,axis.x);
@@ -100,6 +100,9 @@ fn beach_at(point:vec2<f32>,phase:f32)->BeachSample {
     let dt=(now.x-old.x)*f32(surf.strip.z)*surf.carrier.w/SURF_TAU;
     let ripple=swash_motion(vec2(s,side),axis,other,p/f32(surf.strip.z),sample.field.x,sample.field.w);
     sample.field.x+=ripple.w;
-    sample.rates=vec3(axis*dx+other*dy,dt)+ripple.xyz;
+    // The prepared flow includes the static delay. The moving part
+    // of the front changes both the alongshore slope and the rate.
+    let rate=(dt+ripple.z)*SURF_TAU/surf.carrier.w;
+    sample.rates=vec3(axis*dx+other*dy,dt)+ripple.xyz-rate*vec3(other*shift.x,shift.y);
     return sample;
 }

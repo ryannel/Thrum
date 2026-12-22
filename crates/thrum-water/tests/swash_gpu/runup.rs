@@ -80,8 +80,18 @@ fn beach(start: f64, shoal: bool) -> (Map, Spectrum, Field) {
         ..Default::default()
     })
     .expect("shore transform");
+    let mut long = vec![wave];
+    if shoal {
+        // Exercise both the surveyed phase lag and a moving arrival in
+        // the submitted mesh, its motion and the later query.
+        long.push(Component {
+            wave_vector: [-0.18, 0.12],
+            amplitude: 0.1,
+            phase: 1.7,
+        });
+    }
     let spectrum = Spectrum {
-        long: vec![wave],
+        long,
         cascades: [160., 37., 9.].map(|size| Cascade::new(size, &[]).expect("calm bands")),
         tail_slope_variance: 0.,
     };

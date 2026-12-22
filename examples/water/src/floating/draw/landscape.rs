@@ -1,4 +1,5 @@
 //! Shore geometry. Uploaded at rebuild, shared by colour, sun and mirror.
+mod foliage;
 mod groups;
 mod mesh;
 mod sedge;
@@ -40,7 +41,7 @@ pub(super) struct ShorePose {
     // The first instance holds bank elevations. Plant instances use
     // three lanes for placement, tint and current/previous curvature.
     words: [u32; 32],
-    valid: u32, // bit 0 history, 1 long valley, 2 plant, 3 sedge
+    valid: u32, // bit 0 history, 1 long valley, 2 plant, 3 moving, 4 pine
 }
 
 struct Prepared {
@@ -52,7 +53,7 @@ struct Prepared {
     poses: wgpu::Buffer,
     queue: wgpu::Queue,
     records: Vec<ShorePose>,
-    sedge: sedge::Motion,
+    motion: foliage::Motion,
     groups: Vec<groups::Group>,
     main: Option<Matrix>,
     mirrors: Vec<Option<Matrix>>,
@@ -78,7 +79,7 @@ impl Shore {
 pub(crate) struct Landscape {
     shore: Option<Shore>,
     prepared: Option<Prepared>,
-    flow: Option<sedge::Flow>,
+    flow: Option<foliage::Flow>,
 }
 
 impl Landscape {
@@ -99,12 +100,13 @@ impl Landscape {
         )
     }
 
-    pub(crate) fn river_sedge(
+    pub(crate) fn plant_motion(
         &mut self,
-        map: Arc<Mutex<thrum_water_model::Map>>,
+        map: Option<Arc<Mutex<thrum_water_model::Map>>>,
         wind: glam::Vec2,
+        live: Option<Arc<Mutex<Option<thrum_water::LiveForcing>>>>,
     ) {
-        self.flow = Some(sedge::Flow { map, wind });
+        self.flow = Some(foliage::Flow { map, wind, live });
     }
 
     pub(crate) fn weather_clearance(site: Site, bed: &Bed) -> Clearance {
@@ -157,7 +159,7 @@ impl SceneContribution for Landscape {
             let pose = Shore::pose(self.shore.as_ref(), !frame.history_reset);
             let valid = pose.valid & 1;
             if let Some(flow) = &self.flow {
-                p.sedge.record(flow, frame, &mut p.records);
+                p.motion.record(flow, frame, &mut p.records);
             }
             if p.records[0].valid & 1 != valid {
                 // Invalidate all motion vectors on the same frame.
@@ -167,12 +169,12 @@ impl SceneContribution for Landscape {
                 p.records[0] = pose;
                 p.queue
                     .write_buffer(&p.poses, 0, bytemuck::cast_slice(&p.records));
-            } else if p.records[0] != pose || !p.sedge.is_empty() {
+            } else if p.records[0] != pose || !p.motion.is_empty() {
                 p.records[0] = pose;
                 p.queue.write_buffer(
                     &p.poses,
                     0,
-                    bytemuck::cast_slice(&p.records[..=p.sedge.len()]),
+                    bytemuck::cast_slice(&p.records[..=p.motion.len()]),
                 );
             }
             for g in &mut p.groups {
@@ -184,7 +186,7 @@ impl SceneContribution for Landscape {
     }
     fn submitted(&mut self, history_advanced: bool) {
         if history_advanced && let Some(p) = &mut self.prepared {
-            p.sedge.commit(&p.records);
+            p.motion.commit(&p.records);
         }
     }
     fn encode_secondary_upload(
@@ -279,7 +281,7 @@ impl SceneContribution for Landscape {
                 bytemuck::cast_slice(&records),
                 wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             ),
-            sedge: sedge::Motion::new(&records),
+            motion: foliage::Motion::new(&records),
             records,
             queue: surface.queue.clone(),
             groups,

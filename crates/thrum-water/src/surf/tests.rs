@@ -13,7 +13,8 @@ fn surf_records_match_the_cache_and_query() {
     let source = map_gpu::declarations_at(0)
         + COMPONENT
         + &SurfGpu::source(0, 7, SurfFeatures::default())
-        + "fn surf_component(_i: u32) -> Component { var c: Component; return c; }";
+        + "fn surf_component(_i: u32) -> Component { var c: Component; return c; }"
+        + "fn inlet_modes() -> array<vec4<f32>,4> { var m: array<vec4<f32>,4>; return m; }";
     records::named(
         "prepared surf shader",
         &source,
@@ -44,7 +45,8 @@ fn surf_records_match_the_cache_and_query() {
             camera_planes,
             vertical_bounds,
             component_ends,
-            shore_features
+            shore_features,
+            inlet
         )],
     );
     validate(&cache);

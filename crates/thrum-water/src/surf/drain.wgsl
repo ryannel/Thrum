@@ -66,7 +66,7 @@ fn shore_coating(point: vec2<f32>, level: f32, sine: f32, regular: f32) -> f32 {
         if dot(dk,dk) >= 1e-12 || abs(c.amplitude-wave.z) >= 0.00001 { continue; }
         let offset = track.xy - foam_settings.camera.xy + bitcast<f32>(setup.w) * track.zw;
         let phase = column_phase(c, offset, vec2(0.), 0.);
-        let p = 128. * fract(-phase / 6.28318530718);
+        let p = 128. * fract(-phase / 6.28318530718 - inlet_shift(water.inlet,side,0.).x);
         let stride = setup.x + 1u;
         let col = min(u32(uv.x), setup.x - 2u);
         let row = 6u + min(u32(uv.y), setup.y - 2u) * stride;

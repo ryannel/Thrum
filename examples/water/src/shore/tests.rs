@@ -74,7 +74,11 @@ fn swash(chart: &thrum_water_model::Map, period: f64) {
     let spectrum = super::incoming(&bed::forcing(Site::Sea)).unwrap();
     let profile = crate::island::surf_water_profile(&spectrum);
     let field = crate::floating::fallback(&spectrum, profile.waves.choppiness).unwrap();
-    check_arrivals(chart, &field, period);
+    let mut regular = spectrum;
+    regular.long.truncate(1);
+    let single = crate::floating::fallback(&regular, profile.waves.choppiness).unwrap();
+    check_arrivals(chart, &single, period);
+    check_wind_waves(chart, &field, period);
     let gauge = |x: f64, fraction: f64| {
         let p = [x, 0.];
         let row = chart.sample(p).unwrap();
@@ -133,6 +137,26 @@ fn swash(chart: &thrum_water_model::Map, period: f64) {
     let returning = gauge(-4., 1.);
     let start = gauge(-4., 0.);
     assert!((returning.0 - start.0).abs() < 0.001 && (returning.1 - start.1).abs() < 0.02);
+}
+
+// Keep the same swell and survey. A crossing wind sea moves successive
+// flanks relative to the centre even at the same incident phase.
+fn check_wind_waves(chart: &thrum_water_model::Map, field: &thrum_water_model::Field, period: f64) {
+    let run = chart.surf_profile().unwrap().section.breaker().unwrap();
+    let x = run.transect().0[0] - run.strike().unwrap()[1];
+    let across = 7. * run.runup().unwrap().grid()[3];
+    let mut movement = [0_f64; 3];
+    for i in 0..64 {
+        let t = period * f64::from(i) / 64.;
+        let left = chart.surf_sheet(field, 0, t).unwrap();
+        let right = chart.surf_sheet(field, 0, t + period).unwrap();
+        for (sum, z) in movement.iter_mut().zip([-across, 0., across]) {
+            let at = [x, z];
+            *sum += (left.forward(at).world[0] - right.forward(at).world[0]).abs() / 64.;
+        }
+    }
+    assert!(movement[0] > 0.01 && movement[2] > 0.01, "{movement:?}");
+    assert!(movement[1] < 0.001, "{movement:?}");
 }
 
 // Align material motion at the break using only the direction of the

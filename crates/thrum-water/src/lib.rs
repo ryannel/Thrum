@@ -1847,10 +1847,11 @@ impl SceneContribution for Water {
                 self.optics_quality.as_ref(),
             );
         }
+        let inlet = surf::inlet(displayed_map, &self.spectrum.long, now);
         if let Some(cache) = &mut p.surf_cache {
             cache.record(
                 &p.queue,
-                &self.spectrum,
+                (&self.spectrum, inlet),
                 self.layer_heights,
                 frame,
                 (
@@ -1969,6 +1970,7 @@ impl SceneContribution for Water {
             .map_or(self.recovery, |sample| sample.recovery);
         if let Some(cache) = &p.surf_cache {
             parameters.cavity = cache.cavity(now);
+            parameters.inlet = inlet;
         }
         // The extra lane holds the geometric disc radius. The shader
         // folds it into the covariance of the sun-reflecting normals.
