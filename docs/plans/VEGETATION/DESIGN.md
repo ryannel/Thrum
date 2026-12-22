@@ -1,6 +1,6 @@
 # A forest from the bank to the opposite ridge
 
-VEGETATION owns placement, drawing, culling, wind deformation and level selection for trees, understory and instanced living ground cover, including the [continuous forest floor](#a-continuous-forest-floor-wp4). SHOWCASE authors the clearings and sightlines. Derive candidates from the scene's stable world-space seeds, admit them where TERRAIN's planting mask and the scene's exclusion bands permit, and seat their roots on TERRAIN's authoritative height surface. A cook can do this for the fixed route. Keep the identity and wind phase of surviving candidates when a strip is cleared. Group them by cell, species and material.
+VEGETATION owns placement, drawing, culling, wind deformation and level selection for trees, understory and planted ground cover. SHOWCASE authors the clearings and sightlines. Derive candidates from the scene's stable world-space seeds, admit them where TERRAIN's planting mask and the scene's exclusion bands permit, and seat their roots on TERRAIN's authoritative height surface. A cook can do this for the fixed route. Keep the identity and wind phase of surviving candidates when a strip is cleared. Group them by cell, species and material.
 
 ## From planted tree to shaded crown
 
@@ -417,76 +417,132 @@ cloud overhead separately. Each should dim the transmitted light. Keep the exist
 Mount Shann reference for natural contrast in moving foliage. Use only generated controls
 and the proving ground. Exclude private game inputs and pictures from qualification and Git.
 
+Plants take the engine's [thin translucent closure](../LIGHTING/DESIGN.md#the-thin-translucent-closure-wp3),
+which the owner's [lighting design of 20 December](../../design/decisions/LIGHTING-AND-CAMERA.md) chose for
+leaves and [C08](../../design/CONTRACTS.md#c08-light-materials-and-transport--v3-with-e1-and-v4) defines.
+VEGETATION supplies the values that vary across a leaf and carries them to every detail
+level. LIGHTING's closure does all of the lighting, so a leaf, a leaf card and a sail given
+the same values look the same.
+
 ### What the game supplies
 
-At ddf0cad1c the cooked factors cannot distinguish a vein from equally coloured tissue.
-Alpha already controls holes, wind weights move vertices and the crown data atlas uses
-all four channels. Try two public callers first, an unbanded cutout shrub sharing one
-material with its stem and a forest with separate Full, Reduced and impostor batches.
-Use an additive cooked scene configuration method pairing a foliage placement or crown
-batch with an existing linear 2D texture name. Keep the association with the batch when
-reordered. Preserve existing literals. Omission means opaque to transmitted light.
-The game authors linear RGB fractions in [0,1], black on wood, smaller through veins,
-with covered edges padded for filtering. Ignore map alpha. Share maps across cells.
-Use UV0 with base gradients for solid and cutout meshes including Reduced. For crowns
-use a matching atlas of fractions at the same extent and tile layout, sampled at each
-accepted final reprojected texel, weighted by the same coverage and view weights as
-colour. Include both sides of overlap. Never infer tissue from green colour.
+A foliage placement already has a transmission amount and colour (`MeshPlacement::transmission`),
+the same over the whole plant. What is missing is a value for each part of the leaf, and any
+value at all on a far crown.
 
-Validate before activation for mapped and fetched products. Reject rigid targets, duplicate
-bindings, missing or wrong-kind products, sRGB data and mismatched atlas dimensions.
-Name the batch, map and reason on setup or publication failure, retaining the last good
-set. Reject a partial tier assignment for the same planting across alternative detail
-levels (use explicit black for opaque parts). Expose through public diagnostics the active
-publication, batch, representation, resolved map or off, and submitted forward draws by
-view. Distinguish a resident but culled batch from a drawn one. Advance on submission,
-retain on discard and rebuild from the accepted configuration after device replacement.
+- **A transmission map** is a linear 2D texture of RGB fractions in [0,1]: how much of the
+  placement's transmission each part of the plant has. The game authors black on wood and
+  smaller fractions through veins, and pads covered edges for filtering. Map alpha is ignored.
+  Meshes sample it at UV0 with the base texture's gradients, solid and cutout, Full and Reduced.
+- **A crown's transmission** is an amount and colour with the meaning they have on a placement,
+  and an optional atlas of fractions at the extent and tile layout of its colour atlas. Sample
+  the atlas at each accepted final reprojected texel, weighted by the same coverage and view
+  weights as colour, on both sides of an overlap.
 
-### One direct light evaluation
+Use additive cooked scene configuration that names the foliage placement or crown batch.
+Keep the association with the batch when reordered, share maps across cells and preserve
+existing literals. Try two public callers first: an unbanded cutout shrub sharing one
+material with its stem, and a forest with separate Full, Reduced and impostor batches.
+Never infer tissue from green colour.
 
-VEGETATION owns the binding and the internal foliage branch of the composed forward
-shader, as in WP9 and WP12. COOKED-DRAW keeps CookedMaterial, CookedSurface and the
-factor hook unchanged. CONTENT-LOOP supplies ordinary texture leases. ATMOSPHERE needs
-no new light input. In material_lighting.wgsl share the direct incident RGB already
-composed by scene_source.rs (receiver Sun irradiance times geometric visibility and,
-when present, cloud factor). Preserve provider substitution and unshadowed variants.
-Evaluate it once even when the ordinary front diffuse cosine is zero. Keep geometric
-bias independent of the shading normal and check the backlit card for self-shadow.
+Validate before activation for mapped and fetched products. Refuse these eight cases:
 
-Use the visible-side unit normal N after WP9, orienting reconstructed normals toward
-the eye for this term. With unit directions L to Sun and V to eye, start with incident
-RGB times map RGB times linear surface base times max(0, −N·L) times
-(0.25 + 0.75 max(0, −V·L)²) / π. Use the final base once including WP12 factors
-on meshes and WP13 colour on both representations. Tune the angular weight by eye.
-For a blade square to the eye with Sun behind it the angular product is one, a quarter
-strength vein passes a quarter as much and half visibility halves both. At grazing
-incidence it tends to zero. Turning to the lit face removes the term, leaving ordinary
-reflection. This avoids uniform emission and a second lighting pass. Add before aerial
-perspective. Preserve local and ambient light, alpha rejection, depth, motion and caster
-silhouettes. Keep the WP12 reload transaction intact, including failed promotion.
+1. a rigid target;
+2. a second binding for the same batch;
+3. a missing product or one of the wrong kind;
+4. sRGB data;
+5. an atlas whose dimensions differ from the crown's colour atlas;
+6. a map or atlas on a batch whose transmission amount is zero, where it could show nothing;
+7. a crown amount or colour that is not finite within [0,1];
+8. a planting that uses a map or a crown value on one detail level while an alternative level
+   passes no light. Black in the map marks opaque parts.
+
+Name the batch, map and reason on setup or publication failure, retaining the last good set.
+A scene that sets only placement amounts loads and draws as it does today. Expose through
+public diagnostics the active publication, batch, representation, amount, resolved map or
+off, and submitted forward draws by view. Distinguish a resident but culled batch from a
+drawn one. Advance on submission, retain on discard and rebuild from the accepted
+configuration after device replacement.
+
+### One closure lights every leaf
+
+The map acts in the surface step and nowhere else. For a sampled fraction `m`, with `p` its
+largest channel:
+
+```text
+amount = batch amount * p
+colour = batch colour * m / p      (amount zero where p is zero)
+```
+
+The far side then returns light in proportion to `m`, the near side gives up `p` of the
+amount, and black tissue is the ordinary opaque surface. The light step reads the two values
+from the surface as it does for any thin surface.
+
+- **A placement value and a map multiply**, as a base colour and its texture do and as glTF's
+  diffuse transmission factor and texture do. There is one far-side term, so no light is added
+  twice. A `cooked_surface` hook sees and may change the batch's values before the map
+  multiplies them, as it does for base colour. An omitted map is a fraction of one.
+- **Crowns compose the closure too.** Main and mirror impostor pipelines build from the scene
+  source without it today, and the impostor's material copies record zero without setting
+  transmission. Compose it by the exported `compose_translucent` when a crown batch passes
+  light, and give the crown's material its own amount and colour, zero for a crown without
+  them. The light step already turns a reconstructed normal to the eye's side.
+- **Every light reaches the leaf.** The closure passes the Sun under its visibility and the
+  cloud's shadow, lamps, and the indirect query at the reversed normal. With the Sun off,
+  sky light still comes through a leaf.
+- **The lit side gives up what it passes on.** The closure scales the near side's diffuse light
+  by one minus the amount. LIGHTING WP3's review measured sunlit leaves at about 0.7 times
+  their brightness at an amount of 0.40. Do not compensate in the shader, which would return
+  more light than arrives. Choose a plant's amount and base colour together, and say so where
+  games read about the call. Do it for the proving ground's plants, so front-lit crowns keep
+  the reference's freshness.
+- **No view-angle weight.** The earlier design brightened a leaf seen against the Sun by
+  `0.25 + 0.75 max(0, -V·L)²`. It is dropped. Such a lobe would change every thin surface and
+  belongs to LIGHTING.
+
+The work stays in `thrum-asset-gpu`. Leave the closure in `synthetic/translucent.rs` and the
+forward light step to LIGHTING, and use the existing material hook point for the map.
+COOKED-DRAW keeps `CookedMaterial`, `CookedSurface` and the factor hook unchanged,
+CONTENT-LOOP supplies ordinary texture leases and ATMOSPHERE needs no new light input.
+Preserve alpha rejection, depth, motion and caster silhouettes. Keep the WP12 reload
+transaction intact, including failed promotion.
 
 ### Forest cost and proof
 
 Resolve and upload once per distinct map per publication under the existing budget.
 A 1024² RGBA8 map costs 4 MiB before mips, about 5.33 MiB with a full chain. Count actual
 formats and alignment. Bind per batch with no new instance bytes, held writes, draw splits,
-passes, shadow samples or readbacks. Omitted maps cost no extra texture reads or residency.
-Budget one filtered read per participating mesh fragment and up to three loads per crown
-fragment including overdraw, overlap and mirrors. At a million shaded mesh fragments
-that is a million filtered reads per view per frame. Check reflected binding counts against
+passes or readbacks. Omitted maps cost no extra texture reads or residency, and a scene with
+no transmission composes no closure text. Budget one filtered read per participating mesh
+fragment and up to three loads per crown fragment including overdraw, overlap and mirrors.
+At a million shaded mesh fragments that is a million filtered reads per view per frame.
+The closure also searches the Sun's shadow a second time on a fragment lit from behind.
+`LIGHTING` WP18 ([plan](../LIGHTING/PLAN.md)) sets out to skip the side that can't use the
+answer. Record whether that had landed. Check reflected binding counts against
 the portable sampled texture limit with clouds and shadows active. Use the same portable
 math on both targets unless a registry-selected alternative wins at equal look.
 
-For each target take T2 fixed pairs with transmission on and off at locked exposure,
-pose and tick. On a generated blade keep albedo flat and swap only the map's vein and
-blade regions, then change its hue. Compare the on-minus-off signal on covered patches,
-including a black stem, adjacent bark and rigid stone. Reverse Sun, occlude with a branch,
-move cloud shadow across the receiver and disable direct Sun separately. Repeat with
-the promoted WP12 base hook, then a failed reload. Check the same planting in main and
+For each target take T2 fixed pairs at locked exposure, pose and tick:
+
+- **Same closure.** Give foliage a map of one flat fraction, and a rigid placement the amount
+  and colour that fraction works out to, with every other material value, the light and the pose
+  the same, as WP12's rigid comparison does. Solid and cutout draws match the rigid one within output rounding in main and
+  mirror with the Sun behind, the Sun in front and direct Sun off. A generated crown whose
+  atlas is one flat card, seen square on, matches within its atlas's 8-bit rounding.
+- **The map's pattern.** On a generated blade lit from behind, keep albedo flat and swap only
+  the map's vein and blade regions, then change its hue. The added light, on minus off, follows
+  both. A black stem, adjacent bark and rigid stone don't change.
+- **The Sun's part.** Occlude the blade with a branch, then separately move a cloud's shadow
+  across it. Each weakens the added light. With direct Sun off, what is left is the sky's, which
+  the same-closure pair already checks. With the Sun in front the lit blade is darker than with
+  transmission off, by the share the closure takes.
+
+Repeat the pattern pair with the promoted WP12 base hook, then a failed reload. Check the same planting in main and
 mirror on unbanded, Full and Reduced solid and cutout draws, both transition contributors
 and an impostor with distinguishable tiles. Use fixed tier controls to isolate overlap.
 Extend the small Metal cooked-view case for actual submitted pixels. Keep binding and
-diagnostic state tests device-free.
+diagnostic state tests device-free. LIGHTING WP3 already proves the closure's lamp and
+indirect terms, so don't prove them again here.
 
 Repeat WP5's held ridge views and walk with a populated transmission set, omitted and
 enabled against a pre-change baseline, capture off. Match population, route, viewport,
@@ -826,9 +882,6 @@ timing. Apply the canopy collapse tripwire to matched runs. The private observat
 are diagnostic only. Use independent generated data and routes throughout. Keep private
 inputs and records local and outside qualification and source control.
 
-WP4's carpet keeps the same rule at its far higher counts: its work each frame is by cell, and nothing is
-computed or uploaded for a plant that did not change.
-
 ## Canopy cost
 
 Keep placement and family data resident. Per requested view, cull candidate cells, test instances in admitted cells and batch visible instances by material and detail. Repeat selection and deformation for the requested caster passes. Each visible far crown pays for its blended atlas samples per covered pixel. Only instances in the transition band submit both representations. Static placement data and atlases are shared across views. Record visible cells and instances, draws by view and shadow pass, shaded coverage including masked overdraw, instances drawn twice in transition and resident atlas bytes.
@@ -931,7 +984,7 @@ keeping every assertion intact:
 
 - **Build only the pipeline configurations the claims require, and read back motion only on the
   frames that matter.** Keep `Direct` and `Indirect` capability masks distinct for `non_finite`,
-  and leave `translucent_closure.rs` untouched while `LIGHTING` WP3 is in progress. In
+  and keep `translucent_closure.rs`'s claims, which `LIGHTING` WP3.2's check selects. In
   `foliage_material`, avoid building three separate dual-view `FrameHost`s and running nine
   separate reloads for the still `Rigid`, `Solid` and `CutoutBanded` comparisons (for example by
   re-attaching contributions to one dual-view `FrameHost` or comparing non-overlapping placements

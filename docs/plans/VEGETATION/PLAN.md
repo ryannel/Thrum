@@ -28,15 +28,8 @@
 ## WP14 Batch setup names and refuses unsupported detail normals: done
 [review](../../../.orchestrate/evidence/VEGETATION/WP14-review.md)
 
-## WP5 A forest view that has not changed costs no work for each plant
-
-The code review's AS1-1. [Staging plants each frame](DESIGN.md#staging-plants-each-frame-wp5) Add the counts and
-take the `before` half of the record on the otherwise unchanged stage paths before changing them, because it
-cannot be taken afterwards. `scripts/prove_vegetation_ridge.py` already runs the four held ridge views and the
-ridge walk on both targets, and `FoliageDraws` already reaches its records. The record's timings are taken
-beside other builders and are a tripwire; the counts are what the check holds. Include the generated forest walk and its reduced
-control in the baseline before changing admission. Keep the off-trail sites resident in
-both. Return the visit counts and costs by target to the lead.
+## WP5 A forest view that has not changed costs no work for each plant: done
+[review](../../../.orchestrate/evidence/VEGETATION/WP5-review.md)
 
 ## WP13 Plants in one batch keep individual colours across detail changes
 
@@ -46,11 +39,15 @@ cost and retest revision to the lead for the valley handoff, as for WP12's suppo
 
 ## WP15 Sunlight shows through thin leaves as the player walks past
 
-Take [leaf transmission](DESIGN.md#leaf-transmission-wp15) immediately after WP13 in the
-valley group, behind round one and the existing repairs, ahead of the bank work. Try the
-public calls before settling the binding. Send the lead the examples, diagnostic output,
-retest revision and costs for the valley handoff. Leave tint correction to the game and
-stem visibility to WP11.
+Take [leaf transmission](DESIGN.md#leaf-transmission-wp15) immediately after WP13. The engine's thin
+translucent closure is on `main` and does the lighting; this work package gives it values across
+a leaf and on far crowns. The [north star](../NORTH-STAR.md#the-40-places) starts it after the battery session's
+rain work (`PUDDLES` WP10) because of `synthetic/translucent.rs`. This design leaves that file alone, so the lead
+may start it sooner if no other file overlaps. `LIGHTING` WP18 and WP19 edit the forward light step,
+and WP19 also gives foliage a porosity value: leave the light step's files to them and take `main`
+before the cost record. Try the public calls before settling the binding. Send the lead the examples,
+diagnostic output, retest revision and costs for the valley handoff. Leave tint correction to the game
+and stem visibility to WP11.
 
 ## WP23 Foliage material and caster GPU checks build only the pipelines their claims need
 
@@ -60,16 +57,15 @@ each sub-section builds and which configurations each claim needs before editing
 Check whether a real `MaterialReload` promotion in a game can stall the same way, and fix
 `crates/thrum-asset-gpu/src/` if so rather than working around it in the test. Keep the exact
 registered test names and `.config/device-tests.tsv` rows (`LIGHTING` WP3.2's check selects
-`/translucent_closure_gpu/`, so leave `translucent_closure.rs` untouched while `LIGHTING` WP3 is
-in progress; `COOKED-DRAW` WP6 builds foliage clock tests in `scripts/cooked_material_time.py` and
-`examples/cooked-scroll`), keep every assertion across both draw paths and views, and raise no wait
-limit, timeout or retry.
+`/translucent_closure_gpu/`). Look at `Candidate::prepare` in `crates/thrum-asset-gpu/src/material.rs`, which
+compiles the rigid pipelines even for a foliage-only scene. Keep every assertion across both draw paths
+and views, and raise no wait limit, timeout or retry.
 
 ## Open for the user
 
 - Assumption: the author can identify each independent scatter piece and supply a shared mesh and local pose for it. Contact preserves each piece’s shape and rotation, allowing its height to change independently.
 
-- Assumption: the game can supply a linear transmission texture for each distinct leaf UV layout and a matching atlas where it uses far crowns. Direct Sun is the light source for this effect.
+- Assumption: the game can supply a linear transmission texture for each distinct leaf UV layout and a matching atlas where it uses far crowns, and chooses each plant's transmission amount and base colour together, because the light a leaf passes on is light its sunlit side no longer returns.
 
 - Assumption: the flower needs RGB tint only. Retain any authored alpha in cooked data and leave cutout coverage texture-driven.
 

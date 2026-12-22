@@ -2145,6 +2145,17 @@ scattering, which is light travelling sideways inside something thick. Defined i
 
 Proposed: the planner chose the name.
 
+### Transmission map
+
+A texture that says how much of a plant's transmission each part of it has: most through the blade, less
+through a vein, none through wood. It scales the amount and colour of a
+[thin translucent surface](#thin-translucent-surface). Defined in
+[the vegetation design](VEGETATION/DESIGN.md#what-the-game-supplies).
+
+- **Source** — the field's term (glTF's diffuse transmission texture; Unity's transmission map).
+
+Proposed: the planner chose the name.
+
 ### Camera chain
 
 The ordered stages that turn a view's reconstructed picture into the one the display shows: depth of field,
