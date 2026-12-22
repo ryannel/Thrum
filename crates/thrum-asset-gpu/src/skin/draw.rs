@@ -97,22 +97,31 @@ pub(crate) struct Pipelines {
     secondary_shadow: Vec<Option<wgpu::RenderPipeline>>,
 }
 
+fn maybe_translucent(source: &str, translucent: bool) -> std::borrow::Cow<'_, str> {
+    if translucent {
+        thrum_render::contribution::compose_translucent(source.to_owned()).into()
+    } else {
+        source.into()
+    }
+}
+
 impl Pipelines {
     pub(crate) fn new(
         surface: &SceneSurface<'_>,
         targets: &crate::material::Target,
         tiers: bool,
+        translucent: bool,
         selection: SkinningSelection,
     ) -> Self {
         let preskinned = selection.path == SkinningPath::ComputeOnce;
-        let mut result = Self::build(surface, targets, false, preskinned, selection);
+        let mut result = Self::build(surface, targets, false, preskinned, translucent, selection);
         if preskinned {
             result.compute = Some(ComputeSkin::new(surface.device));
         }
         if tiers {
             result.far = Some(far::Far::new(
                 surface.device,
-                Self::build(surface, targets, true, false, selection),
+                Self::build(surface, targets, true, false, translucent, selection),
                 surface.downlevel,
             ));
         }
@@ -165,6 +174,7 @@ impl Pipelines {
         targets: &crate::material::Target,
         textured: bool,
         preskinned: bool,
+        translucent: bool,
         selection: SkinningSelection,
     ) -> Self {
         let device = surface.device;
@@ -192,6 +202,7 @@ impl Pipelines {
             bind_group_layouts: &groups,
             immediate_size: 0,
         });
+        let main_source = maybe_translucent(surface.shader_source, translucent);
         // Use the entry from each original scene shader. A rigid placement may
         // select the detail variant on the shared attachment target.
         let main = forward(
@@ -200,17 +211,18 @@ impl Pipelines {
             device,
             &main_layout,
             &targets.main,
-            surface.shader_source,
+            &main_source,
             surface.fragment_entry,
         );
         let dry = surface.dry_shader_source.map(|source| {
+            let dry_source = maybe_translucent(source, translucent);
             forward(
                 textured,
                 preskinned,
                 device,
                 &main_layout,
                 &targets.main,
-                source,
+                &dry_source,
                 surface.fragment_entry,
             )
         });
@@ -221,7 +233,7 @@ impl Pipelines {
                 device,
                 &main_layout,
                 target,
-                surface.shader_source,
+                &main_source,
                 target.fragment_entry,
             )
         });
@@ -230,6 +242,7 @@ impl Pipelines {
             .iter()
             .zip(&targets.secondary)
             .map(|(view, target)| {
+                let sec_source = maybe_translucent(view.shader_source, translucent);
                 let pipeline_layout =
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some(LABEL),
@@ -247,7 +260,7 @@ impl Pipelines {
                     device,
                     &pipeline_layout,
                     target,
-                    view.shader_source,
+                    &sec_source,
                     view.fragment_entry,
                 )
             })

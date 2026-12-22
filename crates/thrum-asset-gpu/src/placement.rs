@@ -62,6 +62,10 @@ pub struct MeshPlacement {
     pub occlusion: f32,
     /// Optional manifest name of a linear 2D occlusion texture, read from its red channel.
     pub occlusion_texture: Option<String>,
+    /// Thin translucent transmission amount in 0–1 (0 selects the first closure).
+    pub transmission: f32,
+    /// Linear thin translucent transmission colour in 0–1, multiplying base colour on the far side.
+    pub transmission_colour: [f32; 3],
     /// Column-major object-to-world transform: rotation, one uniform positive scale and
     /// translation, in metres.
     pub transform: [[f32; 4]; 4],
@@ -95,6 +99,8 @@ impl MeshPlacement {
             detail_relief_strength: 1.0,
             occlusion: 1.0,
             occlusion_texture: None,
+            transmission: 0.0,
+            transmission_colour: [1.0; 3],
             transform: glam::Mat4::IDENTITY.to_cols_array_2d(),
             material: CookedMaterial::default(),
             rest_on_ground: false,
@@ -150,6 +156,16 @@ impl MeshPlacement {
     #[must_use]
     pub fn occlusion_texture(mut self, name: impl Into<String>) -> Self {
         self.occlusion_texture = Some(name.into());
+        self
+    }
+
+    /// Select the thin translucent closure with `amount` in 0–1 and linear `colour` in 0–1.
+    /// Zero leaves the first metallic-roughness closure unchanged. Checked when the cooked
+    /// contribution is created.
+    #[must_use]
+    pub fn transmission(mut self, amount: f32, colour: [f32; 3]) -> Self {
+        self.transmission = amount;
+        self.transmission_colour = colour;
         self
     }
 
@@ -303,6 +319,16 @@ impl MeshPlacement {
         if !(0.0..=1.0).contains(&self.occlusion) {
             return refuse(PlacementFault::Occlusion(self.occlusion));
         }
+        if !(0.0..=1.0).contains(&self.transmission) {
+            return refuse(PlacementFault::Transmission(self.transmission));
+        }
+        if !self
+            .transmission_colour
+            .iter()
+            .all(|channel| (0.0..=1.0).contains(channel))
+        {
+            return refuse(PlacementFault::TransmissionColour(self.transmission_colour));
+        }
         if let Some(width) = self.foliage_crossover_px
             && !(width.is_finite() && width >= 0.0)
         {
@@ -394,6 +420,10 @@ pub enum PlacementFault {
     DetailStrength(f32),
     /// Supply a finite material occlusion factor within 0–1.
     Occlusion(f32),
+    /// Supply a finite thin translucent transmission amount within 0–1.
+    Transmission(f32),
+    /// Supply finite thin translucent transmission colour channels within 0–1.
+    TransmissionColour([f32; 3]),
     /// Supply a finite nonzero rotation axis and finite angle.
     NoTurn([f32; 3], f32),
     /// Supply finite transform elements.
@@ -507,6 +537,18 @@ impl fmt::Display for PlacementError {
                 return write!(
                     f,
                     "has material occlusion {value}; supply a finite factor within 0–1"
+                );
+            }
+            PlacementFault::Transmission(value) => {
+                return write!(
+                    f,
+                    "has transmission amount {value}; supply a finite amount within 0–1"
+                );
+            }
+            PlacementFault::TransmissionColour(value) => {
+                return write!(
+                    f,
+                    "has transmission colour {value:?}; supply finite channels within 0–1"
                 );
             }
             PlacementFault::NoTurn(axis, degrees) => {

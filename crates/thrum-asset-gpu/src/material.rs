@@ -397,9 +397,14 @@ fn fragment_entry(scene: &'static str, detail: bool) -> &'static str {
     }
 }
 
-fn cooked_scene(source: &str, detail: bool, secondary: bool) -> Arc<str> {
+fn cooked_scene(source: &str, detail: bool, secondary: bool, translucent: bool) -> Arc<str> {
+    let base: std::borrow::Cow<'_, str> = if translucent {
+        thrum_render::contribution::compose_translucent(source.to_owned()).into()
+    } else {
+        source.into()
+    };
     if !detail {
-        return source.into();
+        return base.as_ref().into();
     }
     let entries = if secondary {
         include_str!("material/detail_secondary.wgsl")
@@ -407,11 +412,16 @@ fn cooked_scene(source: &str, detail: bool, secondary: bool) -> Arc<str> {
         include_str!("material/detail_forward.wgsl")
     };
     let normal = include_str!("material/detail_normal.wgsl");
-    format!("{source}\n{normal}\n{entries}").into()
+    format!("{base}\n{normal}\n{entries}").into()
 }
 
 impl Target {
-    pub(crate) fn new(surface: &SceneSurface<'_>, epoch: u64, detail: bool) -> Self {
+    pub(crate) fn new(
+        surface: &SceneSurface<'_>,
+        epoch: u64,
+        detail: bool,
+        translucent: bool,
+    ) -> Self {
         let rigid_material =
             surface
                 .device
@@ -435,15 +445,15 @@ impl Target {
             generation: surface.generation,
             epoch,
             device: surface.device.clone(),
-            scene_source: cooked_scene(surface.shader_source, detail, false),
+            scene_source: cooked_scene(surface.shader_source, detail, false, translucent),
             dry_source: surface
                 .dry_shader_source
-                .map(|source| cooked_scene(source, detail, false)),
+                .map(|source| cooked_scene(source, detail, false, translucent)),
             stages: None,
             secondary_source: surface
                 .secondary_surfaces
                 .first()
-                .map(|view| cooked_scene(view.shader_source, detail, true)),
+                .map(|view| cooked_scene(view.shader_source, detail, true, translucent)),
             main: MeshSurface::new(
                 main_layout.clone(),
                 fragment_entry(surface.fragment_entry, detail),
@@ -580,6 +590,13 @@ fn combine(
     scene_source: &str,
     hook: &str,
 ) -> Result<Combined, thrum_render::contribution::HookPointError> {
+    let composed: std::borrow::Cow<'_, str> =
+        if hook.contains("transmission") && scene_source.contains("fn local_radiance(") {
+            thrum_render::contribution::compose_translucent(scene_source.to_owned()).into()
+        } else {
+            scene_source.into()
+        };
+    let scene_source = composed.as_ref();
     let point = material_hook_point(scene_source)?;
     let mut text = format!(
         "{}{WRAPPER}({}, input){}",
@@ -682,6 +699,13 @@ fn combine_foliage(
     scene_source: &str,
     hook: &str,
 ) -> Result<Combined, thrum_render::contribution::HookPointError> {
+    let composed: std::borrow::Cow<'_, str> =
+        if hook.contains("transmission") && scene_source.contains("fn local_radiance(") {
+            thrum_render::contribution::compose_translucent(scene_source.to_owned()).into()
+        } else {
+            scene_source.into()
+        };
+    let scene_source = composed.as_ref();
     let point = material_hook_point(scene_source)?;
     let mut text = format!(
         "{}{WRAPPER}({}, input){}",

@@ -5,6 +5,7 @@ mod material_occlusion;
 mod material_reload;
 mod support;
 mod tier_dissolve;
+mod translucent_closure;
 mod two_sided;
 mod two_sided_trace;
 

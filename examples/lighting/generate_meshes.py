@@ -5,6 +5,7 @@ scales uniformly, so each wall size is a mesh of its own.
 """
 
 import json
+import math
 from pathlib import Path
 import struct
 
@@ -18,6 +19,9 @@ BOXES = {
     "lintel": (1.2, 0.8, 0.2),
     "roof": (8.8, 0.2, 8.6),
     "crate": (0.8, 0.8, 0.8),
+    "stem": (0.045, 1.45, 0.045),
+    "cloth-post": (0.06, 2.15, 0.06),
+    "cloth-bar": (1.36, 0.06, 0.06),
 }
 
 
@@ -38,9 +42,143 @@ def box(name, size):
     write(name, positions, normals, uvs, indices)
 
 
+def _normalize(v):
+    length = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    if length < 1e-12:
+        return (0.0, 0.0, 1.0)
+    return (v[0] / length, v[1] / length, v[2] / length)
+
+
+def _double_sided_grid(nx, ny, surface_fn, half_thickness=0.002):
+    """Build a thin double-sided sheet from surface_fn(u, v) -> (x, y, z) with smooth normals."""
+    pts = [[surface_fn(ix / nx, iy / ny) for ix in range(nx + 1)] for iy in range(ny + 1)]
+    nrm = []
+    for iy in range(ny + 1):
+        row = []
+        for ix in range(nx + 1):
+            p0 = pts[iy][max(ix - 1, 0)]
+            p1 = pts[iy][min(ix + 1, nx)]
+            q0 = pts[max(iy - 1, 0)][ix]
+            q1 = pts[min(iy + 1, ny)][ix]
+            du = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
+            dv = (q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2])
+            cross = (
+                du[1] * dv[2] - du[2] * dv[1],
+                du[2] * dv[0] - du[0] * dv[2],
+                du[0] * dv[1] - du[1] * dv[0],
+            )
+            row.append(_normalize(cross))
+        nrm.append(row)
+
+    positions, normals, uvs, indices = [], [], [], []
+    # Front side (+normal)
+    for iy in range(ny + 1):
+        for ix in range(nx + 1):
+            p = pts[iy][ix]
+            n = nrm[iy][ix]
+            positions.append((p[0] + n[0] * half_thickness, p[1] + n[1] * half_thickness, p[2] + n[2] * half_thickness))
+            normals.append(n)
+            uvs.append((ix / nx, iy / ny))
+    stride = nx + 1
+    for iy in range(ny):
+        for ix in range(nx):
+            a = iy * stride + ix
+            b = a + 1
+            c = a + stride + 1
+            d = a + stride
+            indices.extend([a, b, c, a, c, d])
+    # Back side (-normal, reversed winding)
+    base = len(positions)
+    for iy in range(ny + 1):
+        for ix in range(nx + 1):
+            p = pts[iy][ix]
+            n = nrm[iy][ix]
+            positions.append((p[0] - n[0] * half_thickness, p[1] - n[1] * half_thickness, p[2] - n[2] * half_thickness))
+            normals.append((-n[0], -n[1], -n[2]))
+            uvs.append((ix / nx, iy / ny))
+    for iy in range(ny):
+        for ix in range(nx):
+            a = base + iy * stride + ix
+            b = a + 1
+            c = a + stride + 1
+            d = a + stride
+            indices.extend([a, c, b, a, d, c])
+    return positions, normals, uvs, indices
+
+
+def leaf_card():
+    """Organic pointed-oval leaf blade (~0.44 m wide x 0.78 m tall) with subtle midrib arch."""
+    def surface(u, v):
+        # Taper smoothly to a stem base (v=0) and pointed tip (v=1).
+        width = 0.22 * math.sin(math.pi * v) ** 0.72 * (1.0 - 0.15 * v)
+        s = 2.0 * u - 1.0  # -1..1 across leaf width
+        x = s * width
+        y = v * 0.78
+        # Gentle arch along the length + subtle V-cup across the midrib.
+        z = 0.05 * math.sin(math.pi * v) - 0.025 * abs(s) * math.sin(math.pi * v)
+        return (x, y, z)
+    write("leaf-card", *_double_sided_grid(8, 12, surface, half_thickness=0.002))
+
+
+def cloth_panel():
+    """Draped cloth panel (~1.12 m wide x 1.78 m tall) with natural vertical fabric folds."""
+    def surface(u, v):
+        x = (u - 0.5) * 1.12
+        y = 0.28 + v * 1.78
+        # Vertical drapery folds that relax near the top rod (v=1) and drape freely below.
+        drape = 1.0 - 0.65 * v * v
+        z = drape * (0.045 * math.sin(u * math.pi * 4.5) + 0.018 * math.cos(u * math.pi * 9.0 + 0.4))
+        return (x, y, z)
+    write("cloth-panel", *_double_sided_grid(20, 14, surface, half_thickness=0.002))
+
+
+def leaf_cluster():
+    """A spray of 200 double-sided diamond leaf cards for WP3.5's 20,000-card stand."""
+    positions, normals, uvs, indices = [], [], [], []
+    # Deterministic golden-angle distribution in a ~1.4 m x 1.4 m x 0.9 m canopy cluster.
+    golden = 2.399963229728653
+    for i in range(200):
+        t = (i + 0.5) / 200.0
+        angle = i * golden
+        radius = 0.72 * math.sqrt(t)
+        cx = radius * math.cos(angle)
+        cy = 0.2 + 1.35 * ((i * 37 % 200) / 200.0)
+        cz = 0.45 * math.sin(angle * 1.7 + t * 5.0)
+        yaw = (i * 1.17) % (2.0 * math.pi)
+        pitch = -0.45 + 0.9 * ((i * 53 % 200) / 200.0)
+        cyw, syw = math.cos(yaw), math.sin(yaw)
+        cpt, spt = math.cos(pitch), math.sin(pitch)
+        # Local basis: right (u), up (v), normal (n)
+        ux, uy, uz = cyw, 0.0, -syw
+        vx, vy, vz = syw * spt, cpt, cyw * spt
+        nx, ny, nz = syw * cpt, -spt, cyw * cpt
+        w, h = 0.085, 0.145
+        # 4 diamond corners: base, right, tip, left
+        local = [(0.0, 0.0), (w, h * 0.45), (0.0, h), (-w, h * 0.45)]
+        for side in (1.0, -1.0):
+            base_idx = len(positions)
+            off = side * 0.001
+            sn = (nx * side, ny * side, nz * side)
+            for lx, ly in local:
+                px = cx + ux * lx + vx * ly + nx * off
+                py = cy + uy * lx + vy * ly + ny * off
+                pz = cz + uz * lx + vz * ly + nz * off
+                positions.append((px, py, pz))
+                normals.append(sn)
+            uvs.extend([(0.5, 0.0), (1.0, 0.45), (0.5, 1.0), (0.0, 0.45)])
+            if side > 0.0:
+                indices.extend([base_idx, base_idx + 1, base_idx + 2, base_idx, base_idx + 2, base_idx + 3])
+            else:
+                indices.extend([base_idx, base_idx + 2, base_idx + 1, base_idx, base_idx + 3, base_idx + 2])
+    write("leaf-cluster", positions, normals, uvs, indices)
+
+
 def main():
     for name, size in BOXES.items():
         box(name, size)
+    leaf_card()
+    cloth_panel()
+    leaf_cluster()
     write("ground", [(-400, 0, 400), (400, 0, 400), (400, 0, -400), (-400, 0, -400)],
           [(0, 1, 0)] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], [0, 1, 2, 0, 2, 3])
 

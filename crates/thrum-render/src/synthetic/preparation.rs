@@ -657,6 +657,10 @@ impl PreparedSynthetic {
         let fail_traced_pipeline = traced_forward && capabilities.fail_traced_pipeline;
         #[cfg(not(feature = "creation-counters"))]
         let fail_traced_pipeline = false;
+        let translucent = scene
+            .materials
+            .iter()
+            .any(|material| material.transmission[3] > 0.0);
         let prepare_shader = |wetness| {
             scene_source::prepare(
                 device,
@@ -684,6 +688,7 @@ impl PreparedSynthetic {
                     ambient_selection.method,
                     bounce,
                     probes_enabled,
+                    translucent,
                 ),
                 fail_traced_pipeline,
                 atmosphere.as_ref(),
@@ -1104,6 +1109,7 @@ impl PreparedSynthetic {
             global_illumination,
             screen_occlusion,
             probe_volume,
+            translucent,
             bucket_route,
             caster_boxes,
             shadow_members,

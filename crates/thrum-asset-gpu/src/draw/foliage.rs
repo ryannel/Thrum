@@ -425,8 +425,17 @@ impl Pipelines {
             ],
             immediate_size: 0,
         });
-        let cooked = cooked_vertex_source(surface.shader_source);
-        let source = format!("{}\n{cooked}\n{WIND}\n{FORWARD}", surface.shader_source);
+        let translucent = config
+            .meshes
+            .iter()
+            .any(|p| p.foliage.is_some() && p.transmission > 0.0);
+        let main_scene: std::borrow::Cow<'_, str> = if translucent {
+            thrum_render::contribution::compose_translucent(surface.shader_source.to_owned()).into()
+        } else {
+            surface.shader_source.into()
+        };
+        let cooked = cooked_vertex_source(&main_scene);
+        let source = format!("{main_scene}\n{cooked}\n{WIND}\n{FORWARD}");
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("foliage forward"),
             source: wgpu::ShaderSource::Wgsl(source.as_str().into()),
@@ -473,8 +482,14 @@ impl Pipelines {
                     ],
                     immediate_size: 0,
                 });
-                let sec_cooked = cooked_vertex_source(view.shader_source);
-                let sec_source = format!("{}\n{sec_cooked}\n{WIND}\n{FORWARD}", view.shader_source);
+                let sec_scene: std::borrow::Cow<'_, str> = if translucent {
+                    thrum_render::contribution::compose_translucent(view.shader_source.to_owned())
+                        .into()
+                } else {
+                    view.shader_source.into()
+                };
+                let sec_cooked = cooked_vertex_source(&sec_scene);
+                let sec_source = format!("{sec_scene}\n{sec_cooked}\n{WIND}\n{FORWARD}");
                 let sec_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("foliage secondary"),
                     source: wgpu::ShaderSource::Wgsl(sec_source.into()),
@@ -505,7 +520,7 @@ impl Pipelines {
                 });
                 secondary_targets.push(crate::material::FoliageSurface {
                     layout: sec_layout,
-                    scene_source: view.shader_source.into(),
+                    scene_source: sec_scene.as_ref().into(),
                     fragment_entry: view.fragment_entry,
                     color_formats: sec_target.color_formats.clone(),
                     depth_format: sec_target.depth_format,
@@ -519,7 +534,7 @@ impl Pipelines {
             cutout: has_cutout,
             main: crate::material::FoliageSurface {
                 layout,
-                scene_source: surface.shader_source.into(),
+                scene_source: main_scene.as_ref().into(),
                 fragment_entry: surface.fragment_entry,
                 color_formats: target.main.color_formats.clone(),
                 depth_format: target.main.depth_format,

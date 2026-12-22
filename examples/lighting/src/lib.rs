@@ -35,11 +35,43 @@ pub enum Indirect {
     Probes,
 }
 
-/// Build the scene with `indirect`.
+/// Options for building the lighting example scene.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SceneOptions {
+    /// Indirect lighting mode.
+    pub indirect: Indirect,
+    /// Whether the leaf cards, cloth panel and stand select the thin translucent closure.
+    pub transmission: bool,
+    /// Whether to include the 20,000-leaf-card canopy stand for WP3.5 cost measurement.
+    pub stand: bool,
+}
+
+impl SceneOptions {
+    /// Standard courtyard, room, leaves and cloth with transmission enabled.
+    #[must_use]
+    pub const fn new(indirect: Indirect) -> Self {
+        Self {
+            indirect,
+            transmission: true,
+            stand: false,
+        }
+    }
+}
+
+/// Build the scene with `indirect` and thin translucent materials enabled.
 ///
 /// # Errors
 /// Returns invalid control declarations, scene data or cooked placements.
 pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
+    build_with_options(SceneOptions::new(indirect))
+}
+
+/// Build the scene with explicit indirect, transmission and stand options.
+///
+/// # Errors
+/// Returns invalid control declarations, scene data or cooked placements.
+pub fn build_with_options(options: SceneOptions) -> Result<SkyGame, Box<dyn Error>> {
+    let indirect = options.indirect;
     let mut controls = Controls::new();
     let x = controls
         .slider("camera.x", "Eye east", -20.0..=20.0)
@@ -103,7 +135,7 @@ pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
         Indirect::Probes => GlobalIlluminationRequest::Probes { reach: REACH },
     })?;
     Ok(game
-        .with_meshes(placements())?
+        .with_meshes(placements(options.transmission, options.stand))?
         .with_contribution(Box::new(mover), || ContentStatus::Drawn(1)))
 }
 
@@ -130,18 +162,41 @@ fn paint(colour: [f32; 3], roughness: f32) -> CookedMaterial {
     }
 }
 
-fn placements() -> Vec<MeshPlacement> {
+fn placements(transmission: bool, stand: bool) -> Vec<MeshPlacement> {
     let plaster = paint([0.8, 0.79, 0.76], 0.9);
     let red = paint(RED, 0.85);
     let grey = paint([GREY; 3], 0.85);
     let stone = paint([0.58, 0.57, 0.55], 0.92);
     let wood = paint([0.36, 0.25, 0.15], 0.8);
+    let bark = paint([0.24, 0.17, 0.11], 0.88);
+    let leaf = paint([0.22, 0.54, 0.14], 0.52);
+    let cloth = paint([0.76, 0.30, 0.14], 0.85);
     let place = |mesh: &str, at: [f32; 3], material: CookedMaterial| {
         MeshPlacement::new(format!("meshes/{mesh}"), "textures/white")
             .at(at)
             .material(material)
     };
-    vec![
+    let place_leaf = |at: [f32; 3], yaw: f32, scale: f32| {
+        let p = MeshPlacement::new("meshes/leaf-card", "textures/white")
+            .scale(scale)
+            .yaw_degrees(yaw)
+            .at(at)
+            .material(leaf);
+        if transmission {
+            p.transmission(0.40, [0.68, 0.96, 0.24])
+        } else {
+            p
+        }
+    };
+    let cloth_placement = {
+        let p = place("cloth-panel", [1.55, 0.0, 14.0], cloth);
+        if transmission {
+            p.transmission(0.42, [0.95, 0.52, 0.22])
+        } else {
+            p
+        }
+    };
+    let mut list = vec![
         place("ground", [0.0, 0.0, 0.0], stone),
         // The courtyard: inner faces at x = -4 and x = 4, from z = -9 to z = 9.
         place("west-wall", [-4.2, 0.0, -3.0], plaster),
@@ -156,5 +211,43 @@ fn placements() -> Vec<MeshPlacement> {
         // The roof runs on over a porch to z = -6.8.
         place("roof", [0.0, 3.0, -11.1], plaster),
         place("crate", [-2.0, 0.0, 5.5], wood),
-    ]
+        // WP3: row of thin leaf cards and a draped cloth panel in open sunlight at z = 14.
+        place("stem", [-1.25, 0.0, 14.0], bark),
+        place("stem", [-0.20, 0.0, 14.0], bark),
+        place("stem", [0.35, 0.0, 13.85], bark),
+        // Open sunlit hero leaf, companion leaf, partially shadowed leaf and its caster.
+        place_leaf([-1.25, 0.92, 14.0], -8.0, 1.05),
+        place_leaf([-0.78, 0.72, 14.12], 12.0, 0.90),
+        place_leaf([-0.20, 0.95, 14.0], 4.0, 1.05),
+        // Sits 0.55 m behind the shadowed leaf toward the north Sun so its shadow cuts across it.
+        place_leaf([-0.02, 1.06, 13.45], -10.0, 1.05),
+        place_leaf([0.35, 0.85, 13.85], 16.0, 0.95),
+        // Draped terracotta cloth panel on a wooden frame.
+        place("cloth-post", [0.92, 0.0, 14.0], wood),
+        place("cloth-post", [2.18, 0.0, 14.0], wood),
+        place("cloth-bar", [1.55, 2.08, 14.0], wood),
+        cloth_placement,
+    ];
+    if stand {
+        // WP3.5: 100 clusters x 200 leaf cards = 20,000 leaf cards filling the view.
+        for row in 0..2 {
+            for iy in 0..5 {
+                for ix in 0..10 {
+                    let x = -5.85 + (ix as f32) * 1.3 + (row as f32) * 0.45;
+                    let y = 0.25 + (iy as f32) * 1.15;
+                    let z = 9.5 + (row as f32) * 1.35 + ((ix + iy) % 3) as f32 * 0.22;
+                    let yaw = ((ix * 37 + iy * 61 + row * 97) % 360) as f32;
+                    let mut p = MeshPlacement::new("meshes/leaf-cluster", "textures/white")
+                        .yaw_degrees(yaw)
+                        .at([x, y, z])
+                        .material(leaf);
+                    if transmission {
+                        p = p.transmission(0.40, [0.68, 0.96, 0.24]);
+                    }
+                    list.push(p);
+                }
+            }
+        }
+    }
+    list
 }

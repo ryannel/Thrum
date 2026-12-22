@@ -22,8 +22,10 @@ const VIEWS = [
 ];
 const HOURS = [['noon', 60.0, 200.0], ['low', 22.0, 250.0]];
 
-const output = path.resolve(process.argv[2] ?? '');
-assert(process.argv[2] && output.startsWith(path.resolve('tmp') + path.sep), 'name a new run folder under tmp/');
+const wp3 = process.argv.includes('--wp3');
+const posArgs = process.argv.slice(2).filter(arg => arg !== '--wp3');
+const output = path.resolve(posArgs[0] ?? '');
+assert(posArgs[0] && output.startsWith(path.resolve('tmp') + path.sep), 'name a new run folder under tmp/');
 await fs.mkdir(output);
 const log = await fs.open(path.join(output, 'scene.log'), 'w+');
 const scene = spawn('./dev', ['scene', 'examples/lighting', '--web'], {
@@ -38,7 +40,7 @@ const receiver = createServer(async (request, response) => {
   if (request.method === 'OPTIONS') return response.writeHead(204).end();
   try {
     const name = new URL(request.url, 'http://localhost').searchParams.get('file');
-    assert(/^(off|screen|walk)\/[a-z0-9-]+\.rgba$/.test(name), `bad file ${name}`);
+    assert(/^(off|screen|on|walk|circle)\/[a-z0-9-]+\.rgba$/.test(name), `bad file ${name}`);
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     const bytes = Buffer.concat(chunks);
@@ -81,9 +83,11 @@ try {
   results.browser = await cdp.call('Browser.getVersion');
   results.gpu = await cdp.call('SystemInfo.getInfo');
   hardware(results.gpu);
-  for (const arm of ['off', 'screen']) {
+  const armList = wp3 ? ['off', 'on'] : ['off', 'screen'];
+  for (const arm of armList) {
     await fs.mkdir(path.join(output, arm));
-    if (arm === 'screen') await fs.mkdir(path.join(output, 'walk'));
+    if (!wp3 && arm === 'screen') await fs.mkdir(path.join(output, 'walk'));
+    if (wp3 && arm === 'on') await fs.mkdir(path.join(output, 'circle'));
     const { targetId } = await cdp.call('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await cdp.call('Target.attachToTarget', { targetId, flatten: true });
     const consoleErrors = [];
@@ -123,7 +127,12 @@ try {
       return response.result.value;
     };
     const page = new URL(url);
-    page.searchParams.set('gi', arm);
+    if (wp3) {
+      page.searchParams.set('gi', 'screen');
+      page.searchParams.set('transmission', arm);
+    } else {
+      page.searchParams.set('gi', arm);
+    }
     await cdp.call('Page.navigate', { url: page.toString() }, sessionId);
     const drawn = await waitFor(async () => {
       const status = await evaluate(`[document.querySelector('#status')?.textContent,
@@ -137,12 +146,19 @@ try {
     assert.match(record.adapter.architecture, /metal/i);
     assert.equal(record.adapter.fallback, false);
     record.global_illumination = await evaluate('game.global_illumination_info()');
-    assert(record.global_illumination.includes(arm === 'screen' ? 'method: Some(Screen)' : 'requested: Off'),
-      record.global_illumination);
+    if (wp3) {
+      assert(record.global_illumination.includes('method: Some(Screen)'), record.global_illumination);
+    } else {
+      assert(record.global_illumination.includes(arm === 'screen' ? 'method: Some(Screen)' : 'requested: Off'),
+        record.global_illumination);
+    }
     record.ambient_occlusion = JSON.parse(await evaluate('game.ambient_occlusion_info()'));
     await fs.writeFile(path.join(output, `${arm}-selection.txt`), record.global_illumination + '\n');
-    const plan = { arm, upload, settle: SETTLE, views: VIEWS, hours: HOURS, walk: arm === 'screen' };
-    const rows = await evaluate(`(async ({arm, upload, settle, views, hours, walk}) => {
+    const plan = wp3
+      ? { wp3: true, arm, upload, settle: SETTLE, shots: [['behind', 18.0, 10.0], ['beside', 22.0, 92.0], ['front', 24.0, 190.0]], circle: arm === 'on' }
+      : { wp3: false, arm, upload, settle: SETTLE, views: VIEWS, hours: HOURS, walk: arm === 'screen' };
+    const rows = await evaluate(`(async (plan) => {
+      const {wp3, arm, upload, settle, views, hours, walk, shots, circle} = plan;
       manual = true;
       const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       await sleep(100);
@@ -198,6 +214,54 @@ try {
         let clock = performance.now();
         const tick = () => (clock += 1000 / 60);
         let index = 0;
+        if (wp3) {
+          for (const [name, elevation, azimuth] of shots) {
+            params({'block.distance': 0, 'camera.x': 0.15, 'camera.y': 1.38, 'camera.z': 17.35, 'camera.yaw': 0.0, 'camera.pitch': 2.0,
+              'sun.elevation': elevation, 'sun.azimuth': azimuth});
+            for (let frame = 0; frame < settle; frame++) await submitted(tick);
+            const capture = await submitted(tick);
+            const file = name + '.rgba';
+            save(arm + '/' + file, capture);
+            out.fixed.push(row(file, capture, index++, 0, 0));
+            while (pending.size >= 2) await Promise.race(pending);
+          }
+          await Promise.all(pending);
+          if (!circle) return out;
+          const center = [-0.25, 1.32, 14.0], radius = 3.25;
+          const at = t => {
+            const theta = Math.max(0, Math.min(1, t / 6.0)) * Math.PI * 2;
+            const x = center[0] + radius * Math.sin(theta);
+            const z = center[2] + radius * Math.cos(theta);
+            let yaw = ((-theta * 180 / Math.PI) % 360 + 360) % 360;
+            if (yaw > 180) yaw -= 360;
+            return {'block.distance': 0, 'camera.x': x, 'camera.y': 1.42, 'camera.z': z, 'camera.yaw': yaw,
+              'camera.pitch': 2.0, 'sun.elevation': 18.0, 'sun.azimuth': 10.0};
+          };
+          params(at(0));
+          for (let frame = 0; frame < settle; frame++) await submitted(() => performance.now());
+          const start = performance.now();
+          let last = -1, count = 0;
+          for (;;) {
+            const seconds = (performance.now() - start) / 1000;
+            const opportunity = Math.floor(seconds * 30);
+            if (opportunity === last) { await sleep(1); continue; }
+            const skipped = opportunity - last - 1;
+            last = opportunity;
+            const scenario = opportunity / 30;
+            params(at(scenario));
+            const capture = await submitted(() => performance.now());
+            const file = String(count).padStart(4, '0') + '.rgba';
+            save('circle/' + file, capture);
+            out.walk.push(row(file, capture, opportunity, scenario * 1000, skipped));
+            count++;
+            while (pending.size >= 4) await Promise.race(pending);
+            if (uploadError) throw uploadError;
+            if (scenario >= 6) break;
+          }
+          await Promise.all(pending);
+          if (count < 60) throw Error('circle submitted only ' + count + ' frames');
+          return out;
+        }
         for (const [hour, elevation, azimuth] of hours) {
           for (const [view, [x, y, z], yaw, pitch] of views) {
             params({'block.distance': 0, 'camera.x': x, 'camera.y': y, 'camera.z': z, 'camera.yaw': yaw, 'camera.pitch': pitch,
@@ -257,7 +321,7 @@ try {
       await fs.writeFile(path.join(output, folder, 'frames.csv'), [header, ...lines].join('\n') + '\n');
     };
     await ledger(arm, rows.fixed);
-    if (rows.walk.length) await ledger('walk', rows.walk);
+    if (rows.walk.length) await ledger(wp3 ? 'circle' : 'walk', rows.walk);
     record.fixed = rows.fixed;
     record.walk = rows.walk;
     record.gpu_errors = await evaluate('gpuErrors');
@@ -266,7 +330,7 @@ try {
     assert.deepEqual(consoleErrors, []);
     await cdp.call('Target.closeTarget', { targetId });
   }
-  const adapter = results.arms.screen.adapter;
+  const adapter = results.arms[wp3 ? 'on' : 'screen'].adapter;
   await fs.writeFile(path.join(output, 'adapter.txt'),
     `${JSON.stringify(adapter)}\nChrome ${results.browser.product}\n` +
     `GPU ${JSON.stringify(results.gpu.gpu.devices.map(device => device.deviceString))}\nExtent: [${EXTENT}]\n`);

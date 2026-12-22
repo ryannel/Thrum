@@ -287,7 +287,9 @@ fn burst(path: CookedDrawPath) {
 }
 
 #[test]
-fn a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path() {
+fn a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu()
+ {
+    super::translucent_closure::verify();
     non_finite(CookedDrawPath::Direct);
     non_finite(CookedDrawPath::Indirect);
     super::material_occlusion::an_ordinary_greyscale_occlusion_map_dims_ambient_light_alone();

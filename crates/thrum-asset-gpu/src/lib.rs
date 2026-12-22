@@ -1596,10 +1596,17 @@ impl CookedAssets {
 
     fn stage_rebuild(&self, surface: &SceneSurface<'_>) -> PreparedCooked {
         let (indexed_path, mut fallback) = self.config.draw_path.resolve(surface);
+        let translucent = self.config.meshes.iter().any(|p| p.transmission > 0.0)
+            || self
+                .config
+                .skinned
+                .iter()
+                .any(|s| s.geometry.transmission > 0.0);
         let mut target = material::Target::new(
             surface,
             self.epoch + 1,
             self.config.meshes.iter().any(MeshPlacement::shades_detail),
+            translucent,
         );
         let pipelines = draw::Pipelines::new(
             surface,

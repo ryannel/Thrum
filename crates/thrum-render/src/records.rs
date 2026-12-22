@@ -290,7 +290,7 @@ records! {
 pub fn layouts() -> Vec<RecordLayout> {
     let mut layouts = internal_layouts();
     layouts.extend([
-        layout!(crate::abi::MaterialRecord, "MaterialRecord", base_rgba as "base", emissive_cutoff, surface, flags, texture_layers),
+        layout!(crate::abi::MaterialRecord, "MaterialRecord", base_rgba as "base", emissive_cutoff, surface, flags, texture_layers, transmission),
         layout!(crate::abi::InstanceRecord, "InstanceRecord", current, previous, normal, ids),
         layout!(crate::light::DirectionalLight, "DirectionalLight", direction_to_light, irradiance, half_vector_fresnel, ambient_irradiance),
         layout!(crate::light::EnvironmentLight, "EnvironmentLight", horizontal_irradiance, sky_diffuse),

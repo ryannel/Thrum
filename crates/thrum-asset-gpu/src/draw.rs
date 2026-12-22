@@ -511,6 +511,12 @@ fn occluded(
     placement: &MeshPlacement,
 ) -> crate::records::Material {
     record.surface[0] = placement.occlusion;
+    record.transmission = [
+        placement.transmission_colour[0],
+        placement.transmission_colour[1],
+        placement.transmission_colour[2],
+        placement.transmission,
+    ];
     if placement.occlusion_texture.is_some() {
         record.flags[0] |= OCCLUSION_ONLY;
     } else {
@@ -534,6 +540,7 @@ fn neutral_material_record(material: &CookedMaterial) -> crate::records::Materia
         surface: [1.0, material.roughness, material.metalness, 1.0],
         flags: [0; 4],
         textures: [0; 4],
+        transmission: [1.0, 1.0, 1.0, 0.0],
     }
 }
 
@@ -724,6 +731,7 @@ impl Pipelines {
                     surface,
                     target,
                     config.skinned.iter().any(|s| s.tiers),
+                    config.skinned.iter().any(|s| s.geometry.transmission > 0.0),
                     selection,
                 )
             }),

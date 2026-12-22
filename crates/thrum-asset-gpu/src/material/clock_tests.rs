@@ -81,7 +81,7 @@ fn the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant() {
                     let mut compiled = 0;
                     for (offset, (secondary, scene)) in part.iter().enumerate() {
                         for detail in [false, true] {
-                            let composed = cooked_scene(scene, detail, *secondary);
+                            let composed = cooked_scene(scene, detail, *secondary, false);
                             for (hook, source) in [("scroll", scroll), ("legacy", LEGACY)] {
                                 let combined = combine(&composed, source).expect("one hook point");
                                 let name = format!(
@@ -117,7 +117,7 @@ fn the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant() {
 fn the_unhooked_source_never_declares_or_reads_the_clock() {
     for (secondary, scene) in scenes() {
         for detail in [false, true] {
-            let composed = cooked_scene(&scene, detail, secondary);
+            let composed = cooked_scene(&scene, detail, secondary, false);
             let unhooked = format!(
                 "{composed}\n{}",
                 crate::draw::cooked_vertex_source(&composed)

@@ -350,6 +350,7 @@ struct MaterialRecord {
     surface: vec4<f32>,
     flags: vec4<u32>,
     texture_layers: vec4<u32>,
+    transmission: vec4<f32>,
 }
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,

@@ -64,7 +64,13 @@ pub(super) fn prepare(
     shadowed: SunShadows,
     selection: ShadowSelection,
     mapped_sun: MappedSunFilter,
-    (soft_sun, occlusion, bounce, probes): (bool, Option<AmbientOcclusionMethod>, bool, bool),
+    (soft_sun, occlusion, bounce, probes, translucent): (
+        bool,
+        Option<AmbientOcclusionMethod>,
+        bool,
+        bool,
+        bool,
+    ),
     fail_pipeline: bool,
     lighting: Option<&crate::atmosphere::AtmospherePrepared>,
 ) -> (
@@ -89,6 +95,7 @@ pub(super) fn prepare(
         occlusion,
         bounce,
         probes,
+        translucent,
     });
     let (source, module) =
         shader.compile_with_source(device, "prepared synthetic shader ABI2", fail_pipeline);
@@ -617,7 +624,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     } else {
         overlay::ChartBindings::for_ground(variant.cloud.ground()).source(&source, 1)
     };
-    traced(
+    let source = traced(
         source,
         variant.shadows,
         ShadowSelection {
@@ -626,7 +633,12 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             ..ShadowSelection::default()
         },
         variant.soft_sun,
-    )
+    );
+    if variant.translucent {
+        super::translucent::compose_translucent(source)
+    } else {
+        source
+    }
 }
 
 #[cfg(test)]
@@ -859,6 +871,7 @@ mod ambient_occlusion_selection {
                 occlusion: None,
                 bounce: false,
                 probes: false,
+                translucent: false,
             };
             let source = |request| {
                 let selection =
@@ -937,6 +950,7 @@ mod ambient_occlusion_selection {
                     occlusion,
                     bounce: occlusion.is_some(),
                     probes: true,
+                    translucent: false,
                 });
                 let expected_sites = if occlusion.is_some() { 2 } else { 1 };
                 assert_eq!(

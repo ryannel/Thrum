@@ -48,6 +48,8 @@ pub struct Material {
     pub flags: [u32; 4],
     /// Texture-array layers.
     pub textures: [u32; 4],
+    /// Thin translucent transmission colour (RGB) and amount (W).
+    pub transmission: [f32; 4],
 }
 /// Actual shader read by the cull pipeline.
 pub const CULL_SHADER: &str = concat!(include_str!("meshlet_cull.wgsl"), include_str!("cull.wgsl"));

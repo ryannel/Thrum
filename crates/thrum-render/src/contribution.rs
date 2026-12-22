@@ -227,6 +227,8 @@ impl ContributionCandidate {
 const MATERIAL_READ: &str = "materials[input.material]";
 const MATERIAL_HOOK_NAME: &str = "scene material read";
 
+pub use crate::synthetic::translucent::compose_translucent;
+
 /// Why [`material_hook_point`] found no single hook point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HookPointError {

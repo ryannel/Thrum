@@ -6,13 +6,14 @@ pub const ABI_REVISION: u32 = 2;
 pub const MATERIAL_BYTES: usize = size_of::<MaterialRecord>();
 /// Packed instance-table stride.
 pub const INSTANCE_BYTES: usize = size_of::<InstanceRecord>();
-/// Base colour, emissive, surface factors, semantic flags, texture-layer indices.
-pub const MATERIAL_OFFSETS: [usize; 5] = [
+/// Base colour, emissive, surface factors, semantic flags, texture-layer indices, transmission.
+pub const MATERIAL_OFFSETS: [usize; 6] = [
     std::mem::offset_of!(MaterialRecord, base_rgba),
     std::mem::offset_of!(MaterialRecord, emissive_cutoff),
     std::mem::offset_of!(MaterialRecord, surface),
     std::mem::offset_of!(MaterialRecord, flags),
     std::mem::offset_of!(MaterialRecord, texture_layers),
+    std::mem::offset_of!(MaterialRecord, transmission),
 ];
 
 /// The scene's actual material declaration, for consumers that reflect their upload ABI.
@@ -179,6 +180,8 @@ pub struct MaterialRecord {
     pub flags: [u32; 4],
     /// Base, normal, ORM and emissive layer, all validated against their class.
     pub texture_layers: [u32; 4],
+    /// Thin translucent transmission colour (RGB) and amount (W), finite in [0,1].
+    pub transmission: [f32; 4],
 }
 impl Default for MaterialRecord {
     fn default() -> Self {
@@ -188,11 +191,12 @@ impl Default for MaterialRecord {
             surface: [1.0, 1.0, 0.0, 1.0],
             flags: [0; 4],
             texture_layers: [0; 4],
+            transmission: [1.0, 1.0, 1.0, 0.0],
         }
     }
 }
 impl MaterialRecord {
-    /// Validate semantics and encode the exact shared 80-byte record.
+    /// Validate semantics and encode the exact shared 96-byte record.
     ///
     /// # Errors
     ///
@@ -206,6 +210,7 @@ impl MaterialRecord {
             || !self.surface[..3].iter().all(|x| unit(*x))
             || !self.surface[3].is_finite()
             || self.surface[3] < 0.0
+            || !self.transmission.iter().all(|x| unit(*x))
         {
             return Err(AbiError::InvalidFactor);
         }

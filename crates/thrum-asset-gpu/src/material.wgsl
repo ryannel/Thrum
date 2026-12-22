@@ -13,6 +13,7 @@ struct CookedSurface {
     metalness: f32,
     emissive: vec3<f32>,
     occlusion: f32,
+    transmission: vec4<f32>,
 }
 
 // Where the fragment is shaded: texture coordinates, world position (metres) and unit normal.
@@ -59,7 +60,7 @@ fn cooked_glue_finite4(value: vec4<f32>, fallback: vec4<f32>) -> vec4<f32> {
 // clamped to their valid ranges, and emission to what the scene target can hold.
 fn cooked_hooked_material(record: MaterialRecord, input: VertexOutput) -> MaterialRecord {
     let point = CookedSurfacePoint(input.uv, input.world_position, normalize(input.normal));
-    let given = CookedSurface(record.base, record.surface.y, record.surface.z, record.emissive_cutoff.rgb, record.surface.x);
+    let given = CookedSurface(record.base, record.surface.y, record.surface.z, record.emissive_cutoff.rgb, record.surface.x, record.transmission);
     let hooked = cooked_surface(given, point);
     var result = record;
     result.base = clamp(cooked_glue_finite4(hooked.base_colour, given.base_colour), vec4(0.0), vec4(1.0));
@@ -68,6 +69,7 @@ fn cooked_hooked_material(record: MaterialRecord, input: VertexOutput) -> Materi
     result.surface.x = clamp(cooked_glue_finite(hooked.occlusion, given.occlusion), 0.0, 1.0);
     let emissive = cooked_glue_finite3(hooked.emissive, given.emissive);
     result.emissive_cutoff = vec4(clamp(emissive, vec3(0.0), vec3(COOKED_GLUE_EMISSION_LIMIT)), record.emissive_cutoff.w);
+    result.transmission = clamp(cooked_glue_finite4(hooked.transmission, given.transmission), vec4(0.0), vec4(1.0));
     return result;
 }
 

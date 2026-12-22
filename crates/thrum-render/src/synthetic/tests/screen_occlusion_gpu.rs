@@ -260,7 +260,8 @@ fn screen_occlusion_gpu_draws_contact_and_preserves_open_ground_with_screen_boun
 }
 
 #[test]
-fn screen_occlusion_gpu_leaves_direct_sun_bytes_equal() {
+fn screen_occlusion_gpu_leaves_direct_sun_bytes_equal_with_translucent_closure_gpu() {
+    translucent_closure_gpu::verify();
     let Some(gpu) = portable("screen-space occlusion direct light") else {
         return;
     };

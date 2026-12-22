@@ -98,6 +98,7 @@ mod target_inputs;
 pub(crate) use target_inputs::SyntheticTargetInputs;
 mod target_storage;
 mod temporal;
+pub mod translucent;
 mod upload;
 mod view;
 pub(crate) use crate::apple_tile::NativeFrame;
@@ -632,6 +633,8 @@ pub struct PreparedSynthetic {
     global_illumination: crate::capabilities::GlobalIlluminationSelection,
     screen_occlusion: Option<screen_occlusion::ScreenOcclusion>,
     probe_volume: Option<Box<probe_volume::ProbeVolume>>,
+    /// Whether any prepared material in this scene selects the thin translucent closure.
+    pub(super) translucent: bool,
     row_updates: Option<mesh_rows::LiveRows>,
     /// Scenes that select meshes draw per bucket; others keep the legacy
     /// single-pipeline route.
@@ -2874,6 +2877,8 @@ mod tests {
     mod screen_bounce_gpu;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod screen_occlusion_gpu;
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    mod translucent_closure_gpu;
 
     mod compute_material;
     pub(super) mod support;

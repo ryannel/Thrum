@@ -398,10 +398,19 @@ fn abi_encodes_semantic_offsets_and_rejects_wrong_references() {
         surface: [0.8, 0.6, 0.4, 2.0],
         flags: [11, 22, 33, 44],
         texture_layers: [0; 4],
+        transmission: [0.3, 0.7, 0.2, 0.5],
     };
     let bytes = material.pack(&textures).expect("valid test fixture");
-    assert_eq!(bytes.len(), 80);
-    for (offset, expected) in [(0, 0.25_f32), (16, 2.0), (28, 0.5), (32, 0.8), (44, 2.0)] {
+    assert_eq!(bytes.len(), 96);
+    for (offset, expected) in [
+        (0, 0.25_f32),
+        (16, 2.0),
+        (28, 0.5),
+        (32, 0.8),
+        (44, 2.0),
+        (80, 0.3),
+        (92, 0.5),
+    ] {
         assert_eq!(&bytes[offset..offset + 4], &expected.to_le_bytes());
     }
     assert_eq!(&bytes[60..64], &44_u32.to_le_bytes());
@@ -454,7 +463,7 @@ fn texture_class_and_storage_capacity_are_not_silently_truncated() {
     assert_eq!(table_bytes(0, 100, &limits), Err(AbiError::TableCapacity));
     assert_eq!(
         table_bytes(2, 10_000, &limits).expect("valid test fixture"),
-        (160, 1_920_000)
+        (192, 1_920_000)
     );
     let limited = wgpu::Limits {
         max_storage_buffer_binding_size: 1024,

@@ -19,6 +19,22 @@ fn main() {
         }
         return;
     }
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("THRUM_LIGHTING_INSPECT_WP3") {
+        if let Err(error) = inspection::run_wp3(std::path::Path::new(&path)) {
+            eprintln!("lighting WP3 inspection: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("THRUM_LIGHTING_COST_WP3") {
+        if let Err(error) = inspection::run_wp3_cost(std::path::Path::new(&path)) {
+            eprintln!("lighting WP3 cost: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     thrum_app::sky::run(
         thrum_app::Config::new("lighting-scene", "Lighting courtyard"),
         || {
@@ -36,7 +52,25 @@ fn main() {
                     ));
                 }
             };
-            lighting_scene::build_with(mode).map_err(thrum_app::sky::SkyBuildError::Scene)
+            #[cfg(target_arch = "wasm32")]
+            let trans = thrum_app::sky::browser_query_param("transmission");
+            #[cfg(not(target_arch = "wasm32"))]
+            let trans = std::env::var("THRUM_LIGHTING_TRANSMISSION").ok();
+            let transmission = match trans.as_deref() {
+                Some("off") => false,
+                Some("on") | None => true,
+                _ => {
+                    return Err(thrum_app::sky::SkyBuildError::Scene(
+                        "expected transmission off or on".into(),
+                    ));
+                }
+            };
+            lighting_scene::build_with_options(lighting_scene::SceneOptions {
+                indirect: mode,
+                transmission,
+                stand: false,
+            })
+            .map_err(thrum_app::sky::SkyBuildError::Scene)
         },
     );
 }

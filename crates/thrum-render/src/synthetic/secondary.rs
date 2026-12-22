@@ -416,6 +416,7 @@ impl SecondaryPrepared {
             occlusion: None,
             bounce: false,
             probes: false,
+            translucent: prepared.translucent,
         };
         let (source, shader) = crate::shaders::Shader::SecondaryScene(variant)
             .compile_with_source(device, PASS, false);
@@ -1084,11 +1085,16 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
         variant.shadows == super::scene_source::SunShadows::Enabled,
         false,
     );
-    if variant.lighting == crate::atmosphere::overlay::Lighting::Clear {
+    let source = if variant.lighting == crate::atmosphere::overlay::Lighting::Clear {
         source
     } else {
         crate::atmosphere::overlay::ChartBindings::for_ground(variant.cloud.ground())
             .source(&source, 1)
+    };
+    if variant.translucent {
+        super::translucent::compose_translucent(source)
+    } else {
+        source
     }
 }
 

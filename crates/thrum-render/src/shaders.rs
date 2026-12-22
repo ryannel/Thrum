@@ -536,6 +536,8 @@ pub(crate) struct SceneVariant {
     pub(crate) bounce: bool,
     /// LIGHTING's probe volume, replacing the environment's diffuse product in the light step.
     pub(crate) probes: bool,
+    /// LIGHTING's thin translucent closure, composed only when a prepared material selects it.
+    pub(crate) translucent: bool,
 }
 
 macro_rules! shader_catalog {
@@ -1004,6 +1006,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     occlusion: None,
                     bounce: false,
                     probes: false,
+                    translucent: false,
                 };
                 sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
                 for sun in [SunShadowMethod::Maps, SunShadowMethod::Traced] {
@@ -1091,6 +1094,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
         occlusion: None,
         bounce: false,
         probes: false,
+        translucent: false,
     };
     [
         SceneVariant {

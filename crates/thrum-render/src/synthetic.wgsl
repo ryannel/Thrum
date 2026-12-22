@@ -23,6 +23,7 @@ struct MaterialRecord {
     surface: vec4<f32>,
     flags: vec4<u32>,
     texture_layers: vec4<u32>,
+    transmission: vec4<f32>,
 }
 @group(2) @binding(0) var<storage, read> materials: array<MaterialRecord>;
 @group(2) @binding(1) var base_textures: texture_2d_array<f32>;

@@ -17,6 +17,7 @@ fn check(source: &str) -> usize {
             surface,
             flags,
             textures as "texture_layers",
+            transmission,
         ),
         record!(Cull, view_proj, model, camera_scale, counts),
         record!(CookedVolume, model, inverse_model, params),
@@ -72,7 +73,8 @@ fn every_owned_bound_record_has_a_pod_layout() {
             offset_of!(Material, emissive_cutoff),
             offset_of!(Material, surface),
             offset_of!(Material, flags),
-            offset_of!(Material, textures)
+            offset_of!(Material, textures),
+            offset_of!(Material, transmission),
         ],
         thrum_render::abi::MATERIAL_OFFSETS
     );

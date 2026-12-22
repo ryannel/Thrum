@@ -325,6 +325,9 @@ pub(crate) fn bind(
                 && g.detail_normal == h.detail_normal
                 && g.occlusion_texture == h.occlusion_texture
                 && g.occlusion.to_bits() == h.occlusion.to_bits()
+                && g.transmission.to_bits() == h.transmission.to_bits()
+                && g.transmission_colour.map(f32::to_bits)
+                    == h.transmission_colour.map(f32::to_bits)
                 && g.material == h.material
         }) {
             group.push(i);
