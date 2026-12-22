@@ -31,6 +31,28 @@
         "by": "plan",
         "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we",
         "at": "2026-12-20T10:12:12Z"
+      },
+      "ready_for_review": {
+        "commit": "eaa1ae385ec02fc380607030a5cfdee10e8bd9c6",
+        "checked": "eaa1ae385ec02fc380607030a5cfdee10e8bd9c6",
+        "at": "2026-12-22T16:32:21Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 674000868,
+          "output": 2114601,
+          "turns": 9
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 674000868,
+          "output": 2114601,
+          "turns": 9
+        }
       }
     },
     "WP2": {
