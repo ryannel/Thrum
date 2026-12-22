@@ -237,7 +237,7 @@ fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
         reconstruction: Reconstruction::Off,
         overlay: DisplayOverlay::Off,
         tone_map: thrum_render::synthetic::SdrToneMap::NeutralHighlights,
-        camera_effects: CameraEffects::default(),
+        camera_effects: super::CameraEffects::default(),
     };
     let endpoint = super::SourceTick { tick: 8, ..STILL };
     for phase in [0.25, 0.75] {
