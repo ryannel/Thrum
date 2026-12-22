@@ -503,12 +503,15 @@ impl Game {
             .iter_mut()
             .map(|scene| std::mem::take(&mut scene.frames))
             .collect();
+        #[cfg_attr(
+            target_arch = "wasm32",
+            expect(unused_mut, reason = "native fallback loads from assets directory")
+        )]
         let mut effects = self
             .description
             .rules_module
             .and_then(|module| assets::Assets::load(module).ok())
-            .map(|assets| assets.effects)
-            .unwrap_or_default();
+            .map_or_default(|assets| assets.effects);
         #[cfg(not(target_arch = "wasm32"))]
         if effects.is_empty() {
             let root = std::env::var_os("CARGO_MANIFEST_DIR")
@@ -1081,7 +1084,7 @@ impl TestSetup {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(dir) = self.effects_dir {
             let loaded = crate::frame::particle::load_effects_from_dir(&dir)?;
-            game.install_effects(loaded)?;
+            game.install_effects(loaded);
         }
         if let Some(path) = self.settings_path {
             // A player's bindings and look settings are kept beside the machine's settings.
@@ -1181,9 +1184,9 @@ impl TestGame {
     pub(super) fn install_effects(
         &mut self,
         effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
-    ) -> Result {
+    ) {
         if effects.is_empty() {
-            return Ok(());
+            return;
         }
         self.effects = effects;
         let particles_setting = crate::settings::Local::of::<crate::frame::particle::Particles>();
@@ -1195,7 +1198,6 @@ impl TestGame {
             self.local_settings.push(particles_setting);
             particles_setting.install(&mut self.screen);
         }
-        Ok(())
     }
 
     #[cfg(all(

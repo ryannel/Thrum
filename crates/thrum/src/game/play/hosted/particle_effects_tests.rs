@@ -101,7 +101,7 @@ fn build_game_in<S: crate::SceneType>(
 ) -> Outcome<crate::TestGame> {
     let mut game = proof::describe(crate::Game::new("ParticlesProof")).test_in(scene)?;
     let loaded = crate::frame::particle::load_effects_from_dir(effects_dir)?;
-    game.install_effects(loaded)?;
+    game.install_effects(loaded);
     Ok(game)
 }
 

@@ -229,7 +229,7 @@ impl Hosted {
         game.hosted = true;
         game.authority.events.clear();
         if !assets.effects.is_empty() {
-            game.install_effects(assets.effects.clone())?;
+            game.install_effects(assets.effects.clone());
         }
         #[cfg(all(feature = "sound", any(target_os = "macos", target_os = "ios")))]
         crate::sound::output::attach(

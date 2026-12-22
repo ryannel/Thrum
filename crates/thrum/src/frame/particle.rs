@@ -1,10 +1,11 @@
 //! Authored particle effects: closed-form evaluation, bursts, streams, and screen state.
 
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
 use std::{
     cell::RefCell,
     collections::{BTreeMap, HashMap},
     panic::Location,
-    path::Path,
 };
 
 use serde::Deserialize;
@@ -18,7 +19,7 @@ pub(crate) const DEFAULT_MAX_PARTICLES: usize = 4_096;
 
 /// Local setting controlling how many particles this screen spawns, from 0.25 to 1.0.
 /// Registered automatically for games with particle effects; games do not read it.
-#[derive(Copy, crate::Settings)]
+#[derive(crate::Settings)]
 pub(crate) struct Particles {
     #[slider(0.25..=1.0, default = 1.0, label = "Particle amount")]
     pub(crate) amount: f32,
@@ -688,6 +689,10 @@ impl ScreenParticles {
         )]
         let count =
             ((f64::from(spec.count) * f64::from(rate) * f64::from(amount)).round()) as usize;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "folding 128-bit asset ID into a 64-bit seed"
+        )]
         let base_seed = mix64(
             (effect.id as u64)
                 ^ ((effect.id >> 64) as u64).rotate_left(17)

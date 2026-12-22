@@ -655,17 +655,14 @@ impl TestGame {
     }
 
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
-    fn dev_reload_effects(
-        &mut self,
-        effects: BTreeMap<String, serde_json::Value>,
-    ) -> Result<Reply> {
+    fn dev_reload_effects(&mut self, effects: BTreeMap<String, Value>) -> Result<Reply> {
         let mut parsed = BTreeMap::new();
         for (name, value) in effects {
             let spec: crate::frame::particle::EffectSpec = serde_json::from_value(value)
                 .map_err(|error| Error::invalid(&name, error.to_string()))?;
             parsed.insert(crate::data::schema_id(&name, &[]), spec);
         }
-        self.install_effects(parsed)?;
+        self.install_effects(parsed);
         Ok(Reply::Now(json!({"reloaded": true})))
     }
 

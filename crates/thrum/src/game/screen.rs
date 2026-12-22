@@ -466,9 +466,9 @@ impl TestGame {
             let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
             let view = crate::frame::shape::ShapeView::from_camera(camera, effective_viewport);
             let max_particles = self.views[frame_scene].max_particles;
-            let amount = screen
-                .value::<crate::frame::particle::Particles>()
-                .map_or(1.0, |p| p.amount);
+            let amount = screen.with_value::<crate::frame::particle::Particles, _>(|p| {
+                p.map_or(1.0, |p| p.amount)
+            });
             let now_f64 = screen.seconds_f64;
             let looks = screen.looks.get_mut();
             let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
