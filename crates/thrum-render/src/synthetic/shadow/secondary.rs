@@ -31,9 +31,13 @@ impl ShadowPrepared {
             pipeline_two_sided: self.pipeline_two_sided.clone(),
             members: self.members.clone(),
             cascades,
+            refracted: None,
             queue: self.queue.clone(),
             view_layout: self.view_layout.clone(),
-            inputs: FitInputs { ..self.inputs },
+            inputs: FitInputs {
+                refraction: None,
+                ..self.inputs
+            },
             fitted: self.fitted.clone(),
             filter_sampler: self.filter_sampler.clone(),
             sample_buffer: device.create_buffer(&wgpu::BufferDescriptor {

@@ -1,3 +1,10 @@
+            let shift = fma(direction, vec2(height), origin);
+            if !river_trial_in_bounds(height, water.heights.x, below, shift, spacing) {
+                // Bypass an ill-conditioned origin. On later steps the
+                // height cap leaves the best owned intersection in place.
+                work.reason = select(0u, 5u, i > 0u);
+                break;
+            }
             let screen = solve_horizontal(x.xz, y.xz, shift, mesh_det);
             let rest = input.rest + screen.x * rest_x + screen.y * rest_y;
             let column = input.world.xz + shift;

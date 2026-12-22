@@ -2154,6 +2154,7 @@ thrum-render	synthetic::shadow::tests::shared_caster_bounds_enclose_every_affine
 thrum-render	synthetic::shadow::tests::sun_cascades_use_reverse_32_bit_float_depth	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/shadow.rs
 thrum-render	synthetic::shadow::tests::sun_layer_upload::main_before_bounds_tracks_cut_samples_height_and_off_camera_cast	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/shadow/tests/sun_layer_upload.rs
 thrum-render	synthetic::shadow::tests::sun_layer_upload::mirror_requests_use_stable_slots_current_reach_and_no_duplicate_height	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/shadow/tests/sun_layer_upload.rs
+thrum-render	synthetic::shadow::tests::sun_layer_upload::refracted_layer_follows_the_bent_ray_and_preserves_every_air_layer	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/shadow/tests/sun_layer_upload.rs
 thrum-render	synthetic::stars::tests::above_horizon_control_separates_daylight_from_night	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/stars/tests.rs
 thrum-render	synthetic::stars::tests::bright_incident_view_drops_the_star_pass_until_exposure_or_light_changes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/stars/tests.rs
 thrum-render	synthetic::stars::tests::opaque_depth_store_and_star_pass_follow_the_current_target_view	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/stars/tests.rs
@@ -2846,6 +2847,7 @@ thrum-water	records::tests::holding_a_presentation_preserves_its_shutter_until_t
 thrum-water	records::tests::lent_wave_records_match_the_seas_host_layouts	cpu	workspace	crates/thrum-water/src/records/tests.rs
 thrum-water	river_work::tests::play_requires_a_short_owned_crossing_on_one_deep_unjoined_sheet	cpu	workspace	crates/thrum-water/src/river_work/tests.rs
 thrum-water	river_work::tests::registered_and_plain_intersections_validate_with_and_without_observation	cpu	workspace	crates/thrum-water/src/river_work/tests.rs
+thrum-water	river_work::tests::submerged_trials_stay_local_even_at_grazing_angles	cpu	workspace	crates/thrum-water/src/river_work/tests.rs
 thrum-water	sampling_tests::surface_slopes_are_continuous_across_magnified_texels_and_plunge_rings	device	workspace	crates/thrum-water/src/sampling_tests.rs
 thrum-water	surf::tests::surf_records_match_the_cache_and_query	cpu	workspace	crates/thrum-water/src/surf/tests.rs
 thrum-water	underwater::rest::tests::bounds_use_the_reachable_cells_and_skip_the_larger_rings_hole	cpu	workspace	crates/thrum-water/src/underwater/rest.rs

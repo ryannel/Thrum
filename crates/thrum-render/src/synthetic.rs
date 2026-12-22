@@ -795,12 +795,19 @@ impl SceneContext<'_> {
             .as_ref()
             .ok_or(RenderError::GraphPassMismatch)?;
         let count = self.prepared.shadow_cascade_count() as usize;
+        let refracted = self
+            .prepared
+            .shadow
+            .as_ref()
+            .is_some_and(ShadowPrepared::has_refracted_view);
         let result = culling.encode_layers(
             self.encoder,
             self.generation,
             pass,
             self.timings.as_deref_mut(),
-            (0..count).chain(std::iter::once(shadow::HEIGHT_LAYER)),
+            (0..count)
+                .chain(std::iter::once(shadow::HEIGHT_LAYER))
+                .chain(refracted.then_some(shadow::MAPS)),
         );
         result?.then_some(()).ok_or(RenderError::GraphPassMismatch)
     }
@@ -831,27 +838,33 @@ impl SceneContext<'_> {
             base_vertex,
             instances: prepared.instance_upload.active_count(),
         }];
-        let casters = CasterDraws {
-            indices: &buffers.indices,
-            two_sided: prepared.instance_upload.two_sided_count() != 0,
-            members: prepared.shadow_members.as_ref(),
-            culled: match &prepared.caster_culling {
-                Some((culling, groups)) => Some(
-                    groups
-                        .get(cascade)
-                        .zip(culling.lists().nth(cascade).map(|(_, args)| args))
-                        .ok_or(RenderError::GraphPassMismatch)?,
-                ),
-                None => None,
-            },
-            draws: prepared.bucket_route.as_ref().map_or(&cube, |route| {
-                if index == shadow::HEIGHT_LAYER {
-                    route.height_caster_draws()
-                } else {
-                    route.caster_draws()
-                }
-            }),
+        let caster_draws = |cascade: usize| -> Result<_, RenderError> {
+            Ok(CasterDraws {
+                indices: &buffers.indices,
+                two_sided: prepared.instance_upload.two_sided_count() != 0,
+                members: prepared.shadow_members.as_ref(),
+                culled: match &prepared.caster_culling {
+                    Some((culling, groups)) => Some(
+                        groups
+                            .get(cascade)
+                            .zip(culling.lists().nth(cascade).map(|(_, args)| args))
+                            .ok_or(RenderError::GraphPassMismatch)?,
+                    ),
+                    None => None,
+                },
+                draws: prepared.bucket_route.as_ref().map_or(&cube, |route| {
+                    if cascade == shadow::HEIGHT_LAYER {
+                        route.height_caster_draws()
+                    } else {
+                        route.caster_draws()
+                    }
+                }),
+            })
         };
+        let casters = caster_draws(cascade)?;
+        let refracted = (index == shadow::HEIGHT_LAYER && shadow.has_refracted_view())
+            .then(|| caster_draws(shadow::MAPS))
+            .transpose()?;
         let contribution =
             self.contribution.as_deref().zip(contribution_cascade).map(
                 |(contribution, cascade)| shadow::CasterContribution::Main(contribution, cascade),
@@ -868,6 +881,7 @@ impl SceneContext<'_> {
         let synthetic = casters
             .draws
             .iter()
+            .chain(refracted.iter().flat_map(|view| view.draws))
             .any(|draw| shadow::caster_command(draw, culled).is_some());
         let draws = (contribution.is_some() && contributes) || synthetic;
         let reserved = draws && self.timings.is_some();
@@ -893,11 +907,12 @@ impl SceneContext<'_> {
                 live_contrib.as_ref(),
             )
         });
-        shadow.encode_cascade(
+        let contributed = shadow.encode_cascade(
             self.encoder,
             shadow_target,
             prepared.history.read_group(),
             &casters,
+            refracted.as_ref(),
             self.generation,
             index,
             pass,
@@ -912,10 +927,7 @@ impl SceneContext<'_> {
         // draw, and its reserved pair is never read.
         if reserved
             && !synthetic
-            && !self
-                .contribution
-                .as_deref()
-                .is_some_and(SceneContribution::main_shadow_drew)
+            && !contributed
             && let Some(timings) = self.timings.as_deref_mut()
         {
             timings.void_last_pass(self.generation, &pass.name)?;

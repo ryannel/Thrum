@@ -21,6 +21,7 @@ pub struct SunPathProvider {
     enabled: bool,
     side: u32,
     rungs: u32,
+    refraction: Option<u32>,
 }
 
 impl SunPathProvider {
@@ -46,7 +47,21 @@ impl SunPathProvider {
             source,
             side,
             rungs,
+            refraction: None,
         }
+    }
+
+    /// Also test the segment below the surface for nearby shadow casters.
+    /// Use the same refractive index as the shader's mean horizontal interface.
+    /// The index must be finite and at least one.
+    #[must_use]
+    pub const fn with_refraction(mut self, index: f32) -> Self {
+        self.refraction = Some(index.to_bits());
+        self
+    }
+
+    pub(crate) fn refraction(self) -> Option<f32> {
+        self.refraction.map(f32::from_bits)
     }
 }
 
@@ -198,6 +213,9 @@ pub(crate) fn compose(
     };
     if shadowed {
         scene.push_str(crate::shaders::wgsl!("synthetic/forward/point_sun.wgsl"));
+        scene.push_str(crate::shaders::wgsl!(
+            "synthetic/forward/submerged_sun.wgsl"
+        ));
     }
     // The optics gather recovers a submerged surface by undoing
     // environment_aerial_volume. Use its very same transfer here. A

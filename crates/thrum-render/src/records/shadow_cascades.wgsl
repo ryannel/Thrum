@@ -9,6 +9,10 @@ struct ShadowCascades {
     height_view_proj: mat4x4<f32>,
     // Depth = x*height + y; uv per metre; texel metres. Zero x disables it.
     horizon: vec4<f32>,
+    // The near refracted view shares the height layer. Its metrics follow the
+    // cascade convention above. Zero radius leaves the segment unshadowed.
+    refracted_view_proj: mat4x4<f32>,
+    refracted_metrics: vec4<f32>,
 }
 
 const SUN_OUTLINE_PHASES = array(

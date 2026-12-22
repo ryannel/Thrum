@@ -3130,8 +3130,10 @@ underwater shading. Lens history also depends on the last accepted submission.
   its own waterline, so a body is found along its whole box from the surface point on and never by a march
   whose steps are sized for the reach: its image in the window is whole up to the waterline, where it meets
   the hull seen directly through the water. Outside the window all of the light is reflected. The reflected ray is traced on
-  screen as it is above water, against registered bodies and the copied scene, and where it finds neither it
-  takes the water's own light along the reflected path down to the map's bed. The slope covariance softens
+  screen as it is above water, against registered bodies and the copied scene. Where it leaves the
+  view it can take the [unseen bed's light](../RIVERS/DESIGN.md#the-unseen-bed-under-a-shallow-reflection-wp14)
+  from the submerged part of that same copy. Without either source it takes the water's own light
+  along the reflected path down to the map's bed. The slope covariance softens
   the window's edge. Foam dims what the window lets through and scatters the water's light back, so from
   below it reads as a pale ceiling.
 - **The water between.** For every pixel under water the view path runs through water from the lens to the
@@ -3276,6 +3278,20 @@ carries the first two and one number the third.
   the shadowed bed the shaft pass leaves the water darker than it is with the blocker taken away, since
   the marched part, below, is negative under a blocker and not zero. Where Snell's law puts the two
   patches is a diagnostic.
+
+  A fully submerged stone can block the beam before it reaches that exit. The main view therefore
+  also sees nearby casters along the mean refracted direction. The receiver and the shafts compare
+  four neighbouring depths against the segment from the sample to the exit. At a solid surface each
+  comparison starts on the receiver plane. Both take the lower visibility of the two parts of the
+  path, so a hull crossing the surface casts one shadow.
+
+  The [near view](../../../crates/thrum-render/src/synthetic/shadow/refracted.rs) occupies the free
+  quadrant to the right of the terrain height map. It adds a caster draw per admitted batch inside
+  the existing pass when the scene requests refraction and Sun cascades. It uses a 1024 × 1024
+  viewport and fades between 9 and 12 m from the eye. Both ends of the depth interval clip triangles.
+  Clamping individual vertices there bends long stretches of the bed into their own shadow.
+  [The low-Sun test](../../../examples/water/tests/under_sun_path_gpu.rs) moves a camera over a wide
+  bed and checks the shadows of panels above and below the water.
 - **Shafts.** The water between the lens and what it sees ([under water](#under-water)) scatters `J₀`
   evenly. Of that, the part `J_s` that the Sun's light under the surface supplies is, while it is still a
   beam, scattered by the water type's phase function `p` of the angle `γ` between the view path and the
@@ -3351,10 +3367,11 @@ what it must be whatever its tuning: exactly 1 under flat water, uneven under wa
 surface and from rung to rung. The softening is judged by eye on the bed in WP16.
 
 Declared approximations: the net is no finer than the waves the wave field resolves, 7 cm, and ripples
-below that only soften it. Beyond the window the bed is evenly lit. A blocker shadows the water where its
-light enters, so the part of a hull below the waterline shadows nothing its waterline shape does not. A
-receiver under water is shaded with the Sun's direction above the water; only where its shadow falls
-follows the bend. The Moon makes no net. Seen from above the water, the water's own light stays even: the
+below that only soften it. Beyond the window the field has unit gain. Outside the near view the exit
+alone determines visibility. The near view holds one depth, so geometry above the exit can hide a
+submerged blocker from it. The general forward material still uses the Sun's air direction for shading.
+The water example's immersed receivers also bend the direction used to shade the surface.
+The Moon makes no net. Seen from above the water, the water's own light stays even: the
 net on the bed shows, shafts do not. From 1 m under a high Sun the shafts are a glow and not separate beams. At WP16 close, from 3 m under the lake at noon and from 1 m under the sea with a low Sun, the rays merge into a glow in the example's water; on the lake's and the sea's beds, the hull and a sunk float the Sun's light moves and does not join into a net; and beside the keel the water in the hull's shadow does not read darker than the water next to it. The meter's depth takes the wave field and not the interaction waves.
 
 ### Field overlay (WP10)
@@ -5445,7 +5462,10 @@ Stop early only when the bracket bounds both the depth uncertainty within the de
 and the horizontal shift within a pixel footprint on one wet sheet at the actual internal extent.
 A small height residual alone gives no such guarantee at grazing angles. Keep the existing
 tight residual exit. Use the existing bracket and best-owned fallback for unstable slopes,
-grazing views, ownership changes, shallow contacts, joins and submerged views. Keep full precision
+grazing views, ownership changes, shallow contacts, joins and submerged views. From below the
+surface, limit a trial to one mesh spacing horizontally from the raster hit. At a grazing angle
+a small rise can otherwise jump to a different crossing and flash a patch of the underside over
+the bed. Both settings keep the best local hit or the original triangle. Keep full precision
 where the existing depth/query guards require it. Derive colour, motion, reactive output and
 depth from the same accepted hit. Preserve the evolving bands and filtered normal detail on both
 settings. Never change CPU queries, gauge state or time to buy speed. Bound work by the original

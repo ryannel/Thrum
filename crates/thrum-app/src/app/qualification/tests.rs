@@ -289,7 +289,7 @@ fn metal_observer_preserves_and_discovers_native_loss_in_platform_reply() {
                     observer.replace(&mut host),
                     Err(FrameError::NativeCommandBuffer { generation: 7 })
                 ));
-                recover_observer(&gpu, &mut host, &mut observer, surface).await;
+                Box::pin(recover_observer(&gpu, &mut host, &mut observer, surface)).await;
             }
             observer
                 .writer

@@ -1103,6 +1103,11 @@ mesh row of its entities as **aloft**. An aloft row is drawn into both Sun casca
 never drawn into the height layer. A row is not aloft unless marked, so a scene that marks nothing records the
 same three layers and draws the same bytes. The exit scene marks its balloon row.
 
+For water with a refracted Sun path, the same attachment also holds a
+[near view of submerged casters](../WATERS/DESIGN.md#light-under-water-caustics-shafts-and-the-meter) beside the height map.
+Its own viewport, scissor, caster list and light matrix keep the two draws separate. The terrain
+horizon still uses only the top-left 1024 × 1024 texels.
+
 So beyond the cascades an aloft caster casts no shadow. Inside them it casts as it does today, and its shadow
 fades with the receiver's depth over the last tenth of the reach, as every cascade shadow already does.
 

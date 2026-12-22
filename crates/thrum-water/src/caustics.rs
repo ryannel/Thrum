@@ -76,7 +76,8 @@ const RECEIVER: &str = concat!(
 );
 
 pub(super) const fn provider() -> thrum_render::sun_path::SunPathProvider {
-    thrum_render::sun_path::SunPathProvider::new(RECEIVER, SIDE, RUNGS)
+    // Same mean interface as water_sun_beam in refraction.wgsl.
+    thrum_render::sun_path::SunPathProvider::new(RECEIVER, SIDE, RUNGS).with_refraction(1.333)
 }
 
 struct Columns {

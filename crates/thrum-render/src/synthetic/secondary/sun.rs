@@ -364,22 +364,25 @@ impl SceneContext<'_> {
                 live_contrib.as_ref(),
             )
         });
-        sun.prepared.encode_cascade(
-            self.encoder,
-            &sun.target,
-            prepared.history.read_group(),
-            &casters,
-            self.generation,
-            layer,
-            pass,
-            self.graph_ids.secondary[index]
-                .sun
-                .as_ref()
-                .ok_or(RenderError::GraphPassMismatch)?,
-            self.timings
-                .as_deref_mut()
-                .map(|timings| (timings, shadow_owners.as_ref())),
-            secondary_contrib,
-        )
+        sun.prepared
+            .encode_cascade(
+                self.encoder,
+                &sun.target,
+                prepared.history.read_group(),
+                &casters,
+                None,
+                self.generation,
+                layer,
+                pass,
+                self.graph_ids.secondary[index]
+                    .sun
+                    .as_ref()
+                    .ok_or(RenderError::GraphPassMismatch)?,
+                self.timings
+                    .as_deref_mut()
+                    .map(|timings| (timings, shadow_owners.as_ref())),
+                secondary_contrib,
+            )
+            .map(|_| ())
     }
 }

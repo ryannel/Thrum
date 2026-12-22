@@ -13,16 +13,19 @@ struct LensWork {
     bounds: vec4<f32>,
     cells: array<vec4<u32>>,
 }
+alias BedLight = array<vec4<f32>, BED_COLUMNS * LENS_GROUP>;
 struct LensWrite {
     count: atomic<u32>,
     may_be_wet: atomic<u32>,
     padding: vec2<u32>,
+    bed: BedLight,
     faces: array<LensFace>,
 }
 struct LensRead {
     count: u32,
     may_be_wet: u32,
     padding: vec2<u32>,
+    bed: BedLight,
     faces: array<LensFace>,
 }
 @group(2) @binding(25) var<storage, read_write> lens_write: LensWrite;
@@ -61,8 +64,10 @@ fn admit_lens_face(a: VertexOut, b: VertexOut, c: VertexOut) {
     }
 }
 
-@compute @workgroup_size(64)
-fn displace_lens_faces(@builtin(global_invocation_id) id: vec3<u32>) {
+@compute @workgroup_size(LENS_GROUP)
+fn displace_lens_faces(@builtin(global_invocation_id) id: vec3<u32>,
+    @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
+    if group.y == 0u && group.x < BED_COLUMNS { gather_bed_column(group.x, lane); }
     let cell = id.x + lens_work.count.y * id.y;
     if cell >= lens_work.count.x { return; }
     let nodes = lens_vertices(cell);
