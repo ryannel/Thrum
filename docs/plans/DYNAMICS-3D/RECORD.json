@@ -147,7 +147,33 @@
     },
     "WP2": {
       "definitions": "21f3d3a44ebd82d2886734a89778afbdaee334909272a242ad360bae13dc4fc0",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "1feb74856406e2e1612bf50cd5e13609f8aa8fb5",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP2-review.md",
+          "items": {
+            "WP2.1": "pass"
+          },
+          "summary": "WP2 passes. Both programs compile and step under thrum's one import against a sketch outside the engine, every call the item names is written in the program that needs it, the 3D names carry over the whole shipped 2D surface, and a game with no body is unchanged. There is no Must Fix. The main Suggestion is that the crate program takes its body away 3.35 m above the floor, so it would read no contact even with a real solver. The calls are right, but WP6 should not copy the program as it stands.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 117089,
+            "cached": 723797,
+            "output": 14542,
+            "cost_usd": 1.372239,
+            "turns": 1
+          },
+          "at": "2026-12-22T05:24:02Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
@@ -180,7 +206,7 @@
         {
           "verdict": "pass",
           "commit": "1feb74856406e2e1612bf50cd5e13609f8aa8fb5",
-          "review": ".orchestrate/evidence/DYNAMICS-3D/WP2-review.md",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP2-review-1.md",
           "not_counted": "the current design needs approval; this package review cannot accept work under it",
           "host": "claude",
           "model": "claude-opus-5-6",
@@ -199,7 +225,14 @@
           },
           "at": "2026-12-22T03:12:36Z"
         }
-      ]
+      ],
+      "done": {
+        "by": "review",
+        "commit": "1feb74856406e2e1612bf50cd5e13609f8aa8fb5",
+        "review": ".orchestrate/evidence/DYNAMICS-3D/WP2-review.md",
+        "checked": "e3e5079140769fd18f0317e3bab2139cb7c8a9ac",
+        "at": "2026-12-22T05:24:02Z"
+      }
     },
     "WP3": {
       "definitions": "f30636ac50fae01e0875474b06e202933d9c637a12646863274fc26712cf9c3d",
