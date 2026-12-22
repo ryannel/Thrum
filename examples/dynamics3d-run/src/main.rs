@@ -8,6 +8,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None | Some("wp3-vectors") => dynamics3d_run::run_wp3_vectors(),
         Some("wp3-digests") => dynamics3d_run::run_wp3_digests(),
         Some("wp3-costs") => dynamics3d_run::run_wp3_costs() + "\n",
+        Some("wp4-vectors") => dynamics3d_run::run_wp4_vectors(),
+        Some("wp4-digests") => dynamics3d_run::run_wp4_digests(),
+        Some("wp4-costs") => dynamics3d_run::run_wp4_costs() + "\n",
         Some(command) => return Err(format!("unknown dynamics3d-run command {command}").into()),
     };
     io::stdout().lock().write_all(output.as_bytes())?;

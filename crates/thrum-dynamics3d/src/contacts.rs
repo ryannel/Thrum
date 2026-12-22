@@ -1,10 +1,11 @@
-//! A touching pair's contact, kept as world state.
+//! Retained contact manifolds, active sensor overlaps and partner-grouped contact events.
 use thrum_core::{
     StableId,
     profile::{Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader},
 };
+use thrum_sim3d::Vector3;
 
-/// One contact point a pair keeps between ticks: which features touch and the impulses
+/// One contact point a manifold keeps between ticks: which features touch and the impulses
 /// the solver left on it, which warm-start the next tick's solve.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactPoint {
@@ -16,103 +17,280 @@ pub struct ContactPoint {
     pub tangent_impulse: [N; 2],
 }
 
-/// A pair of bodies close enough to touch within a tick.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ContactPair {
-    /// The lesser stable identity.
-    pub(crate) a: StableId,
-    /// The greater stable identity.
-    pub(crate) b: StableId,
-    /// Whether the pair touched in the tick that left it.
-    pub(crate) touching: bool,
-    /// Number of active contact points, up to four.
-    pub(crate) count: u8,
-    /// Active points occupy `..usize::from(self.count)`.
-    pub(crate) points: [ContactPoint; 4],
+/// The interacting partner of body `a` in a partner-level contact or sensor event.
+///
+/// Canonical order places [`Self::Body`] (ordered by `StableId`) before [`Self::LevelPiece`]
+/// (ordered by `u64` piece identity).
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ContactPartner {
+    /// Another body (`a < b`).
+    Body(StableId),
+    /// One `FixedLevel` piece, identified by its `u64` piece identity.
+    LevelPiece(u64),
 }
 
-impl ContactPair {
-    /// The lesser stable identity.
-    pub fn a(&self) -> StableId {
-        self.a
+/// The second sub-shape in a [`ContactKey`].
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ContactTarget {
+    /// Part `part_a` of body `a` against part `part_b` of body `b` (`a < b`).
+    BodyPart {
+        /// Greater body identity.
+        b: StableId,
+        /// Part identity on body `a`.
+        part_a: u32,
+        /// Part identity on body `b`.
+        part_b: u32,
+    },
+    /// Part `part` of body `a` against primitive `primitive` of `FixedLevel` piece `piece`.
+    LevelPrimitive {
+        /// `FixedLevel` piece identity.
+        piece: u64,
+        /// Part identity on body `a`.
+        part: u32,
+        /// Primitive identity within the piece (`u32::MAX` for a solid box).
+        primitive: u32,
+    },
+}
+
+/// Canonical sub-shape key for a contact manifold in [`Contacts`].
+///
+/// Ordered by `(a, partner, sub-shape)` so all entries for one partner are contiguous and
+/// canonical regardless of body or part insertion order.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct ContactKey {
+    /// Primary body identity (lesser `StableId` for body-body pairs).
+    pub a: StableId,
+    /// Sub-shape target on the partner.
+    pub target: ContactTarget,
+}
+
+impl ContactKey {
+    /// Key for a body-part vs body-part pair (`a < b`).
+    #[must_use]
+    pub const fn body_part(a: StableId, part_a: u32, b: StableId, part_b: u32) -> Self {
+        Self {
+            a,
+            target: ContactTarget::BodyPart { b, part_a, part_b },
+        }
     }
 
-    /// The greater stable identity.
-    pub fn b(&self) -> StableId {
-        self.b
+    /// Key for a body-part vs `FixedLevel` primitive pair.
+    #[must_use]
+    pub const fn level_primitive(a: StableId, part: u32, piece: u64, primitive: u32) -> Self {
+        Self {
+            a,
+            target: ContactTarget::LevelPrimitive {
+                piece,
+                part,
+                primitive,
+            },
+        }
     }
 
-    /// Whether the pair touched in the tick that left it.
+    /// The partner-level `(a, partner)` identity that owns this sub-shape entry.
+    #[must_use]
+    pub const fn partner(self) -> (StableId, ContactPartner) {
+        let partner = match self.target {
+            ContactTarget::BodyPart { b, .. } => ContactPartner::Body(b),
+            ContactTarget::LevelPrimitive { piece, .. } => ContactPartner::LevelPiece(piece),
+        };
+        (self.a, partner)
+    }
+}
+
+/// One retained part-part or part-primitive contact manifold in [`Contacts`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ContactEntry {
+    /// Canonical sub-shape key.
+    pub key: ContactKey,
+    /// Whether this sub-shape entry touched in the tick that left it.
+    pub touching: bool,
+    /// Total solved normal impulse for this sub-shape entry in the last tick.
+    pub solved_impulse: N,
+    /// Number of active contact points, up to four.
+    pub count: u8,
+    /// Active points occupy `..usize::from(self.count)`.
+    pub points: [ContactPoint; 4],
+}
+
+impl ContactEntry {
+    /// Whether this sub-shape entry touched in the last step.
+    #[must_use]
     pub fn touching(&self) -> bool {
         self.touching
     }
 
-    /// The active contact points for this pair.
+    /// The active contact points for this entry.
+    #[must_use]
     pub fn kept(&self) -> &[ContactPoint] {
         &self.points[..usize::from(self.count)]
     }
 }
 
-/// Every pair's contact, in the pairs' fixed order: by the two bodies' stable identities.
+/// Active exact-overlap sensor pair `(a, b)` with `a < b`.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct SensorOverlap {
+    /// Lesser body identity.
+    pub a: StableId,
+    /// Greater body identity.
+    pub b: StableId,
+}
+
+/// What happened to an interacting partner pair in a tick.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ContactEventKind {
+    /// The pair began touching (or overlapping for a sensor).
+    Begin,
+    /// A non-sensor pair's summed solved normal impulse exceeded `report_threshold`.
+    Pressed,
+    /// The pair stopped touching/overlapping, or an endpoint was removed.
+    End,
+}
+
+/// One partner-level contact or sensor event emitted by a step.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ContactEvent {
+    /// Deterministic identity derived from `(tick, a, partner, kind)`.
+    pub id: u64,
+    /// What happened.
+    pub kind: ContactEventKind,
+    /// Whether this event came from a sensor overlap.
+    pub sensor: bool,
+    /// Primary body identity (lesser `StableId` for body-body pairs).
+    pub a: StableId,
+    /// Interacting partner: another body (`a < b`) or a `FixedLevel` piece.
+    pub partner: ContactPartner,
+    /// Representative world contact point (zero on `End` and sensor events).
+    pub point: Vector3,
+    /// Unit normal from `a` toward `partner` (zero on `End` and sensor events).
+    pub normal: Vector3,
+    /// Non-negative approach speed along `normal` (zero on `End` and sensor events).
+    pub speed: N,
+    /// Summed solved normal impulse across all touching entries of the pair (zero on `End` and sensor events).
+    pub impulse: N,
+}
+
+/// Deterministic event identity derived from `(tick, a, partner, kind)`.
+#[must_use]
+pub fn event_id(tick: u64, a: StableId, partner: ContactPartner, kind: ContactEventKind) -> u64 {
+    let mut digest = Digest::default();
+    tick.encode(&mut digest);
+    a.0.encode(&mut digest);
+    match partner {
+        ContactPartner::Body(b) => {
+            0_u8.encode(&mut digest);
+            b.0.encode(&mut digest);
+        }
+        ContactPartner::LevelPiece(piece) => {
+            1_u8.encode(&mut digest);
+            piece.encode(&mut digest);
+        }
+    }
+    let kind_tag: u8 = match kind {
+        ContactEventKind::Begin => 0,
+        ContactEventKind::Pressed => 1,
+        ContactEventKind::End => 2,
+    };
+    kind_tag.encode(&mut digest);
+    digest.finish()
+}
+
+/// Every retained contact manifold and active sensor overlap, in canonical identity order.
 ///
-/// This is world state: the next tick's result depends on it. Keep it in the game's
-/// authority resources so the world digest, the undo journal and a baseline cover it.
+/// This is world state: the next tick's warm-starts and event transitions depend on it.
+/// Keep it in the game's authority resources so the world digest, the undo journal and a
+/// baseline cover it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Contacts {
-    pub(crate) pairs: Vec<ContactPair>,
+    pub(crate) entries: Vec<ContactEntry>,
+    pub(crate) sensors: Vec<SensorOverlap>,
 }
 
 impl Contacts {
-    /// No pairs.
+    /// No retained manifolds or active sensor overlaps.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Pairs held, touching or about to.
+    /// Number of retained sub-shape contact manifolds.
+    #[must_use]
     pub fn len(&self) -> usize {
-        self.pairs.len()
+        self.entries.len()
     }
 
-    /// Whether no pair is held.
+    /// Whether no manifolds and no active sensor overlaps are held.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.pairs.is_empty()
+        self.entries.is_empty() && self.sensors.is_empty()
     }
 
-    /// Pairs that touched in the last step.
+    /// Number of sub-shape manifolds that touched in the last step.
+    #[must_use]
     pub fn touching(&self) -> usize {
-        self.pairs.iter().filter(|pair| pair.touching).count()
+        self.entries.iter().filter(|e| e.touching).count()
     }
 
-    /// All retained pairs in identity order.
-    pub fn pairs(&self) -> &[ContactPair] {
-        &self.pairs
+    /// All retained sub-shape manifolds in canonical key order.
+    #[must_use]
+    pub fn entries(&self) -> &[ContactEntry] {
+        &self.entries
     }
 
-    /// The stable identities of each touching pair, in the fixed order.
-    pub fn touching_pairs(&self) -> impl Iterator<Item = (StableId, StableId)> + '_ {
-        self.pairs
-            .iter()
-            .filter(|pair| pair.touching)
-            .map(|pair| (pair.a, pair.b))
+    /// Alias for [`Self::entries`], retained for existing callers.
+    #[must_use]
+    pub fn pairs(&self) -> &[ContactEntry] {
+        &self.entries
+    }
+
+    /// Active sensor overlaps in canonical `(a, b)` order.
+    #[must_use]
+    pub fn sensors(&self) -> &[SensorOverlap] {
+        &self.sensors
     }
 }
 
 impl StateEncode for Contacts {
     fn encode(&self, digest: &mut Digest<'_>) {
-        u64::try_from(self.pairs.len())
-            .expect("pair count fits")
+        u64::try_from(self.entries.len())
+            .expect("entry count fits")
             .encode(digest);
-        for pair in &self.pairs {
-            pair.a.0.encode(digest);
-            pair.b.0.encode(digest);
-            pair.touching.encode(digest);
-            pair.count.encode(digest);
-            for point in pair.kept() {
+        for entry in &self.entries {
+            entry.key.a.0.encode(digest);
+            match entry.key.target {
+                ContactTarget::BodyPart { b, part_a, part_b } => {
+                    0_u8.encode(digest);
+                    b.0.encode(digest);
+                    part_a.encode(digest);
+                    part_b.encode(digest);
+                }
+                ContactTarget::LevelPrimitive {
+                    piece,
+                    part,
+                    primitive,
+                } => {
+                    1_u8.encode(digest);
+                    piece.encode(digest);
+                    part.encode(digest);
+                    primitive.encode(digest);
+                }
+            }
+            entry.touching.encode(digest);
+            entry.solved_impulse.encode(digest);
+            entry.count.encode(digest);
+            for point in entry.kept() {
                 point.feature.encode(digest);
                 point.normal_impulse.encode(digest);
                 point.tangent_impulse[0].encode(digest);
                 point.tangent_impulse[1].encode(digest);
             }
+        }
+        u64::try_from(self.sensors.len())
+            .expect("sensor count fits")
+            .encode(digest);
+        for sensor in &self.sensors {
+            sensor.a.0.encode(digest);
+            sensor.b.0.encode(digest);
         }
     }
 }
@@ -120,16 +298,42 @@ impl StateEncode for Contacts {
 impl StateDecode for Contacts {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
         let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
-        let mut pairs = Vec::with_capacity(count.min(1024));
-        let mut previous: Option<(StableId, StableId)> = None;
+        let mut entries = Vec::with_capacity(count.min(1024));
+        let mut prev_key: Option<ContactKey> = None;
         for _ in 0..count {
             let a = StableId(u128::decode(reader)?);
-            let b = StableId(u128::decode(reader)?);
-            if a >= b || previous.is_some_and(|prior| prior >= (a, b)) {
+            let target = match u8::decode(reader)? {
+                0 => {
+                    let b = StableId(u128::decode(reader)?);
+                    if a >= b {
+                        return Err(StateDecodeError::Invalid);
+                    }
+                    let part_a = u32::decode(reader)?;
+                    let part_b = u32::decode(reader)?;
+                    ContactTarget::BodyPart { b, part_a, part_b }
+                }
+                1 => {
+                    let piece = u64::decode(reader)?;
+                    let part = u32::decode(reader)?;
+                    let primitive = u32::decode(reader)?;
+                    ContactTarget::LevelPrimitive {
+                        piece,
+                        part,
+                        primitive,
+                    }
+                }
+                _ => return Err(StateDecodeError::Invalid),
+            };
+            let key = ContactKey { a, target };
+            if prev_key.is_some_and(|prior| prior >= key) {
                 return Err(StateDecodeError::Invalid);
             }
-            previous = Some((a, b));
+            prev_key = Some(key);
             let touching = bool::decode(reader)?;
+            let solved_impulse = N::decode(reader)?;
+            if !solved_impulse.is_finite() || solved_impulse < N::ZERO {
+                return Err(StateDecodeError::Invalid);
+            }
             let point_count = u8::decode(reader)?;
             if point_count > 4 {
                 return Err(StateDecodeError::Invalid);
@@ -153,14 +357,32 @@ impl StateDecode for Contacts {
                     tangent_impulse: [t0, t1],
                 };
             }
-            pairs.push(ContactPair {
-                a,
-                b,
+            entries.push(ContactEntry {
+                key,
                 touching,
+                solved_impulse,
                 count: point_count,
                 points,
             });
         }
-        Ok(Self { pairs })
+
+        let sensor_count =
+            usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
+        let mut sensors = Vec::with_capacity(sensor_count.min(1024));
+        let mut prev_sensor: Option<SensorOverlap> = None;
+        for _ in 0..sensor_count {
+            let a = StableId(u128::decode(reader)?);
+            let b = StableId(u128::decode(reader)?);
+            if a >= b {
+                return Err(StateDecodeError::Invalid);
+            }
+            let overlap = SensorOverlap { a, b };
+            if prev_sensor.is_some_and(|prior| prior >= overlap) {
+                return Err(StateDecodeError::Invalid);
+            }
+            prev_sensor = Some(overlap);
+            sensors.push(overlap);
+        }
+        Ok(Self { entries, sensors })
     }
 }

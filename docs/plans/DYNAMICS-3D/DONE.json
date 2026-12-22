@@ -264,7 +264,7 @@
     {
       "id": "WP4",
       "name": "Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Box2D 3's soft-step contacts and Jolt's 3D manifolds: up to four feature-identified contact points across spheres, capsules, cuboids, triangles and terrain, analytic velocity and impulse agreement on head-on impacts, steady awake rest and slope friction without early sleep, pair-aggregated contact and sensor events across part and triangle seams, and bit-equal results across Mac, Chrome and the iPhone simulator.",
       "items": [
         {
@@ -283,8 +283,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "crates/thrum-sim3d/tests/manifold.rs and examples/sim3d-run (additive local-frame 3D contact_manifold in thrum-sim3d for Sphere/Capsule/Cuboid pairs and Triangle; 4-corner flat cuboid with stable feature IDs across 0.01 shift + 0.01 rad yaw, 2-point tilted edge and parallel capsule, 1-point witnesses within T=1/64, symmetric argument-swap normal negation and feature correspondence, separated empty and QueryError refusals verified at origin and corner; existing sim3d-run tests unchanged and passing)",
           "verdict": "",
           "review": ""
         },
@@ -304,8 +304,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "crates/thrum-dynamics3d/tests/contacts.rs (analytic head-on impacts at e=0/0.5/1 for sphere/capsule/cuboid within 2% and momentum within 0.1%; 4 m sphere drops at e=0/0.5/1; 600-tick awake rest on FixedLevel box, two-triangle mesh and heightfield; 3-4-5 slope hold at mu=0.9 and slide across box and diagonal mesh seam at mu=0.25; rolling sphere and crosswise capsule; 8x8 bowled heightfield; kinematic cuboid pushing dynamic cuboid/sphere/capsule)",
           "verdict": "",
           "review": ""
         },
@@ -326,8 +326,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "crates/thrum-dynamics3d/tests/sensors_and_events.rs (exact-overlap static/kinematic sensors ignoring 0.01 m speculative margin with bit-equal crossing dynamic bodies and compound-on-compound single Begin/End; canonical partner-grouped contact events with directional-impulse dominant entry selection across head-on impacts, mesh/heightfield/inter-piece rolling seams, split mesh-diagonal and compound landings, separate-piece vs single-mesh and L-compound floor-into-wall strikes; order independence, 8-tick rewind, mid-contact+sensor fresh BodyStep decode restore, and atomic material/threshold/capacity refusals)",
           "verdict": "",
           "review": ""
         },
@@ -355,8 +355,8 @@
             ".cargo/",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/profile-check.json and .orchestrate/evidence/DYNAMICS-3D/WP4/conformance-mac-metal.json (12/12 profile rows pass for thrum-sim3d and thrum-dynamics3d; Mac release and debug match all 36 manifold vectors sha256 14d8e883... and 601 WP4 world+event digest rows sha256 1e198a2e... with all 8 positive witness counts including box/capsule/slope/terrain contacts, sensor begin/end, pressed events and changed rewinds; mutated vector, world digest and event digest controls fail)",
           "verdict": "",
           "review": ""
         },
@@ -381,8 +381,8 @@
             ".cargo/",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/conformance-chrome-webgpu.json (HeadlessChrome 159 Wasm matches all 36 manifold vectors sha256 14d8e883... and 601 WP4 world+event digest rows sha256 1e198a2e... bit-for-bit, including all 8 positive witness counts, 8-tick rewind and mid-contact fresh-instance restore)",
           "verdict": "",
           "review": ""
         },
@@ -407,8 +407,8 @@
             ".cargo/",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/conformance-ios-sim.json (iPhone simulator matches all 36 manifold vectors sha256 14d8e883... and 601 WP4 world+event digest rows sha256 1e198a2e... bit-for-bit, including all 8 positive witness counts, 8-tick rewind and mid-contact fresh-instance restore; function only)",
           "verdict": "",
           "review": ""
         },
@@ -431,8 +431,8 @@
             ".cargo/",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/costs-mac-metal.json and .orchestrate/evidence/DYNAMICS-3D/WP4/costs-chrome-webgpu.json (warmed step-loop active-contact costs at 4 sub-steps for 100 / 1,000 awake mixed bodies on FixedLevel box+slope+heightfield with sensors: Mac 0.451 / 7.749 ms/tick at load 22.5, Chrome Wasm 0.700 / 10.303 ms/tick at load 64.2-69.2, with awake, candidate_pairs, manifold_tests, active_constraints, solved_points and events_emitted recorded)",
           "verdict": "",
           "review": ""
         }

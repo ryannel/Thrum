@@ -1,12 +1,13 @@
 //! The 3D step: a soft-constraint solver with sub-steps in the portable rules profile.
 //!
 //! Each tick rebuilds `SIM-3D`'s derived `ColliderIndex` with every body's exact placed
-//! part shapes, finds candidate pairs from it using motion- and margin-widened query boxes
-//! clipped to the query domain, and solves them serially in one fixed order, by the two
-//! bodies' stable identities. Each sub-step advances velocities with damping, warm-starts
-//! from the impulses each contact point held last time, solves each contact once as a soft
-//! constraint, advances positions and turns, and relaxes. Bounce is applied at the end of
-//! the tick.
+//! part shapes, finds candidate body-body pairs and `FixedLevel` primitives, builds
+//! feature-keyed four-point manifolds via `thrum-sim3d::contact_manifold`, solves active
+//! constraints serially in canonical identity order, evaluates exact-overlap sensors
+//! without adding solver constraints, and emits partner-grouped contact and sensor events.
+
+mod events;
+
 use std::fmt;
 
 use thrum_core::{
@@ -14,13 +15,15 @@ use thrum_core::{
     profile::{Number as N, StateEncode},
 };
 use thrum_sim3d::{
-    Collider, ColliderIndex, DOMAIN_BOUND, Neighbor, PartSlot, PlacedPart, Shape, Vector3, distance,
+    Collider, ColliderIndex, ContactManifold, DOMAIN_BOUND, FixedLevel, FixedPrimitive, Neighbor,
+    PartSlot, PlacedPart, Shape, Vector3, contact_manifold, overlap,
 };
 
+use self::events::{TouchingEntry, build_contact_entry, emit_partner_events};
 use crate::{
-    Body, BodyKind, BodyShape, Inertia, Turn,
+    Body, BodyKind, Inertia, Turn,
     body::{apply_inverse_inertia, vec_is_finite},
-    contacts::{ContactPair, ContactPoint, Contacts},
+    contacts::{ContactEntry, ContactEvent, ContactKey, ContactPoint, Contacts, SensorOverlap},
 };
 
 /// Overlap a resting contact is allowed.
@@ -35,6 +38,8 @@ const DAMPING_RATIO: N = N::literal(20.0);
 const PUSH_OUT: N = N::literal(3.0);
 /// Below this speed of approach a pair does not bounce.
 const RESTITUTION_THRESHOLD: N = N::ONE;
+/// Sentinel primitive ID for a `FixedPrimitive::Box`.
+const BOX_PRIMITIVE_ID: u32 = u32::MAX;
 
 /// Settings for one physics tick.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,10 +50,14 @@ pub struct Settings {
     pub substeps: u32,
     /// World gravity in metres per second squared.
     pub gravity: Vector3,
+    /// Minimum summed normal impulse (N·s) required to emit a `Pressed` event.
+    pub report_threshold: N,
     /// Declared maximum number of bodies admitted by a step.
     pub max_bodies: u32,
-    /// Declared maximum number of active contact pairs admitted by a step.
+    /// Declared maximum number of active contact constraints admitted by a step.
     pub max_contact_pairs: u32,
+    /// Declared maximum number of contact/sensor events emitted in one step.
+    pub max_events: u32,
 }
 
 impl Default for Settings {
@@ -57,10 +66,28 @@ impl Default for Settings {
             tick: N::ONE / N::from_i32(60),
             substeps: 4,
             gravity: Vector3::new(N::ZERO, N::literal(-9.81), N::ZERO),
+            report_threshold: N::literal(1.0e30),
             max_bodies: u32::MAX,
             max_contact_pairs: u32::MAX,
+            max_events: u32::MAX,
         }
     }
+}
+
+/// Fixed-level collision geometry and surface material supplied to [`BodyStep::step_with_level`].
+#[derive(Clone, Copy)]
+pub struct LevelInput<'a> {
+    /// Immutable `SIM-3D` fixed level.
+    pub level: &'a FixedLevel,
+    /// Collision layer bitmask to visit.
+    pub layers: u64,
+    /// Surface friction coefficient (finite and non-negative).
+    pub friction: N,
+    /// Surface restitution coefficient (finite and in `[0, 1]`).
+    pub restitution: N,
+    /// Optional authoritative `u64` piece identities, one per `level.pieces()` entry.
+    /// Defaults to zero-based ordinals (`0, 1, 2, ...`) when `None`.
+    pub piece_ids: Option<&'a [u64]>,
 }
 
 /// One body paired with its stable identity.
@@ -77,9 +104,9 @@ pub struct BodyEntry {
 pub enum StepError {
     /// Two bodies share a stable identity.
     Duplicate(StableId),
-    /// A body is not finite, has an invalid pose, or has a placed part outside the index's domain.
+    /// A body is not finite, has an invalid pose/material, or has a placed part outside the domain.
     Body(StableId),
-    /// The tick, sub-steps or gravity is invalid.
+    /// The tick, sub-steps, gravity, report threshold or level material is invalid.
     Settings,
     /// The body count exceeds the declared `Settings::max_bodies` capacity.
     BodyCapacity {
@@ -88,15 +115,20 @@ pub enum StepError {
         /// Declared maximum allowed.
         limit: u32,
     },
-    /// Active contact pairs exceed the declared `Settings::max_contact_pairs` capacity.
+    /// Active contact constraints exceed the declared `Settings::max_contact_pairs` capacity.
     ContactPairCapacity {
-        /// Active pairs discovered in the step.
+        /// Active contact constraints discovered in the step.
         count: u32,
         /// Declared maximum allowed.
         limit: u32,
     },
-    /// Two overlapping bodies have shapes whose 3D contact manifold is not yet supported.
-    UnsupportedPair(StableId, StableId),
+    /// Emitted events exceed the declared `Settings::max_events` capacity.
+    EventCapacity {
+        /// Events generated by the step.
+        count: u32,
+        /// Declared maximum allowed.
+        limit: u32,
+    },
 }
 
 impl fmt::Display for StepError {
@@ -114,8 +146,8 @@ impl fmt::Display for StepError {
                     "contact pair count {count} exceeds capacity limit {limit}"
                 )
             }
-            Self::UnsupportedPair(a, b) => {
-                write!(f, "unsupported contact pair ({}, {})", a.0, b.0)
+            Self::EventCapacity { count, limit } => {
+                write!(f, "event count {count} exceeds capacity limit {limit}")
             }
         }
     }
@@ -130,10 +162,16 @@ pub struct StepStats {
     pub awake: usize,
     /// Exact placed part shapes registered in the tick-start `ColliderIndex`.
     pub indexed_parts: usize,
-    /// Candidate pairs tested in narrow phase.
+    /// Candidate pairs tested (body-body plus body-level primitives).
     pub pairs: usize,
+    /// Narrow-phase `contact_manifold` calls performed.
+    pub manifold_tests: usize,
+    /// Active contact constraints solved.
+    pub active_constraints: usize,
     /// Contact points the solver solved.
     pub solved: usize,
+    /// Partner-level contact and sensor events emitted.
+    pub events: usize,
     /// The deepest overlap of any solved contact at the end of the step, in metres.
     pub deepest: N,
 }
@@ -162,27 +200,34 @@ impl Soft {
 /// A body's solver state for one tick, held by rank in identity order.
 #[derive(Clone, Copy, Debug)]
 struct Motion {
-    /// Linear velocity of the centre of mass.
     linear: Vector3,
-    /// Angular velocity in world axes.
     angular: Vector3,
-    /// Centre of mass displacement accumulated over the tick's sub-steps.
     moved: Vector3,
-    /// Current orientation of the body during sub-steps.
     turn: Turn,
-    /// Orientation at the start of the tick.
     start_turn: Turn,
     inverse_mass: N,
     local_inverse_inertia: Inertia,
 }
 
+impl Motion {
+    fn static_sentinel() -> Self {
+        Self {
+            linear: Vector3::ZERO,
+            angular: Vector3::ZERO,
+            moved: Vector3::ZERO,
+            turn: Turn::IDENTITY,
+            start_turn: Turn::IDENTITY,
+            inverse_mass: N::ZERO,
+            local_inverse_inertia: Inertia::default(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 struct Point {
-    /// Contact offset from body A's centre of mass in body A's local axes at tick start.
+    position: Vector3,
     local_anchor_a: Vector3,
-    /// Contact offset from body B's centre of mass in body B's local axes at tick start.
     local_anchor_b: Vector3,
-    /// Contact offset in world axes at tick start (for effective mass and impulse arms).
     anchor_a: Vector3,
     anchor_b: Vector3,
     base_separation: N,
@@ -198,8 +243,22 @@ struct Point {
     feature: u32,
 }
 
+#[derive(Clone, Copy)]
+struct ConstraintInput {
+    key: ContactKey,
+    ranks: (usize, usize),
+    centres: (Vector3, Vector3),
+    falls: (Vector3, Vector3),
+    manifold: ContactManifold,
+    friction: N,
+    restitution: N,
+    soft: Soft,
+    h: N,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Constraint {
+    key: ContactKey,
     a: usize,
     b: usize,
     normal: Vector3,
@@ -211,10 +270,13 @@ struct Constraint {
     points: [Point; 4],
 }
 
-/// Reusable work for [`BodyStep::step`]. Holds nothing a later tick depends on.
+/// Reusable work for [`BodyStep::step`] and [`BodyStep::step_with_level`].
+/// Holds nothing a later tick depends on.
 pub struct BodyStep {
     order: Vec<usize>,
     placed_scratch: Vec<PlacedPart>,
+    placed_sensor_a: Vec<PlacedPart>,
+    placed_sensor_b: Vec<PlacedPart>,
     colliders: Vec<Collider>,
     slots: Vec<PartSlot>,
     slot_ranks: Vec<usize>,
@@ -227,9 +289,14 @@ pub struct BodyStep {
     index: ColliderIndex,
     neighbors: Vec<Neighbor>,
     candidates: Vec<(usize, usize)>,
+    sensor_candidates: Vec<(usize, usize)>,
+    visited_prims: Vec<(u64, u32, Shape, bool)>,
     constraints: Vec<Constraint>,
     motions: Vec<Motion>,
-    pairs: Vec<ContactPair>,
+    next_entries: Vec<ContactEntry>,
+    next_sensors: Vec<SensorOverlap>,
+    touching_scratch: Vec<TouchingEntry>,
+    pending_events: Vec<ContactEvent>,
     stats: StepStats,
 }
 
@@ -347,27 +414,39 @@ fn shape_aabb(shape: Shape) -> (Vector3, Vector3) {
     }
 }
 
-fn clipped_query_box(shape: Shape, widen: N) -> Shape {
+fn clipped_aabb(shape: Shape, widen: N) -> (Vector3, Vector3) {
     let (min, max) = shape_aabb(shape);
     let bound = N::from_i32(DOMAIN_BOUND);
     let neg_bound = -bound;
-    let lo_x = (min.x - widen).clamp(neg_bound, bound);
-    let lo_y = (min.y - widen).clamp(neg_bound, bound);
-    let lo_z = (min.z - widen).clamp(neg_bound, bound);
-    let hi_x = (max.x + widen).clamp(neg_bound, bound);
-    let hi_y = (max.y + widen).clamp(neg_bound, bound);
-    let hi_z = (max.z + widen).clamp(neg_bound, bound);
+    (
+        Vector3::new(
+            (min.x - widen).clamp(neg_bound, bound),
+            (min.y - widen).clamp(neg_bound, bound),
+            (min.z - widen).clamp(neg_bound, bound),
+        ),
+        Vector3::new(
+            (max.x + widen).clamp(neg_bound, bound),
+            (max.y + widen).clamp(neg_bound, bound),
+            (max.z + widen).clamp(neg_bound, bound),
+        ),
+    )
+}
+
+fn clipped_query_box(shape: Shape, widen: N) -> Shape {
+    let (lo, hi) = clipped_aabb(shape, widen);
+    let bound = N::from_i32(DOMAIN_BOUND);
+    let neg_bound = -bound;
     let half = N::ONE / N::from_i32(2);
-    let cx = (lo_x + hi_x) * half;
-    let cy = (lo_y + hi_y) * half;
-    let cz = (lo_z + hi_z) * half;
-    let hx = ((hi_x - lo_x) * half)
+    let cx = (lo.x + hi.x) * half;
+    let cy = (lo.y + hi.y) * half;
+    let cz = (lo.z + hi.z) * half;
+    let hx = ((hi.x - lo.x) * half)
         .min((bound - cx).max(N::ZERO))
         .min((cx - neg_bound).max(N::ZERO));
-    let hy = ((hi_y - lo_y) * half)
+    let hy = ((hi.y - lo.y) * half)
         .min((bound - cy).max(N::ZERO))
         .min((cy - neg_bound).max(N::ZERO));
-    let hz = ((hi_z - lo_z) * half)
+    let hz = ((hi.z - lo.z) * half)
         .min((bound - cz).max(N::ZERO))
         .min((cz - neg_bound).max(N::ZERO));
     Shape::Cuboid {
@@ -380,38 +459,68 @@ fn clipped_query_box(shape: Shape, widen: N) -> Shape {
     }
 }
 
-struct SphereManifold {
-    normal: Vector3,
-    point: Vector3,
-    separation: N,
-    feature: u32,
-}
-
-fn collide_spheres(a: &Body, b: &Body, margin: N) -> Option<SphereManifold> {
-    let (BodyShape::Sphere { radius: ra }, BodyShape::Sphere { radius: rb }) =
-        (a.shape(), b.shape())
+/// Clamp internal triangle-seam edge normals on heightfield cells and coplanar mesh pieces
+/// so sliding or rolling bodies cross triangle seams without a spurious kick.
+fn clamp_internal_triangle_normal(
+    manifold: &mut ContactManifold,
+    piece_id: u64,
+    prim_id: u32,
+    shape: Shape,
+    is_terrain: bool,
+    visited: &[(u64, u32, Shape, bool)],
+) {
+    let Shape::Triangle {
+        corners: [t0, t1, t2],
+    } = shape
     else {
-        return None;
+        return;
     };
-    let delta = b.position - a.position;
-    let dist = delta.length();
-    let separation = dist - (*ra + *rb);
-    if separation > margin {
-        return None;
+    let Some(tri_n) = vec_unit((t1 - t0).cross(t2 - t0)) else {
+        return;
+    };
+    if is_terrain {
+        let up_n = if tri_n.y >= N::ZERO { tri_n } else { -tri_n };
+        let into_n = -up_n;
+        let cos_angle = manifold.normal.dot(into_n);
+        if cos_angle > N::literal(0.5) && cos_angle < N::literal(0.9999) {
+            manifold.normal = into_n;
+            for pt in &mut manifold.points[..usize::from(manifold.count)] {
+                pt.separation = pt.separation * cos_angle;
+            }
+        }
+        return;
     }
-    let normal = if dist > N::ZERO {
-        delta / dist
+
+    let into_n = if manifold.normal.dot(tri_n) >= N::ZERO {
+        tri_n
     } else {
-        Vector3::AXES[0]
+        -tri_n
     };
-    let half = N::ONE / N::from_i32(2);
-    let point = a.position + normal * (*ra + separation * half);
-    Some(SphereManifold {
-        normal,
-        point,
-        separation,
-        feature: 0,
-    })
+    let cos_angle = manifold.normal.dot(into_n);
+    if cos_angle <= N::literal(0.5) || cos_angle >= N::literal(0.9999) {
+        return;
+    }
+    let has_coplanar_neighbor = visited
+        .iter()
+        .any(|&(other_piece, other_prim, other_shape, _)| {
+            if other_piece != piece_id || other_prim == prim_id {
+                return false;
+            }
+            let Shape::Triangle {
+                corners: [o0, o1, o2],
+            } = other_shape
+            else {
+                return false;
+            };
+            vec_unit((o1 - o0).cross(o2 - o0))
+                .is_some_and(|on| on.dot(into_n).abs() > N::literal(0.999))
+        });
+    if has_coplanar_neighbor {
+        manifold.normal = into_n;
+        for pt in &mut manifold.points[..usize::from(manifold.count)] {
+            pt.separation = pt.separation * cos_angle;
+        }
+    }
 }
 
 impl BodyStep {
@@ -420,6 +529,8 @@ impl BodyStep {
         Self {
             order: Vec::new(),
             placed_scratch: Vec::new(),
+            placed_sensor_a: Vec::new(),
+            placed_sensor_b: Vec::new(),
             colliders: Vec::new(),
             slots: Vec::new(),
             slot_ranks: Vec::new(),
@@ -432,9 +543,14 @@ impl BodyStep {
             index: ColliderIndex::default(),
             neighbors: Vec::new(),
             candidates: Vec::new(),
+            sensor_candidates: Vec::new(),
+            visited_prims: Vec::new(),
             constraints: Vec::new(),
             motions: Vec::new(),
-            pairs: Vec::new(),
+            next_entries: Vec::new(),
+            next_sensors: Vec::new(),
+            touching_scratch: Vec::new(),
+            pending_events: Vec::new(),
             stats: StepStats::default(),
         }
     }
@@ -538,79 +654,65 @@ impl BodyStep {
         Ok(())
     }
 
-    /// Advance every body one tick and keep each pair's contact in `contacts`.
-    ///
-    /// Bodies may come in any order: the step orders them by stable identity, so the
-    /// result for each body does not depend on it. Forces and torques are cleared.
-    /// A world with no body and no contact does no work.
+    /// Advance every body one tick with no `FixedLevel` and discarding events.
     ///
     /// # Errors
-    /// Invalid settings, capacity overflow, a repeated identity, a body that is not finite
-    /// or has a placed part outside the index's domain, or an overlapping non-sphere pair.
-    /// Nothing is changed on refusal.
-    ///
-    /// # Panics
-    /// More than `u32::MAX` bodies or placed parts.
+    /// Same as [`Self::step_with_level`]. Nothing is changed on refusal.
     pub fn step(
         &mut self,
         settings: &Settings,
         bodies: &mut [BodyEntry],
         contacts: &mut Contacts,
     ) -> Result<(), StepError> {
-        let valid = settings.tick.is_finite()
-            && settings.tick > N::ZERO
-            && settings.substeps > 0
-            && settings.substeps <= 64
-            && vec_is_finite(settings.gravity);
-        if !valid {
-            return Err(StepError::Settings);
-        }
-        let body_count = u32::try_from(bodies.len()).expect("body count fits u32");
-        if body_count > settings.max_bodies {
-            return Err(StepError::BodyCapacity {
-                count: body_count,
-                limit: settings.max_bodies,
-            });
-        }
-        if bodies.is_empty() && contacts.pairs.is_empty() {
+        let mut ignored_events = Vec::new();
+        self.step_with_level(0, settings, bodies, None, contacts, &mut ignored_events)
+    }
+
+    /// Advance every body one tick against optional `FixedLevel` geometry, update `contacts`,
+    /// and append partner-grouped contact and sensor events to `events`.
+    ///
+    /// # Errors
+    /// Invalid settings or level material, capacity overflow, a duplicate identity, or an
+    /// invalid/out-of-domain body. Nothing is changed on refusal.
+    ///
+    /// # Panics
+    /// More than `u32::MAX` bodies or placed parts.
+    pub fn step_with_level(
+        &mut self,
+        tick: u64,
+        settings: &Settings,
+        bodies: &mut [BodyEntry],
+        level: Option<LevelInput<'_>>,
+        contacts: &mut Contacts,
+        events: &mut Vec<ContactEvent>,
+    ) -> Result<(), StepError> {
+        self.validate_inputs(settings, bodies, level)?;
+        if bodies.is_empty() && contacts.is_empty() {
             self.stats = StepStats::default();
             return Ok(());
         }
-        self.order.clear();
-        self.order.extend(0..bodies.len());
-        self.order.sort_unstable_by_key(|&index| bodies[index].id);
-        for pair in self.order.windows(2) {
-            if bodies[pair[0]].id == bodies[pair[1]].id {
-                return Err(StepError::Duplicate(bodies[pair[0]].id));
-            }
-        }
-        for &index in &self.order {
-            if !bodies[index].body.is_valid() {
-                return Err(StepError::Body(bodies[index].id));
-            }
-        }
 
         self.build_exact_index(bodies)?;
+        let max_travel = self.compute_margins(settings, bodies);
+        self.find_pairs(bodies, max_travel)?;
+        self.prepare(settings, bodies, level, contacts)?;
+        self.solve(settings, bodies);
+        self.evaluate_sensors(bodies)?;
+        self.collect_retained_and_events(tick, settings, contacts);
 
-        let dt = settings.tick;
-        self.margins.clear();
-        let mut max_travel = N::ZERO;
-        for &index in &self.order {
-            let body = &bodies[index].body;
-            let reach = body.shape().max_reach_from(body.local_centre());
-            let travel = if body.kind() == BodyKind::Static {
-                N::ZERO
-            } else {
-                (body.linear.length() + body.angular.length() * reach) * dt
-            };
-            max_travel = max_travel.max(travel);
-            self.margins.push(travel);
+        let event_count = u32::try_from(self.pending_events.len()).expect("events fit u32");
+        if event_count > settings.max_events {
+            return Err(StepError::EventCapacity {
+                count: event_count,
+                limit: settings.max_events,
+            });
         }
 
-        self.find_pairs(bodies, max_travel)?;
-        self.prepare(settings, bodies, contacts)?;
-        self.solve(settings, bodies);
-        self.retain(bodies, contacts);
+        // Commit all mutations atomically now that every refusal check has passed.
+        std::mem::swap(&mut contacts.entries, &mut self.next_entries);
+        std::mem::swap(&mut contacts.sensors, &mut self.next_sensors);
+        events.extend_from_slice(&self.pending_events);
+        self.stats.events = self.pending_events.len();
 
         let mut awake = 0;
         for (rank, &index) in self.order.iter().enumerate() {
@@ -631,11 +733,83 @@ impl BodyStep {
         }
         self.stats.awake = awake;
         self.stats.indexed_parts = self.slots.len();
+        self.stats.active_constraints = self.constraints.len();
         Ok(())
+    }
+
+    fn validate_inputs(
+        &mut self,
+        settings: &Settings,
+        bodies: &[BodyEntry],
+        level: Option<LevelInput<'_>>,
+    ) -> Result<(), StepError> {
+        let valid = settings.tick.is_finite()
+            && settings.tick > N::ZERO
+            && settings.substeps > 0
+            && settings.substeps <= 64
+            && vec_is_finite(settings.gravity)
+            && settings.report_threshold.is_finite()
+            && settings.report_threshold >= N::ZERO;
+        if !valid {
+            return Err(StepError::Settings);
+        }
+        if let Some(lv) = level {
+            let lv_valid = lv.friction.is_finite()
+                && lv.friction >= N::ZERO
+                && lv.restitution.is_finite()
+                && lv.restitution >= N::ZERO
+                && lv.restitution <= N::ONE
+                && lv
+                    .piece_ids
+                    .is_none_or(|ids| ids.len() == lv.level.pieces().len());
+            if !lv_valid {
+                return Err(StepError::Settings);
+            }
+        }
+        let body_count = u32::try_from(bodies.len()).expect("body count fits u32");
+        if body_count > settings.max_bodies {
+            return Err(StepError::BodyCapacity {
+                count: body_count,
+                limit: settings.max_bodies,
+            });
+        }
+        self.order.clear();
+        self.order.extend(0..bodies.len());
+        self.order.sort_unstable_by_key(|&index| bodies[index].id);
+        for pair in self.order.windows(2) {
+            if bodies[pair[0]].id == bodies[pair[1]].id {
+                return Err(StepError::Duplicate(bodies[pair[0]].id));
+            }
+        }
+        for &index in &self.order {
+            if !bodies[index].body.is_valid() {
+                return Err(StepError::Body(bodies[index].id));
+            }
+        }
+        Ok(())
+    }
+
+    fn compute_margins(&mut self, settings: &Settings, bodies: &[BodyEntry]) -> N {
+        let dt = settings.tick;
+        self.margins.clear();
+        let mut max_travel = N::ZERO;
+        for &index in &self.order {
+            let body = &bodies[index].body;
+            let reach = body.shape().max_reach_from(body.local_centre());
+            let travel = if body.kind() == BodyKind::Static {
+                N::ZERO
+            } else {
+                (body.linear.length() + body.angular.length() * reach) * dt
+            };
+            max_travel = max_travel.max(travel);
+            self.margins.push(travel);
+        }
+        max_travel
     }
 
     fn find_pairs(&mut self, bodies: &[BodyEntry], max_travel: N) -> Result<(), StepError> {
         self.candidates.clear();
+        self.sensor_candidates.clear();
         for rank in 0..self.order.len() {
             let body = &bodies[self.order[rank]].body;
             if body.kind() == BodyKind::Static {
@@ -653,41 +827,34 @@ impl BodyStep {
                     if other_rank == rank {
                         continue;
                     }
-                    let other_kind = bodies[self.order[other_rank]].body.kind();
-                    let dynamic =
-                        body.kind() == BodyKind::Dynamic || other_kind == BodyKind::Dynamic;
+                    let other_body = &bodies[self.order[other_rank]].body;
+                    let other_kind = other_body.kind();
                     let once = other_kind == BodyKind::Static || other_rank > rank;
-                    if dynamic && once {
-                        self.candidates
-                            .push((rank.min(other_rank), rank.max(other_rank)));
+                    if !once {
+                        continue;
+                    }
+                    let pair = (rank.min(other_rank), rank.max(other_rank));
+                    if body.sensor || other_body.sensor {
+                        // Sensors test against non-static bodies (since rank is non-static, at least one is non-static).
+                        self.sensor_candidates.push(pair);
+                    } else if body.kind() == BodyKind::Dynamic || other_kind == BodyKind::Dynamic {
+                        self.candidates.push(pair);
                     }
                 }
             }
         }
         self.candidates.sort_unstable();
         self.candidates.dedup();
+        self.sensor_candidates.sort_unstable();
+        self.sensor_candidates.dedup();
         Ok(())
-    }
-
-    fn parts_within_margin(&self, rank_a: usize, rank_b: usize, margin: N) -> bool {
-        let (sa, ea) = self.body_part_ranges[rank_a];
-        let (sb, eb) = self.body_part_ranges[rank_b];
-        for collider_a in &self.colliders[sa..ea] {
-            for collider_b in &self.colliders[sb..eb] {
-                if let Ok(gap) = distance(collider_a.shape, collider_b.shape)
-                    && gap <= margin
-                {
-                    return true;
-                }
-            }
-        }
-        false
     }
 
     fn prepare(
         &mut self,
         settings: &Settings,
         bodies: &[BodyEntry],
+        level: Option<LevelInput<'_>>,
         contacts: &Contacts,
     ) -> Result<(), StepError> {
         let substeps = N::from_i32(i32::try_from(settings.substeps).expect("bounded substeps"));
@@ -710,6 +877,9 @@ impl BodyStep {
                 local_inverse_inertia: body.local_inverse_inertia(),
             });
         }
+        // Sentinel static motion at `level_rank = self.order.len()` for FixedLevel contacts.
+        let level_rank = self.order.len();
+        self.motions.push(Motion::static_sentinel());
 
         self.constraints.clear();
         self.stats = StepStats {
@@ -717,64 +887,237 @@ impl BodyStep {
             indexed_parts: self.slots.len(),
             ..StepStats::default()
         };
-        let mut cursor = 0;
-        for &(rank_a, rank_b) in &self.candidates {
+
+        // 1. Body-body part-part manifolds.
+        for candidate_idx in 0..self.candidates.len() {
+            let (rank_a, rank_b) = self.candidates[candidate_idx];
             let entry_a = &bodies[self.order[rank_a]];
             let entry_b = &bodies[self.order[rank_b]];
             let margin = SPECULATIVE + self.margins[rank_a] + self.margins[rank_b];
-            let both_spheres = matches!(
-                (entry_a.body.shape(), entry_b.body.shape()),
-                (BodyShape::Sphere { .. }, BodyShape::Sphere { .. })
-            );
-            if !both_spheres {
-                if self.parts_within_margin(rank_a, rank_b, margin) {
-                    return Err(StepError::UnsupportedPair(entry_a.id, entry_b.id));
-                }
-                continue;
-            }
-            let Some(found) = collide_spheres(&entry_a.body, &entry_b.body, margin) else {
-                continue;
-            };
-            let next_count =
-                u32::try_from(self.constraints.len() + 1).expect("constraint count fits u32");
-            if next_count > settings.max_contact_pairs {
-                return Err(StepError::ContactPairCapacity {
-                    count: next_count,
-                    limit: settings.max_contact_pairs,
-                });
-            }
-            let key = (entry_a.id, entry_b.id);
-            while cursor < contacts.pairs.len()
-                && (contacts.pairs[cursor].a, contacts.pairs[cursor].b) < key
+            let (sa, ea) = self.body_part_ranges[rank_a];
+            let (sb, eb) = self.body_part_ranges[rank_b];
+            let friction = (entry_a.body.friction * entry_b.body.friction).sqrt();
+            let restitution = entry_a.body.restitution.max(entry_b.body.restitution);
+            let soft = if self.motions[rank_a].inverse_mass == N::ZERO
+                || self.motions[rank_b].inverse_mass == N::ZERO
             {
+                fixed_soft
+            } else {
+                moving_soft
+            };
+            let fall_a = if entry_a.body.kind() == BodyKind::Dynamic {
+                settings.gravity * entry_a.body.gravity_scale
+            } else {
+                Vector3::ZERO
+            };
+            let fall_b = if entry_b.body.kind() == BodyKind::Dynamic {
+                settings.gravity * entry_b.body.gravity_scale
+            } else {
+                Vector3::ZERO
+            };
+
+            for slot_a in sa..ea {
+                let shape_a = self.colliders[slot_a].shape;
+                let part_a = self.slots[slot_a].part_id;
+                for slot_b in sb..eb {
+                    let shape_b = self.colliders[slot_b].shape;
+                    let part_b = self.slots[slot_b].part_id;
+                    self.stats.manifold_tests += 1;
+                    let Ok(manifold) = contact_manifold(shape_a, shape_b, margin) else {
+                        continue;
+                    };
+                    if manifold.is_empty() {
+                        continue;
+                    }
+                    let key = ContactKey::body_part(entry_a.id, part_a, entry_b.id, part_b);
+                    self.push_constraint(ConstraintInput {
+                        key,
+                        ranks: (rank_a, rank_b),
+                        centres: (entry_a.body.centre(), entry_b.body.centre()),
+                        falls: (fall_a, fall_b),
+                        manifold,
+                        friction,
+                        restitution,
+                        soft,
+                        h,
+                    });
+                }
+            }
+        }
+
+        // 2. Body-FixedLevel part-primitive manifolds.
+        if let Some(lv) = level {
+            self.prepare_level_constraints(settings, bodies, lv, level_rank, fixed_soft, h);
+        }
+
+        // 3. Enforce capacity and sort constraints in canonical ContactKey order.
+        let constraint_count =
+            u32::try_from(self.constraints.len()).expect("constraint count fits u32");
+        if constraint_count > settings.max_contact_pairs {
+            return Err(StepError::ContactPairCapacity {
+                count: constraint_count,
+                limit: settings.max_contact_pairs,
+            });
+        }
+        self.constraints.sort_unstable_by_key(|c| c.key);
+
+        // 4. Match warm-start impulses from retained `Contacts`.
+        let mut cursor = 0;
+        for c in &mut self.constraints {
+            while cursor < contacts.entries.len() && contacts.entries[cursor].key < c.key {
                 cursor += 1;
             }
-            let kept: &[ContactPoint] = contacts
-                .pairs
-                .get(cursor)
-                .filter(|pair| (pair.a, pair.b) == key)
-                .map_or(&[], ContactPair::kept);
-
-            let motion_a = self.motions[rank_a];
-            let motion_b = self.motions[rank_b];
-            let normal = found.normal;
-            let tangents = orthonormal_tangents(normal);
-            let anchor_a = found.point - entry_a.body.centre();
-            let anchor_b = found.point - entry_b.body.centre();
-            let local_anchor_a = entry_a.body.turn.unrotate(anchor_a);
-            let local_anchor_b = entry_b.body.turn.unrotate(anchor_b);
-            let carried = kept.iter().find(|point| point.feature == found.feature);
-
-            let fall = |entry: &BodyEntry| {
-                if entry.body.kind() == BodyKind::Dynamic {
-                    settings.gravity * entry.body.gravity_scale
-                } else {
-                    Vector3::ZERO
+            if let Some(prev) = contacts.entries.get(cursor).filter(|e| e.key == c.key) {
+                let kept = prev.kept();
+                for pt in &mut c.points[..c.count] {
+                    if let Some(carried) = kept.iter().find(|k| k.feature == pt.feature) {
+                        pt.normal_impulse = carried.normal_impulse;
+                        pt.tangent_impulse = carried.tangent_impulse;
+                    }
                 }
-            };
-            let (fall_a, fall_b) = (fall(entry_a), fall(entry_b));
+            }
+        }
+        Ok(())
+    }
 
+    fn prepare_level_constraints(
+        &mut self,
+        settings: &Settings,
+        bodies: &[BodyEntry],
+        lv: LevelInput<'_>,
+        level_rank: usize,
+        fixed_soft: Soft,
+        h: N,
+    ) {
+        for rank in 0..self.order.len() {
+            let entry = &bodies[self.order[rank]];
+            if entry.body.kind() != BodyKind::Dynamic || entry.body.sensor {
+                continue;
+            }
+            let margin = SPECULATIVE + self.margins[rank];
+            let friction = (entry.body.friction * lv.friction).sqrt();
+            let restitution = entry.body.restitution.max(lv.restitution);
+            let fall_a = settings.gravity * entry.body.gravity_scale;
+            let (sa, ea) = self.body_part_ranges[rank];
+            for slot in sa..ea {
+                let part_shape = self.colliders[slot].shape;
+                let part_id = self.slots[slot].part_id;
+                let (min, max) = clipped_aabb(part_shape, margin);
+                self.visited_prims.clear();
+                lv.level
+                    .visit_primitives(min, max, lv.layers, |prim_id, prim| {
+                        let piece_id = lv
+                            .piece_ids
+                            .map_or(prim_id.piece as u64, |ids| ids[prim_id.piece]);
+                        match prim {
+                            FixedPrimitive::Box { center, half_edges } => {
+                                self.visited_prims.push((
+                                    piece_id,
+                                    BOX_PRIMITIVE_ID,
+                                    Shape::Cuboid { center, half_edges },
+                                    false,
+                                ));
+                            }
+                            FixedPrimitive::Triangle(corners) => {
+                                let id = u32::try_from(prim_id.triangle.unwrap_or(0))
+                                    .expect("tri id fits u32");
+                                self.visited_prims.push((
+                                    piece_id,
+                                    id,
+                                    Shape::Triangle { corners },
+                                    false,
+                                ));
+                            }
+                            FixedPrimitive::TerrainCell([c00, c01, c11, c10]) => {
+                                let base = u32::try_from(prim_id.triangle.unwrap_or(0))
+                                    .expect("cell id fits u32");
+                                self.visited_prims.push((
+                                    piece_id,
+                                    base,
+                                    Shape::Triangle {
+                                        corners: [c00, c01, c11],
+                                    },
+                                    true,
+                                ));
+                                self.visited_prims.push((
+                                    piece_id,
+                                    base + 1,
+                                    Shape::Triangle {
+                                        corners: [c00, c11, c10],
+                                    },
+                                    true,
+                                ));
+                            }
+                        }
+                    });
+                self.visited_prims
+                    .sort_unstable_by_key(|&(piece, prim, _, _)| (piece, prim));
+                self.visited_prims
+                    .dedup_by_key(|&mut (piece, prim, _, _)| (piece, prim));
+
+                for idx in 0..self.visited_prims.len() {
+                    let (piece_id, prim_id, prim_shape, is_terrain) = self.visited_prims[idx];
+                    self.stats.pairs += 1;
+                    self.stats.manifold_tests += 1;
+                    let Ok(mut manifold) = contact_manifold(part_shape, prim_shape, margin) else {
+                        continue;
+                    };
+                    if manifold.is_empty() {
+                        continue;
+                    }
+                    clamp_internal_triangle_normal(
+                        &mut manifold,
+                        piece_id,
+                        prim_id,
+                        prim_shape,
+                        is_terrain,
+                        &self.visited_prims,
+                    );
+                    let key = ContactKey::level_primitive(entry.id, part_id, piece_id, prim_id);
+                    self.push_constraint(ConstraintInput {
+                        key,
+                        ranks: (rank, level_rank),
+                        centres: (entry.body.centre(), Vector3::ZERO),
+                        falls: (fall_a, Vector3::ZERO),
+                        manifold,
+                        friction,
+                        restitution,
+                        soft: fixed_soft,
+                        h,
+                    });
+                }
+            }
+        }
+    }
+
+    fn push_constraint(&mut self, input: ConstraintInput) {
+        let ConstraintInput {
+            key,
+            ranks: (rank_a, rank_b),
+            centres: (com_a, com_b),
+            falls: (fall_a, fall_b),
+            manifold,
+            friction,
+            restitution,
+            soft,
+            h,
+        } = input;
+        let motion_a = self.motions[rank_a];
+        let motion_b = self.motions[rank_b];
+        let normal = manifold.normal;
+        let tangents = orthonormal_tangents(normal);
+        let pull = (fall_a - fall_b).dot(normal);
+        let lift = pull.max(N::ZERO) * h;
+
+        let count = usize::from(manifold.count);
+        let mut points = [Point::default(); 4];
+        for (slot, found) in manifold.points().iter().enumerate() {
+            let anchor_a = found.point - com_a;
+            let anchor_b = found.point - com_b;
+            let local_anchor_a = motion_a.start_turn.unrotate(anchor_a);
+            let local_anchor_b = motion_b.start_turn.unrotate(anchor_b);
             let mut point = Point {
+                position: found.point,
                 local_anchor_a,
                 local_anchor_b,
                 anchor_a,
@@ -786,40 +1129,32 @@ impl BodyStep {
                     effective_mass(&motion_a, &motion_b, anchor_a, anchor_b, tangents[0]),
                     effective_mass(&motion_a, &motion_b, anchor_a, anchor_b, tangents[1]),
                 ],
-                normal_impulse: carried.map_or(N::ZERO, |p| p.normal_impulse),
-                tangent_impulse: carried.map_or([N::ZERO, N::ZERO], |p| p.tangent_impulse),
                 feature: found.feature,
+                lift,
                 ..Point::default()
             };
             let approach = normal.dot(relative_velocity(&self.motions, (rank_a, rank_b), &point));
-            let pull = (fall_a - fall_b).dot(normal);
             point.relative_velocity =
                 if approach < N::ZERO && pull > N::ZERO && found.separation > N::ZERO {
                     -(approach * approach + N::from_i32(2) * pull * found.separation).sqrt()
                 } else {
                     approach
                 };
-            point.lift = pull.max(N::ZERO) * h;
-
-            let mut points = [Point::default(); 4];
-            points[0] = point;
-            self.constraints.push(Constraint {
-                a: rank_a,
-                b: rank_b,
-                normal,
-                tangents,
-                friction: (entry_a.body.friction * entry_b.body.friction).sqrt(),
-                restitution: entry_a.body.restitution.max(entry_b.body.restitution),
-                soft: if motion_a.inverse_mass == N::ZERO || motion_b.inverse_mass == N::ZERO {
-                    fixed_soft
-                } else {
-                    moving_soft
-                },
-                count: 1,
-                points,
-            });
+            points[slot] = point;
         }
-        Ok(())
+
+        self.constraints.push(Constraint {
+            key,
+            a: rank_a,
+            b: rank_b,
+            normal,
+            tangents,
+            friction,
+            restitution,
+            soft,
+            count,
+            points,
+        });
     }
 
     fn solve(&mut self, settings: &Settings, bodies: &[BodyEntry]) {
@@ -829,7 +1164,8 @@ impl BodyStep {
         let gravity = settings.gravity;
         self.stats.solved = self.constraints.iter().map(|c| c.count).sum();
 
-        for _ in 0..settings.substeps {
+        for substep in 0..settings.substeps {
+            let reverse = substep % 2 == 1;
             for (rank, &index) in self.order.iter().enumerate() {
                 let body = &bodies[index].body;
                 if body.kind() != BodyKind::Dynamic {
@@ -859,7 +1195,7 @@ impl BodyStep {
                     apply_impulse(&mut self.motions, (c.a, c.b), point, impulse);
                 }
             }
-            self.solve_contacts(inverse_h, true);
+            self.solve_contacts(inverse_h, true, reverse);
             for (rank, &index) in self.order.iter().enumerate() {
                 if bodies[index].body.kind() == BodyKind::Static {
                     continue;
@@ -868,7 +1204,7 @@ impl BodyStep {
                 motion.moved = motion.moved + motion.linear * h;
                 motion.turn = motion.turn.advance(motion.angular, h);
             }
-            self.solve_contacts(inverse_h, false);
+            self.solve_contacts(inverse_h, false, reverse);
             for c in &mut self.constraints {
                 for point in &mut c.points[..c.count] {
                     point.total_impulse = point.total_impulse + point.normal_impulse;
@@ -878,43 +1214,65 @@ impl BodyStep {
         self.restitution();
     }
 
-    fn solve_contacts(&mut self, inverse_h: N, bias: bool) {
+    fn solve_contacts(&mut self, inverse_h: N, bias: bool, reverse: bool) {
         let motions = &mut self.motions;
         for c in &mut self.constraints {
             let (a, b) = (motions[c.a], motions[c.b]);
-            for point in &mut c.points[..c.count] {
-                let separation = current_separation(&a, &b, c.normal, point);
-                let (velocity_bias, mass_scale, impulse_scale) = if separation > N::ZERO {
-                    (separation * inverse_h, N::ONE, N::ZERO)
-                } else if bias {
-                    (
-                        (c.soft.bias_rate * separation).max(-PUSH_OUT),
-                        c.soft.mass_scale,
-                        c.soft.impulse_scale,
-                    )
-                } else {
-                    (N::ZERO, N::ONE, N::ZERO)
-                };
-                let speed = relative_velocity(motions, (c.a, c.b), point).dot(c.normal);
-                let change = -(point.normal_mass * mass_scale * (speed + velocity_bias))
-                    - impulse_scale * point.normal_impulse;
-                let total = (point.normal_impulse + change).max(N::ZERO);
-                let applied = total - point.normal_impulse;
-                point.normal_impulse = total;
-                point.max_normal_impulse = point.max_normal_impulse.max(applied);
-                apply_impulse(motions, (c.a, c.b), point, c.normal * applied);
-            }
-            for point in &mut c.points[..c.count] {
-                let limit = c.friction * point.normal_impulse;
-                for axis in 0..2 {
-                    let t = c.tangents[axis];
-                    let speed = relative_velocity(motions, (c.a, c.b), point).dot(t);
-                    let total = (point.tangent_impulse[axis] - point.tangent_mass[axis] * speed)
-                        .clamp(-limit, limit);
-                    let applied = total - point.tangent_impulse[axis];
-                    point.tangent_impulse[axis] = total;
-                    apply_impulse(motions, (c.a, c.b), point, t * applied);
+            let normal_iters = if c.count > 1 { 2 } else { 1 };
+            for iter in 0..normal_iters {
+                let rev = reverse ^ (iter % 2 == 1);
+                for idx in 0..c.count {
+                    let slot = if rev { c.count - 1 - idx } else { idx };
+                    let point = &mut c.points[slot];
+                    let separation = current_separation(&a, &b, c.normal, point);
+                    let (velocity_bias, mass_scale, impulse_scale) = if separation > N::ZERO {
+                        (separation * inverse_h, N::ONE, N::ZERO)
+                    } else if bias {
+                        (
+                            (c.soft.bias_rate * separation).max(-PUSH_OUT),
+                            c.soft.mass_scale,
+                            c.soft.impulse_scale,
+                        )
+                    } else {
+                        (N::ZERO, N::ONE, N::ZERO)
+                    };
+                    let speed = relative_velocity(motions, (c.a, c.b), point).dot(c.normal);
+                    let change = -(point.normal_mass * mass_scale * (speed + velocity_bias))
+                        - impulse_scale * point.normal_impulse;
+                    let total = (point.normal_impulse + change).max(N::ZERO);
+                    let applied = total - point.normal_impulse;
+                    point.normal_impulse = total;
+                    point.max_normal_impulse = point.max_normal_impulse.max(applied);
+                    apply_impulse(motions, (c.a, c.b), point, c.normal * applied);
                 }
+            }
+            // Isotropic 2D Coulomb friction cone.
+            for idx in 0..c.count {
+                let slot = if reverse { c.count - 1 - idx } else { idx };
+                let point = &mut c.points[slot];
+                let limit = c.friction * point.normal_impulse;
+                let t0 = c.tangents[0];
+                let t1 = c.tangents[1];
+                let rv = relative_velocity(motions, (c.a, c.b), point);
+                let old0 = point.tangent_impulse[0];
+                let old1 = point.tangent_impulse[1];
+                let mut new0 = old0 - point.tangent_mass[0] * rv.dot(t0);
+                let mut new1 = old1 - point.tangent_mass[1] * rv.dot(t1);
+                let mag_sq = new0 * new0 + new1 * new1;
+                if mag_sq > limit * limit {
+                    let mag = mag_sq.sqrt();
+                    if mag > N::ZERO {
+                        let scale = limit / mag;
+                        new0 = new0 * scale;
+                        new1 = new1 * scale;
+                    } else {
+                        new0 = N::ZERO;
+                        new1 = N::ZERO;
+                    }
+                }
+                point.tangent_impulse = [new0, new1];
+                let applied = t0 * (new0 - old0) + t1 * (new1 - old1);
+                apply_impulse(motions, (c.a, c.b), point, applied);
             }
         }
     }
@@ -925,43 +1283,132 @@ impl BodyStep {
             if c.restitution == N::ZERO {
                 continue;
             }
-            for point in &mut c.points[..c.count] {
-                if point.relative_velocity > -RESTITUTION_THRESHOLD
-                    || point.max_normal_impulse == N::ZERO
-                {
-                    continue;
+            let mut rest_impulse = [N::ZERO; 4];
+            for iter in 0..4 {
+                let reverse = iter % 2 == 1;
+                for idx in 0..c.count {
+                    let slot = if reverse { c.count - 1 - idx } else { idx };
+                    let point = &mut c.points[slot];
+                    if point.relative_velocity > -RESTITUTION_THRESHOLD
+                        || point.max_normal_impulse == N::ZERO
+                    {
+                        continue;
+                    }
+                    let speed = relative_velocity(motions, (c.a, c.b), point).dot(c.normal);
+                    let change = -(point.normal_mass
+                        * (speed + c.restitution * point.relative_velocity - point.lift));
+                    let total = (rest_impulse[slot] + change).max(N::ZERO);
+                    let applied = total - rest_impulse[slot];
+                    rest_impulse[slot] = total;
+                    point.total_impulse = point.total_impulse + applied;
+                    apply_impulse(motions, (c.a, c.b), point, c.normal * applied);
                 }
-                let speed = relative_velocity(motions, (c.a, c.b), point).dot(c.normal);
-                let change = -(point.normal_mass
-                    * (speed + c.restitution * point.relative_velocity - point.lift));
-                let total = (point.normal_impulse + change).max(N::ZERO);
-                let applied = total - point.normal_impulse;
-                point.normal_impulse = total;
-                point.max_normal_impulse = point.max_normal_impulse.max(applied);
-                point.total_impulse = point.total_impulse + applied;
-                apply_impulse(motions, (c.a, c.b), point, c.normal * applied);
             }
         }
     }
 
-    fn retain(&mut self, bodies: &[BodyEntry], contacts: &mut Contacts) {
-        self.pairs.clear();
+    fn evaluate_sensors(&mut self, bodies: &[BodyEntry]) -> Result<(), StepError> {
+        self.next_sensors.clear();
+        for idx in 0..self.sensor_candidates.len() {
+            let (rank_a, rank_b) = self.sensor_candidates[idx];
+            let entry_a = &bodies[self.order[rank_a]];
+            let entry_b = &bodies[self.order[rank_b]];
+            let motion_a = &self.motions[rank_a];
+            let motion_b = &self.motions[rank_b];
+
+            let pos_a = if entry_a.body.kind() == BodyKind::Static {
+                entry_a.body.position
+            } else {
+                (entry_a.body.centre() + motion_a.moved)
+                    - motion_a.turn.rotate(entry_a.body.local_centre())
+            };
+            let pos_b = if entry_b.body.kind() == BodyKind::Static {
+                entry_b.body.position
+            } else {
+                (entry_b.body.centre() + motion_b.moved)
+                    - motion_b.turn.rotate(entry_b.body.local_centre())
+            };
+
+            self.placed_sensor_a.clear();
+            self.placed_sensor_b.clear();
+            entry_a
+                .body
+                .shape()
+                .place_parts(pos_a, motion_a.turn, &mut self.placed_sensor_a)
+                .map_err(|_| StepError::Body(entry_a.id))?;
+            entry_b
+                .body
+                .shape()
+                .place_parts(pos_b, motion_b.turn, &mut self.placed_sensor_b)
+                .map_err(|_| StepError::Body(entry_b.id))?;
+
+            let mut overlapping = false;
+            'parts: for pa in &self.placed_sensor_a {
+                for pb in &self.placed_sensor_b {
+                    if overlap(pa.shape, pb.shape).unwrap_or(false) {
+                        overlapping = true;
+                        break 'parts;
+                    }
+                }
+            }
+            if overlapping {
+                self.next_sensors.push(SensorOverlap {
+                    a: entry_a.id,
+                    b: entry_b.id,
+                });
+            }
+        }
+        self.next_sensors.sort_unstable();
+        self.next_sensors.dedup();
+        Ok(())
+    }
+
+    fn collect_retained_and_events(
+        &mut self,
+        tick: u64,
+        settings: &Settings,
+        prev_contacts: &Contacts,
+    ) {
+        self.next_entries.clear();
+        self.touching_scratch.clear();
         for c in &self.constraints {
-            let a = bodies[self.order[c.a]].id;
-            let b = bodies[self.order[c.b]].id;
             let points = &c.points[..c.count];
             for point in points {
-                let overlap =
+                let ov =
                     -current_separation(&self.motions[c.a], &self.motions[c.b], c.normal, point);
-                self.stats.deepest = self.stats.deepest.max(overlap);
+                self.stats.deepest = self.stats.deepest.max(ov);
             }
-            let impulse = points
+            let solved_impulse = points
                 .iter()
                 .fold(N::ZERO, |sum, point| sum + point.total_impulse);
             let closest = points
                 .iter()
                 .fold(points[0].separation, |low, point| low.min(point.separation));
-            let touching = impulse > N::ZERO || closest <= SLOP;
+            let touching = solved_impulse > N::ZERO || closest <= SLOP;
+            if touching {
+                let mut sum_pt = Vector3::ZERO;
+                let mut pt_count = 0_i32;
+                let mut max_speed = N::ZERO;
+                for p in points {
+                    if p.total_impulse > N::ZERO || p.separation <= SLOP {
+                        sum_pt = sum_pt + p.position;
+                        pt_count += 1;
+                        max_speed = max_speed.max((-p.relative_velocity).max(N::ZERO));
+                    }
+                }
+                let mean_pt = if pt_count > 0 {
+                    sum_pt / N::from_i32(pt_count)
+                } else {
+                    points[0].position
+                };
+                self.touching_scratch.push(TouchingEntry {
+                    key: c.key,
+                    point: mean_pt,
+                    normal: c.normal,
+                    speed: max_speed,
+                    impulse: solved_impulse,
+                });
+            }
             let mut kept = [ContactPoint::default(); 4];
             for (slot, point) in points.iter().enumerate() {
                 kept[slot] = ContactPoint {
@@ -970,14 +1417,22 @@ impl BodyStep {
                     tangent_impulse: point.tangent_impulse,
                 };
             }
-            self.pairs.push(ContactPair {
-                a,
-                b,
+            self.next_entries.push(build_contact_entry(
+                c.key,
                 touching,
-                count: u8::try_from(c.count).expect("four points"),
-                points: kept,
-            });
+                solved_impulse,
+                u8::try_from(c.count).expect("four points"),
+                kept,
+            ));
         }
-        std::mem::swap(&mut contacts.pairs, &mut self.pairs);
+
+        emit_partner_events(
+            tick,
+            settings.report_threshold,
+            prev_contacts,
+            &self.touching_scratch,
+            &self.next_sensors,
+            &mut self.pending_events,
+        );
     }
 }

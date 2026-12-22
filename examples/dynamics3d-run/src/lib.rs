@@ -1,5 +1,8 @@
 //! Cross-target conformance and cost runner for `thrum-dynamics3d`.
 
+mod wp4;
+pub use wp4::{run_wp4_costs, run_wp4_digests, run_wp4_vectors};
+
 use std::fmt::Write;
 use std::hint::black_box;
 #[cfg(not(target_arch = "wasm32"))]
@@ -629,4 +632,28 @@ pub fn wp3_digests() -> String {
 #[must_use]
 pub fn wp3_costs() -> String {
     run_wp3_costs()
+}
+
+/// Wasm export for `wp4-vectors` (JSON-encoded string for `sim2d_browser.mjs`).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+#[must_use]
+pub fn wp4_vectors() -> String {
+    serde_json::to_string(&run_wp4_vectors()).expect("encode wp4 vectors")
+}
+
+/// Wasm export for `wp4-digests` (JSON-encoded string for `sim2d_browser.mjs`).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+#[must_use]
+pub fn wp4_digests() -> String {
+    serde_json::to_string(&run_wp4_digests()).expect("encode wp4 digests")
+}
+
+/// Wasm export for `wp4-costs` (JSON array string for `sim2d_browser.mjs`).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+#[must_use]
+pub fn wp4_costs() -> String {
+    run_wp4_costs()
 }

@@ -19,10 +19,22 @@ SCRATCH = ROOT / "tmp/dynamics3d"
 FIXTURES = ROOT / "tests/fixtures/dynamics-3d"
 WP3_VECTORS = FIXTURES / "compound-vectors.txt"
 WP3_DIGESTS = FIXTURES / "wp3-digests.txt"
+WP4_VECTORS = FIXTURES / "manifold-vectors.txt"
+WP4_DIGESTS = FIXTURES / "wp4-digests.txt"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
-CASES = ("wp3",)
+CASES = ("wp3", "wp4")
+WP4_WITNESS_KEYS = (
+    "box_contacts",
+    "capsule_contacts",
+    "slope_contacts",
+    "terrain_contacts",
+    "sensor_begins",
+    "sensor_ends",
+    "pressed_events",
+    "changed_rewinds",
+)
 
 
 def cargo_environment():
@@ -102,37 +114,67 @@ def compare_lines(kind, expected, actual):
             )
 
 
+def parse_wp4_witness(digests_text):
+    lines = digests_text.splitlines()
+    if len(lines) != 601 or not lines[-1].startswith("wp4_witness "):
+        raise ValueError(f"expected 601 wp4 digest rows ending in wp4_witness, got {len(lines)}")
+    fields = {}
+    for token in lines[-1].split()[1:]:
+        key, val = token.split("=", 1)
+        fields[key] = val
+    counts = {}
+    for key in WP4_WITNESS_KEYS:
+        if key not in fields:
+            raise ValueError(f"wp4_witness missing required key {key}")
+        num = int(fields[key])
+        if num <= 0:
+            raise ValueError(f"wp4_witness {key} must be positive, got {num}")
+        counts[key] = num
+    return counts
+
+
+def case_paths(case):
+    if case == "wp3":
+        return WP3_VECTORS, WP3_DIGESTS, "compound vector", "wp3 digest"
+    if case == "wp4":
+        return WP4_VECTORS, WP4_DIGESTS, "manifold vector", "wp4 digest"
+    raise ValueError(f"unsupported case {case}")
+
+
 def retain(case):
-    if case != "wp3":
-        raise ValueError(f"unsupported case {case}")
+    vec_path, dig_path, _, _ = case_paths(case)
     artifact = build("mac-metal", "release")
-    vectors = command([artifact, "wp3-vectors"])
-    digests = command([artifact, "wp3-digests"])
+    vectors = command([artifact, f"{case}-vectors"])
+    digests = command([artifact, f"{case}-digests"])
     if not vectors.splitlines():
-        raise ValueError("wp3-vectors produced no rows")
+        raise ValueError(f"{case}-vectors produced no rows")
     if len(digests.splitlines()) != 601:
-        raise ValueError(f"expected 601 wp3 digest rows (600 ticks + 1 witness), got {len(digests.splitlines())}")
+        raise ValueError(f"expected 601 {case} digest rows (600 ticks + 1 witness), got {len(digests.splitlines())}")
+    witness = parse_wp4_witness(digests) if case == "wp4" else None
     FIXTURES.mkdir(parents=True, exist_ok=True)
-    WP3_VECTORS.write_text(vectors)
-    WP3_DIGESTS.write_text(digests)
-    return {
+    vec_path.write_text(vectors)
+    dig_path.write_text(digests)
+    report = {
         "source": identity(),
         "case": case,
         "profile": "release",
         "vector_rows": len(vectors.splitlines()),
         "digest_rows": len(digests.splitlines()),
         "artifact_sha256": digest_file(artifact),
-        "vectors_sha256": digest_file(WP3_VECTORS),
-        "digests_sha256": digest_file(WP3_DIGESTS),
+        "vectors_sha256": digest_file(vec_path),
+        "digests_sha256": digest_file(dig_path),
     }
+    if witness is not None:
+        report["witness_counts"] = witness
+    return report
 
 
 def run_conformance(case, target):
-    if case != "wp3":
-        raise ValueError(f"unsupported case {case}")
+    vec_path, dig_path, vec_kind, dig_kind = case_paths(case)
     source = identity()
-    expected_vectors = WP3_VECTORS.read_text()
-    expected_digests = WP3_DIGESTS.read_text()
+    expected_vectors = vec_path.read_text()
+    expected_digests = dig_path.read_text()
+    witness_counts = parse_wp4_witness(expected_digests) if case == "wp4" else None
     profiles = ("release", "debug") if target == "mac-metal" else ("release",)
     runs = []
     SCRATCH.mkdir(parents=True, exist_ok=True)
@@ -141,14 +183,16 @@ def run_conformance(case, target):
         for profile in profiles:
             artifact = build(target, profile)
             if target == "chrome-webgpu":
-                results, details = execute_chrome(artifact, scratch, ["wp3_vectors", "wp3_digests"])
+                results, details = execute_chrome(artifact, scratch, [f"{case}_vectors", f"{case}_digests"])
                 actual_vectors, actual_digests = results[0], results[1]
             else:
-                actual_vectors, details_v = execute_native_or_sim(target, artifact, scratch, "wp3-vectors")
-                actual_digests, details_d = execute_native_or_sim(target, artifact, scratch, "wp3-digests")
+                actual_vectors, details_v = execute_native_or_sim(target, artifact, scratch, f"{case}-vectors")
+                actual_digests, details_d = execute_native_or_sim(target, artifact, scratch, f"{case}-digests")
                 details = details_d or details_v
-            compare_lines("compound vector", expected_vectors, actual_vectors)
-            compare_lines("wp3 digest", expected_digests, actual_digests)
+            compare_lines(vec_kind, expected_vectors, actual_vectors)
+            compare_lines(dig_kind, expected_digests, actual_digests)
+            if case == "wp4":
+                parse_wp4_witness(actual_digests)
             runs.append({
                 "target": target,
                 "profile": profile,
@@ -163,44 +207,61 @@ def run_conformance(case, target):
 
     controls = None
     if target == "mac-metal":
-        # Control 1: mutating one retained compound vector word must fail.
+        # Control 1: mutating one retained vector word must fail.
         mut_vec = expected_vectors.splitlines()
         parts = mut_vec[0].split()
         parts[-1] = f"{int(parts[-1], 16) ^ 1:08x}"
         mut_vec[0] = " ".join(parts)
         try:
-            compare_lines("compound vector", "\n".join(mut_vec) + "\n", expected_vectors)
+            compare_lines(vec_kind, "\n".join(mut_vec) + "\n", expected_vectors)
         except ValueError as err:
             vec_control = str(err)
         else:
-            raise ValueError("mutated retained compound vector was accepted")
+            raise ValueError(f"mutated retained {vec_kind} was accepted")
 
-        # Control 2: mutating one retained tick digest must fail.
+        # Control 2: mutating one retained tick world digest must fail.
         mut_dig = expected_digests.splitlines()
-        tag, tick, word = mut_dig[99].split()
-        mut_dig[99] = f"{tag} {tick} {int(word, 16) ^ 1:016x}"
+        row_parts = mut_dig[99].split()
+        row_parts[2] = f"{int(row_parts[2], 16) ^ 1:016x}"
+        mut_dig[99] = " ".join(row_parts)
         try:
-            compare_lines("wp3 digest", "\n".join(mut_dig) + "\n", expected_digests)
+            compare_lines(dig_kind, "\n".join(mut_dig) + "\n", expected_digests)
         except ValueError as err:
             dig_control = str(err)
         else:
-            raise ValueError("mutated retained wp3 digest was accepted")
+            raise ValueError(f"mutated retained {dig_kind} was accepted")
 
         controls = {
             "mutated_vector": vec_control,
             "mutated_digest": dig_control,
         }
 
-    return {
+        if case == "wp4":
+            # Control 3: mutating one retained event digest must fail.
+            mut_ev = expected_digests.splitlines()
+            ev_parts = mut_ev[99].split()
+            ev_parts[3] = f"{int(ev_parts[3], 16) ^ 1:016x}"
+            mut_ev[99] = " ".join(ev_parts)
+            try:
+                compare_lines(dig_kind, "\n".join(mut_ev) + "\n", expected_digests)
+            except ValueError as err:
+                controls["mutated_event_digest"] = str(err)
+            else:
+                raise ValueError("mutated retained wp4 event digest was accepted")
+
+    report = {
         "source": source,
         "case": case,
-        "vectors_reference": str(WP3_VECTORS.relative_to(ROOT)),
-        "vectors_sha256": digest_file(WP3_VECTORS),
-        "digests_reference": str(WP3_DIGESTS.relative_to(ROOT)),
-        "digests_sha256": digest_file(WP3_DIGESTS),
+        "vectors_reference": str(vec_path.relative_to(ROOT)),
+        "vectors_sha256": digest_file(vec_path),
+        "digests_reference": str(dig_path.relative_to(ROOT)),
+        "digests_sha256": digest_file(dig_path),
         "runs": runs,
         "mutation_controls": controls,
     }
+    if witness_counts is not None:
+        report["witness_counts"] = witness_counts
+    return report
 
 
 def validate_wp3_cost_rows(rows):
@@ -229,8 +290,44 @@ def validate_wp3_cost_rows(rows):
         raise ValueError(f"cost row mismatch: expected {expected}, found {found}")
 
 
+def validate_wp4_cost_rows(rows):
+    expected = {
+        "active_100": 100,
+        "active_1000": 1000,
+    }
+    found = {}
+    for row in rows:
+        name = row["scenario"]
+        found[name] = row["bodies"]
+        for field in (
+            "bodies",
+            "awake",
+            "candidate_pairs",
+            "manifold_tests",
+            "active_constraints",
+            "solved_points",
+            "events_emitted",
+            "substeps",
+            "timed_ticks",
+        ):
+            val = row[field]
+            if type(val) is not int or val < 0:
+                raise ValueError(f"{name}: invalid {field}: {val!r}")
+        if row["substeps"] != 4:
+            raise ValueError(f"{name}: expected default 4 substeps, got {row['substeps']!r}")
+        if row["awake"] != row["bodies"]:
+            raise ValueError(f"{name}: awake ({row['awake']}) != bodies ({row['bodies']})")
+        for pos_field in ("candidate_pairs", "manifold_tests", "active_constraints", "solved_points"):
+            if row[pos_field] <= 0:
+                raise ValueError(f"{name}: expected positive {pos_field}, got {row[pos_field]}")
+        if not math.isfinite(row["tick_ms"]) or row["tick_ms"] < 0:
+            raise ValueError(f"{name}: invalid tick_ms: {row['tick_ms']!r}")
+    if found != expected or len(rows) != len(expected):
+        raise ValueError(f"cost row mismatch: expected {expected}, found {found}")
+
+
 def run_costs(case, target):
-    if case != "wp3":
+    if case not in CASES:
         raise ValueError(f"unsupported case {case}")
     source = identity()
     artifact = build(target, "release")
@@ -239,13 +336,16 @@ def run_costs(case, target):
         scratch = Path(temp)
         load_before = os.getloadavg()
         if target == "chrome-webgpu":
-            results, details = execute_chrome(artifact, scratch, ["wp3_costs"])
+            results, details = execute_chrome(artifact, scratch, [f"{case}_costs"])
             rows = results[0]
         else:
-            output, details = execute_native_or_sim(target, artifact, scratch, "wp3-costs")
+            output, details = execute_native_or_sim(target, artifact, scratch, f"{case}-costs")
             rows = json.loads(output)
         load_after = os.getloadavg()
-    validate_wp3_cost_rows(rows)
+    if case == "wp3":
+        validate_wp3_cost_rows(rows)
+    else:
+        validate_wp4_cost_rows(rows)
     for row in rows:
         row["mac_load_before"] = load_before
         row["mac_load_after"] = load_after

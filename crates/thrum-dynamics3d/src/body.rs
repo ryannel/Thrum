@@ -357,6 +357,10 @@ pub enum BodyError {
     InvalidPose,
     /// Linear or angular damping is negative or not finite.
     InvalidDamping,
+    /// Friction is negative or not finite.
+    InvalidFriction,
+    /// Restitution is outside `[0, 1]` or not finite.
+    InvalidRestitution,
 }
 
 impl fmt::Display for BodyError {
@@ -371,6 +375,8 @@ impl fmt::Display for BodyError {
             Self::InvalidShape => "body shape must have finite sizes above zero",
             Self::InvalidPose => "body place or turn is not finite or turn is not unit",
             Self::InvalidDamping => "body damping must be finite and nonnegative",
+            Self::InvalidFriction => "body friction must be finite and nonnegative",
+            Self::InvalidRestitution => "body restitution must be finite and within [0, 1]",
         })
     }
 }
@@ -406,6 +412,8 @@ pub struct Body {
     pub friction: N,
     /// Share of the world's gravity the body falls under.
     pub gravity_scale: N,
+    /// When true, this body is a sensor: tests exact overlap, adds no solver constraint.
+    pub sensor: bool,
     force: Vector3,
     torque: Vector3,
 }
@@ -427,6 +435,7 @@ impl Body {
             restitution: N::ZERO,
             friction: N::literal(0.6),
             gravity_scale: N::ONE,
+            sensor: false,
             force: Vector3::ZERO,
             torque: Vector3::ZERO,
         }
@@ -522,6 +531,29 @@ impl Body {
         self.linear_damping = linear;
         self.angular_damping = angular;
         Ok(self)
+    }
+
+    /// Set friction and restitution, validating that friction is finite and non-negative
+    /// and restitution is finite and within `[0, 1]`.
+    ///
+    /// # Errors
+    /// Friction is negative or not finite, or restitution is outside `[0, 1]` or not finite.
+    pub fn with_material(mut self, friction: N, restitution: N) -> Result<Self, BodyError> {
+        if !friction.is_finite() || friction < N::ZERO {
+            return Err(BodyError::InvalidFriction);
+        }
+        if !restitution.is_finite() || restitution < N::ZERO || restitution > N::ONE {
+            return Err(BodyError::InvalidRestitution);
+        }
+        self.friction = friction;
+        self.restitution = restitution;
+        Ok(self)
+    }
+
+    /// Mark this body as a sensor (exact overlap reporting only, no solver response).
+    pub fn with_sensor(mut self) -> Self {
+        self.sensor = true;
+        self
     }
 
     /// How the body moves.
@@ -663,6 +695,7 @@ impl StateEncode for Body {
         self.restitution.encode(digest);
         self.friction.encode(digest);
         self.gravity_scale.encode(digest);
+        self.sensor.encode(digest);
         encode_vector(self.force, digest);
         encode_vector(self.torque, digest);
     }
@@ -691,6 +724,7 @@ impl StateDecode for Body {
             restitution: N::decode(reader)?,
             friction: N::decode(reader)?,
             gravity_scale: N::decode(reader)?,
+            sensor: bool::decode(reader)?,
             force: decode_vector(reader)?,
             torque: decode_vector(reader)?,
         };

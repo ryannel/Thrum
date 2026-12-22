@@ -14,6 +14,7 @@ mod fixed_support;
 mod fixed_visit;
 mod index_cases;
 mod index_domain;
+mod manifold;
 mod move_bounds;
 mod move_contacts;
 mod move_initial;
