@@ -14,7 +14,8 @@ use crate::foliage::{
 };
 
 use super::impostor::{ImpostorInstanceGpu, impostor_rest_box, impostor_role};
-use super::select::{PlantHistory, StageView, TierFrame};
+use super::select::test_select::PlantHistory;
+use super::select::{StageView, TierFrame};
 use super::spatial::PreparedPlant;
 use super::stage_state::{GeometryStageState, ImpostorStageState};
 use super::{Caster, Instance};

@@ -89,19 +89,30 @@ impl Instance {
             ],
         }
     }
+}
 
-    #[cfg(test)]
-    fn new(plant: &FoliageInstance, corresponds: bool, cover: Cover, previous_sink: f32) -> Self {
-        Self {
-            model: plant.placement().transform,
-            phase: plant_phase(plant.id),
-            history_flag: if corresponds { 1.0 } else { 0.0 },
-            cover: [
-                unorm16(cover.lo),
-                unorm16(cover.hi),
-                unorm16(cover.sink),
-                unorm16(previous_sink),
-            ],
+#[cfg(test)]
+mod instance_test_support {
+    use super::*;
+
+    impl Instance {
+        pub(super) fn new(
+            plant: &FoliageInstance,
+            corresponds: bool,
+            cover: Cover,
+            previous_sink: f32,
+        ) -> Self {
+            Self {
+                model: plant.placement().transform,
+                phase: plant_phase(plant.id),
+                history_flag: if corresponds { 1.0 } else { 0.0 },
+                cover: [
+                    unorm16(cover.lo),
+                    unorm16(cover.hi),
+                    unorm16(cover.sink),
+                    unorm16(previous_sink),
+                ],
+            }
         }
     }
 }
@@ -666,21 +677,14 @@ impl Pipelines {
             .instances
             .iter()
             .map(|plant| {
-                let model = plant.placement().transform;
+                let mut prep = spatial::PreparedPlant::geometry(plant, None);
                 let plant_bounds = mesh.caster_box.and_then(|(min, max)| {
-                    super::world_caster_bounds(Mat4::from_cols_array_2d(&model), min, max)
+                    super::world_caster_bounds(Mat4::from_cols_array_2d(&prep.model), min, max)
                 });
                 if let Some(b) = plant_bounds {
                     rest_bounds = Some(rest_bounds.map_or(b, |current| current.union(b)));
                 }
-                let prep = spatial::PreparedPlant {
-                    model,
-                    phase: plant_phase(plant.id),
-                    scale: plant.scale,
-                    yaw_degrees: plant.yaw_degrees,
-                    pivot: plant.root,
-                    rest_box: plant_bounds,
-                };
+                prep.rest_box = plant_bounds;
                 prepared.push(prep);
                 Instance::from_prepared(&prep, true, Cover::WHOLE, 1.0)
             })

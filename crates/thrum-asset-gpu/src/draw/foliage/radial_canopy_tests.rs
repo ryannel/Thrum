@@ -10,9 +10,8 @@ use thrum_render::contribution::ShadowBounds;
 
 use super::Caster;
 use super::impostor::impostor_role;
-use super::select::{
-    BandedPlants, CasterVolume, PlantHistory, StageView, TierFrame, sun_pass_runs,
-};
+use super::select::test_select::{BandedPlants, PlantHistory};
+use super::select::{CasterVolume, StageView, TierFrame, sun_pass_runs};
 use super::tier_fixture::{Ladder, geometry, impostor};
 use crate::foliage::{
     DEFAULT_CROSSOVER_FRACTION, DetailThresholds, FoliageDetailBand, FoliageInstance, RadialView,
@@ -536,10 +535,14 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
         assert!(full.admits(px, false) && full.admits(px, true));
         assert!(!reduced.admits(px, false) && !reduced.admits(px, true));
         let tiers = Stand::new(vec![tree(1, [0.0; 3])]);
-        let frame = TierFrame {
-            index: &tiers.ladder.index,
-            proj: super::select::TierProj::Slice(&[px; 3]),
-        };
+        let eye_on_pivot = tiers
+            .ladder
+            .index
+            .canonical_pivot(tiers.ladder.tiers[FULL][0]);
+        let frame = TierFrame::from_view(
+            &tiers.ladder.index,
+            RadialView::new(m, VIEWPORT_H, eye_on_pivot),
+        );
         for was in [false, true] {
             let admitted = |tier: usize| frame.cover(tiers.ladder.tiers[tier][0], was).admitted;
             assert!(admitted(FULL) && !admitted(REDUCED) && !admitted(IMPOSTOR));
@@ -576,10 +579,7 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
         assert!(!band.admits(f32::NAN, false) && !band.admits(f32::NAN, true));
     }
     let tiers = Stand::new(vec![tree(1, [0.0; 3])]);
-    let frame = TierFrame {
-        index: &tiers.ladder.index,
-        proj: super::select::TierProj::Slice(&[f32::NAN; 3]),
-    };
+    let frame = TierFrame::from_view(&tiers.ladder.index, None);
     for tier in [FULL, REDUCED, IMPOSTOR] {
         assert!(!frame.cover(tiers.ladder.tiers[tier][0], true).admitted);
     }

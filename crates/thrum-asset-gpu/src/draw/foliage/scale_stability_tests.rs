@@ -13,7 +13,8 @@ use thrum_render::contribution::{
 };
 
 use super::impostor::impostor_rest_box;
-use super::select::{BandedPlants, PlantHistory, StageView, main_cull, secondary_cull};
+use super::select::test_select::{BandedPlants, PlantHistory};
+use super::select::{StageView, main_cull, secondary_cull};
 use super::tier_fixture::{Ladder, geometry, impostor};
 use super::{DISSOLVE, Instance, Tiers};
 use crate::foliage::{

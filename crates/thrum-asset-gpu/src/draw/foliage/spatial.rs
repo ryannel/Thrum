@@ -28,7 +28,6 @@ pub(in crate::draw) struct PreparedPlant {
 
 impl PreparedPlant {
     /// Prepare a geometry plant once at bind.
-    #[cfg(test)]
     pub(in crate::draw) fn geometry(
         plant: &FoliageInstance,
         rest_box: Option<ShadowBounds>,

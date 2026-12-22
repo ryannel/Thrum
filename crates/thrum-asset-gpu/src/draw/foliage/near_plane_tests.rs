@@ -5,9 +5,8 @@ use glam::{Mat4, Vec3, Vec4};
 use thrum_render::contribution::ShadowBounds;
 
 use super::Instance;
-use super::select::{
-    BandedPlants, CasterVolume, PlantHistory, StageView, sun_pass_runs, view_shadow_count,
-};
+use super::select::test_select::{BandedPlants, PlantHistory};
+use super::select::{CasterVolume, StageView, sun_pass_runs, view_shadow_count};
 use super::tier_fixture::{Ladder, geometry, impostor};
 use crate::foliage::{
     DetailThresholds, FoliageDetailBand, FoliageInstance, RadialView, foliage_cull_volume,

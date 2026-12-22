@@ -401,16 +401,6 @@ impl TierIndex {
         Ok((index, per_batch))
     }
 
-    /// One projected height per plant ID for `view` (`NaN` where invalid, which no tier admits).
-    #[cfg(test)]
-    pub(crate) fn project(&self, view: Option<RadialView>, out: &mut Vec<f32>) {
-        out.clear();
-        out.extend(self.slots.iter().map(|canon| {
-            view.and_then(|view| view.projected_px(canon.pivot, canon.crown_height_m, canon.scale))
-                .unwrap_or(f32::NAN)
-        }));
-    }
-
     /// Whether `plant` has another tier to dissolve with.
     pub(crate) fn shared(&self, plant: PlantTier) -> bool {
         let canon = &self.slots[plant.slot as usize];
@@ -481,20 +471,37 @@ impl TierIndex {
         );
         (px, cover)
     }
+}
 
-    /// What `plant`'s tier does at this frame's projected heights `proj` (from [`Self::project`]).
-    #[cfg(test)]
-    pub(crate) fn cover(&self, proj: &[f32], plant: PlantTier, was_active: bool) -> Cover {
-        let canon = &self.slots[plant.slot as usize];
-        let ladder = &self.ladders[canon.ladder as usize];
-        let px = proj.get(plant.slot as usize).copied().unwrap_or(f32::NAN);
-        cover_at(
-            ladder,
-            usize::from(plant.tier),
-            px,
-            canon.dispersion,
-            was_active,
-        )
+#[cfg(test)]
+mod test_support {
+    use super::*;
+
+    impl TierIndex {
+        /// One projected height per plant ID for `view` (`NaN` where invalid, which no tier admits).
+        pub(crate) fn project(&self, view: Option<RadialView>, out: &mut Vec<f32>) {
+            out.clear();
+            out.extend(self.slots.iter().map(|canon| {
+                view.and_then(|view| {
+                    view.projected_px(canon.pivot, canon.crown_height_m, canon.scale)
+                })
+                .unwrap_or(f32::NAN)
+            }));
+        }
+
+        /// What `plant`'s tier does at this frame's projected heights `proj` (from [`Self::project`]).
+        pub(crate) fn cover(&self, proj: &[f32], plant: PlantTier, was_active: bool) -> Cover {
+            let canon = &self.slots[plant.slot as usize];
+            let ladder = &self.ladders[canon.ladder as usize];
+            let px = proj.get(plant.slot as usize).copied().unwrap_or(f32::NAN);
+            cover_at(
+                ladder,
+                usize::from(plant.tier),
+                px,
+                canon.dispersion,
+                was_active,
+            )
+        }
     }
 }
 
