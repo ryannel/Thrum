@@ -651,7 +651,11 @@ fn window_origin(eye: Vec3, view_proj: Mat4, level: f32, span: f32) -> [f32; 2] 
     // The reverse-Z far point also gives a direction at infinite far (w = 0).
     let far = view_proj.inverse() * Vec4::W;
     let ray = (far.truncate() - eye * far.w).normalize_or_zero();
-    let reach = span * 0.5;
+    // The local wave height and the focused light fade together across
+    // the outer eighth (caustic_border). Keep the eye in the full-strength
+    // part even when the snap moves the window another step ahead.
+    let step = 4.0 * span / 512.0;
+    let reach = span * 0.375 - step;
     let hit = if ray.y == 0.0 {
         reach
     } else {
@@ -659,12 +663,11 @@ fn window_origin(eye: Vec3, view_proj: Mat4, level: f32, span: f32) -> [f32; 2] 
     };
     // At grazing angles a tiny tilt can move the hit across the whole window.
     // Keep looking ahead at the horizon. Ease back to the hit as the ray rises
-    // or falls by one border width (span / 8) over its reach.
+    // or falls by one border width over half a window.
     let t = (4.0 * ray.y.abs()).min(1.0);
     let ahead = reach + (hit - reach) * t * t * (3.0 - 2.0 * t);
     let focus = eye + ray * ahead;
     // An integral step of the coarsest grid preserves the nodes of all rungs.
-    let step = 4.0 * span / 512.0;
     [focus.x, focus.z].map(|axis| ((axis - span * 0.5) / step).floor() * step)
 }
 
@@ -800,10 +803,18 @@ mod tests {
         for span in [12.0, 18.0, 24.0] {
             let step = span / 128.0;
             let centre = |height, slope| {
-                let eye = Vec3::new(0.0, height, 0.0);
+                // Place the eye between cells to include the snap towards -Z.
+                let eye = Vec3::new(0.0, height, 0.75 * step);
                 let ray = Vec3::new(0.0, slope, -1.0).normalize();
                 let view = glam::camera::rh::view::look_to_mat4(eye, ray, Vec3::Y);
-                window_origin(eye, projection * view, 0.0, span)[1] + span * 0.5
+                let origin = window_origin(eye, projection * view, 0.0, span);
+                let offset = origin[1] + span * 0.5 - eye.z;
+                // The crest under the eye must stay clear of both fading borders.
+                assert!(
+                    offset.abs() <= span * 0.375,
+                    "{span} {height} {slope} {offset}"
+                );
+                offset
             };
             for height in [-3.0, -0.02, 0.0, 0.02, 3.0] {
                 let mut previous = centre(height, -0.3);
@@ -815,7 +826,7 @@ mod tests {
                     );
                     previous = z;
                 }
-                assert!((centre(height, 0.0) + span * 0.5).abs() <= step);
+                assert!((centre(height, 0.0) + span * 0.375).abs() <= step);
             }
             // A clear hit remains centred on the water three metres ahead.
             assert!((centre(1.5, -0.5) + 3.0).abs() <= step);

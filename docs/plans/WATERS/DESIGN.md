@@ -3227,8 +3227,9 @@ carries the first two and one number the third.
   than the first rung its departure from 1 scales with depth, so it is exactly 1 at the surface. Deeper
   than the last it is the last. Outside the window it is 1, reached across a border. The window follows the
   unjittered view, snapped to its cells so the net never swims. Centre it where the view meets the
-  water, up to half a window ahead. As the view approaches the horizon from either side, ease the
-  centre out to that limit so a small tilt cannot switch off the light on the bed.
+  water. As the view approaches the horizon from either side, ease the centre forward so a small
+  tilt cannot switch off the light on the bed. Limit the advance to three eighths of the width less
+  one snap step. This keeps the wave height under the eye clear of the fading border.
   The first profile has one window 18 m across with the finest cascade's cell, 3.5 cm. With the
   field goes one texture of the water's level and its beam rate `(c − K)/μ` in each column of the window,
   from the map.
