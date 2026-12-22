@@ -390,12 +390,12 @@ impl SparseBoolSet {
 
     #[inline]
     pub(in crate::draw) fn insert(&mut self, i: usize) -> bool {
-        if self.stamp[i] != self.epoch {
+        if self.stamp[i] == self.epoch {
+            false
+        } else {
             self.stamp[i] = self.epoch;
             self.active.push(u32::try_from(i).expect("validated index"));
             true
-        } else {
-            false
         }
     }
 
