@@ -2,9 +2,10 @@
 
 use super::{
     AirShadowPrepared, Arc, AtmospherePrepared, BucketRoute, CasterCulling, CloudPrepared,
-    ContributionPasses, CullMode, DeviceCapabilities, PipelineKey, PreparedSynthetic, SdrToneStage,
-    StarPrepared, SyntheticView, TextureClasses, VisibilityPrepared, mesh_arena, mesh_route,
-    secondary, taau, temporal,
+    ContributionPasses, CullMode, DeviceCapabilities, DirectionalLight, OffscreenTarget,
+    PipelineKey, PreparedSynthetic, SdrToneStage, StarPrepared, SyntheticView, TextureClasses,
+    Vec3, VisibilityPrepared, mesh_arena, mesh_route, packed_light_direction, secondary, taau,
+    temporal,
 };
 
 /// Device resources retain their original handles. Only extent-dependent
@@ -143,6 +144,62 @@ impl PreparedSynthetic {
             visibility: self.visibility.clone(),
             stars: self.stars.clone(),
             secondary: self.secondary.clone(),
+        }
+    }
+
+    pub(super) fn update_auxiliary_history(
+        &mut self,
+        queue: &wgpu::Queue,
+        target: &OffscreenTarget,
+        view: &SyntheticView,
+        drawn: [u32; 2],
+        output: [u32; 2],
+        light_data: &DirectionalLight,
+    ) {
+        let history_valid = self.history.candidate_identity(view.history_reset())[1] != 0;
+        if let Some(taau) = &target.taau {
+            taau.update(queue, view, &self.view_sample, history_valid, drawn, output);
+        }
+        if let Some((soft, target)) = self.soft_sun.as_mut().zip(target.soft_sun.as_ref()) {
+            soft.update(
+                queue,
+                target,
+                (view, &self.view_sample),
+                drawn,
+                history_valid,
+                packed_light_direction(light_data),
+            );
+        }
+        if let Some((ambient, target)) = self.ambient.as_mut().zip(target.ambient.as_ref()) {
+            ambient.update(
+                queue,
+                target,
+                (view, &self.view_sample),
+                drawn,
+                history_valid,
+            );
+        }
+        if let Some((screen, target)) = self
+            .screen_occlusion
+            .as_mut()
+            .zip(target.screen_occlusion.as_ref())
+        {
+            screen.update(
+                queue,
+                target,
+                (view, &self.view_sample),
+                drawn,
+                history_valid,
+            );
+        }
+        if let Some(probes) = self.probe_volume.as_mut() {
+            probes.update(
+                queue,
+                Vec3::from(view.camera_position()),
+                !history_valid,
+                Vec3::from_slice(&light_data.direction_to_light[..3]),
+                Vec3::from_slice(&light_data.irradiance[..3]),
+            );
         }
     }
 }
