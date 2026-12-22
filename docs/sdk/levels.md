@@ -438,10 +438,105 @@ Notice:
 - `scene.space2d` sets the `CellSize` of the grid that speeds up these queries. The default is four
   units; a size near the radius of a typical query works well.
 
+## Keep the camera inside the level
+
+The scene's camera follows the character and settles each picture in one order: where the character is
+drawn, the lead, the dead zone, the damping, the offset and zoom, the bounds and then the shake. Each
+is one word on the camera's line, in world units and seconds.
+
+```rust
+use thrum::prelude::*;
+
+fn course(scene: &mut Scene) {
+    scene.tiles(Tileset::new("roofs").solid('#', Layer::new("terrain")));
+    scene.camera(
+        Camera2d::exactly(16.0, 9.0)
+            .following_my_character()
+            .damping(seconds(0.15))
+            .inside_level()
+            .dead_zone(1.5, 3.0)
+            .look_ahead(seconds(0.3)),
+    );
+}
+```
+
+- **Bounds.** `.inside_level()` keeps every picture inside the level's `bounds`, and `.inside(rect)`
+  inside a `Rect` you name. Where the rectangle is narrower than the view, the view is centred on it. A
+  scene with no level that says `.inside_level()` is refused at startup with `T0214`.
+- **Dead zone.** `.dead_zone(width, height)` is a rectangle centred in the view. The character moves
+  inside it without moving the view; when it leaves, the view moves to keep it on the edge.
+- **Look-ahead.** `.look_ahead(time)` leads the character along the way it runs by where it will be in
+  that time, even with damping, and returns to nothing when it stops. The lead eases in, across a
+  turn and out over that time and the damping together, so a turn never whips the view. A jump does
+  not move the lead.
+- **Zoom and offset.** `.zoom(z)` divides the camera's rectangle by `z` on each axis about the same
+  centre (clamped to `0.01..=100.0`, with no ease), and `.offset(x, y)` centres the view that far in
+  world units from where follow, lead, dead zone and damping put it. Both apply before bounds, so a
+  zoomed or offset view still stays inside the level.
+- **Shake.** `camera.shake(amount)` displaces the view by up to `amount` units on each axis, differently
+  in each picture, dying away over the rig's `shake_time`, 0.4 seconds unless set. A shake asked for
+  while one plays takes the larger amount and starts again. It stays inside the bounds, turning back
+  into the level at an edge rather than stopping there, so it keeps its size where the level has room;
+  on an axis where the level is no bigger than the view it has none. It moves the world and not the
+  interface, and when it ends the view is where it would have been.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Thunder;
+
+fn thunder(events: Events<'_, Thunder>, mut camera: Screen<'_, Camera2d>) {
+    for _ in events.read() {
+        camera.shake(0.5);
+    }
+}
+
+fn next_room(mut camera: Screen<'_, Camera2d>) {
+    let rig = camera.rig();
+    rig.bounds = Some(Rect::new(vec2(40, 0), vec2(80, 20)));
+    rig.dead_zone = vec2(4, 2);
+    rig.look_ahead = seconds(0.5);
+    rig.shake_time = seconds(0.6);
+    rig.zoom = 1.5;
+    rig.offset = [0.0, 2.0];
+    camera.cut();
+}
+
+fn far_edge(camera: Screen<'_, Camera2d>) -> Num {
+    camera.view().max.x
+}
+```
+
+A frame function changes the rig's numbers through `rig()`: `bounds`, `dead_zone`, `look_ahead`,
+`shake_time`, `zoom` and `offset` take effect from that picture on. `camera.cut()`, like a character's
+`teleport`, shows the next picture at the character, inside the bounds, with no lead. `camera.view()` is
+the `Rect` of the world the picture shows (before any shake when read inside a frame function, and with
+shake from the test screen). How hard a shake is, and whether a player may turn shakes down, are the
+game's: scale `amount` by a setting of your own.
+
+In a test, `game.screen().window(width, height)` sets the window the pictures are drawn for, and
+`game.screen().camera2d().view()` reads what each one showed:
+
+```rust
+use thrum::TestGame;
+use thrum::prelude::*;
+
+fn inside(game: &mut TestGame) -> Result<bool> {
+    game.screen().window(1920.0, 1080.0);
+    game.step()?;
+    game.screen().advance(seconds(1.0 / 60.0))?;
+    let view = game.screen().camera2d().view();
+    let level = game.level2d().bounds();
+    Ok(view.min.x >= level.min.x && view.max.x <= level.max.x)
+}
+```
+
 ## When something goes wrong
 
 | Code | Example | Fix |
 | --- | --- | --- |
+| `T0214` | A camera says `.inside_level()` in a scene with no level. | Give the scene `scene.tiles(..)` or use `.inside(rect)`. |
 | `T0208` | A named glyph spawn is outside the declared rules module. | Move its definition into that module. |
 | `T0603` | A content field names a prefab that has no matching declaration. | Use an existing prefab with the field's required input type. |
 | `T0604` | A map uses `?` and its tileset has no meaning for it. | Declare the glyph or change the map. |

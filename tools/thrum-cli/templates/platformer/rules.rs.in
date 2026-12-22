@@ -127,6 +127,13 @@ pub struct Jumped {
     pub at: Vec2,
 }
 
+#[derive(Event)]
+/// The hero met the floor after a fall.
+pub struct Landed {
+    /// The downward speed at the moment of landing, in units per second.
+    pub speed: Num,
+}
+
 const TERRAIN: Layer = Layer::new("terrain");
 const SPIKES: Layer = Layer::new("spikes");
 const COINS: Layer = Layer::new("coins");
@@ -232,6 +239,7 @@ struct Jump<'t> {
     feel: Res<'t, Feel>,
     tiles: Level2d<'t>,
     jumped: Emit<'t, Jumped>,
+    landed: Emit<'t, Landed>,
     tick: Tick,
 }
 
@@ -282,8 +290,13 @@ fn run_and_jump(
         .move_shape(at.position, body, hero.velocity * tick.dt())
         .on(TERRAIN);
     at.follow(&moved);
+    let falling = -hero.velocity.y;
+    let was_on_floor = hero.on_floor;
     hero.velocity = moved.slide(hero.velocity);
     hero.on_floor = moved.on_floor();
+    if hero.on_floor && !was_on_floor {
+        jump.landed.send(Landed { speed: falling });
+    }
     if hero.on_floor {
         hero.coyote.start(tick, seconds(0.1));
     }

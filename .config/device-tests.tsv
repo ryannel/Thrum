@@ -1172,6 +1172,7 @@ thrum-dynamics3d::it	trial::invalid_masses_are_refused_by_name	cpu	workspace	cra
 thrum-dynamics3d::it	trial::off_centre_impulse_matches_closed_form_for_offset_com_and_turned_crate	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
 thrum-engine	dev::wire::tests::waiting_for_input_leaves_framing_and_disconnect_to_the_pump	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/dev/wire.rs
 thrum-engine	frame::camera::tests::a_new_target_uses_the_current_zoom_and_clip_as_its_start	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
+thrum-engine	frame::camera::tests::a_shake_at_an_edge_turns_back_into_the_level_rather_than_stopping	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
 thrum-engine	frame::camera::tests::easing_between_equal_visible_views_keeps_the_whole_playfield	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
 thrum-engine	frame::camera::tests::easing_height_at_a_fixed_centre_visits_intermediate_views	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
 thrum-engine	frame::camera::tests::following_camera_snaps_exactly_and_then_resumes_damping	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
@@ -4465,6 +4466,22 @@ thrum-engine::it	camera_follow::a_teleport_and_a_replaced_character_show_their_n
 thrum-engine::it	camera_follow::an_undamped_camera_is_on_the_pose_between_ticks	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
 thrum-engine::it	camera_follow::the_first_picture_is_on_the_followed_entity_whatever_the_damping	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_follow.rs
 thrum-engine::it	camera_follow::a_trace_at_tick_200_reports_the_camera_on_the_character_before_and_after	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/camera_follow.rs
+thrum-engine::it	camera_rig::a_dead_zone_holds_the_view_until_the_figure_reaches_its_edge	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::a_frame_function_changes_the_rig_and_reads_the_last_view	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::a_shake_is_bounded_irregular_brief_and_leaves_the_view_where_it_was	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::a_teleport_and_a_cut_show_the_followed_point_with_no_lead	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::bounds_a_lead_and_a_shake_together_stay_inside_at_a_corner	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::bounds_hold_every_camera_in_every_window	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::inside_level_takes_the_level_bounds	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::inside_level_without_a_level_is_refused_by_name	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::the_rig_leaves_the_world_digest_alone	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_rig::the_view_leads_the_run_and_turns_without_passing_the_lead	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_rig.rs
+thrum-engine::it	camera_zoom::frame_function_offset_takes_effect_from_that_picture	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_zoom.rs
+thrum-engine::it	camera_zoom::frame_function_zoom_applies_immediately_and_clamps_out_of_range_and_non_finite	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_zoom.rs
+thrum-engine::it	camera_zoom::offset_shifts_the_settled_view_stays_inside_bounds_and_shakes_around_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_zoom.rs
+thrum-engine::it	camera_zoom::zoom_and_offset_leave_the_world_digest_alone	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_zoom.rs
+thrum-engine::it	camera_zoom::zoom_scales_every_camera_in_every_window_about_the_same_centre	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_zoom.rs
+thrum-engine::it	camera_zoom::zoomed_out_bounds_centre_narrow_axis_and_keep_wide_axis_inside	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/camera_zoom.rs
 thrum-engine::it	lights::a_rule_lights_changes_and_puts_out_a_lamp_reported_at_the_pose_each_picture_shows	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs
 thrum-engine::it	lights::a_frame_function_dresses_a_light_for_its_picture_then_the_light_shows_its_own	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs
 thrum-engine::it	lights::a_drawn_light_lasts_its_picture_or_its_time_from_its_first_submitted_picture	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs

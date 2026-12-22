@@ -145,16 +145,15 @@ fn push_drawn_shape(
                             ext_start: f32,
                             ext_end: f32| {
         if hairline {
+            let shown = camera.shown();
             if (b[1] - a[1]).abs() <= 1e-6 {
-                let screen_y = extent[1] * 0.5 - (a[1] - camera.centre[1]) * density;
-                let snapped_y =
-                    camera.centre[1] + (extent[1] * 0.5 - (screen_y.floor() + 0.5)) / density;
+                let screen_y = extent[1] * 0.5 - (a[1] - shown[1]) * density;
+                let snapped_y = shown[1] + (extent[1] * 0.5 - (screen_y.floor() + 0.5)) / density;
                 a[1] = snapped_y;
                 b[1] = snapped_y;
             } else if (b[0] - a[0]).abs() <= 1e-6 {
-                let screen_x = extent[0] * 0.5 + (a[0] - camera.centre[0]) * density;
-                let snapped_x =
-                    camera.centre[0] + ((screen_x.floor() + 0.5) - extent[0] * 0.5) / density;
+                let screen_x = extent[0] * 0.5 + (a[0] - shown[0]) * density;
+                let snapped_x = shown[0] + ((screen_x.floor() + 0.5) - extent[0] * 0.5) / density;
                 a[0] = snapped_x;
                 b[0] = snapped_x;
             }

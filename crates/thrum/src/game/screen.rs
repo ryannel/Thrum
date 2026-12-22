@@ -340,10 +340,11 @@ impl TestGame {
         looks.sprite_limit = world.capacity();
         let entry = state.scene_entry;
         let entering = self.shown_scene != Some(entry);
+        let effective_viewport = viewport.or(screen.test_window);
         if entering {
             let view = self.views[state.scene];
             let mut camera = view.camera;
-            if let Some(viewport) = viewport {
+            if let Some(viewport) = effective_viewport {
                 camera.observe_viewport(viewport);
             }
             screen.set_value(camera);
@@ -359,7 +360,7 @@ impl TestGame {
                 screen.set_value(music);
             }
             self.shown_scene = Some(entry);
-        } else if let Some(viewport) = viewport
+        } else if let Some(viewport) = effective_viewport
             && let Some(mut camera) = screen.value::<crate::Camera2d>()
             && camera.observe_viewport(viewport)
         {
@@ -396,11 +397,32 @@ impl TestGame {
         } else {
             frame_scene
         };
-        // The rig settles before the frame functions, so a centre read in one
-        // is this picture's. A teleport stays pending until a picture shows it.
+        // The rig settles before the frame functions, so a centre or view read
+        // in one is this picture's before any shake. A teleport stays pending
+        // until a picture shows it.
+        let level_bounds = Some(
+            crate::Level2d::view(
+                &state.level_built.0,
+                &[],
+                state.level.count(),
+                None,
+                crate::Num::ratio(1, u64::from(rate)),
+            )
+            .bounds(),
+        );
         screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
-        super::camera::settle(screen, state, &self.runtime, &page, alpha, dt, entering);
-        let settled = screen.value::<crate::Camera2d>();
+        let settled = super::camera::settle_before_frame(
+            screen,
+            state,
+            &self.runtime,
+            &page,
+            alpha,
+            dt,
+            entering,
+            rate,
+            effective_viewport,
+            level_bounds,
+        );
         screen.draw(
             &mut self.frames[frame_scene],
             state,
@@ -415,23 +437,24 @@ impl TestGame {
                 &self.authority.program.prefabs,
             ),
         )?;
-        // A frame function that chose a new followed thing shows it in the
-        // picture that made the call.
-        if super::camera::retargeted(settled, &self.screen) {
-            super::camera::settle(
-                &mut self.screen,
-                state,
-                &self.runtime,
-                &page,
-                alpha,
-                0.0,
-                true,
-            );
-        }
+        // A frame function that edited the rig, cut, retargeted or shook lands
+        // in the picture that made the call.
+        super::camera::finish_after_frame(
+            settled,
+            &mut self.screen,
+            state,
+            &self.runtime,
+            &page,
+            alpha,
+            dt,
+            rate,
+            effective_viewport,
+            level_bounds,
+        );
         {
             let screen = &mut self.screen;
             let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
-            let view = crate::frame::shape::ShapeView::from_camera(camera, viewport);
+            let view = crate::frame::shape::ShapeView::from_camera(camera, effective_viewport);
             let looks = screen.looks.get_mut();
             let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
             looks.shapes.settle(view, remaining);
@@ -1383,6 +1406,17 @@ impl TestScreen<'_> {
             .replies
             .get_mut()
             .push(crate::input::offer::Reply::new(player, id, choice));
+    }
+
+    /// Draw this screen's next pictures for a window of this many pixels across and down,
+    /// which sets how much of the world a `fit` or `fit_height` camera shows.
+    ///
+    /// ```
+    /// let mut game = thrum::Game::new("Room").scene(|_: &mut thrum::Scene| {}).test().unwrap();
+    /// game.screen().window(1080.0, 1920.0);
+    /// ```
+    pub fn window(&mut self, width: f32, height: f32) {
+        self.0.screen.test_window = Some([width, height]);
     }
 
     /// The running screen's current 2D camera.

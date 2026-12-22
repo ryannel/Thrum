@@ -935,6 +935,8 @@ pub(crate) struct ScreenState {
     /// recording whose own pictures gave the rig a place (WP117). A cut still
     /// lands it.
     pub(crate) keep_camera: bool,
+    /// The window size a windowless test draws its pictures for.
+    pub(crate) test_window: Option<[f32; 2]>,
 }
 
 impl ScreenState {

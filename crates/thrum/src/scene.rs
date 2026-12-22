@@ -107,6 +107,11 @@ pub(crate) struct Definition {
 }
 
 impl Definition {
+    /// Whether the scene says it has a level: tiles, or a count of level shapes.
+    pub(crate) fn has_level(&self) -> bool {
+        !self.tiles.is_empty() || self.level_limit.is_some()
+    }
+
     pub(crate) fn level_limit(&self) -> usize {
         self.level_limit.unwrap_or(256)
     }

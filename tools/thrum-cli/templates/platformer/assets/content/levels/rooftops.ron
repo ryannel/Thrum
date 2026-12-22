@@ -3,6 +3,10 @@ LevelDef(
     par: 42.5,
     next: Some("foundry"),
     tiles: [
+        "                                ",
+        "                                ",
+        "                                ",
+        "                                ",
         " @  F                           ",
         "                                ",
         "######                          ",

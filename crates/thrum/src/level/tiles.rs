@@ -334,6 +334,10 @@ impl Default for Tileset {
 }
 
 impl Tileset {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.glyphs.is_empty()
+    }
+
     // The ordered glyph recipe includes what rules can encounter, not the
     // chosen sheet or picture used to draw it.
     #[cfg(feature = "multiplayer")]

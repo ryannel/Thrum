@@ -4,7 +4,7 @@ use thrum::prelude::*;
 
 use crate::{
     art,
-    rules::{Facing, Hero, Jumped, Level},
+    rules::{Facing, Hero, Jumped, Landed, Level},
 };
 
 const MENU: InputContext = InputContext::new("menu");
@@ -31,10 +31,14 @@ pub(crate) fn level(scene: &mut Scene<Level>) {
     scene.camera(
         Camera2d::exactly(16.0, 9.0)
             .following_my_character()
-            .damping(seconds(0.15)),
+            .damping(seconds(0.15))
+            .inside_level()
+            .dead_zone(1.5, 3.0)
+            .look_ahead(seconds(0.3)),
     );
     scene.each_frame(animate);
     scene.each_frame(dust);
+    scene.each_frame(shake_on_landing);
     scene.each_frame(menu);
 }
 
@@ -73,6 +77,19 @@ fn dust(events: Events<'_, Jumped>, mut draw: Draw2d<'_>) {
         draw.burst(EffectAsset::new("jump_dust"), jump.at)
             .color(Color::rgb(0.9, 0.7, 0.4))
             .lasting(seconds(0.28));
+    }
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "frame parameters are supplied by the SDK"
+)]
+fn shake_on_landing(events: Events<'_, Landed>, mut camera: Screen<'_, Camera2d>) {
+    // A full jump lands at about 16 units a second; a short hop or a step down does not shake.
+    for landing in events.read() {
+        if landing.speed > 13 {
+            camera.shake(0.2);
+        }
     }
 }
 

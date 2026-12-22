@@ -1317,6 +1317,10 @@ impl World {
                 .and_then(|dressing| dressing.playing)
         });
         let camera = game.screen.value::<Camera2d>().unwrap_or_default();
+        let shown_view = {
+            let view = camera.view();
+            [view.min.x, view.min.y, view.max.x, view.max.y].map(crate::Num::float)
+        };
         let mut scene_references = Vec::new();
         let content = &game.authority.program.content;
         let scene_type = state.scene_value.as_ref().map(|value| {
@@ -1409,6 +1413,7 @@ impl World {
             "clip": active.map(|playing| playing.clip.label.unwrap_or("clip")),
             "camera": camera.centre,
             "damping": camera.damping.num().float(),
+            "view": shown_view,
             "bursts": looks.bursts.len(),
             "burst_effects": looks.bursts.iter().map(|burst| burst.effect.label).collect::<Vec<_>>(),
             "tile_sheets": tile_sheets,
@@ -2102,11 +2107,12 @@ impl Source {
         // trace's picture shows the rig as the trace's own draw left it.
         let camera = game.screen.value::<Camera2d>().unwrap_or_default();
         let (density, exact) = camera.bounds(extent);
-        let centre = camera.centre.map(f64::from);
+        let shown = camera.shown();
+        let centre = shown.map(f64::from);
         let mut rows = std::mem::take(&mut self.rows);
         let world_extent = extent.map(|axis| axis / density);
         rows.push(rectangle(
-            camera.centre,
+            shown,
             world_extent,
             game.views[game.authority.state.scene].background,
             i32::MIN,
@@ -2117,7 +2123,7 @@ impl Source {
                 let bar = (world_extent[axis] - region[axis]) / 2.0;
                 if bar > 0.0 {
                     for sign in [-1.0, 1.0] {
-                        let mut middle = camera.centre;
+                        let mut middle = shown;
                         middle[axis] += sign * (world_extent[axis] + region[axis]) / 4.0;
                         let mut size = world_extent;
                         size[axis] = bar;
@@ -2312,7 +2318,7 @@ fn scene_lighting(
 #[expect(clippy::cast_precision_loss, reason = "surface dimensions fit a float")]
 fn camera_view(camera: Camera2d, extent: [u32; 2]) -> SpriteView {
     SpriteView {
-        centre: camera.centre.map(f64::from),
+        centre: camera.shown().map(f64::from),
         pixels_per_unit: camera.bounds(extent.map(|axis| axis as f32)).0,
     }
 }

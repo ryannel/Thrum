@@ -7,6 +7,8 @@ mod bodies2d;
 #[cfg(feature = "multiplayer")]
 mod bodies2d_match;
 mod camera_follow;
+mod camera_rig;
+mod camera_zoom;
 mod draw_shapes;
 mod feature_closure;
 #[cfg(feature = "dev")]

@@ -61,6 +61,7 @@ command that built the game.
 | T0211 | Two prefabs share a name. | Give each prefab a unique name. |
 | T0212 | A prefab's base or child refers back to itself. | Remove the cycle. |
 | T0213 | A prefab default holds a non-finite number. | Use finite values. |
+| T0214 | A scene's camera says `.inside_level()` and the scene has no level. | Give the scene a level with `scene.tiles(..)`, or name the rectangle with `.inside(rect)`. |
 | T0231 | A command is larger than the command size limit. | Send less in one command ([input](input.md)). |
 | T0233 | The action maps need more input than one input frame holds. | Use fewer or smaller actions. |
 | T0234 | A control function's character lacks a component it reads. | Spawn or possess a character that has it ([multiplayer](multiplayer.md)). |

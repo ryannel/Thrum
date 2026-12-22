@@ -40,6 +40,14 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
         assert!(text("Cargo.toml").contains(env!("THRUM_TOOL_REVISION")));
         assert!(text("src/lib.rs").contains("pub fn game() -> Game"));
         assert!(text("tests/game.rs").contains("game().test()"));
+        if name == "platformer" {
+            let screen = text("src/screen.rs");
+            assert!(screen.contains(".inside_level()") && screen.contains("camera.shake("));
+            assert!(
+                text("src/lib.rs")
+                    .contains("fn the_view_keeps_to_the_level_from_one_end_to_the_other")
+            );
+        }
         if name == "top-down" {
             assert!(text("src/lib.rs").contains("ui.bar"));
             assert!(text("src/rules.rs").contains("Follower"));

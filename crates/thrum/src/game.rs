@@ -379,6 +379,14 @@ impl Game {
         settings.into_iter().collect::<Result<()>>()?;
         for (_, scene) in &scenes {
             scene.tiles.validate()?;
+            if scene.camera.is_some_and(crate::Camera2d::follows_level) && !scene.has_level() {
+                return Err(Error::refused(
+                    "T0214",
+                    scene.label,
+                    "the camera says .inside_level() and the scene has no level",
+                    "Give the scene a level with scene.tiles(..), or name the camera's rectangle with .inside(rect).",
+                ));
+            }
         }
         let prefabs = Catalog::compile(prefabs, library_set)?;
         let initial_values = std::iter::once(value.as_ref()).chain(

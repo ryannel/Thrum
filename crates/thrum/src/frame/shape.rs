@@ -384,9 +384,10 @@ impl ShapeView {
         let (density, exact) = camera.bounds(extent);
         let size = exact.unwrap_or_else(|| extent.map(|axis| axis / density));
         let half = size.map(|axis| axis * 0.5);
+        let shown = camera.shown();
         Self {
-            min: [camera.centre[0] - half[0], camera.centre[1] - half[1]],
-            max: [camera.centre[0] + half[0], camera.centre[1] + half[1]],
+            min: [shown[0] - half[0], shown[1] - half[1]],
+            max: [shown[0] + half[0], shown[1] + half[1]],
             pixels_per_unit: density.max(0.000_001),
         }
     }
