@@ -22,7 +22,10 @@
       "output": 1945,
       "turns": 1
     },
-    "at": "2026-12-20T19:41:58Z"
+    "at": "2026-12-20T19:41:58Z",
+    "items_owed": [
+      "WP13"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -609,6 +612,15 @@
         "checked": "9983fe595f3038f93397dfccacb11136a9567597",
         "at": "2026-12-19T11:08:16Z"
       }
+    },
+    "WP13": {
+      "definitions": "08918a9eb7e6e0b9c12600fdf1e5a185ae7a81abf68098c5bf6722a0d1bf09d8",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan one small work package in COOKED-DRAW, ahead of WP6, that makes thrum-asset-gpu's `material::clock_tests::the_docum",
+        "at": "2026-12-22T07:09:33Z"
+      }
     }
   },
   "tasks": [
@@ -659,11 +671,15 @@
     {
       "task": "Main regression. The gpu-tests main check bisects two water GPU failures to COOKED-DRAW WP5's landing 866d9617e (rigid material hooks scroll with world time); they passed on 49a8cb02a, and the lead reproduced both on main 174febf41 with: cargo nextest run --locked -p water-scene -E 'test(post_foams_downstream) | test(river_skips_and_splits)' --run-ignored all. channel_gpu post_foams_downstream_and_a_float_reaches_the_sea reads all zeros (mouth chart and sea levels 0/0, currents [0,0], post upstream=0 downstream=0; assertion downstream > 0.03 at examples/water/tests/channel_gpu.rs:150); lens_admission_gpu::river_skips_and_splits panics at lens_admission_gpu.rs:66 ('Metal timings') and times out. WP5 is Done, so the script won't run it again, and WP6 waits on Vegetation. Add a small fix work package to COOKED-DRAW that can start now (no dependency on WP6 or Vegetation), whose items are: both water tests pass on main and WP5's items still pass. Water code is the owner's: the fix belongs on the Cooked draw side unless the evidence shows the water side relied on a defect, in which case say so in the plan rather than planning edits to examples/water. Leave your work uncommitted.",
       "at": "2026-12-19T10:41:38Z"
+    },
+    {
+      "task": "Plan one small work package in COOKED-DRAW, ahead of WP6, that makes thrum-asset-gpu's `material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant` cheap enough for the merge check. WP5 added it.\n\nIt fails merges. The merge check stops a test at 10 s and retries it once, alone, and the retry may use 10 s of processor time. In the check of 22 December at 07:00 CET its retry passed in 5.8 s of wall time but used 13.6 s of processor time across its threads, so the check refused it. It compiles 2,144 hooked variants of 536 scene sources. Whenever a busy Mac sends it to the retry, the merge fails, whichever branch is merging. It also failed the check of 05:58.\n\nHave the builder measure where the time goes before choosing a fix, for example how many of those sources reach the compiler as distinct text for what this test proves. What the test protects must stay protected: the documented scroll and a legacy hook compile in every hooked variant. Raising a limit or moving the test out of the merge check is not a fix. If WP6 would add to this test, say in WP6 how it stays within the time.\n\nA planner is separately writing work for thrum-render's `wgsl_records` and `wgsl_single_declaration` tests in TEST-SUPPORT; leave those to it. Keep this to one work package that a low-effort builder can finish in one session.",
+      "at": "2026-12-22T07:09:33Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-19T10:41:38Z"
+    "host": "antigravity",
+    "at": "2026-12-22T07:09:33Z"
   },
   "design_history": [
     {
