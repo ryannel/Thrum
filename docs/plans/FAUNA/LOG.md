@@ -29,3 +29,7 @@
 - 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
   WP3 is reopened with its items and dependencies unchanged and a limit of two failed reviews. The approval it waited for came on
   10 December.
+- 2026-12-22 [Design review 6](../../../.orchestrate/evidence/FAUNA/design-review.md), Must Fix 1: WP3 would have deleted what the release's fallback needs.
+  `LimbReach` and the rest of `crates/` now stay until WP3 is Done, and [the design](DESIGN.md#if-the-herd-does-not-pass) says which revision
+  WP2's scene comes back from and who puts it back. WP3.3 also lets a hawk climb back from its perch.
+  [Every change, and what was left](../../../.orchestrate/evidence/FAUNA/design-review-6-changes.md)

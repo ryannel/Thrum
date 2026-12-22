@@ -12,7 +12,8 @@ The owner's forest goal of 5 December 2026 asks for "a little river flowing thro
 around". The owner's request of 9 December 2026, as the lead gave it: "decide what Thrum, as a modern and powerful
 game engine, should provide for game AI, and what stays as stand-alone code in the forest valley showcase."
 [Track 10 of the module list](../ARCHITECTURE.md#track-10-game-ai) answers it, and this design is FAUNA's side
-of that boundary. **WP3 is parked until the owner approves track 10's design.**
+of that boundary. The owner approved track 10's design on 10 December 2026 and reopened WP3 for
+[the first release](../NORTH-STAR.md) on 22 December.
 
 ## What exists
 
@@ -29,6 +30,27 @@ of that boundary. **WP3 is parked until the owner approves track 10's design.**
 
 WP3 replaces WP2's one deer and one hawk with the herd and the flock below. It keeps what WP2 proved of the
 committed tick, listed under [the day](#the-day-on-the-committed-tick).
+
+## If the herd does not pass
+
+The owner's limit is two failed reviews, of FOREST-ASSETS WP6 or of WP3. The release then shows WP2's accepted
+deer and hawk across the river, with their hooves planted on the bank. WP3 merges before its review, so its first
+merge takes WP2's scene off `main`. Two things keep the accepted animals within reach:
+
+- **The engine keeps what WP2's scene calls until WP3 is Done.** WP3 changes and deletes nothing in `crates/`.
+  `LimbReach` in `crates/thrum-asset`, with the skinned draw's use of it and its tests, stays even while nothing in
+  the proving ground calls it. WP2's pins stay restorable. Once WP3 is Done, retiring `LimbReach` is for ANIMATION
+  to plan, because it owns the skeletal path.
+- **WP2's scene code comes back from a named revision.** `bbd50d17b` holds it as accepted: `fauna.rs`, `fauna/` and
+  their connections in the rest of `examples/v1-game/src`. Before its first merge, WP3's builder writes in the log
+  the last commit of `main` without WP3's work, which holds the same scene on that day's engine. The log's revision
+  is the one to restore from.
+
+**Who puts it back.** After WP3's second failed review the lead parks WP3 and gives one builder the return as a
+small change: WP2's scene in place of the herd's in the forest scene, on the release revision. It is finished when
+WP2's own tests (`fauna::tests`) pass and one visit on the Mac and one in hardware Chrome show the deer walking,
+drinking and leaving on planted hooves and the hawk crossing. River Bend then takes WP2's scene as its example.
+If FOREST-ASSETS WP6 is what stops, WP3 never starts and WP2's scene is still in place.
 
 ## From cooked clip to draw
 
@@ -90,7 +112,8 @@ runs from one seed agree and no two animals are in step.
 
 **The visitor** is a body in the world: a walker on the layer the herd's sight names, moved by the scene's input
 commands on the committed tick. A view may ride it. No sense reads a camera, because two screens differ and the
-simulation must not.
+simulation must not. The visitor makes no noise, so a deer notices it by sight alone and one hidden behind a boulder
+alarms nobody.
 
 ## What an animal does, and which mechanism does it
 
@@ -104,8 +127,8 @@ and does not write a substitute in the scene.
 | Where a deer goes for its option: a drinking spot, a place in the meadow, a place in cover | A [NAVIGATION route](../NAVIGATION/DESIGN.md#11-routes) to that place. The scene holds no path and follows none |
 | The herd travels as a loose group and passes boulders and its own members | [NPC's herd](../NPC/DESIGN.md#2-steering): the flock terms, the route's corner, and local avoidance over NAVIGATION's boundary edges |
 | One deer to a drinking spot and one hawk to a perch | [NPC's smart objects](../NPC/DESIGN.md#4-smart-objects): find by tag, claim, release |
-| A deer sees or hears the visitor, the herd's alarm is raised on the herd's own entity, every member flees to cover, and the herd returns once the visitor is forgotten | [NPC's senses and percepts](../NPC/DESIGN.md#8-senses-and-memory): sight with line of sight against the level, a noise of the scene's own kind, percepts that age |
-| How fast a deer travels in each option: a walk to graze and drink, a trot to gather, a gallop to flee | The speed limit FAUNA gives the herd's steering. [ANIMATION's locomotion set](../ANIMATION/DESIGN.md#2-the-locomotion-set) picks the gait from the motion the body achieved |
+| A deer sees the visitor and barks, the herd's alarm is raised on the herd's own entity, every member flees to cover, and the herd returns once the visitor is forgotten | [NPC's senses and percepts](../NPC/DESIGN.md#8-senses-and-memory): sight with line of sight against the level, the bark as a noise of the scene's own kind, percepts that age |
+| How fast a deer travels in each option: a walk to graze and drink, a trot to gather, a gallop to flee | Walk, trot and gallop are the herd's [paces](../NPC/DESIGN.md#2-steering), each with the speed FAUNA gives it, and an option's steering want names one. [ANIMATION's locomotion set](../ANIMATION/DESIGN.md#2-the-locomotion-set) picks the gait from the motion the body achieved |
 | What a standing deer is doing: grazing, drinking, lying down, lying, getting up. What a hawk is doing: perched, taking off, flapping, gliding, landing | An [activity](../ANIMATION/DESIGN.md#8-activities-stances-and-the-pose-stack) the rule writes as world state. The rig maps it to a clip |
 | What a deer watches: the visitor it has a percept of | The look target the rule writes. [ANIMATION's look](../ANIMATION/DESIGN.md#3-meeting-the-ground) turns the neck and head |
 | Hooves on the bank's slope, a lying body on the ground, a muzzle that meets the water | ANIMATION's planted feet and ground layer. The scene pins no hoof, solves no leg and samples no clip |
@@ -135,7 +158,9 @@ world the sky does. The behaviours, each across the range below:
 - **Darkness.** The herd goes to cover and beds down: lies down, lies, and gets up at dawn. The hawks roost and
   lift off after dawn.
 - **The visitor.** A deer that senses the visitor raises the herd's alarm. Every member flees to cover at a
-  gallop and the herd comes back only after its percepts of the visitor have aged out.
+  gallop and the herd comes back only after its percepts of the visitor have aged out. A deer that is lying down
+  when the alarm is raised gets up first: its rule writes the getting-up activity and holds the body still until it
+  ends, then lets it bolt.
 - **A held solar hour.** The Sun stays in place while game ticks advance travel, activities and wingbeats.
 - **A pause.** Activity, place and pose hold across draws, and resume continues from the same phase.
 - **Time-lapse.** A faster solar schedule changes what the animals choose and leaves strides and wingbeats at
@@ -166,16 +191,22 @@ Each is a limit on what a builder may add to the scene:
 - **No path, no steering arithmetic, no reservation and no sense written in the scene.** They are NAVIGATION's
   and NPC's.
 - **No pose driver, leg solver, hoof pin or clip choice in the scene.** They are ANIMATION's. WP3 removes WP2's
-  waypoint walk, its `LimbReach` use and `FaunaFeed`.
-- **No change to the skeletal path**, to NAVIGATION's or NPC's crates, or to SIM-3D.
+  waypoint walk, its `LimbReach` use and `FaunaFeed` from the proving ground.
+- **No change to the skeletal path**, to NAVIGATION's or NPC's crates, or to SIM-3D, and nothing deleted from them,
+  because [the accepted deer and hawk](#if-the-herd-does-not-pass) still need `LimbReach`.
 - **No predators, no other species and no trees made solid.** None is asked for.
-- **Nothing in the external showcase.** SHOWCASE WP16 shows WP2's deer and hawk
-  ([owner decision 55](../ARCHITECTURE.md#owner-decisions)). Bringing the herd there is that module's later
-  choice, through the game SDK's words.
+- **Nothing in the external showcase.** River Bend's own project brings the animals into its scene
+  ([what River Bend needs to do](../NORTH-STAR.md#what-river-bend-needs-to-do)), from what [WP3 hands it](#interfaces).
 
 ## Interfaces
 
 **Provided.** Nothing another module builds on. FAUNA is the first user of track 10's three modules.
+
+**Handed to River Bend.** That project builds on the engine's crates, not on the game SDK, and copies the scene's
+rules as an example. WP3 leaves it a note at `.orchestrate/evidence/FAUNA/WP3/river-bend.md` naming the revision, the
+crates the scene calls (`thrum-nav`, `thrum-npc`, `thrum-sim3d`, `thrum-animation` and the skinned draw in
+`thrum-asset-gpu`), the example files to copy (the herd's and flock's rules, and the connections they share with the
+wildlife selection in `examples/v1-game/src/wildlife/`), and the rigs' pins with how to restore them.
 
 **Used.**
 
@@ -193,8 +224,8 @@ Each is a limit on what a builder may add to the scene:
 One record on the Mac under the shared GPU lock, with the herd and the flock in view, taken while other builders
 work and saying so: the tick time of the wildlife's rules and of the kernels they call, the poses evaluated,
 animation CPU time, palette bytes uploaded and skinned-draw GPU time, beside WP2's record for one deer and one
-hawk. A missing measurement or a collapse fails the tripwire. No figure is a budget. SHOWCASE WP17 judges the
-forest's display cadence.
+hawk. A missing measurement or a collapse fails the tripwire. No figure is a budget. BENCHMARKS WP10 measures
+River Bend's frames on a quiet Mac.
 
 The look is judged in the running scene against Red Dead Redemption 2: a deer herd grazing and drinking at a
 river, startled by the player and bolting together, and hawks soaring over a valley.
