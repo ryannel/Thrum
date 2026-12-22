@@ -440,7 +440,7 @@
     {
       "id": "WP13",
       "name": "The hooked material compile test finishes well within the merge processor-time bound",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Single-threaded execution at or below 3.0 s of user-plus-system processor time in the workspace test binary ./dev check runs (under a third of the 10 s merge-retry bound, leaving room for WP6), with the documented scroll and legacy three-argument hook still naga-validated across every hooked variant and every hook-bearing composed scene source accounted for.",
       "items": [
         {

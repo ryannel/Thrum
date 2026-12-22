@@ -614,6 +614,28 @@
         "by": "plan",
         "task": "Plan one small work package in COOKED-DRAW, ahead of WP6, that makes thrum-asset-gpu's `material::clock_tests::the_docum",
         "at": "2026-12-22T07:09:33Z"
+      },
+      "ready_for_review": {
+        "commit": "5f261a069d2197756665e72901fb1f9cc2243f95",
+        "checked": "5f261a069d2197756665e72901fb1f9cc2243f95",
+        "at": "2026-12-22T08:16:26Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 5216176,
+          "output": 49783,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 5216176,
+          "output": 49783,
+          "turns": 1
+        }
       }
     }
   },
