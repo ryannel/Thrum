@@ -1,6 +1,8 @@
 //! Metal proof for the camera-independent point test of a hollows body.
 use thrum_water::map_gpu::{self, MapGpu};
-use thrum_water_model::{Bed, Body, BodyKind, Hollows, Map, NO_HOLLOW, Profile, Stage};
+use thrum_water_model::{
+    Bed, Body, BodyKind, HollowOptics, Hollows, Map, NO_HOLLOW, Profile, Stage,
+};
 use wgpu::util::DeviceExt;
 
 const SIZE: [usize; 2] = [13, 7];
@@ -39,7 +41,16 @@ fn map(heights: &[f64]) -> Map {
         labels,
         vec![0.0, 0.006],
     )
-    .expect("hollows declaration");
+    .expect("hollows declaration")
+    .with_optical_types(vec![
+        Some(HollowOptics {
+            scatter: [0.25; 3],
+            extinction: 40.,
+            bed_tint: [0.5; 3],
+        }),
+        None,
+    ])
+    .expect("one silty and one clear hollow");
     Map::prepare(
         Bed::new([-1.0; 2], 1.0, [4, 4], vec![2.0; 16]).expect("ordinary bed"),
         vec![Body {
@@ -67,14 +78,14 @@ fn probe(
     map: &MapGpu,
     points: &[[f32; 2]],
     shader_map: &str,
-) -> Vec<[f32; 4]> {
+) -> Vec<[f32; 8]> {
     let thrum_test_support::Opened { device, queue, .. } = gpu;
     let points_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("hollows probe points"),
         contents: bytemuck::cast_slice(points),
         usage: wgpu::BufferUsages::STORAGE,
     });
-    let size = size_of_val(points) as u64 * 2;
+    let size = size_of_val(points) as u64 * 4;
     let result = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("hollows probe results"),
         size,
@@ -88,8 +99,10 @@ fn probe(
         @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) at: vec3<u32>) {
             if at.x >= arrayLength(&points) { return; }
             let sample = map_sample(points[at.x]);
-            answers[at.x] = vec4(select(f32(sample.body), -1.0, sample.body == NO_BODY),
+            answers[2u*at.x] = vec4(select(f32(sample.body), -1.0, sample.body == NO_BODY),
                 sample.row.water.x, sample.bed, sample.row.water.x - sample.bed);
+            let material = hollows_optical_type(0u, points[at.x]);
+            answers[2u*at.x+1u] = vec4(material.sediment.wx, material.bed_tint.xy);
         }
     ";
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -198,8 +211,36 @@ fn hollows_match_at_five_fills() {
             crossings > 10,
             "fill {fill} has {crossings} waterline crossings"
         );
+        // Sweep across the boundary between the two labels. This goes
+        // from the last entirely silty footprint to the first clear one.
+        let edge = points.len();
+        points.extend((0..=32).map(|i| {
+            let x = 5. + f64::from(i) / 16.;
+            [(x * SPACING) as f32, (3.5 * SPACING) as f32]
+        }));
         let source = gpu_map.source(0);
         let answers = probe(&gpu, &gpu_map, &points, &source);
+        let section = &answers[edge..];
+        if fill == 2 {
+            // The higher left pool wets its side. The right cell at the
+            // sill is still dry, even though its hollow holds water.
+            assert!((section[15][4] - 40.).abs() < 0.001);
+        }
+        if fill >= 3 {
+            assert!((section[0][4] - 40.).abs() < 0.001 && section[32][4].abs() < 0.001);
+            for pair in section.windows(2) {
+                let change = pair[0][4] - pair[1][4];
+                assert!((-0.001..3.).contains(&change), "fill {fill}, jump {pair:?}");
+            }
+            if fill == 4 {
+                // Equal wet support. Dilution halves both coefficients
+                // and leaves the backscatter to extinction ratio intact.
+                let mid = section[16];
+                assert!((mid[4] - 20.).abs() < 0.001);
+                assert!((mid[5] - 0.25).abs() < 0.001);
+                assert!((mid[6] - 0.75).abs() < 0.001);
+            }
+        }
         for (&point, &actual) in points.iter().zip(&answers) {
             let world = point.map(f64::from);
             let expected = map.sample(world);
@@ -217,7 +258,7 @@ fn hollows_match_at_five_fills() {
         }
         if fill == 2 {
             let one_level = source.replace(
-                "rectangle.size_offsets.w + cell.y",
+                "rectangle.size_offsets.w + label",
                 "rectangle.size_offsets.w",
             );
             let wrong = probe(&gpu, &gpu_map, &points, &one_level);

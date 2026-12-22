@@ -102,7 +102,8 @@ impl FromStr for Passage {
                     observer = Observer::Follow;
                 }
                 "pair"
-                    if observer == Observer::Fixed && matches!(event, Event::Crossing { .. }) =>
+                    if observer == Observer::Fixed
+                        && matches!(event, Event::Crossing { .. } | Event::Tower) =>
                 {
                     observer = Observer::Pair;
                 }
@@ -150,7 +151,7 @@ impl FromStr for Passage {
             seed: seed.unwrap_or(33),
             start: start.unwrap_or(0),
             rate: rate.unwrap_or(
-                if observer == Observer::Trail
+                if matches!(observer, Observer::Trail | Observer::Pair)
                     || matches!(event, Event::Crossing { .. } | Event::Drift)
                 {
                     1
@@ -161,8 +162,10 @@ impl FromStr for Passage {
                 },
             ),
         };
-        if !(1..=60).contains(&take.rate) || (take.walking() && take.rate != 1) {
-            return Err("rate must be 1 through 60 and walking requires 1");
+        if !(1..=60).contains(&take.rate)
+            || ((take.walking() || take.following()) && take.rate != 1)
+        {
+            return Err("rate must be 1 through 60 and a moving observer requires 1");
         }
         if matches!(event, Event::Crossing { .. } | Event::Drift)
             && (take.walking() || take.rate != 1 || take.start != 0)
@@ -284,7 +287,7 @@ impl Passage {
     }
 
     pub(crate) fn crossing(self) -> bool {
-        matches!(self.event, Event::Crossing { .. })
+        self.paired_launches() || matches!(self.event, Event::Crossing { .. })
     }
 
     pub(crate) fn walking(self) -> bool {
@@ -337,9 +340,13 @@ impl Passage {
                 let normal = if tower {
                     forcing.parameters.wind = [8.8, -6.6];
                     forcing.air.shear = [-17.2, -7.3];
-                    // Look through the saddle towards the shower.
-                    // Keep the same station for a shallower cap.
-                    forcing.station = [-1680.0, -3150.0];
+                    // The trail looks through the saddle towards the shower.
+                    // Put the boat crossing beneath the same storm's rain shaft.
+                    forcing.station = if self.paired_launches() {
+                        [11720., -10100.]
+                    } else {
+                        [-1680.0, -3150.0]
+                    };
                     if self.control {
                         forcing.air.cap = 2100.0;
                     }
@@ -563,6 +570,7 @@ impl Passage {
 
     fn lookout(self) -> (f32, f32, f32, f32, f32) {
         match self.event {
+            Event::Tower if self.paired_launches() => (-24., -8., 31., 128., 15.),
             Event::Tower => (51.0, 18.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
             Event::Veil { .. } => (55.0, 24.0, 15.0, 67.0, 16.9),
@@ -589,7 +597,14 @@ impl Passage {
             let t = ((elapsed - at) / over).clamp(0.0, 1.0) as f32;
             t * t * (3.0 - 2.0 * t)
         };
-        let (pan, tilt) = if self.paired_launches() {
+        let (pan, tilt) = if self.paired_launches() && self.event == Event::Tower {
+            // Check the approaching boat, follow it aft, then look up into the rain.
+            let deck = ease(0.7, 1.4) - ease(2.2, 1.6);
+            (
+                177. * ease(3.2, 6.4),
+                -15. * deck + 31. * (ease(10., 2.8) - ease(13., 2.5)),
+            )
+        } else if self.paired_launches() {
             // Look over the bow into the crossing, then astern along the
             // air trail once the second hull has passed through it.
             (180. * ease(3.2, 6.4), 0.)
@@ -660,8 +675,17 @@ impl Passage {
         surface: crate::shore::valley::Surface,
     ) -> Result<Scene, Box<dyn Error>> {
         let (game, report) = if let Some(site) = self.site() {
-            let shore = crate::shore::weather_shore(site, self, surface)?.survey;
-            (shore.game, shore.report)
+            let mut bank = crate::shore::weather_shore(site, self, surface)?;
+            let launch = bank.take_launch();
+            let shore = bank.survey;
+            let game = if let Some(mut ride) = launch {
+                shore
+                    .game
+                    .and_fixed_update(move |tick, step| ride.step(tick, step.as_secs_f64()))
+            } else {
+                shore.game
+            };
+            (game, shore.report)
         } else {
             (pass::game(self)?, crate::SharedReport::default())
         };

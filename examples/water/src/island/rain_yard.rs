@@ -69,6 +69,31 @@ pub(super) fn walk_camera(marker: &crate::floating::YardFloat) -> Camera {
     Camera::look_at([x, 19.74, 67.95], [x + 0.15, 18.04, 66.15], 74.0)
 }
 
+/// First-person yard view. Position is relative to the paving datum and corner.
+/// The ordinary island pan and tilt move the gaze independently of the feet.
+pub(super) fn yard_view(
+    panel: &mut Controls,
+) -> Result<impl Fn(&Controls) -> Camera + use<>, Box<dyn Error>> {
+    let east = panel
+        .slider("rain.east", "East (m)", 0.0..=10.0)
+        .default(8.35)
+        .add()?;
+    let south = panel
+        .slider("rain.south", "South (m)", 0.0..=8.0)
+        .default(7.0)
+        .add()?;
+    let height = panel
+        .slider("rain.eye", "Eye above datum (m)", 0.3..=2.0)
+        .default(1.6)
+        .add()?;
+    Ok(move |c: &Controls| {
+        let x = 144.0 + c.get(east);
+        let z = 61.0 + c.get(south);
+        let y = 18.12 + c.get(height);
+        Camera::look_at([x, y, z], [x + 1.0, y - 0.42, z], 64.0)
+    })
+}
+
 pub(super) fn placements(wet_ground: bool) -> [MeshPlacement; 5] {
     [
         (

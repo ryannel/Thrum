@@ -2,7 +2,8 @@
 // Spend the same fraction of local work on entrainment as in the bore.
 // Lifting one equivalent air column through its mean depth costs ρgHV.
 const HULL_FILM_WORK = 320.;
-const HULL_AIR_SHARE = 0.065 * HULL_FILM_WORK / (1000. * 9.81 * AIR_SCALE * AIR_COLUMN);
+const AIR_PER_WORK = 0.065 / (1000. * 9.81 * AIR_SCALE * AIR_COLUMN);
+const HULL_AIR_SHARE = AIR_PER_WORK * HULL_FILM_WORK;
 
 // A stream turns back into the pressure trough behind a wet transom.
 // Fall through the measured head is bounded by the approach speed.

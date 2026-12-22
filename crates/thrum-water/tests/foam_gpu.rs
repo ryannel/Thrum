@@ -602,6 +602,51 @@ fn wind_transport_and_shift_keep_the_interior_patch() {
     );
 }
 
+// A stationary obstruction and a wader with no propeller, far enough
+// apart that their source footprints cannot overlap. Recover the work
+// from the film and slick on the first step, before advection or decay.
+fn unpowered_contacts(f: &mut Fixture) {
+    f.timeline(2);
+    f.draw(65);
+    let post = thrum_water::foam::Hull {
+        place: [-8., 0.],
+        forward: [1., 0.],
+        extent: [0.15, 0.21],
+        velocity: [0., 0.],
+        drag_power: 0.,
+    };
+    let wader = thrum_water::foam::Hull {
+        place: [8., 0.],
+        velocity: [-1., 0.],
+        drag_power: 1500.,
+        ..post
+    };
+    f.contacts.as_ref().expect("foam").post(66, [post, wader]);
+    f.draw(66);
+    let (page, cells) = f.foam_parcels();
+    let mut totals = [[0.; 2]; 2];
+    for i in 0..page.side * page.side {
+        let [air, film, _, slick] = cells[i as usize][0].map(|v| -(-f64::from(v)).ln_1p());
+        let x = f64::from(page.origins[0][0][0])
+            + (f64::from(i % page.side) + 0.5) * f64::from(page.spacing[0]);
+        let swept = if x < 0. {
+            film / 0.72
+        } else {
+            let stern = slick / 0.14;
+            (film - 0.80 * stern) / 0.32 + stern
+        };
+        let total = &mut totals[usize::from(x >= 0.)];
+        total[0] += air * 1000. * 9.81 * 0.12 * 0.637;
+        total[1] += 0.065 * swept * 320.;
+    }
+    for [lift, budget] in totals {
+        assert!(
+            budget > 0. && (lift / budget - 1.).abs() < 0.01,
+            "lift {lift}, budget {budget}"
+        );
+    }
+}
+
 #[test]
 fn chart_current_carries_material_and_a_dry_patch_only_ages() {
     if let Some(mut fixture) = Fixture::new_foam(current(1.8), None, [0.0; 2]) {
@@ -620,6 +665,7 @@ fn chart_current_carries_material_and_a_dry_patch_only_ages() {
             "{after:?}, measured {displacement}"
         );
         eprintln!("Metal chart transport: {displacement:.6} m, expected {expected:.6} m");
+        unpowered_contacts(&mut fixture);
     }
     if let Some(mut fixture) = Fixture::new_foam(terrain(|x| 0.1 * x), None, [18.0, 6.0]) {
         fixture.draw(0);

@@ -2497,7 +2497,10 @@ the dissipated drag power across the two bow quarters for a uniform incident
 current. The two streams from the corners and the turning water between them share
 another eighth of that power. The estimates use the same conversion as propeller wash.
 The two fractions are model choices. The relative velocity, extent, applied thrust
-and drag are supplied by the body. The earlier speed-squared ring remains for unpowered contacts.
+and drag are supplied by the body. The speed-squared ring remains for unpowered contacts. Its swept
+area, the stern ribbon and the downstream trail of a fixed obstruction use the same conversion from
+disturbed area to air volume as the powered hull. Charging the area directly as a column of air made
+an ordinary wader hide the bed under a thick sheet of whitewater.
 Foam already afloat keeps its history through a change in power.
 
 **Water returning to the transom.** Read the pressure depression d at the
@@ -2646,6 +2649,13 @@ The water composes C08's ordered segments itself, in one pass, in physical units
   sky. A thin crest seen against the Sun passes light through. The bed, and a body under water, are seen through
   `T_water = exp(−c·d)` per channel along the refracted path, so it tints and fades with depth.
 - **Exposure.** The lent scale multiplies `L` once, as the water writes its colour, as the forward pass does.
+
+**Joined puddles.** When a flooded sill joins clear and muddy water, a cell label alone gives their
+visible boundary the steps of the grid. At a change of water type, draw extinction, backscatter per metre
+and bed tint with quadratic weights over the cell and its eight neighbours. Renormalise over wet cells
+at the same displayed level. A diagonal must have a wet path around the corner. Preparation marks these
+edges in the label word so the rest of the sheet keeps one material lookup. Bed, levels, drainage and
+the query keep the exact labels.
 
 **Light down the water column.** The refracted path starts at the surface.
 With length `s`, depth gain `z` and `m = z/s`, water sees the incident light

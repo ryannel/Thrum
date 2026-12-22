@@ -604,7 +604,7 @@ pub fn build_rain_yard(wind: Wind, draw_water: bool) -> Result<RainYardScene, Bo
     build_yard(wind, draw_water, YardRoute::Game)
 }
 
-/// Build the rain yard with wet ground, secondary mirror views and Sun visibility.
+/// Build the rain yard with falling rain, wet ground, secondary mirror views and Sun visibility.
 /// # Errors
 /// Propagates scene construction errors.
 pub fn build_rain_all(wind: Wind, draw_water: bool) -> Result<RainYardScene, Box<dyn Error>> {
@@ -925,6 +925,7 @@ fn build_island(
     profile.scene_mirror =
         optics == IslandOptics::Mirror || rain_mirrors || optics == IslandOptics::ForestRiver;
     profile.caustics = optics == IslandOptics::ForestRiver;
+    profile.rain_streaks = rain_mirrors;
     profile.underwater =
         rain.as_ref().is_some_and(|yard| yard.draw_rings) && profile.optics.is_some();
     if let Some(points) = query_points(foam, draw_water, rain.as_ref()) {
@@ -1025,7 +1026,7 @@ fn build_island(
                 "Island view"
             },
             0.0..=if rain_mirrors {
-                26.0
+                27.0
             } else if wet_yard {
                 18.0
             } else if marker.is_some() {
@@ -1051,6 +1052,9 @@ fn build_island(
             3.0
         })
         .add()?;
+    let yard_view = rain_mirrors
+        .then(|| rain_yard::yard_view(&mut controls))
+        .transpose()?;
     let stage = controls
         .slider("lake.stage", "Lake stage", 0.0..=1.0)
         .step(0.01)
@@ -1151,6 +1155,10 @@ fn build_island(
         }
         sky.camera = if let Some((clouds, _)) = clouds {
             clouds.camera()
+        } else if index == 27
+            && let Some(view) = &yard_view
+        {
+            view(c)
         } else if index == 11
             && let Some(marker) = &camera_marker
         {

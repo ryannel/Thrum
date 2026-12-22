@@ -402,39 +402,49 @@ Use the scenes to find defects in Thrum and rank them by how much they hurt the
 player's experience. Better test assets can help expose or verify an engine issue.
 Keep feedback about the assets themselves separate from the engine ranking.
 
-A round is 90 seconds per device plus six endpoint frames.
-`python3 scripts/visual_battery.py list` gives the exact routes and inspection
-questions. The two time lapses compress weather at 60×.
-Judge physics and frame continuity in the four normal-speed visits. Judge actual
-throughput separately with [weather in play](#weather-in-play).
+The default round follows eight player journeys, 169 seconds per device plus
+eight endpoint frames. Each journey combines systems a player encounters together.
+`python3 scripts/visual_battery.py list` shows their names, routes and clocks.
+The examples own their simulations. The player supplies timed inputs to the same
+panel on Metal and Chrome WebGPU. The two weather passages follow the in-engine
+clock and camera. Judge throughput separately with [weather in play](#weather-in-play).
 
-| Visit | Seconds | Interactions |
+| Journey | Seconds | Player experience |
 | --- | ---: | --- |
-| Two launches under moving cloud | 16 | Hull, buoyancy, wake crossing, spray, reflection, mist and shadows |
-| Beach | 9 | Breaking, backwash, wet sand, foam and rock contact |
-| Reef ride | 9 | Crest overturning, inside the barrel, transmission and exit |
-| Alder crossing | 18 | Flood, footing, submerged rock, waterline, refraction and bank vegetation |
-| Coastal squall | 16 | Moving shadows, precipitation arriving and clearing, light on water |
-| Clear sunset | 22 | Direct light leaving the terrain, long shadows, silhouette and exposure |
+| Out of shelter | 23 | Leave cover in a shower, cross soil ruts, wade through two hollows and look back as the rain clears. |
+| Ride out the shower | 16 | Ride on one of two moving launches, watch the other cross and follow its wake into the rain. |
+| Find a crossing | 20 | Look upstream, wade into a flood, dip below the surface, recover and look back from the bank. |
+| Under the lip | 12 | Duck into a breaking wave, ride through it and turn back through the spray. |
+| Down into fog | 20 | Climb through morning mist, look across the hollow and head down to the shore. |
+| Take cover | 23 | Pass a moving block, duck inside a shaded room, turn and walk back into sunlight. |
+| Stay close | 27 | Follow a walker as they crouch, stop, stand and move off. |
+| Approach the herd | 28 | Approach the pool, lower your eye as one deer drinks and watch the pair react and turn away. |
+
+The yard compresses ground wetting for the first eight seconds and drying for the
+last four. Motion and impacts run at 1×. Its rain supply is authored independently
+of the lake storm. Look for agreement between what falls and what hits, flows,
+soaks in, sticks to a surface or leaves a trace. A scripted change in the water
+budget alone cannot establish that those systems interact. The pool in the clearing
+is a reflection plane. Use the scenes to distinguish engine gaps from fixture limits.
 
 From a clean checkout use a fresh directory per revision and setting. Run the two
 capture commands separately under Orchestrate's shared `gpu` and `chrome` locks respectively.
 Chrome can reuse a build directory under `tmp/` through `THRUM_SCENE_OUTPUT`.
-The defaults are High, 960 × 540 and 30 frames/s. Add `--full` to both commands for
+The defaults are High for water, the scene defaults elsewhere, 960 × 540 and 30 frames/s. Add `--full` to both commands for
 2560 × 1440. A restart verifies and skips completed shots. The two host taps
 stream directly to FFmpeg. Each capture records the submitted ticks, controls,
 exposure and movie digest. Build checks both sets and decodes each film.
 The diagnostic strips and the largest luma changes in `round.json` help navigation.
 
 ```sh
-out="$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/CLOUDS/visual-rounds/01"
+out="$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/CLOUDS/visual-rounds/player-01"
 export THRUM_SCENE_OUTPUT="$PWD/tmp/visual-rounds/web"
 python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py}" lock --worktree . gpu -- python3 scripts/visual_battery.py capture "$out" --target metal
 python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to the installed agent_loop.py}" lock --worktree . chrome -- python3 scripts/visual_battery.py capture "$out" --target chrome
 python3 scripts/visual_battery.py build "$out"
 ```
 
-Watch all six videos at 1× before reading other reviews. Judge image quality and
+Watch every journey in motion at 1× before reading other reviews or ranking issues. Judge image quality and
 how natural and correct the movement feels against shipped high-end games. A scene
 can look convincing in stills and fall apart in motion. Use the local player
 (`watch.html`) or Video Understanding when available to inspect the MP4s.
@@ -443,13 +453,13 @@ In the player, switch device with B, step with the arrows, or loop two seconds.
 Use N to mark the displayed moment. Confirm each watched view and export one JSON file
 per reviewer. Keep files under the round.
 For direct MP4 review use `blank.json` and the routes in `round.json`.
-Record the reviewer, the views actually watched such as `crossing/metal`, and
+Record the reviewer, the views actually watched such as `launch/metal`, and
 an entry like this in `issues` for each sighting. Tick is elapsed playback time
 times 60, rounded to the nearest submitted tick (even at 30 fps). Each reviewer
 must watch every scene on at least one device. An empty list is valid.
 
 ```json
-{"key":"example-key","view":"crossing/metal","tick":360,"impact":4,
+{"key":"example-key","view":"launch/metal","tick":360,"impact":4,
  "seen":"Which feature changed and where.","expect":"What a successful replay should show."}
 ```
 
@@ -457,7 +467,8 @@ must watch every scene on at least one device. An empty list is valid.
 2 is a local distraction and 1 takes close inspection. Describe the visible symptom.
 Separate a suspected cause from the observation. Group synonyms after review with
 an optional JSON dictionary such as `{"second-name":"first-name"}` saved as
-`aliases.json` in the round directory. Keep unrelated problems separate.
+`aliases.json` in the round directory. Reuse the same key when a fault recurs in another scene,
+backend or round. Keep unrelated problems separate.
 
 ```sh
 python3 scripts/visual_battery.py rank "$out" --shared
@@ -482,6 +493,10 @@ only `watch.html` until they export. Use `findings.md` for direct links and
 per issue. Sort by median impact, then number of independent reviewers, then
 distinct scenes. Repeated frames and backend switches cannot add votes.
 Replay the three highest-ranked engine issues before fixing them.
+If a player experience needs a missing Thrum capability, send the requirement and
+its evidence to the Thrum Delivery Lead session in Claude Code. Let the lead arrange
+planning and review, then take the agreed feature work as its builder. Keep walking
+and fixing independent issues while planning runs.
 After fixes capture both targets in a new directory. Use
 `python3 scripts/visual_battery.py build "$next" --previous "$out"` for a matched
 toggle with the same clock, routes, dimensions and quality. Recheck old issue
@@ -489,7 +504,9 @@ ticks by copying the hash from each finding to the new player. Record resolved,
 persistent and new issues separately and rank fresh reviews. Keep both rounds
 through comparison. Retire superseded scratch following the [storage rules](ASSET-LIFECYCLE.md).
 
-The fixed visits use the same walks as the playable water example. On the web,
+Use `--suite classic` on list, capture and build for the original six water and
+sky visits (90 seconds per device, including two weather time lapses). Keep the
+rounds in the same folder and compare matching routes. In the water example,
 `?walk=reef` with **Ride the barrel** and `?walk=river` with **Wade across** and
 eye height 0.68 m reproduce the controls. The latter is a low viewpoint chosen
 to enter and leave the water. Use `?passage=crossing.pair.broken` to follow the

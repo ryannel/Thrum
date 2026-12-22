@@ -58,21 +58,22 @@ when it helps expose or verify engine behaviour. Keep art feedback separate from
 
 When asked to “walk the test battery” or rank visual issues, follow the
 [visual battery procedure](docs/CAPTURE.md#visual-battery). Use the requested round or the latest complete
-one in `.orchestrate/evidence/CLOUDS/visual-rounds/` ([round 01 player](.orchestrate/evidence/CLOUDS/visual-rounds/01/watch.html)).
+`player-*` round in `.orchestrate/evidence/CLOUDS/visual-rounds/`. The original six visits remain available with `--suite classic`.
 In a worktree without the evidence link, use `$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/`.
 Report the recorded revision. If the requested build has no matching round, capture both backends in a fresh directory.
 
-1. Open `watch.html` before reading findings. Watch all six videos independently at 1× and judge how natural
+1. Open `watch.html` before reading findings. Watch every journey independently in motion at 1× and judge how natural
    and correct the movement looks to a player. Check suspected defects
    at the same tick on Metal and Chrome WebGPU. Save a unique `review-<agent>.json` in the round directory
    with the scene, backend, tick, impact (1–5), visible symptom and expected result.
 2. With `out` set to that directory, run `python3 scripts/visual_battery.py rank "$out" --shared` to contribute
    to the [shared findings and reproduction steps](.orchestrate/evidence/CLOUDS/visual-rounds/FINDINGS.md).
-   Group synonyms after independent review and rerank. Priority follows median visual impact, independent
+   Reuse existing issue keys after independent review. Group synonyms and rerank. Priority follows median visual impact, independent
    reviewer count, then scenes affected.
 3. Replay the top three engine issues in `ranked.html`. Report each with a timestamped evidence link,
    affected backends and a visible test for success. For a ranking request, stop there. When asked to fix them,
-   capture a new round, compare the same moments with `--previous`, then walk the full battery again and rerank.
+   fix the top three, capture both targets, compare with `--previous`, then walk the whole battery again and rerank.
+   Send missing engine capabilities to the Thrum Delivery Lead in Claude Code for planning, then build the agreed features.
 
 ## Engine rules
 

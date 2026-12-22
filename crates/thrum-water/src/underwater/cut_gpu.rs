@@ -17,7 +17,7 @@ const INPUT: u32 = 24;
 #[derive(Clone)]
 pub(crate) struct Buffers {
     input: wgpu::Buffer,
-    output: wgpu::Buffer,
+    pub(super) output: wgpu::Buffer,
 }
 
 impl Buffers {
@@ -35,8 +35,7 @@ impl Buffers {
             })
         };
         let input_bytes = 32 + rest.cell_capacity() * CELL_BYTES;
-        let bed_bytes = u64::from(BED_COLUMNS * COVER) * 16;
-        let output_bytes = 16 + bed_bytes + FACES * FACE_BYTES;
+        let output_bytes = History::PREFIX_BYTES + FACES * FACE_BYTES;
         if input_bytes.max(output_bytes).max(vertex_bytes)
             > device.limits().max_storage_buffer_binding_size
         {
@@ -263,7 +262,7 @@ impl Cut {
         let expanded = [lo.map(|v| v - horizontal), hi.map(|v| v + horizontal)];
         self.cells.extend(mesh.cells(expanded, anchor, hollows));
         let count = u32::try_from(self.cells.len()).expect("bounded lens cells");
-        queue.write_buffer(&self.buffers.output, 0, bytemuck::bytes_of(&[0u32; 2]));
+        // History::record clears the counters with the frame inputs in one upload.
         if count > 0 {
             // Leave room for rounding in the GPU's near-plane unprojection.
             let lowest = plane.lowest as f32;

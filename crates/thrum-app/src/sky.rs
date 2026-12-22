@@ -50,6 +50,10 @@ mod capture;
 pub use capture::{HeadlessDeviceError, headless_device, headless_device_for};
 #[cfg(target_os = "macos")]
 mod live_capture;
+#[cfg(target_os = "macos")]
+mod replay;
+#[cfg(target_os = "macos")]
+pub use replay::{REPLAY_VARIABLE, run_replay};
 
 use std::{
     error::Error,

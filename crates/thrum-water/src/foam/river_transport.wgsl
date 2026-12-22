@@ -55,6 +55,10 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
                 (1.0 - hull.z) * smoothstep(0.08, 0.30, abs(wake.w));
             let shore = shore_rates(level, local, loss * 0.39);
             let breaking = smoothstep(CHART_LOSS_BREAKING.x, CHART_LOSS_BREAKING.y, flow.z);
-            let river_birth = min(3.3, flow.z * CHART_LOSS_BIRTH_RATE) * breaking * foam_settings.long_bounds.z;
+            // The same bounded power supplies area of film and volume of air.
+            // The latter costs the work of lifting water through one rise length.
+            let power = min(3.3 / CHART_LOSS_BIRTH_RATE, flow.z) * breaking * foam_settings.long_bounds.z;
+            let river_birth = power * CHART_LOSS_BIRTH_RATE;
             let rates = vec4(0.55 * whitecap + wake_break + shore.y,
-                whitecap + wake_break + shore.x, 0.0, 0.0) + vec4(hull.xy, 0.0, hull.w) + river_birth * vec4(0.22, 1.0, 0.0, 0.14);
+                whitecap + wake_break + shore.x, 0.0, 0.0) + vec4(hull.xy, 0.0, hull.w)
+                + vec4(power * AIR_PER_WORK, river_birth, 0.0, 0.14 * river_birth);

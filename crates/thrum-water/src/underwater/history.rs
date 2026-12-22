@@ -1,4 +1,5 @@
 //! Lens coverage and optical-path rejection for the accepted view.
+use super::cut_gpu::{BED_COLUMNS, Buffers, COVER};
 use crate::optics::OpticsBodies;
 use bytemuck::{Pod, Zeroable};
 use thrum_render::{
@@ -46,6 +47,9 @@ pub(crate) struct HullHistory {
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Parameters {
+    // The lens draw consumes the first two words as a vertex. The cut writes
+    // them atomically after this upload clears them.
+    cut: [u32; 4],
     before_projection: [[f32; 4]; 4],
     before_extent: [u32; 2],
     extent: [u32; 2],
@@ -77,18 +81,16 @@ pub(crate) struct History {
 
 impl History {
     pub(super) const PARAMETERS: u32 = 36;
-    pub(crate) fn new(surface: &SceneSurface<'_>, tap: Option<&LensTap>) -> Self {
-        let device = surface.device;
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("water lens history inputs"),
-            size: size_of::<Parameters>() as u64,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+    // The portable surface has no free fragment storage slot for displaced
+    // faces. Read the cut header, frame inputs and bed light through the lens
+    // history slot already available to every draw. Faces start after this range.
+    pub(super) const PREFIX_BYTES: u64 =
+        size_of::<Parameters>() as u64 + (BED_COLUMNS * COVER) as u64 * 16;
+    pub(crate) fn new(surface: &SceneSurface<'_>, tap: Option<&LensTap>, cut: &Buffers) -> Self {
         Self::target(
-            device,
+            surface.device,
             surface.render_capacity.unwrap_or([1; 2]),
-            buffer,
+            cut.output.clone(),
             tap.cloned(),
         )
     }
@@ -160,7 +162,8 @@ impl History {
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        8 * u64::from(self.capacity[0]) * u64::from(self.capacity[1]) + self.buffer.size()
+        // Cut::resource_bytes counts the shared buffer.
+        8 * u64::from(self.capacity[0]) * u64::from(self.capacity[1])
     }
 
     pub(crate) fn layout() -> [wgpu::BindGroupLayoutEntry; 2] {
@@ -170,7 +173,7 @@ impl History {
                 Self::PARAMETERS,
                 wgpu::ShaderStages::VERTEX_FRAGMENT,
                 true,
-                size_of::<Parameters>() as u64,
+                Self::PREFIX_BYTES,
             ),
             binding::texture(
                 COVERAGE,
@@ -185,7 +188,11 @@ impl History {
         [
             wgpu::BindGroupEntry {
                 binding: Self::PARAMETERS,
-                resource: self.buffer.as_entire_binding(),
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &self.buffer,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(Self::PREFIX_BYTES),
+                }),
             },
             wgpu::BindGroupEntry {
                 binding: COVERAGE,

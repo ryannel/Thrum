@@ -9,10 +9,10 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Next session on water, air and light
 
-Run the [90-second visual battery](../../CAPTURE.md#visual-battery) on both targets
+Run the [player visual battery](../../CAPTURE.md#visual-battery) on both targets
 before selecting fixes. Keep independent reviews of the same round separate
 until ranking. Revisit the top three engine defects at the same tick after a change, then
-watch the rest for regressions.
+walk the full battery again and rerank.
 
 Use [the two-launch crossing](../../CAPTURE.md#weather-passages) to
 judge the waterline, mist, sunlight and cost together. The first

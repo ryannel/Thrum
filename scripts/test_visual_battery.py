@@ -1,5 +1,6 @@
 """Exercise the review loop without a graphics device."""
 from concurrent.futures import ThreadPoolExecutor
+from argparse import Namespace
 import copy
 import hashlib
 import json
@@ -8,7 +9,8 @@ import tempfile
 import unittest
 
 from capture_weather import walk_controls
-from visual_battery import comparison, digest, player, schedule
+from player_routes import ROUTES, replay
+from visual_battery import comparison, digest, inspect, player, schedule
 from visual_findings import rank, report, shared_report
 
 
@@ -19,7 +21,7 @@ def observation(key, impact=4, view='crossing/metal', tick=60):
 
 class Review(unittest.TestCase):
     def setUp(self):
-        shots = schedule()
+        shots = schedule('classic')
         for shot in shots:
             shot['views'] = {t: dict(movie=f"{shot['id']}/{t}/weather.mp4",
                                      sha256=hashlib.sha256(b'fixture').hexdigest())
@@ -32,6 +34,60 @@ class Review(unittest.TestCase):
     def review(self, name, *issues):
         return dict(round=self.run_data['round'], reviewer=name,
                     watched=list(self.watched), issues=list(issues))
+
+    def test_journeys_require_the_full_battery_before_ranking(self):
+        shots = schedule()
+        self.assertEqual(len(shots), len({s['id'] for s in shots}))
+        self.assertEqual({s['rate'] for s in shots}, {1})
+        for shot in shots:
+            shot['views'] = {'chrome': {}, 'metal': {}}
+        run = dict(shots=shots, fps=30, round='player')
+        review = dict(round='player', reviewer='watcher', watched=[s['id']+'/metal' for s in shots], issues=[])
+        self.assertFalse(rank(run, [review], {})['findings'])
+        review['watched'].pop()
+        with self.assertRaisesRegex(ValueError, 'every scene'):
+            rank(run, [review], {})
+
+    def test_same_controls_at_each_tick_on_both_hosts(self):
+        for shot in schedule():
+            if shot['passage'] not in ROUTES:
+                continue
+            job = Namespace(**shot, target='metal', quality='high', full=False, fps=30)
+            track = replay(job)
+            job.target = 'chrome'
+            self.assertEqual(track, replay(job))
+            self.assertEqual(track['step'], 2)
+            self.assertEqual(len(track['edits']), shot['seconds'] * 30 + 1)
+            self.assertTrue(track['edits'][0])
+            if shot['id'] == 'yard':
+                state = {}
+                for n, edits in enumerate(track['edits']):
+                    state.update(edits)
+                    if n == 360:
+                        self.assertEqual((state['rain.walk'], state['rain.east']), (1, 3))
+                    if n == 492:
+                        self.assertEqual((state['rain.east'], state['rain.time_scale']), (5.64, 1))
+                self.assertEqual((state['rain.walk'], state['rain.rate']), (0, 0))
+
+    def test_recording_is_bound_to_the_actual_route_and_build(self):
+        job = Namespace(passage='player.door', seconds=1, fps=30, target='metal', quality='high', full=False)
+        track = replay(job) | {'commit': 'v1'}
+        take = dict(target='metal', quality='high', passage=job.passage, step=2, fps=30, clouds=False,
+                    extent=track['extent'], frames=31, dirty=False, commit='v1', sha256=hashlib.sha256(b'').hexdigest())
+        frames = [dict(tick=2*i, submission=i+1, exposure_words=[1065353216, 1065353216, 0, 0, 0, i, 0, 0])
+                  for i in range(31)]
+        submitted = dict(replay=track, game=track['game'], target='mac-metal', extent=track['extent'], frames=frames)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / 'weather.mp4').touch()
+            (path / 'take.json').write_text(json.dumps(take))
+            receipt = path / 'fixed.json'
+            receipt.write_text(json.dumps(submitted))
+            self.assertEqual(inspect(path, job, 'v1'), take)
+            for change in [{'commit': 'v0'}, {'route': '?gi=off'}, {'edits': track['edits'][:-1]}]:
+                receipt.write_text(json.dumps(submitted | {'replay': track | change}))
+                with self.assertRaisesRegex(ValueError, 'wrong scene input track'):
+                    inspect(path, job, 'v1')
 
     def test_one_vote_per_person_and_equivalent_defects_share_one_rank(self):
         a = self.review('a', observation('mist'), observation('bank', 5, 'river/metal'),
@@ -130,6 +186,10 @@ class Review(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'matching'):
                 compare()
             old['shots'][0]['seconds'] -= 1
+            old['shots'][0]['controls'] = 'another route'
+            with self.assertRaisesRegex(ValueError, 'matching'):
+                compare()
+            del old['shots'][0]['controls']
             old['commit'] = 'other'
             with self.assertRaisesRegex(ValueError, 'manifest'):
                 compare()

@@ -73,15 +73,18 @@ fn main() {
         }
         return;
     }
-    thrum_app::sky::run(
-        thrum_app::Config::new("fauna-clearing", "Roe clearing"),
-        || {
-            let isolate = thrum_app::sky::browser_query_param("isolate").is_some();
-            build(isolate)
-                .map(|(game, _)| game)
-                .map_err(thrum_app::sky::SkyBuildError::Scene)
-        },
-    );
+    let config = thrum_app::Config::new("fauna-clearing", "Roe clearing");
+    let build = || {
+        let isolate = thrum_app::sky::browser_query_param("isolate").is_some();
+        build(isolate)
+            .map(|(game, _)| game)
+            .map_err(thrum_app::sky::SkyBuildError::Scene)
+    };
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os(thrum_app::sky::REPLAY_VARIABLE) {
+        return thrum_app::sky::run_replay(config.name, build, std::path::Path::new(&path));
+    }
+    thrum_app::sky::run(config, build);
 }
 
 type Built = (SkyGame, Arc<Mutex<CookedStats>>);
@@ -119,7 +122,7 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "the shot slider admits only finite integers from 0 to 18"
+    reason = "the shot slider admits only finite integers from 0 to 20"
 )]
 fn build_on(
     isolate_skin_draw: bool,
@@ -130,8 +133,8 @@ fn build_on(
     let side = controls
         .slider(
             "clearing.shot",
-            "View (pace 0-4, ground 5-8, activity 9-18)",
-            0.0..=18.0,
+            "View (activity 9-18, follow 19-20)",
+            0.0..=20.0,
         )
         .default(0.0)
         .step(1.0)
@@ -227,7 +230,8 @@ fn build_on(
         let actors = actors
             .each_ref()
             .map(|a: &Actor| a.route.presented(tick, alpha));
-        camera(shot, animals, actors)
+        let seconds = (f32::from(u16::try_from(tick).expect("short scenario")) + alpha) / TICK_RATE;
+        camera(shot, animals, actors, seconds - activity::ACTIVITY_START)
     });
     let pool = Pool::new(PoolPlane {
         level: 0.0,
@@ -289,8 +293,12 @@ impl ControlState {
         if fixed >= 0.0 {
             return tick_at(fixed);
         }
-        let period = ((SCENARIO_SECONDS + REST_SECONDS) * TICK_RATE) as u64;
-        (tick % period, alpha)
+        let start = match Shot::from_index(self.shot.load(Ordering::Relaxed)) {
+            Shot::Tail | Shot::Bank => activity::ACTIVITY_START,
+            _ => 0.0,
+        };
+        let period = ((SCENARIO_SECONDS - start + REST_SECONDS) * TICK_RATE) as u64;
+        ((start * TICK_RATE) as u64 + tick % period, alpha)
     }
 }
 
@@ -315,10 +323,12 @@ enum Shot {
     WalkerSide,
     WalkerFront,
     WalkerFeet,
+    Tail,
+    Bank,
 }
 
 /// Shots in index order.
-const SHOTS: [Shot; 19] = [
+const SHOTS: [Shot; 21] = [
     Shot::Side,
     Shot::Silhouette,
     Shot::Mirror,
@@ -338,10 +348,12 @@ const SHOTS: [Shot; 19] = [
     Shot::WalkerSide,
     Shot::WalkerFront,
     Shot::WalkerFeet,
+    Shot::Tail,
+    Shot::Bank,
 ];
 
 impl Shot {
-    #[expect(clippy::cast_possible_truncation, reason = "19 shots")]
+    #[expect(clippy::cast_possible_truncation, reason = "21 shots")]
     fn index(self) -> u32 {
         SHOTS.iter().position(|&s| s == self).unwrap_or(0) as u32
     }
@@ -364,7 +376,7 @@ impl Shot {
 /// pool, close on the drinker's feet, the lier from the east and close on its feet, the small roe
 /// and the full-size one from the side and close on their feet, and the walker from the side, from
 /// ahead and close on its feet.
-fn camera(shot: Shot, animals: [[f32; 3]; 2], actors: [[f32; 3]; 5]) -> Camera {
+fn camera(shot: Shot, animals: [[f32; 3]; 2], actors: [[f32; 3]; 5], seconds: f32) -> Camera {
     let [a, b] = animals;
     let mid = [
         f32::midpoint(a[0], b[0]),
@@ -388,7 +400,49 @@ fn camera(shot: Shot, animals: [[f32; 3]; 2], actors: [[f32; 3]; 5]) -> Camera {
             fov,
         )
     };
+    let ease = |start: f32, end: f32| {
+        let t = ((seconds - start) / (end - start)).clamp(0.0_f32, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
     match shot {
+        Shot::Tail => {
+            // Catch up, duck beside the walker, move around while they stop, then fall back.
+            let near = ease(0., 6.) - ease(19., 25.);
+            let side = ease(4., 15.) - ease(19., 27.);
+            let crouch = ease(4., 7.) - ease(11., 14.) + ease(16., 19.) - ease(22., 25.);
+            // Come alongside, with the moving herd and the pool as ground references.
+            let angle = 1.86 + 0.97 * side - 0.65 * ease(21., 27.);
+            let distance = 3.4 - 0.85 * near;
+            follow(
+                actors[activity::WALKER],
+                [
+                    -angle.cos() * distance,
+                    1.55 - 0.7 * crouch,
+                    angle.sin() * distance,
+                ],
+                [0.08, 0.94 - 0.18 * crouch, 0.0],
+                55.0,
+                0.65,
+            )
+        }
+        Shot::Bank => {
+            // Stay on the far bank. Crouch at the edge, then follow the second animal's rise.
+            let drinker = actors[activity::DRINKER];
+            let lier = actors[activity::LIER];
+            let near = ease(0., 11.) - ease(21., 27.);
+            let watch = 0.45 - 0.15 * ease(6., 11.) + 0.26 * ease(14., 18.) - 0.28 * ease(21., 26.);
+            let x = 11.6 + 2.15 * ease(0., 11.) + 1.45 * ease(13., 23.);
+            let z = -6.1 + 1.94 * near;
+            Camera::look_at(
+                [x, ground::height(x, z) + 1.58 - 0.87 * near, z],
+                [
+                    drinker[0] + (lier[0] - drinker[0]) * watch,
+                    0.63 - 0.22 * near + 0.30 * (ease(15., 18.) - ease(19., 22.)),
+                    drinker[2] + (lier[2] - drinker[2]) * watch,
+                ],
+                51.,
+            )
+        }
         Shot::Side => floor([0.0, 1.45, 7.6], [0.0, 0.62, 0.0], 39.0),
         Shot::Silhouette => floor([0.0, 0.42, 7.9], [0.0, 0.8, 0.0], 41.0),
         Shot::Above => floor([0.0, 9.0, 0.9], [0.0, 0.0, 0.0], 42.0),

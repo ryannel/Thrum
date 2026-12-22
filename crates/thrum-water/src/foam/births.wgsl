@@ -39,7 +39,7 @@ fn hull_births(point: vec2<f32>, ambient: vec2<f32>, orbital: vec2<f32>, spacing
                 let core = exp(-0.85 * behind - pow(across / (ext.y + 0.14 * behind), 2.0));
                 let contact = 1.0 + 0.85 * exp(-3.2 * behind);
                 let birth = min(3.3, 1.45 * flow * flow) * core * contact;
-                rates += vec4(0.60, 0.72, 0.0, 0.14) * birth;
+                rates += vec4(HULL_AIR_SHARE, 0.72, 0.0, 0.14) * birth;
             }
             continue;
         }
@@ -57,7 +57,10 @@ fn hull_births(point: vec2<f32>, ambient: vec2<f32>, orbital: vec2<f32>, spacing
         let aft = max(0.0, -local.x - ext.x * 0.7);
         let stern = select(0.0, exp(-0.85 * aft - pow(local.y / (ext.y + 0.35 + aft * 0.13), 2.0)), aft >= 0.0);
         let work = select(0.0, max(0.0, hull.extent_rate.z - 25.0) * 0.00016 * stern, local.x <= -ext.x * 0.7);
-        rates += vec4(0.6 * contact + work, 0.32 * contact + 0.8 * work, 0.0, 0.14 * work);
+        // These are swept-area rates too. Keep the same cost for a
+        // submerged air column with or without a propeller.
+        rates += vec4(HULL_AIR_SHARE * (contact + work),
+            0.32 * contact + 0.8 * work, 0.0, 0.14 * work);
         // The stationary pressure dent and its settling transient carry no
         // horizontal drag power. Exclude that footprint from wake breaking.
         if speed == 0.0 && work == 0.0 {

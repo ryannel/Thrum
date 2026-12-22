@@ -252,6 +252,10 @@ fn run_water(
     game: impl FnOnce() -> Result<thrum_app::sky::SkyGame, thrum_app::sky::SkyBuildError> + 'static,
 ) {
     #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os(thrum_app::sky::REPLAY_VARIABLE) {
+        return thrum_app::sky::run_replay(config.name, game, std::path::Path::new(&path));
+    }
+    #[cfg(target_os = "macos")]
     if let Some(output) = std::env::var_os("THRUM_WATER_CADENCE") {
         assert!(
             std::env::var_os("THRUM_CAPTURE_PNG").is_none(),

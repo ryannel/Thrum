@@ -397,6 +397,14 @@ fn penumbra_layer(first: u32, world_radius: f32) -> u32 {
     return layer;
 }
 
+// The search splits gaps at an eight-texel penumbra. A wall or two
+// overlapping panels can cover the whole Sun across this split. Keep
+// all occluders in the next cascade's footprint. Beyond that, contact
+// shadows stay in the fine map. The answers combine by minimum.
+fn far_filter_start(split: f32, nearest: f32) -> f32 {
+    return select(split, 0.0, nearest < 2.0 * split);
+}
+
 fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     let size = f32(textureDimensions(shadow_maps).x);
     let local = cascade_receiver(index, receiver, size);
@@ -416,8 +424,11 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     let near = nearest_blocker(index, local, size, local_radius, 0.0, split);
     let near_radius = clamp(near.x * SUN_TAN_RADIUS / local.texel_metres, SUN_MIN_FILTER_RADIUS,
         SUN_SEARCH_TEXELS);
+    // At a split the remote search can miss the far side altogether.
+    // Only a real near hit opens the adjacent range to this footprint.
+    let near_end = select(split, 2.0 * split, near.x < NO_BLOCKER);
     let near_filtered = filtered_shadow(index, local, size,
-        select(near_radius, SUN_MIN_FILTER_RADIUS, near.x == NO_BLOCKER), 0.0, split);
+        select(near_radius, SUN_MIN_FILTER_RADIUS, near.x == NO_BLOCKER), 0.0, near_end);
     if near_filtered <= 0.0 || search_layer == index { return near_filtered; }
     let remote = cascade_receiver(search_layer, receiver, size);
     let far = nearest_blocker(search_layer, remote, size,
@@ -428,7 +439,8 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     let filter_layer = penumbra_layer(index, world_radius);
     let filtered = cascade_receiver(filter_layer, receiver, size);
     let radius = clamp(world_radius / filtered.texel_metres, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
-    let far_filtered = filtered_shadow(filter_layer, filtered, size, radius, split, NO_BLOCKER);
+    let far_filtered = filtered_shadow(filter_layer, filtered, size, radius,
+        far_filter_start(split, nearest), NO_BLOCKER);
     if far.x == NO_BLOCKER && near.y > split && far_filtered >= 1.0 {
         // A small caster omitted from the broader search keeps its soft core
         // where the fine map saw it in the receiver's own texel.

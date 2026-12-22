@@ -2071,9 +2071,13 @@ the largest ball that fits inside its mesh, times the instance's smallest axis s
      whose eight texels span the widest penumbra any caster can throw on that receiver, which the casters'
      depth range gives. The first search also reports a far blocker that stands directly over the receiver.
      The nearest far blocker found sets the cascade the far part is filtered in: the one where its penumbra is
-     four to eight texels in radius. That part counts far blockers only, so no blocker is counted twice.
+     four to eight texels in radius. A tilted wall or overlapping door jamb and porch roof can straddle
+     the split inside one footprint. Cutting the shadow in two there lets both filters see the Sun through
+     solid masonry. Keep the searches separate but share comparisons across the two adjoining scales.
+     A near hit admits blockers out to twice the split. A far hit within that distance also counts nearer
+     blockers in its footprint. More distant filters still exclude contact shadows. This adds no samples.
    - The receiver's answer is the darker of the two parts. Where the receiver's own cascade already spans the
-     widest penumbra, there is one part and one read.
+     widest penumbra, there is one part and one read. Overlapping coverages are never summed.
 
    So a soft balloon shadow and a rock's sharp contact shadow are both present on the same ground, each read
    at its own scale. Shadows still sharpen toward contact and soften with the blocker's distance. A caster the

@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 
-export function weatherRoute(env) {
+export function weatherRoute(env, replay) {
   const name = env.THRUM_WEATHER_PASSAGE;
   assert(name && /^[a-z0-9.]+$/.test(name), 'select a weather passage');
   const walk = name.startsWith('walk.');
@@ -22,6 +22,15 @@ export function weatherRoute(env) {
   assert(Number.isInteger(step) && step > 0 && step <= 3600);
   let extent = env.THRUM_WATER_CLOUD_CAPTURE === 'scout' ? [960,540] : [2560,1440];
   const seconds = Number(env.THRUM_WEATHER_SECONDS ?? 4);
+  if (replay) {
+    assert(['fixed','scout'].includes(mode) && env.THRUM_WATER_CLOUD_CONTROL === undefined);
+    assert.equal(replay.passage, name);
+    assert.deepEqual(replay.extent, extent);
+    assert.equal(replay.step, step);
+    assert.equal(replay.edits.length, count);
+    assert(['lighting','clearing','water'].includes(replay.example));
+    return {route:replay.route, walk:true, edits:{}, count, step, extent, mode, seconds, replay};
+  }
   if (mode === 'cadence' || mode === 'passes') {
     const height = Number(env.THRUM_WEATHER_HEIGHT ?? 1440);
     assert([720,1080,1440].includes(height));
@@ -141,13 +150,21 @@ async function submittedImage(timestamp, url, walk) {
           exposure_words:image.exposure_words ? Array.from(image.exposure_words) : null};
 }
 
+export async function applyReplayEdit(evaluate, edit, now) {
+  if (!Object.keys(edit).length) return;
+  const text = JSON.stringify(JSON.stringify(edit));
+  const report = await evaluate(`JSON.parse(game.apply_parameters(${text},${now}))`);
+  assert.deepEqual(report.problems, [], 'refused scene input');
+}
+
 export async function capturePassage({passage,now,evaluate,output,result,frameInfo,motionExport,hash}) {
   const stream = await fs.open(path.join(output,'passage.rgba'), 'w');
   try {
     for (const [key,value] of Object.entries(passage.edits)) {
       await evaluate(`game.edit_control(${JSON.stringify(key)},${JSON.stringify(value)})`);
     }
-    result.walk_edits = passage.edits;
+    if (passage.replay) result.replay = passage.replay;
+    else result.walk_edits = passage.edits;
     await evaluate('game.begin_capture()');
     // Keep one compiled function for the whole visit, including long fronts.
     await evaluate(`window.__passageFrame=(${submittedImage}); true`);
@@ -155,6 +172,7 @@ export async function capturePassage({passage,now,evaluate,output,result,frameIn
     for (let i=0; i<passage.count; i++) {
       const tick = i*passage.step;
       const timestamp = now + tick*16.666667;
+      if (passage.replay && i) await applyReplayEdit(evaluate, passage.replay.edits[i], timestamp);
       const image = await evaluate(`__passageFrame(${timestamp},${JSON.stringify(motionExport.url)},${passage.walk})`);
       const rgba = motionExport.take();
       const info = frameInfo(image.frame);

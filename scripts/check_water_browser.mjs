@@ -9,12 +9,15 @@ import zlib from 'node:zlib';
 import {surfaceEyeObserver,surfaceTop} from './water_surface_eye.mjs';
 import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
 import {waterOverlayWitness} from './water_overlay_witness.mjs';
-import {weatherRoute, capturePassage, measurePassage} from './weather_passage.mjs';
+import {weatherRoute, applyReplayEdit, capturePassage, measurePassage} from './weather_passage.mjs';
 import {mirrorWitness} from './water_mirror_witness.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
 if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','river-all','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls','under','under-light','clouds','mirror','passage'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|river-all|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|rain-all|rain-controls|under|under-light|clouds|mirror|passage');
-const passage = mode === 'passage' ? weatherRoute(process.env) : null;
+const replay = mode === 'passage' && process.env.THRUM_SCENE_REPLAY
+  ? JSON.parse(await fs.readFile(path.join(process.env.THRUM_SCENE_REPLAY, 'replay.json'), 'utf8')) : null;
+const passage = mode === 'passage' ? weatherRoute(process.env, replay) : null;
+const example = 'examples/' + (replay?.example ?? 'water');
 const measuring = passage?.mode === 'cadence' || passage?.mode === 'passes';
 const fullRain = mode === 'rain-all' || mode === 'rain-controls';
 const rainMotion = mode === 'realtime' && ['walk','fill','pan','film-pan','cut'].includes(process.env.THRUM_WATER_RAIN_MOTION)
@@ -1034,14 +1037,14 @@ async function inspectSurf(evaluate,result,frame) {
 }
 
 const log=await fs.open(path.join(output,'command.log'),'w');
-const command=spawn('./dev',['scene','examples/water','--web'],{env:{...process.env,THRUM_SCENE_OUTPUT:sceneOutput,THRUM_SCENE_WEB_CAPTURE:'1'},stdio:['ignore',log.fd,log.fd],detached:true});
+const command=spawn('./dev',['scene',example,'--web'],{env:{...process.env,THRUM_SCENE_OUTPUT:sceneOutput,THRUM_SCENE_WEB_CAPTURE:'1'},stdio:['ignore',log.fd,log.fd],detached:true});
 let chrome,keepAwake,cdp,sid,failure,motionExport;
-const result={mode,command:'./dev scene examples/water --web',commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),target:'chrome-webgpu',extent:[width,height],output,frames:[]};
+const result={mode,command:`./dev scene ${example} --web`,commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),target:'chrome-webgpu',extent:[width,height],output,frames:[]};
 result.dirty_diff_sha256=hash(execFileSync('git',['diff','HEAD']));
 result.source_sha256={};
 for(const file of ['crates/thrum-app/src/sky.rs','crates/thrum-app/src/sky/browser.rs','crates/thrum-app/web/scene.js','crates/thrum-render/src/runtime.rs','crates/thrum-render/src/runtime/device.rs','examples/water/src/lib.rs','examples/water/src/main.rs','examples/water/examples/field_oracle.rs','scripts/check_water_browser.mjs'])result.source_sha256[file]=hash(await fs.readFile(file));
 if(passage){
-  for(const name of ['scripts/weather_passage.mjs','examples/water/src/clouds/passage.rs'])
+  for(const name of ['scripts/weather_passage.mjs', replay ? example+'/src/main.rs' : 'examples/water/src/clouds/passage.rs'])
     result.source_sha256[name]=hash(await fs.readFile(name));
 }
 if(mode==='controls'){
@@ -1211,11 +1214,18 @@ try {
     }
     return false;
   })()`);
+  if(replay) await applyReplayEdit(evaluate, replay.edits[0], now);
   for(let i=0;i<8;i++){
     await until(warmReady,'warm frame slot');
     await drive(i===0||passage||mode==='under'?0:1000/120);
     await delay(30);
   }
+  if(replay) await until(async()=>{
+    if(!await warmReady())return false;
+    const status=await evaluate(`game.frame(${now});game.report()`);
+    if(status.includes('Asset load failed'))throw Error(status);
+    return /^Cooked generation [0-9]+ drawn/.test(status);
+  }, 'first view of the player route');
   let surfClockOrigin;
   if(fixedSurf){
     await until(async()=>{

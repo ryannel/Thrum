@@ -7,6 +7,7 @@ use crate::floating::Landscape;
 pub struct Survey {
     passage: Passage,
     local: Option<super::mist::Local>,
+    launch: Option<crate::shore::Ride>,
     eye: Box<dyn Fn(f64, f32) -> [f32; 3]>,
     /// Near landmark, shoulder and far landmark, in local world metres.
     pub landmarks: [[f32; 3]; 3],
@@ -47,9 +48,20 @@ impl Passage {
                 .local_mist()
                 .then(|| super::mist::Local::new(self))
                 .transpose()?;
+            let mut launch = if self.following() && local.is_none() {
+                crate::shore::weather_walk(site, self)?.take_launch()
+            } else {
+                None
+            };
+            if let Some(ride) = &mut launch {
+                ride.step(0, 0.);
+            }
             return Ok(Survey {
                 passage: self,
-                eye: if self.following() {
+                eye: if let Some(ride) = &launch {
+                    let camera = ride.boat.lookout();
+                    Box::new(move |_, alpha| camera(alpha))
+                } else if self.following() {
                     let camera = local
                         .as_ref()
                         .and_then(super::mist::Local::lookout)
@@ -60,6 +72,7 @@ impl Passage {
                     Box::new(move |elapsed, _| eye(elapsed))
                 },
                 local,
+                launch,
                 landmarks: Landscape::weather_landmarks(site),
             });
         }
@@ -73,6 +86,7 @@ impl Passage {
         Ok(Survey {
             passage: self,
             local: None,
+            launch: None,
             eye: Box::new(|elapsed, _| pass::eye(elapsed as f32)),
             landmarks,
         })
@@ -95,6 +109,9 @@ impl Survey {
         }
         if !dt.is_finite() || dt <= 0. {
             return Err(thrum_cloud_model::Error::Invalid);
+        }
+        if let Some(ride) = &mut self.launch {
+            ride.step(tick, dt);
         }
         if let Some(layer) = &mut self.local {
             layer.step(self.passage, state, tick, dt)

@@ -70,7 +70,8 @@ fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceive
     let filter_layer = penumbra_layer(index, world_radius);
     let filtered = cascade_receiver(filter_layer, receiver, size);
     let radius = clamp(world_radius / filtered.texel_metres, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
-    let visibility = filtered_shadow(filter_layer, filtered, size, radius, lower, upper);
+    let visibility = filtered_shadow(filter_layer, filtered, size, radius,
+        far_filter_start(lower, nearest), upper);
     if remote_gap == NO_BLOCKER && fine_hit && visibility >= 1.0 {
         // A small caster omitted from the broader search keeps its soft core
         // where the fine map saw it in the receiver's own texel.

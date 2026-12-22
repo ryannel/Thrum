@@ -729,8 +729,10 @@ and below a narrows, in 34% of the wet cells.
 
 **Births.** Where a chart has loss, `WATERS`' foam is born at the bounded rate `dc/dt = r (1 − c)` with `r` in
 proportion to `W`, by the constant the shallows' births use for the power the depth limit takes, so one water
-type foams alike on a beach and below a ledge. A share of the birth goes to submerged air, so the water below a
-ledge is pale before it is white. Nothing else is new: the stocks, their chain, their carriage by the current
+type foams alike on a beach and below a ledge. The breaking transition and the cap on the rate bound the power
+available to both film and submerged air. Convert 6.5% of that power to air volume at the same lifting cost as
+the [bore and the hull](../WATERS/DESIGN.md#whitewater). The water below a ledge goes pale before it is white.
+The stocks, their chain, their carriage by the current
 and their look are `WATERS`'. A rock is ground, so its foam is the loss of the flow round it; a post or a hull
 standing in the current foams by [`WATERS`' contact births](../WATERS/DESIGN.md#whitewater).
 

@@ -3,7 +3,7 @@ use super::BODY_LIMIT;
 use crate::WaterError;
 use bytemuck::{Pod, Zeroable};
 use thrum_render::{binding, contribution::EffectTime};
-use thrum_water_model::{BodyKind, Map};
+use thrum_water_model::{BodyKind, Hollows, Map, NO_HOLLOW};
 use wgpu::util::DeviceExt;
 
 const BINDING: u32 = 18;
@@ -18,6 +18,34 @@ struct Rectangle {
 
 type Cell = [u32; 2];
 type Levels = [Vec<f64>; BODY_LIMIT];
+
+// Labels and optical types are immutable. Mark cells beside a change
+// in water type once, without another binding or a per-frame upload.
+// The storage binding limit fits fewer than 2^31 eight-byte level rows.
+const OPTICAL_EDGE: u32 = 1 << 31;
+
+fn optical_label(hollows: &Hollows, i: usize) -> u32 {
+    let labels = hollows.labels();
+    let label = labels[i];
+    let types = hollows.optical_types();
+    if label == NO_HOLLOW || types.len() < 2 {
+        return label;
+    }
+    let [width, height] = hollows.lattice().2;
+    let (x, z) = (i % width, i / width);
+    for row in z.saturating_sub(1)..=(z + 1).min(height - 1) {
+        let start = row * width;
+        for &other in &labels[start + x.saturating_sub(1)..=start + (x + 1).min(width - 1)] {
+            if other != label
+                && other != NO_HOLLOW
+                && types[other as usize] != types[label as usize]
+            {
+                return label | OPTICAL_EDGE;
+            }
+        }
+    }
+    label
+}
 
 pub(super) struct HollowsGpu {
     buffer: wgpu::Buffer,
@@ -117,8 +145,8 @@ impl HollowsGpu {
                 hollows
                     .heights()
                     .iter()
-                    .zip(hollows.labels())
-                    .map(|(&bed, &label)| [(bed as f32).to_bits(), label]),
+                    .enumerate()
+                    .map(|(i, &bed)| [(bed as f32).to_bits(), optical_label(hollows, i)]),
             );
             from[id] = hollows.levels().to_vec();
             level_count += hollows.hollow_count();

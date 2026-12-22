@@ -7,6 +7,9 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from urllib.parse import parse_qsl
+
+from player_routes import replay
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,14 +25,39 @@ def walk_controls(route):
     return edits
 
 
+def scene_command(env, directory, plan, target):
+    """Run the same example as the interactive scene, with no window or display lease."""
+    env.pop('THRUM_WEATHER_PASSAGE')
+    env['THRUM_SCENE_REPLAY'] = str(directory)
+    (directory / 'replay.json').write_text(json.dumps(plan))
+    cache = Path(env.get('CARGO_TARGET_DIR', ROOT / 'target')).resolve() / 'player-scenes' / plan['example']
+    if target == 'chrome':
+        env['THRUM_WEATHER_PASSAGE'] = plan['passage']
+        env['THRUM_SCENE_OUTPUT'] = str(cache / 'browser')
+        return ['node', 'scripts/check_water_browser.mjs', '--case', 'passage']
+    cargo = ['cargo', 'run', '--locked', '--offline', '--release', '-p']
+    store = cache / 'metal' / 'store'
+    store.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([*cargo, 'thrum-cook', '--', 'cook', f"examples/{plan['example']}/assets", str(store)],
+                   cwd=ROOT, env=env, check=True)
+    env['THRUM_ASSET_STORE'] = str(store)
+    variables = {'rain': 'THRUM_WATER_RAIN', 'walk': 'THRUM_WATER_WALK', 'quality': 'THRUM_WATER_QUALITY',
+                 'gi': 'THRUM_LIGHTING_GI', 'transmission': 'THRUM_LIGHTING_TRANSMISSION',
+                 'skinning': 'THRUM_SKINNING'}
+    for key, value in parse_qsl(plan['route'][1:], strict_parsing=True):
+        env[variables[key]] = value
+    return [*cargo, plan['game'], '--bin', plan['game']]
+
+
 def record(options):
     target = options.target
     size = (2560, 1440) if options.full else (960, 540)
     count = options.seconds * options.fps + 1
     step = 60 // options.fps
     walk = options.passage.startswith('walk.')
+    plan = replay(options) if options.passage.startswith('player.') else None
     edits = walk_controls(options.passage) if walk else {}
-    if walk and options.off:
+    if (walk or plan) and options.off:
         raise ValueError('shore visits have no weather control arm')
     output = options.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -49,14 +77,16 @@ def record(options):
                    THRUM_WATER_QUALITY=options.quality, THRUM_WATER_OUTPUT=str(directory),
                    THRUM_WATER_COMMIT=commit, THRUM_REQUIRE_GPU='1')
         env.pop('THRUM_WATER_CLOUD_CONTROL', None)
+        env.pop('THRUM_SCENE_REPLAY', None)
         if options.off:
             env['THRUM_WATER_CLOUD_CONTROL'] = '1'
-        if target == 'metal':
-            report = directory / 'fixed.json'
+        report = directory / ('fixed.json' if target == 'metal' else 'run.json')
+        if plan:
+            command = scene_command(env, directory, plan | {'commit': commit}, target)
+        elif target == 'metal':
             command = ['cargo', 'test', '--locked', '--offline', '--release', '-p', 'water-scene',
                        '--test', 'clouds_sea_gpu', '--', '--exact', 'capture_selected_water_weather']
         else:
-            report = directory / 'run.json'
             command = ['node', 'scripts/check_water_browser.mjs', '--case', 'passage']
         encode = ['ffmpeg', '-v', 'error', '-nostdin', '-f', 'rawvideo', '-pixel_format', 'rgba',
                   '-video_size', f'{size[0]}x{size[1]}', '-framerate', str(options.fps), '-i', str(stream),
@@ -90,7 +120,8 @@ def record(options):
         raise RuntimeError('encoded frame count differs from the submitted sequence')
     with movie.open('rb') as source:
         digest = hashlib.file_digest(source, 'sha256').hexdigest()
-    receipt = dict(passage=options.passage, quality=options.quality, extent=size, clouds=not options.off and not walk,
+    receipt = dict(passage=options.passage, quality=options.quality, extent=size,
+                   clouds=not options.off and not walk and not plan,
                    target=target, fps=options.fps, frames=count, step=step, commit=commit,
                    dirty=dirty, diff_sha256=hashlib.sha256(changes).hexdigest(),
                    movie=movie.name, sha256=digest, submissions=report.name)

@@ -69,64 +69,67 @@ fn main() {
         }
         return;
     }
-    thrum_app::sky::run(
-        thrum_app::Config::new("lighting-scene", "Lighting courtyard"),
-        || {
-            #[cfg(target_arch = "wasm32")]
-            let value = thrum_app::sky::browser_query_param("gi");
-            #[cfg(not(target_arch = "wasm32"))]
-            let value = std::env::var("THRUM_LIGHTING_GI").ok();
-            let mode = match value.as_deref() {
-                Some("off") => lighting_scene::Indirect::Off,
-                Some("screen") | None => lighting_scene::Indirect::Screen,
-                Some("probes") => lighting_scene::Indirect::Probes,
-                _ => {
-                    return Err(thrum_app::sky::SkyBuildError::Scene(
-                        "expected off, screen or probes".into(),
-                    ));
-                }
-            };
-            #[cfg(target_arch = "wasm32")]
-            let trans = thrum_app::sky::browser_query_param("transmission");
-            #[cfg(not(target_arch = "wasm32"))]
-            let trans = std::env::var("THRUM_LIGHTING_TRANSMISSION").ok();
-            let transmission = match trans.as_deref() {
-                Some("off") => false,
-                Some("on") | None => true,
-                _ => {
-                    return Err(thrum_app::sky::SkyBuildError::Scene(
-                        "expected transmission off or on".into(),
-                    ));
-                }
-            };
-            #[cfg(target_arch = "wasm32")]
-            let bloom_val = thrum_app::sky::browser_query_param("bloom");
-            #[cfg(not(target_arch = "wasm32"))]
-            let bloom_val = std::env::var("THRUM_LIGHTING_BLOOM").ok();
-            let bloom = matches!(bloom_val.as_deref(), Some("1" | "on" | "true"));
-            #[cfg(target_arch = "wasm32")]
-            let refl = thrum_app::sky::browser_query_param("reflections");
-            #[cfg(not(target_arch = "wasm32"))]
-            let refl = std::env::var("THRUM_LIGHTING_REFLECTIONS").ok();
-            let reflections = match refl.as_deref() {
-                Some("off") | None => thrum_app::sky::ReflectionsRequest::Off,
-                Some("screen") => thrum_app::sky::ReflectionsRequest::Screen,
-                _ => {
-                    return Err(thrum_app::sky::SkyBuildError::Scene(
-                        "expected reflections off or screen".into(),
-                    ));
-                }
-            };
-            lighting_scene::build_with_options_and_bloom(
-                lighting_scene::SceneOptions {
-                    indirect: mode,
-                    transmission,
-                    stand: false,
-                    reflections,
-                },
-                bloom,
-            )
-            .map_err(thrum_app::sky::SkyBuildError::Scene)
-        },
-    );
+    let config = thrum_app::Config::new("lighting-scene", "Lighting courtyard");
+    let build = || {
+        #[cfg(target_arch = "wasm32")]
+        let value = thrum_app::sky::browser_query_param("gi");
+        #[cfg(not(target_arch = "wasm32"))]
+        let value = std::env::var("THRUM_LIGHTING_GI").ok();
+        let mode = match value.as_deref() {
+            Some("off") => lighting_scene::Indirect::Off,
+            Some("screen") | None => lighting_scene::Indirect::Screen,
+            Some("probes") => lighting_scene::Indirect::Probes,
+            _ => {
+                return Err(thrum_app::sky::SkyBuildError::Scene(
+                    "expected off, screen or probes".into(),
+                ));
+            }
+        };
+        #[cfg(target_arch = "wasm32")]
+        let trans = thrum_app::sky::browser_query_param("transmission");
+        #[cfg(not(target_arch = "wasm32"))]
+        let trans = std::env::var("THRUM_LIGHTING_TRANSMISSION").ok();
+        let transmission = match trans.as_deref() {
+            Some("off") => false,
+            Some("on") | None => true,
+            _ => {
+                return Err(thrum_app::sky::SkyBuildError::Scene(
+                    "expected transmission off or on".into(),
+                ));
+            }
+        };
+        #[cfg(target_arch = "wasm32")]
+        let bloom_val = thrum_app::sky::browser_query_param("bloom");
+        #[cfg(not(target_arch = "wasm32"))]
+        let bloom_val = std::env::var("THRUM_LIGHTING_BLOOM").ok();
+        let bloom = matches!(bloom_val.as_deref(), Some("1" | "on" | "true"));
+        #[cfg(target_arch = "wasm32")]
+        let refl = thrum_app::sky::browser_query_param("reflections");
+        #[cfg(not(target_arch = "wasm32"))]
+        let refl = std::env::var("THRUM_LIGHTING_REFLECTIONS").ok();
+        let reflections = match refl.as_deref() {
+            Some("off") | None => thrum_app::sky::ReflectionsRequest::Off,
+            Some("screen") => thrum_app::sky::ReflectionsRequest::Screen,
+            _ => {
+                return Err(thrum_app::sky::SkyBuildError::Scene(
+                    "expected reflections off or screen".into(),
+                ));
+            }
+        };
+        lighting_scene::build_with_options_and_bloom(
+            lighting_scene::SceneOptions {
+                indirect: mode,
+                transmission,
+                stand: false,
+                reflections,
+            },
+            bloom,
+        )
+        .map_err(thrum_app::sky::SkyBuildError::Scene)
+    };
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os(thrum_app::sky::REPLAY_VARIABLE) {
+        return thrum_app::sky::run_replay(config.name, build, std::path::Path::new(&path));
+    }
+    thrum_app::sky::run(config, build);
 }

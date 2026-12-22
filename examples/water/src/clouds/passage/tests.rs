@@ -37,6 +37,27 @@ fn the_passage_is_unambiguous_and_the_walk_runs_in_real_time() {
 }
 
 #[test]
+fn the_launch_observer_moves_through_the_lake_storm_at_real_speed() {
+    let take = "tower.pair.at1450".parse::<Passage>().unwrap();
+    assert!("tower.pair.rate60".parse::<Passage>().is_err());
+    assert_eq!(take.forcing().parameters.time_scale, 1.);
+    let (source, mut state) = take.weather().unwrap();
+    let mut trail = take.survey().unwrap();
+    let start = trail.sky(0, 0.).camera.position;
+    for tick in 0..=960 {
+        if tick > 0 {
+            trail.step(&mut state, tick, 0.016_666_667).unwrap();
+        }
+        if tick % 60 == 0 {
+            let eye = trail.sky(tick, 0.).camera.position;
+            let air = source.frame(&state);
+            assert!(air.concentrations(eye.map(f64::from)).unwrap()[2] > 0.);
+        }
+    }
+    assert!(start[2] - trail.sky(960, 0.).camera.position[2] > 40.);
+}
+
+#[test]
 fn the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance() {
     use crate::shore::{Site, weather_walk};
     use thrum_cloud_model::AirMotion;

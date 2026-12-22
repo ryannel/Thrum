@@ -58,7 +58,7 @@ fn observe(
         queue,
         scene,
         sun,
-        &visibility_observer(receivers),
+        &observer::pipeline(device, &visibility_observer(receivers)),
         u32::try_from(receivers.len()).unwrap(),
     )
 }
@@ -68,7 +68,7 @@ fn observe_using(
     queue: &wgpu::Queue,
     scene: &SyntheticScene,
     sun: Vec3,
-    source: &str,
+    pipeline: &wgpu::ComputePipeline,
     count: u32,
 ) -> Vec<f32> {
     let light = SyntheticLight {
@@ -88,7 +88,7 @@ fn observe_using(
     observer::read_visibility(
         device,
         queue,
-        &observer::pipeline(device, source),
+        pipeline,
         bytemuck::cast_ref(samples),
         &target.shadow.as_ref().unwrap().array_view,
         [sun.x, sun.y, sun.z, 0.0],
@@ -211,6 +211,59 @@ fn sun_cascades_gpu_far_penumbra_and_near_contact_use_different_maps() {
     scene.instances[1].deactivate();
     let control = observe(&device, &queue, &scene, sun, &points[17..]);
     assert!((visibility[17] - control[0]).abs() <= 0.05);
+
+    solid_wall_across_search_split(&device, &queue);
+}
+
+fn solid_wall_across_search_split(device: &wgpu::Device, queue: &wgpu::Queue) {
+    let mut scene = scene(3);
+    let (y, z) = 23.0_f32.to_radians().sin_cos();
+    let sun = Vec3::new(0.0, y, z);
+    let fit = FitInputs::new(&scene.view, (&[], None), sun)
+        .unwrap()
+        .fit(None)
+        .unwrap();
+    let split = 8.0 * fit.samples.cascade_metrics[0][1] / SUN_ANGULAR_RADIUS.tan();
+    // The wall's sunward face crosses the eight-texel search boundary.
+    // Every ray from the central strip to the solar disc still hits it.
+    scene.instances[0] = box_at(0, split * sun - Vec3::Z * 0.1, Vec3::new(2.0, 2.0, 0.2));
+    // At a doorway the gap can jump from the jamb to the overhanging
+    // roof. Two panels overlap by 10 cm as seen from the Sun. Even the
+    // larger solar disc footprint fits inside the overlap.
+    scene.instances[1] = box_at(
+        1,
+        0.35 * split * sun + 1.95 * Vec3::X,
+        Vec3::new(0.7, 1.0, 0.2),
+    );
+    scene.instances[2] = box_at(
+        2,
+        1.25 * split * sun + 2.65 * Vec3::X,
+        Vec3::new(0.9, 1.0, 0.2),
+    );
+    let mut points: Vec<_> = (-100..=100).map(|i| Vec3::Z * (i as f32 * 0.004)).collect();
+    points.extend((-100..=100).map(|i| Vec3::X * (2.25 + i as f32 * 0.002)));
+    points.push(Vec3::X * 1.5);
+    for wide in [false, true] {
+        let pipeline = observer::mapped_sun_pipeline(device, &visibility_observer(&points), wide);
+        let visibility = observe_using(
+            device,
+            queue,
+            &scene,
+            sun,
+            &pipeline,
+            u32::try_from(points.len()).unwrap(),
+        );
+        let (outside, covered) = visibility.split_last().unwrap();
+        let (wall, overlap) = covered.split_at(201);
+        for (name, strip) in [("wall", wall), ("overlap", overlap)] {
+            let peak = strip.iter().copied().fold(0.0, f32::max);
+            assert!(
+                peak < 0.005,
+                "Sun visible through {name}: {peak}, wide={wide}"
+            );
+        }
+        assert!(*outside > 0.995, "Sun occluded beside the wall: {outside}");
+    }
 }
 
 #[test]
@@ -242,7 +295,8 @@ fn sun_cascades_gpu_low_sun_reach_is_radial_and_fades_to_height_map() {
          result[id.x] = max(0.0, depth - clip.z);
          if id.x == 0u { result[0] += mapped_sun_visibility(vec3(0.0), receiver); }",
     );
-    let blocker_depth = observe_using(&device, &queue, &scene, sun, &depth_control, 5);
+    let pipeline = observer::pipeline(&device, &depth_control);
+    let blocker_depth = observe_using(&device, &queue, &scene, sun, &pipeline, 5);
     assert!(
         blocker_depth[4] > 0.0,
         "distant blocker must be in the cascade: {blocker_depth:?}"

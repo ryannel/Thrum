@@ -771,6 +771,29 @@ pub(crate) struct WeatherShore {
     pub local_wind: Option<turn::Turn>,
 }
 
+// The open-air storm has no local fog solver to consume hull sweeps. Drive the
+// boat on the water's clock in both the playable view and the independent survey.
+pub(crate) struct Ride {
+    pub boat: crate::floating::Launch,
+    map: crate::SharedMap,
+}
+
+impl Ride {
+    pub(crate) fn step(&mut self, tick: u64, dt: f64) {
+        self.boat
+            .step(tick, dt, &self.map.lock().expect("launch lake"));
+    }
+}
+
+impl WeatherShore {
+    pub(crate) fn take_launch(&mut self) -> Option<Ride> {
+        self.launch.take().map(|boat| Ride {
+            boat,
+            map: Arc::clone(&self.survey.map),
+        })
+    }
+}
+
 pub(crate) fn weather_walk(
     site: Site,
     pass: crate::clouds::passage::Passage,
@@ -797,8 +820,8 @@ fn from_map(
     passage: Option<crate::clouds::passage::Passage>,
 ) -> Result<WeatherShore, Box<dyn Error>> {
     let mut forcing = bed::forcing(site);
-    if let Some(take) = passage.filter(|p| p.local_mist()) {
-        // The same wind drives the mist, the wave spectrum and floating foam.
+    if let Some(take) = passage.filter(|p| p.local_mist() || p.crossing()) {
+        // The same wind drives the air, the wave spectrum and floating foam.
         let [x, z] = take.forcing().parameters.wind;
         forcing.wind_speed = x.hypot(z);
         forcing.wind_direction = z.atan2(x);

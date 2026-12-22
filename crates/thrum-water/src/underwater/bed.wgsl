@@ -44,8 +44,8 @@ fn gathered_bed_light(world: vec3<f32>, target_u: f32) -> vec3<f32> {
     var sum = vec4(0.0);
     var coverage = 0.0;
     for (var i = 0u; i < BED_COLUMNS; i++) {
-        let sample = mix(lens_faces.bed[BED_COLUMNS * lo + i],
-            lens_faces.bed[BED_COLUMNS * hi + i], fract(index));
+        let sample = mix(lens_history.bed[BED_COLUMNS * lo + i],
+            lens_history.bed[BED_COLUMNS * hi + i], fract(index));
         let dx = (0.05 + BED_WIDTH * (f32(i) + 0.5) - target_u) / 0.45;
         sum += sample * (0.35 + 0.65 * exp(-dx * dx));
         coverage += sample.w;

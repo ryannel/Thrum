@@ -64,7 +64,7 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <div class="row"><code id="route"></code><button class="end" id="copy">Copy moment</button></div>
 <div id="message" role="status"></div>
 <nav id="menu" aria-label="Scenes"></nav>
-<p><small>Space plays or pauses · ← → step · B swaps backend<span id="hint"> · N starts a note</span> · 1–6 select a scene<br>Fixed clock · Judging motion here cannot establish live frame delivery.</small></p>
+<p><small>Space plays or pauses · ← → step · B swaps backend<span id="hint"> · N starts a note</span> · 1–<span id="last"></span> select a scene<br>Fixed clock · Judging motion here cannot establish live frame delivery.</small></p>
 </section>
 <aside><section id="ranked" hidden></section><section id="ballot">
 <div class="row"><h2>Review</h2><code class="end" id="count"></code></div>
@@ -89,6 +89,7 @@ const [run,old]=/*ROUNDS*/;
 const ranking=/*FINDINGS*/null;
 const $=id=>document.getElementById(id), v=$('film'), shots=run.shots, fps=run.fps, step=60/fps;
 const notes=[], watched=new Set();
+$('last').textContent=shots.length;
 let index=0, device='metal', previous=false, loop=null, continuous=false, pending=null;
 const view=()=>shots[index].id+'/'+device;
 const frame=()=>pending??Math.min(+$('seek').max,Math.floor(v.currentTime*fps+0.001));
@@ -118,7 +119,8 @@ function select(i,target,n=0,resume=false){
   $('identity').textContent=source.commit.slice(0,9)+' · '+source.quality+' · '+source.extent.join(' × ')+' · '+fps+' fps';
   $('cue').textContent=shot.look;
   $('title').textContent=shot.title;
-  $('route').textContent=shot.passage+' · '+(shot.rate===1?'real-speed simulation':shot.rate+'× weather time lapse');
+  $('route').textContent=shot.passage+' · '+(shot.id==='yard'?'real-time movement · accelerated ground water budget':
+    shot.rate===1?'real-speed simulation':shot.rate+'× weather time lapse');
   $('seek').max=shot.seconds*fps;
   $('raw').href=file;
   $('seen').checked=watched.has(view());$('seen').disabled=previous;

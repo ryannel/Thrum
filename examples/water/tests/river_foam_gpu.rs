@@ -48,6 +48,9 @@ mod river_foam {
         let stocks = foam_stocks(scene, witness);
         let plane = witness.side * witness.side;
         let first = (witness.banks[1] * 2) * plane as usize;
+        let previous = (witness.banks[0] * 2) * plane as usize;
+        let [start, end] = witness.report.ticks;
+        let dt = (STEP * u32::try_from(end - start).expect("short step")).as_secs_f64();
         let mut stations: [Station; 8] = std::array::from_fn(|_| Station::default());
         for i in 0..plane {
             let p = cell(witness, 0, i);
@@ -88,6 +91,21 @@ mod river_foam {
                 (f64::from(observed_rate) - expected).abs() < 0.017,
                 "source power at {p:?}: {observed_rate} vs {expected} ({power} W/m²)"
             );
+            // Calm wind and no hulls. Undo the finite-step saturation using
+            // the old bank, before the parcels move. Any new air must have
+            // been paid for by the bounded loss at this very cell.
+            if row.depth > 0.055 {
+                let old = f64::from(stocks[previous + i as usize][0]) * (-dt / 2.4).exp();
+                let work = f64::from(observed_rate) / f64::from(CHART_LOSS_BIRTH_RATE);
+                let rise = (9.81_f64 * 0.00125 + 0.000_072_8 / 0.00125).sqrt() * 2.4;
+                let rate = 0.065 * work / (1000. * 9.81 * 0.12 * rise);
+                let air = old - (1. - old) * (-dt * rate).exp_m1();
+                let measured = f64::from(parcels[i as usize][0][0]);
+                assert!(
+                    (measured - air).abs() < 0.00001,
+                    "air at {p:?}: {measured} vs {air}"
+                );
+            }
             let stats = &mut stations[station];
             stats.cells += 1;
             stats.loss = stats.loss.max(power);

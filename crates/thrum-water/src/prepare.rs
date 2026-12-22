@@ -969,7 +969,7 @@ pub(super) fn new(
     }
     let lens_history = lens_buffers
         .as_ref()
-        .map(|_| History::new(surface, lens_tap));
+        .map(|cut| History::new(surface, lens_tap, cut));
     if let Some(history) = &lens_history {
         entries.extend(History::layout());
         bindings.extend(history.entries());

@@ -18,6 +18,7 @@ struct LensWrite {
     count: atomic<u32>,
     may_be_wet: atomic<u32>,
     padding: vec2<u32>,
+    frame: LensParameters,
     bed: BedLight,
     faces: array<LensFace>,
 }
@@ -25,6 +26,7 @@ struct LensRead {
     count: u32,
     may_be_wet: u32,
     padding: vec2<u32>,
+    frame: LensParameters,
     bed: BedLight,
     faces: array<LensFace>,
 }
