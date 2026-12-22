@@ -50,10 +50,10 @@ fn tiled_box_floor() -> FixedLevel {
 fn two_triangle_floor() -> FixedLevel {
     mesh_level(
         vec![
-            v(-HALF, 0.0, -HALF),
-            v(-HALF, 0.0, HALF),
-            v(HALF, 0.0, HALF),
-            v(HALF, 0.0, -HALF),
+            v(-24.0, 0.0, -24.0),
+            v(-24.0, 0.0, 24.0),
+            v(24.0, 0.0, 24.0),
+            v(24.0, 0.0, -24.0),
         ],
         vec![[0, 1, 2], [0, 2, 3]],
     )
@@ -74,7 +74,7 @@ fn grid_mesh_floor() -> FixedLevel {
 }
 
 fn grid_heightfield_floor() -> FixedLevel {
-    let field = Heightfield::new(49, 49, N::ONE, v(-HALF, 0.0, -HALF), vec![N::ZERO; 49 * 49])
+    let field = Heightfield::new(49, 49, N::ONE, v(-24.0, 0.0, -24.0), vec![N::ZERO; 49 * 49])
         .expect("heightfield");
     let piece = PieceBuilder::default()
         .heightfield(0, field)
@@ -203,14 +203,14 @@ fn match_box_floor(label: &str, floor: &FixedLevel, one_piece: bool) {
             for start in [(0.3_f32, 0.13_f32), (0.97, -0.02)] {
                 for (name, shape, height, turn, radius) in movers(heading) {
                     let along = v(heading.0, 0.0, heading.1);
-                    let across = v(-heading.1, 0.0, heading.0);
+                    let across = Vector3::new(-n(heading.1), N::ZERO, n(heading.0));
                     let from = along * -n(speed).min(n(10.0)) + v(start.0, height, start.1);
                     let mut body = Body::solid(shape, N::ONE, from, turn).expect("body");
                     body.linear = along * n(speed);
                     body.restitution = N::ZERO;
                     let friction = match radius {
                         Some(radius) => {
-                            body.angular = v(heading.1, 0.0, -heading.0) * n(speed / radius);
+                            body.angular = -across * (n(speed) / n(radius));
                             n(0.5)
                         }
                         None => N::ZERO,
@@ -227,7 +227,7 @@ fn match_box_floor(label: &str, floor: &FixedLevel, one_piece: bool) {
                     for (tick, (got, want)) in got.path.iter().zip(&want.path).enumerate() {
                         let off = got.0 - want.0;
                         assert!(
-                            (got.1.dot(along) - want.1.dot(along)).abs() <= n(0.02 * speed),
+                            (got.1.dot(along) - want.1.dot(along)).abs() <= n(0.02) * n(speed),
                             "{case}, tick {tick}: speed {:?}, box {:?}",
                             got.1,
                             want.1
@@ -286,9 +286,12 @@ fn slope_slide_keeps_its_line_wherever_the_diagonal_crosses() {
         for flip in [false, true] {
             for crossing in [0.4_f32, 0.8, 1.2, 1.6, 2.0] {
                 // The diagonal passes the crate's line `crossing` down the slope from its start.
-                let (top, far) = (crossing - length * 0.5, crossing + length * 0.5);
-                let half = if flip { -width * 0.5 } else { width * 0.5 };
-                let corner = |x: f32, z: f32| down * n(x) + side * n(z);
+                let (top, far) = (
+                    n(crossing) - n(length) * n(0.5),
+                    n(crossing) + n(length) * n(0.5),
+                );
+                let half = n(width) * n(if flip { -0.5 } else { 0.5 });
+                let corner = |x: N, z: N| down * x + side * z;
                 let level = mesh_level(
                     vec![
                         corner(top, -half),
@@ -360,7 +363,7 @@ fn round_bodies_dropped_on_a_flat_heightfield_stay_put() {
                 (1.4, 0.3),
                 (1.97, 1.98),
             ] {
-                let from = v(x, height + drop, z);
+                let from = Vector3::new(n(x), n(height) + n(drop), n(z));
                 let mut body = Body::solid(shape.clone(), N::ONE, from, turn).expect("body");
                 body.friction = n(0.6);
                 body.restitution = N::ZERO;
@@ -446,7 +449,7 @@ fn real_edges_still_stop_bodies() {
                     let reached = ran.path.iter().fold(n(-9.0), |far, at| far.max(at.0.x));
                     assert!(reached <= n(0.55), "{case}: reached {reached:?}");
                 }
-                let hit = ran.path.iter().any(|at| at.1.x <= n(0.7 * speed));
+                let hit = ran.path.iter().any(|at| at.1.x <= n(0.7) * n(speed));
                 assert!(hit, "{case}: passed through");
             }
         }

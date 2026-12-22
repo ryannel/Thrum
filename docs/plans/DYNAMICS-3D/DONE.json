@@ -283,8 +283,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "crates/thrum-sim3d/tests/manifold.rs (`manifold::`, 6 cases, origin and domain corner) and examples/sim3d-run. After review 1: same-kind pairs are now taken in one order whatever order the caller gives, chosen by where the shapes lie, so ties between equal faces or opposed capsule ends settle the same way; the swap test covers equal cubes stacked, offset and diagonal, and parallel, opposed and overlapped capsules, and holds each matched identity to the same point within 2^-16. New `face_contact_manifold` has its own case. Reviewer's fuzz rerun: .orchestrate/evidence/DYNAMICS-3D/WP4/seams/more.txt section J (0 swap mismatches in every pairing) and items.txt section E.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md"
         },
@@ -304,8 +304,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "crates/thrum-dynamics3d/tests/contacts.rs and tests/contacts/seams.rs (`contacts::`). After review 1: six bodies at 1, 5 and 20 m/s, three headings and two starts over a two-triangle mesh, a 1 m grid mesh, a 1 m heightfield and tiled boxes stay within 2% speed, 0.02 m height and 0.02 m sideways of the same run on one box, with one Begin and no End on one-piece floors; the 3-4-5 slide crosses the diagonal in 40 placements and asserts both triangles touched, as does the item's own slope test; round bodies dropped at 7 spots in a cell from 0.05 and 1 m stay put; kerb, wall and open rim still stop a crate. The bowl test now measures clearance under the body's own lowest points. With the seam step switched off 9 tests fail. Reviewer's probes rerun: .orchestrate/evidence/DYNAMICS-3D/WP4/seams/seams.txt, more.txt (sections G, H: no failing row), items.txt; rough terrain: .orchestrate/evidence/DYNAMICS-3D/WP4/seams/rough.txt.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md"
         },
@@ -326,8 +326,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "crates/thrum-dynamics3d/tests/sensors_and_events.rs (`sensors_and_events::`). After review 1: the seam roll runs six starts (3 to 8 m/s, sliding and already rolling) on mesh and heightfield with one Begin and no End, and rolling starts keep 98% of their speed; the same-mesh wall strike also starts beyond the floor diagonal at x -3 and x -3.5; the mixed scene now holds capsules, a bounce, a separate-piece wall, a same-mesh wall, stacked cuboids and a cuboid on terrain, asserts that it reaches each of them, and restores into a fresh BodyStep from five ticks. Reviewer's probes rerun: .orchestrate/evidence/DYNAMICS-3D/WP4/seams/items.txt section B, more.txt section I, last.txt section L.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md"
         },
@@ -356,7 +356,7 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/profile-check.json and .orchestrate/evidence/DYNAMICS-3D/WP4/conformance-mac-metal.json (12/12 profile rows pass for thrum-sim3d and thrum-dynamics3d; Mac release and debug match all 36 manifold vectors sha256 14d8e883... and 601 WP4 world+event digest rows sha256 1e198a2e... with all 8 positive witness counts including box/capsule/slope/terrain contacts, sensor begin/end, pressed events and changed rewinds; mutated vector, world digest and event digest controls fail)",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/profile-check.json (12 of 12 rows pass) and .orchestrate/evidence/DYNAMICS-3D/WP4/conformance-mac-metal.json (commit in the report; release and debug match 36 retained vectors sha256 3e7647f7... and 601 digest rows sha256 d0c41651..., all 8 witness counts positive, three mutation controls refused). Vectors and digests retained again after the seam fix.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md"
         },
@@ -382,7 +382,7 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/conformance-chrome-webgpu.json (HeadlessChrome 159 Wasm matches all 36 manifold vectors sha256 14d8e883... and 601 WP4 world+event digest rows sha256 1e198a2e... bit-for-bit, including all 8 positive witness counts, 8-tick rewind and mid-contact fresh-instance restore)",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/conformance-chrome-webgpu.json (Chrome Wasm matches vectors 3e7647f7... and digests d0c41651... bit for bit, all 8 witness counts positive)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md"
         },
@@ -408,7 +408,7 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/conformance-ios-sim.json (iPhone simulator matches all 36 manifold vectors sha256 14d8e883... and 601 WP4 world+event digest rows sha256 1e198a2e... bit-for-bit, including all 8 positive witness counts, 8-tick rewind and mid-contact fresh-instance restore; function only)",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/conformance-ios-sim.json (iPhone simulator matches vectors 3e7647f7... and digests d0c41651... bit for bit, all 8 witness counts positive; function only)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md"
         },
@@ -432,7 +432,7 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/costs-mac-metal.json and .orchestrate/evidence/DYNAMICS-3D/WP4/costs-chrome-webgpu.json (warmed step-loop active-contact costs at 4 sub-steps for 100 / 1,000 awake mixed bodies on FixedLevel box+slope+heightfield with sensors: Mac 0.451 / 7.749 ms/tick at load 22.5, Chrome Wasm 0.700 / 10.303 ms/tick at load 64.2-69.2, with awake, candidate_pairs, manifold_tests, active_constraints, solved_points and events_emitted recorded)",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP4/costs-mac-metal.json and .orchestrate/evidence/DYNAMICS-3D/WP4/costs-chrome-webgpu.json (100 / 1,000 bodies now spread over box floor, mesh slope and heightfield: 180 / 1,533 constraints, 508 / 5,221 manifold tests; Chrome 1.09 / 12.2 ms per tick, Mac 2.01 / 34.8 ms at load 106, which is contention: three separate runs of the same scene at load 96 gave 0.83-0.89 / 9.9-10.2 ms)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md"
         }

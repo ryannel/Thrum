@@ -516,7 +516,7 @@ fn rolling_across_mesh_heightfield_and_separate_piece_seams() {
         );
         s.linear = v(speed, 0.0, 0.0);
         if rolling {
-            s.angular = v(0.0, 0.0, -speed / 0.5);
+            s.angular = Vector3::new(N::ZERO, N::ZERO, -n(speed) / n(0.5));
         }
         s.friction = n(0.5);
         s.restitution = N::ZERO;
@@ -562,7 +562,7 @@ fn rolling_across_mesh_heightfield_and_separate_piece_seams() {
         assert_eq!(ends, 0, "{label}: expected 0 End");
         if rolling {
             let kept = bodies[0].body.linear.x;
-            assert!(kept >= n(0.98 * speed), "{label}: slowed to {kept:?}");
+            assert!(kept >= n(0.98) * n(speed), "{label}: slowed to {kept:?}");
         }
 
         bodies[0].body.position.y = n(3.0);

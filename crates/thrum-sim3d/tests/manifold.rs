@@ -360,8 +360,8 @@ fn swapping_argument_order_negates_normal_and_preserves_contacts() {
             center: base + v(x, y, 0.0),
             half_edges: [v(0.5, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 0.5)],
         };
-        let lying = |y: f32, way: f32| Shape::Capsule {
-            ends: [base + v(-0.4 * way, y, 0.0), base + v(0.4 * way, y, 0.0)],
+        let lying = |y: f32, [from, to]: [f32; 2]| Shape::Capsule {
+            ends: [base + v(from, y, 0.0), base + v(to, y, 0.0)],
             radius: n(0.25),
         };
 
@@ -378,9 +378,21 @@ fn swapping_argument_order_negates_normal_and_preserves_contacts() {
             ("equal cubes stacked", cube(0.5, 0.0), cube(-0.5, 0.0)),
             ("equal cubes offset", cube(0.5, 0.2), cube(-0.5, 0.0)),
             ("equal cubes diagonal", cube(0.49, -0.3), cube(-0.5, 0.31)),
-            ("parallel capsules", lying(0.25, 1.0), lying(-0.25, 1.0)),
-            ("opposed capsules", lying(0.25, 1.0), lying(-0.25, -1.0)),
-            ("overlapped capsules", lying(0.24, -1.0), lying(-0.25, 1.0)),
+            (
+                "parallel capsules",
+                lying(0.25, [-0.4, 0.4]),
+                lying(-0.25, [-0.4, 0.4]),
+            ),
+            (
+                "opposed capsules",
+                lying(0.25, [-0.4, 0.4]),
+                lying(-0.25, [0.4, -0.4]),
+            ),
+            (
+                "overlapped capsules",
+                lying(0.24, [0.4, -0.4]),
+                lying(-0.25, [-0.4, 0.4]),
+            ),
         ];
 
         for (name, a, b) in pairs {
@@ -476,7 +488,10 @@ fn face_contact_keeps_the_face_normal_and_only_the_part_over_the_face() {
             radius: n(0.5),
         };
         let capsule = |x: f32| Shape::Capsule {
-            ends: [base + v(x - 0.4, 0.25, 0.0), base + v(x + 0.4, 0.25, 0.0)],
+            ends: [
+                base + v(x, 0.25, 0.0) - v(0.4, 0.0, 0.0),
+                base + v(x, 0.25, 0.0) + v(0.4, 0.0, 0.0),
+            ],
             radius: n(0.25),
         };
         let face = |shape, open| {
