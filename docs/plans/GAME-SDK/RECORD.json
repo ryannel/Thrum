@@ -6256,7 +6256,33 @@
     },
     "WP99": {
       "definitions": "1cb7ae8625c0f8520dbb0bbb6b8291915117bd82efe3451af5ac8d96e93e5825",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "4004e042dfb8442195298c5e8c668d31b5fbd6b4",
+          "review": ".orchestrate/evidence/GAME-SDK/WP99-review.md",
+          "items": {
+            "WP99.1": "pass",
+            "WP99.2": "pass",
+            "WP99.3": "pass",
+            "WP99.4": "pass"
+          },
+          "summary": "WP99 passes. The 2D camera rig implements bounds (`.inside`, `.inside_level` with `T0214` startup refusal), dead zones, look-ahead, edge-turning screen-clock shakes, immediate clamped zoom, world-unit offsets, cuts, and `camera.view()` in the design's single per-picture settle order without touching authoritative world digests. Independent 1920\u00d71080 real-time Metal captures built from an outside install of `thrum-cli` at `4004e042dfb8` confirm steady, shipped-platformer camera motion across level bounds, jumps in place, rapid direction reversals, and landing shakes while UI status displays remain pixel-still.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 21451674,
+            "output": 148020,
+            "turns": 1
+          },
+          "at": "2026-12-22T14:04:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
@@ -6283,6 +6309,13 @@
           "output": 247080,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "4004e042dfb8442195298c5e8c668d31b5fbd6b4",
+        "review": ".orchestrate/evidence/GAME-SDK/WP99-review.md",
+        "checked": "017b4bbc9331c3b06099975be35f7bb4dffb0526",
+        "at": "2026-12-22T14:04:31Z"
       }
     },
     "WP100": {

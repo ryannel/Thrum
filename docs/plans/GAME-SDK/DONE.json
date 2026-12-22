@@ -2614,7 +2614,7 @@
     {
       "id": "WP99",
       "name": "A 2D camera stays inside its level, lets the player move in a dead zone, leads the way they run, shakes on a hit, zooms and takes an offset",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Celeste's room cameras for a view that never shows outside its level, and Hollow Knight's for a view that leads the run and shakes on a hit. Godot's Camera2D limits and drag margins and Cinemachine's confiner, dead zone, lookahead and impulse say what a game maker expects to write: one word on the camera's line for each. The story game's ENGINE-FEEDBACK entry 2 says what one looked for, and the systems game's entry 3 and the swarm game's E3 ask for the zoom and the offset, which Godot's Camera2D gives as zoom and offset. Motion is judged in the running template; how the camera feels in the hand is the owner's in WP19.",
       "items": [
         {
@@ -2624,8 +2624,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP99/rig-tests.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP99-review.md"
         },
         {
           "id": "WP99.2",
@@ -2634,8 +2634,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP99/outside-camera.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP99-review.md"
         },
         {
           "id": "WP99.3",
@@ -2644,8 +2644,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP99/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP99-review.md"
         },
         {
           "id": "WP99.4",
@@ -2654,8 +2654,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP99/zoom-tests.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP99-review.md"
         }
       ],
       "failed_reviews": 0,
