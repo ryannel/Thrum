@@ -15,7 +15,11 @@ mod inspection;
 fn main() {
     #[cfg(target_os = "macos")]
     if let Some(path) = std::env::var_os("THRUM_BLOOM_INSPECT") {
-        if let Err(error) = bloom_inspect::run_inspect(std::path::Path::new(&path)) {
+        let result = std::env::var("THRUM_BLOOM_RECONSTRUCTION")
+            .map_or(Ok(bloom_inspect::Reconstruction::None), |name| name.parse())
+            .map_err(Into::into)
+            .and_then(|on| bloom_inspect::run_inspect(std::path::Path::new(&path), on));
+        if let Err(error) = result {
             eprintln!("bloom inspection: {error}");
             std::process::exit(1);
         }

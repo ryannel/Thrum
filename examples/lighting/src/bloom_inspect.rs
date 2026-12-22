@@ -88,20 +88,47 @@ const FAR_PAN_FRAMES: usize = 90;
 /// The part of each far-pan frame kept, centred on the picture.
 const FAR_PAN_CROP: [u32; 2] = [800, 400];
 
-/// The lighting example with the reconstruction the run asks for.
-fn game(bloom: bool) -> Result<SkyGame, Box<dyn std::error::Error>> {
-    let game = lighting_scene::build_with_bloom(Indirect::Screen, bloom)?;
-    match std::env::var("THRUM_BLOOM_RECONSTRUCTION").as_deref() {
-        Err(_) | Ok("none") => Ok(game),
-        Ok("metalfx") => Ok(game.with_recipe_temporal_sampling()),
-        Ok("taau") => Ok(game.with_temporal_sampling(true)),
-        Ok(other) => Err(format!("expected none, metalfx or taau, not {other}").into()),
+/// The reconstruction a capture runs on.
+#[derive(Clone, Copy)]
+pub(super) enum Reconstruction {
+    /// The example's own default.
+    None,
+    MetalFx,
+    Taau,
+}
+
+impl std::str::FromStr for Reconstruction {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, String> {
+        match name {
+            "none" => Ok(Self::None),
+            "metalfx" => Ok(Self::MetalFx),
+            "taau" => Ok(Self::Taau),
+            other => Err(format!("expected none, metalfx or taau, not {other}")),
+        }
     }
 }
 
-pub(super) fn run_inspect(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
+/// The lighting example on `reconstruction`.
+fn game(
+    reconstruction: Reconstruction,
+    bloom: bool,
+) -> Result<SkyGame, Box<dyn std::error::Error>> {
+    let game = lighting_scene::build_with_bloom(Indirect::Screen, bloom)?;
+    Ok(match reconstruction {
+        Reconstruction::None => game,
+        Reconstruction::MetalFx => game.with_recipe_temporal_sampling(),
+        Reconstruction::Taau => game.with_temporal_sampling(true),
+    })
+}
+
+pub(super) fn run_inspect(
+    output: &Path,
+    reconstruction: Reconstruction,
+) -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(output)?;
-    let template = game(true)?;
+    let template = game(reconstruction, true)?;
     let (device, queue, caps) = pollster::block_on(template.headless_device())?;
     fs::write(
         output.join("adapter.txt"),
@@ -115,7 +142,7 @@ pub(super) fn run_inspect(output: &Path) -> Result<(), Box<dyn std::error::Error
 
     for (arm, bloom) in [("off", false), ("on", true)] {
         // SDR surface stills + realtime pan (on bloom-on arm).
-        let mut game = self::game(bloom)?;
+        let mut game = self::game(reconstruction, bloom)?;
         let chain = game.observe_camera_chain();
         game.reload();
         let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
@@ -153,7 +180,7 @@ pub(super) fn run_inspect(output: &Path) -> Result<(), Box<dyn std::error::Error
         drop(scene);
 
         // EDR surface (Rgba16Float) stills.
-        let mut edr_game = self::game(bloom)?;
+        let mut edr_game = self::game(reconstruction, bloom)?;
         edr_game.reload();
         let mut edr_scene = Offscreen::with_surface(
             edr_game,
