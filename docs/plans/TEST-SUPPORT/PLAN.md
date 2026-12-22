@@ -28,57 +28,41 @@ WP5 and WP6 were added after WP3 and WP4 and are built before them.
 
 [review](../../../.orchestrate/evidence/TEST-SUPPORT/WP5-review.md)
 
-## WP6 A GPU test draws to the test kit's one small target, and the engineering skill says in one short block how to write a test
+## WP6 A GPU test draws to the test kit's one small target, and the engineering skill says in one short block how to write a test: done
 
-[Mechanism 8](DESIGN.md#writing-a-test) gives the five lines, the anchors and what an entry says. The kit's
-modules are in `crates/thrum-test-support/src/`, and the Tests section of
-`.agents/skills/thrum-engineering/references/patterns.md` already has the unit-test layout, the GPU gate and the
-kit: add the entries to it and repeat nothing. The limits are the project settings': link to
-[the test tiers](../../../ORCHESTRATE.md#test-tiers) and state none. `GATE-TIME` WP12's rules do not exist yet,
-so an entry names no rule.
+[review](../../../.orchestrate/evidence/TEST-SUPPORT/WP6-review.md)
 
-## WP3 A GPU test reads back, opens its device and waits through the test kit, not through code copied into its file
+## WP3 A GPU test reads back, opens its device and waits through the test kit, not through code copied into its file: done
 
-This is the conversion. Its first build merged as `3a4b8874c` and `cc8decdf4` from the starting commit
-`4592e88cb`, so both earlier runs are fixed and already saved in `.orchestrate/evidence/TEST-SUPPORT/WP3/`: record
-no new ones. `before.stdout` and `before.stderr` are `cargo test --workspace` at `4592e88cb`, for WP3.4, and
-`long-tests-baseline.*` is the `long-tests` run at `0870118d6`, for WP3.6. Other modules have removed tests
-since: `GATE-TIME` WP2 in `dbe1cac8d`, after the `long-tests` run, and `DEAD-CODE` WP5 in `ac62118e4`, after
-both. [Proof](DESIGN.md#proof) says how those count, and the first review's lists of what went missing are in
-`.orchestrate/evidence/TEST-SUPPORT/WP3-review/outcome-comparison.json`. Restore none of them.
-`examples/water/tests/floating_gpu.rs` and `foam_scene_gpu.rs` hold long tests, and the renderer's
-`runtime/tests/device.rs` and `tests/ray_instances_seam.rs` hold tests behind `creation-counters`; `./dev check`
-compiles those and runs neither kind. `REVIEW-RENDER` WP5.1 and `HOST` WP3.2 run `frame_alloc`, which is the game's
-and is left alone. `HOST` WP3 reworks frame capture, so keep any capture helper thin.
+[review](../../../.orchestrate/evidence/TEST-SUPPORT/WP3-review.md)
 
-## WP4 Each crate's WGSL records are held to its Rust structs by one shared check, and the proving ground's cooked tests build their game through one fixture
+## WP4 Each crate's WGSL records are held to its Rust structs by one shared check, and the proving ground's cooked tests build their game through one fixture: done
 
-`REVIEW-RENDER` WP2 owns the renderer's checker in `crates/thrum-render/tests/wgsl_records.rs` and its plan
-already asks for one shape shared with the sea, so this waits for it and starts from what it left. The cooked
-tests are `cooked_assets_gpu.rs` and `cooked_material_gpu.rs` in `examples/v1-game`: their two device openers
-differ on purpose. Time the two binaries before you start.
+[review](../../../.orchestrate/evidence/TEST-SUPPORT/WP4-review.md)
 
-## WP7 The game’s GPU tests wait for submitted work and advance the world on demand
+## WP7 The game’s GPU tests wait for submitted work and advance the world on demand: done
 
-Apply the [GPU test support design](DESIGN.md#gpu-test-progress-wp7) to the sprite and mixed-mesh fixtures and the named delayed-observation and surface-copy cases. Record their Metal passes and the concurrent builder workload. The delayed-observation record should show the authority tick alongside the effect and completed-frame ticks.
+[review](../../../.orchestrate/evidence/TEST-SUPPORT/WP7-review.md)
 
-In the kit’s `gpu_progress_under_controlled_delay` regression, control delivery and watchdog expiry independently of resident time. Use the kit’s existing child-process test pattern with plain libtest output capture. With the producer connected, advance the watchdog clock past the old ten-second wait and deliver the original result before expiry. In a separate child, keep the same operation pending through expiry. The parent records exit status and standard error and kills and reaps a stuck child at a separate outer limit. Hitting that outer limit fails the regression. Keep the explicit producer-error case and the existing inline overload control.
+## WP8 A runner timeout reclaims its cooked root while another case keeps using its own: done
 
-CULLING WP4 takes the completion helper into the field flythrough. PLATFORM-RUNTIME-MAC WP4 uses the resident clock for its commit during device loss. CONTENT-LOOP WP7 can land independently and owns the mapped loader’s readiness signal and paired upload comparison.
+[review](../../../.orchestrate/evidence/TEST-SUPPORT/WP8-review.md)
 
-## WP8 A runner timeout reclaims its cooked root while another case keeps using its own
+## WP9 A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit: done
 
-After [CONTENT-LOOP WP8](../CONTENT-LOOP/DESIGN.md#test-folders-left-behind-wp8) lands the four guards,
-use [the kit's timeout cleanup](DESIGN.md#cooked-scratch-after-a-timeout-wp8) at those sites. Prove the
-lifetime on the Mac with the two-process CPU regression in the kit's existing library test binary.
+[review](../../../.orchestrate/evidence/TEST-SUPPORT/WP9-review.md)
 
-## WP9 A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit
+## WP10 The renderer's shader record checks run fast across every production shader and record
 
-[Mechanism 7a](DESIGN.md#shipped-configurations) names the three configurations. On `93c996a17` the iPhone
-build fails in `examples/v1-game/src/host/scene_source.rs` (the forest night star catalogue), with eleven lint
-warnings behind it in `crates/thrum/src/game/play/` (`hosted.rs`, `ios.rs`, `scene_entry.rs`) and
-`crates/thrum-app/src/sky.rs`; the shipped Mac feature set has one unfulfilled lint expectation, in
-`vendor/wgpu-core-30.0.1/src/lock/ranked.rs`. Those files belong to other modules, and none has a builder in them: fix the code, list each fix in this
-module's log, and clear no warning with a bare `#[allow]`.
-`GATE-TIME` WP44 clears wasm warnings in `hosted.rs` too, so the second of you to land rebases. Tell the lead to
-fast-forward the main checkout if the `cross-target` settings line changes.
+Measure where the `[profile.test]` wall and processor time go before editing code, following
+[Fast shader record reflection](DESIGN.md#fast-shader-record-reflection-wp10). `LIGHTING` WP3 is building in
+`crates/thrum-render/src/shaders.rs`, so touch `shaders.rs` only if `composed_sources()` itself is a measured
+bottleneck, change no production shader text, and rebase cleanly if `LIGHTING` lands there. Leave
+`crates/thrum-asset-gpu/` untouched (`COOKED-DRAW` WP13 already fixed `material::clock_tests` by scene-seam
+equivalence classes and `COOKED-DRAW` WP6 is actively building there). Keep `thrum_test_support::records`'s
+existing public signatures intact for downstream callers. Any explicit bounded worker pool (`W <= 4`) must have
+matching `threads-required = W` and `--thrum-merge-weight=W` entries in the exact same override order across
+`profile.default`, `profile.merge-first` and `profile.merge-rerun` in `.config/nextest.toml`
+(`scripts/test_merge_verify.py`), and any new `#[test]` in `wgsl_records` or `wgsl_single_declaration` must be
+registered as `cpu` with `feature:thrum-render:creation-counters, workspace` in `.config/device-tests.tsv` (or
+`workspace` for a `thrum-test-support` library test).

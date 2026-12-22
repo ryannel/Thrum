@@ -5,7 +5,8 @@ and on 20 November, when [the kit](#the-kit) and WP3 and WP4 were added from the
 after the kit's design review and the hardening pass, when WP5 was added ahead of them. Revised once more that day
 after WP2's third failed review: [other platforms](#other-platforms) is new, and WP2's items changed with it. Nothing
 WP1 is held to changed. Revised 21 November, when [writing a test](#writing-a-test) and WP6 were added, and again
-that day after WP3's first review: [Proof](#proof) says how a test another module removed counts.
+that day after WP3's first review: [Proof](#proof) says how a test another module removed counts. Revised 22
+December, when [fast shader record reflection](#fast-shader-record-reflection-wp10) and WP10 were added.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
 [the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md), theme T6 ·
@@ -368,6 +369,68 @@ and reaps the case. Within five seconds its root must disappear while the second
 read its original bytes. Only then may the second child return. This exercises the termination that
 leaked the leased-texels store without a GPU or a ten-second stall.
 
+## Fast shader record reflection (WP10)
+
+Since WP4 consolidated WGSL record reflection in `thrum_test_support::records`, `thrum_render::composed_sources()`
+has grown across atmospheric, cloud, shadow, occlusion, bounce and probe combinations to over thirteen hundred
+composed WGSL sources. Two CPU merge-tier tests in `thrum-render` walk that full list serially on one thread:
+
+- `wgsl_records::all_production_buffer_structs_match_rust_records` (`crates/thrum-render/tests/wgsl_records.rs`),
+  which parses every composed source with Naga, holds every bound uniform or storage struct (and every struct
+  nested in one) to `thrum_render::record_layouts()` through `records::bound_module`, validates each whole
+  composed shader with `naga::valid::Validator` (`ValidationFlags::all()`, `Capabilities::all()`), and checks
+  that the union of reflected structs equals `thrum_render::record_layouts()` with no duplicate host registration.
+- `wgsl_single_declaration::bound_records_have_one_declaration`
+  (`crates/thrum-render/tests/wgsl_single_declaration.rs`), which parses every composed source with Naga, walks
+  `records::bound_structs`, and checks from the `// thrum-wgsl-source: ` and `// thrum-wgsl-end` markers that no
+  bound struct is declared in more than one WGSL source file across compositions, while allowing repeated
+  composition of one file and unbound local namesakes.
+
+Both fail merges. A merge check stops a test at 10 s side by side and retries it once alone under a 30 s wall
+limit and a 10 s user-and-system processor-time bound per declared thread. In the merge checks of 22 December
+they took 5.6 to 9.1 s when they passed side by side, exceeded 10 s in three of five checks, and in the check
+that began at 05:58 CET (`5ac2de3ad09461f0b699f203`) both ran past 30 s alone while about 105 other threads were
+runnable on 14 processors, failing the merge. Their sibling tests in `wgsl_records.rs` and
+`wgsl_single_declaration.rs` take well under a second, or about 2 s at worst. (`thrum-asset-gpu`'s
+`material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant`, which also
+timed out in that check, was owned and fixed separately in `COOKED-DRAW` WP13, `5f261a069`, by single-threaded
+scene-seam equivalence classes, and `COOKED-DRAW` WP6 is actively building in `crates/thrum-asset-gpu/`, so WP10
+leaves `crates/thrum-asset-gpu/` untouched.)
+
+**Measure before choosing a fix.** Before editing code, the builder times the two `thrum-render` tests in the
+`[profile.test]` build `./dev check` uses and records where wall time and processor time go across: (1) assembling
+`thrum_render::composed_sources()` and how many entries are byte-for-byte identical versus distinct, (2)
+`naga::front::wgsl::parse_str` on whole composed shaders versus top-level declaration slices, (3)
+`records::bound_module` (`Layouter` construction and member comparisons) and `wgsl_single_declaration`'s reverse
+line scan for `// thrum-wgsl-source:`, and (4) `naga::valid::Validator` construction and whole-shader validation
+in `wgsl_records`. The fix addresses the measured dominant costs under three constraints:
+
+- **Every production shader and every record stays checked.** `thrum_render::composed_sources()` keeps every
+  production shader and variant dimension; sampling a subset of variants is not a fix. In `wgsl_records`, every
+  distinct whole composed shader from `composed_sources()` is still parsed and validated with
+  `naga::valid::Validator` (`ValidationFlags::all()`, `Capabilities::all()`)—stripping function bodies is not
+  valid there, because `wgsl_records` is also the CPU validation guard for every composed renderer shader—and
+  every bound or nested struct across `composed_sources()` is still checked against `thrum_render::record_layouts()`
+  in size, member count and each member's name, offset, size and scalar kind, with the checked set equal to
+  `record_layouts()` and duplicate registrations refused. Deduplicating byte-for-byte identical composed shader
+  strings, reusing `Validator` instances, avoiding repeated layout checks on identical declaration sets or
+  repeated string work in `composed_sources()` are exact and preserve every check.
+- **Exact declaration projection where only declarations are under test.** `wgsl_single_declaration` checks only
+  bound struct declarations and their `// thrum-wgsl-source:` origins, never function bodies. Projecting each
+  composed source to its top-level declarations and source markers (keeping any top-level `enable`, `alias`,
+  `const` or `override` items that struct definitions reference) and/or deduplicating byte-for-byte identical
+  declaration-and-marker projections before parsing with Naga checks every entry of `composed_sources()` with no
+  loss of coverage (and should finish well under a second on a single thread), provided missing
+  `// thrum-wgsl-source:` markers and duplicate source-file origins still fail and unbound local namesakes remain
+  allowed.
+- **Processor time first, bounded and declared threads second.** Cutting redundant CPU work comes first, because
+  under 105-thread load extra threads contend for the same 14 cores. If, after removing redundant work, a test
+  uses a worker pool (`W > 1`), bound it to a fixed width `W <= 4` (never `available_parallelism()`) and declare
+  matching `threads-required = W` in `profile.default` and `--thrum-merge-weight=W` in `profile.merge-first` and
+  `profile.merge-rerun` of `.config/nextest.toml` (in identical rule order, as `scripts/test_merge_verify.py`
+  enforces), keeping processor time per declared thread at or below 2.5 s (at most a quarter of the merge retry's
+  10.0 s per-thread bound) and total processor time across threads at or below 8.0 s.
+
 ## Interfaces
 
 | Interface | For |
@@ -398,6 +461,7 @@ landing moves them, whatever your row says. The rows are in build order: WP5 and
 | WP4 | The reflection check in `crates/thrum-test-support/`; `crates/thrum-render/tests/wgsl_records.rs`; the `wgsl_records` tests and bound-struct walks of `thrum-sea`, `thrum-asset-gpu`, `thrum-water` and `thrum-clouds`; `examples/v1-game/tests/cooked_assets_gpu.rs`, `cooked_material_gpu.rs` and the test support they share | `REVIEW-RENDER` WP2, which owns the renderer's checker | `GATE-TIME` WP5 narrows the draw-probe pass that runs `cooked_assets_gpu`, in the check command only. `DEAD-CODE` WP5 edits `cooked_rows_gpu.rs`, which this leaves alone |
 | WP7 | Test-kit progress helpers and their tests, the engineering patterns’ simulated-time entry, the proving clock entry in `examples/v1-game/src/host.rs`, the game fixtures and callers named in [GPU test progress](#gpu-test-progress-wp7) | No external prerequisite | CULLING WP4 and PLATFORM-RUNTIME-MAC WP4 consume these helpers. CONTENT-LOOP WP7 owns the cooked loader and discard test. |
 | WP8 | Scratch ownership and the CPU child-process regression in `crates/thrum-test-support/`, plus the four constructor calls in `examples/v1-game/tests/lent_products_gpu.rs` and `crates/thrum-asset-gpu/tests/cooked_fault_gpu.rs` | `CONTENT-LOOP:WP8` | The content work package lands the four guards first. |
+| WP10 | `crates/thrum-test-support/src/records.rs` (and tests in `crates/thrum-test-support/`); `crates/thrum-render/tests/wgsl_records.rs` and `crates/thrum-render/tests/wgsl_single_declaration.rs`; `crates/thrum-render/src/shaders.rs` only if measurement shows `composed_sources()` assembly or duplicate entries need work without changing any production shader or dropping a variant; `.config/nextest.toml` only to declare matching `threads-required` and `--thrum-merge-weight` (`<= 4`) for a test using an explicit bounded worker pool; `.config/device-tests.tsv` for any new CPU test case | Nothing | `LIGHTING` WP3 (and WP4 next) builds in `crates/thrum-render/src/shaders.rs`: touch `shaders.rs` only if `composed_sources()` itself needs it, change no production shader, and rebase cleanly if `LIGHTING` lands there. `COOKED-DRAW` WP6 is actively building in `crates/thrum-asset-gpu/` (after `COOKED-DRAW` WP13 fixed `material::clock_tests`), which WP10 does not touch |
 
 ## Not built here
 
@@ -414,6 +478,10 @@ skill that the project settings own.
 WP7 replaces the fixtures’ elapsed-time assertions on progress with observations of the submitted work
 or acknowledged tick. The bounds on engine behavior, the pixel and generation comparisons, GPU admission
 and the enclosing test-runner limits continue to apply.
+
+WP10 never raises a time limit, adds a `.config/nextest.toml` timeout override or exemption, adds retries, moves a
+shader record test out of the merge tier, samples `thrum_render::composed_sources()`, or drops whole-shader Naga
+validation in `wgsl_records`.
 
 ## Proof
 
@@ -443,6 +511,12 @@ and two questions a reviewer answers by reading. No item claims a run there.
 The iPhone build and the shipped Mac feature set are proved as [mechanism 7a](#shipped-configurations) says: the
 script passing on the merged tip, and a scratch fault in each that fails it, kept as a record. Nothing is run on
 an iPhone or its simulator for this.
+
+WP10 is proved by its pre-fix stage breakdown, paired before-and-after wall and processor timings, the merge-tier
+Nextest and per-declared-thread processor-time check, a negative control in `wgsl_records` showing that a
+function-body validation fault in a single variant still fails the batch check even when bound declarations match
+an earlier variant, and `thrum_test_support::records`'s public reflection interface staying compatible for all
+workspace callers.
 
 The gate is proved from outside: its tests run a child test process with the adapter forced absent and read the
 child's exit code and output, in both modes. Adoption is proved by the rules at zero, and by what ran: the tests'
