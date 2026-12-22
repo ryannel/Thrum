@@ -125,18 +125,23 @@ fn set_floats(source: &mut Value, index: usize, values: &[f32]) {
     accessor["count"] = (values.len() / width).into();
 }
 
-/// Index of the clip's weight channel and of its output accessor.
+/// Index of the clip's weight sampler and of its output accessor.
 fn weight_channel(source: &Value) -> (usize, usize) {
+    let index = |value: &Value| {
+        value
+            .as_u64()
+            .and_then(|index| usize::try_from(index).ok())
+            .expect("a glTF index")
+    };
     let clip = &source["animations"][0];
     let channel = clip["channels"]
         .as_array()
         .expect("channels")
         .iter()
-        .position(|channel| channel["target"]["path"] == "weights")
+        .find(|channel| channel["target"]["path"] == "weights")
         .expect("a weight channel");
-    let sampler = usize::try_from(clip["channels"][channel]["sampler"].as_u64().unwrap()).unwrap();
-    let output = clip["samplers"][sampler]["output"].as_u64().unwrap();
-    (sampler, usize::try_from(output).unwrap())
+    let sampler = index(&channel["sampler"]);
+    (sampler, index(&clip["samplers"][sampler]["output"]))
 }
 
 #[test]
@@ -369,6 +374,8 @@ fn a_rig_the_engine_cannot_pose_is_refused() {
     );
 }
 
+type Break = fn(&mut FaceParts);
+
 #[test]
 fn a_face_rig_product_that_does_not_hold_together_does_not_open() {
     let good = || FaceParts {
@@ -401,7 +408,7 @@ fn a_face_rig_product_that_does_not_hold_together_does_not_open() {
         FaceRig::open(ProductBytes::copy_from(&FaceRig::encode(parts))).map(|_| ())
     };
     open(&good()).expect("the unbroken rig");
-    let breaks: [(&str, fn(&mut FaceParts)); 9] = [
+    let breaks: [(&str, Break); 9] = [
         ("vertex out of range", |p| {
             p.shapes[0].offsets[0].vertex = 4;
         }),
