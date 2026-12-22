@@ -3985,17 +3985,40 @@ Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-
 charts and one set of takes judges both.
 
 **The ground.** `ground_radiance` in `atmosphere/lut_sky_transport.wgsl` gives every scene a 10% grey plane below the horizon.
-Shaded slopes over grass come out blue. The scene's ground colour replaces the constant. Its effect on ambient light is a linear
-change to coefficients the engine already has, so changing the colour rebuilds no chart but the lower half of the sky view. Beneath
-cloud the plane is lit by what the cloud lets through, which `CLOUDS` already lends. In the same change, a ray
-that misses (`synthetic/raytrace/batch.wgsl`) returns the sky's radiance. It returns blurred light today, which the probes blur
-again.
+Shaded slopes over grass come out blue. The scene's ground colour replaces the constant in the sky's lower half, and through it in
+the ambient light and the sky reflection. Its effect on ambient light is a linear change to coefficients the engine already has. A
+change of colour rebuilds the lower half of the sky view and refilters the reflection cube, and no other chart. A new scene gets a
+muted grass and soil, about (0.18, 0.17, 0.10) in linear colour. That is the starting guess, and the takes judge it.
 
-**The air.** `Aerosol::default()` has 4.4e-6 extinction a metre, a visual range of 244 km. A ridge 5 km off keeps 91% of its light,
-against 57 to 72% in ordinary air. The trial picks between 244, 100, 60 and 30 km. The starting guess is 60 km with an Ångström
-exponent of 1.3. `ENVIRONMENT` and a game set their own air as they do now.
+| Other place that holds 0.1 | After WP33 |
+|---|---|
+| `volume_sky_light.wgsl`, the air beneath cloud | Follows the scene's ground colour, by its luminance |
+| `lut_multiple.wgsl` and `aerosol_multiple.wgsl`, light scattered many times | Stays 0.1. It stands for the planet's average, not the land in view |
 
-**Seams.** `sky.rs` in `thrum-app` holds the default for a new scene. The registered exact scenes name the old ground and the old air.
+Beneath cloud the plane is lit by what the cloud lets through, which `CLOUDS` already lends.
+
+**The probes' miss.** A ray that misses (`synthetic/raytrace/batch.wgsl`) returns the sky's radiance in the ray's direction, with the
+ground colour below the horizon. It returns the sky's diffuse light today, which is already averaged over a hemisphere, and
+`blend.wgsl` averages it again: tops come out too dark and undersides too bright. A slightly blurred sky is enough, because it keeps
+the probes quiet. WP33 makes this change for the hardware rays, and any later ray provider returns the same light, as
+[`LIGHTING`'s probe volume](../LIGHTING/DESIGN.md#the-probe-volume-wp2-and-wp5-in-chrome) says.
+
+**The air.** `Aerosol::default()` has 4.4e-6 extinction a metre, a visual range of 244 km, and an Ångström exponent of 0. A ridge 5 km
+off keeps 91% of its light, against 57 to 72% in ordinary air. The trial compares that air with 100, 60 and 30 km at an exponent of
+1.3, the value that would ship. The starting guess is 60 km. The named airs are built whatever the trial finds, because a game needs
+them to choose from. The trial decides only which one a new scene gets.
+
+**Which views the default reaches.** The lake and river bend walks without clouds ask for no air, so they show it. The forest and
+the weather passages, launch crossings included, set their own and keep it. The proving-ground valley builds its frame without
+`sky.rs`, and names today's air as a registered exact scene. The trial replaces the air in all
+five. The takes then judge distance only on the two walks, and only if the default changed. The battery's launch journey is in rain
+throughout, so the launch view is a crossing without rain.
+
+**Which views the ground reaches.** All five. The valley and the forest build their frames in the proving ground, so WP33 gives them
+the new ground colour there. Only the valley's registered captures name the old grey.
+
+**Seams.** `sky.rs` in `thrum-app` holds the default for a new scene. `ENVIRONMENT` and a game set their own air as they do now. The
+registered exact scenes name the old ground and the old air.
 River Bend sets its own haze today, and its project removes that when it moves to these defaults. `LIGHTING`'s probes own the
 bounce near the camera: a direction they answer takes nothing from the plane, by
 [each direction answered once](../LIGHTING/DESIGN.md#the-indirect-light-query-and-each-direction-answered-once).

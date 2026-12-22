@@ -1755,3 +1755,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   Checked against main: WP24's counts and WP28's three visibility taps are unchanged there, so both are ready as written.
   WP24 goes first because it touches none of the battery session's files. WP27 is marked later, behind the two cloud trials
   of `CLOUDS` WP56: it tunes the trace those trials may replace, and the settings it adds already exist in `ShadeConfig`.
+- 2026-12-22 Planner: revised WP33 after [its design review](../../../.orchestrate/evidence/ATMOSPHERE/design-review.md) ([detail](../../../.orchestrate/evidence/ATMOSPHERE/WP33/design-revision.md)).
+  1. The named airs and the ground colour are built whatever the trial finds. It picks only the default, and distance is judged only if that changed.
+  2. WP33.2 adds Metal cases for the ground's share of the light, the opaque overlay and the probe's miss.
+  3. This design and `LIGHTING`'s both say that a missed ray returns the sky's radiance, with the ground colour below the horizon.
+  Suggestions 1 to 5 and 7 are taken. Suggestion 6 waits on `CREATOR` WP7.

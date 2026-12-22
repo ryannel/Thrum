@@ -41,3 +41,7 @@
   factor's cases if the work goes on. WP19.3 and WP19.4 say that they pass on a stop.
   Measurements: neither work package counted fragments, and WP18 now rules out a counter in the shader. WP19.3 read frame times beside `realtime` takes, whose capture costs time.
   It now times two walks in turns with capture off.
+
+- 2026-12-22 Planner: [lighting a probe](DESIGN.md#the-probe-volume-wp2-and-wp5-in-chrome) now says that a missed ray returns the sky's radiance, with the ground colour below
+  the horizon, from every ray provider. It said the environment's diffuse source, which the probes then averaged a second time.
+  [`ATMOSPHERE`'s design review](../../../.orchestrate/evidence/ATMOSPHERE/design-review.md) found it. `ATMOSPHERE` WP33 changes `batch.wgsl` and proves it. No item here changed.

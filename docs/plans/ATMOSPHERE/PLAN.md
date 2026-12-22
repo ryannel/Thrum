@@ -95,7 +95,8 @@ cost path wins with the same look.
 
 ## WP33 Shade takes the colour of the scene's own ground, and distant ridges fade as they do in ordinary air
 
-Trial before code. The haze lid of the review's item 9 is later work.
+Trial before code. The trial picks the default air; the ground colour and the named airs are built
+whatever it finds. The haze lid of the review's item 9 is later work.
 [Design](DESIGN.md#the-ground-below-the-horizon-and-ordinary-air-wp33)
 
 ## WP28 A player can see mist drift through light and shadow at play speed
@@ -112,6 +113,7 @@ and time the change on moving views.
 
 ## WP27 A maker can lower cloud tracing and Sun refresh cost while mist still moves
 
+Later: start it after the two cloud trials of `CLOUDS` WP56, which may replace the trace it tunes.
 Use [cloud light at play speed](DESIGN.md#cloud-light-at-play-speed-wp27) after RIVERS WP18.
 Extend the replay checks. Keep trace and Sun scheduling with CLOUDS.
 

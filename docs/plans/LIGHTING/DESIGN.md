@@ -241,10 +241,14 @@ builder's, and the cost account bounds them.
 **Lighting a probe.** Each frame a share of the probes sends a fixed number of rays in directions that rotate
 by the frame's index. Each ray returns [the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8):
 the Sun under its shadow, the air along the ray, the hit's reflection colour, and the indirect query at the
-hit, which is this volume from the last update. A miss returns the environment's diffuse source for the ray's
-direction. A probe blends the new rays into what it holds, faster when what it sees has changed. So light
-bounces once more each update with no second mechanism, a change in the Sun or the weather arrives over a few
-frames, and a probe inside a closed room converges to dark.
+hit, which is this volume from the last update. A miss returns the sky's radiance in the ray's direction, with
+the scene's ground colour below the horizon. It never returns the environment's diffuse product, which is
+already averaged over a hemisphere and which the probe would average again. Every ray provider returns the
+same light for a miss. `raytrace/batch.wgsl` returns the diffuse product today, and [`ATMOSPHERE`
+WP33](../ATMOSPHERE/DESIGN.md#the-ground-below-the-horizon-and-ordinary-air-wp33) changes it. A probe blends
+the new rays into what it holds, faster when what it sees has changed. So light bounces once more each update
+with no second mechanism, a change in the Sun or the weather arrives over a few frames, and a probe inside a
+closed room converges to dark.
 
 **Reading it.** The light step takes the eight probes round the position, in the finest grid that contains it,
 and weights each by distance, by facing, and by the visibility test: a probe whose stored distances say the
