@@ -60,9 +60,13 @@ Measure where the `[profile.test]` wall and processor time go before editing cod
 bottleneck, change no production shader text, and rebase cleanly if `LIGHTING` lands there. Leave
 `crates/thrum-asset-gpu/` untouched (`COOKED-DRAW` WP13 already fixed `material::clock_tests` by scene-seam
 equivalence classes and `COOKED-DRAW` WP6 is actively building there). Keep `thrum_test_support::records`'s
-existing public signatures intact for downstream callers. Any explicit bounded worker pool (`W <= 4`) must have
-matching `threads-required = W` and `--thrum-merge-weight=W` entries in the exact same override order across
+existing public signatures intact for downstream callers. In `wgsl_single_declaration`, keep execution
+single-threaded (`W = 1`, no `.config/nextest.toml` weight override), make top-level declaration projection
+comment-aware (renderer `.wgsl` comments contain `"struct "` and `"@group("`, and bound structs use top-level
+`const` array lengths), and keep `// thrum-wgsl-end` alongside `// thrum-wgsl-source: `. If
+`wgsl_records::all_production_buffer_structs_match_rust_records` uses an explicit bounded worker pool (`W <= 4`),
+declare matching `threads-required = W` and `--thrum-merge-weight=W` entries in the exact same override order across
 `profile.default`, `profile.merge-first` and `profile.merge-rerun` in `.config/nextest.toml`
-(`scripts/test_merge_verify.py`), and any new `#[test]` in `wgsl_records` or `wgsl_single_declaration` must be
-registered as `cpu` with `feature:thrum-render:creation-counters, workspace` in `.config/device-tests.tsv` (or
-`workspace` for a `thrum-test-support` library test).
+(`scripts/test_merge_verify.py`). Register every new `#[test]` in `wgsl_records` or `wgsl_single_declaration` as
+`cpu` with `feature:thrum-render:creation-counters, workspace` in `.config/device-tests.tsv` (or `workspace` for a
+`thrum-test-support` library test).
