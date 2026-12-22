@@ -211,12 +211,12 @@
       }
     },
     "WP4": {
-      "definitions": "5cb920d49bfdfffe58b2c466e6ed301327717de48b012627168cde902ebc5271",
+      "definitions": "8c810c8caaf6b898aa0b017f0f92f31463038353c70323f4bb4e3e0caf69bf52",
       "reviews": [],
       "authorised": {
         "by": "plan",
         "task": "The design review of DYNAMICS-3D at .orchestrate/evidence/DYNAMICS-3D/design-review.md asked for changes, with its 1 Mus",
-        "at": "2026-12-22T03:35:43Z"
+        "at": "2026-12-22T04:20:41Z"
       },
       "ends_stretch": true
     }
@@ -237,11 +237,15 @@
     {
       "task": "The design review of DYNAMICS-3D at .orchestrate/evidence/DYNAMICS-3D/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-22T03:35:43Z"
+    },
+    {
+      "task": "The design review of DYNAMICS-3D at .orchestrate/evidence/DYNAMICS-3D/design-review.md asked for changes, with its 1 Must Fix findings.\n\nFrom the lead: this is the second finding in a row about what one contact event covers, and the second fix was the cause of the third problem. Per part and triangle, a rolling ball reported a new touch at every seam. Per body against the whole level, a body on the floor reports nothing when it strikes a wall. Before you settle the rule, work it through on paper for all of these and put the outcomes in the design, so the reviewer can check one table: rolling across a triangle seam and across a seam between two level pieces; landing across a mesh diagonal; sliding along a floor into a wall when the two are separate pieces, and when they are one piece; a compound body whose two parts touch the same thing; resting contact; two bodies touching at several points. For each, say which events a game rule gets and what point, normal, speed and impulse they carry. How shipped engines and libraries group contacts is useful evidence. Choose the simplest rule that gives a game maker the right answer in every row, and say plainly where it does not.",
+      "at": "2026-12-22T04:20:41Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-22T03:35:43Z"
+    "at": "2026-12-22T04:20:41Z"
   },
   "design_history": [
     {
