@@ -760,38 +760,148 @@ Added 20 December 2026. Under [ruling 4 of track 14](../ARCHITECTURE.md#seam-rul
 two values through the cooked material by the route material occlusion took: a placement's transmission amount
 and colour, and `transmission: vec4<f32>` on `CookedSurface` (colour, then amount) for a `cooked_surface` hook
 to set. Both default to none, every existing `CookedMaterial` literal and hook keeps compiling and draws the
-bytes it drew, and a cooked scene with no transmission composes no closure text. `SkinnedPlacement` and
-`FoliageBatch` draws carry the values as they carry occlusion. This module's work packages WP6 and WP4 do not
-change. The plant families take the closure in a `VEGETATION` work package a later planner writes.
+bytes it drew, and a cooked scene with no transmission composes no closure text; preparing a `cooked_surface`
+hook that writes `transmission` selects the closure even when the placement's authored transmission is zero, and
+material batching keys (including far-tier skinning) compare transmission amount and colour alongside occlusion.
+`SkinnedPlacement` and `FoliageBatch` draws carry the values as they carry occlusion. This module's work
+packages WP6 and WP4 do not change. The plant families take the closure in a `VEGETATION` work package a later
+planner writes.
 
 ## Submitted placements (WP10)
 
-Track 15 D2 follows T2-CAPTURE WP6. Until WP10, cooked opaque draws keep their three-target pipelines
-and report identity unavailable by default under [APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20).
-WP10 opts into that separate surface for the selected path. Keep direct and compacted draw order,
-coverage and cutout. Write T2's reserved codes only for the opaque winners. Blended volumes preserve
-the underlying code. Carry the winning primitive through draw compaction into that
-submission's identity picture. Index its immutable table by compact code, resolving to author placement,
-source and product hashes, mesh, representation, tier or fallback, surface and final world normal.
-Preserve the submitted generation through retirement. Swap draw slots between two differently transformed
-placements of one mesh, hide one behind a cutout and evict it. Check the visible primitive on Mac and
-Chrome and reject an old table on the next submission. Reference shared geometry by allocation identity
-once, even across views. Keep WP7 texture bytes separate. Supply meshlet decisions by submission to
-CULLING WP5 and allocation keys for CONTENT-LOOP WP32. Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+Track 15 D2 follows [T2-CAPTURE WP6](../T2-CAPTURE/DESIGN.md#submitted-depth-and-identity-wp6) and needs neither
+CONTENT-LOOP WP23 nor WP4, so it runs ahead of WP4 across Mac Metal (`AppleTile` and `Portable`, on `Indirect`,
+`Direct` and `MeshStages` when enabled) and hardware Chrome WebGPU (`Portable`, on `Indirect` and `Direct`) over
+the full supported `MeshPlacement` transform range (`1e-4..=1e4` uniform scale, `1e6` m world extent) and single-
+or multi-level `MeshLod` surfaces. Until WP10, cooked opaque draws keep their three-target pipelines and report
+identity unavailable by default under [APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20).
+
+**Four-target continuation and portable primitive codes.** `CookedAssets` opts into
+`SceneContribution::supports_forward_identity` and prepares four-target (`Rgba16Float`, `Rg16Float`, `R8Unorm`,
+`R32Uint`) variants whenever `SceneSurface::forward_identity` is present. Ordinary scenes and unselected frames in
+an armed generation continue to run `draw` with zero extra attachments, copies, stamps or table allocations. On an
+admitted identity frame, `draw_with_identity` executes once in place of `draw`, keeping `Direct`, `Indirect` and
+`MeshStages` draw order, `@builtin(sample_mask)` `0xffffffffu` coverage, cutout `discard` and WP9's scene-group
+restoration at index 2:
+
+- **Attributed rigid placements** (`MeshPlacement`s, including optional alpha-cutout placements, and selected
+  `MeshLod` levels and stitches) request one contiguous range of `triangle_count` nonzero codes per visible
+  main-view placement in draw order (`collect_forward_identity_demands`) and consume the matching disjoint
+  `ForwardIdentityGrant` slice (`apply_forward_identity_grants`, cleared on refusal, ordinary draw or discard).
+  Because portable WebGPU offers no `@builtin(primitive_index)` and WP20 forbids a device feature upgrade, the
+  `Direct` and `Indirect` identity variants pull vertex indices, positions and attributes from the resident
+  meshlet-ordered buffers in a non-indexed vertex entry (`primitive_index = corner_vertex / 3`, converting kept
+  meshlet ranges `(first_index, index_count)` into indirect `(vertex_count, instance_count, first_vertex, 0)`
+  commands on `Indirect` with zero duplicated geometry buffers), while `MeshStages` adds the meshlet's triangle
+  offset (`meshlet.triangle_offset / 3 + local_triangle`). Surviving opaque fragments write `base_code +
+  primitive_index` to `@location(3)` alongside identical lit colour, motion and reactive outputs.
+- **Other depth-writing cooked families** (`FoliageBatch` until [VEGETATION WP22](../VEGETATION/DESIGN.md#pinning-a-windblown-plant-wp22),
+  `CrownImpostorBatch` and `SkinnedPlacement`) run four-target variants with their exact deformation, tier
+  dissolve and alpha-cutout `discard`, masking surviving opaque fragments at `@location(3)` with `0u` (`occupied
+  depth + code 0 = unavailable`) so no background placement code leaks through a nearer opaque winner while rear
+  rigid primitives win with their own depth and code through cutout holes.
+- **Blended volumes** (`VolumePlacement`) keep depth writes off and set `@location(3)` `ColorWrites::empty()`,
+  preserving the underlying opaque winner's depth and code.
+
+**Immutable per-submission table versus winning-sample normal.** On `submitted`, `CookedAssets` freezes a bounded
+table keyed by `(session, device_generation, submission, view, drawn_publication)` (pairing `head.generation` and
+`head.manifest` from CONTENT-LOOP WP6), storing `O(P)` placement code ranges and retaining the submitted
+`ResidentSet` and its zero-copy `MeshProduct` views through retirement and generation eviction without reading
+newer state at completion. Any lookup with a mismatched session, device generation, submission, view or
+publication — including the next submission after two placements swap draw slots or a generation is evicted — is
+refused:
+
+- **By compact code alone**, the frozen table resolves the stable primitive record: authored placement identity
+  (an optional stable author key/ID on `MeshPlacement`, kept distinct from transient draw-slot order) and placed
+  rigid transform; optional authored `source_hash` (`None` when not supplied, leaving `thrum-asset`'s cooked
+  manifest bytes untouched) plus resolved `PlacementProducts` (`mesh`, `base_colour`, `detail_normal`,
+  `occlusion_texture`) and `manifest_hash`; logical mesh name, `triangle_index` and owning `meshlet_index`;
+  representation (`RigidPlacement` or `MeshLod` surface/level/stitch and active draw path), effective tier or
+  fallback (`MeshLod` level and `pixel_error`, texture profile and any `draw_fallback` reason); and the bound
+  surface descriptor (factors, occlusion, transmission, detail-normal scale/strength, active `MaterialHook`
+  identity, and any WP4 surface reference once bound).
+- **For a winning sample**, pairing a pixel's `(code, depth)` with that submission's recorded viewport, render
+  scale, jitter and jittered inverse view-projection resolves the world hit point, triangle barycentrics and the
+  sample's **final world normal** (interpolated across the placed triangle's vertex normals, oriented for
+  two-sided facing and perturbed by WP2's slope-projected detail normal at the sample's projected footprint when
+  detail is enabled on readable texels, reporting an explicit unperturbed-normal note if a compressed GPU-only
+  detail map has no CPU companion). Two pixels on one normal-mapped or smoothly shaded triangle therefore share
+  one compact primitive code while resolving their distinct sample normals.
+
+**Shared geometry allocations and per-submission culling decisions.** Follow the
+[observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages). Each submitted observation
+enumerates live cooked geometry allocations deduplicated once by underlying `GpuMesh` allocation identity across
+placements and across main, Sun-caster and secondary mirror views (`allocation_key`, `product` hash, owner and
+buffer byte breakdown for [CONTENT-LOOP WP32](../CONTENT-LOOP/PLAN.md#wp32-a-game-reports-each-live-allocation-once-by-product-and-owner-through-staging-and-eviction)),
+keeping WP7's `sampled_textures` separate so two placements of one mesh count its geometry bytes once while two
+distinct equal-sized mesh products count twice. Independently of image capture, freeze per-view rigid-placement
+CPU decisions (`candidates = kept + rejected`; placements rejected on the CPU contribute zero candidates to a
+later meshlet test) and GPU meshlet decisions for [CULLING WP5](../CULLING/DESIGN.md#decisions-by-kind-wp5):
+mark `Direct` bypassed (`Inapplicable`), report `0 / 0 / 0` when zero CPU-kept placements remain, and on
+`Indirect` (and culled `MeshStages`) copy each view's visible-meshlet counter into a bounded non-blocking
+readback ring joined strictly by the same five-part submission key (`kept = visible`, `rejected = candidates -
+visible`), reporting explicit `Exhausted`, `MapFailed` or `DeviceLost` reasons without stalling a frame.
+Requesting counts or allocations alone never triggers four-target identity rendering or image readbacks.
 
 ## Editing a layered material (WP11)
 
-Track 15 M1, after WP4, WP5 and GAME-SDK WP76. Try typed values in two generated scenes before
-freezing the interface. An ordered procedural stack evaluates the existing surface hook over authored inputs
-and instance overrides. Blend weathering, a masked scuff decal and wetness into the surface before C08,
-preserving WP4's hook order and applying live weather only once. Wetness here is a material parameter. It needs no water simulation or bake.
-Prepare and validate changed layers off the draw path. Publish only a complete revision at a frame
-boundary and retain the prior one for undo. Share unchanged textures and pipelines. Count changed bytes
-and variants, with no stack work on an ordinary surface.
+Track 15 M1 follows WP4 (and transitively CONTENT-LOOP WP23), WP5 and [GAME-SDK WP76](../GAME-SDK/DESIGN.md#inspect-replay-and-change-an-external-scene)
+on Mac Metal and hardware Chrome WebGPU across `Indirect` and `Direct`, adding no new public `thrum` SDK
+spellings ([track 15 interface rule](../ARCHITECTURE.md#left-for-a-later-planner-track-15)). Before freezing the
+`thrum-asset-gpu` layered-material interface, try typed parameter schemas and per-placement overrides in two
+independent generated scenes: (1) two side-by-side placements sharing one C05 layered rock/masonry base where one
+placement edits weathering, a localized masked scuff decal and wetness while its neighbour keeps the base, and
+(2) a multi-surface coated/grained sample scene exercising directional surface inputs and WP5's
+`cooked_simulation_seconds()` of the shape LIGHTING WP15–WP17 consume.
 
-Reload one of two placements sharing the base. Inspect submitted values, masks and order with each
-layer alone and together at grazing and normal angles. A bad type or rejected hook keeps the last
-appearance and reports the cause. Undo restores the prior revision. LIGHTING WP15–WP17 use this input.
+**Ordered procedural stack and C08 handoff.** A material stack declares an ordered bottom-to-top list of named
+layers over a typed parameter schema (validated finite `f32` scalars within declared `[min, max]` bounds, linear
+RGB/RGBA colours and `vec2`–`vec4` vectors, booleans/selectors and optional cooked 2D mask textures resolved from
+the resident publication) together with sparse per-placement instance overrides that inherit authored defaults
+wherever unset. On a placement binding a stack, evaluation runs inside the portable 16-sampled-texture stage
+budget (Ground weather included) in strict order:
+
+1. Evaluate WP4's base layered surface (`cooked_surface` factor hook when present, then `terrain_surface` with
+   WP4's cached `terrain_layer` samples and explicit unwrapped world gradients captured before divergence).
+2. Apply enabled stack layers bottom-to-top using the stack's authored values merged with that placement's
+   instance override record:
+   - **Weathering**: upward-slope and exposure-weighted diffuse shift/desaturation, roughness shift and relief
+     modulation controlled by typed coverage weight, slope threshold/contrast and tint.
+   - **Masked scuff decal**: oriented local box/planar projection sampling a bound linear mask texture (with
+     smooth grazing-angle and border falloff) to blend scuff colour, roughness and normal perturbation inside the
+     mask while leaving uncovered pixels bit-for-bit at the underlying layer state.
+   - **Material wetness**: typed scalar `wetness` in `0.0..=1.0` (a pure material parameter needing no water
+     simulation or bake) that darkens porous dielectric albedo, lowers roughness toward a smooth water-film floor
+     and calms micro-relief normals.
+3. Combine authored material wetness with the scene's live `PreparedWetness` field **at most once** before C08
+   (taking their single combined wet response rather than darkening porosity or smoothing roughness twice), clamp
+   non-finite hook outputs safely, and hand the resulting surface — plus typed closure slots defaulting to zero
+   for LIGHTING WP15–WP17 — to the shared C08 light step.
+
+Placements and scenes with no material stack compile the exact unstacked shader source, allocate zero stack
+buffers or pipeline variants and pay zero per-frame stack work.
+
+**Off-draw-path preparation, atomic revision swap and undo.** Every stack edit validates and prepares outside
+frame recording:
+
+- **Sharing and cost account.** Two placements sharing a base layered surface share its base and mask textures
+  (counted once by `wgpu::Texture` identity in WP7's `DrawResidency.sampled_textures`) and share one compiled
+  stack pipeline when one placement edits typed parameters or instance overrides. Parameter-only and override
+  edits stage only the changed uniform/storage bytes (`changed_bytes`, `compiled_variants == 0`), while edits
+  that alter WGSL layer hook code or stack structure compile asynchronously through the single compile owner
+  (reusing unchanged textures and cached variants) and promote on the first submitted mesh draw (WP3).
+- **Atomic frame-boundary publication and refusal.** A validated revision becomes active only at a frame boundary
+  (`encode_upload`) and commits on `submitted`; a discarded encoding commits nothing. An unknown parameter key,
+  wrong value type, non-finite or out-of-range number, missing texture product, invalid placement target or
+  rejected WGSL hook returns a typed error / `MaterialDiagnostic` naming the layer, parameter or hook location and
+  cause, publishes no partial layer state and leaves the last valid appearance and undo history untouched.
+- **Undo and submitted-layer inspection.** Accepted complete revisions are retained in a bounded undo ring
+  (keeping validated parameter snapshots and live-generation pipeline handles); `undo` restores the prior
+  accepted revision atomically at the next frame boundary (`compiled_variants == 0` on the same device
+  generation). Each committed submission records `revision`, `changed_bytes`, `compiled_variants` and an
+  immutable per-placement **submitted layer snapshot** (ordered active layers, effective typed values after
+  override inheritance, bound mask product hashes and pre-C08 surface values) so tests and agents verify the
+  submitted layers alongside normal- and grazing-angle T2 `fixed` captures and capture-off cost tripwires.
 
 ## Face details (WP12)
 

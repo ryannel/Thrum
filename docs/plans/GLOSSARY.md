@@ -2552,3 +2552,18 @@ mutation or `wake` call, or movement or removal of what supports or constrains i
 - **Source** — the field's standard term (Box2D's sleeping islands, Jolt's and PhysX's simulation islands).
 
 Proposed: the planner chose the field's term ("island" where sleep or partitioning is already the subject), 2026-12-22.
+
+### Material stack
+
+An ordered bottom-to-top list of procedural layers — such as weathering, a masked scuff decal and material
+wetness — evaluated over a cooked [placement](#placement)'s base surface with typed parameters and per-placement
+overrides before C08 lighting, published as one atomic revision at a frame boundary with the prior revision
+kept for undo. Defined in [COOKED-DRAW's design](COOKED-DRAW/DESIGN.md#editing-a-layered-material-wp11).
+
+- **Not:**
+  - **[Surface layer](#surface-layer)**: a repeating world-scale patch of colour, normal and roughness mixed by
+    coverage to form terrain's base surface before a material stack runs.
+  - **[Layer (music)](#layer-music)** or collision layer: unrelated sound and physics concepts.
+- **Source** — the field's term (Unreal Engine's Material Layers stack, Substance's layer stack).
+
+Proposed: the planner chose "material stack" to keep procedural per-material layers apart from terrain's world-scale surface layers, 2026-12-22.

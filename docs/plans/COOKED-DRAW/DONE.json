@@ -505,6 +505,90 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP10",
+      "name": "Trace a submitted primitive to one placement and count shared geometry once",
+      "status": "not_started",
+      "depends_on": [
+        "T2-CAPTURE:WP6"
+      ],
+      "quality_bar": "Exact primitive, placement, surface and sample-normal attribution for winning cooked opaque samples on Mac Metal (Apple Tile and Portable) and hardware Chrome WebGPU (Portable) across Indirect and Direct, with shared geometry counted once by allocation identity across placements and views, per-submission culling decisions joined strictly by the five-part submission key, stale tables refused after slot swaps or eviction, and zero added work when observation is off.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "With no device, CPU tests in thrum-asset-gpu prove: (1) Four-target (Rgba16Float, Rg16Float, R8Unorm, R32Uint) forward-identity shader variants across Direct, Indirect and MeshStages (detail off and on, hooked and unhooked, cutout and translucent) plus four-target unattributed opaque masking (code 0 after discard) and colour-masked blended volumes validate through naga over WP13's reduced scene-seam classes within portable stage limits (at most 8 storage buffers per stage, no PRIMITIVE_INDEX feature) and within the 3.0 s single-thread merge budget. (2) Visible main-view rigid placements and selected MeshLod levels/stitches request contiguous triangle_count code ranges in draw order while CPU-culled placements request zero codes, invalid/zero-base/overlapping ForwardIdentityGrants refuse with ForwardObservationRefusal::InvalidCodeGrant, and refusals or discarded encodings publish no table. (3) The frozen table keyed by (session, device_generation, submission, view, drawn_publication) resolves by compact code alone the authored placement identity, placed rigid transform, optional source_hash (None when unset, leaving thrum-asset manifest bytes untouched), resolved PlacementProducts and manifest_hash, logical mesh name, triangle_index and owning meshlet_index, representation, effective tier or fallback and bound surface descriptor, while pairing (code, depth) with viewport, render scale, jitter and jittered inverse view-projection resolves the world hit point and distinct sample-specific final world normals at two pixels on one detail-mapped or smoothly shaded triangle; swapping draw slots between two differently transformed placements of one mesh, altering any of the five key fields, or querying an old table on the next submission is refused, whereas a retained table keeps resolving its submitted generation through live generation eviction until bounded retirement. (4) Two placements sharing one GpuMesh (and reuse across main, Sun-caster and secondary mirror views) emit one geometry allocation key and count its buffer bytes once while two distinct equal-sized mesh products emit two keys and count twice (keeping WP7 sampled_textures separate); per-view CPU rigid-placement decisions satisfy candidates == kept + rejected and contribute zero GPU meshlet candidates for CPU-rejected placements, Direct marks the GPU meshlet stage Inapplicable, Indirect joins delayed visible-meshlet counters strictly by the five-part submission key with explicit Exhausted, MapFailed or DeviceLost reasons, and observation off or counts-only queries build no identity table and enable no four-target draw. Guard: fast single-threaded device-free unit and integration tests in thrum-asset-gpu under ./dev check.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --test it --no-tests=fail -E 'test(/submitted_identity|geometry_allocations|meshlet_decisions/)'",
+          "reads": [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml",
+            ".config/architecture.toml",
+            ".config/device-tests.tsv",
+            ".config/nextest.toml",
+            "crates/thrum-asset/",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/"
+          ],
+          "ask": "1. Does CookedAssets keep ordinary three-target pipelines and zero extra attachments, copies, stamps or table work when forward identity is unrequested or unselected, and never enable four-target identity rendering or image readbacks for counts-only or allocation-only queries? 2. Do Direct and Indirect derive primitive codes without requesting wgpu::Features::PRIMITIVE_INDEX or changing thrum-asset's cooked manifest container format, do unattributed depth-writing cooked families mask surviving opaque pixels with code 0 after discard while blended volumes leave colour target 3 unmasked, and does the API distinguish stable per-code primitive data from a winning sample's hit-point final world normal?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "On Mac Metal across AppleTile and Portable recipes and across Indirect and Direct cooked draw paths (plus MeshStages on AppleTile), unattended T2 fixed captures of a Thrum-owned cooked scene with two differently transformed placements sharing one multi-meshlet detail-mapped mesh, an overlapping distinct mesh, a cutout occluder, a blended VolumePlacement and a secondary mirror view prove: (1) winning samples on both shared-mesh placements resolve to their distinct authored placement identities, transforms, triangles, meshlets, surface descriptors and sample-specific final world normals matching an independent CPU ray-triangle and normal calculation within format precision, with two pixels on one detail-mapped triangle sharing one compact code and differing in final world normal; (2) through a cutout hole the rear placement's primitive code and depth win, on solid cutout texels no rear placement code leaks through, and through the blended volume the underlying opaque winner's code and depth are preserved; (3) swapping the two placements' draw slots on the next submission, hiding one behind the solid cutout and evicting the publication updates the live winner, keeps the prior submission's frozen table resolvable through live eviction, and refuses resolving the new submission's identity plane against the old table (and vice versa); (4) shared geometry bytes across the two placements and across main, shadow and mirror views are counted once by allocation identity while the distinct mesh counts separately and WP7 sampled_textures stays separate, per-submission CPU placement and GPU meshlet decisions (Indirect kept + rejected == CPU-kept meshlet candidates; Direct GPU stage Inapplicable) match the submitted draws including on an image-free counts-only pass, unselected lit pixels match observation-disabled output, and the capture-off cost tripwire passes across 4 order-balanced repeats with load records (armed-unselected and counts-only within 1.25 * disabled + 0.1 ms at best p10) under denied attributed Screen Recording preflights. Record: Mac Metal T2 fixed cooked-identity, slot-swap/eviction, allocation, meshlet-decision and cost verification report.",
+          "check": "python3 scripts/cooked_identity.py mac",
+          "reads": [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml",
+            ".config/architecture.toml",
+            "crates/thrum-asset/",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/",
+            "crates/thrum-app/",
+            "examples/",
+            "scripts/cooked_identity.py"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "In hardware Chrome WebGPU (Portable recipe, rejecting software adapters) across Indirect and Direct cooked draw paths, unattended T2 fixed captures of the same Thrum-owned shared-mesh, cutout, volume and mirror scene prove the same winning-primitive attribution, distinct sample-specific final world normals on one detail-mapped triangle, rear primitive winning through cutout holes with zero leak through solid cutout texels, blended volume code preservation, draw-slot swap and publication eviction with old-table refusal and retained pre-eviction table resolution, single-count shared geometry allocation bytes separate from WP7 sampled_textures, per-submission CPU placement and GPU meshlet decisions (Indirect versus Direct Inapplicable) including an image-free counts-only pass, unchanged lit pixels when unselected, and passing capture-off cost tripwire across 4 order-balanced repeats with load records (within 1.25 * disabled + 0.1 ms at best p10) under denied attributed Screen Recording preflights. Record: hardware Chrome WebGPU T2 fixed cooked-identity, slot-swap/eviction, allocation, meshlet-decision and cost verification report.",
+          "check": "python3 scripts/cooked_identity.py web",
+          "reads": [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml",
+            ".config/architecture.toml",
+            "crates/thrum-asset/",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/",
+            "crates/thrum-app/",
+            "examples/",
+            "scripts/cooked_identity.py"
+          ],
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP4",
       "name": "A shader samples the layers of the surface being drawn",
       "status": "not_started",
@@ -543,6 +627,92 @@
           "builder_result": "open",
           "evidence": "",
           "lock": "chrome",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP11",
+      "name": "Edit and undo wetness, a scuff and weathering on one layered surface",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP76"
+      ],
+      "quality_bar": "The Last of Us Part II's weathered, scuffed and rain-darkened stone and masonry props under close inspection and grazing sunlight: upward weathered faces roughen and desaturate naturally without washing out sheltered crevices, a masked scuff breaks cleanly through the surface finish with localized relief and sharp unstretched edges, and wetness darkens porous diffuse stone while tightening grazing specular highlights without double-darkening under live weather, while an untouched twin sharing the base stays clean and every invalid edit or undo transitions cleanly with zero flicker.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "Before freezing the layered-material API in thrum-asset-gpu, exercise typed parameter schemas, ordered procedural material stacks and per-placement instance overrides in two independent generated scene configurations (the two-placement layered masonry scene with weathering, a masked scuff decal and wetness overrides on one instance, and a multi-surface directional-grain and cooked_simulation_seconds() wear scene exercising closure-input slots for LIGHTING WP15\u2013WP17). CPU tests prove: (1) all stacked variants (combined with WP4 terrain_surface, WP2 chart projections, Ground weather and secondary views, validated over WP13's reduced scene-seam classes within the 3.0 s single-thread merge budget) pass naga validation within WebGPU's portable 16-sampled-texture stage limit while ordinary unstacked placements compile byte-identical unstacked WGSL with zero stack buffers or variants; (2) evaluation runs WP4's cooked_surface and terrain_surface first, then enabled stack layers bottom-to-top (scuff-over-weathering differs from weathering-over-scuff inside the decal mask while pixels outside the mask match the un-scuffed state), and combines authored material wetness with live scene wetness at most once before C08; (3) unknown parameter keys, mismatched value types, non-finite or out-of-range numbers, missing mask texture products, invalid placement indices and invalid WGSL layer hooks each fail off the draw path with a typed error or MaterialDiagnostic naming the layer, parameter or hook line/column and cause, leaving the accepted revision, submitted layer snapshot and undo ring untouched; (4) parameter/override edits and undo report changed_bytes > 0 and compiled_variants == 0, discarded frame encodings publish no revision, and shared base plus decal mask textures count once by identity in DrawResidency.sampled_textures. Guard: fast single-threaded device-free unit and integration tests in thrum-asset-gpu under ./dev check.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --test it --no-tests=fail -E 'test(/layered_material|material_stack/)'",
+          "reads": [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml",
+            ".config/architecture.toml",
+            ".config/device-tests.tsv",
+            ".config/nextest.toml",
+            "crates/thrum-asset/",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/"
+          ],
+          "ask": "1. Was the typed parameter and per-placement override interface exercised in two distinct generated scenes in thrum-asset-gpu without adding unapproved public spellings to crates/thrum, and do ordinary unstacked placements pay zero extra bindings, buffers, variants or shader text? 2. Does the stack preserve WP4's cooked_surface -> terrain_surface order with explicit gradients before divergent branches, apply live weather at most once alongside authored material wetness before C08, validate and prepare edits off the draw path, commit only complete revisions on submitted frames, and reuse shared textures and compiled pipelines across placements and undo?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "On Mac Metal across Indirect and Direct, in a Thrum-owned two-placement layered scene sharing one C05 base surface under normal and grazing light, reloading only placement A through (a) weathering alone, (b) the masked scuff decal alone, (c) material wetness alone, (d) all three layers together in both scuff-over-weathering and weathering-over-scuff orders (plus an active live-weather check confirming wetness applies once), (e) a bad parameter type or out-of-range edit and a rejected WGSL hook, and (f) sequential undo back to the prior revisions proves: every promoted revision's submitted layer snapshot matches the authored defaults and placement A's overrides, placement B's pixels and snapshot stay byte- and value-identical to the untouched base throughout, outside-mask pixels are unaltered by the scuff decal, overlapping-mask pixels differ between the two layer orders and match independent C08 lighting of the expected pre-C08 surface values within format precision, both invalid edits report their cause and keep the previous submitted pixels and revision bit for bit, undo restores the exact prior submitted pixels and snapshot with compiled_variants == 0 (parameter/override reloads also compiled_variants == 0, shared textures counted once), and the capture-off timing tripwire passes across 4 order-balanced repeats with load records (within 1.25 * base + 0.1 ms at best p10). Record: Mac Metal T2 fixed and realtime layered-material reload, failure, undo and cost verification report.",
+          "check": "python3 scripts/layered_material.py mac",
+          "reads": [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml",
+            ".config/architecture.toml",
+            "crates/thrum-asset/",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/",
+            "crates/thrum-app/",
+            "examples/",
+            "scripts/layered_material.py"
+          ],
+          "inspect": "On mac-metal, watch the T2 realtime camera move across normal and grazing light on the two-placement layered scene and inspect full-resolution T2 fixed stills and native crops of placement A (each layer alone, all three together in both layer orders, after the rejected edits and after undo) beside untouched placement B. 1. Seen as a whole in motion and at walking distance, does the weathered, scuffed and wet layered stone read as a cohesive material at the bar of The Last of Us Part II, rather than flat tint overlays or double-darkened mud? 2. Alone and combined, does weathering settle credibly onto upward and exposed slopes, does the scuff decal break surface colour, roughness and relief cleanly inside its mask with sharp unstretched borders and zero bleed outside the mask, and does wetness darken porous diffuse regions while sharpening grazing specular highlights without washing out relief? 3. Does changing layer order visibly change where the scuff sits over versus under weathering, does placement B stay identical across every reload on placement A, do the rejected typed edit and rejected hook leave the live image untouched, and does undo return placement A cleanly to its prior appearance?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "In hardware Chrome WebGPU (Portable recipe, rejecting software adapters) across Indirect and Direct, running the same Thrum-owned two-placement layered scene under normal and grazing light through each layer alone, all three together in both layer orders (including single-application live weather), the bad typed edit and rejected WGSL hook, and sequential undo proves the same submitted layer snapshots, untouched twin placement B, unmasked region invariance, order-sensitive C08-matched shading, zero-change refusal diagnostics on bad edits, exact undo restoration with compiled_variants == 0 and single-count shared texture bytes, and passing capture-off timing tripwire across 4 order-balanced repeats with load records (within 1.25 * base + 0.1 ms at best p10). Record: hardware Chrome WebGPU T2 fixed and realtime layered-material reload, failure, undo and cost verification report.",
+          "check": "python3 scripts/layered_material.py web",
+          "reads": [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml",
+            ".config/architecture.toml",
+            "crates/thrum-asset/",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/",
+            "crates/thrum-app/",
+            "examples/",
+            "scripts/layered_material.py"
+          ],
+          "inspect": "On chrome-webgpu, watch the T2 realtime camera move across normal and grazing light on the two-placement layered scene and inspect full-resolution T2 fixed stills and native crops of placement A (each layer alone, all three together in both layer orders, after the rejected edits and after undo) beside untouched placement B. 1. Seen as a whole in motion and at walking distance, does the weathered, scuffed and wet layered stone read as a cohesive material at the bar of The Last of Us Part II, rather than flat tint overlays or double-darkened mud? 2. Alone and combined, does weathering settle credibly onto upward and exposed slopes, does the scuff decal break surface colour, roughness and relief cleanly inside its mask with sharp unstretched borders and zero bleed outside the mask, and does wetness darken porous diffuse regions while sharpening grazing specular highlights without washing out relief? 3. Does changing layer order visibly change where the scuff sits over versus under weathering, does placement B stay identical across every reload on placement A, do the rejected typed edit and rejected hook leave the live image untouched, and does undo return placement A cleanly to its prior appearance?",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
