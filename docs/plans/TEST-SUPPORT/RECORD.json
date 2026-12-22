@@ -986,7 +986,31 @@
     },
     "WP10": {
       "definitions": "c52822ea5fa2cca9db15f2f3e291e9a9ca4af9f38103befc286c1948dff73981",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "918f557b991fff99f6cb8d116300fa231e61ec2f",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass"
+          },
+          "summary": "WP10 passes. After measuring pre-fix stage timings across all 1,389 composed renderer shaders, the change cuts `wgsl_single_declaration::bound_records_have_one_declaration` down to ~0.76\u20131.00 s single-threaded CPU time (`W = 1`) via comment-aware top-level declaration-and-marker projection (`103.8 MB` -> `16.6 MB`, `1,173` distinct projections) and runs `wgsl_records::all_production_buffer_structs_match_rust_records` across all 1,369 distinct whole shaders in ~1.62\u20131.66 s/thread (`6.47\u20136.65 s` total CPU across `W = 4`, declared in `.config/nextest.toml`). An independent 1,389-shader equivalence probe confirms zero loss of bound-record, source-marker or whole-shader validation coverage, and with WP1\u2013WP10 complete `TEST-SUPPORT` delivers its full agreed design.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 14256973,
+            "output": 96584,
+            "turns": 1
+          },
+          "at": "2026-12-22T12:04:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of TEST-SUPPORT at .orchestrate/evidence/TEST-SUPPORT/design-review.md asked for changes, with its 1 M",
@@ -1014,6 +1038,13 @@
           "output": 96021,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "918f557b991fff99f6cb8d116300fa231e61ec2f",
+        "review": ".orchestrate/evidence/TEST-SUPPORT/WP10-review.md",
+        "checked": "b22174af47bba0a80728da4ac889fb7ea0d26703",
+        "at": "2026-12-22T12:04:52Z"
       }
     }
   },
