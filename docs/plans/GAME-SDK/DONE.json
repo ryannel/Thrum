@@ -2544,7 +2544,7 @@
     {
       "id": "WP120",
       "name": "An agent asks what Thrum can cook and inspect, and tries a model, a rig and a patch of instances from local files with no generator installed",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Godot's import dock and Unity's asset inspector, as text an agent reads: what a file is, what the engine will make of it and why it cannot. A finished model needs no generator, catalogue or network.",
       "items": [
         {
