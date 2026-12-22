@@ -1,27 +1,27 @@
 {
   "module": "V1-FRAME-COST",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/V1-FRAME-COST/design-review.md",
-    "commit": "86af3b13b4b67281daf5d76c406937795861977c",
-    "hash": "7d035e4161d6772dc5a4f15c208bd21edf1b176b2c87b66f34688acf39beaed7",
+    "commit": "82e60fe4adcc7861371d63c8f4f6aea11b6320c2",
+    "hash": "ce058cccf556390987b71f6659c7f3f69322000e1d5d78abf99cd124a4095621",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
-    "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "host": "claude",
+    "model": "claude-opus-5-6",
+    "effort": "high",
+    "observed": {
+      "model": "claude-opus-5-6"
+    },
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 7203831,
-      "output": 55912,
+      "input": 205414,
+      "cached": 2164948,
+      "output": 21513,
+      "cost_usd": 2.506434,
       "turns": 1
     },
-    "at": "2026-12-08T23:25:11Z",
-    "items_owed": [
-      "WP11"
-    ]
+    "at": "2026-12-22T20:35:42Z"
   },
   "work_packages": {
     "WP1": {
@@ -1418,6 +1418,29 @@
         "turns": 1
       },
       "at": "2026-12-01T19:15:47Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/V1-FRAME-COST/design-review-12.md",
+      "commit": "86af3b13b4b67281daf5d76c406937795861977c",
+      "hash": "7d035e4161d6772dc5a4f15c208bd21edf1b176b2c87b66f34688acf39beaed7",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 7203831,
+        "output": 55912,
+        "turns": 1
+      },
+      "at": "2026-12-08T23:25:11Z",
+      "items_owed": [
+        "WP11"
+      ]
     }
   ]
 }
